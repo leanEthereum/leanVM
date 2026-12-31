@@ -84,8 +84,8 @@ pub fn fault_kind(fault: &Fault) -> &'static str {
 
 /// Execute `program`; if the run is valid and within the caps, prove it at a drawn rate and verify the proof. A High
 /// finding when the prover refuses, panics or runs past [`PROVE_BUDGET`] on such a run, or the verifier rejects its
-/// proof. Now and then (always at depth 2) it proves again in another tier this build runs here, and the bytes must be
-/// equal. `None` when there is nothing to prove: the run fails, reads unwritten cells, or is past the caps.
+/// proof. Now and then (always at depth 2) it proves again in another tier this build runs here, in low-memory mode or
+/// keeping no codeword, and the bytes must be equal; and records the proof's digest for [`same_everywhere`]. `None` when there is nothing to prove: the run fails, reads unwritten cells, or is past the caps.
 pub fn prove_honest(
     src: &mut Source,
     ctx: &Ctx,
@@ -163,12 +163,19 @@ pub fn prove_honest(
                 .with_severity(Severity::High));
         }
     }
-    ctx.note(format!("proved at rate {log_inv_rate}"));
+    ctx.note(format!(
+        "stack 2^{} at rate {log_inv_rate}",
+        stats.total_committed.next_power_of_two().trailing_zeros()
+    ));
     for (table, &rows) in Stats::TABLES.iter().zip(&stats.table_heights) {
         ctx.note(format!("{table} rows 2^{}", rows.next_power_of_two().trailing_zeros()));
     }
     if ctx.depth >= 2 || src.chance(1, 4) {
-        same_in_another_tier(src, ctx, program, witness, public_input, log_inv_rate, &proof)?;
+        same_in_another_mode(src, ctx, program, witness, public_input, log_inv_rate, &proof)?;
+    }
+    if ctx.depth >= 2 || src.chance(1, 16) {
+        let scenario = format!("{}{witness:?}{public_input:?}{log_inv_rate}", program.__to_text());
+        same_everywhere(ctx, "honest", &scenario, &proof)?;
     }
     Ok(Some(Proven {
         proof,
@@ -177,8 +184,32 @@ pub fn prove_honest(
     }))
 }
 
-/// Prove again in a tier other than this process's, drawn among those this build runs here: the bytes must be equal.
-fn same_in_another_tier(
+/// Another way to make the same proof, which must give the same bytes.
+#[derive(Clone, Copy, Debug)]
+enum Mode {
+    /// Another tier this build runs here.
+    Tier(dispatch::Tier),
+    /// Low-memory mode, in this process's tier.
+    LowMemory,
+    /// The build's own tier, keeping no codeword above this many bytes (`pcs::whir`'s `Keep::Nothing`).
+    Keep(usize),
+}
+
+/// Restores the normal mode when a recheck ends, by a panic too.
+struct Restore;
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        TieredProver::set_low_memory(false);
+        pcs::whir::__set_keep_codeword_max_bytes(KEEP_CODEWORD_MAX_BYTES);
+    }
+}
+
+/// `pcs::whir`'s bound on a kept codeword.
+const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
+
+/// Prove again in a drawn [`Mode`]: the bytes must be equal.
+fn same_in_another_mode(
     src: &mut Source,
     ctx: &Ctx,
     program: &Program,
@@ -189,37 +220,96 @@ fn same_in_another_tier(
 ) -> Result<(), Finding> {
     use crate::pick::name;
     let here = crate::pick::tier();
-    let others: Vec<_> = crate::pick::tiers_here().into_iter().filter(|&t| t != here).collect();
-    if others.is_empty() {
-        return Ok(());
-    }
-    let other = *src.pick(&others);
-    ctx.note(format!("tier recheck {}", name(other)));
-    let again = catch(|| dispatch::__with_tier(other, || prove(program, witness, public_input, log_inv_rate)));
+    let mut modes: Vec<Mode> = crate::pick::tiers_here()
+        .into_iter()
+        .filter(|&t| t != here)
+        .map(Mode::Tier)
+        .collect();
+    modes.push(Mode::LowMemory);
+    modes.push(Mode::Keep(*src.pick(&[0, 1 << 10, 1 << 16, 1 << 20])));
+    let mode = *src.pick(&modes);
+    ctx.note(match mode {
+        Mode::Tier(t) => format!("recheck in tier {}", name(t)),
+        other => format!("recheck in {other:?}"),
+    });
+    let prove = || prove(program, witness, public_input, log_inv_rate);
+    let again = catch(|| {
+        let _restore = Restore;
+        match mode {
+            Mode::Tier(tier) => dispatch::__with_tier(tier, prove),
+            Mode::LowMemory => {
+                TieredProver::set_low_memory(true);
+                prove()
+            }
+            Mode::Keep(bytes) => {
+                pcs::whir::__set_keep_codeword_max_bytes(bytes);
+                dispatch::__with_tier(dispatch::Tier::base, prove)
+            }
+        }
+    });
+    let what = match mode {
+        Mode::Tier(t) => format!("tier {}", name(t)),
+        other => format!("{other:?}"),
+    };
     let detail = format!(
-        "tiers {} and {}, rate {log_inv_rate}, {} instructions, public input {public_input:?}, {} threads",
+        "{what} against tier {}, rate {log_inv_rate}, {} instructions, public input {public_input:?}, {} threads",
         name(here),
-        name(other),
         program.prog.len(),
         crate::pick::threads()
     );
+    let what = match mode {
+        Mode::Keep(_) => "keeping no codeword".to_string(),
+        _ => what,
+    };
     match again {
         Ok(Ok((again, _))) if again == proof => Ok(()),
         Ok(Ok(_)) => Err(Finding::high(
-            format!(
-                "determinism: tiers {} and {} prove differently",
-                name(here),
-                name(other)
-            ),
+            format!("determinism: {what} proves differently from tier {}", name(here)),
             detail,
         )),
         Ok(Err(e)) => Err(Finding::high(
-            format!("determinism: tier {} refuses what {} proves", name(other), name(here)),
+            format!("determinism: {what} refuses what tier {} proves", name(here)),
             format!("{detail}: {e}"),
         )),
         Err((message, location)) => Err(Finding::panic(&message, &location)
-            .in_context(&format!("determinism: tier {} panics", name(other)))
+            .in_context(&format!("determinism: {what} panics"))
             .with_severity(Severity::High)),
+    }
+}
+
+/// The bytes `target` proved for `scenario` must be those every other process proved for it, in any tier, thread count
+/// or build of this protocol version (`aggregation::PROTOCOL_VERSION`), on any machine that shares `ctx.dir`'s
+/// `digests/`: the first writes their digest with its environment, each later one compares. Clear `digests/` after a
+/// change to the proof's bytes that keeps the version.
+pub fn same_everywhere(ctx: &Ctx, target: &str, scenario: &str, bytes: &[u8]) -> crate::Outcome {
+    let hex = |bytes: &[u8]| -> String {
+        keccak256::hash(bytes)[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    };
+    let path = ctx.path(&format!(
+        "digests/v{}/{target}/{}",
+        aggregation::PROTOCOL_VERSION,
+        hex(scenario.as_bytes())
+    ));
+    let mine = format!("{} {}", hex(bytes), crate::pick::case_env());
+    match std::fs::read_to_string(&path) {
+        Ok(theirs) if theirs.split(' ').next() == mine.split(' ').next() => {
+            ctx.note("same digest as an earlier process");
+            Ok(())
+        }
+        Ok(theirs) if !theirs.is_empty() => Err(Finding::high(
+            format!("determinism: {target} proves one scenario differently in two processes"),
+            format!("first: {theirs}\nnow:   {mine}"),
+        )),
+        _ => {
+            let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+            if std::fs::write(&tmp, &mine).is_ok() {
+                let _ = std::fs::rename(&tmp, &path);
+            }
+            Ok(())
+        }
     }
 }
 

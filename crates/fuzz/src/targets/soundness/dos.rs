@@ -35,7 +35,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let Some(honest) = draw(src, ctx)? else {
         return Ok(());
     };
-    let bytecode = honest.fixture.program.bytecode();
+    let bytecode = honest.program.bytecode();
     // The announcement: the memory's log size, the table row counts, the rate.
     let mut sizes: Vec<u64> = std::iter::once(honest.summary.log_memory as u64)
         .chain(honest.summary.table_rows.iter().copied())

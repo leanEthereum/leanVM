@@ -14,10 +14,10 @@ A fuzzer for the prover, the verifier and the public API, by priority:
 cargo leanvm-fuzz run --duration 24h                   # every target; forever without --duration
 cargo leanvm-fuzz run --targets isa,soundness --jobs 8
 cargo leanvm-fuzz report                               # what it found, worst first
-fuzz/campaign.sh --duration 24h --tiers                # every CPU tier, plus --libfuzzer-jobs N (bash 4+)
+fuzz/campaign.sh --duration 24h --tiers                # every CPU tier, a release-profile worker, --libfuzzer-jobs N
 ```
 
-`run` is a supervisor: it starts `--jobs` worker processes, gives each one target for a time slice (`--slice`), and schedules by power: each target gets at least its share of worker time (`--weights target=5,...`; 3 by default, 1 for `aggregate-forge`, since the guest is proved correct in Lean), and one whose time keeps reaching new behaviour earns up to five times more. Each worker draws its CPU tier (`LEANVM_TIER`, among `--tiers`, by default every tier this build runs here) and its thread count (`LEANVM_NUM_THREADS`, 1 included, unless `--threads`). A worker that panics, aborts, overflows its stack, exceeds `--mem-limit-mb`, or spends longer on one case than its target's timeout (`--timeout-scale`) is recorded against the case it announced, and replaced; a hang is High. Everything persists in `--out` (`fuzz-out`): a restart resumes the corpus and findings under a new seed (`--seed` fixes it).
+`run` is a supervisor: it starts `--jobs` worker processes, gives each one target for a time slice (`--slice`), and schedules by power: each target gets at least its share of worker time (`--weights target=5,...`; 3 by default, 1 for `aggregate-forge`, since the guest is proved correct in Lean), and one whose time keeps reaching new behaviour earns up to five times more. Each worker draws its CPU tier (`LEANVM_TIER`, among `--tiers`, by default every tier this build runs here) and its thread count (`LEANVM_NUM_THREADS`, among 1, 2, 3, 5, 8, 16 and 32 up to `--max-threads`, whatever the cores, unless `--threads`). One case in twenty replays a corpus entry unmutated. A worker that panics, aborts, overflows its stack, exceeds `--mem-limit-mb`, or spends longer on one case than its target's timeout (`--timeout-scale`) is recorded against the case it announced, and replaced; a hang is High. Everything persists in `--out` (`fuzz-out`): a restart resumes the corpus and findings under a new seed (`--seed` fixes it).
 
 `cargo leanvm-fuzz` builds with the `fuzz` profile: release speed with `debug_assert!` and overflow checks on. On a new machine, `LEANVM_FUZZ_SELFTEST=1 cargo leanvm-fuzz run --targets selftest --duration 3m --mem-limit-mb 4096` checks that every kind of failure is caught: each `selftest-*` target fails one way on purpose.
 
@@ -30,7 +30,7 @@ RUSTFLAGS="-C target-cpu=x86-64" RUSTC_WRAPPER=$PWD/scripts/tier-rustc \
   cargo build --profile fuzz -p leanvm-fuzz --features cpu_tiers --target-dir target/tiers
 ```
 
-Every honest proof (`honest::prove_honest`) is made in the worker's tier, and now and then again in another tier this build runs here (`dispatch::__with_tier`): the bytes must be equal.
+Every honest proof (`honest::prove_honest`) is made in the worker's tier, and now and then again in another mode, whose bytes must be equal: another tier this build runs here (`dispatch::__with_tier`), low-memory mode, or the build's own tier keeping no codeword at any size (`pcs`'s `fuzzing` hook). Some proofs also leave their digest under `<out>/cache/digests/v<PROTOCOL_VERSION>/` (`honest::same_everywhere`): a later process, in another tier or thread count, replaying the same case must match it, and a campaign directory copied between machines compares them too. Clear `digests/` after a change to the proof's bytes that keeps `PROTOCOL_VERSION`.
 
 ## Triage
 
@@ -59,7 +59,7 @@ A finding triaged as benign goes in `crates/fuzz/suppressions.txt` (or a campaig
 
 ## How a case works
 
-A target is a function of a `Source`: every choice it makes is read from a byte string. A case is a prefix (empty, or a corpus entry mutated AFL-style) followed by an endless tail from a seed, so `(prefix, seed)` replays it, and the bytes it consumed replay it with no seed. Targets note the behaviours they reach (`ctx.note`: a fault, a rate, a table height, a verifier error); a case reaching a note new to its target joins the corpus (`<out>/corpus/<target>/`), the coverage signal on a stable toolchain. Each case also notes the power of two its peak heap falls in, so the campaign climbs toward expensive inputs, and a cheap case past 4 GiB is a finding.
+A target is a function of a `Source`: every choice it makes is read from a byte string. A case is a prefix (empty, or a corpus entry mutated AFL-style) followed by an endless tail from a seed, so `(prefix, seed)` replays it, and the bytes it consumed replay it with no seed. Targets note the behaviours they reach (`ctx.note`: a fault, a rate, a table height, a verifier error); a case reaching a note new to its target joins the corpus (`<out>/corpus/<target>/`), the coverage signal on a stable toolchain. Each case also notes the power of two its peak heap falls in, so the campaign climbs toward expensive inputs, and a cheap case past 4 GiB is a finding. The binary's allocator fills every fresh allocation with `0xA5`, so a read before a write sees garbage, as under jemalloc, rather than a zero page.
 
 ## libFuzzer
 

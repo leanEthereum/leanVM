@@ -22,8 +22,8 @@ pub struct CampaignArgs {
     pub slice: Duration,
     /// `None` draws each worker's `LEANVM_NUM_THREADS`, so proofs run at many thread counts.
     pub threads: Option<usize>,
-    /// The CPUs the drawn thread counts share.
-    pub cpus: usize,
+    /// The most threads a worker draws.
+    pub max_threads: usize,
     pub mem_limit_mb: Option<u64>,
     pub timeout_scale: f64,
     pub weights: BTreeMap<String, u32>,
@@ -43,6 +43,9 @@ struct TargetStats {
     /// The largest peak heap of any case, in bytes.
     peak: u64,
 }
+
+/// The thread counts a worker draws from.
+const THREAD_COUNTS: [usize; 7] = [1, 2, 3, 5, 8, 16, 32];
 
 /// A target's share of worker time when `--weights` does not name it.
 const DEFAULT_WEIGHT: u32 = 3;
@@ -189,8 +192,16 @@ pub fn run(store: &Store, args: CampaignArgs) {
             let id = format!("w{spawned}");
             spawned += 1;
             let threads = args.threads.unwrap_or_else(|| {
-                let fair = (args.cpus / args.jobs).max(1);
-                [1, 2, 3, fair, fair, fair][seed.below(6) as usize]
+                // Whatever the cores: a thread count past them still splits the work differently.
+                let counts: Vec<usize> = THREAD_COUNTS
+                    .iter()
+                    .copied()
+                    .filter(|&n| n <= args.max_threads)
+                    .collect();
+                counts
+                    .get(seed.below(counts.len() as u64) as usize)
+                    .copied()
+                    .unwrap_or(1)
             });
             let tier = args.tiers[seed.below(args.tiers.len() as u64) as usize].clone();
             let stderr = std::fs::File::create(store.worker_file(&id, "stderr")).expect("worker stderr");

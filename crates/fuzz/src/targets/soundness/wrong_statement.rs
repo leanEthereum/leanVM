@@ -11,7 +11,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let Some(honest) = draw(src, ctx)? else {
         return Ok(());
     };
-    let program = &honest.fixture.program;
+    let program = &honest.program;
     let mut public_input = honest.public_input;
     let edited;
     let (bytecode, what) = match src.below(4) {
@@ -58,10 +58,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     if what.starts_with("public") && public_input == honest.public_input {
         return Ok(());
     }
-    let context = format!(
-        "fixture {} at rate {}: {what}",
-        honest.fixture.name, honest.log_inv_rate
-    );
+    let context = format!("fixture {} at rate {}: {what}", honest.name, honest.log_inv_rate);
     let error = judge_forgery(bytecode, &public_input, honest.proof, &context)?;
     ctx.note(format!("{what} rejected {error:?}"));
     Ok(())

@@ -11,6 +11,9 @@ use std::collections::BTreeSet;
 use std::io::Write;
 use std::time::{Duration, Instant};
 
+/// The share of cases, in percent, that replay a corpus entry unmutated.
+const REPLAY_PERCENT: u64 = 5;
+
 pub struct WorkerArgs {
     pub target: &'static Target,
     pub id: String,
@@ -44,18 +47,24 @@ pub fn run(store: &Store, args: WorkerArgs) {
             corpus = store.corpus(args.target.name);
             last_sync = Instant::now();
         }
-        // Mostly fresh cases while the corpus is small, mostly its neighbours once it has grown.
-        let mutate_share = (corpus.len() as u64 * 4).min(70);
-        let prefix = if !corpus.is_empty() && rng.below(100) < mutate_share {
-            let base = &corpus[rng.below(corpus.len() as u64) as usize];
-            let other = &corpus[rng.below(corpus.len() as u64) as usize];
-            mutate(base, &mut rng, Some(other))
+        // Now and then a corpus entry as it is: the honest proofs it makes are compared, by digest, with those of the
+        // process that first made them, in another tier and thread count (`honest::same_everywhere`).
+        let case = if !corpus.is_empty() && rng.below(100) < REPLAY_PERCENT {
+            CaseInput::decode(&corpus[rng.below(corpus.len() as u64) as usize])
         } else {
-            Vec::new()
-        };
-        let case = CaseInput {
-            prefix,
-            tail_seed: Some(rng.next_u64()),
+            // Mostly fresh cases while the corpus is small, mostly its neighbours once it has grown.
+            let mutate_share = (corpus.len() as u64 * 4).min(70);
+            let prefix = if !corpus.is_empty() && rng.below(100) < mutate_share {
+                let base = &corpus[rng.below(corpus.len() as u64) as usize];
+                let other = &corpus[rng.below(corpus.len() as u64) as usize];
+                mutate(base, &mut rng, Some(other))
+            } else {
+                Vec::new()
+            };
+            CaseInput {
+                prefix,
+                tail_seed: Some(rng.next_u64()),
+            }
         };
         let encoded = case.encode();
         let _ = case_file.set_len(encoded.len() as u64);

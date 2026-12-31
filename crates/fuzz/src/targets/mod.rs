@@ -10,6 +10,10 @@ pub mod decoders;
 pub mod isa;
 #[cfg(feature = "kernels")]
 pub mod kernels;
+#[cfg(feature = "liveness")]
+pub mod liveness;
+#[cfg(feature = "schemes")]
+pub mod schemes;
 #[cfg(feature = "soundness")]
 pub mod soundness;
 
@@ -26,13 +30,19 @@ pub fn all() -> Vec<&'static Target> {
     all.extend(aggregation::TARGETS);
     #[cfg(feature = "kernels")]
     all.extend(kernels::TARGETS);
+    #[cfg(feature = "liveness")]
+    all.extend(liveness::TARGETS);
+    #[cfg(feature = "schemes")]
+    all.extend(schemes::TARGETS);
     all
 }
 
 /// Drop every hook a case armed and no prover took, so it cannot fire in the next case.
 pub fn disarm_all() {
     #[cfg(feature = "soundness")]
-    fiat_shamir_prover::tamper::disarm();
-    #[cfg(feature = "aggregation")]
+    {
+        fiat_shamir_prover::tamper::disarm();
+        lean_vm_core::cpu::tamper::disarm();
+    }
     ::aggregation::fuzzing::disarm();
 }

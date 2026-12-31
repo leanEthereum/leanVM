@@ -7,7 +7,7 @@
 //! on the halt pc, which never runs but turns segments off, gives the same memory and rows, and now and then the same
 //! proof.
 
-use super::asm::{Frame, Kind, LoopRun, Prog, Region, addr, word};
+use super::asm::{Frame, Info, Kind, LoopRun, Prog, Region, addr, word};
 use super::random::{finish, start};
 use super::{Case, STATIC_BASE, check};
 use crate::honest::{self, Witness};
@@ -101,11 +101,23 @@ pub fn one_loop(
         0 => src.range(2, 24),
         1 => src.range(22, 30),
         2 => src.range(30, 80),
-        // Long loops of short bodies: runs near the proving caps.
-        3 if !in_fn && src.chance(1, 4) => src.range(1000, 6000),
+        // Long loops of short bodies: runs near the proving caps, and past them, which run and are not proven.
+        3 if !in_fn && src.chance(1, 4) => {
+            if src.chance(1, 3) {
+                1 << src.range(14, 17)
+            } else {
+                src.range(1000, 6000)
+            }
+        }
         _ => src.range(80, 400),
     };
-    let steps = if n >= 1000 { src.size(6) } else { src.size(40) };
+    let steps = if n < 1000 {
+        src.size(40)
+    } else if n < 10_000 {
+        src.size(6)
+    } else {
+        src.size(2)
+    };
     let frames = if src.bool() && !in_fn {
         Frames::Hinted
     } else {
@@ -132,7 +144,13 @@ pub fn one_loop(
 
     // The host: reserve or point to the first frame, write its argument, enter.
     let a0 = src.edgy_u64().max(1);
-    let a0_cell = host.set(word(a0));
+    // A geometric argument may lie outside `K`: its ratio is in `K`.
+    let a0_word = if arg == Arg::Geometric && src.bool() {
+        F192::new(a0, src.u64(), src.u64())
+    } else {
+        word(a0)
+    };
+    let a0_cell = host.set(a0_word);
     let (p, patch) = match frames {
         Frames::Hinted => {
             let p = host.fresh(1);
@@ -235,12 +253,28 @@ pub fn one_loop(
         body.wrote(prev, Kind::NzK.info());
         (at, s, prev)
     });
+    // The argument written to the next frame through a link, before the iteration computes it.
+    let mut linked_arg = false;
     if arg != Arg::None {
-        body.wrote(ARG, Kind::NzK.info());
+        let info = if a0_word.c1 == 0 && a0_word.c2 == 0 {
+            Kind::NzK.info()
+        } else {
+            Info { nz: true, ..Info::ANY }
+        };
+        body.wrote(ARG, info);
         let a = match arg {
             Arg::Geometric => {
                 let f = body.set(word(src.edgy_u64().max(1)));
                 let a = body.fresh(1);
+                if src.chance(1, 3) {
+                    body.op(Op::Deref {
+                        o1: NEXT,
+                        o2: ARG,
+                        o3: a,
+                    });
+                    linked_arg = true;
+                    notes.push("loop argument through a link".into());
+                }
                 body.op(Op::Mul { a: ARG, b: f, c: a });
                 a
             }
@@ -265,13 +299,24 @@ pub fn one_loop(
                 a
             }
         };
-        body.wrote(a, Kind::NzK.info());
-        body.op(Op::Deref {
-            o1: NEXT,
-            o2: ARG,
-            o3: a,
-        });
+        body.wrote(a, info);
+        if !linked_arg {
+            body.op(Op::Deref {
+                o1: NEXT,
+                o2: ARG,
+                o3: a,
+            });
+        }
     }
+    // The cell written ahead holds one word, which each iteration may also write itself.
+    let ahead_word = ahead.map(|x| {
+        let v = Frame::value(src);
+        if src.bool() {
+            body.set_at(x, v);
+            notes.push("loop writes ahead and its own".into());
+        }
+        v
+    });
     // Pointers to cells of the iteration's own, in a static scratch area.
     if src.bool() && !in_fn {
         let width = src.range(1, 4) as u32;
@@ -330,8 +375,8 @@ pub fn one_loop(
             body.step(src, prog);
         }
     }
-    if let Some(x) = ahead {
-        let (w, _) = body.pick(src, |_| true).unwrap();
+    if let (Some(x), Some(v)) = (ahead, ahead_word) {
+        let w = body.set(v);
         body.op(Op::Deref { o1: NEXT, o2: x, o3: w });
         notes.push("loop writes ahead".into());
     }
@@ -486,8 +531,20 @@ pub fn one_loop(
             Custom::Scratch { .. } | Custom::Size { .. } => F192::ZERO,
         })
         .collect();
-    for (k, entry) in entries.enumerate() {
+    // Entries past the last iteration, which no hint pops.
+    let surplus = if src.chance(1, 6) { src.range(1, 40) } else { 0 };
+    if surplus > 0 {
+        notes.push("loop stream surplus".into());
+    }
+    let surplus = (0..surplus).map(|_| match frames {
+        Frames::Hinted => vec![addr(fp(n)), addr(fp(n)), word(1), word(0)],
+        Frames::Computed => vec![word(1), word(0)],
+    });
+    for (k, entry) in entries.chain(surplus).enumerate() {
         prog.push_entry(&loop_stream, entry);
+        if k >= n {
+            continue;
+        }
         for ((name, custom), next) in customs.iter().zip(&mut next_arg) {
             let v = match *custom {
                 Custom::Scratch { base, width } => addr(base + k as u32 * width),
@@ -550,7 +607,19 @@ fn serial(program: &Program) -> Program {
 fn serial_matches(src: &mut Source, ctx: &Ctx, case: &Case) -> Outcome {
     let serial_program = serial(&case.program);
     let w: &Witness = &case.witness;
+    lean_vm_core::cpu::__take_segment_loops();
     let a = honest::execute(&case.program, w, case.public_input)?;
+    let (dispatched, merged, segments) = lean_vm_core::cpu::__take_segment_loops();
+    if dispatched == 0 {
+        ctx.note("segments: none");
+    } else {
+        ctx.note(format!("segments: {merged} of {dispatched} loops merged"));
+        ctx.note(format!(
+            "segments: {}",
+            if merged == dispatched { "merged" } else { "fell back" }
+        ));
+        ctx.note(format!("segments: 2^{} per loop", (segments / dispatched).ilog2()));
+    }
     let b = honest::execute(&serial_program, w, case.public_input)?;
     let differ = |what: String| {
         Err(super::with_repro(

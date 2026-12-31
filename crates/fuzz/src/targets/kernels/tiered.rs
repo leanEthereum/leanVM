@@ -1,27 +1,13 @@
 //! The kernels the shared crates dispatch through `TieredProver`, in every CPU tier this machine runs, each against a
-//! reference; the multilinear kernels of `primitives`; and leanPCS's commit, open and verify.
+//! reference (`commit_shake` is `kernel-merkle`'s); the multilinear kernels of `primitives`; and leanPCS's commit, open
+//! and verify.
 
-use super::reference::{evaluate, shake_root, shake40};
-use super::{all, e, refuse, ve, words};
-use crate::{Ctx, Finding, Outcome, Source};
-use dispatch::{__tiers_here, __with_tier, TieredProver};
+use super::{all, e, in_tiers, refuse, ve, words};
+use crate::{Ctx, Outcome, Source};
+use dispatch::{__tiers_here, TieredProver};
 use primitives::field::{F64, F192};
 use primitives::multilinear::{eq_eval, eq_table, eq_table_serial, mle_eval, mle_eval_par};
-use verifier::{E, INITIAL_FOLDING_FACTOR, K};
-
-/// `f()` in every tier, each against `want`.
-fn in_tiers<T: PartialEq + std::fmt::Debug>(kernel: &str, want: &T, detail: &str, f: impl Fn() -> T) -> Outcome {
-    for tier in __tiers_here() {
-        let got = __with_tier(tier, &f);
-        if got != *want {
-            return Err(Finding::high(
-                format!("{kernel} in tier {tier:?} disagrees with its reference"),
-                format!("{detail}\ngot {got:?}\nwant {want:?}"),
-            ));
-        }
-    }
-    Ok(())
-}
+use verifier::{E, K};
 
 /// The multilinear extension of `words`, zero past their end, at `point`, variable `k` an index's bit `k`: the table
 /// folded one variable at a time, lowest first.
@@ -36,7 +22,6 @@ fn mle(words: &[u64], point: &[E]) -> E {
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     ctx.note(format!("tiers {:?}", __tiers_here()));
-    commit_shake(src)?;
     multilinear(src, ctx)?;
 
     // Rows of K words against E weights, both ways.
@@ -65,24 +50,6 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         lean_pcs_round_trip(src)?;
     }
     Ok(())
-}
-
-/// The root of `commit_shake` against the encode and the tree by their definitions: lane `t` is the `t`-th block of
-/// the words, as novel-basis coefficients evaluated on the domain, a leaf is a position's lanes, lane 0 first.
-fn commit_shake(src: &mut Source) -> Outcome {
-    let (log_n, rate) = (src.range(INITIAL_FOLDING_FACTOR + 1, 10), src.range(1, 3));
-    let w = words(src, 1 << log_n);
-    let log_rows = log_n - INITIAL_FOLDING_FACTOR;
-    let lanes: Vec<Vec<u64>> = w.chunks(1 << log_rows).map(<[u64]>::to_vec).collect();
-    let code = evaluate(&lanes, log_rows + rate);
-    let leaves = (0..1 << (log_rows + rate))
-        .map(|i| shake40(&code.iter().flat_map(|lane| lane[i].to_le_bytes()).collect::<Vec<_>>()))
-        .collect();
-    let want = shake_root(leaves);
-    let detail = format!("2^{log_n} words at rate {rate}: {w:x?}");
-    in_tiers("commit_shake", &want, &detail, || {
-        TieredProver::commit_shake(&w, rate).1
-    })
 }
 
 /// `mle_eval` in every tier, and `primitives`' eq tables and evaluations, against plain products and folds.
@@ -126,9 +93,10 @@ fn multilinear(src: &mut Source, ctx: &Ctx) -> Outcome {
     )
 }
 
-/// Commit, open and verify the smallest leanPCS polynomial, then forge the claim or the proof.
+/// Commit, open and verify a leanPCS polynomial of the smallest size or the next, whose tree is cut, then forge the
+/// claim or the proof.
 fn lean_pcs_round_trip(src: &mut Source) -> Outcome {
-    let n = lean_pcs::MIN_VARIABLES;
+    let n = lean_pcs::MIN_VARIABLES + src.below(2);
     let w = words(src, 1 << n);
     let point: Vec<E> = (0..n).map(|_| ve(e(src))).collect();
     let (claim, proof) = lean_pcs::open(lean_pcs::commit(w.clone()), &point);

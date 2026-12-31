@@ -49,7 +49,9 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     // A hint's parameters out of range reach the executor only from a hand-built program: `lean_vm` exposes no
     // program, and the guest's are the compiler's, pinned by `guest/digests.txt`. So a panic there is Low.
     outcome.map_err(|f| {
-        if f.key.contains("panic at") {
+        if f.key
+            .starts_with("isa-edge: execute: panic at crates/prover/lean_vm_core/src/cpu/execute.rs")
+        {
             f.with_severity(Severity::Low)
         } else {
             f

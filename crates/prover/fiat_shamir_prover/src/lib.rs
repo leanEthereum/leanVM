@@ -161,9 +161,14 @@ impl FiatShamirState {
             })
         };
         let nonce = nonce.ok_or(GrindFailed)?;
-        self.absorb(F192::new(nonce, 0, 0), DS_POW_NONCE);
-        self.ground = Some(self.duplex());
+        self.bind_nonce(F192::new(nonce, 0, 0));
         Ok(Some(nonce))
+    }
+
+    /// Binds a grinding nonce and draws the challenge it grinds, kept for the next [`Self::sample`].
+    fn bind_nonce(&mut self, nonce: F192) {
+        self.absorb(nonce, DS_POW_NONCE);
+        self.ground = Some(self.duplex());
     }
 }
 

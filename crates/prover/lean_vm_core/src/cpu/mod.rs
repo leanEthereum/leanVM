@@ -24,6 +24,8 @@ mod execute;
 pub mod hints;
 mod layout;
 mod segments;
+#[cfg(feature = "fuzzing")]
+pub mod tamper;
 mod trace;
 pub(crate) use execute::Cell;
 pub use execute::{ExecError, Execution, Fault, Memory, execute};
@@ -224,6 +226,8 @@ fn prove_execution(
     }
     let cycles = exec.cycles;
     let mut w = crate::stage!("Build witness", || build(program, &exec, layout, keccak_blocks));
+    #[cfg(feature = "fuzzing")]
+    tamper::apply(&mut w);
     let memory_used = exec.mem_used;
     drop(exec);
     let committed_size = w.committed_size();
@@ -333,6 +337,14 @@ fn finish_claims(
         }
     }
     slot_claims(l, claims)
+}
+
+/// The loops this thread's runs dispatched as parallel segments since the last call, those whose segments merged, and
+/// their segments: for the fuzzer, which checks that loops dispatch.
+#[cfg(feature = "fuzzing")]
+#[doc(hidden)]
+pub fn __take_segment_loops() -> (usize, usize, usize) {
+    segments::take_loops()
 }
 
 /// A field element in the `verifier` crate's type, and back: the same limbs, no arithmetic.

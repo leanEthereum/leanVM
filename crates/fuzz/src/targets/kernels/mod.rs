@@ -2,14 +2,17 @@
 //! machine runs, against plain references written here. A disagreement is High: two implementations of one function
 //! differ. A forgery accepted is Critical.
 
-use crate::{Cost, Source, Target};
+use crate::{Cost, Outcome, Source, Target};
 
+mod bits;
 mod da;
 mod field;
 mod hash;
+mod merkle;
 mod ntt;
+mod parallel;
+mod sponge;
 mod tiered;
-mod vrf;
 
 pub static TARGETS: &[&Target] = &[
     &Target {
@@ -31,6 +34,30 @@ pub static TARGETS: &[&Target] = &[
         run: ntt::run,
     },
     &Target {
+        name: "kernel-merkle",
+        about: "Keccak and SHAKE commitments in every tier against the scalar transform and a tree hashed here, across the cut; openings read back by the verifier, edited ones refused",
+        cost: Cost::Cheap,
+        run: merkle::run,
+    },
+    &Target {
+        name: "kernel-sponge",
+        about: "the Fiat-Shamir duplex and its grind, serial and pooled, against a duplex written here and the verifier's transcript; the smallest nonce",
+        cost: Cost::Cheap,
+        run: sponge::run,
+    },
+    &Target {
+        name: "kernel-bits",
+        about: "the bit transpose, the bit fold and streaming copies against bit loops",
+        cost: Cost::Cheap,
+        run: bits::run,
+    },
+    &Target {
+        name: "kernel-parallel",
+        about: "every thread-pool primitive at edge counts and chunks against a sequential loop; find_first's minimality; panics and nested dispatch",
+        cost: Cost::Cheap,
+        run: parallel::run,
+    },
+    &Target {
         name: "kernel-tiered",
         about: "commit_shake, mle_eval, combine_rows and dot_rows in every tier against references; leanPCS round trips",
         cost: Cost::Cheap,
@@ -41,12 +68,6 @@ pub static TARGETS: &[&Target] = &[
         about: "LeanDA's encoding against a naive evaluation, its commitment against sha3, cell openings and forgeries",
         cost: Cost::Cheap,
         run: da::run,
-    },
-    &Target {
-        name: "kernel-vrf",
-        about: "pruned leanVRF keys against a reference tree, cache round trips, forged proofs and caches",
-        cost: Cost::Cheap,
-        run: vrf::run,
     },
 ];
 
@@ -59,6 +80,20 @@ pub fn all(checks: &[(&str, bool)], detail: impl FnOnce() -> String) -> crate::O
         )),
         None => Ok(()),
     }
+}
+
+/// `f()` in every tier this build runs here, each against `want`.
+pub fn in_tiers<T: PartialEq + std::fmt::Debug>(kernel: &str, want: &T, detail: &str, f: impl Fn() -> T) -> Outcome {
+    for tier in dispatch::__tiers_here() {
+        let got = dispatch::__with_tier(tier, &f);
+        if got != *want {
+            return Err(crate::Finding::high(
+                format!("{kernel} in tier {tier:?} disagrees with its reference"),
+                format!("{detail}\ngot {got:?}\nwant {want:?}"),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Critical if `accepted`: a forgery of `what` passed.
@@ -190,7 +225,7 @@ pub mod reference {
     }
 
     /// The largest domain, as a logarithm.
-    pub const DIM: usize = 14;
+    pub const DIM: usize = 17;
 
     impl Novel {
         /// The table, by the products themselves, built once.

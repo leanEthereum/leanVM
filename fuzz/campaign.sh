@@ -2,8 +2,11 @@
 # One command for a dedicated machine: the supervised campaign over every target, and optionally libFuzzer jobs on the
 # cheap targets beside it, both reading and writing the same corpus under $OUT.
 #
-#   fuzz/campaign.sh [--duration 24h] [--jobs N] [--tiers] [--libfuzzer-jobs M] [--out DIR] [-- extra `run` args]
+#   fuzz/campaign.sh [--duration 24h] [--jobs N] [--tiers] [--release-jobs R] [--libfuzzer-jobs M] [--out DIR]
+#                    [-- extra `run` args]
 #
+# --release-jobs (1 by default) runs that many more workers on a build of the `release` profile, what ships (thin LTO,
+# no overflow checks), under $OUT-release: the `fuzz` profile's checks change the code the optimizer sees.
 # --tiers builds every CPU tier (`cpu_tiers`, `scripts/tier-rustc`, an x86-64 or generic aarch64 baseline), so the
 # workers prove in each tier this CPU runs. libFuzzer needs `cargo install cargo-fuzz` and a nightly toolchain; with
 # --libfuzzer-jobs 0 (the default) it is not used.
@@ -13,6 +16,7 @@ OUT=fuzz-out
 DURATION=""
 JOBS=""
 TIERS=0
+RELEASE_JOBS=1
 LIBFUZZER_JOBS=0
 SLICE=1800
 EXTRA=()
@@ -22,6 +26,7 @@ while [[ $# -gt 0 ]]; do
     --duration) DURATION=$2; shift 2 ;;
     --jobs) JOBS=$2; shift 2 ;;
     --tiers) TIERS=1; shift ;;
+    --release-jobs) RELEASE_JOBS=$2; shift 2 ;;
     --libfuzzer-jobs) LIBFUZZER_JOBS=$2; shift 2 ;;
     --libfuzzer-slice) SLICE=$2; shift 2 ;;
     --) shift; EXTRA=("$@"); break ;;
@@ -29,15 +34,20 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 mkdir -p "$OUT"
-if [[ $TIERS == 1 ]]; then
-  [[ $(uname -m) == x86_64 ]] && BASE=x86-64 || BASE=generic
-  RUSTFLAGS="-C target-cpu=$BASE" RUSTC_WRAPPER=$PWD/scripts/tier-rustc \
-    cargo build --profile fuzz -p leanvm-fuzz --features cpu_tiers --target-dir target/tiers
-  BIN=target/tiers/fuzz/leanvm-fuzz
-else
-  cargo build --profile fuzz -p leanvm-fuzz
-  BIN=target/fuzz/leanvm-fuzz
-fi
+# build PROFILE: the binary's path.
+build() {
+  if [[ $TIERS == 1 ]]; then
+    [[ $(uname -m) == x86_64 ]] && BASE=x86-64 || BASE=generic
+    RUSTFLAGS="-C target-cpu=$BASE" RUSTC_WRAPPER=$PWD/scripts/tier-rustc \
+      cargo build --profile "$1" -p leanvm-fuzz --features cpu_tiers --target-dir target/tiers >&2
+    echo "target/tiers/$1/leanvm-fuzz"
+  else
+    cargo build --profile "$1" -p leanvm-fuzz >&2
+    echo "target/$1/leanvm-fuzz"
+  fi
+}
+BIN=$(build fuzz)
+[[ "$RELEASE_JOBS" -gt 0 ]] && RELEASE_BIN=$(build release)
 
 ARGS=(run --out "$OUT")
 [[ -n "$DURATION" ]] && ARGS+=(--duration "$DURATION")
@@ -45,6 +55,11 @@ ARGS=(run --out "$OUT")
 "$BIN" "${ARGS[@]}" "${EXTRA[@]}" &
 SUPERVISOR=$!
 trap 'kill $SUPERVISOR 2>/dev/null; kill $(jobs -p) 2>/dev/null; wait' EXIT INT TERM
+if [[ "$RELEASE_JOBS" -gt 0 ]]; then
+  ARGS=(run --out "$OUT-release" --jobs "$RELEASE_JOBS")
+  [[ -n "$DURATION" ]] && ARGS+=(--duration "$DURATION")
+  "$RELEASE_BIN" "${ARGS[@]}" "${EXTRA[@]}" &
+fi
 
 if [[ "$LIBFUZZER_JOBS" -gt 0 ]]; then
   # The cheap targets: where coverage guidance pays and a case is microseconds.

@@ -82,7 +82,7 @@ pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 /// The fuzzer's hooks into the next node this thread aggregates.
 #[cfg(feature = "fuzzing")]
 pub mod fuzzing {
-    use super::hints::{FORGE, REFUSAL};
+    use super::hints::{EXECUTE_ONLY, FORGE, REFUSAL, RUN};
     use primitives::field::F192;
 
     /// Edit the next node's hint streams, each a name and its entries in the order the guest pops them, before it is
@@ -91,9 +91,20 @@ pub mod fuzzing {
         FORGE.with(|f| *f.borrow_mut() = Some(Box::new(move |hints| forge(&mut hints.0))));
     }
 
-    /// Drop an edit no node took.
+    /// Drop an edit or a stop no node took.
     pub fn disarm() {
         FORGE.with(|f| f.borrow_mut().take());
+        EXECUTE_ONLY.with(|e| e.set(false));
+    }
+
+    /// Stop the next node this thread aggregates after its run, with `AggregateError::ProvingFailed`.
+    pub fn execute_next() {
+        EXECUTE_ONLY.with(|e| e.set(true));
+    }
+
+    /// The run of the last node [`execute_next`] stopped: its stats and memory size, or why it failed.
+    pub fn take_run() -> Option<Result<(isa::Stats, usize), String>> {
+        RUN.with(|r| r.borrow_mut().take())
     }
 
     /// Why the prover refused the last node this thread aggregated.

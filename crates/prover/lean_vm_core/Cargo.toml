@@ -7,6 +7,10 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# For the fuzzer: counters of the loops the executor runs as parallel segments, and edits of the committed witness (`cpu::tamper`). Never in a real build.
+fuzzing = []
+
 [dependencies]
 isa.workspace = true
 parallel.workspace = true

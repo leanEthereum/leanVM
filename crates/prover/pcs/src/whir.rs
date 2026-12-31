@@ -100,6 +100,17 @@ const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
 
 static LOW_MEMORY: AtomicBool = AtomicBool::new(false);
 
+/// [`KEEP_CODEWORD_MAX_BYTES`], or the fuzzer's smaller bound, so that the paths above it run at small sizes.
+#[cfg(feature = "fuzzing")]
+static KEEP_MAX_OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(KEEP_CODEWORD_MAX_BYTES);
+
+/// Sets the bound `KEEP_CODEWORD_MAX_BYTES` stands for, in this crate's copy only, not a CPU tier's.
+#[cfg(feature = "fuzzing")]
+#[doc(hidden)]
+pub fn __set_keep_codeword_max_bytes(bytes: usize) {
+    KEEP_MAX_OVERRIDE.store(bytes, Ordering::Relaxed);
+}
+
 /// Sets whether commits keep an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory, slower proving.
 pub fn set_low_memory(on: bool) {
     LOW_MEMORY.store(on, Ordering::Relaxed);
@@ -126,10 +137,14 @@ pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     log_n: usize,
     log_inv_rate: usize,
 ) -> ProverData<N, H> {
+    #[cfg(not(feature = "fuzzing"))]
+    let keep_max = KEEP_CODEWORD_MAX_BYTES;
+    #[cfg(feature = "fuzzing")]
+    let keep_max = KEEP_MAX_OVERRIDE.load(Ordering::Relaxed);
     let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
-        KEEP_CODEWORD_MAX_BYTES / 4
+        keep_max / 4
     } else {
-        KEEP_CODEWORD_MAX_BYTES
+        keep_max
     };
     commit_keeping(message, log_n, log_inv_rate, max_keep)
 }

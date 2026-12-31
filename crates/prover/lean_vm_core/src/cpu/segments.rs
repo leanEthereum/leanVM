@@ -181,10 +181,19 @@ fn predict(m: &Mem<'_>, pc: u32, stream: u32, at1: Start, frame1: &[Cell], at2: 
     })
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "fuzzing"))]
 thread_local! {
     /// Loops this thread dispatched as segments, and merged.
     pub(super) static LOOPS: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+    /// The segments of the loops it dispatched.
+    static SEGMENTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The loops this thread dispatched as segments since the last call, those that merged, and their segments.
+#[cfg(feature = "fuzzing")]
+pub(super) fn take_loops() -> (usize, usize, usize) {
+    let (dispatched, merged) = LOOPS.take();
+    (dispatched, merged, SEGMENTS.take())
 }
 
 /// Run `run` to its end, every loop the plan marks that qualifies as segments: `false` if a segment's check failed and
@@ -246,8 +255,11 @@ pub(super) fn run(
         m.reserve(reach as usize);
         m.g.grow_to(reach as usize);
         let merged = dispatch(plan, m, run, steps, &pred, &bounds);
-        #[cfg(test)]
-        LOOPS.with(|l| l.set((l.get().0 + 1, l.get().1 + usize::from(merged))));
+        #[cfg(any(test, feature = "fuzzing"))]
+        {
+            LOOPS.with(|l| l.set((l.get().0 + 1, l.get().1 + usize::from(merged))));
+            SEGMENTS.with(|c| c.set(c.get() + bounds.len() - 1));
+        }
         if !merged {
             return Ok(false);
         }

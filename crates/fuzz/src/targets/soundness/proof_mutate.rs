@@ -30,11 +30,11 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     ctx.note(format!("edit {}", edits[0]));
     let context = format!(
         "fixture {} at rate {}, edits {}",
-        honest.fixture.name,
+        honest.name,
         honest.log_inv_rate,
         edits.join(", ")
     );
-    let bytecode = honest.fixture.program.bytecode();
+    let bytecode = honest.program.bytecode();
     match judge_forgery(bytecode, &honest.public_input, &proof, &context) {
         Ok(error) => ctx.note(format!("{} rejected {error:?}", edits[0])),
         Err(finding) if finding.severity == Severity::Critical && honest.is_honest(ctx, &proof)? => {

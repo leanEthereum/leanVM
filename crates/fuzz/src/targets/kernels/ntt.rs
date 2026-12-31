@@ -6,6 +6,7 @@ use super::{all, words};
 use crate::{Ctx, Outcome, Source};
 use pcs::ntt::AdditiveNttF64;
 use primitives::field::F64;
+use verifier::K;
 
 /// Interleaved lanes of `n` words a row, against one evaluation per lane.
 fn lanes_are(data: &[F64], n: usize, want: &[Vec<u64>]) -> bool {
@@ -50,6 +51,30 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         ],
         || format!("dim {d}, rate {r}, {n} lanes: {coeffs:x?}; twiddle of layer {layer} block {block}"),
     )?;
+
+    // Large domains: the scalar transform at a few points against the naive evaluation, edges included.
+    if src.chance(1, 2) {
+        let (d, n) = (src.range(8, DIM), *src.pick(&[1, 2, 3, 8]));
+        ctx.note(format!("transform, dim {d}"));
+        let coeffs = words(src, n << d);
+        let mut data: Vec<F64> = coeffs.iter().copied().map(F64).collect();
+        AdditiveNttF64::standard(d).forward_transform(&mut data, n);
+        let novel = Novel::get();
+        let points: Vec<usize> = [0, 1, (1 << d) - 1]
+            .into_iter()
+            .chain((0..4).map(|_| src.below(1 << d)))
+            .collect();
+        let wrong = points.iter().copied().find(|&x| {
+            let basis = novel.basis_at(x, 1 << d);
+            (0..n).any(|l| {
+                let want = (0..1 << d).fold(K::ZERO, |acc, i| acc + K(coeffs[i * n + l]) * basis[i]);
+                data[x * n + l].0 != want.0
+            })
+        });
+        all(&[("AdditiveNttF64::forward_transform", wrong.is_none())], || {
+            format!("dim {d}, {n} lanes, at point {wrong:?}")
+        })?;
+    }
 
     // Large enough for the gathered passes: the encode against the scalar transform of the padded message.
     if src.chance(1, 2) {

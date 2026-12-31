@@ -14,6 +14,10 @@ fiat_shamir_prover.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 
+[features]
+# `__set_keep_codeword_max_bytes`, for the fuzzer.
+fuzzing = []
+
 [dev-dependencies]
 primitives = { workspace = true, features = ["test-util"] }
 rand.workspace = true

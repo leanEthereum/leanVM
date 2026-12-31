@@ -13,14 +13,20 @@ static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
-/// The system allocator, counting live and peak bytes across the process.
+/// The system allocator, counting live and peak bytes across the process, and poisoning what it hands out.
 pub struct Counting;
+
+/// What a fresh allocation holds: never zero, so that a read before a write sees garbage, as it may under jemalloc,
+/// and not the zero pages the system allocator often returns.
+const POISON: u8 = 0xA5;
 
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: forwarded unchanged.
         let p = unsafe { System.alloc(layout) };
         if !p.is_null() {
+            // SAFETY: `p` holds `layout.size()` bytes.
+            unsafe { p.write_bytes(POISON, layout.size()) };
             grew(layout.size());
         }
         p
@@ -46,6 +52,8 @@ unsafe impl GlobalAlloc for Counting {
         let p = unsafe { System.realloc(ptr, layout, new_size) };
         if !p.is_null() {
             if new_size >= layout.size() {
+                // SAFETY: `p` holds `new_size` bytes, of which the first `layout.size()` are the old block's.
+                unsafe { p.add(layout.size()).write_bytes(POISON, new_size - layout.size()) };
                 grew(new_size - layout.size());
             } else {
                 LIVE.fetch_sub(layout.size() - new_size, Relaxed);

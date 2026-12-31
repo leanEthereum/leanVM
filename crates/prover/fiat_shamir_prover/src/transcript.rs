@@ -21,6 +21,8 @@ pub struct ProverState {
 impl ProverState {
     /// `iv` and `public_input` seed the Fiat-Shamir state (see [`FiatShamirState::new`]).
     pub fn new(iv: [u64; 4], public_input: [u64; 4]) -> Self {
+        #[cfg(feature = "fuzzing")]
+        let (iv, public_input) = crate::tamper::take_seed().unwrap_or((iv, public_input));
         Self::from_fs(FiatShamirState::new(iv, public_input))
     }
 
@@ -121,8 +123,24 @@ impl ProverState {
     ///
     /// [`GrindFailed`] if no nonce below [`crate::GRIND_TRIES`] passes: the specification's prover gives no proof.
     pub fn grind(&mut self, bits: u32) -> Result<(), GrindFailed> {
+        #[cfg(feature = "fuzzing")]
+        let unground = self.fs.clone();
         if let Some(nonce) = self.fs.grind(bits)? {
-            self.send([nonce, 0, 0]);
+            let nonce = F192::new(nonce, 0, 0);
+            #[cfg(feature = "fuzzing")]
+            let nonce = match &mut self.tamper {
+                Some((tamper, sent)) => {
+                    *sent += 1;
+                    let forged = tamper(*sent - 1, nonce);
+                    if forged != nonce {
+                        self.fs = unground;
+                        self.fs.bind_nonce(forged);
+                    }
+                    forged
+                }
+                None => nonce,
+            };
+            self.send(nonce.to_limbs());
         }
         Ok(())
     }

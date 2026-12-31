@@ -17,17 +17,21 @@ doc = false
 
 # Each group of targets is a feature, all on by default, so a group builds alone.
 [features]
-default = ["isa", "soundness", "decoders", "aggregation", "kernels"]
+default = ["isa", "soundness", "decoders", "aggregation", "kernels", "liveness", "schemes"]
 # Random and edge-case bytecode straight into the VM: every valid run must prove, verify, and prove alike in every tier.
-isa = []
+isa = ["lean_vm_core/fuzzing"]
 # A malicious prover: mutated proofs, forged transcript messages, wrong statements.
-soundness = ["fiat_shamir_prover/fuzzing"]
+soundness = ["fiat_shamir_prover/fuzzing", "lean_vm_core/fuzzing"]
 # Every byte string a peer can send: proofs, aggregates, claims, signatures, LeanDA.
-decoders = ["dep:aggregation"]
+decoders = []
 # The public aggregation API: random scenarios must aggregate and verify; adversarial inputs give errors.
-aggregation = ["dep:aggregation", "dep:lean_vm"]
+aggregation = ["dep:lean_vm"]
 # Differential tests of the prover's kernels against plain references.
 kernels = ["dep:sha3"]
+# Honest inputs past the other groups' caps: leanPCS at every size, recursion trees, the largest layouts, large programs.
+liveness = ["dep:lean_vm"]
+# leanXMSS, leanSPHINCS and leanVRF: keys at small parameters sign and verify, byte forms round-trip.
+schemes = ["dep:sha3", "dep:lean_vrf"]
 # The prover's CPU tiers, each worker in the one its `LEANVM_TIER` names: build with `scripts/tier-rustc` as
 # `RUSTC_WRAPPER` and a baseline below the CPU (`-C target-cpu=x86-64`), or there is no tier but the build's own.
 cpu_tiers = ["dispatch/cpu_tiers"]
@@ -35,7 +39,7 @@ cpu_tiers = ["dispatch/cpu_tiers"]
 [dependencies]
 primitives.workspace = true
 parallel.workspace = true
-pcs.workspace = true
+pcs = { workspace = true, features = ["fuzzing"] }
 keccak_gkr.workspace = true
 lean_vm_core.workspace = true
 fiat_shamir_prover.workspace = true
@@ -46,10 +50,11 @@ keccak256.workspace = true
 lean_da.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
-lean_vrf.workspace = true
+lean_vrf = { workspace = true, optional = true }
 lean_pcs.workspace = true
 claims.workspace = true
-aggregation = { workspace = true, optional = true, features = ["fuzzing", "signers-cache"] }
+# Always: `PROTOCOL_VERSION` keys the digests that honest proofs are compared by across processes.
+aggregation = { workspace = true, features = ["fuzzing", "signers-cache"] }
 lean_vm = { path = "../lean_vm", optional = true }
 sha3 = { workspace = true, optional = true }
 clap = { version = "4", features = ["derive"] }

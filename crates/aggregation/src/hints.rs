@@ -43,6 +43,11 @@ thread_local! {
     pub(super) static FORGE: std::cell::RefCell<Option<Forgery>> = const { std::cell::RefCell::new(None) };
     /// Why the prover refused the last node this thread aggregated.
     pub(super) static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    /// Whether the next node this thread aggregates stops after its run.
+    pub(super) static EXECUTE_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The run of the last node stopped there: its stats and memory size, or why it failed.
+    pub(super) static RUN: std::cell::RefCell<Option<Result<(isa::Stats, usize), String>>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 /// The `hint_witness` streams of a run: each a name and its entries, in the order the guest pops them.
