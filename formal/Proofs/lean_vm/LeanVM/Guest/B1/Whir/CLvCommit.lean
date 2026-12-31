@@ -228,7 +228,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
         rfl
       exact permS_blk (M := M) (H := H) (σ := σ1) (k := 2) (xs := [b + 1, b + 2, b + 4, b + 5])
         (z := p + 1) (cap := b + 6) (out := j) (S := S) (ps := [(x0, dsObserve), (x1, dsObserve)]) rfl
-        (by simp) (by simp) rfl (fun i hi ↦ by
+        (by simp) rfl (fun i hi ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
           rcases hi with rfl | rfl | rfl | rfl <;> omega)
         (by omega) (by omega) hx (by simpa using hz) (by omega) hc
@@ -309,7 +309,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
           List.flatMap_nil, List.cons_append, List.nil_append, List.append_nil]
         rfl
       exact permS_blk (M := M) (H := H) (σ := σ1) (k := 2) (z := p + 1) (cap := q + 1 + 9 + 9)
-        (out := q + 1 + 9 + 14) (S := S2) (ps := [(y0, dsObserve), (nq, dsPowNonce)]) rfl (by simp) (by simp) rfl
+        (out := q + 1 + 9 + 14) (S := S2) (ps := [(y0, dsObserve), (nq, dsPowNonce)]) rfl (by simp) rfl
         (fun i hi ↦ by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
           rcases hi with rfl | rfl | rfl | rfl <;> omega)

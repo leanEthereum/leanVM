@@ -49,17 +49,10 @@ theorem heap_blk (σ : Val) (e k : ℕ) (p : E) :
   simp only [osHeap, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst]
   exact ⟨e0, trivial⟩
 
-/-- The values `rateIns` reads lie below `out` when the rate's and the four from `z` do. -/
+/-- The values `rateIns` reads lie below `out` when the rate's and the zero `z` do. -/
 theorem rateIns_below {k : ℕ} {rate : List V} {z out : ℕ} (hr : ∀ v ∈ rate, ∃ j < out, v = .n j)
-    (hz : z + 3 < out) : ∀ v ∈ rateIns k rate z, ∃ j < out, v = .n j := by
-  unfold rateIns
-  split <;>
-  · try simp only [List.forall_mem_append, List.forall_mem_cons, List.not_mem_nil,
-      IsEmpty.forall_iff, implies_true, and_true]
-    and_intros <;>
-      first
-      | exact fun v hv ↦ hr v (List.mem_of_mem_take hv)
-      | (refine ⟨_, ?_, rfl⟩; omega)
+    (hz : z < out) : ∀ v ∈ rateIns k rate z, ∃ j < out, v = .n j := fun v hv ↦
+  (mem_rateIns hv).elim (hr v) fun h ↦ ⟨z, hz, h⟩
 
 /-- **A permutation** (`osPerm`), at its values: its output run the cells of the permutation of
 the thirteen words it reads, all values below `out`. -/
