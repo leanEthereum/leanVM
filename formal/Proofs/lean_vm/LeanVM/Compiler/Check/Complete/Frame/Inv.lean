@@ -477,21 +477,6 @@ theorem atCell_ok (hE : EnvOK e I) (h : Inv e I st Φ) {v : V} {n : ℕ} (hc : a
   obtain ⟨hk, hc⟩ := band_iff.mp hc
   exact ⟨h.k i hk, isAt_ok h hp (h.k i hk) hc⟩
 
-theorem atRun_ok (hE : EnvOK e I) (h : Inv e I st Φ) : ∀ {vs : List V} {c : ℕ}, atRun e st vs c = true →
-    ∀ k (hk : k < vs.length), I.locs[vs[k]]? = some (.cell (c + k)) ∧ Φ (c + k) = some (I.σ vs[k])
-  | [], _, _, _, hk => absurd hk (Nat.not_lt_zero _)
-  | v :: vs, c, hc, k, hk => by
-    obtain ⟨h1, h2⟩ := band_iff.mp hc
-    cases k with
-    | zero =>
-      obtain ⟨i, y, rfl, hp, h1⟩ := pl_true hE.P h1
-      simp only [band_iff, Nat.beq_eq] at h1
-      obtain ⟨hk, hy, rfl⟩ := h1
-      exact ⟨hp.cell hy, (h.k i hk).held (hp.cell hy)⟩
-    | succ k =>
-      have := atRun_ok hE h h2 k (Nat.lt_of_succ_lt_succ hk)
-      rwa [Nat.succ_add_eq_add_succ] at this
-
 theorem pair_ok (hE : EnvOK e I) (h : Inv e I st Φ) {a b : V} {x y : ℕ} (hc : pair e st a b x y = true) :
     Good I Φ a ∧ Good I Φ b ∧ ((Φ x = some (I.σ a) ∧ Φ y = some (I.σ b)) ∨
     (Φ x = some (I.σ b) ∧ Φ y = some (I.σ a))) := by

@@ -20,8 +20,8 @@ def toJoin : List PStmt := [op (.jump 12 30 2)]
 
 def pl : List (Nat × Nat) := [(2, 3), (3, 4), (10, 20), (11, 21), (12, 5), (13, 40), (14, 41)]
 
-/-- Two parameters, in the cells `3` and `4`, one word returned, in the cell `5`; the frame's own pointer in the cell
-`2`. -/
+/-- Two parameters, in the cells `3` and `4`, one word returned, in the cell `5`; the frame's own frame pointer in the
+cell `2`. -/
 noncomputable def ck (l : List (Nat × Nat)) (body : List Stmt) (pb : List PStmt) : Option Bool :=
   verdict (l.map fun x => (x.1, .cell x.2)) body (one :: pb) 60
 
@@ -34,7 +34,7 @@ def pa0 : List PStmt := [op (.mul 3 12 20)]
 def pa1 : List PStmt := [op (.xor 3 4 20)]
 def pb0 : List PStmt := [op (.mul 20 3 21)]
 def pb1 : List PStmt := [op (.xor 20 3 21)]
-def chain (stages : List (List (List PStmt))) : PStmt := .chain [] 30 3 31 12 2 [0, 2, 4] stages
+def chain (stages : List (List (List PStmt))) : PStmt := .chain [] 30 3 31 12 [0, 2, 4] stages
 def fin : List Stmt := [.atom (.add (n 12) (n 11) (n 10)), .ret [n 12]]
 def pfin : List PStmt := [op (.xor 21 20 5), .ret [] 12]
 
@@ -84,17 +84,22 @@ example : ret1 fin13 pfin13 = some true := by decide +kernel
 
 /-! ## The way from a stage to the next -/
 
--- another selector, another table, a jump to another cell, no way out, the way to the join
+-- another selector, another table, a jump to another cell, a jump whose frame pointer is another cell's, no way out,
+-- the way to the join
 example : f a0 (pa0 ++ into 3 2 32) b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 (pa0 ++ into 4 0 32) b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 (pa0 ++ [op (.slot 4 2 32), op (.jump 12 31 2)]) b1 pb1 fin pfin = some false := by decide +kernel
+example : f a0 (pa0 ++ [op (.slot 4 2 32), op (.jump 12 32 12)]) b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 pa0 b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 (pa0 ++ toJoin) b1 pb1 fin pfin = some false := by decide +kernel
 -- the entry's cell written before, by the arm or by the head
 example : f a0 (pa0 ++ into 4 2 20) b1 pb1 fin pfin = some false := by decide +kernel
 example : f a0 (pa0 ++ into 4 2 31) b1 pb1 fin pfin = some false := by decide +kernel
--- the last stage's arms: the last falls into the join
+-- the last stage's arms: the last falls into the join; another jumps to it with the frame pointer of another cell
 example : f a0 (pa0 ++ into 4 2 32) b1 (pb1 ++ toJoin) fin pfin = some false := by decide +kernel
+example : ck pl (.match_ (n 2) [a0, a1] :: .match_ (n 3) [b0, b1] :: fin)
+    (chain [[pa0 ++ into 4 2 32, pa1 ++ into 4 2 33], [pb0 ++ [op (.jump 12 30 12)], pb1]] :: pfin) = some false := by
+  decide +kernel
 example : f a0 (pa0 ++ into 4 2 32) b1 (pb1 ++ into 4 2 34) fin pfin = some false := by decide +kernel
 -- more stages than `match`es, fewer, a statement between them
 def st1 : List (List PStmt) := [pa0 ++ into 4 2 32, pa1 ++ into 4 2 33]
