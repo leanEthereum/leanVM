@@ -363,17 +363,20 @@ theorem limb_of_whole {l : KeccakLayout} (h : l.Whole) (c i : ℕ) :
     l.limb c i = some (min ((l.range c).1 + 8 * i) (l.range c).2, min ((l.range c).1 + 8 * i + 8) (l.range c).2) := by
   simp [KeccakLayout.limb, h.1, h.2]
 
+/-- A limb of eight bytes within a run is cut at the run's end. -/
+theorem limbOfBytes_min (bs : List UInt8) (a b : ℕ) :
+    limbOfBytes bs (min a b) (min (a + 8) b) = limbOfBytes bs a b :=
+  kToBytes_inj (List.ext_getD 0 (by simp) fun k hk ↦ by
+    rw [length_kToBytes] at hk
+    rw [getD_kToBytes_limbOfBytes _ _ _ hk, getD_kToBytes_limbOfBytes _ _ _ hk]
+    by_cases hb : a + k < b
+    · rw [ite_eq_left hb, ite_eq_left (by omega), show min a b = a by omega]
+    · rw [ite_eq_right hb, ite_eq_right (by omega)])
+
 /-- **The words of a layout head or packed `s`**: word `c` holds the bytes of its range. -/
 theorem word_of_whole {l : KeccakLayout} (h : l.Whole) (bs : List UInt8) (c : ℕ) :
     l.word bs c = wordOfBytes bs (l.range c).1 (l.range c).2 := by
-  have e : ∀ a b : ℕ, limbOfBytes bs (min a b) (min (a + 8) b) = limbOfBytes bs a b := fun a b ↦
-    kToBytes_inj (List.ext_getD 0 (by simp) fun k hk ↦ by
-      rw [length_kToBytes] at hk
-      rw [getD_kToBytes_limbOfBytes _ _ _ hk, getD_kToBytes_limbOfBytes _ _ _ hk]
-      by_cases hb : a + k < b
-      · rw [ite_eq_left hb, ite_eq_left (by omega), show min a b = a by omega]
-      · rw [ite_eq_right hb, ite_eq_right (by omega)])
-  simp only [KeccakLayout.word, limb_of_whole h, e, wordOfBytes]
+  simp only [KeccakLayout.word, limb_of_whole h, limbOfBytes_min, wordOfBytes]
   rfl
 
 theorem size_le (l : KeccakLayout) : ∀ c < 9, l.size c ≤ 24 := by
@@ -509,6 +512,17 @@ theorem keccakInput_eq_some_iff {l : KeccakLayout} {cells : Fin 13 → E} {input
 four capacity words. -/
 def stateWord (l : KeccakLayout) (S : KeccakState) (c : ℕ) : E :=
   if c < 9 then l.word (stateBytes S) c else capacityWord S (c - 9)
+
+/-- **The words a `KECCAK` writes of a state** are the thirteen of its output layout. -/
+theorem getD_keccakWritten_state (o : KeccakOutLayout) (O : KeccakState) (c : Fin 13) :
+    (keccakWritten (.state o) O).getD c 0 = stateWord o.layout O c := by
+  rw [keccakWritten, stateWord]
+  split
+  · rename_i h
+    rw [List.getD_append _ _ _ _ (by simpa using h), List.getD_map_range _ h]
+  · rename_i h
+    rw [List.getD_append_right _ _ _ _ (by simp; omega), List.length_map, List.length_range,
+      List.getD_map_range _ (by omega)]
 
 @[simp] theorem length_stateBytes (S : KeccakState) : (stateBytes S).length = 200 := by
   simp [stateBytes, wordBytes]
