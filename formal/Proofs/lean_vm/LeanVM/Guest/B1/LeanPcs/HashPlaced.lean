@@ -393,7 +393,7 @@ theorem lean_pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protoco
       exT (Deployed.fs fn_idx% «lean_pcs_shake» + (absorbB p + tailWords stailFns)) := by
   have h := lean_pcs_shake_completeAt (cert := cert) (pad := byteCell data.length 0x1F) hp hok.1 hl
     (fun c hm ↦ htop c (List.mem_of_mem_take hm))
-    (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hmsg
+    (hashTops_shake hok htop hdata le_rfl (limb2_byteCell _ _) (limb1_byteCell _)) hmsg
   rwa [hashState_shake hok hl hdata] at h
 
 /-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad, complete and
@@ -416,7 +416,8 @@ theorem lean_pcs_shake_sponge_byte_completeAt {cells : List E}
   have h := lean_pcs_shake_completeAt (cert := cert)
     (pad := byteCell data.length v + byteCell (data.length + 1) 0x1F) hp hok.1 hl
     (fun c hm ↦ htop c (List.mem_of_mem_take hm))
-    (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) hpad _ _) hmsg
+    (hashTops_shake hok htop hdata (Nat.le_succ _) hpad fun h ↦ by
+      rw [limb_add, limb1_byteCell _ (by omega), limb1_byteCell _ h, add_zero]) hmsg
   rwa [hashState_shake_byte hv hok hl hdata h8] at h
 
 /-- **`lean_pcs_shake`, placed, on cells that hold a message**, an entry of the caller's words: the

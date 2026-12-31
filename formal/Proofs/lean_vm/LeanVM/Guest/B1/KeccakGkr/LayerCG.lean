@@ -485,7 +485,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   have hptrL : PtrAt rd (σ (.n (layOff first + 1025))) (D.pack first).2.state := by
     rw [e805]; exact ptrAt_of_reads hstL
   have hpA : AllAtoms (loc0Pre first) := fun s hs ↦ by
-    interval_cases first <;> exact allAtoms_of_all (B := loc0Pre _) rfl s hs
+    interval_cases first <;> exact allAtoms_of_all (ss := loc0Pre _) rfl s hs
   have gpre : ∀ s ∈ loc0Pre first, GoodS rd (layerSt first) w σ s := fun s hs ↦ gLR s (by
     unfold layerLocalT localRoundsT
     exact List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨0, by simp, rfl⟩, by simp [localRoundT, hs]⟩)

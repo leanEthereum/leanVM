@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Exact.Atoms
 public import LeanVM.Core.Word
+import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.Conjugate
 public import LeanVM.Parameters.Field
@@ -391,34 +392,34 @@ theorem hasConst_eq {rd : Reader} {σ : Val} {run : List Atom} {c : V} {w : E} (
 /-- The word a holding `KECCAK` reads in its layout's half word holds `8` bytes. -/
 theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsHalf u b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ u) := by
-  have key : ∀ {ins outs : List V} {f : KeccakFlags} (c : Fin 13), f.read.size c = 8 →
-      (Atom.keccak ins outs f).Holds rd σ → ins[c.val]? = some u → WordHolds 8 (σ u) := by
-    rintro ins outs f c hs ⟨-, -, input, hin, -⟩ hu
+  have key : ∀ {ins outs : List V} {l : KeccakLayout} {w : KeccakWrite} (c : Fin 13), l.size c = 8 →
+      (Atom.keccak ins outs (.mk l w)).Holds rd σ → ins[c.val]? = some u → WordHolds 8 (σ u) := by
+    rintro ins outs l w c hs ⟨-, -, input, hin, -⟩ hu
     have := (keccakInput_eq_some_iff.mp hin).1 c
     rw [hs] at this
     simpa [cellsOf, List.getD_eq_getElem?_getD, hu] using this
   unfold readsHalf at hr
   split at hr
-  · exact key 8 rfl hb (of_decide_eq_true hr)
-  · exact key 0 rfl hb (of_decide_eq_true hr)
+  · exact key 8 (by decide) hb (of_decide_eq_true hr)
+  · exact key 0 (by decide) hb (of_decide_eq_true hr)
   · simp at hr
 
 /-- The word a holding `KECCAK` writes in its layout's half word holds `8` bytes. -/
 theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf o b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ o) := by
-  have key : ∀ {ins outs : List V} {f : KeccakFlags} (l : KeccakOutLayout) (c : Fin 13), f.write = .state l →
-      l.layout.size c = 8 → (Atom.keccak ins outs f).Holds rd σ → outs[c.val]? = some o → WordHolds 8 (σ o) := by
-    rintro ins outs f l c hw hs ⟨-, -, input, -, h⟩ ho
-    have hc := h c.val (by rw [hw]; exact c.isLt)
-    rw [hw, getD_keccakWritten_state] at hc
+  have key : ∀ {ins outs : List V} {r : KeccakLayout} {l : KeccakOutLayout} (c : Fin 13), l.layout.size c = 8 →
+      (Atom.keccak ins outs (.mk r (.state l))).Holds rd σ → outs[c.val]? = some o → WordHolds 8 (σ o) := by
+    rintro ins outs r l c hs ⟨-, -, input, -, h⟩ ho
+    have hc := h c c.isLt
+    rw [getD_keccakWritten_state] at hc
     have : σ o = stateWord l.layout (keccakF1600 input) c := by
       simpa [List.getD_eq_getElem?_getD, ho] using hc
     rw [this, ← hs]
     exact wordHolds_wordOfBytes _ _ _
   unfold outHalf at hr
   split at hr
-  · exact key .even 8 rfl rfl hb (of_decide_eq_true hr)
-  · exact key .odd 0 rfl rfl hb (of_decide_eq_true hr)
+  · exact key 8 (by decide) hb (of_decide_eq_true hr)
+  · exact key 0 (by decide) hb (of_decide_eq_true hr)
   · simp at hr
 
 /-- A word `holds8` names holds `8` bytes, the atoms of the run holding, those of `ws` holding `8`. -/
