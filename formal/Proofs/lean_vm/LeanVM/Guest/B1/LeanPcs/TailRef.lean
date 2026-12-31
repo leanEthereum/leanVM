@@ -11,6 +11,7 @@ public import LeanVM.Guest.Ref.Link
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 
 /-!
@@ -218,16 +219,10 @@ private theorem lastWord_eval (ρ : TlName → E) (j : ℕ) (odd : Bool) (c : �
       ((if c ≤ j then (if odd ∧ c = 0 then ρ (.half 1) else ρ (.m (tailOff odd + c))) else 0) +
         (if c = j then (if odd ∧ c = 0 then ρ .pad * y⁻¹ else ρ .pad) else 0) +
         (if c = 8 then endWord odd else 0)) := by
-  unfold lastWord
-  have hv : (if odd = true then Tm.v (TlName.prev c) else .v (.s c)).eval ρ = if odd then ρ (.prev c) else ρ (.s c) := by
-    cases odd <;> rfl
-  have hm : (if odd = true ∧ c = 0 then Tm.v (TlName.half 1) else .v (.m (tailOff odd + c))).eval ρ =
-      if odd ∧ c = 0 then ρ (.half 1) else ρ (.m (tailOff odd + c)) := by split <;> rfl
-  have hp : (if odd = true ∧ c = 0 then Tm.mul (.v .pad) (.const (word 1 0 1)) else .v .pad).eval ρ =
-      if odd ∧ c = 0 then ρ .pad * y⁻¹ else ρ .pad := by split <;> simp [Tm.eval, word_y_inv]
-  by_cases h1 : c ≤ j <;> by_cases h2 : c = j <;> by_cases h3 : c = 8 <;>
-    simp only [h1, h2, h3, ↓reduceIte, Tm.eval, hv, hm, hp, add_zero, zero_add, add_assoc] <;>
-    simp_all [Tm.eval, add_assoc]
+  have step : ∀ (p : Prop) [Decidable p] (v t : Tm TlName),
+      (if p then .add v t else v).eval ρ = v.eval ρ + if p then t.eval ρ else 0 := fun p _ v t => by
+    split <;> simp [Tm.eval]
+  simp only [lastWord, step, apply_ite (Tm.eval ρ), Tm.eval, word_y_inv, add_assoc]
 
 section Chain
 
@@ -264,15 +259,20 @@ private theorem last_ins (hj : j ≤ 8) {odd : Bool} (hs : ∀ i < 13, ρ (.s i)
   rw [Function.comp_apply, lastWord_eval]
   refine congrArg₂ (· + ·) ?_ ?_
   · cases odd with
-    | false => rw [prevCell, ite_eq_left (by rfl), getD_stateCells S hc]; exact hs c hc
-    | true => rw [prevCell, ite_eq_right (by decide), show tailBlocks true - 1 - 1 = 0 from rfl, hw rfl, List.getD_map_range _ hc]; rfl
+    | false =>
+      show ρ (.s c) = prevCell _ ws 0 c
+      rw [prevCell, ite_eq_left rfl, getD_stateCells S hc, hs c hc]
+    | true =>
+      show ρ (.prev c) = prevCell _ ws 1 c
+      rw [prevCell, ite_eq_right Nat.one_ne_zero, Nat.sub_self, hw rfl, List.getD_map_range _ hc]
   by_cases h9 : c < 9
   swap
   · rw [ite_eq_right h9, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), add_zero, add_zero]
   rw [ite_eq_left h9]
   by_cases h0 : odd = true ∧ c = 0
   · obtain ⟨rfl, rfl⟩ := h0
-    rw [chainWord, ite_eq_left ⟨rfl, rfl⟩, halfPad]
+    rw [show chainWord (tailCells cells j true (ρ .pad)) lo (fun _ => ρ (.half 1) + halfPad j (ρ .pad)) (tailBlocks true)
+      (tailBlocks true - 1) 0 = ρ (.half 1) + halfPad j (ρ .pad) from ite_eq_left ⟨rfl, rfl⟩, halfPad]
     by_cases hj0 : j = 0
     · simp [hj0]
     · simp [Ne.symm hj0, hj0]
@@ -300,7 +300,7 @@ private theorem tail_split {pad lo hi : E} : lo + y * (hi + halfPad j pad) = (ta
     · exact mul_zero y
   have hc : (tailCells cells j true pad).getD 8 0 = cells.getD 8 0 + if j = 0 then pad else 0 := by
     rw [getD_tailCells _ _ _ _ (by decide)]
-    simp [tailOff, eq_comm]
+    simp [tailOff]
   rw [mul_add, ← add_assoc, hp, hc, add_left_inj]
 
 end Chain
