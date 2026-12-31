@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain
+import LeanVM.Guest.Exact.ClaimStates
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Main.RelAtInE
 
@@ -25,7 +26,8 @@ import LeanVM.Guest.B1.Main.RelAtInE
 two loops' (`main_loop7`, exact for free, and `main_loop8`, exact where its `verify_sub` trees are: `KidLoopsE`), of the
 raw leanPCS statement's loop's (`main_loop5`, exact where its `verify_lean_pcs_statement` trees are) and of
 `main_loop3`'s (free, but its whole-body kernel check is too heavy for a module); `MainGoalsRR.withExact`: with them and
-`aggregate_claims`' (`mainGoalsRR_agE`), the others exact for free (`claim_list_digest`, `da_verify`).
+`aggregate_claims`' (`mainGoalsRR_agE`), `claim_list_digest`'s exact as every valid tree of it
+(`claim_list_digest_exact`), the others exact for free (`da_verify`).
 `main_honest_budgetBRE`: `main`'s completeness on the honest run within its words, the callees' trees exact
 (`main_loop0`, `main_loop1`, `main_loop2`, `main_loop6`, `statement_digest` for free).
 -/
@@ -34,7 +36,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact)
+open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact everyOn_exactWhen)
 
 @[expose] public section
 
@@ -143,9 +145,9 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
           (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns []) p.withExact.Pa b.Ba) :
     MainGoalsRR fs cert fp iv s w SK p.withExact b where
-  clx := h.clx.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
-  cls := h.cls.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
-  clp := h.clp.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
+  clx := h.clx.andEvery (everyOn_exactWhen claim_list_digest_exact)
+  cls := h.cls.andEvery (everyOn_exactWhen claim_list_digest_exact)
+  clp := h.clp.andEvery (everyOn_exactWhen claim_list_digest_exact)
   rawX := hE.rawX
   rawS := hE.rawS
   rawP := hE.rawP
