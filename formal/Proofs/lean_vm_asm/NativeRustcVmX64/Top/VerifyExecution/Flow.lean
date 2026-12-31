@@ -20,7 +20,7 @@ open NativeRustcVm (Region)
 
 /-- The environment of the blocks reading the working area. -/
 public abbrev wenv [Labels] (m0 d : MachineData) (ret : BitVec 64) : Env :=
-  frameEnv m0 d 128 [(reg m0 .r8, 801568)] (fun _ ↦ 0) ret
+  frameEnv m0 d 128 [(reg m0 .r8, 1040000)] (fun _ ↦ 0) ret
 
 public section
 
@@ -41,7 +41,7 @@ theorem At.envW (h : At m0 d) (g : Geo a m0) {ret : BitVec 64} :
   refine ⟨frame_wf ⟨Mapped.keeps g.fmapped h.frame.kept, g.fnw⟩
     (fun x hx ↦ by
       rw [List.mem_singleton] at hx; subst hx
-      exact ⟨Mapped.keeps g.mW h.frame.kept, by show (reg m0 .r8).toNat + 801568 ≤ 2 ^ 64; exact g.wN⟩)
+      exact ⟨Mapped.keeps g.mW h.frame.kept, by show (reg m0 .r8).toNat + 1040000 ≤ 2 ^ 64; exact g.wN⟩)
     (List.pairwise_pair.mpr (by
       unfold NativeRustcVm.Apart; dsimp only; rw [hF]; have := g.wS; omega)), ?_⟩
   exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h.frame.rsp_eval, known_ptr rfl h.rbx, trivial⟩ trivial
@@ -57,7 +57,7 @@ theorem wptr [Labels] {d : MachineData} {ret : BitVec 64} (c : Nat) :
 theorem wload {d : MachineData} {ret : BitVec 64} {o : Nat} {v : UInt64}
     (h : NativeRustcVm.WordAt d.dmem (off (reg m0 .r8) o) v) :
     (wenv m0 d ret).load 1 o 8 = v.toBitVec :=
-  load_ofMachine (r := 1) (b := reg m0 .r8) (n := 801568) rfl h
+  load_ofMachine (r := 1) (b := reg m0 .r8) (n := 1040000) rfl h
 
 omit [Labels] in
 /-- A word of the frame loaded. -/

@@ -66,7 +66,7 @@ def seedWords : List E :=
 
 /-- The state the seed's permutation writes (`keccak_cells(..., final=0)`, the state written
 whole). -/
-def seedState : KeccakState := keccakF1600 (stateOfCells (cells13 seedWords) false)
+def seedState : KeccakState := keccakF1600 (stateOfCells (cellsOf seedWords) false)
 
 /-- The last absorbing row at `P` permuted (its pointer, its eight cells, the five words loaded
 through the pointer), its state given to `K`. -/

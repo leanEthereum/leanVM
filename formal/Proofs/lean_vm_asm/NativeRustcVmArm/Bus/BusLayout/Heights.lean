@@ -26,7 +26,7 @@ public section
 abbrev hV : Sym := .loadx 1 0 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X10)) 8
 
 /-- `b7`'s slot store: size `j` is the height where `var 0 = j`, else unchanged. -/
-theorem b7_slots : ∀ j < 60, ∀ t < 8, findWrite 0 (8 + 8 * j + t) (Bus.after b7 sL).mem =
+theorem b7_slots : ∀ j < 56, ∀ t < 8, findWrite 0 (8 + 8 * j + t) (Bus.after b7 sL).mem =
     some (.ite (.cmp .eq .W64 (.var 0) (.lit j)) hV (.load 0 (8 + 8 * j) 8), t) := by
   rw [Bus.after_eq run_b7]; decide +kernel
 

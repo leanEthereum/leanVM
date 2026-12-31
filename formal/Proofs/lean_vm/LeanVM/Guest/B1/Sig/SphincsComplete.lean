@@ -35,7 +35,7 @@ runs spell them (`HonestPops`), each layer's call's entries spliced in (`spLayer
 Each call of the check (`sph_seg_calls`) is on the words its argument terms take, returning into
 its leaf's. The check's four loads of the window table, at the digest's hinted bytes, are at its
 words below `256` when those bytes are exponents below `256` (`sph_tab_words`). `sp_layer` loads
-only the window table, at its counter's bytes (`sl_atoms_ok`).
+nothing (`sl_atoms_ok`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -111,8 +111,7 @@ noncomputable def sphArgsOk (vs : List V) (ts : List (Tm SphName)) : Bool :=
 noncomputable def sphCallsChk : Bool :=
   (callsOf sphSeg).length == 3 && (List.range 3).all fun l =>
     match (callsOf sphSeg)[l]? with
-    | some (f, a, r) => f == fn_idx% «sp_layer» && sphArgsOk a (spLayerArgs l) &&
-        sphArgsOk r ((spLayerRetNames l).map .v)
+    | some (f, a, r) => f == fn_idx% «sp_layer» && sphArgsOk a (spLayerArgs l) && sphArgsOk r [sv (.leaf l)]
     | none => false
 
 theorem sph_calls_chk : sphCallsChk = true := by decide +kernel
@@ -140,7 +139,7 @@ arguments' words, returning into its leaf's. -/
 theorem sph_seg_calls {σ σ' : Val} {ρ : SphName → E} (hσ' : σ' = sphPatch σ ρ) (hbb : ρ .bb = σ sphBb)
     {es : List Ev} (hw : walk σ' sphSeg = .fall es) :
     (calls es).map (fun c => (c.f, c.args.map σ', c.rets.map σ', c.taken)) = (List.range 3).map fun l =>
-      (fn_idx% «sp_layer», (spLayerArgs l).map (Tm.eval ρ), [ρ (.leaf l 0), ρ (.leaf l 1)], true) := by
+      (fn_idx% «sp_layer», (spLayerArgs l).map (Tm.eval ρ), [ρ (.leaf l)], true) := by
   have hσ : ∀ k, sphLo ≤ k → k < sphHi → σ' (.n k) = sphMap.sig ρ (.n k) := fun k h1 h2 => by
     rw [hσ', sphPatch_in h1 h2]
   have hb : σ' sphBb = ρ .bb := by rw [hσ', sphPatch_out sph_pre_lo.2, hbb]
@@ -194,58 +193,35 @@ theorem sph_tab_words {ρ : SphName → E} (hj : ∀ j, 1 ≤ j → j ≤ 4 → 
   · obtain ⟨v, hv, e⟩ := hj 1 (by omega) (by omega)
     exact ⟨v, hv, by show (sphMap.e _).1.eval _ = _; rw [Tm.eqb_sound h1, Tm.eval, Tm.eval, Tm.eval, e]⟩
 
-/-- What `sp_layer` loads: the window table at a counter byte's exponent. -/
-noncomputable def slLoad : Atom → Bool
-  | .load _ ⟨path, tag, idx⟩ off => path.isEmpty && tag == 0 && off == 0 &&
-      (List.range 4).any fun j => (slMap.e idx).1.eqb (.mul (.v .bb) (.v (.ctr j)))
-  | _ => true
-
-theorem sl_atoms_ok : (atomsOf Fn.«sp_layer».core.body.dropLast).all slLoad = true := by decide +kernel
+/-- `sp_layer`'s atoms load nothing. -/
+theorem sl_atoms_ok : (atomsOf Fn.«sp_layer».core.body.dropLast).all (fun | .load .. => false | _ => true) = true := by
+  decide +kernel
 
 theorem loadAddr?_some {σ : Val} {e : Ev} {A : K} (h : Ev.loadAddr? σ e = some A) :
-    ∃ d p off, e = .atom (.load d p off) ∧ A = (σ p).limb 0 * addressOfIndex off := by
+    ∃ d p off, e = .atom (.load d p off) := by
   unfold Ev.loadAddr? at h
   split at h
   · rename_i d p off
-    exact ⟨d, p, off, rfl, (Option.some.inj h).symm⟩
+    exact ⟨d, p, off, rfl⟩
   · cases h
-
-/-- `x`'s low limb times `a`. -/
-theorem limb0_mul_ofK (x : E) (a : K) : (x * ofK a).limb 0 = x.limb 0 * a := by
-  conv_lhs => rw [Value.eq_ofLimbs x]
-  rw [Value.ofLimbs_mul_ofK, Value.ofLimbs_limb0]
 
 /-! ## `sp_layer`'s call -/
 
 /-- **Layer `l`'s call of `sp_layer` at names satisfying its reference function**: a valuation of
-its body on the call's arguments' words, under which the body holds returning the returned terms'
-words, popping `slPops`, calling nothing, and loading only the window table at its counter's
-bytes' exponents, below `256`, when its digits are `g^{d i}` and its counter's bytes exponents
-below `256`. -/
+its body on the call's arguments' words, under which the body holds returning the returned term's
+word, popping `slPops`, calling and loading nothing, when its digits are `g^{d i}`. -/
 theorem sp_layer_complete_loads {C : CallRel} {rd : Reader} {ρl : LName → E} {d : ℕ → ℕ}
-    (hsat : Cmd.SatList rd ρl spLayerRef.body) (hd : ∀ i < spV, d i < 16 ∧ ρl (.dig i) = gpow (d i))
-    (hctr : ∀ j < 4, ∃ v < 256, ρl (.ctr j) = gen ^ v) :
+    (hsat : Cmd.SatList rd ρl spLayerRef.body) (hd : ∀ i < spV, d i < 16 ∧ ρl (.dig i) = gpow (d i)) :
     ∃ σl : Val, Fn.«sp_layer».core.params.map σl = spLayerRef.params.map ρl ∧
       Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False (· = spLayerRef.rets.map (Tm.eval ρl)) ∧
       ∃ es vs, walk σl Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧
-        evPops rd σl es = slPops ρl ∧
-        ∀ A ∈ loadAddrs σl es, ∃ v < 256, A = (ρl .bb).limb 0 * addressOfIndex v := by
+        evPops rd σl es = slPops ρl ∧ loadAddrs σl es = [] := by
   obtain ⟨h1, h2, es, vs, hwd, hw, hc, hp⟩ := sp_layer_complete (C := C) hsat hd
-  refine ⟨slMap.sig ρl, h1, h2, es, vs, hw, hc, hp, ?_⟩
-  intro A hA
-  obtain ⟨e, he, hA⟩ := List.mem_filterMap.mp hA
-  obtain ⟨d, ⟨path, tag, idx⟩, off, rfl, rfl⟩ := loadAddr?_some hA
-  have hok := List.all_eq_true.mp sl_atoms_ok _ (atoms_chkS _ _ sl_chk hwd _ he)
-  simp only [slLoad, Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq, List.any_eq_true, List.mem_range] at hok
-  obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, j, hj, ht⟩ := hok
-  have e1 : slMap.sig ρl ⟨[], 0, idx⟩ = ρl .bb * ρl (.ctr j) := by
-    show (slMap.e idx).1.eval ρl = _
-    rw [Tm.eqb_sound ht]
-    rfl
-  obtain ⟨v, hv, ev⟩ := hctr j hj
-  refine ⟨v, hv, ?_⟩
-  rw [e1, ev, show (gen : E) ^ v = ofK (addressOfIndex v) from Value.gen_pow_eq_ofK _, limb0_mul_ofK,
-    show addressOfIndex 0 = 1 from pow_zero _, mul_one]
+  refine ⟨slMap.sig ρl, h1, h2, es, vs, hw, hc, hp, List.filterMap_eq_nil_iff.mpr fun e he => ?_⟩
+  by_contra h
+  obtain ⟨A, hA⟩ := Option.ne_none_iff_exists'.mp h
+  obtain ⟨d, p, off, rfl⟩ := loadAddr?_some hA
+  simpa using List.all_eq_true.mp sl_atoms_ok _ (atoms_chkS _ _ sl_chk hwd _ he)
 
 /-! ## The check, complete -/
 

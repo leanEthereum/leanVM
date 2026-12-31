@@ -30,7 +30,7 @@ structure PEnd (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m0 : MachineD
 /-- A word of the frame, loaded at an index. -/
 theorem load_idx [Labels] {m0 d : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {o j : Nat} {w : UInt64} (h : NativeRustcVm.WordAt d.dmem (off (fb m0) (o + 8 * j)) w)
-    (hc : d.regs.get64 .rcx = BitVec.ofNat 64 j) (hj : j < 60) :
+    (hc : d.regs.get64 .rcx = BitVec.ofNat 64 j) (hj : j < 56) :
     (Sym.loadx 0 o (.bin .mul .W64 (.reg .rcx) (.lit 8)) 8).eval
       (Env.ofMachine d [(fb m0, 2000 + 8)] vars ret) = w.toBitVec := by
   show (Env.ofMachine d _ vars ret).load 0 (o + (BinOp.mul.apply .W64 (d.regs.get64 .rcx)
@@ -54,7 +54,7 @@ theorem placementAt_keep {m0 : MachineData} {d d' : DataMem} {a n o : Nat} {p : 
 
 theorem part_keep {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     {d d' : DataMem} {i a n : Nat} (hst : StackOk m0 busLayoutStack)
-    (hnf : nf m0 ≤ 4) (hbl : bl.length ≤ 56) (hi : i ≤ nf m0 + bl.length)
+    (hnf : nf m0 ≤ 4) (hbl : bl.length ≤ 52) (hi : i ≤ nf m0 + bl.length)
     (h : Part d L bl m0 i)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (fb m0) a) n))
     (hd : 96 + 16 * (i - nf m0) ≤ a ∨ (min i (nf m0) = i ∧ 24 + 16 * i ≤ a ∧ a + n ≤ 88))
@@ -130,7 +130,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
   have hN : 2000 ≤ busLayoutStack := by decide
   have hn54 := pre_n hpre
   have hnf3 : nf m0 ≤ 4 := hpre.2.1
-  have hmb : bl.length ≤ 56 := hpre.2.2.2.2.2.1
+  have hmb : bl.length ≤ 52 := hpre.2.2.2.2.2.1
   have hrsp := hst.1
   have htop := hst.2.1
   have hbase : (fb m0).toNat = (rspOf m0).toNat - 2000 := stackBelow_toNat (by omega)

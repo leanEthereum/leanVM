@@ -28,27 +28,27 @@ def workOff (i : Nat) : Nat := 8 * (workRegionWords.take i).sum
 /-- `Work.layout`. -/
 abbrev workLayoutOff : Nat := 0
 /-- `Work.ood`. -/
-abbrev workOodOff : Nat := 5120
+abbrev workOodOff : Nat := 6392
 /-- `Work.bus`. -/
-abbrev workBusOff : Nat := 5920
+abbrev workBusOff : Nat := 7192
 /-- `Work.evals`. -/
-abbrev workEvalsOff : Nat := 159480
+abbrev workEvalsOff : Nat := 397264
 /-- `Work.claims`. -/
-abbrev workClaimsOff : Nat := 183624
+abbrev workClaimsOff : Nat := 429040
 /-- `Work.keccak`. -/
-abbrev workKeccakOff : Nat := 328272
+abbrev workKeccakOff : Nat := 573688
 /-- `Work.ring`. -/
-abbrev workRingOff : Nat := 330680
+abbrev workRingOff : Nat := 576096
 /-- `Work.scales`. -/
-abbrev workScalesOff : Nat := 332240
+abbrev workScalesOff : Nat := 577656
 /-- `Work.whir`. -/
-abbrev workWhirOff : Nat := 336136
+abbrev workWhirOff : Nat := 581552
 /-- `Work.scratch`. -/
-abbrev workScratchOff : Nat := 373960
+abbrev workScratchOff : Nat := 619376
 /-- `Work.low`. -/
-abbrev workLowOff : Nat := 542296
+abbrev workLowOff : Nat := 789152
 /-- `Work.scaled`. -/
-abbrev workScaledOff : Nat := 738904
+abbrev workScaledOff : Nat := 985760
 
 /-- The literal offsets are the starts computed from the exact layout. -/
 theorem workOffs_match :

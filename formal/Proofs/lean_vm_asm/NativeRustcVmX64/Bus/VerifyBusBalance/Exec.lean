@@ -115,7 +115,7 @@ public theorem ok_b0 : ProOk 7264 80 slots (after b0 eS) = true ∧ W0 80 7264 (
     (after b0 eS).reg .r12 = some (.reg .rdx) ∧ (after b0 eS).reg .rcx = some (.label l6) ∧
     (after b0 eS).reg .rdx = some (.lit 4) ∧ (after b0 eS).reg .rsi = some (.ptr 0 384) ∧
     (after b0 eS).reg .rdi = some (.ptr 0 2288) ∧ (after b0 eS).reg .r15 = some (.load 1 0 8) ∧
-    (after b0 eS).reg .r8 = some (.lit 56) ∧ (after b0 eS).reg .r9 = some (.ptr 1 0) ∧
+    (after b0 eS).reg .r8 = some (.lit 52) ∧ (after b0 eS).reg .r9 = some (.ptr 1 0) ∧
     (after b0 eS).reg .rbx = some (.reg .rcx) ∧ (after b0 eS).reg .rbp = some (.load 1 8 8) ∧
     (after b0 eS).reg .r14 = some (.ptr 1 0) ∧ (after b0 eS).reg .r13 = some (.reg .rdi) := by
   decide +kernel
@@ -138,7 +138,7 @@ public theorem ok_b3 : Mid 80 (after b3 (fS 88)) ∧ W0 80 4272 (after b3 (fS 88
     Wrote 0 [(4264, .reg .r13)] (after b3 (fS 88)) ∧
     (after b3 (fS 88)).reg .rcx = some (.label l7) ∧ (after b3 (fS 88)).reg .rdx = some (.lit 4) ∧
     (after b3 (fS 88)).reg .rsi = some (.ptr 0 384) ∧ (after b3 (fS 88)).reg .rdi = some (.ptr 0 2288) ∧
-    (after b3 (fS 88)).reg .r8 = some (.lit 56) ∧ (after b3 (fS 88)).reg .r9 = some (.reg .r14) ∧
+    (after b3 (fS 88)).reg .r8 = some (.lit 52) ∧ (after b3 (fS 88)).reg .r9 = some (.reg .r14) ∧
     Keeps cs (after b3 (fS 88)) := by decide +kernel
 
 public theorem exit_b4 : exec b4 (fS 88) = some (after b4 (fS 88), .cond (tag8 2288) lF) :=
@@ -149,14 +149,14 @@ public theorem exit_b5 : exec b5 copyS = some (after b5 copyS, .call NativeRustc
   run_b5.trans (by rw [after_eq run_b5])
 public theorem ok_b5 : Mid 80 (after b5 copyS) ∧ W0 80 88 (after b5 copyS) ∧
     (after b5 copyS).reg .rdi = some (.ptr 0 5248) ∧ (after b5 copyS).reg .rsi = some (.ptr 0 2296) ∧
-    (after b5 copyS).reg .rdx = some (.lit 984) ∧ Keeps cs (after b5 copyS) := by decide +kernel
+    (after b5 copyS).reg .rdx = some (.lit 920) ∧ Keeps cs (after b5 copyS) := by decide +kernel
 
 public theorem exit_b6 : exec b6 (fS 88) = some (after b6 (fS 88), .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
   run_b6.trans (by rw [after_eq run_b6])
 public theorem ok_b6 : Mid 80 (after b6 (fS 88)) ∧ W0 80 88 (after b6 (fS 88)) ∧
     (after b6 (fS 88)).reg .rcx = some (.label l8) ∧ (after b6 (fS 88)).reg .rdx = some (.lit 0) ∧
     (after b6 (fS 88)).reg .rsi = some (.lit 8) ∧ (after b6 (fS 88)).reg .rdi = some (.ptr 0 2288) ∧
-    (after b6 (fS 88)).reg .r8 = some (.lit 49) ∧ (after b6 (fS 88)).reg .r9 = some (.reg .r14) ∧
+    (after b6 (fS 88)).reg .r8 = some (.lit 45) ∧ (after b6 (fS 88)).reg .r9 = some (.reg .r14) ∧
     Keeps cs (after b6 (fS 88)) := by decide +kernel
 
 public theorem exit_b7 : exec b7 (fS 88) = some (after b7 (fS 88), .cond (tag8 2288) lF) :=
@@ -168,7 +168,7 @@ public theorem exit_b8 : exec b8 copyS = some (after b8 copyS, .call NativeRustc
 public theorem ok_b8 : Mid 80 (after b8 copyS) ∧ W0 80 240 (after b8 copyS) ∧
     Wrote 0 [(88, .reg .r13), (232, .reg .r12), (104, .reg .rbx)] (after b8 copyS) ∧
     (after b8 copyS).reg .rdi = some (.ptr 0 6232) ∧ (after b8 copyS).reg .rsi = some (.ptr 0 2296) ∧
-    (after b8 copyS).reg .rdx = some (.lit 984) ∧ Keeps cs (after b8 copyS) := by decide +kernel
+    (after b8 copyS).reg .rdx = some (.lit 920) ∧ Keeps cs (after b8 copyS) := by decide +kernel
 
 public theorem exit_b9 : exec b9 (fS 88) =
     some (after b9 (fS 88), .call NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) :=

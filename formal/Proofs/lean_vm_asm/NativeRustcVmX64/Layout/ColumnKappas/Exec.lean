@@ -11,7 +11,7 @@ public meta import NativeRustcVmX64.Layout.BuildFrame
 # `column_kappas`'s blocks on x86-64
 
 The 1712-byte frame holds the callee's return address at byte 0, an unused word at byte 8, the
-208 kappas from byte 16, and the saved registers from byte 1680. The prologue zeros the tail,
+261 kappas from byte 16, and the saved registers from byte 1680. The prologue zeros the tail,
 the next block writes the 71 framework and non-KECCAK entries and the first KECCAK entry, then
 after the alignment `b2` the loop `b3` writes the remaining 136 KECCAK entries eight at a time.
 `memcpy` copies the finished array to the caller's output.
@@ -107,7 +107,7 @@ public theorem loop_facts : ∀ j : Fin 17, let sy := after b3 (loopS j)
 public theorem b4_facts : MidOk F 0 slots (after b4 copyS) = true ∧
     (∀ w ∈ (after b4 copyS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b4 copyS).reg .rdi = some (.reg .rbx) ∧
-    (after b4 copyS).reg .rsi = some (.ptr 0 16) ∧ (after b4 copyS).reg .rdx = some (.lit 1664) := by
+    (after b4 copyS).reg .rsi = some (.ptr 0 16) ∧ (after b4 copyS).reg .rdx = some (.lit 2088) := by
   decide +kernel
 
 public theorem b5_facts : EpiOk F slots (after b5 retS) = true ∧ (after b5 retS).mem = [] := by
