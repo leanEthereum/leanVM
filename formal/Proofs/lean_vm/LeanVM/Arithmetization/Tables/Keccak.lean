@@ -150,6 +150,21 @@ section Eval
 
 variable (env : Environment K) (x : Var KeccakRow K)
 
+private theorem eval_pc : Expression.eval env x.pc = KeccakRow.pc (α := K) (eval env x) := by
+  cases x; simp [circuit_norm]
+
+private theorem eval_fp : Expression.eval env x.fp = KeccakRow.fp (α := K) (eval env x) := by
+  cases x; simp [circuit_norm]
+
+private theorem eval_fword : Expression.eval env x.fword = KeccakRow.fword (α := K) (eval env x) := by
+  cases x; simp [circuit_norm]
+
+private theorem eval_ocap : Expression.eval env x.ocap = KeccakRow.ocap (α := K) (eval env x) := by
+  cases x; simp [circuit_norm]
+
+private theorem eval_oout : Expression.eval env x.oout = KeccakRow.oout (α := K) (eval env x) := by
+  cases x; simp [circuit_norm]
+
 theorem eval_keccakCol (i : ℕ) :
     Expression.eval env (x.col i) = KeccakRow.col (α := K) (eval env x) i := by
   obtain ⟨out, inw, lin, pc, fp, fword, om, ocap, oout, fill, cnt, rbc⟩ := x
@@ -167,7 +182,7 @@ theorem eval_keccakSum (limbs : List (ℕ × List (ℕ × ℕ))) :
     Expression.eval env (keccakSum .const x limbs) = keccakSum id (eval env x) limbs := by
   rw [keccakSum, eval_foldr_add, List.map_flatMap, keccakSum]
   simp only [List.map_map]
-  congr 1
+  refine congrArg (List.foldr _ _) ?_
   refine List.flatMap_congr fun y _ ↦ List.map_congr_left fun z _ ↦ ?_
   simp [circuit_norm, eval_keccakCol]
 
@@ -182,8 +197,7 @@ theorem eval_keccakGate (j : ℕ) :
   split_ifs
   · rfl
   · rw [eval_foldr_add, List.map_map]
-    congr 1
-    exact List.map_congr_left fun m _ ↦ eval_keccakCol env x _
+    exact congrArg (List.foldr _ _) (List.map_congr_left fun m _ ↦ eval_keccakCol env x _)
 
 theorem eval_keccakAddr (j : ℕ) :
     Expression.eval env (keccakAddr .const x j) = keccakAddr id (eval env x) j := by
@@ -332,12 +346,17 @@ theorem keccakGate_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) (j : �
     rfl
   have hcol : ∀ m, r.col (keccakInw + flagBitOfWrite m) = bitK (decide (m = f.write)) := fun m ↦ by
     rw [col_flag hv hF (flagBitOfWrite_mem m).2, keccakFlagBit_write]
-  rw [← flatMap_pure_eq_map]
+  have hmap : ∀ ms : List KeccakWrite, ms.map (fun m ↦ r.col (keccakInw + flagBitOfWrite m)) =
+      ms.flatMap fun m ↦ [bitK (decide (m = f.write))] := fun ms ↦ by
+    induction ms with
+    | nil => rfl
+    | cons m ms ih => rw [List.map_cons, ih, hcol]; rfl
+  rw [hmap]
   by_cases hm : j - 13 < f.write.words
   · rw [id_eq, foldr_flatMap_select (keccakWrites_nodup.filter _)
       (List.mem_filter.mpr ⟨mem_keccakWrites f.write, decide_eq_true hm⟩) _ fun m _ hne ↦ by
-        simp [hcol, hne, bitK]]
-    simp [hcol, show j < 13 + f.write.words by omega]
+        simp [hne, bitK]]
+    simp [show j < 13 + f.write.words by omega]
   · rw [decide_eq_false (by omega)]
     refine List.sum_eq_zero (l := List.flatMap _ _) fun z hz ↦ ?_
     obtain ⟨m, hmem, hz⟩ := List.mem_flatMap.mp hz
@@ -345,7 +364,7 @@ theorem keccakGate_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) (j : �
     have hne : m ≠ f.write := by
       rintro rfl
       exact hm (of_decide_eq_true (List.mem_filter.mp hmem).2)
-    simp [hcol, hne, bitK]
+    simp [hne, bitK]
 
 /-- **A row's limbs** under the flags `f`: those of the word its read layout reads (`rowCells`), then
 those of the word its write mode writes (`writeCell`). -/
@@ -356,22 +375,30 @@ theorem keccakLimb_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) {j : �
         else writeCell f.write (keccakF1600 r.lanes) (j - 13)).limb i := by
   have hle := keccakWrite_words_le f.write
   have hout : ∀ w < 63, r.col w = outputWordK (keccakF1600 r.lanes) w := fun w ↦ col_out hv
+  have hfill : r.col (keccakHeadAt + columnIndexByName keccakHead "fill") = r.fill := by
+    rw [show keccakHeadAt + columnIndexByName keccakHead "fill" = 162 by decide]
+    rfl
   unfold keccakLimb
-  split_ifs with h9 h13 h22
-  · rw [rowCells_limb _ _ _ h9, ← inputLimb_sum r.lanes r.fill r.col (fun l ↦ col_lin)
-      (fun x hx ↦ ?_) (by simp [KeccakRow.col, keccakHeadAt, keccakIn]; decide) _ h9 i.isLt]
+  by_cases h9 : j < 9
+  · rw [ite_eq_left h9, dite_eq_left (by omega), rowCells_limb _ _ _ h9,
+      ← inputLimb_sum r.lanes r.fill r.col (fun l ↦ col_lin) (fun x hx ↦ ?_) hfill _ h9 i.isLt]
     · refine keccakSum_select r keccakLayouts_nodup (mem_keccakLayouts _) _ _ fun l _ ↦ ?_
       rw [col_flag hv hF (by have := flagBitOfRead_lt l; omega), keccakFlagBit_read]
     · have hi := List.idxOf_lt_length_of_mem hx
       have hlen : inputRuns.length = 38 := by decide
       rw [show keccakInw + keccakFlagCount = 63 + keccakFlagCount by decide, Nat.add_assoc,
         col_inw hv (by rw [show keccakFlagCount = 22 by decide]; omega), runWordK_run _ _ hx]
+  rw [ite_eq_right h9]
+  by_cases h13 : j < 13
   · have hcap : ∀ l < 25, r.col (keccakIn + l) = laneK r.lanes l := fun l ↦ col_lin
-    rw [rowCells, ite_eq_right h9, keccakCapacityLimb, Nat.add_assoc, Nat.add_assoc]
-    dsimp only
+    rw [ite_eq_left h13, dite_eq_left h13, rowCells, ite_eq_right h9, keccakCapacityLimb,
+      Nat.add_assoc, Nat.add_assoc]
     rw [hcap _ (by omega), hcap _ (by omega)]
     fin_cases i <;> rfl
-  · have hk : j - 13 < 9 := by omega
+  rw [ite_eq_right h13, dite_eq_right h13]
+  by_cases h22 : j < 22
+  · rw [ite_eq_left h22]
+    have hk : j - 13 < 9 := by omega
     have hkm : j - 13 < f.write.words := by omega
     have hsum : ∀ i < 3, keccakSum id r ((keccakWrites.filter (j - 13 < ·.words)).map fun m ↦
         (keccakInw + flagBitOfWrite m, outputLimb (writtenLimb m (j - 13) i))) =
@@ -386,14 +413,28 @@ theorem keccakLimb_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) {j : �
         have hlen : outputRuns.length = 38 := by decide
         rw [show keccakOut = 0 from rfl, Nat.zero_add, hout _ (by omega), outputWordK_run _ hx]
     rw [hsum i i.isLt, writeCell, ite_eq_left hk]
-    fin_cases i <;> simp
-  · rw [writeCell, ite_eq_right (by omega), keccakCapacityLimb, show keccakOut = 0 from rfl,
+    fin_cases i <;> rfl
+  · rw [ite_eq_right h22, writeCell, ite_eq_right (by omega), keccakCapacityLimb, show keccakOut = 0 from rfl,
       Nat.zero_add, Nat.zero_add, hout _ (by omega), hout _ (by omega),
       outputWordK_lane _ (by omega), outputWordK_lane _ (by omega),
       show j - 13 - 9 = j - 22 by omega]
     fin_cases i <;> rfl
 
 end Words
+
+/-- The tuple of a `KECCAK` bytecode read, flat. -/
+theorem keccak_tuple (c o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 o10 o11 : K) :
+    #v[c] ++ #v[o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11] =
+      #v[c, o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11] :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
+
+/-- What holds of the twenty-six reads, read by read. -/
+theorem forall_lt_26 (p : ℕ → Prop) :
+    (∀ j < 26, p j) ↔ p 0 ∧ p 1 ∧ p 2 ∧ p 3 ∧ p 4 ∧ p 5 ∧ p 6 ∧ p 7 ∧ p 8 ∧ p 9 ∧ p 10 ∧ p 11 ∧
+      p 12 ∧ p 13 ∧ p 14 ∧ p 15 ∧ p 16 ∧ p 17 ∧ p 18 ∧ p 19 ∧ p 20 ∧ p 21 ∧ p 22 ∧ p 23 ∧ p 24 ∧
+      p 25 := by
+  simp only [Nat.forall_lt_succ_right', Nat.not_lt_zero, false_imp_iff, implies_true, true_and,
+    and_assoc]
 
 /-- The address of a word read. -/
 theorem keccakAddr_read (r : KeccakRow K) (c : Fin 13) :
@@ -487,6 +528,8 @@ def keccakRead (r : Var KeccakRow K) (j : ℕ) (hj : j < 26 := by decide) : Circ
   memReadIf (keccakGate .const r j) (keccakAddr .const r j) r.cnt[j]
     #v[keccakLimb .const r j 0, keccakLimb .const r j 1, keccakLimb .const r j 2]
 
+set_option maxHeartbeats 400000 in
+attribute [local irreducible] keccakGate keccakAddr keccakLimb decode in
 /-- **The `KECCAK` table** (`flushesKeccak`): the state step, the bytecode read, the thirteen words
 read and the thirteen writes. Returns the pushed successor `(g·pc, fp)`. -/
 def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
@@ -532,12 +575,29 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
   ProverAssumptions r data _ := KeccakRowValid r ∧ KeccakBound (imageOf data).2 r
   soundness := by
     intro offset env x r hx ha h
-    subst hx
     simp only [circuit_norm, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
-      keccakRead, memReadIf, bytecodeRead, eval_keccakGate, eval_keccakAddr, eval_keccakLimb] at h ⊢
-    trace_state
-    sorry
+      keccakRead, memReadIf, bytecodeRead, eval_keccakGate, eval_keccakAddr, eval_keccakLimb,
+      eval_fword, eval_ocap, eval_oout, keccak_tuple] at hx h
+    simp only [hx] at h
+    obtain ⟨⟨ins, hdec⟩, h⟩ := h
+    have hb := keccak_bound_of ha (ins := ins) hdec
+      ((forall_lt_26 fun j ↦ keccakGate id r j = 1 → (imageOf env.data).2.read (keccakAddr id r j) =
+        some (keccakWord r j)).mpr h)
+    refine ⟨⟨hb.1, ?_⟩, ?_⟩
+    · show eval env (⟨Expression.const g * x.pc, x.fp⟩ : Var Registers K) = _
+      simp only [circuit_norm, eval_pc, eval_fp, hx, Registers.next]
+    · simp only [circuit_norm, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
+        keccakRead, memReadIf, bytecodeRead, eval_keccakGate, hx]
+      exact (forall_lt_26 fun j ↦ keccakGate id r j = 0 ∨ keccakGate id r j = 1).mp
+        fun j _ ↦ hb.2 j
   completeness := by
-    sorry
+    intro offset env x _ r hx ha
+    obtain ⟨hdec, h⟩ := keccak_holds_of ha.1 ha.2
+    simp only [circuit_norm, StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
+      keccakRead, memReadIf, bytecodeRead, eval_keccakGate, eval_keccakAddr, eval_keccakLimb,
+      eval_fword, eval_ocap, eval_oout, keccak_tuple] at hx ⊢
+    simp only [hx]
+    exact ⟨hdec, (forall_lt_26 fun j ↦ keccakGate id r j = 1 →
+      (imageOf env.data).2.read (keccakAddr id r j) = some (keccakWord r j)).mp fun j _ ↦ h j⟩
 
 end LeanVM.Arithmetization
