@@ -219,8 +219,9 @@ noncomputable def stateLoopOk (s K j : ℕ) : Bool := match coreProgram[j]? with
   | some fn => match stateOut (loopAtoms fn) K with
     | none => false
     | some p => B1.Digest.loopShape fn fn.id && decide (1 < s ∧ s < fn.params.length) &&
-        monoIs (loopAtoms fn) p (V.n s) (V.n 0) K &&
-        Stmt.blockPinOk isComputed (pinsWith (loads8 (loopAtoms fn) p)) [] fn.body
+        monoIs (loopAtoms fn) p (V.n s) (V.n 0) K && match loads8 (loopAtoms fn) p with
+          | [v] => Stmt.blockPinOk isComputed (pinsWith [v]) [] fn.body
+          | _ => false
 
 theorem stateLoopOk_spec {s K j : ℕ} {fn : Fn} (hget : coreProgram[j]? = some fn) (h : stateLoopOk s K j = true) :
     ∃ p, stateOut (loopAtoms fn) K = some p ∧ B1.Digest.loopShape fn fn.id = true ∧ (1 < s ∧ s < fn.params.length) ∧
@@ -232,7 +233,12 @@ theorem stateLoopOk_spec {s K j : ℕ} {fn : Fn} (hget : coreProgram[j]? = some 
   · simp at h
   · rename_i p hp
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨p, hp, h.1.1.1, h.1.1.2, h.1.2, h.2⟩
+    refine ⟨p, hp, h.1.1.1, h.1.1.2, h.1.2, ?_⟩
+    have h2 := h.2
+    split at h2
+    · rename_i v hv
+      rwa [hv]
+    · simp at h2
 
 /-- `State8` at `S·x^K`, `x` the first argument and `S` the argument `s`: the state of the iteration `x`. -/
 def StateLoopArg (s K : ℕ) (rd : Reader) (args : List E) : Prop := State8 rd (args.getD s 0 * args.getD 0 0 ^ K)

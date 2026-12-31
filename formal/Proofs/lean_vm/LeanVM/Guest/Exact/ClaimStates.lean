@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.Exact.State
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.ListK
+public meta import LeanVM.Guest.KernelCopy
 import LeanVM.Core.Value.Bits
 import LeanVM.Guest.B1.Common.Find
 
@@ -48,17 +50,29 @@ theorem child_claim_list_mono_last_exact :
 
 /-! ## The loops -/
 
-theorem chain_loop0_ok : stateLoopOk 3 13 idx% «claim_list_chain_loop0» = true := by decide +kernel
+-- The check of a loop's body, which the kernel runs over thousands of atoms for each cell it splits.
+kernel_copy stateLoopOk within LeanVM.Guest.Memory.stateLoopOk LeanVM.Core.Stmt.blockPinOk LeanVM.Core.Stmt.pinOk
+  LeanVM.Core.Stmt.armsPinOk LeanVM.Core.Stmt.preAfter LeanVM.Core.Stmt.runAtoms LeanVM.Core.pins LeanVM.Core.holds8
+  LeanVM.Core.isSplit LeanVM.Core.hasConst LeanVM.Core.readsHalf LeanVM.Core.outHalf
+  replace LeanVM.Guest.ListK.anyK_eq
 
-theorem chain_loop1_ok : stateLoopOk 3 13 idx% «claim_list_chain_loop1» = true := by decide +kernel
+theorem chain_loop0_ok : stateLoopOk 3 13 idx% «claim_list_chain_loop0» = true := by
+  rw [← stateLoopOk.kc_eq]; decide +kernel
 
-theorem mono_loop0_ok : stateLoopOk 2 14 idx% «child_claim_list_mono_loop0» = true := by decide +kernel
+theorem chain_loop1_ok : stateLoopOk 3 13 idx% «claim_list_chain_loop1» = true := by
+  rw [← stateLoopOk.kc_eq]; decide +kernel
 
-theorem mono_loop1_ok : stateLoopOk 2 14 idx% «child_claim_list_mono_loop1» = true := by decide +kernel
+theorem mono_loop0_ok : stateLoopOk 2 14 idx% «child_claim_list_mono_loop0» = true := by
+  rw [← stateLoopOk.kc_eq]; decide +kernel
 
-theorem any_loop0_ok : stateLoopOk 5 13 idx% «child_claim_list_any_loop0» = true := by decide +kernel
+theorem mono_loop1_ok : stateLoopOk 2 14 idx% «child_claim_list_mono_loop1» = true := by
+  rw [← stateLoopOk.kc_eq]; decide +kernel
 
-theorem any_loop1_ok : stateLoopOk 5 13 idx% «child_claim_list_any_loop1» = true := by decide +kernel
+theorem any_loop0_ok : stateLoopOk 5 13 idx% «child_claim_list_any_loop0» = true := by
+  rw [← stateLoopOk.kc_eq]; decide +kernel
+
+theorem any_loop1_ok : stateLoopOk 5 13 idx% «child_claim_list_any_loop1» = true := by
+  rw [← stateLoopOk.kc_eq]; decide +kernel
 
 /-! ## The chains -/
 
