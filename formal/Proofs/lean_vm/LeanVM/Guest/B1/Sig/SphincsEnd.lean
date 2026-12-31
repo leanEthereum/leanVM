@@ -22,8 +22,7 @@ The five words at `signer` are the cells of the claim of the key `P ‖ root` an
 hint spells (`sp_claim_sound`). With the pieces of the check's proof (`SpParts`: the digest's index
 and FORS leaves, the FORS key, each layer's WOTS+C key and path), the signature the check and its
 three calls read verifies that message under that key (`sp_verify`, `verifyBytes_of`): `H_msg`'s row
-gives the digest the windows spell (`sp_messageDigest`), and the top path's root is the key's, held
-at byte `8` of the digest input's cells `2` and `3` (`sp_root_cells`).
+gives the digest the windows spell (`sp_messageDigest`), and the top path's root is the key's.
 
 Linked (`verify_lean_sphincs_sound`): the check's statements in `main_loop4` (`sphSeg`) hold as its
 commands at the link map's words (`sphincs_fwd_le`), and each layer's call, at the frame map's
@@ -44,19 +43,17 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-- **`verify_lean_sphincs`'s commands and its calls verify the signature they read**, given the
 pieces of the check: the digest's index and FORS leaves, the FORS key, each layer's WOTS+C key and
-path, the top path ending at the digest input's cells `2` and `3`, where the key's root is. -/
+path, the top path ending at the key's root. -/
 theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) {ρl : ℕ → LName → E} {index : ℕ} {indices : List ℕ}
-    (hp : SpParts ρ ρl (spHint ρ).pBytes (placedBytes (4 : Fin 8) [spDg2.eval ρ, spDg3.eval ρ]) index
-      indices) :
+    (hp : SpParts ρ ρl (spHint ρ).pBytes (spHint ρ).rootBytes index indices) :
     Sphincs.OverPermutation.verifyWithKeccak (spPk (spHint ρ)) (spMsg (spHint ρ)) (spSigOf ρ ρl) = true := by
-  rw [sp_root_cells hs] at hp
   have hpl := length_pBytes (spHint ρ)
   have hrl := length_rootBytes (spHint ρ)
   have t : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes = (spHint ρ).pBytes :=
     List.take_left' hpl
   have d : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop HashSig.valueBytes = (spHint ρ).rootBytes :=
     List.drop_left' hpl
-  have hctr : ∀ l, (spCounterBytes (ρl l)).length = 4 := fun l => by simp [spCounterBytes]
+  have hctr : ∀ l, (spCounterBytes (ρ (.ctr l))).length = 4 := fun _ => length_spCounterBytes _
   have hch : ∀ l, (spChainBytes (ρl l)).length = Sphincs.chainCount * HashSig.valueBytes := fun l => by
     rw [spChainBytes, length_flatMap_range (length_spChainValue _)]
     rfl
