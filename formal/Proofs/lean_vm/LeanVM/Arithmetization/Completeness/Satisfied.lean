@@ -74,7 +74,7 @@ theorem opRows_sends {κ : ℕ} {prog : LeanIsaProgram} (img : MemoryImage κ) (
   obtain ⟨hr1, hr2⟩ := List.mem_filter.mp hr
   simp only [decide_eq_true_eq] at hr2
   subst hr2
-  exact PRow.rowSends_raw (hR r hr1) data n
+  rw [PRow.rowSends_raw (hR r hr1)]
 
 /-- The sends of the memory block: per cell, the seed push and the finalize pull. -/
 def memBlockSends {κ : ℕ} (img : MemoryImage κ) (fin : K → ℕ) : List (String × Array K) :=
@@ -657,7 +657,7 @@ theorem skelWitness_keccakTableValid (prog : LeanIsaProgram) (input : PublicInpu
   have h := (List.mem_filter.mp hr).2
   simp only [decide_eq_true_eq] at h
   cases ins with
-  | keccak om otail ob8 ocap oout ox f =>
+  | keccak om ocap oout f =>
     simp only [PRow.raw, rowOf, rawRow, keccakRowAt_toElements]
     exact keccakRowOf_valid ..
   | _ => simp [LeanIsaInstruction.opcode] at h
