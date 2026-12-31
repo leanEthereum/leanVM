@@ -337,9 +337,9 @@ private theorem pushLimbD_some {r : Option (ℕ × ℕ)} (hr : ∀ r' ∈ r, r'.
 says. -/
 theorem rateNumD_eq (l : KeccakLayout) (cells : Fin 13 → E) : ∀ cs : List (Fin 9),
     rateNumD l cells cs =
-      if cs.all fun c : Fin 9 ↦ (List.finRange 3).all fun i ↦
+      if cs.all fun c : Fin 9 ↦ (List.finRange 3).all fun i : Fin 3 ↦
           limbHolds (l.limb c i) ((cells (c.castLE (by decide))).limb i) then
-        some (bytesNum (cs.flatMap fun c : Fin 9 ↦ (List.finRange 3).flatMap fun i ↦
+        some (bytesNum (cs.flatMap fun c : Fin 9 ↦ (List.finRange 3).flatMap fun i : Fin 3 ↦
           limbBytes (l.limb c i) ((cells (c.castLE (by decide))).limb i)))
       else none
   | [] => rfl
