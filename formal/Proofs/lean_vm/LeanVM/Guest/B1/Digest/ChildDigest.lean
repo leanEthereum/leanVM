@@ -106,7 +106,7 @@ theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
   by_cases h1 : ρ .ng + 1 = 0
   · -- the empty list
     have hh := sponge_hashR (rd := rd) (tk := fun j => .v (CcdName.run j)) (msg := [])
-      (out := [.v .d0, .v .d1]) rfl (hz h1)
+      (out := [.v .d0, .v .d1]) rfl (by simp) (hz h1)
     have hn0 : n = 0 := gen_pow_inj' (by omega) (by omega)
       (by rw [← hng, pow_zero]; exact e_add_eq_zero_iff.mp h1)
     subst hn0

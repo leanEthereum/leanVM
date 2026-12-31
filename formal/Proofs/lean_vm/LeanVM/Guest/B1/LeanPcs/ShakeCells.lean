@@ -59,8 +59,14 @@ def pairOdd (l r : Digest320) : List E :=
 hinted sibling's, the right child `r`'s first lane beside `l`'s last, the padding and the zero
 capacity. -/
 def pairEven (l r : Digest320) : List E :=
-  [(digestSib l).getD 0 0, (digestSib l).getD 2 0, (digestSib l).getD 1 0 + (digestOdd r).getD 0 0,
+  [(digestSib l).getD 0 0, (digestSib l).getD 2 0, (digestSib l).getD 1 0 + E.ofLimbs 0 (K.ofLane r[0]) 0,
     (digestOdd r).getD 1 0, (digestOdd r).getD 2 0, padLo, 0, 0, closeLo, 0, 0, 0, 0]
+
+/-- A node's first cell times `y`: its first lane, moved beside a sibling's last. -/
+theorem digestOdd_mul_y (d : Digest320) :
+    (digestOdd d).getD 0 0 * word 0 1 = E.ofLimbs 0 (K.ofLane d[0]) 0 := by
+  rw [word_y]
+  exact (ofLimbs_mul_y _ _ _).trans (by rw [add_zero])
 
 private theorem getElem_stateOfCells (cs : Fin 13 → E) (odd : Bool) (i : ℕ) (hi : i < 25) :
     (stateOfCells cs odd)[i] =
@@ -68,16 +74,17 @@ private theorem getElem_stateOfCells (cs : Fin 13 → E) (odd : Bool) (i : ℕ) 
   rw [← lane_stateOfCells_nat cs odd i hi]
   simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
 
-private theorem laneLimb_odd (i : ℕ) : Keccak.laneLimb true i = if i % 2 = 0 then 1 else 0 := by
+private theorem laneLimb_odd (i : ℕ) :
+    Keccak.laneLimb true i = if i = 0 then 0 else if i % 2 = 0 then 1 else 0 := by
   refine Fin.ext ?_
-  simp only [Keccak.laneLimb, Keccak.laneLimbIdx, true_or, ite_true]
-  split <;> rename_i h <;> simp <;> omega
+  simp only [Keccak.laneLimb, Keccak.laneLimbIdx, true_and, true_or, ite_true]
+  split_ifs <;> simp <;> omega
 
 private theorem laneLimb_even (i : ℕ) :
     Keccak.laneLimb false i = if i < 17 then (if i % 2 = 0 then 0 else 1)
       else (if i % 2 = 0 then 1 else 0) := by
   refine Fin.ext ?_
-  simp only [Keccak.laneLimb, Keccak.laneLimbIdx, Bool.false_eq_true, false_or]
+  simp only [Keccak.laneLimb, Keccak.laneLimbIdx, Bool.false_eq_true, false_and, false_or, ite_false]
   split_ifs <;> simp <;> omega
 
 /-- **The cells `pairOdd` hold `pairBlock`**, in the odd layout. -/
@@ -100,22 +107,19 @@ theorem stateOfCells_pairEven {I : Fin 13 → E} {l r : Digest320}
 
 section Keccak
 
-variable {f : KeccakFlags} {ins outs : List E} {l r : Digest320}
+variable {f : KeccakFlags} {ins outs : List E} {l r : Digest320} {odd : Bool}
 
 /-- **A node's `KECCAK`**: on the cells of the node's block in its layout (`stateOfCells_pairOdd`,
 `stateOfCells_pairEven`) and writing its state in the odd layout, it leaves the node's digest in
 its first three cells. -/
-theorem keccak_pair (h : KeccakHolds f ins outs) (hv : f.val = false) (hp : f.place = none)
-    (hs : f.state = true) (ho : f.outOdd = true)
-    (hI : stateOfCells (cellsOf ins) f.odd = pairBlock l r) :
+theorem keccak_pair (h : KeccakHolds f ins outs) (hr : f.read = cellLayout odd) (ho : f.write = .state .odd)
+    (hI : stateOfCells (cellsOf ins) odd = pairBlock l r) :
     (∀ j < 3, outs.getD j 0 = (digestOdd (nodeOf l r)).getD j 0) ∧
       ∀ j < 13, (outs.getD j 0).limb 2 = 0 := by
-  have hw := h.out_plain hv
+  have hw := h.out_plain hr
   rw [hI] at hw
   have hc : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c :=
-    fun c ↦ by
-      have := hw.cell_all hp hs c
-      rwa [ho] at this
+    hw.cell_all (odd := true) ho
   refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_⟩
   · rw [hc ⟨j, by omega⟩, nodeOf_eq]
     exact digestOdd_digest320Of _ ⟨j, by omega⟩ hj

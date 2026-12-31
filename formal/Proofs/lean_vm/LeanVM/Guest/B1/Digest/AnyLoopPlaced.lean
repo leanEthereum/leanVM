@@ -133,7 +133,7 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
         (by have := Nat.mul_le_mul_left G (show j + 1 ≤ M by omega); omega)
         (le_trans (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _)) hx) hL hcs
         fun i h1 h2 => hrec i (by omega) (by omega)
-    obtain ⟨ρ, h1, h2, h3, h4, h5, h6, hoff, hs⟩ := caFrame_bwdAt hG (hfr q hq) (gen ^ M)
+    obtain ⟨ρ, h1, h2, h3, h4, h5, h6, hoff, hs⟩ := caFrame_bwdAt hG (by simp only [rate] at hB; omega) (hfr q hq) (gen ^ M)
     have hsat : Cmd.SatList rd ρ (caRef G nb f fun rd => coreProgram.Rel rd f).body := by
       rw [caRef, Cmd.satList_append]
       refine ⟨hs, ?_⟩
