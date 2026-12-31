@@ -28,9 +28,9 @@ pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index.
 pub const LANE_BITS: usize = 5;
 
-/// The state's runs of bytes `[a, b)` that are words: bytes 2 to 135, four a run, the last one two (a word of 20 bytes of
-/// an input layout starts at a byte that is 2 modulo 4), then two bytes from each of `heads`. Of two runs from one byte,
-/// the longer is first: the layout's `limb_columns` relies on it.
+/// The state's runs of bytes `[a, b)` that are words: bytes 2 to 135, four a run, the last one two (a word of 20 bytes
+/// of an input layout starts at a byte that is 2 modulo 4), then two bytes from each of `heads`. Of two runs from one
+/// byte, the longer is first: the layout's `limb_columns` relies on it.
 const fn byte_runs<const H: usize, const N: usize>(heads: [usize; H]) -> [(usize, usize); N] {
     assert!(N == 34 + H);
     let mut runs = [(0, 0); N];

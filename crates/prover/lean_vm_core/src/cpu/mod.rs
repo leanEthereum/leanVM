@@ -454,10 +454,10 @@ mod tests {
     /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes in
     /// cells 2..19, padded, and cells 19..23 are a zero run. Cell 10 holds the first block's last eight bytes and the
     /// second's first eight: its limbs are the words `L` (cell 23) and `H` (cell 24), tied to it by `L + y H`. The
-    /// first block (input layout 0, word 8 `L`, words 9 to 12 the zero run) writes its state at 30..43 in output layout 1,
-    /// nine `XOR`s add the second block's words, `H` then cells 11..19, to its first nine (cells 50..59), and the second
-    /// block (input layout 1, words 9 to 12 cells 39..43) writes the digest at 60 and 61. The duplex step reads the first
-    /// block's nine words and cells 39..43, and writes its state at 62..75.
+    /// first block (input layout 0, word 8 `L`, words 9 to 12 the zero run) writes its state at 30..43 in output layout
+    /// 1, nine `XOR`s add the second block's words, `H` then cells 11..19, to its first nine (cells 50..59), and the
+    /// second block (input layout 1, words 9 to 12 cells 39..43) writes the digest at 60 and 61. The duplex step reads
+    /// the first block's nine words and cells 39..43, and writes its state at 62..75.
     fn sponge_program() -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
@@ -578,9 +578,9 @@ mod tests {
         bytes.chunks(16).map(|c| F192::new(limb(c, 0), limb(c, 8), 0)).collect()
     }
 
-    /// A row in each input layout, of a random state held by its words, writing 20 bytes of its output. A proof of the run
-    /// with one input bit flipped, the word written that input's output, is refused: the words read pin every bit of the
-    /// input, here bits on both sides of each word's boundaries.
+    /// A row in each input layout, of a random state held by its words, writing 20 bytes of its output. A proof of the
+    /// run with one input bit flipped, the word written that input's output, is refused: the words read pin every bit
+    /// of the input, here bits on both sides of each word's boundaries.
     #[test]
     fn a_flipped_input_bit_is_refused_in_every_input_layout() {
         let pi = [w(7), w(11)];
@@ -670,8 +670,8 @@ mod tests {
         }
     }
 
-    /// A proof of a run whose written word is not the output's, here one bit of it flipped in memory, is refused: in the
-    /// first and last byte that each word of each output layout holds, in the next byte and in the word's last.
+    /// A proof of a run whose written word is not the output's, here one bit of it flipped in memory, is refused: in
+    /// the first and last byte that each word of each output layout holds, in the next byte and in the word's last.
     #[test]
     fn a_flipped_written_bit_is_refused_in_every_output_layout() {
         let pi = [w(7), w(11)];

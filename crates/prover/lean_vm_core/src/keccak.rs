@@ -113,9 +113,9 @@ mod tests {
             .collect()
     }
 
-    /// A padded message laid out in cells of 16 bytes hashes to its Keccak-256: block `k` is read in the
-    /// input layout `k mod 2`, each block added to the previous output. The cell an even block ends in and the odd block
-    /// after it starts in is split: the even block reads its low limb as a word, the odd one its high limb.
+    /// A padded message laid out in cells of 16 bytes hashes to its Keccak-256: block `k` is read in the input layout
+    /// `k mod 2`, each block added to the previous output. The cell an even block ends in and the odd block after it
+    /// starts in is split: the even block reads its low limb as a word, the odd one its high limb.
     #[test]
     fn blocks_absorb_a_message() {
         use primitives::hash::{PAD_FIRST, PAD_LAST, RATE, permutations};

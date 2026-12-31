@@ -179,8 +179,8 @@ mod tests {
         }
     }
 
-    /// A `KECCAK`'s flag word names an input and an output layout: no flag, one of the two alone, two input layouts, two
-    /// output layouts and a bit past the flags are no program.
+    /// A `KECCAK`'s flag word names an input and an output layout: no flag, one of the two alone, two input layouts,
+    /// two output layouts and a bit past the flags are no program.
     #[test]
     fn an_invalid_flag_word_is_refused() {
         let (mut stacked_bytecode, _) = one_instruction(OP_KECCAK);

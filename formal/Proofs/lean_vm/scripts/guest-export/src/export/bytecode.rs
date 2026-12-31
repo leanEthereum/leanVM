@@ -1,8 +1,8 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `lean_vm/`). The
 //! statement's `Spec/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
 //! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`,
-//! a `SET` immediate as `k k0 k1 k2` (its limbs) and a `KECCAK`'s nine message operands as `keccakOperands i0 … i8`, which `LeanVM.Guest.guestProgram`
-//! (`Spec/Guest/Node.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
+//! a `SET` immediate as `k k0 k1 k2` (its limbs) and a `KECCAK`'s operands `o_0` to `o_8` as `keccakOperands i0 … i8`,
+//! which `LeanVM.Guest.guestProgram` (`Spec/Guest/Node.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
 //! blocks in offset form, read off the statement's by `offset_blocks`, so that no proof evaluates a
 //! power of `g`; and `LeanVM/Guest/Data/Functions.lean`: each compiled function as a definition
 //! holding its name, entry pc, length and code, the code being its offset-form blocks

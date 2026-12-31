@@ -283,8 +283,9 @@ impl Flushes {
         self.counted(&[constant(SEP_MEM), address], col(count, 1), count, values);
     }
 
-    /// `memory` on a row where one of the columns `flags` is 1 (at most one is), nothing on the others: the push's counter is
-    /// `count·(1 + flag·(g + 1))`, `g·count`, an access, or `count`, which cancels the pull and touches no cell.
+    /// `memory` on a row where one of the columns `flags` is 1 (at most one is), nothing on the others: the push's
+    /// counter is `count·(1 + flag·(g + 1))`, `g·count`, an access, or `count`, which cancels the pull and touches no
+    /// cell.
     fn memory_if_any(&mut self, flags: &[usize], address: Form, count: usize, values: &[Form; 3]) {
         let toggles = flags
             .iter()
@@ -422,8 +423,8 @@ pub const KECCAK_INPUT_LAYOUTS: [[usize; KECCAK_WORDS]; 8] = [
     [14, 20, 20, 20, 20, 20, 20, 2, 0, 16, 16, 16, 16],
     [18, 20, 20, 20, 20, 20, 18, 0, 0, 16, 16, 16, 16],
 ];
-/// The number of bytes that each word a `KECCAK` writes from `o_out` on holds, a row an output layout: the first bytes of
-/// the output state, laid end to end. The first eight are the input layouts.
+/// The number of bytes that each word a `KECCAK` writes from `o_out` on holds, a row an output layout: the first bytes
+/// of the output state, laid end to end. The first eight are the input layouts.
 #[rustfmt::skip]
 pub const KECCAK_OUTPUT_LAYOUTS: [&[usize]; 15] = {
     const INPUT: [[usize; KECCAK_WORDS]; 8] = KECCAK_INPUT_LAYOUTS;
@@ -432,8 +433,8 @@ pub const KECCAK_OUTPUT_LAYOUTS: [&[usize]; 15] = {
         &[16, 16], &[20], &[2, 18], &[6, 14], &[10, 10], &[14, 6], &[18, 2],
     ]
 };
-/// `KECCAK`'s flags, the bits of its flag word `F`: bit `i` for input layout `i`, bit `KECCAK_FLAG_OUTPUT + j` for output
-/// layout `j`. A valid program sets exactly one of each.
+/// `KECCAK`'s flags, the bits of its flag word `F`: bit `i` for input layout `i`, bit `KECCAK_FLAG_OUTPUT + j` for
+/// output layout `j`. A valid program sets exactly one of each.
 pub const KECCAK_FLAGS: usize = KECCAK_FLAG_OUTPUT + KECCAK_OUTPUT_LAYOUTS.len();
 pub const KECCAK_FLAG_OUTPUT: usize = KECCAK_INPUT_LAYOUTS.len();
 
@@ -481,9 +482,9 @@ fn limb_columns(
     columns
 }
 
-/// Word `k` of a row, its limbs `Σ flag·limb` over `layouts`, each a flag's column and the layout's sizes, `limb` giving
-/// the columns of a limb of a run of bytes ([`limb_columns`]): with exactly one flag set, the word in that flag's layout.
-/// Words 9 to 12 are the same in every layout that has them, and take no flag.
+/// Word `k` of a row, its limbs `Σ flag·limb` over `layouts`, each a flag's column and the layout's sizes, `limb`
+/// giving the columns of a limb of a run of bytes ([`limb_columns`]): with exactly one flag set, the word in that
+/// flag's layout. Words 9 to 12 are the same in every layout that has them, and take no flag.
 fn selected_word(
     layouts: &[(usize, &[usize])],
     k: usize,
@@ -551,8 +552,8 @@ const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v
 const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"];
 // KECCAK's columns: the output words (`keccak::output_words`), the input words (`keccak::INPUT_WORDS`: the run words
 // `inw_v`, then the input lanes `in_l` and the head, each a whole slot of q_keccak), a read count `cnt_c` for each word
-// read then each written, and `cnt_bc`. The output and input words are virtual: their claims go to the Keccak reduction,
-// and only the counts are committed. The head's fourteen columns are each held by one of the slots of
+// read then each written, and `cnt_bc`. The output and input words are virtual: their claims go to the Keccak
+// reduction, and only the counts are committed. The head's fourteen columns are each held by one of the slots of
 // q_keccak that the permutation leaves free, `F` by `keccak::FLAG_SLOT`.
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
@@ -1033,8 +1034,8 @@ mod tests {
         (0..8).flat_map(|input| (0..15).map(move |output| (input, output)))
     }
 
-    /// The description's rule for a flag word: exactly two bits, `i < 8` for input layout `i` and `8 + j`, `j < 15`, for
-    /// output layout `j`.
+    /// The description's rule for a flag word: exactly two bits, `i < 8` for input layout `i` and `8 + j`, `j < 15`,
+    /// for output layout `j`.
     fn described_layouts(word: u64) -> Option<(usize, usize)> {
         let mut bits = (0..64).filter(|&k| word >> k & 1 == 1);
         match (bits.next()?, bits.next()?, bits.next()) {

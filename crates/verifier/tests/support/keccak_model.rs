@@ -39,8 +39,8 @@ pub fn word_of(bytes: &[u8]) -> Word {
     [le(&b[..8]), le(&b[8..16]), le(&b[16..])]
 }
 
-/// The bytes each of the thirteen words holds in input layout `i`. In layouts 3 to 7 the first holds `4 i - 10`, and the
-/// next eight twenty each up to byte 136.
+/// The bytes each of the thirteen words holds in input layout `i`. In layouts 3 to 7 the first holds `4 i - 10`, and
+/// the next eight twenty each up to byte 136.
 pub fn input_sizes(i: usize) -> Vec<usize> {
     let mut sizes = match i {
         0 => vec![16, 16, 16, 16, 16, 16, 16, 16, 8],
