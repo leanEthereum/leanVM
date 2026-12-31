@@ -236,7 +236,7 @@ guest_fn main : Unit := do
   let ownDa ← val (daDigests * nChildrenG ^ 2)
   vm_if nDirectDaG == GEN then
     let (root0, root1, root2, z) ← daVerify.call tabs
-    -- The root read from lane 1, then the challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`); then Keccak-256's padding.
+    -- The root in the odd layout, then the challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`); then Keccak-256's padding.
     let zTop ← topLimb z
     let zLow ← val (z + Y_SQ * zTop)
     let digest ← B.stackBuf 2
