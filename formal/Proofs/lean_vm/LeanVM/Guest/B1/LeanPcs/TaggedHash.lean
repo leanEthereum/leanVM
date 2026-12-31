@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.LeanPcs.HashFns
 public import LeanVM.Guest.B1.LeanPcs.HashShape
 public import LeanVM.Guest.LeanPcs.Hashes
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 
 /-!
@@ -75,6 +76,23 @@ theorem tailTops_of {cs : List E} (hc : ∀ c ∈ cs, c.limb 2 = 0) {pad : E} (h
 theorem limb1_byteCell {pos : ℕ} (v : ℕ) (h : pos % 16 < 8) : (byteCell pos v).limb 1 = 0 := by
   rw [byteCell, ite_pos' h]
   exact K.ofBits_zero
+
+/-- `byteCell` of a position in a cell's high half has a zero low limb. -/
+theorem limb0_byteCell {pos : ℕ} (v : ℕ) (h : 8 ≤ pos % 16) : (byteCell pos v).limb 0 = 0 := by
+  rw [byteCell, ite_neg' (by omega)]
+  exact K.ofBits_zero
+
+/-- **A pad in a cell's high half**, times `y⁻¹`, holds `8` bytes. -/
+theorem wordHolds_highPad {pad : E} (h0 : pad.limb 0 = 0) (h2 : pad.limb 2 = 0) : WordHolds 8 (pad * y⁻¹) := by
+  rw [eq_ofLimbs pad, ofLimbs_mul_y_inv, h0, h2]
+  exact wordHolds_eight rfl rfl
+
+/-- The tail `9` is the shape of a message that ends in the high half of the cell its last two blocks share. -/
+theorem ShakeShapeOk.high {D p : ℕ} (h : ShakeShapeOk D p 9) : 8 ≤ D % 16 := by
+  obtain ⟨-, -, h16, hB⟩ := h
+  rw [show hashLast p 9 = 17 * p + 8 from rfl] at h16
+  rw [show (if tailOdd 9 then 1 else 0) = 1 from rfl, rate] at hB
+  omega
 
 /-- **The high half of a cell past a message's end is zero.** -/
 theorem HoldsBytes.limb1 {cells : List E} {data : Bytes} (h : HoldsBytes cells data) {i : ℕ}
