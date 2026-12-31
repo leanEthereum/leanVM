@@ -1203,6 +1203,47 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
     }
 }
 
+/// A call returns its status while its thread exits, also after the library's thread-local is destroyed.
+#[test]
+fn native_abi_returns_while_its_thread_exits() {
+    /// Calls the library when its thread-local is destroyed.
+    struct Probe(std::sync::mpsc::Sender<(i32, i32)>);
+    impl Drop for Probe {
+        fn drop(&mut self) {
+            let mut message = LpqBuffer::default();
+            let statuses = unsafe {
+                (
+                    lpq_vrf_verify(ptr::null(), 0, 0, ptr::null(), 0),
+                    lpq_last_error(&mut message),
+                )
+            };
+            unsafe { lpq_buffer_free(message.data, message.len) };
+            self.0.send(statuses).unwrap();
+        }
+    }
+    // One is set before the library's thread-local and one after it, so that one of the two outlives it in
+    // whichever order the platform destroys them.
+    thread_local! {
+        static BEFORE: std::cell::OnceCell<Probe> = const { std::cell::OnceCell::new() };
+        static AFTER: std::cell::OnceCell<Probe> = const { std::cell::OnceCell::new() };
+    }
+    let (sender, statuses) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        BEFORE.with(|probe| probe.set(Probe(sender.clone())).ok().unwrap());
+        assert_eq!(
+            unsafe { lpq_vrf_verify(ptr::null(), 0, 0, ptr::null(), 0) },
+            ERROR
+        );
+        AFTER.with(|probe| probe.set(Probe(sender)).ok().unwrap());
+    })
+    .join()
+    .unwrap();
+    assert_eq!(
+        statuses.iter().collect::<Vec<_>>(),
+        [(ERROR, OK), (ERROR, OK)]
+    );
+}
+
 #[test]
 fn native_abi_verify_names_the_first_malformed_input() {
     type Verify = unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32;

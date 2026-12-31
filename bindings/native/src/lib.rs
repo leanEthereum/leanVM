@@ -38,8 +38,11 @@ pub struct VrfKeyHandle(vrf::Key);
 /// Opaque ownership handle. Bindings only ever pass its address back to this library.
 pub struct LeanpcsCommittedHandle(leanpcs::Committed);
 
+/// Keeps the error for `lpq_last_error`. A call from a destructor or an `atexit` handler can come after
+/// `LAST_ERROR` is destroyed: it loses the message, where a panic outside `catch_unwind` would abort
+/// the process.
 fn set_error(message: impl Into<String>) {
-    LAST_ERROR.with(|error| *error.borrow_mut() = message.into());
+    let _ = LAST_ERROR.try_with(|error| *error.borrow_mut() = message.into());
 }
 
 fn ffi(operation: impl FnOnce() -> Result<(), String>) -> c_int {
@@ -177,7 +180,9 @@ pub extern "C" fn lpq_protocol_version() -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn lpq_last_error(out: *mut LpqBuffer) -> c_int {
     ffi(|| {
-        let bytes = LAST_ERROR.with(|error| error.borrow().as_bytes().to_vec());
+        let bytes = LAST_ERROR
+            .try_with(|error| error.borrow().as_bytes().to_vec())
+            .unwrap_or_default();
         put_buffer(out, bytes)
     })
 }
