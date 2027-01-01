@@ -198,7 +198,9 @@ private theorem keccakRow_stack (x : Fin (s.rows 5)) :
     simp only [KeccakRow.lanes, KeccakRegion.state, laneState, Vector.getElem_ofFn, Nat.zero_add]
     rw [keccakRowAt_lin, keccakCell prog s q x _ (by omega)]
     exact congrArg K.lane (column_inCol prog s q ⟨l, hl⟩ y)
-  · rw [keccakRowAt_fword, keccakCell prog s q x lit% keccakFlagAt (by norm_num)]
+  · rw [keccakRowAt_fword, keccakCell prog s q x lit% keccakFlagAt (by norm_num),
+      show Verifier.flagSlot = Verifier.wholeSlot (lit% keccakFlagAt - lit% keccakOutputWords) by
+        decide]
     exact column_wholeSlot prog s q ⟨opIdx 5, ⟨lit% keccakFlagAt, by rw [width_keccak]; omega⟩⟩
       ⟨rfl, by decide⟩ (by decide) y
 

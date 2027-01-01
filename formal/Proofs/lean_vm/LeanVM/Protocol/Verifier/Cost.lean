@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Protocol.Errors
+public import LeanVM.Facts.LayoutNumbers
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Verifier
@@ -16,7 +17,6 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Verifier.KeccakPack
 import LeanVM.ToMathlib.List
 import LeanVM.Facts.Layout
-import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The query cost of the leanVM verifier
@@ -347,6 +347,9 @@ theorem busBlocks_push_logRows (hs rows : List ℕ) :
   simp only [busBlocks, List.mem_flatMap, List.mem_map] at hb
   obtain ⟨⟨t, h, n⟩, hmem, c, -, rfl⟩ := hb
   exact (List.of_mem_zip (List.of_mem_zip hmem).2).1
+
+/-- The tuples the tables push. -/
+kernel_lit nTablePushes : Nat := (tables.map fun t ↦ t.flushes.push.length).sum
 
 /-- The push side's blocks, one a tuple the tables push. -/
 theorem busBlocks_push_length (hs rows : List ℕ) (h : hs.length = 6) (hr : rows.length = 6) :

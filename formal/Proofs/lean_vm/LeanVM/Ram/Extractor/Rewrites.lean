@@ -62,39 +62,27 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
 open LeanVM.Semantics LeanVM.Arithmetization
 
 /-- The `i < n` whose flag, `2 ^ i`, is `b`. -/
-def flagIndex? : (n : ℕ) → ℕ → Option (Fin n)
+def flagIndex? : ℕ → ℕ → Option ℕ
   | 0, _ => none
-  | n + 1, b =>
-    if b = 2 ^ n then some ⟨n, n.lt_succ_self⟩
-    else match flagIndex? n b with
-      | some i => some ⟨i.val, i.isLt.trans n.lt_succ_self⟩
-      | none => none
+  | n + 1, b => if b = 2 ^ n then some n else flagIndex? n b
 
-theorem flagIndex?_iff : ∀ {n b : ℕ} {i : Fin n}, flagIndex? n b = some i ↔ b = 2 ^ i.val
-  | 0, _, i => i.elim0
+theorem flagIndex?_iff : ∀ {n b i : ℕ}, flagIndex? n b = some i ↔ i < n ∧ b = 2 ^ i
+  | 0, _, _ => by simp [flagIndex?]
   | n + 1, b, i => by
-    have ih (j : Fin n) := flagIndex?_iff (b := b) (i := j)
     rw [flagIndex?]
     split_ifs with h
-    · subst h
-      rw [Option.some.injEq, Nat.pow_right_inj (by norm_num), Fin.ext_iff]
-    · by_cases hi : i.val < n
-      · rw [← ih ⟨i.val, hi⟩]
-        cases flagIndex? n b <;> simp [Fin.ext_iff]
-      · have hn : i.val = n := by omega
-        rw [hn]
-        refine ⟨fun e ↦ ?_, fun e ↦ absurd e h⟩
-        cases he : flagIndex? n b with
-        | none => simp [he] at e
-        | some j =>
-          simp only [he, Option.some.injEq, Fin.ext_iff] at e
-          omega
+    · rw [h, Option.some.injEq, Nat.pow_right_inj (by norm_num)]
+      omega
+    · rw [flagIndex?_iff]
+      refine and_congr_left fun hb ↦ ⟨fun hi ↦ by omega, fun hi ↦ ?_⟩
+      have : i ≠ n := fun e ↦ h (e ▸ hb)
+      omega
 
 /-- `keccakFlags?` written out: the word's low byte is an input layout's flag, and the rest an
 output layout's. -/
 def keccakFlagsC (w : K) : Option KeccakFlags :=
   match flagIndex? 8 (w.lane.toNat % 256), flagIndex? 15 (w.lane.toNat / 256) with
-  | some input, some output => some ⟨input, output⟩
+  | some i, some j => if h : i < 8 ∧ j < 15 then some ⟨⟨i, h.1⟩, ⟨j, h.2⟩⟩ else none
   | _, _ => none
 
 /-- A flag word's number: its two flags. -/
@@ -105,14 +93,21 @@ theorem keccakFlagWord_lt (f : KeccakFlags) : 2 ^ f.input.val + 2 ^ (8 + f.outpu
 
 theorem keccakFlagsC_iff {w : K} {f : KeccakFlags} :
     keccakFlagsC w = some f ↔ w.lane.toNat = 2 ^ f.input.val + 2 ^ (8 + f.output.val) := by
-  obtain ⟨input, output⟩ := f
-  have h8 : 2 ^ input.val < 2 ^ 8 := Nat.pow_lt_pow_right (by norm_num) input.isLt
-  have h : keccakFlagsC w = some ⟨input, output⟩ ↔
-      flagIndex? 8 (w.lane.toNat % 256) = some input ∧
-        flagIndex? 15 (w.lane.toNat / 256) = some output := by
+  obtain ⟨⟨i, hi⟩, ⟨j, hj⟩⟩ := f
+  have h : keccakFlagsC w = some ⟨⟨i, hi⟩, ⟨j, hj⟩⟩ ↔
+      flagIndex? 8 (w.lane.toNat % 256) = some i ∧ flagIndex? 15 (w.lane.toNat / 256) = some j := by
     unfold keccakFlagsC
-    cases flagIndex? 8 (w.lane.toNat % 256) <;> cases flagIndex? 15 (w.lane.toNat / 256) <;> simp
+    cases flagIndex? 8 (w.lane.toNat % 256) <;> cases flagIndex? 15 (w.lane.toNat / 256) <;>
+      simp only [reduceCtorEq, false_and, and_false, Option.some.injEq]
+    split_ifs with h
+    · simp
+    · simp only [false_iff]
+      rintro ⟨rfl, rfl⟩
+      exact h ⟨hi, hj⟩
+  have h0 := Nat.two_pow_pos i
+  have h8 : 2 ^ i < 2 ^ 8 := Nat.pow_lt_pow_right (by norm_num) hi
   rw [h, flagIndex?_iff, flagIndex?_iff, Nat.pow_add]
+  dsimp only
   omega
 
 theorem keccakFlagsWritten (w : K) : keccakFlags? w = keccakFlagsC w := by

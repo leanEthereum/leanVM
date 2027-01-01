@@ -28,9 +28,6 @@ namespace LeanVM.Protocol.Verifier
 /-- The tables' columns. -/
 kernel_lit nTableCols : Nat := tableWidths.sum
 
-/-- The tuples the tables push. -/
-kernel_lit nTablePushes : Nat := (tables.map fun t ↦ t.flushes.push.length).sum
-
 /-- The global columns: those no table owns, then the tables'. -/
 kernel_lit compiled nGlobalCols : Nat := globalColumnCount + tableWidths.sum
 

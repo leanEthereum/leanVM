@@ -127,6 +127,7 @@ theorem knowledgeSoundnessRomAS (D : ExactDecoder) {A : Adversary} {Q : ℕ}
         (Extraction.ExtractProofs.finite_of_keysCover (Sound.keysCover_lookH w.1.2)))
     exact hno ⟨t, ht, htv⟩
   · rw [leanVmQueryBound_eq, failBound_of_offs_nil rfl]
+    rfl
   · rw [leanVmQueryBound_eq]
 
 /-! ## The numbers -/
@@ -160,10 +161,8 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
       _ = (2 : ℝ≥0∞)⁻¹ ^ 128 := Common.two_pow_mul_inv_pow 128 128
   have hq : Q + verifierPermCalls ≤ 2 ^ 129 :=
     calc Q + verifierPermCalls ≤ 2 ^ 128 + verifierPermCalls := Nat.add_le_add_right hQ _
-      _ ≤ 2 ^ 129 := by
-        have := Nat.mul_le_mul_right (2 ^ 30) verifierQueries_le
-        unfold verifierPermCalls
-        omega
+      _ ≤ 2 ^ 129 := (Nat.add_le_add_left (Nat.mul_le_mul_right _ verifierQueries_le) _).trans
+        (by norm_num)
   have hR : rpmError (Q + verifierPermCalls) ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 :=
     calc rpmError (Q + verifierPermCalls)
         ≤ ((Q + verifierPermCalls : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 379 :=

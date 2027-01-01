@@ -292,32 +292,37 @@ theorem flag_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 10
 
 /-- A flag's index among `n ≤ 15`: a flag built and compared an index. -/
 theorem flagIndex?_price_le {b : ℕ} (hb : b < 2 ^ 64) :
-    ∀ n ≤ 15, flagIndex?.c0.price n b ≤ 250 * n + 100
+    ∀ n ≤ 15, flagIndex?.c0.price n b ≤ 230 * n + 100
   | 0, _ => by
+    have := op_eq0_le_word (a := 0) (by decide)
     rw [flagIndex?.c0.price_eq]
+    simp only [Nat.rec_zero]
     kit_omega [flag_atoms]
   | n + 1, hn => by
     have ih := flagIndex?_price_le hb n (by omega)
+    have := op_eq0_le_word (a := n + 1) (by omega)
+    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by decide)
     have := op_shl_one_le_word (k := n) (by omega)
     have := op_le_word (o := .equal) (a := b) (b := 2 ^ n) hb
       (Nat.pow_lt_pow_right (by norm_num) (by omega))
     rw [flagIndex?.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    split_ifs <;> cases_opts <;> kit_omega [flag_atoms]
+    split_ifs <;> kit_omega [flag_atoms]
 
-theorem keccakFlagsC_price_le (w : K) : keccakFlagsC.c0.price w ≤ 7000 := by
+theorem keccakFlagsC_price_le (w : K) : keccakFlagsC.c0.price w ≤ 6000 := by
   have hw := w.lane.toNat_lt
   have := flagIndex?_price_le (b := w.lane.toNat % 256) (by omega) 8 (by norm_num)
   have := flagIndex?_price_le (b := w.lane.toNat / 256) (by omega) 15 le_rfl
+  have h8 := fun i ↦ op_lt_le_word (a := i) (b := 8) (by decide)
+  have h15 := fun j ↦ op_lt_le_word (a := j) (b := 15) (by decide)
   rw [keccakFlagsC.c0.price_eq]
   bound_ops
-  cases_opts <;> kit_omega [flag_atoms]
+  cases_opts <;> bound_by [h8, h15] <;> (try split_ifs) <;> kit_omega [flag_atoms]
 
 end Flags
 
 theorem readKFlags_price {i : ℕ} {x : KeccakFlags} (h : At A i (CostMachine.encode x))
-    (hA : A.size < 2 ^ 190) : readKFlags.c0.price A i ≤ 6000 := by
+    (hA : A.size < 2 ^ 190) : readKFlags.c0.price A i ≤ 6500 := by
   have hx := (Arithmetization.keccakFlagWord x).lane.toNat_lt
   change At A i [(Arithmetization.keccakFlagWord x).lane.toNat] at h
   have hs := at_le_size h
@@ -573,7 +578,7 @@ theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput
     rw [len_query]; omega) (permutationQueriesVcv T)
   have c1 := readProgram_price h0 hA'
   have hk : 13 * keccakCount (List.ofFn prog.instructions) + 1 ≤ (CostMachine.encode prog).length := by
-    have := thirteen_mul_keccakCount_le (List.ofFn prog.instructions)
+    have := mul_keccakCount_le (List.ofFn prog.instructions)
     change _ ≤ (prog.logSize :: (List.ofFn prog.instructions).flatMap CostMachine.encode).length
     rw [List.length_cons]
     omega

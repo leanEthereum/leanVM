@@ -168,8 +168,9 @@ theorem inwCol_stackOf (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (inwCol v)).values.get x =
       (inWordsOf (laneState (inLaneOf prog w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
   rw [column_inwCol, state_stackOf, word_stackOf prog s w _ (by decide) x,
-    keccakWitness_getElem prog s w _ (by decide) _ x.isLt]
-  rfl
+    keccakWitness_getElem prog s w _ (by decide) _ x.isLt, dite_eq_right (by decide),
+    dite_eq_right (by decide),
+    show lit% keccakHeadAt + (Verifier.flagSlot - 50) = lit% keccakFlagAt by decide]
 
 /-- **A whole-slot column of the stack of a witness is the table's**: cell `x` of a `KECCAK` input
 lane or column of the head is the row's cell, zero past the rows. -/
@@ -184,10 +185,16 @@ theorem wholeSlot_stackOf (c : Col) (h : IsVirtual c) (hc : lit% keccakIn ≤ c.
   have hslot := wholeSlot_lt (v := c.2.val - lit% keccakOutputWords)
     (by have : Verifier.keccakInputWords = lit% Verifier.keccakInputWords := by decide
         omega)
-  refine (column_wholeSlot prog s _ c h hc x).trans ((word_stackOf prog s w _ hslot x).trans ?_)
-  rw [keccakWitness_getElem prog s w _ hslot _ x.isLt]
-  simp only [Verifier.wholeSlot, hr, hs, inLaneOf]
-  split_ifs <;> first | omega | (congr 1; omega)
+  refine (column_wholeSlot prog s _ c h hc x).trans ?_
+  generalize hk : Verifier.wholeSlot (c.2.val - lit% keccakOutputWords) = k at hslot ⊢
+  refine (word_stackOf prog s w k hslot x).trans
+    ((keccakWitness_getElem prog s w k hslot x x.isLt _).trans ?_)
+  simp only [Verifier.wholeSlot, hr, hs] at hk
+  split_ifs at hk
+  · rw [dite_eq_left (by omega)]
+    exact congrArg (cellOf _ _) (show lit% keccakIn + k = c.2.val by omega)
+  · rw [dite_eq_right (by omega), dite_eq_right (by omega)]
+    exact congrArg (cellOf _ _) (by omega)
 
 /-! ## Rows of the two blocks -/
 
@@ -311,9 +318,12 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
   subst hj
   by_cases hd : i.val < lit% keccakIn
   · obtain ⟨o, rfl⟩ | ⟨v, rfl⟩ := word_cases hd
-    · exact (outWord_of_satisfiedBy h hs x x.isLt o).trans (outCol_stackOf prog _ w o _).symm
-    · exact (inWord_of_satisfiedBy h hs x x.isLt v).trans (inwCol_stackOf prog _ w v _).symm
-  · exact (wholeSlot_stackOf prog _ w ⟨opIdx 5, i⟩ hv (Nat.le_of_not_lt hd) _).symm
+    · refine Eq.trans ?_ (outCol_stackOf prog _ w o _).symm
+      exact outWord_of_satisfiedBy h hs x x.isLt o
+    · refine Eq.trans ?_ (inwCol_stackOf prog _ w v _).symm
+      exact inWord_of_satisfiedBy h hs x x.isLt v
+  · exact (wholeSlot_stackOf prog _ w ⟨opIdx 5, i⟩ hv (Nat.le_of_not_lt hd)
+      (Fin.castLE ((witnessSizes w hp).rows_le 5) x)).symm
 
 /-- The memory block of a witness satisfying the constraint system is the stack's. -/
 private theorem memRows_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)

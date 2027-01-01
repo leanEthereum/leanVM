@@ -134,7 +134,7 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
   · refine (congrArg (Common.QueryCostAtMost · hashBlocks _) h).mpr
       ((isWeightBound_verifier c.program c.input _).mono ?_)
     unfold verifierPermCalls completenessPermCalls
-    exact Nat.mul_le_mul_right _ (by norm_num [completenessQueries])
+    exact Nat.mul_le_mul_right _ (by unfold completenessQueries; omega)
   · exact (congrArg (Common.QueryCostAtMost · hashBlocks _) h).mpr (isWeightBound_romHonest hw.1 _)
 
 /-- The honest prover then the verifier make at most `completenessQueries` oracle calls. -/

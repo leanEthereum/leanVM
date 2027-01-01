@@ -433,19 +433,28 @@ theorem publicInputDigest_price_le (input : PublicInput) :
 
 /-! ## The bytecode's words -/
 
+/-- `keccakFlagWord`: two flags built and added. -/
+theorem keccakFlagWord_price_le (f : KeccakFlags) :
+    LeanVM.Ram.Auto.LeanVM.Arithmetization.keccakFlagWord.c0.price f ≤ 400 := by
+  have hF := LeanVM.Ram.Extractor.keccakFlagWord_lt f
+  have h1 := Nat.two_pow_pos f.input.val
+  have h2 := Nat.two_pow_pos (8 + f.output.val)
+  have := op_shl_one_le_word (k := f.input.val) (by omega)
+  have := op_shl_one_le_word (k := 8 + f.output.val) (by omega)
+  have := op_le_word (o := .add) (a := 8) (b := f.output.val) (by norm_num) (by omega)
+  have := op_le_word (o := .add) (a := 2 ^ f.input.val) (b := 2 ^ (8 + f.output.val))
+    (by omega) (by omega)
+  have := op_le_word (o := .bitwiseAnd) (hF.trans (by norm_num))
+    (b := 18446744073709551615) (by norm_num)
+  rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.keccakFlagWord.c0.price_eq]
+  price_omega
+
 theorem busEntry_price_le (i : LeanIsaInstruction) :
     LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
   | keccak om o9 oout flags =>
-    have hF := LeanVM.Ram.Extractor.keccakFlagWord_lt flags
-    have := op_shl_one_le_word (k := flags.input.val) (by omega)
-    have := op_shl_one_le_word (k := 8 + flags.output.val) (by omega)
-    have := op_le_word (o := .add) (a := 8) (b := flags.output.val) (by norm_num) (by omega)
-    have := op_le_word (o := .add) (a := 2 ^ flags.input.val) (b := 2 ^ (8 + flags.output.val))
-      (by omega) (by omega)
-    have := op_le_word (o := .bitwiseAnd) (hF.trans (by norm_num))
-      (b := 18446744073709551615) (by norm_num)
+    have := keccakFlagWord_price_le flags
     dsimp only; price_omega
   | _ => dsimp only; price_omega
 
