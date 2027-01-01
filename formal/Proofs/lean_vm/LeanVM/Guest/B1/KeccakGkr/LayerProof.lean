@@ -478,8 +478,7 @@ theorem lanesOutT_holds {beta lp B : ℕ} {f : ℕ → ℕ} {next : Prop} {kret 
   obtain ⟨e0, e1, e2, e3, l⟩ := hi'
   exact ⟨by rw [e3, e2, e1, e0], l⟩
 
-theorem word_2p36 : word 68719476736 0 = gen ^ 36 := by
-  rw [show (68719476736 : ℕ) = 2 ^ 36 from rfl]; exact word_two_pow (by decide)
+theorem word_2p36 : word 68719476736 0 = gen ^ 36 := word_two_pow (a := 36) (by decide)
 
 theorem lflipBlk_noRet (lp : V) (sl : ℕ → ℕ) (top top1 i b : ℕ) (s : Stmt) :
     Stmt.noRetList (lflipT lp sl top top1 i b ++ [s]) = Stmt.noRetList [s] := by

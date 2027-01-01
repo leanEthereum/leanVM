@@ -540,7 +540,7 @@ theorem w8_eq : w8 = gen ^ 8 := by rw [w8, word_g8, gen_pow_eq_ofK]
 theorem w33_eq : w33 = gen ^ 33 := by rw [w33, word_g33, gen_pow_eq_ofK]
 
 theorem wRankBound_eq : wRankBound = gen ^ lit% (guest_const% RANK_KEY_BOUND - 1) := by
-  rw [wRankBound, word_gRankBound, gen_pow_eq_ofK]
+  rw [word_gRankBound, gen_pow_eq_ofK]
 
 theorem tb_load_ofK_add {rd : Reader} {a b k : ℕ} {w : E} :
     LoadHolds rd (ofK (addressOfIndex (a + b))) k w ↔

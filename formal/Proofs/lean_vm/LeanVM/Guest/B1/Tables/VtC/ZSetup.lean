@@ -86,8 +86,7 @@ theorem z_rcd {a K : ℕ} (haK : a ≤ K) (h1 : (rd (Parameters.addressOfIndex a
   ⟨gen ^ (K - a), _, _, z_low_load h1, by rw [← pow_add, Nat.add_sub_cancel' haK],
     z_low_load h2⟩
 
-theorem z_w32 : word 4294967296 0 = gen ^ 32 := by
-  rw [show (4294967296 : ℕ) = 2 ^ 32 by norm_num, word_two_pow (by norm_num)]
+theorem z_w32 : word 4294967296 0 = gen ^ 32 := word_two_pow (a := 32) (by decide)
 
 end Helpers
 

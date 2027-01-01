@@ -430,8 +430,8 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
         if f == val_fn(i): return f'v% "{name}"'
         if f[0] == "family":
             base, suffix = f[1].split("__L", 1)
-            return f'valf% «{base}» ' + (f"«{suffix}» " if suffix else "") + f'"{name}"'
-        return "val% " + " ".join(f"«{g}»" for g in fs) + f' "{name}"'
+            return f'(valf% «{base}» ' + (f"«{suffix}» " if suffix else "") + f'"{name}")'
+        return "(val% " + " ".join(f"«{g}»" for g in fs) + f' "{name}")'
 
     rows, edits, claimed, used = [], [], set(), set()
 
@@ -451,7 +451,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
         if not name:
             rows.append((line(a), "flagged", m.group(2), why)); continue
         rows.append((line(a), "value" if isinstance(f, str) else "value (family)", m.group(2), name))
-        edits.append((a, b, "(" + cite(f, name, a) + ")"))
+        edits.append((a, b, cite(f, name, a)))
     # values: `.n (...)`
     for m in VALP.finditer(code):
         o = m.end() - 1
@@ -468,7 +468,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
             if not name:
                 rows.append((line(o), "flagged", inner.strip(), why)); continue
             rows.append((line(o), "value" if isinstance(f, str) else "value (family)", inner.strip(), name))
-            edits.append((o, c + 1, "(" + cite(f, name, o) + ")"))
+            edits.append((o, c + 1, cite(f, name, o)))
             continue
         # a parametric index: when every other summand is a numeral times a variable, its additive
         # numeral is a value's number (the index at zero), a numeral next to `*` a stride, which the
@@ -486,7 +486,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
                 name, why = name_of(f, int(x), "base value")
                 if name:
                     rows.append((line(a), "base value", x, name))
-                    edits.append((a, a + len(x), "(" + cite(f, name, a) + ")"))
+                    edits.append((a, a + len(x), cite(f, name, a)))
                     continue
         for a, x in lits:
             j = a - (o + 1)
@@ -510,7 +510,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
             if not name:
                 rows.append((line(a), "flagged", t, why)); continue
             rows.append((line(a), "argument value", t, name))
-            edits.append((a, b, "(" + cite(f, name, a) + ")"))
+            edits.append((a, b, cite(f, name, a)))
     # literals in argument places that hold a value's number (`Completes C rd lo hi`, `AgreeBelow k`,
     # a template's base `(b := k)`, `NBv k`, `∀ k < n, σ …`)
     for pat in ARGS:
@@ -526,7 +526,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
                 if not name:
                     rows.append((line(a), "flagged", m.group(gi), why)); continue
                 rows.append((line(a), "argument value", m.group(gi), name))
-                edits.append((a, b, "(" + cite(f, name, a) + ")"))
+                edits.append((a, b, cite(f, name, a)))
     aligned = aligned or {}
     spos = {f: {**SPATH.get(f, {}), **{n: k for k, n in t.items()}} for f, t in stmts.items()}
     for f, t in stmts.items():

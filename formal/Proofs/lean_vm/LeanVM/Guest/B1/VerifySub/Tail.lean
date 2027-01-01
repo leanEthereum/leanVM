@@ -43,9 +43,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 variable {C : CallRel} {rd : Reader} {σ : Val} {next : Prop} {kret : List E → Prop}
 
 /-- The cursor's offset past the eleven words read before the bus. -/
-theorem word_2048 : word 2048 0 = gen ^ 11 := by
-  rw [word_eOfNat, gen_pow_eq_eOfNat (by norm_num)]
-  norm_num
+theorem word_2048 : word 2048 0 = gen ^ 11 := word_two_pow (a := 11) (by decide)
 
 /-- Each index factor's word is the square of the one before. -/
 theorem vsIdxWords_sq : ∀ t < 33, K.ofBits (vsIdxWords.getD (t + 1) 0) =

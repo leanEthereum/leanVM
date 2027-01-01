@@ -191,8 +191,7 @@ theorem vsGinvBus_mul : vsGinvBus * gen ^ 20 = 1 := by
     show K.ofBits 14347465658197868555 * Parameters.addressOfIndex 20 = 1 by decide +kernel]
   exact map_one (algebraMap K E)
 
-theorem word_g33 : word 8589934592 0 = gen ^ 33 := by
-  rw [show (8589934592 : ℕ) = 2 ^ 33 from rfl]; exact word_two_pow (by norm_num)
+theorem word_g33 : word 8589934592 0 = gen ^ 33 := word_two_pow (a := 33) (by decide)
 
 /-- **The bus depth** `g^μ` (`g_bus_mu`) is at least `g^20`. -/
 theorem vsDepthT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)

@@ -370,8 +370,7 @@ challenge at `point·x`. -/
 abbrev PackRemStep (rd : Reader) (rec pp pt x : E) : Prop :=
   PackStep rd 1 (rec * x) (pp * x) (pt * x)
 
-theorem word_16 : word 16 0 = gen ^ 4 := by
-  rw [show (16 : ℕ) = 2 ^ 4 from rfl]; exact word_two_pow (by decide)
+theorem word_16 : word 16 0 = gen ^ 4 := word_two_pow (a := 4) (by decide)
 
 /-- Pairs read in order from `p`. -/
 theorem readsAt_pairs {p : E} : ∀ (ms : List (E × E)) (o : ℕ),

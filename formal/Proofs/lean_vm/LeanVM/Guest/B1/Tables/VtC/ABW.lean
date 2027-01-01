@@ -74,8 +74,7 @@ theorem dispOk_of_vsh {C : CallRel} {rd : Reader} {σ : Val} {s : Stmt} (h : VSH
 
 /-! ## The allocations' sizes -/
 
-theorem word_g34 : word 17179869184 0 = gen ^ 34 := by
-  rw [show (17179869184 : ℕ) = 2 ^ 34 by norm_num, word_two_pow (by norm_num)]
+theorem word_g34 : word 17179869184 0 = gen ^ 34 := word_two_pow (a := 34) (by decide)
 
 set_option maxRecDepth 100000 in
 /-- **The allocations' sizes, by the kernel.** -/

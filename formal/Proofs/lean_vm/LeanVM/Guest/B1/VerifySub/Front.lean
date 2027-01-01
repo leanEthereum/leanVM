@@ -67,11 +67,10 @@ theorem readsAt_ext {p : E} {xs ys : List E} (hl : xs.length = ys.length)
 
 /-! ## The window table -/
 
-set_option maxRecDepth 100000 in
 /-- `tabs = g_squares · g^WIN_TAB_AT`'s word. -/
 theorem vsWinWord_eq : vsWinWord = gen ^ winTabAt := by
-  rw [vsWinWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound winTabAt; omega)]
-  congr 1
+  rw [vsWinWord, word_eOfNat, gen_pow_eq_ofK, ← gpowK_eq (by unfold u128Bound winTabAt; omega)]
+  exact congrArg ofK (by decide +kernel : K.ofBits 535295036959490048 = gpowK winTabAt)
 
 /-- `tabs` into `d`: `g_squares · g^WIN_TAB_AT`. -/
 theorem vsTabsT_holds {c d : ℕ} {X : Prop}

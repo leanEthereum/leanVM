@@ -44,8 +44,7 @@ theorem iotaIdx_sub : ∀ s < 12, ∀ m < 2, ∀ i ∈ iotaIdx s m, i ∈ iotaUs
   decide +kernel
 
 /-- The word of `g^22`, a claim record's size (`KC_SIZE`). -/
-theorem word_g22 : word 4194304 0 = gen ^ 22 := by
-  rw [show (4194304 : ℕ) = 2 ^ 22 from rfl]; exact word_two_pow (by decide)
+theorem word_g22 : word 4194304 0 = gen ^ 22 := word_two_pow (a := 22) (by decide)
 
 /-! ## Chains of additions -/
 

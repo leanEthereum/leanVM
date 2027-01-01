@@ -466,7 +466,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   have hk : ∀ v ∈ rate3 (q + val% «keccak_layer__L0» "t[0]") z, (σ v).limb 2 = 0 := by
     intro v hv
     rcases mem_rateIns hv with h | rfl
-    · simp only [layTCells, List.mem_cons, List.not_mem_nil, or_false] at h
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       simp only [layTCells, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hcl
       rcases h with rfl | rfl | rfl | rfl | rfl | rfl
       exacts [hcl.1, hcl.2.1, hcl.2.2.1, hcl.2.2.2.1, hcl.2.2.2.2.1, hcl.2.2.2.2.2]
