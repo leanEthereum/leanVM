@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.28.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.27.1...bindings-v0.28.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* SEVERITY.md, and fixes to the prover, the bindings and the release jobs ([#1306](https://github.com/leanEthereum/leanVM/issues/1306))
+* **bindings:** aggregate data-availability blobs ([#1305](https://github.com/leanEthereum/leanVM/issues/1305))
+* **bindings:** an aggregation takes its proof's rate ([#1302](https://github.com/leanEthereum/leanVM/issues/1302))
+
+### Features
+
+* allow empty aggregations, prove aggregate completeness ([#1290](https://github.com/leanEthereum/leanVM/issues/1290)) ([e8ad613](https://github.com/leanEthereum/leanVM/commit/e8ad6137b51633eb05a65f847fb55eeacc656166))
+* **bindings:** aggregate data-availability blobs ([#1305](https://github.com/leanEthereum/leanVM/issues/1305)) ([0a05cdd](https://github.com/leanEthereum/leanVM/commit/0a05cdd5796a5a8ae2e435e70a00b1faa2937501))
+* **bindings:** an aggregation takes its proof's rate ([#1302](https://github.com/leanEthereum/leanVM/issues/1302)) ([3236a95](https://github.com/leanEthereum/leanVM/commit/3236a956d1354ec45924e8fd53c5c5c1c3f4bd8b))
+* **protocol:** a 2^32 stack, an 800,000 node budget and leanPCS statements of 64 claims ([#1280](https://github.com/leanEthereum/leanVM/issues/1280)) ([80f9566](https://github.com/leanEthereum/leanVM/commit/80f9566a8cb9cfd6a6dbfd6e37da28bc520c2fd3))
+* **protocol:** a KECCAK state in twelve words ([#1303](https://github.com/leanEthereum/leanVM/issues/1303)) ([4a8943c](https://github.com/leanEthereum/leanVM/commit/4a8943c6629e191cfcbb4a49b869a1bb81ba6232))
+* **protocol:** a level-0 Merkle leaf is the committed lanes, lane 0 first ([#1289](https://github.com/leanEthereum/leanVM/issues/1289)) ([eaeedfd](https://github.com/leanEthereum/leanVM/commit/eaeedfd157f522dfd3e15c6dee6c056decc43a07))
+* **protocol:** DEREF stores a local word, no store modes ([#1294](https://github.com/leanEthereum/leanVM/issues/1294)) ([9f8297c](https://github.com/leanEthereum/leanVM/commit/9f8297c52c2e6c533b3d509dd311bb0dda394898))
+* **protocol:** KECCAK reads and writes words that hold n bytes ([#1300](https://github.com/leanEthereum/leanVM/issues/1300)) ([c5ddd37](https://github.com/leanEthereum/leanVM/commit/c5ddd3713a22a25046ecc86b16c1708661864baa))
+* **protocol:** LeanDA at 160 bits, SHAKE256-320 digests ([#1293](https://github.com/leanEthereum/leanVM/issues/1293)) ([0ec93dd](https://github.com/leanEthereum/leanVM/commit/0ec93dd9bb7bd904f4ee869e609b8425db24bfa5))
+* **protocol:** leanPCS at 67e63be, a commitment of its root alone ([#1286](https://github.com/leanEthereum/leanVM/issues/1286)) ([982946b](https://github.com/leanEthereum/leanVM/commit/982946bf6b0b49253ab427531560723dc5967a58))
+* **protocol:** the public input as two boundary reads on the bus ([#1298](https://github.com/leanEthereum/leanVM/issues/1298)) ([263443b](https://github.com/leanEthereum/leanVM/commit/263443b6e38370ca75b7b2443a6ceab90a798ac5))
+
+
+### Bug Fixes
+
+* SEVERITY.md, and fixes to the prover, the bindings and the release jobs ([#1306](https://github.com/leanEthereum/leanVM/issues/1306)) ([504f315](https://github.com/leanEthereum/leanVM/commit/504f3151f004aa73e5bd4a1234752c9703be94fd))
+
 ## [0.27.1](https://github.com/leanEthereum/leanVM/compare/bindings-v0.27.0...bindings-v0.27.1) (2026-12-28)
 
 
