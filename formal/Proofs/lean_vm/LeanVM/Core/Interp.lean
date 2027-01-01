@@ -269,10 +269,10 @@ def execAtom (fr : Nat) : Atom → IM Unit
       discard <| needK (← needV fr a) "an assert_in_k operand"
       discard <| needK (← needV fr b) "an assert_in_k operand"
   | .keccak ins outs flags => do
-      if ins.length != 13 || outs.length != keccakOutCount flags then
-        throw "a KECCAK atom not of thirteen read words and its output run"
-      let xs ← (List.finRange 13).mapM fun c ↦ needV fr (ins.getD c.val default)
-      let cells (c : Fin 13) : E := xs.getD c.val 0
+      if ins.length != 12 || outs.length != keccakOutCount flags then
+        throw "a KECCAK atom not of twelve read words and its output run"
+      let xs ← (List.finRange 12).mapM fun c ↦ needV fr (ins.getD c.val default)
+      let cells (c : Fin 12) : E := xs.getD c.val 0
       let some input := keccakInput flags.input cells
         | throw "a KECCAK word holds bits its layout pins to zero"
       ((keccakWritten flags.output (keccakF1600 input)).zip outs).forM fun (w, o) ↦ setV fr o w
