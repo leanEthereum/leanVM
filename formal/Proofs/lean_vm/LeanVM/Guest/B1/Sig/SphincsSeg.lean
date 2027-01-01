@@ -22,8 +22,8 @@ open LeanVM.Core
 
 @[expose] public section
 
-/-- Where the check starts: the claim's hint, after `main_loop4`'s five statements of prelude. -/
-def sphPP : ℕ := 5
+/-- Where the check starts: the claim's cells' hint. -/
+def sphPP : ℕ := pos% «main_loop4» "s3.i4:verify_lean_sphincs.s0#0"
 
 /-- Where it ends: the counter's step. -/
 def sphEndPos : ℕ := pos% «main_loop4» "s5#0"
