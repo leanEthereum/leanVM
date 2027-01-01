@@ -118,7 +118,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
       rw [hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), a4, c5, z0, z1, z2, z3, pairOdd, hsib]
       rfl
     rw [hins] at hK
-    obtain ⟨hd, htop⟩ := keccak_pair (odd := true) hK rfl rfl (stateOfCells_pairOdd fun _ ↦ rfl)
+    obtain ⟨hd, htop⟩ := keccak_pair (odd := true) hK rfl rfl (stateOfCells_pairOdd _ _)
     exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj,
       fun j hj ↦ by rw [← hout j hj]; exact htop j hj⟩
   · -- the node on the right

@@ -117,10 +117,10 @@ abbrev KeccakInputLayout : Type := Fin 8
 abbrev KeccakOutputLayout : Type := Fin 15
 
 /-- The number of bytes that each word read holds in an input layout. -/
-def KeccakInputLayout.sizes (i : KeccakInputLayout) : List Nat := keccakInputLayouts.getD i []
+def KeccakInputLayout.sizes (i : KeccakInputLayout) : List Nat := keccakInputLayouts[i.val]'i.isLt
 
 /-- The number of bytes that each word written holds in an output layout. -/
-def KeccakOutputLayout.sizes (j : KeccakOutputLayout) : List Nat := keccakOutputLayouts.getD j []
+def KeccakOutputLayout.sizes (j : KeccakOutputLayout) : List Nat := keccakOutputLayouts[j.val]'j.isLt
 
 /-- A `KECCAK`'s flags: its input layout and its output layout. The program fixes them, never the
 prover, as the bits of the flag word `F` (`keccakFlagWord`). -/
@@ -172,8 +172,7 @@ Specification §2, "KECCAK". A state is `200` bytes, lane `0`'s first. A word is
 bytes `a` to `b − 1` of a state. -/
 
 /-- A state's `200` bytes, lane `0`'s first. -/
-def stateBytes (s : KeccakState) : List UInt8 :=
-  (List.range 25).flatMap fun l ↦ Protocol.KeccakHash.wordBytes (Keccak.lane s l)
+def stateBytes (s : KeccakState) : List UInt8 := s.toList.flatMap Protocol.KeccakHash.wordBytes
 
 /-- The bytes `[a, b)` that word `k` holds, words that hold `sizes` bytes being laid end to end. -/
 def wordRun (sizes : List Nat) (k : Nat) : Nat × Nat :=
@@ -181,10 +180,9 @@ def wordRun (sizes : List Nat) (k : Nat) : Nat × Nat :=
 
 /-- The words that hold the first bytes of `bytes`, laid end to end, word `k` holding `sizes[k]` of
 them. -/
-def wordsOfBytes (sizes : List Nat) (bytes : List UInt8) : List E :=
-  (List.range sizes.length).map fun k ↦
-    let (a, b) := wordRun sizes k
-    E.ofBytes ((bytes.take b).drop a)
+def wordsOfBytes : (sizes : List Nat) → (bytes : List UInt8) → List E
+  | [], _ => []
+  | size :: sizes, bytes => E.ofBytes (bytes.take size) :: wordsOfBytes sizes (bytes.drop size)
 
 /-- The state whose bytes are those that `words` hold, laid end to end, word `k` holding `sizes[k]` of
 them; `none` if a word does not hold its number of bytes. -/

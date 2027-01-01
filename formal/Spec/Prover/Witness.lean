@@ -138,12 +138,6 @@ def countReads (memIdx : Std.HashMap UInt64 Nat) (κ : Nat) :
     | some i => countReads memIdx κ rest (cs.push (ctr.getD i.val 1)) (ctr.modify i.val (g * ·))
     | none => countReads memIdx κ rest (cs.push 1) ctr
 
-/-- The lane `l` of a state, as a `K` word. -/
-def laneK (S : KeccakState) (l : Nat) : K := K.ofLane (Keccak.lane S l)
-
-/-- The words of a state's output, `outputWords` as `K` words. -/
-def outputWordsK (S : KeccakState) : Array K := (outputWords S).toArray.map K.ofLane
-
 /-- The raw row of an instruction executed from `(pc, fp)`: the typed row of
 its table as an array, with the read counts `c 0, c 1, …` and the bytecode count `rbc`. -/
 def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (pc fp : K)
@@ -165,9 +159,8 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
   | .keccak os o9 oout f =>
     let words := (keccakReadOffsets os o9).mapM fun o ↦ readIn memIdx img (fp * o)
     let input := (words.bind (stateOfWords f.input.sizes)).getD (Vector.replicate 25 0)
-    outputWordsK (keccakF1600 input) ++
-      ((runWords input (keccakFlagWord f).lane).map K.ofLane).toArray ++
-      Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
+    ((outputWords (keccakF1600 input) ++ runWords input (keccakFlagWord f).lane ++
+        input.toList).map K.ofLane).toArray ++
       #[pc, fp, keccakFlagWord f] ++ os.toArray ++ #[o9, oout] ++
       Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]
 

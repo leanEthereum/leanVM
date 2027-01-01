@@ -168,7 +168,9 @@ theorem length_of_mem_xdEnds : ∀ v ∈ xdEnds pk e m sig, v.length = 20 := fun
 theorem length_xdNode (z : ℕ) : (xdNode pk e m sig z).length = 20 := by
   cases z with
   | zero => exact length_kHash _
-  | succ z => exact length_kstep _ _
+  | succ z =>
+    rw [xdNode, xTreeNode]
+    exact length_kstep _ _
 
 theorem xdLeaf_eq : xLeaf (xdP pk) e.val (xEnd (xdP pk) e.val (xdD pk e m sig)
     (fun i : Fin chainCount ↦ xdVal sig i.val)) = xdLeaf pk e m sig := by

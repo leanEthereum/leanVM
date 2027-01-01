@@ -74,12 +74,6 @@ private theorem getElem_stateOfCells (cs : Fin 13 → E) (odd : Bool) (i : ℕ) 
   rw [← lane_stateOfCells_nat cs odd i hi]
   simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
 
-private theorem laneLimb_odd (i : ℕ) :
-    Keccak.laneLimb true i = if i = 0 then 0 else if i % 2 = 0 then 1 else 0 := by
-  refine Fin.ext ?_
-  simp only [Keccak.laneLimb, Keccak.laneLimbIdx, true_and, true_or, ite_true]
-  split_ifs <;> simp <;> omega
-
 private theorem laneLimb_even (i : ℕ) :
     Keccak.laneLimb false i = if i < 17 then (if i % 2 = 0 then 0 else 1)
       else (if i % 2 = 0 then 1 else 0) := by
@@ -87,14 +81,14 @@ private theorem laneLimb_even (i : ℕ) :
   simp only [Keccak.laneLimb, Keccak.laneLimbIdx, Bool.false_eq_true, false_and, false_or, ite_false]
   split_ifs <;> simp <;> omega
 
+/-- The cells `pairOdd` are those `lean_pcs_cap_node` and LeanDA's levels hash. -/
+theorem pairOdd_eq (l r : Digest320) : pairOdd l r = capPairCells l r := by
+  simp [pairOdd, capPairCells, digestOdd, digestSib, padHi, closeHi, add_limbs]
+  exact ⟨rfl, rfl⟩
+
 /-- **The cells `pairOdd` hold `pairBlock`**, in layout `1`. -/
-theorem stateOfCells_pairOdd {I : Fin 13 → E} {l r : Digest320}
-    (hI : ∀ c : Fin 13, I c = (pairOdd l r).getD c 0) : stateOfCells I true = pairBlock l r := by
-  refine Vector.ext fun i hi ↦ ?_
-  rw [getElem_stateOfCells I true i hi, laneLimb_odd]
-  interval_cases i <;>
-    simp [hI, pairOdd, digestOdd, digestSib, padHi, closeHi, pairBlock, laneCellIdx,
-        limb_add, limb_zero]
+theorem stateOfCells_pairOdd (l r : Digest320) : stateOfCells (cellsOf (pairOdd l r)) true = pairBlock l r := by
+  rw [pairOdd_eq, stateOfCells_capPairCells]
 
 /-- **The cells `pairEven` hold `pairBlock`**, in layout `0`. -/
 theorem stateOfCells_pairEven {I : Fin 13 → E} {l r : Digest320}

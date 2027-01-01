@@ -123,47 +123,6 @@ private theorem guard_eq_some_iff {p : Prop} [Decidable p] {u : Unit} :
   unfold guard
   split_ifs with h <;> simp [h]
 
-/-- `readCells`' fold over a list of cells reads each cell of the list; every cell off the list is
-zero. -/
-theorem readCellsFold_eq_some_iff {n : ℕ} (read : K → Option E) (fp : K) (offset : Fin n → K)
-    (l : List (Fin n)) (f : Fin n → E) :
-    l.foldr (fun (c : Fin n) (acc : Option (Fin n → E)) ↦ do
-        let v ← read (fp * offset c)
-        let rest ← acc
-        pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0) = some f ↔
-      (∀ c ∈ l, read (fp * offset c) = some (f c)) ∧ ∀ c ∉ l, f c = 0 := by
-  induction l generalizing f with
-  | nil =>
-    simp only [List.foldr_nil, Option.some.injEq, List.not_mem_nil, false_imp_iff, implies_true,
-      not_false_eq_true, forall_const, true_and]
-    exact ⟨fun h c ↦ by rw [← h], fun h ↦ funext fun c ↦ (h c).symm⟩
-  | cons c l ih =>
-    simp only [List.foldr_cons, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
-      Option.some.injEq, List.mem_cons, forall_eq_or_imp, not_or, and_imp]
-    constructor
-    · rintro ⟨v, hv, rest, hrest, rfl⟩
-      obtain ⟨hl, hz⟩ := (ih rest).mp hrest
-      refine ⟨⟨by simpa using hv, fun c' hc' ↦ ?_⟩, fun c' hne hc' ↦ ?_⟩
-      · by_cases h : c' = c
-        · subst h; simpa using hv
-        · simpa [h] using hl c' hc'
-      · simp [hne, hz c' hc']
-    · rintro ⟨⟨hc, hl⟩, hz⟩
-      refine ⟨f c, hc, fun c' ↦ if c' ∈ l then f c' else 0, (ih _).mpr ⟨fun c' hc' ↦ ?_,
-        fun c' hc' ↦ by simp [hc']⟩, funext fun c' ↦ ?_⟩
-      · simpa [hc'] using hl c' hc'
-      · by_cases h : c' = c
-        · subst h; simp
-        · by_cases hm : c' ∈ l
-          · simp [h, hm]
-          · simp [h, hm, hz c' h hm]
-
-/-- `readCells` reads every cell. -/
-theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 → K) (f : Fin 13 → E) :
-    readCells read fp offset = some f ↔ ∀ c, read (fp * offset c) = some (f c) := by
-  unfold readCells
-  exact (readCellsFold_eq_some_iff read fp offset _ f).trans (by simp)
-
 /-- A non-`JUMP` instruction executes exactly when it `Holds`, and falls through. -/
 theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : ins.isJump = false)
     {r : Registers K} :

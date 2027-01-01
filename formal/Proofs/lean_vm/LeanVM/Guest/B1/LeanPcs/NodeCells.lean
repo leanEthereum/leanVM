@@ -121,8 +121,7 @@ theorem nodeOf_eq (l r : Digest320) : nodeOf l r = digest320Of (keccakF1600 (pai
 /-- A node's `KECCAK` with the node on the left: read and written in layout `1`. -/
 def shFlagsL : KeccakFlags := .mk 1 1
 
-/-- A node's `KECCAK` with the node on the right: read in layout `0`, written in the odd
-one. -/
+/-- A node's `KECCAK` with the node on the right: read in layout `0`, written in layout `1`. -/
 def shFlagsR : KeccakFlags := .mk 0 1
 
 /-- **The thirteen cells of a node's hash**, in layout `1`: the left child as it lies, the
