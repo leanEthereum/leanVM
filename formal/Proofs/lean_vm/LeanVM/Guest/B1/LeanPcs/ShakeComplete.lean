@@ -38,9 +38,9 @@ variable {rd : Reader}
 the cells of the block's permutation. -/
 theorem keccakHolds_pairCells1 {f : KeccakFlags} (hr : f.input = 1) (ho : f.output = 1)
     {l r : Digest320} {outs : List E}
-    (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
+    (houts : ∀ c : Fin 12, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
     KeccakHolds f (pairCells1 l r) outs := by
-  refine (keccakHolds_cells (odd := true) hr).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
+  refine (keccakHolds_cells (odd := true) hr).mpr ⟨⟨fun c _ _ ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · rw [stateOfCells_pairCells1]
     exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
@@ -49,9 +49,9 @@ theorem keccakHolds_pairCells1 {f : KeccakFlags} (hr : f.input = 1) (ho : f.outp
 that are the cells of the block's permutation. -/
 theorem keccakHolds_pairCells0 {f : KeccakFlags} (hr : f.input = 0) (ho : f.output = 1)
     {l r : Digest320} {outs : List E}
-    (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
+    (houts : ∀ c : Fin 12, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
     KeccakHolds f (pairCells0 l r) outs := by
-  refine (keccakHolds_cells (odd := false) hr).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
+  refine (keccakHolds_cells (odd := false) hr).mpr ⟨⟨fun c _ _ ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · rw [stateOfCells_pairCells0 (I := cellsOf (pairCells0 l r)) fun _ ↦ rfl]
     exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
@@ -87,7 +87,7 @@ theorem shPrepW_right {k r : ℕ} {dr sr : Digest320} (h : ¬ k / 2 ^ r % 2 = 0)
   rw [shPrepW, ite_eq_right h]
 
 /-- The zero/padding run's words, which level `0` emits. -/
-def shPadW (r : ℕ) : List E := if r = 0 then [1, 0, 0, 0, 0] else []
+def shPadW (r : ℕ) : List E := if r = 0 then [1, 0, 0, 0] else []
 
 /-- **The frame after `r` levels**: the argument, the node's cells, then each level's values. -/
 def shVal (k : ℕ) (node : E) (d : Digest320) (sibs : List Digest320) : ℕ → Val
@@ -95,7 +95,7 @@ def shVal (k : ℕ) (node : E) (d : Digest320) (sibs : List Digest320) : ℕ →
   | r + 1 =>
     setv (setl (setl (shVal k node d sibs r) (shC k r)
         (shPrepW k r (climbNode d k sibs r) (sibs.getD r default))) (shPr k) (shPadW r))
-      (shO k r) 13 (stateCell (shState k r (climbNode d k sibs r) (sibs.getD r default)))
+      (shO k r) 12 (stateCell (shState k r (climbNode d k sibs r) (sibs.getD r default)))
 
 /-- **The honest frame of `levels` levels of order bits `k`**, from the node `d` at `node` along
 `sibs`, its run's address `p`: the run's cells no statement writes are zero. -/
@@ -106,12 +106,12 @@ def shakeVal (k levels : ℕ) (node p : E) (d : Digest320) (sibs : List Digest32
 /-! ### Counters -/
 
 theorem shC_succ (k r : ℕ) :
-    shC k (r + 1) = shC k r + 19 + 2 * (k / 2 ^ r % 2) + (if r = 0 then 5 else 0) := rfl
+    shC k (r + 1) = shC k r + 18 + 2 * (k / 2 ^ r % 2) + (if r = 0 then 4 else 0) := rfl
 
 theorem shC_zero (k : ℕ) : shC k 0 = 4 := rfl
 
 theorem shO_eq (k r : ℕ) :
-    shO k r = shC k r + 6 + 2 * (k / 2 ^ r % 2) + (if r = 0 then 5 else 0) := by
+    shO k r = shC k r + 6 + 2 * (k / 2 ^ r % 2) + (if r = 0 then 4 else 0) := by
   rw [shO, shC_succ]
   omega
 
@@ -146,7 +146,7 @@ theorem shVal_keep {R i : ℕ} (hi : i < shC k R) :
   rw [shVal, set_n_lt (b := shO k R) (by omega)]
   rcases R with _ | R
   · rw [shC_zero] at hi
-    rw [show shPadW 0 = [1, 0, 0, 0, 0] from rfl, setl_lt (b := shPr k) (by rw [shPr]; omega),
+    rw [show shPadW 0 = [1, 0, 0, 0] from rfl, setl_lt (b := shPr k) (by rw [shPr]; omega),
       setl_lt (by rw [shC_zero]; exact hi)]
   · rw [show shPadW (R + 1) = [] from rfl, setl_nil, setl_lt hi]
 
@@ -178,32 +178,32 @@ theorem shVal_prep {r R j : ℕ} (hr : r < R) (hj : j < 6 + 2 * (k / 2 ^ r % 2))
     set_n_lt (b := shO k r) (by omega)]
   rcases r with _ | r
   · have e : k / 2 ^ 0 % 2 = k % 2 := by rw [pow_zero, Nat.div_one]
-    rw [show shPadW 0 = [1, 0, 0, 0, 0] from rfl,
+    rw [show shPadW 0 = [1, 0, 0, 0] from rfl,
       setl_lt (b := shPr k) (by rw [shPr, shC_zero]; omega),
       setl_in (Nat.le_add_right _ _) (by rw [length_shPrepW]; omega), Nat.add_sub_cancel_left]
   · rw [show shPadW (r + 1) = [] from rfl, setl_nil,
       setl_in (Nat.le_add_right _ _) (by rw [length_shPrepW]; omega), Nat.add_sub_cancel_left]
 
-theorem shVal_pad {R i : ℕ} (hR : 1 ≤ R) (hi : i < 5) :
-    shVal k node d sibs R (.n (shPr k + i)) = ([1, 0, 0, 0, 0] : List E).getD i 0 := by
+theorem shVal_pad {R i : ℕ} (hR : 1 ≤ R) (hi : i < 4) :
+    shVal k node d sibs R (.n (shPr k + i)) = ([1, 0, 0, 0] : List E).getD i 0 := by
   have e : k / 2 ^ 0 % 2 = k % 2 := by rw [pow_zero, Nat.div_one]
-  have hO : shO k 0 = shPr k + 5 := by
+  have hO : shO k 0 = shPr k + 4 := by
     have h := shO_eq k 0
     rw [shC_zero, e, ite_eq_left rfl] at h
     have hp : shPr k = 10 + 2 * (k % 2) := rfl
     omega
-  have hS : shPr k + 5 < shC k 1 := by
-    have h : shC k 1 = shC k 0 + 19 + 2 * (k / 2 ^ 0 % 2) + (if (0 : ℕ) = 0 then 5 else 0) :=
+  have hS : shPr k + 4 < shC k 1 := by
+    have h : shC k 1 = shC k 0 + 18 + 2 * (k / 2 ^ 0 % 2) + (if (0 : ℕ) = 0 then 4 else 0) :=
           shC_succ k 0
     rw [shC_zero, e, ite_eq_left rfl] at h
     have hp : shPr k = 10 + 2 * (k % 2) := rfl
     omega
   rw [shVal_lower k node d sibs hR (by omega), shVal, set_n_lt (b := shO k 0) (by omega),
-    show shPadW 0 = [1, 0, 0, 0, 0] from rfl,
-    setl_in (Nat.le_add_right _ _) (by show shPr k + i < shPr k + 5; omega),
+    show shPadW 0 = [1, 0, 0, 0] from rfl,
+    setl_in (Nat.le_add_right _ _) (by show shPr k + i < shPr k + 4; omega),
     Nat.add_sub_cancel_left]
 
-theorem shVal_out {r R j : ℕ} (hr : r < R) (hj : j < 13) :
+theorem shVal_out {r R j : ℕ} (hr : r < R) (hj : j < 12) :
     shVal k node d sibs R (.n (shO k r + j)) =
       stateCell (shState k r (climbNode d k sibs r) (sibs.getD r default)) j := by
   have hO := shO_eq k r
@@ -234,15 +234,15 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
   have hP : ∀ j < 6 + 2 * (k / 2 ^ r % 2), σ (.n (shC k r + j)) =
       (shPrepW k r (climbNode d k sibs r) (sibs.getD r default)).getD j 0 := fun j hj ↦
     (hσ _ (by omega)).trans (shVal_prep k node d sibs hr hj)
-  have hZ : ∀ i < 5, σ (.n (shPr k + i)) = ([1, 0, 0, 0, 0] : List E).getD i 0 := fun i hi ↦
+  have hZ : ∀ i < 4, σ (.n (shPr k + i)) = ([1, 0, 0, 0] : List E).getD i 0 := fun i hi ↦
     (hσ _ (lt_of_lt_of_le (show shPr k + i < shC k 1 by
-        have h : shC k 1 = shC k 0 + 19 + 2 * (k / 2 ^ 0 % 2) + (if (0 : ℕ) = 0 then 5 else 0) :=
+        have h : shC k 1 = shC k 0 + 18 + 2 * (k / 2 ^ 0 % 2) + (if (0 : ℕ) = 0 then 4 else 0) :=
           shC_succ k 0
         rw [shC_zero, e0, ite_eq_left rfl] at h
         have hp : shPr k = 10 + 2 * (k % 2) := rfl
         omega)
       (shC_mono k (by omega)))).trans (shVal_pad k node d sibs (by omega) hi)
-  have hOut : ∀ c : Fin 13, ((shOuts k r).map σ).getD c.val 0 =
+  have hOut : ∀ c : Fin 12, ((shOuts k r).map σ).getD c.val 0 =
       cellsOfState (shState k r (climbNode d k sibs r) (sibs.getD r default)) true c := fun c ↦ by
     rw [shOuts, getD_map_range c.isLt, hσ _ (by have := c.isLt; omega),
       shVal_out k node d sibs hr c.isLt, stateCell_of_lt _ c.isLt]
@@ -257,13 +257,12 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
       have hS' := shC_succ k r
       rw [shNode, ite_eq_right (Nat.succ_ne_zero r), Nat.add_sub_cancel,
         hσ _ (lt_of_lt_of_le (show shO k r + j < shC k (r + 1) by omega) (shC_mono k (by omega))),
-        shVal_out k node d sibs (by omega) (by omega), stateCell_of_lt _ (show j < 13 by omega),
+        shVal_out k node d sibs (by omega) (by omega), stateCell_of_lt _ (show j < 12 by omega),
         digestCells1_digest320Of _ ⟨j, by omega⟩ hj,
         digest320Of_shState k d sibs (by omega)]
   have z1 : σ (.n (shPr k + 1)) = 0 := hZ 1 (by omega)
   have z2 : σ (.n (shPr k + 2)) = 0 := hZ 2 (by omega)
   have z3 : σ (.n (shPr k + 3)) = 0 := hZ 3 (by omega)
-  have z4 : σ (.n (shPr k + 4)) = 0 := hZ 4 (by omega)
   obtain ⟨sr, hsr⟩ : ∃ sr, sr = sibs.getD r default := ⟨_, rfl⟩
   obtain ⟨dr, hdr⟩ : ∃ dr, dr = climbNode d k sibs r := ⟨_, rfl⟩
   rw [← hsr, ← hdr] at hP hOut
@@ -320,12 +319,11 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
     by_cases h0 : r = 0
     · rw [ite_eq_left h0] at ha
       simp only [oqPadT, List.mem_cons, Stmt.atom.injEq, List.not_mem_nil, or_false] at ha
-      rcases ha with rfl | rfl | rfl | rfl | rfl
+      rcases ha with rfl | rfl | rfl | rfl
       · exact (hZ 0 (by omega)).trans word_one.symm
       · exact z1.trans word_zero.symm
       · exact z2.trans word_zero.symm
       · exact z3.trans word_zero.symm
-      · exact z4.trans word_zero.symm
     · rw [ite_eq_right h0] at ha
       exact absurd ha List.not_mem_nil
   · -- the `KECCAK`
@@ -335,7 +333,7 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
     · obtain ⟨v0, -, v2, -, v4, v5⟩ := hL h
       have hins : (shIns k r).map σ = pairCells1 dr sr := by
         simp only [shIns, ite_eq_left h, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
-        rw [hN 0 (by omega), hN 1 (by omega), hN 2 (by omega), v0, v2, v4, v5, z1, z2, z3, z4]
+        rw [hN 0 (by omega), hN 1 (by omega), hN 2 (by omega), v0, v2, v4, v5, z1, z2, z3]
         rfl
       rw [ite_eq_left h, hins]
       refine keccakHolds_pairCells1 rfl rfl fun c ↦ ?_
@@ -343,7 +341,7 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
     · obtain ⟨v0, -, v2, -, -, v5, v6, v7⟩ := hR h
       have hins : (shIns k r).map σ = pairCells0 sr dr := by
         simp only [shIns, ite_eq_right h, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
-        rw [hN 1 (by omega), hN 2 (by omega), v0, v2, v5, v6, v7, z1, z2, z3, z4]
+        rw [hN 1 (by omega), hN 2 (by omega), v0, v2, v5, v6, v7, z1, z2, z3]
         rfl
       rw [ite_eq_right h, hins]
       refine keccakHolds_pairCells0 rfl rfl fun c ↦ ?_
@@ -351,7 +349,7 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
 
 variable {k levels : ℕ} {node p : E} {d : Digest320} {sibs : List Digest320}
 
-theorem shRet_ge (k levels : ℕ) : shA k levels + 11 ≤ shRet k levels := by
+theorem shRet_ge (k levels : ℕ) : shA k levels + 10 ≤ shRet k levels := by
   unfold shRet
   omega
 

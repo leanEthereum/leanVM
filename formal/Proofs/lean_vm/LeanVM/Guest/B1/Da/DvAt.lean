@@ -307,20 +307,20 @@ noncomputable def dvKids (r L : ℕ) (syms : ℕ → ℕ → List E) (z : E) (bb
     fun _ => ⟨daLevelsName L, true, [gen ^ bb], [(bb, rootsCells r L syms)],
       Returns (digestCells1 (daTree r L syms))⟩]
 
-/-- The thirteen cells of the state `S` in layout `1`, as `da_verify`'s last `KECCAK` writes
+/-- The twelve cells of the state `S` in layout `1`, as `da_verify`'s last `KECCAK` writes
 it. -/
 def dvOut (S : KeccakState) : List E :=
   [stateCell S 0, stateCell S 1, stateCell S 2, stateCell S 3, stateCell S 4, stateCell S 5, stateCell S 6,
-    stateCell S 7, stateCell S 8, stateCell S 9, stateCell S 10, stateCell S 11, stateCell S 12]
+    stateCell S 7, stateCell S 8, stateCell S 9, stateCell S 10, stateCell S 11]
 
 /-- **The commitment's `KECCAK` holds** on its cells, the tree root `t` and the count `r`. -/
 theorem keccakHolds_count (r : ℕ) (t : LeanPcs.Digest320) :
     KeccakHolds LeanPcs.shFlagsL (countCells t r) (dvOut (keccakF1600 (countBlock t r))) := by
-  refine (keccakHolds_cells (odd := true) rfl).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
-  · fin_cases c <;> rfl
+  refine (keccakHolds_cells (odd := true) rfl).mpr ⟨⟨fun c h9 h10 ↦ ?_, rfl⟩, ?_⟩
+  · fin_cases c <;> first | rfl | exact absurd rfl h9 | exact absurd rfl h10
   · rw [stateOfCells_countCells]
     generalize keccakF1600 (countBlock t r) = O
-    exact (keccakWrites_1 rfl).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact (keccakWrites_1 rfl).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `da_verify`'s valuation, its count table at `g^tb`, its roots' tree's root `t`, the state `S` its
 last `KECCAK` writes. -/
@@ -328,8 +328,7 @@ def dvVals (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (t :
     (tb : ℕ) : List E :=
   [gen ^ tb, gen ^ r, gen ^ (2 ^ L - r), z, gen ^ q.1, gen ^ (q.2.1 + 2 ^ 7), gen ^ q.2.2.1, gen ^ q.2.2.2,
     gen ^ bw, word 7607 0, gen ^ bb, word 1 0, word 1 0 + gen ^ r, word 1 0] ++ digestCells1 t ++
-  [gen ^ tb * gen ^ r, word r 0, word 31 0, word 0 9223372036854775808, word 1 0, word 0 0, word 0 0, word 0 0,
-    word 0 0] ++ dvOut S ++ [stateCell S 0, stateCell S 1, stateCell S 2, z]
+  [gen ^ tb * gen ^ r, word r 0, word 31 0, word 0 9223372036854775808, word 1 0, word 0 0, word 0 0, word 0 0] ++ dvOut S ++ [stateCell S 0, stateCell S 1, stateCell S 2, z]
 
 /-- **`da_verify`'s honest valuation exposing its challenge `z`.** -/
 def dvQz (r L : ℕ) (z : E) (σ : Val) : Prop := dvQ r L σ ∧ σ (.n (val% «da_verify» "z")) = z

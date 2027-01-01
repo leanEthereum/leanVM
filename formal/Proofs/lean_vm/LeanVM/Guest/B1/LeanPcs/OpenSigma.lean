@@ -124,7 +124,7 @@ structure Rec (D : OpenDat) (crec : List E) : Prop where
   seedTop0 : (crec.getD 6 0).limb 2 = 0
   seedTop1 : (crec.getD 7 0).limb 2 = 0
   seedTop2 : (crec.getD 8 0).limb 2 = 0
-  sponge : permOf [crec.getD 6 0, crec.getD 7 0, crec.getD 8 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
+  sponge : permOf [crec.getD 6 0, crec.getD 7 0, crec.getD 8 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
     D.H0.S
   claim : D.H0.claim = crec.getD 5 0
   rootLo : (rootScalars D.H0.root).1 =

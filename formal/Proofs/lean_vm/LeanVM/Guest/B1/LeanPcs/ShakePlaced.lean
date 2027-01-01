@@ -55,7 +55,7 @@ theorem map_range_getD {α β : Type} [Inhabited α] (g : α → β) (l : List �
 
 /-! ## Counters -/
 
-theorem shO_add (k r : ℕ) : shO k r + 13 = shC k (r + 1) := by
+theorem shO_add (k r : ℕ) : shO k r + 12 = shC k (r + 1) := by
   have := shC_succ k r
   unfold shO
   omega
@@ -64,29 +64,29 @@ theorem shO_add (k r : ℕ) : shO k r + 13 = shC k (r + 1) := by
 
 /-- **A cell of the run is a value of the frame other than the argument, the run's address and
 the returned value.** -/
-theorem shRunCell_plain (h1 : 1 ≤ levels) (h6 : levels ≤ 6) {i : ℕ} (hi : i < 109) :
+theorem shRunCell_plain (h1 : 1 ≤ levels) (h6 : levels ≤ 6) {i : ℕ} (hi : i < 102) :
     ∃ x, shRunCell k levels i = .n x ∧ x ≠ 0 ∧ x ≠ shA k levels ∧ x ≠ shRet k levels := by
-  obtain ⟨r, hr⟩ : ∃ r, r = i / 16 := ⟨_, rfl⟩
-  obtain ⟨j, hj⟩ : ∃ j, j = i % 16 := ⟨_, rfl⟩
+  obtain ⟨r, hr⟩ : ∃ r, r = i / 15 := ⟨_, rfl⟩
+  obtain ⟨j, hj⟩ : ∃ j, j = i % 15 := ⟨_, rfl⟩
   have hge := shRet_ge k levels
-  have hRet : shRet k levels = shA k levels + 11 + (96 - 16 * levels) := rfl
+  have hRet : shRet k levels = shA k levels + 10 + (90 - 15 * levels) := rfl
   have hA : shA k levels = shC k levels := rfl
-  have hC1 : 23 ≤ shC k 1 := by
-    have h : shC k 1 = shC k 0 + 19 + 2 * (k / 2 ^ 0 % 2) + (if (0 : ℕ) = 0 then 5 else 0) :=
+  have hC1 : 21 ≤ shC k 1 := by
+    have h : shC k 1 = shC k 0 + 18 + 2 * (k / 2 ^ 0 % 2) + (if (0 : ℕ) = 0 then 4 else 0) :=
       shC_succ k 0
     rw [shC_zero] at h
     omega
-  have hCl : 23 ≤ shC k levels := hC1.trans (shC_mono k h1)
-  have hCr : 4 ≤ shC k r ∧ (1 ≤ r → 23 ≤ shC k r) :=
+  have hCl : 21 ≤ shC k levels := hC1.trans (shC_mono k h1)
+  have hCr : 4 ≤ shC k r ∧ (1 ≤ r → 21 ≤ shC k r) :=
     ⟨by have := shC_mono k (Nat.zero_le r); rwa [shC_zero] at this,
       fun h ↦ hC1.trans (shC_mono k h)⟩
-  have hOl : shO k (levels - 1) + 13 = shC k levels := by
+  have hOl : shO k (levels - 1) + 12 = shC k levels := by
     have := shO_add k (levels - 1)
     rwa [Nat.sub_add_cancel h1] at this
-  have hOr : 1 ≤ r → shO k (r - 1) + 13 = shC k r := fun h ↦ by
+  have hOr : 1 ≤ r → shO k (r - 1) + 12 = shC k r := fun h ↦ by
     have := shO_add k (r - 1)
     rwa [Nat.sub_add_cancel h] at this
-  have hlt : r < levels → shC k r + 19 ≤ shC k levels := fun h ↦ by
+  have hlt : r < levels → shC k r + 18 ≤ shC k levels := fun h ↦ by
     have hS := shC_succ k r
     have hm := shC_mono k (show r + 1 ≤ levels from h)
     omega
@@ -102,10 +102,10 @@ along `sibs`: the cells no statement writes are zero. -/
 def shakeRunW (k levels : ℕ) (d : Digest320) (sibs : List Digest320) : List E :=
   (shRun k levels).map (shakeVal k levels 0 0 d sibs)
 
-theorem length_shakeRunW : (shakeRunW k levels d sibs).length = 109 := by
+theorem length_shakeRunW : (shakeRunW k levels d sibs).length = 102 := by
   simp [shakeRunW, shRun]
 
-theorem getD_shakeRunW {i : ℕ} (hi : i < 109) :
+theorem getD_shakeRunW {i : ℕ} (hi : i < 102) :
     (shakeRunW k levels d sibs).getD i 0 = shakeVal k levels 0 0 d sibs (shRunCell k levels i) := by
   simp [shakeRunW, shRun, List.getD_eq_getElem?_getD, hi]
 
@@ -124,20 +124,20 @@ theorem shakeVal_nodeIn (hlen : sibs.length = levels) {r : ℕ} (hr : r ≤ leve
     have hle : shC k (r + 1) ≤ shC k levels := shC_mono k hr
     rw [shNode, ite_eq_right (Nat.succ_ne_zero r), Nat.add_sub_cancel,
       shakeVal_lt (show shO k r + j < shA k levels by unfold shA; omega),
-      shVal_out k node d sibs (show r < levels by omega) (show j < 13 by omega),
-      stateCell_of_lt _ (show j < 13 by omega), digestCells1_digest320Of _ ⟨j, by omega⟩ hj,
+      shVal_out k node d sibs (show r < levels by omega) (show j < 12 by omega),
+      stateCell_of_lt _ (show j < 12 by omega), digestCells1_digest320Of _ ⟨j, by omega⟩ hj,
       digest320Of_shState k d sibs (by omega)]
 
 /-- **Block `r` of the run holds the path's node after `r` levels.** -/
 theorem shakeRunW_node (hlen : sibs.length = levels) (h6 : levels ≤ 6) {r j : ℕ} (hr : r ≤ levels)
     (hj : j < 3) :
-    (shakeRunW k levels d sibs).getD (16 * r + j) 0 =
+    (shakeRunW k levels d sibs).getD (15 * r + j) 0 =
       (digestCells1 (climbNode d k sibs r)).getD j 0 := by
   rw [getD_shakeRunW (by omega), shRunCell_node k hr hj, shakeVal_nodeIn hlen hr hj]
 
 /-- **Block `r` of the run holds level `r`'s sibling from `LEAN_PCS_SIB`.** -/
 theorem shakeRunW_sib (h6 : levels ≤ 6) {r j : ℕ} (hr : r < levels) (hj : j < 3) :
-    (shakeRunW k levels d sibs).getD (16 * r + 13 + j) 0 =
+    (shakeRunW k levels d sibs).getD (15 * r + 12 + j) 0 =
       (digestSib (sibs.getD r default)).getD j 0 := by
   rw [getD_shakeRunW (by omega), shRunCell_sib k hr hj, shakeVal_sib hr hj]
 
@@ -148,18 +148,18 @@ theorem runAt_shakeRunW {run : E} (hlen : sibs.length = levels) (h6 : levels ≤
   refine ⟨fun r hr j hj ↦ ?_, fun r hr j hj ↦ ?_⟩
   · have hj3 : j < 3 := hj
     rw [hlen] at hr
-    have hi : 16 * r + j < (shakeRunW k levels d sibs).length := by rw [hL]; omega
-    have hld := h (16 * r + j) hi
+    have hi : 15 * r + j < (shakeRunW k levels d sibs).length := by rw [hL]; omega
+    have hld := h (15 * r + j) hi
     rw [← List.getD_eq_getElem _ 0 hi, shakeRunW_node hlen h6 hr hj3,
       List.getD_eq_getElem _ _ hj] at hld
-    exact (loadHolds_mul_gen_pow rd run (16 * r) j _).mpr hld
+    exact (loadHolds_mul_gen_pow rd run (15 * r) j _).mpr hld
   · have hj3 : j < 3 := hj
     have hr' : r < levels := hlen ▸ hr
-    have hi : 16 * r + 13 + j < (shakeRunW k levels d sibs).length := by rw [hL]; omega
-    have hld := h (16 * r + 13 + j) hi
+    have hi : 15 * r + 12 + j < (shakeRunW k levels d sibs).length := by rw [hL]; omega
+    have hld := h (15 * r + 12 + j) hi
     rw [← List.getD_eq_getElem _ 0 hi, shakeRunW_sib h6 hr' hj3, List.getD_eq_getElem _ _ hr,
       List.getD_eq_getElem _ _ hj] at hld
-    exact (loadHolds_mul_gen_pow rd run (16 * r + 13) j _).mpr hld
+    exact (loadHolds_mul_gen_pow rd run (15 * r + 12) j _).mpr hld
 
 /-! ## The frame's values the arguments do not reach -/
 
@@ -202,7 +202,7 @@ theorem frameAddr_of_readsAt (h1 : 1 ≤ levels) (h6 : levels ≤ 6)
     (Atom.frameAddr (.n (shA k levels)) (shRun k levels)).Holds rd
       (shakeVal k levels node p d sibs) := by
   refine ⟨by rw [shakeVal_addr]; exact hp, fun i hi w hw ↦ ?_⟩
-  have hi' : i < 109 := by simpa [shRun] using hi
+  have hi' : i < 102 := by simpa [shRun] using hi
   have hL : i < (shakeRunW k levels d sibs).length := by rw [length_shakeRunW]; exact hi'
   rw [shakeVal_addr] at hw
   have e := Option.some.inj (hw.symm.trans (h i hL).2)
@@ -256,11 +256,11 @@ theorem shakeLevelsA_cases {a : Atom} (ha : Stmt.atom a ∈ shakeLevelsA k level
 
 /-- The run's first cell is the value `1`. -/
 theorem shRun_cons (k levels : ℕ) :
-    ∃ rs, shRun k levels = .n 1 :: rs ∧ rs.length + 1 = 109 := by
+    ∃ rs, shRun k levels = .n 1 :: rs ∧ rs.length + 1 = 102 := by
   have h0 : shRunCell k levels 0 = .n 1 :=
     shRunCell_node k (r := 0) (j := 0) (Nat.zero_le _) (by omega)
-  refine ⟨(List.range 108).map fun i ↦ shRunCell k levels (i + 1), ?_, by simp⟩
-  rw [shRun, show 109 = 108 + 1 from rfl, List.range_succ_eq_map, List.map_cons, List.map_map,
+  refine ⟨(List.range 101).map fun i ↦ shRunCell k levels (i + 1), ?_, by simp⟩
+  rw [shRun, show 102 = 101 + 1 from rfl, List.range_succ_eq_map, List.map_cons, List.map_map,
     h0]
   rfl
 
@@ -323,10 +323,10 @@ theorem shake_pops_of_valid {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
   have hret : σ (.n (shRet k levels)) = run := by simpa using hr
   rw [hpops]
   refine popsOf_shake_of_sibs hlen fun r hr' j hj ↦ ?_
-  have hi : 16 * r + 13 + j < (shakeRunW k levels d sibs).length := by
+  have hi : 15 * r + 12 + j < (shakeRunW k levels d sibs).length := by
     rw [length_shakeRunW]
     omega
-  have hi' : 16 * r + 13 + j < (shRun k levels).length := by
+  have hi' : 15 * r + 12 + j < (shRun k levels).length := by
     rw [length_shRun]
     omega
   have hw := (hrun _ hi).2

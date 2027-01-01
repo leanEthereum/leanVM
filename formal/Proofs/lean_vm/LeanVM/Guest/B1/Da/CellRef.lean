@@ -48,7 +48,7 @@ inductive CellName where
   | sym (e : ℕ)
   /-- `lvals[GEN ** e]`. -/
   | w (e : ℕ)
-  /-- Cell `j % 13` of the state block `j / 13` of the hash writes. -/
+  /-- Cell `j % 12` of the state block `j / 12` of the hash writes. -/
   | state (j : ℕ)
   /-- A half of the shared symbol `j / 2`, the low one first. -/
   | half (j : ℕ)
@@ -83,8 +83,8 @@ def cellMsg : List (Tm CellName) :=
 /-- The hash's blocks: `16` bytes a symbol, then the padding's first byte. -/
 def cellBlocks : ℕ := (16 * guest_const% DA_CELL + 136) / 136
 
-/-- The thirteen cells the hash writes. -/
-def cellOuts : List (Tm CellName) := (List.range 13).map fun c => .v (.out c)
+/-- The twelve cells the hash writes. -/
+def cellOuts : List (Tm CellName) := (List.range 12).map fun c => .v (.out c)
 
 /-- The hash's commands. -/
 def cellHash : List (Cmd CellName) :=
@@ -196,7 +196,7 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
       (List.ofFn (cellsOfState (cellState syms) true)) := by
     refine ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp)
       ((keccakWrites_asInput (o := 1) (absorbFlags_last _ (by decide))).mpr fun c => ?_)
-    rw [getD_ofFn13, show (1 : KeccakInputLayout) = cellLayout true from rfl, stateWord_cells]
+    rw [getD_ofFn12, show (1 : KeccakInputLayout) = cellLayout true from rfl, stateWord_cells]
     rfl
   obtain ⟨f, g, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := []) (tk := fun j => .v (.state j))
     (sp := fun j => .v (.half j)) (out := cellOuts) cellMsg_vars hch

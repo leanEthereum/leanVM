@@ -113,23 +113,23 @@ def lvlPure (c0 : ℕ) : List Atom :=
     .const (.n (c0 + 20)) (word 0 31), .add (.n (c0 + 21)) (.n (c0 + 9)) (.n (c0 + 20)),
     .const (.n (c0 + 22)) (word 0 9223372036854775808),
     .const (.n (c0 + 24)) (word 0 0), .const (.n (c0 + 25)) (word 0 0),
-    .const (.n (c0 + 26)) (word 0 0), .const (.n (c0 + 27)) (word 0 0)]
+    .const (.n (c0 + 26)) (word 0 0)]
 
 /-- The two splits' range checks. -/
 def lvlAsserts (c0 : ℕ) : List Atom :=
   [.assertInK (.n (c0 + 1)) (.n (c0 + 4)), .assertInK (.n (c0 + 6)) (.n (c0 + 9))]
 
-/-- The thirteen words the loop's `KECCAK` reads. -/
+/-- The twelve words the loop's `KECCAK` reads. -/
 def lvlIns (c0 : ℕ) : List V :=
   [.n (c0 + 10), .n (c0 + 11), .n (c0 + 12), .n (c0 + 16), .n (c0 + 19), .n (c0 + 21), .n (c0 + 24),
-    .n (c0 + 24), .n (c0 + 22), .n (c0 + 24), .n (c0 + 25), .n (c0 + 26), .n (c0 + 27)]
+    .n (c0 + 24), .n (c0 + 22), .n (c0 + 24), .n (c0 + 25), .n (c0 + 26)]
 
 def lvlKec (c0 : ℕ) : Atom :=
-  .keccak (lvlIns c0) ((List.range 13).map fun j => .n (c0 + 28 + j)) shFlagsL
+  .keccak (lvlIns c0) ((List.range 12).map fun j => .n (c0 + 27 + j)) shFlagsL
 
 /-- The stores of the node's three cells through `pb`. -/
 def lvlStores (pb c0 : ℕ) : List Atom :=
-  [.load (.n (c0 + 28)) (.n pb) 0, .load (.n (c0 + 29)) (.n pb) 1, .load (.n (c0 + 30)) (.n pb) 2]
+  [.load (.n (c0 + 27)) (.n pb) 0, .load (.n (c0 + 28)) (.n pb) 1, .load (.n (c0 + 29)) (.n pb) 2]
 
 def lvlAtoms (pa pb c0 : ℕ) : List Atom :=
   lvlLoads pa c0 ++ lvlHints c0 ++ lvlPure c0 ++ lvlAsserts c0 ++ [lvlKec c0] ++ lvlStores pb c0
@@ -169,9 +169,9 @@ theorem lvl_cells {c0 : ℕ} (h : ∀ a ∈ lvlPure c0, a.Holds rd σ) {l r : Le
     (lo4 : σ (.n (c0 + 1)) = ofK (K.ofLane r[1])) (lo5 : σ (.n (c0 + 6)) = ofK (K.ofLane r[3])) :
     (lvlIns c0).map σ = capPairCells l r := by
   simp only [lvlPure, List.forall_mem_cons, Atom.Holds] at h
-  obtain ⟨e2, e3, e4, e7, e8, e9, e14, e15, e16, e17, e18, e19, e20, e21, e22, e24, e25, e26, e27, -⟩ := h
+  obtain ⟨e2, e3, e4, e7, e8, e9, e14, e15, e16, e17, e18, e19, e20, e21, e22, e24, e25, e26, -⟩ := h
   simp only [lvlIns, List.map_cons, List.map_nil]
-  rw [e16, e15, e19, e4, e18, e21, e9, e2, e7, e3, e8, e14, e17, e20, e22, e24, e25, e26, e27, h0, h1, h2, h3,
+  rw [e16, e15, e19, e4, e18, e21, e9, e2, e7, e3, e8, e14, e17, e20, e22, e24, e25, e26, h0, h1, h2, h3,
     h4, h5, lo4, lo5]
   refine (capCells_eq (k0 := E.ofLimbs (K.ofLane l[0]) 0 0)
     (k1 := E.ofLimbs (K.ofLane l[1]) (K.ofLane l[2]) 0)
@@ -184,20 +184,20 @@ theorem lvl_cells {c0 : ℕ} (h : ∀ a ∈ lvlPure c0, a.Holds rd σ) {l r : Le
 theorem lvl_input {c0 : ℕ} {l r : LeanPcs.Digest320} (hc : (lvlIns c0).map σ = capPairCells l r) :
     ∃ input, keccakInput shFlagsL.input (cellsOf ((lvlIns c0).map σ)) = some input := by
   rw [hc]
-  exact ⟨_, (keccakInput_cells (odd := true)).mpr ⟨⟨fun c => by fin_cases c <;> rfl, rfl⟩, rfl⟩⟩
+  exact ⟨_, (keccakInput_cells (odd := true)).mpr ⟨⟨fun c h9 h10 => by fin_cases c <;> first | rfl | exact absurd rfl h9 | exact absurd rfl h10, rfl⟩, rfl⟩⟩
 
 /-- **The `KECCAK` over the two children's block writes their node.** -/
 theorem lvl_out {c0 : ℕ} (h : (lvlKec c0).Holds rd σ) {l r : LeanPcs.Digest320}
     (hc : (lvlIns c0).map σ = capPairCells l r) :
-    [σ (.n (c0 + 28)), σ (.n (c0 + 29)), σ (.n (c0 + 30))] = digestCells1 (nodeOf l r) := by
+    [σ (.n (c0 + 27)), σ (.n (c0 + 28)), σ (.n (c0 + 29))] = digestCells1 (nodeOf l r) := by
   obtain ⟨-, -, hk⟩ := h
   rw [hc, keccakHolds_cells (odd := true) rfl, stateOfCells_capPairCells] at hk
   have hw := fun c => hk.2.cell_all (odd := true) rfl c
   rw [nodeOf_eq, digestCells1_digest320Of_cells]
   generalize keccakF1600 (LeanPcs.pairBlock l r) = O at hw ⊢
-  have w0 : σ (.n (c0 + 28)) = cellsOfState O true 0 := hw 0
-  have w1 : σ (.n (c0 + 29)) = cellsOfState O true 1 := hw 1
-  have w2 : σ (.n (c0 + 30)) = cellsOfState O true 2 := hw 2
+  have w0 : σ (.n (c0 + 27)) = cellsOfState O true 0 := hw 0
+  have w1 : σ (.n (c0 + 28)) = cellsOfState O true 1 := hw 1
+  have w2 : σ (.n (c0 + 29)) = cellsOfState O true 2 := hw 2
   rw [w0, w1, w2]
 
 /-! ## A level loop -/

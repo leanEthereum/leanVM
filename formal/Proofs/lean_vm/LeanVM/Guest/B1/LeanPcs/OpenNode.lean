@@ -136,8 +136,8 @@ theorem runs_notIte (σ : Val) : ∀ l : List Stmt, l.all notIte = true →
     rw [e]
     cases runSt s <;> rfl
 
-/-- The body's one frame run: the thirteen cells of the seed's permutation. -/
-theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(oSp, 13)] := by
+/-- The body's one frame run: the twelve cells of the seed's permutation. -/
+theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(oSp, 12)] := by
   rw [runs_notIte σ openPre rfl]
   rfl
 

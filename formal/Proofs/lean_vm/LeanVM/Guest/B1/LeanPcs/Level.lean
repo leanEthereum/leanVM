@@ -157,7 +157,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set x1 := σ (.n LevelV.x1) with hx1
   have hp1 : PtrOf rd (σ (.n LevelV.p1)) S' := eP1 ▸ hp
   have hk1' : Stmt.HoldsList C rd σ
-      [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 5) (vRun LevelV.sz 13)] True fun _ ↦ True := by
+      [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 4) (vRun LevelV.sz 12)] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk1
   have hz1 := Tables.permLimbs_of (by simp [rateIns, rootRate]) hk1'
   have hx1z : x1.c2 = 0 := by
@@ -166,7 +166,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set F1 : Fs := (⟨S', []⟩ : Fs).absorbAll [x0, x1] dsObserve with hF1
   have hF1e : F1 = ⟨S', [(x0, dsObserve), (x1, dsObserve)]⟩ := by
     simp [hF1, Fs.absorbAll, Fs.absorb, rateScalars]
-  have rK1 : RunOf σ (vRun LevelV.sz 13) F1.perm := by
+  have rK1 : RunOf σ (vRun LevelV.sz 12) F1.perm := by
     rw [hF1e]
     refine Tables.perm_ptr (rate := rateIns 2 rootRate LevelV.zero) rfl
       (fun hz ↦ ?_) hp1 hst1 ⟨_, hk1'⟩
@@ -202,7 +202,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set y0 := σ (.n LevelV.y0) with hy0
   set nn := σ (.n LevelV.nn) with hnn
   have hk2' : Stmt.HoldsList C rd σ
-      [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 5) (vRun LevelV.sq 13)] True fun _ ↦ True := by
+      [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 4) (vRun LevelV.sq 12)] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk2
   set Qs := oodQ ⟨S', []⟩ x0 x1 mu y0 nn with hQs
   have hQe : Qs = (⟨G.2.state, [(y0, dsObserve), (nn, dsPowNonce)]⟩ : Fs).perm := by
@@ -210,7 +210,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
     dsimp only
     rw [hG2]
     simp [Fs.nonceState, Fs.absorb, rateScalars]
-  have rK2 : RunOf σ (vRun LevelV.sq 13) Qs := by
+  have rK2 : RunOf σ (vRun LevelV.sq 12) Qs := by
     rw [hQe]
     refine Tables.perm_ptr (rate := rateIns 2 queryRate LevelV.zero) rfl
       (fun hz ↦ ?_) htq.ptrOf hst2 ⟨_, hk2'⟩
@@ -254,10 +254,10 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set F3 : Fs := ((⟨Qs, []⟩ : Fs).squeezeN (sqCount (192 / depth) Q - 1)).2 with hF3
   have hF3e : F3 = ⟨F3.state, []⟩ := fs_of_pend (squeezeN_pend rfl _)
   have hk3' : Stmt.HoldsList C rd σ
-      [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 5) (vRun LevelV.sl 13)] True
+      [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 4) (vRun LevelV.sl 12)] True
         fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk3
-  have rK3 : RunOf σ (vRun LevelV.sl 13) F3.perm := by
+  have rK3 : RunOf σ (vRun LevelV.sl 12) F3.perm := by
     rw [hF3e]
     refine Tables.perm_ptr (rate := rateIns 0 [] LevelV.zero) (pend := []) rfl
       (fun _ ↦ ?_) (p := .n LevelV.p3) (by rw [eP3]; exact ht') hst3 ⟨_, hk3'⟩

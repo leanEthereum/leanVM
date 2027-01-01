@@ -230,27 +230,27 @@ theorem queryGrind_holds {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {o : 
 /-- **The address of a permutation's output run holds** at a pointer the memory holds as a run of
 the state the run's values hold. -/
 theorem addrT_holds_of {b o : ℕ} {S : KeccakState} {p : E} (hb : σ (.n b) = p)
-    (hst : StateAt rd p S) (hrun : RunOf σ (vRun o 13) S) :
-    (Atom.frameAddr (.n b) (vRun o 13)).Holds rd σ := by
+    (hst : StateAt rd p S) (hrun : RunOf σ (vRun o 12) S) :
+    (Atom.frameAddr (.n b) (vRun o 12)).Holds rd σ := by
   refine ⟨by rw [hb]; exact hst.1, fun k hk w hw ↦ ?_⟩
   rw [hb] at hw
-  have hk13 : k < 13 := by simpa using hk
-  rw [hst.2 k hk13 w ⟨hst.1, hw⟩, getElem_vRun]
-  have hr := hrun k hk13
+  have hk12 : k < 12 := by simpa using hk
+  rw [hst.2 k hk12 w ⟨hst.1, hw⟩, getElem_vRun]
+  have hr := hrun k hk12
   rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega), Option.getD_some,
     getElem_vRun, eq_comm] at hr
 
-/-- A run of values holding a state's thirteen cells in order. -/
+/-- A run of values holding a state's twelve cells in order. -/
 theorem runOf_of_cells {o : ℕ} {S : KeccakState}
-    (h : ∀ k (hk : k < 13), σ (.n (o + k)) = cellsOfState S false ⟨k, hk⟩) :
-    RunOf σ (vRun o 13) S := fun k hk ↦ by
+    (h : ∀ k (hk : k < 12), σ (.n (o + k)) = cellsOfState S false ⟨k, hk⟩) :
+    RunOf σ (vRun o 12) S := fun k hk ↦ by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hk), Option.getD_some,
     getElem_vRun]
   exact h k hk
 
 /-- The same from the run of the state's cells. -/
 theorem runOf_of_run {o : ℕ} {S : KeccakState} (h : RunIs σ o (cellsList S)) :
-    RunOf σ (vRun o 13) S :=
+    RunOf σ (vRun o 12) S :=
   runOf_of_cells fun k hk ↦ by
     rw [h k hk]
     interval_cases k <;> rfl
@@ -262,7 +262,7 @@ theorem permA_holds_runs {rate : List V} (hr : rate.length = 8) {c o : ℕ}
     {S : KeccakState} {pend : List (E × ℕ)}
     (hrate : rate.map σ = rateOf pend) (hcap : RunIs σ c (capOf S))
     (hout : RunIs σ o (cellsList (⟨S, pend⟩ : Fs).perm)) :
-    (Atom.keccak (rate ++ vRun c 5) (vRun o 13) fsFlags).Holds rd σ := by
+    (Atom.keccak (rate ++ vRun c 4) (vRun o 12) fsFlags).Holds rd σ := by
   refine permA_holds_of (by simp [hr]) (by simp) ?_ (runOf_of_run hout)
   rw [List.map_append, hrate]
   exact congrArg (rateOf pend ++ ·) hcap.map_vRun

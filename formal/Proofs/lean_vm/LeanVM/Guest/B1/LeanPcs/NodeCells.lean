@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.NodeCells
 
-  A SHAKE256-320 node's three cells, as leanPCS's and LeanDA's trees hold it, and the thirteen cells
+  A SHAKE256-320 node's three cells, as leanPCS's and LeanDA's trees hold it, and the twelve cells
   of a node's hash.
 -/
 
@@ -18,7 +18,7 @@ import Mathlib.Tactic.IntervalCases
 
 leanPCS's and LeanDA's Merkle trees hold a SHAKE256-320 digest as three cells, in layout `1` in
 which a `KECCAK` writes it (`digestCells1`, read back by `nodeOfCells`), and hash two children with one
-`KECCAK` over the thirteen cells `capPairCells`, SHAKE256's padding among them (`padLo`, `padHi`,
+`KECCAK` over the twelve cells `capPairCells`, SHAKE256's padding among them (`padLo`, `padHi`,
 `closeLo`, `closeHi`); the parent is `nodeOf`. Both families' proofs read this module alone for that vocabulary.
 -/
 
@@ -68,7 +68,7 @@ theorem digestCells1_nodeOfCells {c0 c1 c2 : E} (h01 : c0.limb 1 = 0) (h02 : c0.
   rfl
 
 /-- A state's digest in layout `1` is the state's first three cells in that layout. -/
-theorem digestCells1_digest320Of (S : KeccakState) (c : Fin 13) (hc : c.val < 3) :
+theorem digestCells1_digest320Of (S : KeccakState) (c : Fin 12) (hc : c.val < 3) :
     cellsOfState S true c = (digestCells1 (digest320Of S)).getD c 0 := by
   obtain ⟨c, h⟩ := c
   interval_cases c <;> rfl
@@ -79,10 +79,10 @@ theorem digestCells1_digest320Of_cells (O : KeccakState) :
     digestCells1 (digest320Of O) =
       [cellsOfState O true 0, cellsOfState O true 1, cellsOfState O true 2] := rfl
 
-/-- A state's cell `c` in layout `1`, zero past its thirteen. -/
-def stateCell (S : KeccakState) (c : ℕ) : E := if h : c < 13 then cellsOfState S true ⟨c, h⟩ else 0
+/-- A state's cell `c` in layout `1`, zero past its twelve. -/
+def stateCell (S : KeccakState) (c : ℕ) : E := if h : c < 12 then cellsOfState S true ⟨c, h⟩ else 0
 
-theorem stateCell_of_lt (S : KeccakState) {c : ℕ} (h : c < 13) :
+theorem stateCell_of_lt (S : KeccakState) {c : ℕ} (h : c < 12) :
     stateCell S c = cellsOfState S true ⟨c, h⟩ := by
   simp [stateCell, h]
 
@@ -124,13 +124,13 @@ def shFlagsL : KeccakFlags := .mk 1 1
 /-- A node's `KECCAK` with the node on the right: read in layout `0`, written in layout `1`. -/
 def shFlagsR : KeccakFlags := .mk 0 1
 
-/-- **The thirteen cells of a node's hash**, in layout `1`: the left child as it lies, the
+/-- **The twelve cells of a node's hash**, in layout `1`: the left child as it lies, the
 right child's five lanes after it, `0x1F`, and `0x80` in the top byte of the rate's last lane. -/
 def capPairCells (l r : Digest320) : List E :=
   digestCells1 l ++
     [E.ofLimbs (K.ofLane r[0]) (K.ofLane r[1]) 0, E.ofLimbs (K.ofLane r[2]) (K.ofLane r[3]) 0,
       E.ofLimbs (K.ofLane r[4]) (K.ofBits 31) 0, 0, 0,
-      E.ofLimbs 0 (K.ofBits 9223372036854775808) 0, 0, 0, 0, 0]
+      E.ofLimbs 0 (K.ofBits 9223372036854775808) 0, 0, 0, 0]
 
 /-- **The cells of a node's hash hold the state it permutes.** -/
 theorem stateOfCells_capPairCells (l r : Digest320) :
@@ -167,7 +167,7 @@ theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h01 : k0.limb 1 = 0) (h02 : k0.limb
     [k0, k1, k2, k3 + word 0 1 * ofK (k4.limb 0),
         (k4 + ofK (k4.limb 0)) * word 1 0 1 + word 0 1 * ofK (k5.limb 0),
         (k5 + ofK (k5.limb 0)) * word 1 0 1 + word 0 31, word 0 0, word 0 0,
-        word 0 9223372036854775808, word 0 0, word 0 0, word 0 0, word 0 0] =
+        word 0 9223372036854775808, word 0 0, word 0 0, word 0 0] =
       capPairCells (nodeOfCells k0 k1 k2) (nodeOfCells k3 k4 k5) := by
   rw [capPairCells, digestCells1_nodeOfCells h01 h02 h1 h2, capCell3 h3, capCell4 h4, capCell5 h5,
     word_zero]

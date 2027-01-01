@@ -49,18 +49,18 @@ theorem digestSib_sibOfCells {s0 s1 s2 : E} (h0 : s0.limb 2 = 0) (h1 : IsInK s1)
 
 /-! ## The block of a node -/
 
-/-- The thirteen cells of a node's block, the node's left child `l` as it lies in layout `1`,
+/-- The twelve cells of a node's block, the node's left child `l` as it lies in layout `1`,
 then the right child `r`'s cells as a hinted sibling's, the padding and the zero capacity. -/
 def pairCells1 (l r : Digest320) : List E :=
   [(digestCells1 l).getD 0 0, (digestCells1 l).getD 1 0, (digestCells1 l).getD 2 0, (digestSib r).getD 0 0,
-    (digestSib r).getD 2 0, (digestSib r).getD 1 0 + padHi, 0, 0, closeHi, 0, 0, 0, 0]
+    (digestSib r).getD 2 0, (digestSib r).getD 1 0 + padHi, 0, 0, closeHi, 0, 0, 0]
 
-/-- The thirteen cells of a node's block in layout `0`, the left child `l`'s cells as a
+/-- The twelve cells of a node's block in layout `0`, the left child `l`'s cells as a
 hinted sibling's, the right child `r`'s first lane beside `l`'s last, the padding and the zero
 capacity. -/
 def pairCells0 (l r : Digest320) : List E :=
   [(digestSib l).getD 0 0, (digestSib l).getD 2 0, (digestSib l).getD 1 0 + E.ofLimbs 0 (K.ofLane r[0]) 0,
-    (digestCells1 r).getD 1 0, (digestCells1 r).getD 2 0, padLo, 0, 0, closeLo, 0, 0, 0, 0]
+    (digestCells1 r).getD 1 0, (digestCells1 r).getD 2 0, padLo, 0, 0, closeLo, 0, 0, 0]
 
 /-- A node's first cell times `y`: its first lane, moved beside a sibling's last. -/
 theorem digestCells1_mul_y (d : Digest320) :
@@ -68,7 +68,7 @@ theorem digestCells1_mul_y (d : Digest320) :
   rw [word_y]
   exact (ofLimbs_mul_y _ _ _).trans (by rw [add_zero])
 
-private theorem getElem_stateOfCells (cs : Fin 13 → E) (odd : Bool) (i : ℕ) (hi : i < 25) :
+private theorem getElem_stateOfCells (cs : Fin 12 → E) (odd : Bool) (i : ℕ) (hi : i < 25) :
     (stateOfCells cs odd)[i] =
       ((cs ⟨laneCellIdx odd i, laneCellIdx_lt odd hi⟩).limb (Keccak.laneLimb odd i)).lane := by
   rw [← lane_stateOfCells_nat cs odd i hi]
@@ -91,8 +91,8 @@ theorem stateOfCells_pairCells1 (l r : Digest320) : stateOfCells (cellsOf (pairC
   rw [pairCells1_eq, stateOfCells_capPairCells]
 
 /-- **The cells `pairCells0` hold `pairBlock`**, in layout `0`. -/
-theorem stateOfCells_pairCells0 {I : Fin 13 → E} {l r : Digest320}
-    (hI : ∀ c : Fin 13, I c = (pairCells0 l r).getD c 0) : stateOfCells I false = pairBlock l r := by
+theorem stateOfCells_pairCells0 {I : Fin 12 → E} {l r : Digest320}
+    (hI : ∀ c : Fin 12, I c = (pairCells0 l r).getD c 0) : stateOfCells I false = pairBlock l r := by
   refine Vector.ext fun i hi ↦ ?_
   rw [getElem_stateOfCells I false i hi, laneLimb_0]
   interval_cases i <;>
@@ -108,17 +108,12 @@ variable {f : KeccakFlags} {ins outs : List E} {l r : Digest320} {odd : Bool}
 its first three cells. -/
 theorem keccak_pair (h : KeccakHolds f ins outs) (hr : f.input = cellLayout odd) (ho : f.output = 1)
     (hI : stateOfCells (cellsOf ins) odd = pairBlock l r) :
-    (∀ j < 3, outs.getD j 0 = (digestCells1 (nodeOf l r)).getD j 0) ∧
-      ∀ j < 13, (outs.getD j 0).limb 2 = 0 := by
+    ∀ j < 3, outs.getD j 0 = (digestCells1 (nodeOf l r)).getD j 0 := by
   have hw := h.out_cells hr
   rw [hI] at hw
-  have hc : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c :=
-    hw.cell_all (odd := true) ho
-  refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_⟩
-  · rw [hc ⟨j, by omega⟩, nodeOf_eq]
-    exact digestCells1_digest320Of _ ⟨j, by omega⟩ hj
-  · rw [hc ⟨j, hj⟩]
-    exact cellsOfState_limb2 _ _ _
+  intro j hj
+  rw [hw.cell_all (odd := true) ho ⟨j, by omega⟩, nodeOf_eq]
+  exact digestCells1_digest320Of _ ⟨j, by omega⟩ hj
 
 end Keccak
 

@@ -100,7 +100,7 @@ theorem OpenRun.length_xs {n : ℕ} {claim : LeanPcs.Claim} {xs : List E}
 
 /-- The seed's permutation, from the zero state: the seed's three cells, then zeros. -/
 theorem permOf_seed (d : Digest320) :
-    permOf (digestCells0 d ++ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) =
+    permOf (digestCells0 d ++ [0, 0, 0, 0, 0, 0, 0, 0, 0]) =
       keccakF1600 (Compile.seedInput #v[d[0], d[1], d[2], d[3]] #v[d[4], 0, 0, 0]) := by
   rw [permOf, ← VerifySub.stateOfCells_seed]
   exact congrArg keccakF1600 (congrArg (stateOfCells · false) (funext fun c ↦ by
@@ -126,15 +126,15 @@ theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed :
   have eSeed1 := hd 1 (by omega) _ lSeed1
   have eSeed2 := hd 2 (by omega) _ lSeed2
   have hk1' : Stmt.HoldsList C rd σ
-      [permA openSeedIns (vRun (val% «lean_pcs_open» "sp") 13)] True
+      [permA openSeedIns (vRun (val% «lean_pcs_open» "sp") 12)] True
       fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk1
   have hp1 := (Tables.permHolds_of (by simp) hk1').1
-  have hins : openSeedIns.map σ = digestCells0 seed ++ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
+  have hins : openSeedIns.map σ = digestCells0 seed ++ [0, 0, 0, 0, 0, 0, 0, 0, 0] := by
     simp only [openSeedIns, List.map_cons, List.map_nil, eSeed0, eSeed1, eSeed2, cZero0, cZero1,
       cZero2, cZero3]
     simp [digestCells0]
-  have r1 : RunOf σ (vRun (val% «lean_pcs_open» "sp") 13) (keccakF1600 (Compile.seedInput
+  have r1 : RunOf σ (vRun (val% «lean_pcs_open» "sp") 12) (keccakF1600 (Compile.seedInput
       #v[seed[0], seed[1], seed[2], seed[3]] #v[seed[4], 0, 0, 0])) :=
     runOf_of_holds (by simp) fun c ↦ by rw [hp1 c, hins, permOf_seed]
   exact ⟨(addrT_stateAt (by simp) haddr r1).ptrOf, hnext⟩
