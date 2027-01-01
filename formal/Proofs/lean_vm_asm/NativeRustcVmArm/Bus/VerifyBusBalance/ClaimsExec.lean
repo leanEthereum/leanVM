@@ -2,6 +2,7 @@ module
 
 public import Elf.Arm.Sym
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
+import NativeRustcVm.Bus.Rep
 public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 
 /-! Symbolic execution of the memory claims, the bytecode value and point, and the index phases. -/
@@ -9,13 +10,14 @@ public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 namespace NativeRustcVmArm.Bus.VerifyBusBalance.ClaimsExec
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
+open NativeRustcVm.Bus (busBytes)
 
 @[expose] public section
 
 abbrev localS : SState := init [(7184, true)] (.ptr 0 0)
 abbrev claimS : SState := init [(7184, true), (144648, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
 abbrev pointS : SState := init [(7184, true)] (.ptr 0 0) [(.X23, .ptr 0 3552)]
-abbrev busS : SState := init [(7184, true), (415000, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+abbrev busS : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 

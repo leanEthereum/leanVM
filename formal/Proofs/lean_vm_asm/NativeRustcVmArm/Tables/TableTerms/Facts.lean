@@ -15,6 +15,8 @@ namespace NativeRustcVmArm.Tables.TableTerms
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TableTerms
 open NativeRustcVmArm.Ring
 open NativeRustcVmArm.Bus (after)
+open NativeRustcVm.Layout (formBufBytes)
+open NativeRustcVm.Tables (tableEvalBytes)
 
 @[expose] public section
 
@@ -82,13 +84,13 @@ theorem ok_b4 : evalArgs (after b4 formS) 0 (.lit 8) ∧ (after b4 formS).mem = 
     keeps (after b4 formS) (.X23 :: lr) = true := by
   rw [Bus.after_eq run_b4]; decide
 
-theorem ok_b5 : evalArgs (after b5 formS) 21672 (.reg .X25) ∧
+theorem ok_b5 : evalArgs (after b5 formS) lit% formBufBytes (.reg .X25) ∧
     (after b5 formS).mem = [⟨0, 72, 8, .load 0 168 8⟩, ⟨0, 64, 8, .load 0 160 8⟩,
       ⟨0, 56, 8, .load 0 152 8⟩] ∧
     keeps (after b5 formS) (.X23 :: lr) = true := by
   rw [Bus.after_eq run_b5]; decide
 
-theorem ok_b6 : evalArgs (after b6 formS) 43344 (.reg .X25) ∧
+theorem ok_b6 : evalArgs (after b6 formS) lit% (2 * formBufBytes) (.reg .X25) ∧
     (after b6 formS).mem = [⟨0, 96, 8, .load 0 168 8⟩, ⟨0, 88, 8, .load 0 160 8⟩,
       ⟨0, 80, 8, .load 0 152 8⟩] ∧
     keeps (after b6 formS) lr = true ∧ (after b6 formS).reg .X23 = some (.ptr 0 56) := by
@@ -132,11 +134,11 @@ theorem ok_b10 : (after b10 sF).sp = .ptr 0 0 ∧ (after b10 sF).mem = [] ∧
 theorem ok_b11 : (after b11 sF).sp = .ptr 0 0 ∧ (after b11 sF).mem = [] ∧
     (after b11 sF).reg .X19 = some (.bin .eor .W64 (.reg .X28) (.reg .X19)) ∧
     (after b11 sF).reg .X20 = some (.bin .add .W64 (.reg .X20) (.lit 24)) ∧
-    (after b11 sF).reg .X21 = some (.bin .add .W64 (.reg .X21) (.lit 65016)) ∧
+    (after b11 sF).reg .X21 = some (.bin .add .W64 (.reg .X21) (.lit lit% (3 * formBufBytes))) ∧
     (after b11 sF).reg .X22 = some (.reg .X22) ∧
     (after b11 sF).reg .X24 = some (.bin .eor .W64 (.reg .X23) (.reg .X24)) ∧
     (after b11 sF).reg .X26 = some (.bin .add .W64 (.reg .X26) (.lit 32)) ∧
-    (after b11 sF).reg .X27 = some (.bin .add .W64 (.reg .X27) (.lit 5320)) ∧
+    (after b11 sF).reg .X27 = some (.bin .add .W64 (.reg .X27) (.lit lit% tableEvalBytes)) ∧
     (after b11 sF).reg .X29 = some (.bin .eor .W64 (.reg .X25) (.reg .X29)) := by
   rw [Bus.after_eq run_b11]; decide
 

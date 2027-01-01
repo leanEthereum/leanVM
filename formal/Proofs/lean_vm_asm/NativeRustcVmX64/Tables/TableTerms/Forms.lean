@@ -26,8 +26,8 @@ theorem form_at (h : TableTermsPre a s heights forms m0) {o : Nat} {d : MachineD
   FormBufAt.of_same ((Pre.fms h).forms i hi j hj) ((same_readIn h hb (Pre.fs h)).sub (by
     have h1 : forms.size = 6 := (Pre.fms h).size.trans NativeVm.Math.Tables.tablesW_size
     have h2 := (Pre.fms h).row_size i hi
-    rw [show formsBytes = 390096 by decide +kernel]
-    rw [show formBufBytes = 21672 by decide +kernel]
+    rw [formsBytes_eq]
+    rw [formBufBytes_eq]
     omega))
 
 omit [Labels] in
@@ -44,7 +44,7 @@ theorem valuesReadable (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : 
     {d : MachineData} (hb : Bd m0 272 N slots (outs m0) 0 d) {Nc : Nat} (hc : 272 + Nc ≤ N) :
     Readable d (evi m0 i + 736#64) (24 * (tb i).width) ∧
       OffStack d (evi m0 i + 736#64) (24 * (tb i).width) Nc := by
-  have hs : 736 + 24 * (tb i).width ≤ 5320 := by have := width_le hi; omega
+  have hs : 736 + 24 * (tb i).width ≤ lit% tableEvalBytes := by have := width_le hi; omega
   have e := outOk_sub (evi_out h hi) hs
   exact readSlice h hb hc ⟨e.1, e.2.1⟩ e.2.2.2.2.1
 
@@ -57,9 +57,9 @@ theorem forms_row (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < f
 omit [Labels] in
 /-- The selected form starts at byte `21672 * j` of its row's three forms. -/
 theorem formAddr (m0 : MachineData) (i j : Nat) :
-    fR m0 i + BitVec.ofNat 64 (21672 * j) = off (fA m0) (formBufBytes * (3 * i + j)) := by
+    fR m0 i + BitVec.ofNat 64 (lit% formBufBytes * j) = off (fA m0) (formBufBytes * (3 * i + j)) := by
   unfold fR off
-  rw [NativeRustcVm.addr_add_add, show formBufBytes = 21672 by decide +kernel]
+  rw [NativeRustcVm.addr_add_add, formBufBytes_eq]
   congr 2
   omega
 
@@ -67,27 +67,29 @@ theorem formAddr (m0 : MachineData) (i j : Nat) :
 theorem formLoad {d : MachineData} {i j r : Nat} {rest : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {f : FormW} (hb : (E m0 d rest ret).base r = fR m0 i)
     (hF : FormBufAt d.dmem (off (fA m0) (formBufBytes * (3 * i + j))) f) :
-    (Sym.load r (21672 * j) 8).eval (E m0 d rest ret) = f.size.toUInt64.toBitVec := by
-  change (E m0 d rest ret).load r (21672 * j) 8 = _
+    (Sym.load r (lit% formBufBytes * j) 8).eval (E m0 d rest ret) = f.size.toUInt64.toBitVec := by
+  change (E m0 d rest ret).load r (lit% formBufBytes * j) 8 = _
   rw [load_eq_wordOf, hb, formAddr]
   change (wordOf d.dmem _).toBitVec = _
   rw [NativeRustcVm.wordOf_of_wordAt hF.len]
 
-@[expose] def formClip (r j : Nat) : SBool := .not (.cmp .ult .W64 (.load r (21672 * j) 8) (.lit 678))
+@[expose] def formClip (r j : Nat) : SBool := .not (.cmp .ult .W64 (.load r (lit% formBufBytes * j) 8) (.lit 678))
 
 /-- Form `j`'s length, `fallback` past rustc's clip. -/
 @[expose] def formLen (r j : Nat) (fallback : Sym) : Sym :=
-  .ite (formClip r j) fallback (.load r (21672 * j) 8)
+  .ite (formClip r j) fallback (.load r (lit% formBufBytes * j) 8)
 
 /-- Form `j`'s terms (`j < 2`), from RBX past the third form's length. -/
 @[expose] def formPtr (j : Nat) (fallback : Sym) : Sym :=
-  .ite (formClip 1 j) fallback (.bin .add .W64 (.reg .rbx) (.lit (2 ^ 64 - (43344 - 21672 * j))))
+  .ite (formClip 1 j) fallback (.bin .add .W64 (.reg .rbx)
+    (.lit (2 ^ 64 - (lit% (2 * formBufBytes) - lit% formBufBytes * j))))
 
 /-- The third form's terms, at RBX. -/
-@[expose] def formPtr2 : Sym := .ite (.cmp .ult .W64 (.load 1 43344 8) (.lit 678)) (.reg .rbx) (.lit 8)
+@[expose] def formPtr2 : Sym := .ite (.cmp .ult .W64 (.load 1 lit% (2 * formBufBytes) 8) (.lit 678)) (.reg .rbx)
+  (.lit 8)
 
 theorem formClip_false {env : Env} {r j : Nat} {f : FormW} (hf : f.size ≤ formCap)
-    (hw : (Sym.load r (21672 * j) 8).eval env = f.size.toUInt64.toBitVec) :
+    (hw : (Sym.load r (lit% formBufBytes * j) 8).eval env = f.size.toUInt64.toBitVec) :
     (formClip r j).eval env = false := by
   unfold formClip
   rw [eval_not, eval_ult, hw, UInt64.toNat_toBitVec, UInt64.toNat_ofNat']
@@ -129,7 +131,7 @@ theorem eval_call (h : TableTermsPre a s heights forms m0)
   have hf := hF.len_le
   have hsub : formBufBytes * (3 * i + j) + 8 + termBytes * f.size ≤ formsBytes := by
     change f.size ≤ 677 at hf
-    rw [show formsBytes = 390096 by decide +kernel, show formBufBytes = 21672 by decide +kernel,
+    rw [formsBytes_eq, formBufBytes_eq,
       show termBytes = 32 by decide +kernel]
     omega
   have hterm := rin_sub (Pre.fs h) hsub

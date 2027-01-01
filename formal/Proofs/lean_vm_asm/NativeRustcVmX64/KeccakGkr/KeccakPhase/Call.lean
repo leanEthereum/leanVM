@@ -15,10 +15,11 @@ open NativeRustcVm.Transcript NativeRustcVmX64.KeccakGkr NativeVm.Model
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Layout (Same)
 open LeanVM.Protocol.Verifier (opKeccak)
+open NativeRustcVm.Tables (tableEvalsBytes)
 
 @[expose] public section
 
-abbrev evalRegion (m : MachineData) : Region := ⟨reg m .rdx, 31920⟩
+abbrev evalRegion (m : MachineData) : Region := ⟨reg m .rdx, lit% tableEvalsBytes⟩
 abbrev frameR (m : MachineData) : Region := ⟨stackBelow m 48, 48⟩
 abbrev writes (m : MachineData) : List Region :=
   keccakWrites (reg m .rdi) (reg m .rcx) (reg m .r8)
@@ -26,9 +27,6 @@ abbrev writes (m : MachineData) : List Region :=
 end
 
 public section
-
-theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 31920 := by
-  decide +kernel
 
 variable {m d : MachineData} {a : Region}
 

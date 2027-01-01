@@ -96,7 +96,7 @@ def insertionSortStack : Nat := 0
 def stackOffsetsStack : Nat := 64 + 784 + insertionSortStack + bitLengthStack
 /-- The stack `column_kappas` uses: 64 bytes of saved registers and its 2096-byte result
 (`memset` and `memcpy` use none). -/
-def columnKappasStack : Nat := 64 + 2096
+def columnKappasStack : Nat := 64 + lit% kappasBytes
 /-- The stack `placements_of` uses: 80 bytes of saved registers, 4448 bytes of locals,
 and `stack_offsets`'s stack. -/
 def placementsOfStack : Nat := 80 + 4448 + stackOffsetsStack

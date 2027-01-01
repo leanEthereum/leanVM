@@ -11,7 +11,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcrip
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVm (EWAt EWsAt WordAt ewOf)
 open NativeRustcVm.Transcript (off TStateAt)
-open NativeRustcVm.KeccakGkr (eqOff)
+open NativeRustcVm.KeccakGkr (eqOff scratchBytes)
 
 @[expose] public section
 
@@ -208,7 +208,7 @@ theorem wLocal_frame (g : Geo m) {d d' : DataMem} (h : SameOutside d d' (wLocal 
   rw [off, hs, hb] at hq
   omega
 
-theorem wLocal_scratch (g : Geo m) {o : Nat} (ho : o < 169824) : ¬wLocal m (off (sA m) o) := by
+theorem wLocal_scratch (g : Geo m) {o : Nat} (ho : o < lit% scratchBytes) : ¬wLocal m (off (sA m) o) := by
   have ha := g.sa ho
   have hb := g.fbN
   have hs := g.hss

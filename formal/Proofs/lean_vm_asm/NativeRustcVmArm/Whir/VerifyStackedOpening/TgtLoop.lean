@@ -6,6 +6,7 @@ namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedOpening
+open NativeRustcVm.Layout (columnCountW layoutBytes layoutBytes_eq)
 
 public section
 
@@ -365,7 +366,7 @@ theorem tgt_step (hp : Placed code k)
     obtain ⟨d1, pc1⟩ := st1
     simp only at hc1
     subst hc1
-    exact absent ht1 (by rw [onStack_isSome h.lay cs[i]]; simp [show ¬cs[i].column < 262 by omega])
+    exact absent ht1 (by rw [onStack_isSome h.lay cs[i]]; simp [show ¬cs[i].column < lit% columnCountW by omega])
   have hc : (!decide (cs[i].column < 261) && !(cs[i].column.toUInt64.toBitVec == 261#64)) = false := by
     by_cases hlt : cs[i].column < 261
     · simp [hlt]
@@ -373,9 +374,9 @@ theorem tgt_step (hp : Placed code k)
   simp only [hc, Bool.false_eq_true, ↓reduceIte] at hc1
   have hlin := h.in_ok ht1.com.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 6416 := rfl
+  have hlb := layoutBytes_eq
   rw [hlb] at hlin
-  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, 6416)]
+  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, lit% layoutBytes)]
   have hwf2 : env2.WF := Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hx8 : env2.regs .X8 = BitVec.ofNat 64 cs[i].column := congrArg UInt64.toBitVec e1x8
   have hm2 : Match env2 place2S st1.data :=
@@ -402,7 +403,8 @@ theorem tgt_step (hp : Placed code k)
     rw [load_eq_wordOf]
     exact congrArg UInt64.toBitVec (h.place_word ht1.com.fr (by omega))
   have hsome := onStack_isSome h.lay cs[i]
-  simp only [show decide (cs[i].column < 262) = true from decide_eq_true (by omega), Bool.true_and] at hsome
+  simp only [show decide (cs[i].column < lit% columnCountW) = true from decide_eq_true (by omega),
+    Bool.true_and] at hsome
   simp only [PcOk] at hc2
   sym_simp at hc2
   rw [hidx2, hw] at hc2

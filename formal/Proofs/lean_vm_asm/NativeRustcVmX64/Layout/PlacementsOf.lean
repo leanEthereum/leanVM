@@ -64,7 +64,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set P := sumF (κ m0) 0 with hP
   have hL45 : L ≤ 45 := hF.L_le
-  have hP' : P ≤ 262 * 2 ^ 36 := hF.sumF_le' 0
+  have hP' : P ≤ lit% columnCountW * 2 ^ 36 := hF.sumF_le' 0
   have hrdx0 : (reg st.data .rdx).toNat = P := by rw [hI.rdx, psum_all]
   set sl := max 16 L with hsl
   -- `b35`: the shift `sl - 6`
@@ -148,7 +148,7 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   refine hb4.done hF.stack (by decide) (b39_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b39
     (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_32_at)) (match0 hb4) hepi hmem8
     fun st5 hm5 hpc5 hrsp5 hsv5 hd5 ↦ ⟨hpc5, hrsp5, ?_⟩
-  have hsz : (natsOf m0 (reg m0 .rsi) columnCountW).size = 262 := by
+  have hsz : (natsOf m0 (reg m0 .rsi) columnCountW).size = lit% columnCountW := by
     simp [natsOf, columnCountW, NativeRustcVm.wordsOf]
   obtain ⟨r2, r1s, r1⟩ := NativeVm.Math.Layout.placementsOf_spec _ hsz
   have r3 := placementsOf_lanes _ hsz
@@ -170,14 +170,14 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     exact w0
   · rw [hd5, hr2, ← u64_of hax3]; exact w8
   · rw [hd5, hr3, ← u64_of hdx3]; exact w16
-  · have hc' : c < 262 := by rw [r1s] at hc; exact hc
+  · have hc' : c < lit% columnCountW := by rw [r1s] at hc; exact hc
     have := r1 c hc'
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hc, Option.getD_some] at this
     rw [this, hd5]
     refine pl_keep hsame (fun i hi h' ↦ ?_) (hd ▸ hI.pl c hc')
     have hin' : NativeRustcVm.InRange (pp m0) placementsBytes (off (off (pp m0) (24 * c)) i) := by
       rw [off_off]
-      exact inRange_off_self (b := pp m0) (N := 6288) (j := 24 * c + i) (by omega) (by omega)
+      exact inRange_off_self (b := pp m0) (N := lit% placementsBytes) (j := 24 * c + i) (by omega) (by omega)
     exact not_inRange_of_apart hF.aop hF.or_.2 hF.pr.2 h' hin'
   · rw [hd5]
     exact hb4.same q fun h ↦ hq (or_assoc.mp h)

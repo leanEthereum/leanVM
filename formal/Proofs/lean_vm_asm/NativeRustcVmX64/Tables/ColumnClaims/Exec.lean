@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Tables.Common
 public import Bridge.NativeRustcVmX64.Code.Vm.TableColumnClaims
 public import Bridge.NativeRustcVmX64.Code.Vm.PushClaim.Names
 public import NativeRustcVmX64.Rodata
+import NativeRustcVm.Tables.Rep
 
 /-!
 # `table_column_claims`'s blocks on x86-64
@@ -17,6 +18,7 @@ namespace NativeRustcVmX64.Tables.ColumnClaims
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field NativeRustcVmX64.Arrays
 open NativeRustcVmX64.Vm.TableColumnClaims
+open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes)
 
 @[expose] public section
 
@@ -43,13 +45,12 @@ def Regs.bitmap : Regs → Sym
   | .held | .heldAlt => .reg .rbx
   | _ => .label (itemLabel .keccakVirtual)
 
-/-- The evaluations' byte length and the frame with the evaluations at its saved pointer. -/
-abbrev evB : Nat := 31920
+/-- The saved pointers to the evaluations and the claims. -/
 abbrev evPtr : Sym := .load 0 16 8
 abbrev clPtr : Sym := .load 0 24 8
 
 def evalS (x : Sym) (known : List (Reg64 × Sym) := []) : SState :=
-  init [F + 8, evB] ((.rsp, .ptr 0 8) :: known) [] [] [(x, 1, 0)]
+  init [F + 8, lit% tableEvalsBytes] ((.rsp, .ptr 0 8) :: known) [] [] [(x, 1, 0)]
 
 abbrev regsS : SState := init []
 
@@ -95,7 +96,7 @@ def PlacedStep [Host] (s : SState) (x : Exit) (P : SState → Prop) (pc next : I
 def ltW (o b : Nat) : SBool := .cmp .ult .W64 (.load 1 o 8) (.lit b)
 
 def valBytes (t : Nat) : Sym :=
-  let off := 5320 * t + 728
+  let off := lit% tableEvalBytes * t + 728
   let w := Sym.bin .mul .W64 (.load 1 off 8) (.lit 8)
   .ite (ltW off 192) (.bin .add .W64 w (.bin .mul .W64 w (.lit 2))) (.lit 0)
 
@@ -107,7 +108,7 @@ def addE (x : Sym) (o : Nat) (sw : Bool) : Sym :=
   if sw then .bin .add .W64 (.lit o) x else .bin .add .W64 x (.lit o)
 
 def valueStart (R : Regs) (t : Nat) (x : Sym) : Sym :=
-  let o := 5320 * t + 736
+  let o := lit% tableEvalBytes * t + 736
   let lt := ltW (o - 8) 192
   match R with
   | .direct => .ite lt.not (.lit 8) (addE x o false)
@@ -138,12 +139,13 @@ def PointS (R : Regs) : SState :=
   evalS evPtr (if R = .last then [(.rsi, evPtr)] else [])
 
 def pointStart (R : Regs) (t : Nat) : Sym :=
-  let lt := ltW (5320 * t) 31
-  let p := addE evPtr (5320 * t + 8) (R = .last)
+  let lt := ltW (lit% tableEvalBytes * t) 31
+  let p := addE evPtr (lit% tableEvalBytes * t + 8) (R = .last)
   if R = .direct then .ite lt.not (.reg .r15) p else .ite lt p (.lit 8)
 
 def PointOk (R : Regs) (t : Nat) (S : SState) : Prop :=
-  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (5320 * t) 31).not (.lit 0) (.load 1 (5320 * t) 8)),
+  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (lit% tableEvalBytes * t) 31).not (.lit 0)
+    (.load 1 (lit% tableEvalBytes * t) 8)),
     (R.n, .reg R.n), (R.c, .lit 0), (R.a, .reg R.a), (.rsp, .ptr 0 8)] ++
     match R with
     | .direct => []

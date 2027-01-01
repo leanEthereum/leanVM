@@ -130,10 +130,10 @@ variable [Host] {k : Nat}
 theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hso : Spec (Labels.label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost)
     {m0 : MachineData} (hF : Facts m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset))
-    (hI : I1 m0 262 262 st.data) :
+    (hI : I1 m0 lit% columnCountW lit% columnCountW st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset) ∧ I2 m0 0 s.data) st := by
   have hS := hF.stack
-  have hbl : below 262 = blockList := below_all
+  have hbl : below lit% columnCountW = blockList := below_all
   have hn : blockList.length = 98 := blockList_length
   have hle : 4528 + stackOffsetsStack ≤ SS := SS_ge
   -- `b7`: `block_offsets` zeroed
@@ -256,7 +256,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
   have g25 := hm7.regs .X25 _ rfl
   sym_simp at g0 g2 g21 g25
   have hsp6 : st6.data.regs.SP.toBitVec = fb m0 := hb6.sp
-  refine memset_call hms hF hpc7 hb7 (o := 2352) (n := 2096) (by omega)
+  refine memset_call hms hF hpc7 hb7 (o := 2352) (n := lit% kappasBytes) (by omega)
     (by
       rw [show st7.data.regs.X0 = st7.data.regs.getXReg .X0 from rfl, g0]
       show st6.data.regs.SP.toBitVec + _ = _
@@ -310,7 +310,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
     show st6.data.regs.SP.toBitVec + _ = _
     rw [hsp6]
   · rw [hd10, hd9]
-    refine frame_keep hF (o' := 2352) (n' := 2096) (by omega) (by omega) (by omega) hs8 ?_
+    refine frame_keep hF (o' := 2352) (n' := lit% kappasBytes) (by omega) (by omega) (by omega) hs8 ?_
     rw [hd7, hd6]
     refine frame_keep_call hF hb4.sp hle (by omega) (o' := 1568) (n' := 8 * 98) (by omega)
       (by omega) hch ?_
@@ -320,7 +320,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
     have := hI.cols q (by rw [hbl]; exact h)
     simpa only [hbl] using this
   · rw [hd10, hd9]
-    refine frame_keep hF (o' := 2352) (n' := 2096) (by omega) (by omega) (by omega) hs8 ?_
+    refine frame_keep hF (o' := 2352) (n' := lit% kappasBytes) (by omega) (by omega) (by omega) hs8 ?_
     rw [hd7, hd6, ← addr_add_add]
     exact ow_word (κ m0) rw5 h
 
@@ -331,7 +331,7 @@ theorem mid (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm.M
       hsv2 .X19 rfl, hr1 .X19 rfl]
     exact hI.x19
   · rw [hd10, hd9]
-    refine frame_keep hF (o' := 2352) (n' := 2096) (by omega) (by omega) (by omega) hs8 ?_
+    refine frame_keep hF (o' := 2352) (n' := lit% kappasBytes) (by omega) (by omega) (by omega) hs8 ?_
     rw [hd7, hd6]
     exact frame_keep_call hF hb4.sp hle (by omega) (o' := 1568) (n' := 8 * 98) (by omega)
       (by omega) hch (hsz4 q h)

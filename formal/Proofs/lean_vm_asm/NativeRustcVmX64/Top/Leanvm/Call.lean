@@ -16,7 +16,7 @@ namespace NativeRustcVmX64.Top.Leanvm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.LeanvmVerify NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeVm NativeVm.Model NativeRustcVm.Transcript
-open NativeRustcVm.Top (workAreaBytes entryRegions ApartFrom Checks)
+open NativeRustcVm.Top (workAreaBytes workAreaBytes_eq entryRegions ApartFrom Checks)
 open NativeVm.Transcript (wd)
 open NativeRustcVmX64.Layout.BuildFrame (Keeps keeps_reg)
 
@@ -68,21 +68,18 @@ structure Geo (a : NativeVm.Entry.Areas) (L n : Nat) (m0 : MachineData) : Prop w
   F : (fb m0).toNat = lsb m0 + 18720
   pN : a.program.toNat + 8 * n ≤ 2 ^ 64
   pS : a.program.toNat + 8 * n ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.program.toNat
-  wN : a.work.toNat + 1064000 ≤ 2 ^ 64
-  wS : a.work.toNat + 1064000 ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.work.toNat
-  pw : a.program.toNat + 8 * n ≤ a.work.toNat ∨ a.work.toNat + 1064000 ≤ a.program.toNat
+  wN : a.work.toNat + lit% workAreaBytes ≤ 2 ^ 64
+  wS : a.work.toNat + lit% workAreaBytes ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.work.toNat
+  pw : a.program.toNat + 8 * n ≤ a.work.toNat ∨ a.work.toNat + lit% workAreaBytes ≤ a.program.toNat
   qN : a.proof.toNat + L < 2 ^ 64
   qS : 0 < L → a.proof.toNat + L ≤ lsb m0 ∨ lsb m0 + 18776 ≤ a.proof.toNat
-  qw : 0 < L → a.proof.toNat + L ≤ a.work.toNat ∨ a.work.toNat + 1064000 ≤ a.proof.toNat
+  qw : 0 < L → a.proof.toNat + L ≤ a.work.toNat ∨ a.work.toNat + lit% workAreaBytes ≤ a.proof.toNat
 
 end
 
 public section
 
 theorem lsb_eq (m0 : MachineData) : (stackBelow m0 18768).toNat = lsb m0 := rfl
-
-theorem workAreaBytes_eq : workAreaBytes = 1064000 := by
-  rw [workAreaBytes, NativeVm.Entry.workWords_val]
 
 theorem toNat_len {x : Nat} (h : x < 2 ^ 64) : x.toUInt64.toBitVec.toNat = x := by
   simp only [UInt64.toNat_toBitVec, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]

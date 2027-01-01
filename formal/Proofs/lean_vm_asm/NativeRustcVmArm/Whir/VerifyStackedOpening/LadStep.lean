@@ -10,6 +10,7 @@ namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedOpening
 open LeanVM.Parameters
+open NativeRustcVm.Layout (layoutBytes layoutBytes_eq)
 
 @[expose] public section
 
@@ -86,7 +87,7 @@ theorem ladder_b31 (hp : Placed code k)
   have hS := h.hS
   have hlin := h.in_ok hc.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 6416 := rfl
+  have hlb := layoutBytes_eq
   rw [hlb] at hlin
   have hlay := NativeRustcVm.Tables.LayoutWAt.of_same h.lay (h.same_in hc.fr mem_lay)
   let env := Env.ofMachine st [(base m0 608, 608), (m0.regs.X1.toBitVec, 24)]

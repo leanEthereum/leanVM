@@ -12,9 +12,8 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
-open NativeRustcVm.Top (walkBytecode run_bind_eq)
-open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
-  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
+open NativeRustcVm.Top (walkBytecode run_bind_eq workLayoutOff workOodOff workBusOff workEvalsOff
+  workClaimsOff workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt EqClaimAt layoutBytes claimsBytes eqClaimBytes)
 open NativeRustcVm.Ring (RingWAt ringWBytes)
 open NativeRustcVm.KeccakGkr (KeccakOutAt outBytes)
@@ -66,7 +65,7 @@ theorem callVso (hp : Placed code k)
     (hC.stackArg_written hm1 (by decide) hw16).trans (wptr workScalesOff)
   have ea2 : stackArg st1.data 2 = off (reg m0 .r8) workWhirOff :=
     (hC.stackArg_written hm1 (by decide) hw24).trans (wptr workWhirOff)
-  have hsW : ∀ {o n : Nat}, o + n ≤ 1064000 → NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem
+  have hsW : ∀ {o n : Nat}, o + n ≤ lit% workAreaBytes → NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem
       (off (reg m0 .r8) o) n := fun hn ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hn (Or.inr (Nat.zero_le _))
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
   have hL1 := NativeRustcVm.Tables.LayoutWAt.of_same hL (hsW (by decide))
@@ -83,19 +82,19 @@ theorem callVso (hp : Placed code k)
     rw [ha8, tstateBytes_eq]
     have := g.tS
     omega
-  have hargW : ∀ {o n : Nat}, o < 1064000 → o + n ≤ 1064000 →
+  have hargW : ∀ {o n : Nat}, o < lit% workAreaBytes → o + n ≤ lit% workAreaBytes →
       Apart (rspOf st1.data + 8#64) 24 (off (reg m0 .r8) o) n := fun ho hn ↦ by
     unfold Apart
     rw [ha8, g.wo ho]
     have := g.wS
     omega
-  have hin : ∀ {o n : Nat}, o < 1064000 → o + n ≤ workScalesOff →
+  have hin : ∀ {o n : Nat}, o < lit% workAreaBytes → o + n ≤ workScalesOff →
       WhirIn st1.data (off (reg m0 .r8) o) n verifyStackedOpeningStack ∧
       Apart (off (reg m0 .r8) o) n (reg m0 .rdi) tstateBytes ∧
       Apart (off (reg m0 .r8) o) n (off (reg m0 .r8) workWhirOff) whirBytes ∧
       Apart (off (reg m0 .r8) o) n (off (reg m0 .r8) workScalesOff) scalesBytes :=
     fun ho hn ↦ by
-      have hb : workScalesOff ≤ 1064000 := by decide
+      have hb : workScalesOff ≤ lit% workAreaBytes := by decide
       have hw : workScalesOff ≤ workWhirOff := by decide
       exact ⟨⟨hC.readable g ho (by omega), hC.offStack g ho (by omega) hN⟩,
         g.apartWT ho (by omega), g.apartW ho (by decide) (Or.inl (by omega)),
