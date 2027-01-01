@@ -45,9 +45,6 @@ abbrev xPow (s : ℕ) : Tm XName := kn (2 ^ s)
 /-- `g^160` (`GEN ** LX_TARGET_SUM`), the codeword's digit sum in the exponent. -/
 def xTargetW : E := ofK (addressOfIndex (guest_const% LX_TARGET_SUM))
 
-/-- The range checks' bound `g^255`, as a word. -/
-def xBound : E := ofK (addressOfIndex 255)
-
 /-! ## The terms -/
 
 /-- `h[i]`, `rnd[j]`, `his[w]`, `stream[k]`. -/
@@ -129,7 +126,7 @@ def xDigCmd : Cmd XName :=
 
 /-- `assert log groups[g] < 256`. -/
 def xGroupRange (g : ℕ) : Cmd XName :=
-  .range (.v (.grp g)) (.v (.rc g 0)) (.v (.rc g 1)) (.v (.rc g 2)) (.const xBound)
+  .range (.v (.grp g)) (.v (.rc g 0)) (.v (.rc g 1)) (.v (.rc g 2)) (.const (rangeBound 256))
 
 /-! ## The codeword -/
 
@@ -139,27 +136,18 @@ def xCv (i v u : ℕ) : Tm XName := if u = 0 then .v (.start i) else .v (.cv i v
 /-- Chain `i` in arm `v` of its group, from its digit `d` (`wots_chain`, three steps). -/
 def xChain (i v d : ℕ) : List (Cmd XName) := wotsChain xC0 xTc (xCv i v) xSt i d 3
 
-/-- The digit sum of a byte's four base-4 digits (`DIGIT_SUMS`). -/
-def digSum (v : ℕ) : ℕ := v % 4 + v / 4 % 4 + v / 16 % 4 + v / 64 % 4
-
 /-- The encoding's constant for byte `v` of group `g`: `v` at byte `g` of the digest's word. -/
 def encConst (g v : ℕ) : ℕ := v * 2 ^ (8 * g)
 
-/-- The encoding after group `g` at the byte `v`: the first group's is its constant. -/
-def encTerm (g v : ℕ) : Tm XName :=
-  if g = 0 then cn (encConst g v)
-  else if v = 0 then .v (.encd (g - 1))
-  else .add (.v (.encd (g - 1))) (cn (encConst g v))
-
 /-- The product after group `g` at the byte `v`: the first group's is `powers[s]` alone. -/
 def prodTerm (g v : ℕ) : Tm XName :=
-  if g = 0 then xPow (digSum v) else .mul (.v (.prod (g - 1))) (xPow (digSum v))
+  if g = 0 then xPow (digitSum4 v) else .mul (.v (.prod (g - 1))) (xPow (digitSum4 v))
 
 /-- Arm `v` of group `g` (`lx_group`): the four chains of byte `v`'s digits, most significant
 first, then the product and the encoding. -/
 def lxGroup (g v : ℕ) : List (Cmd XName) :=
-  unroll 0 4 (fun j => xChain (4 * g + j) v (v / 4 ^ (3 - j) % 4)) ++
-    [.eq (.v (.prod g)) (prodTerm g v), .eq (.v (.encd g)) (encTerm g v)]
+  unroll 0 4 (fun j => xChain (4 * g + j) v (byteDigit v j)) ++
+    [.eq (.v (.prod g)) (prodTerm g v), .eq (.v (.encd g)) (encodeTerm .encd encConst g v)]
 
 /-- The groups' dispatches, then the digest and the digit sum pinned. -/
 def xGroups : List (Cmd XName) :=
@@ -212,7 +200,7 @@ def xWindowArm (w b : ℕ) : List (Cmd XName) := lxLevels w b ++ [.eq (xHis w) (
 
 /-- Window `w`: its range check and its dispatch. -/
 def xWindow (w : ℕ) : List (Cmd XName) :=
-  [.range (.v (.win w)) (.v (.rcw w 0)) (.v (.rcw w 1)) (.v (.rcw w 2)) (.const xBound),
+  [.range (.v (.win w)) (.v (.rcw w 0)) (.v (.rcw w 1)) (.v (.rcw w 2)) (.const (rangeBound 256)),
     .match_ (.v (.win w)) ((List.range 256).map (xWindowArm w))]
 
 /-! ## The function -/

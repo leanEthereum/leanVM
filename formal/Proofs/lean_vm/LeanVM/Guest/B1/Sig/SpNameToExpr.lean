@@ -23,6 +23,9 @@ numbers ascend (`LeanVM.Guest.Ref.ascending`): the encoding, the key's stream, t
 chains' starts, the digits' range checks and products, then per digit `i`, the values chain `i`
 reaches in arm `0`, then the encoding's word every arm writes, then the other arms' values.
 `verify_lean_sphincs`'s are distinct numbers, family by family.
+
+The cuts of `sp_layer`'s link and the names `verify_lean_sphincs`'s starts from are here too: the links read them both as
+a proof's data and at elaboration.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -80,6 +83,14 @@ instance : Coded SphName where
     | .cur l k => 3700 + 100 * l + k
     | .q k => 4100 + k
     | .tmp k => 5000 + k
+
+/-- The body's pieces: the encoding, the hints and the digits' range checks with the first four digits;
+four digits a piece, the constant the compiler leaves unread before digit `32` with the four after it;
+the rest, the encoding's word and the key's blocks. -/
+def slCuts : List ℕ := 141 :: List.replicate 7 4 ++ [5, 4]
+
+/-- The commands' pieces, cut as the body. -/
+def slRefCuts : List ℕ := 85 :: List.replicate 7 4 ++ [4, 4]
 
 /-- The names `verify_lean_sphincs`'s check starts from (`SphincsLinks.sphPre`): the claim's
 pointer, the window table, the index's parts, the top windows' `q` cells and each FORS tree's `fq`

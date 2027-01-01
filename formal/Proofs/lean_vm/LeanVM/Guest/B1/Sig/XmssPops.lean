@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssHonestTop
+public import LeanVM.Guest.B1.Sig.XmssHonestWin
 public import LeanVM.Guest.Pops
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
@@ -50,7 +50,7 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 theorem xh_claimHint :
     (List.range (guest_const% CLAIM_HINT)).map (fun i => xHonestAt rd p pk e m sig (.h i)) =
       claimHint (xdRoot pk) (xdP pk) m.bytes.toList :=
-  map_getD_range _ 0 (by rw [claimHint_eq (by simp [xd_len_root])]; rfl)
+  map_getD_range _ 0 (by rw [claimHint_eq xd_len_root.le]; rfl)
 
 theorem xh_randHint :
     (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.rnd j)) = randomizerHint (xdR sig) :=
@@ -95,9 +95,9 @@ theorem xh_digitsHint :
   rfl
 
 theorem xh_streamHint :
-    (List.range 92).map (fun k => xHonestAt rd p pk e m sig (.st k)) = keyStream (xdEnds pk e m sig) :=
+    (List.range (streamWords 80)).map (fun k => xHonestAt rd p pk e m sig (.st k)) = keyStream (xdEnds pk e m sig) :=
   map_getD_range _ 0 (by
-    rw [length_keyStream (length_of_mem_xdEnds pk e m sig), xdEnds, List.length_map, List.length_range]; rfl)
+    rw [length_keyStream (length_of_mem_xdEnds pk e m sig), xdEnds, List.length_map, List.length_range])
 
 /-- **The chains' starts** are their hint, a word a chain. -/
 theorem xh_startsHint :

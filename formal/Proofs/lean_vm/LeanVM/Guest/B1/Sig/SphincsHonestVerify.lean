@@ -133,24 +133,24 @@ theorem length_shPathSib {l z : ℕ} (hl : l < 3) (hz : z < shHeight l) : (shPat
 
 /-- **The FORS signature reaches the FORS key.** -/
 theorem sph_forsKey :
-    Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) (shTree pk m σ)
-      (shLeaf pk m σ) (shIndices pk m σ) (((shSig σ).drop HashSig.valueBytes).take
+    Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0)
+      (shLeafL pk m σ 0) (shIndices pk m σ) (((shSig σ).drop HashSig.valueBytes).take
         (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes)))) =
       shForsKey pk m σ := by
   have hroots : Id.run (((shIndices pk m σ).zip (Sphincs.OverPermutation.chunks (((shSig σ).drop HashSig.valueBytes).take
         (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes)))
       ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))).zipIdx.mapM
         fun (x : (ℕ × List UInt8) × ℕ) => do
-        let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) x.2 0 x.1.1
+        let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) x.2 0 x.1.1
           (x.1.2.take HashSig.valueBytes)
-        Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) x.2)
+        Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) x.2)
           lh x.1.1 (Sphincs.OverPermutation.chunks (x.1.2.drop HashSig.valueBytes) HashSig.valueBytes)) =
       (List.range 17).map fun ch => shFors pk m σ ch 10 := by
-    rw [shFors_chunks, shIndices_eq, zip_map_range', zipIdx_map_range, mapM_id, List.map_map]
+    rw [shFors_chunks, shIndices_eq, zip_map_range, zipIdx_map_range, mapM_id, List.map_map]
     refine List.map_congr_left fun ch hc => ?_
-    show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0
+    show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch 0
       (shS pk m σ ch) ((shOpen σ ch).take HashSig.valueBytes) >>= fun lh =>
-        Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch) lh
+        Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch) lh
           (shS pk m σ ch) (Sphincs.OverPermutation.chunks ((shOpen σ ch).drop HashSig.valueBytes) HashSig.valueBytes)) = _
     rw [shOpen_chunks (List.mem_range.mp hc), Id.run_bind, climb_climbAt]
     rfl
@@ -202,9 +202,9 @@ theorem sph_verify_parts (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ 
   have hd : Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 (σ.bytes.toList.take HashSig.valueBytes)
       (pk.bytes.toList.take HashSig.valueBytes) (pk.bytes.toList.drop HashSig.valueBytes) m.bytes.toList) =
       (shIndex pk m σ, shIndices pk m σ) := rfl
-  have hpos : Sphincs.position (shIndex pk m σ) 0 = (shTree pk m σ, shLeaf pk m σ) := rfl
+  have hpos : Sphincs.position (shIndex pk m σ) 0 = (shTreeL pk m σ 0, shLeafL pk m σ 0) := rfl
   have hF : Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600
-      (pk.bytes.toList.take HashSig.valueBytes) (shTree pk m σ) (shLeaf pk m σ) (shIndices pk m σ)
+      (pk.bytes.toList.take HashSig.valueBytes) (shTreeL pk m σ 0) (shLeafL pk m σ 0) (shIndices pk m σ)
       ((σ.bytes.toList.drop HashSig.valueBytes).take
         (Sphincs.forsTreeCount * (Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))) = shSigned pk m σ 0 :=
     sph_forsKey

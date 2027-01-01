@@ -29,6 +29,8 @@ from one hint `h` of thirteen words: `P`'s five 32-bit words `h[0..5]`, the root
 `h[5]`, its limbs `h[6]`, `h[7]`, and the message's five limbs `h[8..13]`. Every hinted word is in
 `K` (`assert_in_k`), and the 32-bit ones are below `2^32` (`range_row`, `rangeRow_sat`).
 
+The honest hint of a claim's bytes is `Hint.ofBytes` (`Hint.ofBytes_words`).
+
 Each cell is a pair of numbers (`cellOf lo hi`), its limbs' (`cellBytes_cellOf`). The words the
 guest sums, with products by `x^32` of numbers below `2^32` and by `y`, are those cells
 (`pack32`, `pack_y`), so the claim's cells hold `root ‖ P ‖ M` (`claimCells_bytes`) and the digest's
@@ -139,19 +141,29 @@ theorem leNat_take_lt (b : List UInt8) (n : ℕ) : leNat (b.take n) < 2 ^ (8 * n
     _ ≤ 256 ^ n := Nat.pow_le_pow_right (by norm_num) h
     _ = 2 ^ (8 * n) := by rw [pow_mul]; norm_num
 
+/-- Bytes `a` to `a + k - 1` of a string are their number's. -/
+theorem leBytes_chunk {l : List UInt8} {a k : ℕ} (h : a + k ≤ l.length) :
+    leBytes (leNat ((l.drop a).take k)) k = (l.drop a).take k := by
+  have := leBytes_leNat ((l.drop a).take k)
+  rwa [List.length_take, List.length_drop, min_eq_left (by omega)] at this
+
 /-- **A cell of sixteen bytes or more holds them.** -/
-theorem sph_cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
+theorem cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
     cellBytes (Prover.cellOfBytes b) = b.take 16 := by
-  have h0 := leNat_take_lt b 8
-  have h1 := leNat_take_lt (b.drop 8) 8
-  rw [cellOfBytes_eq, cellBytes_cellOf (by simpa using h0) (by simpa using h1)]
-  have e0 : leBytes (leNat (b.take 8)) 8 = b.take 8 := by
-    have := leBytes_leNat (b.take 8)
-    rwa [List.length_take, min_eq_left (by omega)] at this
-  have e1 : leBytes (leNat ((b.drop 8).take 8)) 8 = (b.drop 8).take 8 := by
-    have := leBytes_leNat ((b.drop 8).take 8)
-    rwa [List.length_take, List.length_drop, min_eq_left (by omega)] at this
-  rw [e0, e1, ← List.take_add]
+  rw [cellOfBytes_eq, cellBytes_cellOf (leNat_take_lt b 8) (leNat_take_lt (b.drop 8) 8),
+    show leBytes (leNat (b.take 8)) 8 = b.take 8 from leBytes_chunk (a := 0) (by omega), leBytes_chunk (by omega),
+    ← List.take_add]
+
+/-- **A short word is a number**: the word of at most eight bytes is the word of the number whose
+little-endian bytes they are. -/
+theorem lowBytesWord_eq {c : List UInt8} (hc : c.length ≤ 8) : Prover.lowBytesWord c = word (leNat c) 0 := by
+  rw [lowBytesWord_eq_leNat, List.take_of_length_le hc]
+
+/-- A word of at most four bytes is the word of a number below `2^32`. -/
+theorem lowBytesWord_lt {c : List UInt8} (hc : c.length ≤ 4) : ∃ n < 2 ^ 32, Prover.lowBytesWord c = word n 0 :=
+  ⟨leNat c, by simpa [List.take_of_length_le hc] using leNat_take_lt c 4, lowBytesWord_eq (by omega)⟩
+
+theorem isInK_lowBytesWord (c : List UInt8) : IsInK (Prover.lowBytesWord c) := ofK_isInK _
 
 end HintWords
 
@@ -255,6 +267,94 @@ theorem Hint.claimCells_bytes {h : Hint} (ho : h.Ok) :
   rw [leBytes_pack32 rt, leBytes_pack32 (p 1 (by decide)), leBytes_pack32 (p 3 (by decide))]
   simp only [List.append_assoc, List.append_nil]
 
+/-! ## The hint of a claim's bytes -/
+
+/-- A list's first `k n` bytes are its `n` chunks of `k` bytes. -/
+theorem take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
+    bs.take (k * n) = (List.range n).flatMap fun i ↦ (bs.drop (k * i)).take k := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
+      Nat.mul_succ k n, List.take_add]
+
+/-- An entry of a list of `K` words, zero past its end, is in `K`. -/
+theorem isInK_getD {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
+  rw [List.getD_eq_getElem?_getD]
+  rcases hi : l[i]? with _ | x
+  · exact (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
+  · exact h x (List.mem_of_getElem? hi)
+
+/-- The numbers of a claim's hint (`Prover.claimHint`): of the root, `P` and the message. -/
+def Hint.ofBytes (root P msg : List UInt8) : Hint where
+  p i := leNat ((P.drop (4 * i)).take 4)
+  rt := leNat (root.drop 16)
+  l0 := leNat (root.take 8)
+  l1 := leNat ((root.drop 8).take 8)
+  m i := leNat ((msg.drop (8 * i)).take 8)
+
+section OfBytes
+
+variable {root P msg : List UInt8}
+
+theorem Hint.ofBytes_ok (hr : root.length = 20) : (Hint.ofBytes root P msg).Ok where
+  p i _ := leNat_take_lt _ 4
+  rt := by
+    have := leNat_take_lt (root.drop 16) 4
+    rwa [List.take_of_length_le (by simp [hr])] at this
+  l0 := leNat_take_lt _ 8
+  l1 := leNat_take_lt _ 8
+  m i _ := leNat_take_lt _ 8
+
+theorem Hint.ofBytes_pBytes (hP : P.length = 20) : (Hint.ofBytes root P msg).pBytes = P := by
+  have h : ∀ i < 5, leBytes ((Hint.ofBytes root P msg).p i) 4 = (P.drop (4 * i)).take 4 := fun i hi ↦
+    leBytes_chunk (by omega)
+  have hc := take_eq_flatMap_chunks P 4 5
+  rw [List.take_of_length_le (by omega)] at hc
+  rw [Hint.pBytes, h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide)]
+  refine Eq.trans ?_ hc.symm
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+    List.cons_append, List.append_assoc]
+
+theorem Hint.ofBytes_rootBytes (hr : root.length = 20) : (Hint.ofBytes root P msg).rootBytes = root := by
+  have h0 : leBytes (leNat (root.take 8)) 8 = root.take 8 := leBytes_chunk (a := 0) (by omega)
+  have h2 := leBytes_leNat (root.drop 16)
+  rw [List.length_drop, hr] at h2
+  rw [Hint.rootBytes, Hint.ofBytes, h0, leBytes_chunk (by omega), h2, ← List.take_add, List.take_append_drop]
+
+theorem Hint.ofBytes_msgBytes (hm : msg.length = 40) : (Hint.ofBytes root P msg).msgBytes = msg := by
+  have h : ∀ i < 5, leBytes ((Hint.ofBytes root P msg).m i) 8 = (msg.drop (8 * i)).take 8 := fun i hi ↦
+    leBytes_chunk (by omega)
+  have hc := take_eq_flatMap_chunks msg 8 5
+  rw [List.take_of_length_le (by omega)] at hc
+  rw [Hint.msgBytes, h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide)]
+  refine Eq.trans ?_ hc.symm
+  simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+    List.cons_append, List.append_assoc]
+
+/-- **The claim's cells** are the hint's. -/
+theorem Hint.ofBytes_cells (hr : root.length = 20) (hP : P.length = 20) (hm : msg.length = 40) :
+    Prover.cellsOfBytes (root ++ P ++ msg) = (Hint.ofBytes root P msg).claimCells := by
+  have h := Hint.claimCells_bytes (Hint.ofBytes_ok (P := P) (msg := msg) hr)
+  rw [Hint.ofBytes_rootBytes hr, Hint.ofBytes_pBytes hP, Hint.ofBytes_msgBytes hm] at h
+  rw [← h, cellsOfBytes_cellsBytes _ (Hint.claimCells_limb2 _)]
+
+/-- **The claim's hint**, word by word. -/
+theorem claimHint_eq (hr : root.length ≤ 20) :
+    Prover.claimHint root P msg = ([P.take 4, (P.drop 4).take 4, (P.drop 8).take 4, (P.drop 12).take 4,
+      (P.drop 16).take 4, root.drop 16, root.take 8, (root.drop 8).take 8, msg.take 8, (msg.drop 8).take 8,
+      (msg.drop 16).take 8, (msg.drop 24).take 8, (msg.drop 32).take 8]).map Prover.lowBytesWord := by
+  simp [Prover.claimHint_low hr, HashSig.chunks, List.range_succ]
+
+/-- **The hint's words are in `K`.** -/
+theorem isInK_claimHint (hr : root.length ≤ 20) (i : ℕ) : IsInK ((Prover.claimHint root P msg).getD i 0) := by
+  rw [claimHint_eq hr]
+  refine isInK_getD (fun x hx ↦ ?_) i
+  obtain ⟨c, -, rfl⟩ := List.mem_map.mp hx
+  exact isInK_lowBytesWord c
+
+end OfBytes
+
 /-! ## The words the guest sums -/
 
 /-- `claim_cells`'s words over the hint's words `hv` (`h[i]` is `hv i`) and `R`'s last four bytes
@@ -285,6 +385,14 @@ structure Hint.Words (h : Hint) (hv : ℕ → E) (r : E) (rn : ℕ) : Prop where
   l1 : hv 7 = word h.l1 0
   m : ∀ i < 5, hv (8 + i) = word (h.m i) 0
   r : r = word rn 0
+
+/-- **The hint's words are its numbers'.** -/
+theorem Hint.ofBytes_words {root P msg : List UInt8} (hr : root.length ≤ 20) {r : E} {rn : ℕ} (hrn : r = word rn 0) :
+    (Hint.ofBytes root P msg).Words (fun i ↦ (Prover.claimHint root P msg).getD i 0) r rn := by
+  rw [claimHint_eq hr]
+  exact ⟨fun i hi ↦ by interval_cases i <;> exact lowBytesWord_eq (by simp), lowBytesWord_eq (by simp; omega),
+    lowBytesWord_eq (by simp), lowBytesWord_eq (by simp),
+    fun i hi ↦ by interval_cases i <;> exact lowBytesWord_eq (by simp), hrn⟩
 
 variable {h : Hint} {hv : ℕ → E} {r : E} {rn : ℕ}
 
@@ -446,15 +554,6 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
       rangeWords xs ++ [0, 0, 0, 0] := by
     simp only [rangeWords, zeroRun, List.map_append, List.map_map, List.map_replicate, hxs, List.length_map]
     rfl
-  have hcells : ∀ c : Fin 13, cellsOf (rangeWords xs ++ [0, 0, 0, 0]) c = stateWord 3 zeroState c +
-      if h : c.val < 9 then (fun c : Fin 9 ↦ (rangeWords xs).getD c 0) ⟨c.val, h⟩ else 0 := fun c ↦ by
-    rw [stateWord_zero, zero_add, cellsOf]
-    split_ifs with h
-    · rw [List.getD_append _ _ _ _ (by omega)]
-    · rw [List.getD_append_right _ _ _ _ (by omega), hr]
-      obtain ⟨c, hc⟩ := c
-      simp only at h
-      interval_cases c <;> first | omega | rfl
   have hhold : ((3 : KeccakInputLayout).Holds fun c ↦ (rangeWords xs).getD c 0) ↔
       ∀ v ∈ vs, WordHolds 20 (word 0 0 1 * v.eval ρ) := by
     have hget : ∀ i < vs.length, (rangeWords xs).getD (1 + i) 0 = word 0 0 1 * xs.getD i 0 := fun i hi ↦ by
@@ -484,8 +583,7 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
           exact wordHolds_zero _
   refine (and_iff_right (by rw [hins, List.length_append, hr]; rfl)).trans ((and_iff_right rfl).trans ?_)
   rw [hins]
-  refine (keccakHolds_block (f := ⟨3, 9⟩) (S := zeroState)
-    (blk := fun c ↦ (rangeWords xs).getD c 0) hcells).trans ?_
+  refine (freshRow_iff (f := ⟨3, 9⟩) hr).trans ?_
   rw [hhold]
   exact and_congr_right fun _ ↦ keccakWrites_9 rfl
 
@@ -518,21 +616,6 @@ theorem rangeRow_complete {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare
 
 /-! ## Lists of hints -/
 
-/-- **A short word is a number**: the word of at most eight bytes is the word of the number whose
-little-endian bytes they are. -/
-theorem lowBytesWord_eq {c : List UInt8} (hc : c.length ≤ 8) :
-    Prover.lowBytesWord c = word (leNat c) 0 ∧ leNat c < 256 ^ c.length ∧ leBytes (leNat c) c.length = c :=
-  ⟨by rw [lowBytesWord_eq_leNat, List.take_of_length_le hc], leNat_lt c, leBytes_leNat c⟩
-
-/-- A list's first `k n` bytes are its `n` chunks of `k` bytes. -/
-theorem take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
-    bs.take (k * n) = (List.range n).flatMap fun i ↦ (bs.drop (k * i)).take k := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
-      Nat.mul_succ k n, List.take_add]
-
 /-- A list's entries, read back from the front. -/
 theorem map_getD_range {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.length = n) :
     (List.range n).map (fun i => l.getD i d) = l := by
@@ -540,13 +623,6 @@ theorem map_getD_range {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.leng
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   simp only [List.getElem_map, List.getElem_range]
   exact List.getD_eq_getElem _ _ h2
-
-/-- An entry of a list of `K` words, zero past its end, is in `K`. -/
-theorem isInK_getD {l : List E} (h : ∀ x ∈ l, IsInK x) (i : ℕ) : IsInK (l.getD i 0) := by
-  rw [List.getD_eq_getElem?_getD]
-  rcases hi : l[i]? with _ | x
-  · exact (isInK_iff _).mpr ⟨0, ofK_zero.symm⟩
-  · exact h x (List.mem_of_getElem? hi)
 
 /-- A mask of `k` bits from bit `lo` keeps the number's bits `lo` to `lo + k - 1`. -/
 theorem and_mask (n k lo : ℕ) : n &&& (2 ^ k - 1) * 2 ^ lo = n / 2 ^ lo % 2 ^ k * 2 ^ lo := by

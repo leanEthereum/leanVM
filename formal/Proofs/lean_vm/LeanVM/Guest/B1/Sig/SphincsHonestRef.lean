@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestP
-public import LeanVM.Guest.B1.Sig.SphincsHonestKey
 public import LeanVM.Guest.B1.Sig.SphincsHonestHyper
 public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
 
@@ -17,7 +16,7 @@ public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
 `sphincsRef_honest`: on a memory holding its first `256` words and the window table at `bb`, with the
 claim's cells at the pointer `p`, a signature that verifies gives `verify_lean_sphincs`'s names
 their words (`sphHonest`) at which every command holds. The pieces are the prologue
-(`SphincsHonestP`), the FORS trees (`SphincsHonestFors`), the FORS key (`SphincsHonestKey`), the
+(`SphincsHonestP`), the FORS trees and key (`SphincsHonestFors`), the
 hypertree (`SphincsHonestHyper`, its layers' calls a hypothesis `hcall`, which `sl_honest` gives)
 and the digest's cells (`SphincsDigestHonest`).
 -/

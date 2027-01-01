@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.B1.Sig.SharedSpl
+  LeanVM.Guest.B1.Sig.SpLayerValues
 
   What leanSPHINCS's layer reads off its names, and its hashes' prefixes.
 -/
@@ -9,7 +9,8 @@ module
 public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.ThRow
-public import LeanVM.Guest.B1.Sig.SharedSpp
+public import LeanVM.Guest.B1.Sig.Addr
+public import Common.LeanSphincs.OverPermutation
 import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.NormNum
 
@@ -20,8 +21,8 @@ In a layer's call (a valuation `ρl` of `LName`): chain `i`'s digit is the arm i
 (`spDigit`), and chain `i`'s value is the signature's: its hinted start, or at its top digit, which the
 call does not walk, the end the key reads in its stream (`spChainValue`). The counter's four bytes are its word's (`spCounterBytes`).
 
-The call's words `c0` and `t` spell `P ‖ ADRS` (`SpCells`), so the encoding's, the key's and each chain
-step's prefixes are the scheme's (`sl_preE`, `sl_prePk`, `SpCells.row_chain`).
+The call's words `c0` and `t` spell `P ‖ ADRS` (`HashWords`), so the encoding's, the key's and each chain
+step's prefixes are the scheme's (`sl_rowE`, `sl_rowPk`, `HashWords.row_chain`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -61,19 +62,24 @@ theorem length_spCounterBytes (ctr : E) : (spCounterBytes ctr).length = 4 :=
   length_firstBytes (by norm_num) _
 
 /-- **The counter and the padding** `ctr + 2^32`, a counter below `2^32`: its four bytes, `0x01`, zeros. -/
-theorem spl_counter {ctr : E} (h : ∃ n < 2 ^ 32, ctr = word n 0) :
-    wordValue (ctr + word (2 ^ 32) 0) = spCounterBytes ctr ++ 1 :: List.replicate 15 0 := by
+theorem sl_counter {ctr : E} (h : ∃ n < 2 ^ 32, ctr = word n 0) :
+    WordHolds 20 (ctr + word (2 ^ 32) 0) ∧
+      wordValue (ctr + word (2 ^ 32) 0) = spCounterBytes ctr ++ 1 :: List.replicate 15 0 := by
   obtain ⟨n, hn, rfl⟩ := h
-  have h4 : (256 : ℕ) ^ 4 = 2 ^ 32 := by norm_num
-  have hx : n ^^^ 2 ^ 32 = n + 256 ^ 4 * 1 := by
-    have := Value.two_pow_mul_xor (s := 32) (q := 1) hn
-    rw [Nat.mul_one] at this
-    rw [Nat.xor_comm, this, h4]
-    omega
-  rw [spCounterBytes, word_eq_wordN (by omega), word_eq_wordN (by norm_num), wordN_add, hx, wordValue,
-    firstBytes_wordN _ (by norm_num), firstBytes_wordN _ (by norm_num), show 20 = 4 + 16 from rfl,
-    leBytes_add_mul _ _ _ _ (by omega)]
+  have hx : n ^^^ 2 ^ 32 = n + 256 ^ 4 * 1 := xor_pow hn
+  rw [spCounterBytes, word_eq_wordN (by omega), word_eq_wordN (by norm_num), wordN_add, hx]
+  refine ⟨wordHolds_wordN (by norm_num) (by norm_num; omega), ?_⟩
+  rw [wordValue, firstBytes_wordN _ (by norm_num), firstBytes_wordN _ (by norm_num), show 20 = 4 + 16 from rfl,
+    leBytes_add_mul _ _ _ _ (by norm_num; omega)]
   exact congrArg _ (by decide)
+
+/-- The bytes of a hinted counter's word. -/
+theorem spCounterBytes_low {cb : List UInt8} (h : cb.length = 4) : spCounterBytes (Prover.lowBytesWord cb) = cb := by
+  have hlt := leNat_lt cb
+  have hb := leBytes_leNat cb
+  rw [h] at hlt hb
+  norm_num at hlt
+  rw [spCounterBytes, lowBytesWord_eq (by omega), word_eq_wordN (by omega), firstBytes_wordN _ (by norm_num), hb]
 
 /-! ## The prefixes -/
 
@@ -85,21 +91,19 @@ theorem spPkType_eq : spPkType = Sphincs.OverPermutation.AddressType.wotsPublicK
   simp only [spPkType, Sphincs.OverPermutation.AddressType.wotsPublicKey]
   decide +kernel
 
-/-- **The encoding row's prefix**: `P ‖ ADRS(encoding)`. -/
-theorem sl_preE {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ}
-    (hc : SpCells (ρ .c0) (ρ .t) P l tree leaf) :
-    thPre (ρ .c0) (ρ .t + wordN spEncType) 0 =
+/-- **The encoding row's first three words** hold `P ‖ ADRS(encoding)`. -/
+theorem sl_rowE {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
+    ThHolds (ρ .c0) (ρ .t + wordN spEncType) 0 ∧ thPre (ρ .c0) (ρ .t + wordN spEncType) 0 =
       P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf := by
   rw [spEncType_eq]
-  exact hc.pre_zero (by decide)
+  exact hc.row_zero (by decide)
 
-/-- **The key's prefix**: `P ‖ ADRS(WOTS_PK)`. -/
-theorem sl_prePk {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ}
-    (hc : SpCells (ρ .c0) (ρ .t) P l tree leaf) :
-    thPre (ρ .c0) (ρ .t + wordN spPkType) 0 =
+/-- **The key's first three words** hold `P ‖ ADRS(WOTS_PK)`. -/
+theorem sl_rowPk {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
+    ThHolds (ρ .c0) (ρ .t + wordN spPkType) 0 ∧ thPre (ρ .c0) (ρ .t + wordN spPkType) 0 =
       P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf := by
   rw [spPkType_eq]
-  exact hc.pre_zero (by decide)
+  exact hc.row_zero (by decide)
 
 end
 end LeanVM.Guest.B1.Sig

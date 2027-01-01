@@ -28,11 +28,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 
 @[expose] public section
 
-/-- **A word of `K`** is the word of a number below `2^64`. -/
-theorem isInK_word {x : E} (hx : IsInK x) : ∃ n < 2 ^ 64, x = word n 0 := by
-  obtain ⟨a, rfl⟩ := (isInK_iff _).mp hx
-  exact ⟨kToNat a, kToNat_lt _, by rw [show word (kToNat a) 0 = ofK (K.ofBits (kToNat a)) from rfl, ofBits_kToNat]⟩
-
 /-- **The prologue**: the hint is the `Hint` of numbers in range, and the claim's cells are stored. -/
 theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ xInK)
     (hR : xRange.Sat rd ρ) (hroot : WordHolds 20 (xRoot.eval ρ)) (hC : Cmd.SatList rd ρ xClaim) :
@@ -57,10 +52,10 @@ theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ
   obtain ⟨rn, hrn, er⟩ := hr (xRnd 1) (by simp)
   obtain ⟨rt, hrt, ert⟩ := root_tail (hv := fun i ↦ ρ (.h i)) (kh 5 (by decide)) (kh 6 (by decide))
     (kh 7 (by decide)) hroot
-  obtain ⟨l0, hl0, e6⟩ := isInK_word (kh 6 (by decide))
-  obtain ⟨l1, hl1, e7⟩ := isInK_word (kh 7 (by decide))
+  obtain ⟨l0, hl0, e6⟩ := eq_word_of_isInK (kh 6 (by decide))
+  obtain ⟨l1, hl1, e7⟩ := eq_word_of_isInK (kh 7 (by decide))
   choose! p hp32 ep using hp
-  choose! m hm64 em using fun i (hi : i < 5) ↦ isInK_word (kh (8 + i) (by omega))
+  choose! m hm64 em using fun i (hi : i < 5) ↦ eq_word_of_isInK (kh (8 + i) (by omega))
   let h : Hint := ⟨p, rt, l0, l1, m⟩
   have ho : h.Ok := ⟨hp32, hrt, hl0, hl1, hm64⟩
   have hw : h.Words (fun i => ρ (.h i)) (ρ (.rnd 1)) rn := ⟨ep, ert, e6, e7, em, er⟩

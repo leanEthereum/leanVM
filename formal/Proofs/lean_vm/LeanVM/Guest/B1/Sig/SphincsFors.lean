@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 # The FORS trees and the FORS key
 
 The FORS rows' words `0` and `1` are the hashes' (`spC0`) and the bottom key pair's (`spTk 0`) with the
-type of the trees or of the key (`SpCells`), so a row's prefix is `P ‖ ADRS`.
+type of the trees or of the key (`HashWords`), so a row's prefix is `P ‖ ADRS`.
 
 FORS tree `ch`'s rows (`sp_fors_tree`): the low arm's leaf over the hinted secret and its nodes `1`
 to `5`, their address words the arm's constant plus `fq[z]`, which the high arm pins; the high arm's
@@ -32,8 +32,7 @@ reaches the root.
 
 The FORS key's rows are the shared `stream_hash` over the roots (`streamHash_sound`): the word the bottom
 layer signs is the key's truncated hash, `Sphincs.OverPermutation.forsPublicKeyFromSignature` of the
-signature's FORS part `spForsBytes` at the leaf indices the arms spell (`sp_fors_sound`,
-`sp_fors_sound_ref`).
+signature's FORS part `spForsBytes` at the leaf indices the arms spell (`sp_fors_sound`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -57,7 +56,7 @@ theorem spRootsType_eq : spRootsType = Sphincs.OverPermutation.AddressType.forsR
 
 /-- The FORS rows' words `0` and `1`: the bottom key pair's, before the type. -/
 abbrev SpForsCells (ρ : SphName → E) (P : List UInt8) (tree leaf : ℕ) : Prop :=
-  SpCells (spC0.eval ρ) ((spTk 0).eval ρ) P 0 tree leaf
+  HashWords (spC0.eval ρ) ((spTk 0).eval ρ) P 0 tree leaf
 
 /-- The prefix of FORS node `z` of tree `ch` at the leaf index `s`. -/
 def spfPre (P : List UInt8) (tree leaf ch s z : ℕ) : List UInt8 :=
@@ -68,7 +67,7 @@ def spfPre (P : List UInt8) (tree leaf ch s z : ℕ) : List UInt8 :=
 theorem spf_pre {P : List UInt8} {tree leaf ch s z : ℕ} (hA : SpForsCells ρ P tree leaf) (hz : z < 256) {a : E}
     (ha : a = wordN (adrsW z (ch * 2 ^ (10 - z) + s / 2 ^ z))) :
     thPre (spC0.eval ρ) (spTf.eval ρ) a = spfPre P tree leaf ch s z := by
-  rw [ha, show spTf.eval ρ = (spTk 0).eval ρ + wordN spForsType from rfl, spForsType_eq, hA.pre (by decide) hz]
+  rw [ha, show spTf.eval ρ = (spTk 0).eval ρ + wordN spForsType from rfl, spForsType_eq, (hA.row (by decide) hz _).2]
   rfl
 
 /-- **A low node's place**: the arm's `ch 2^(10 - z) + b >> z` and the pin's `hb 2^(5 - z)` are the place at
@@ -76,14 +75,6 @@ the leaf index `32 hb + b`. -/
 theorem spf_low_place {ch hb b z : ℕ} (hh : hb < 32) (hb' : b < 32) (hz : z ≤ 5) :
     (ch * 2 ^ (10 - z) + b / 2 ^ z) ^^^ hb * 2 ^ (5 - z) = ch * 2 ^ (10 - z) + (32 * hb + b) / 2 ^ z := by
   rw [Nat.xor_comm, show hb * 2 ^ (5 - z) = 32 * hb / 2 ^ z by interval_cases z <;> omega, fors_xor hz hb' hh]
-
-/-- A FORS node or leaf, over at most 40 bytes. -/
-theorem spf_forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : List UInt8}
-    (hx : x.length ≤ 40) :
-    Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
-      kstep (P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf z
-        (c * 2 ^ (Sphincs.forsTreeHeight - z) + i)) x :=
-  sp_th_kstep (by simp only [List.length_append, hP, length_address]; omega)
 
 /-! ## A FORS tree -/
 
@@ -192,8 +183,8 @@ theorem spf_tree_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
       Cmd.SatList rd ρ (spForsLowArm ch (spFwArm ρ (2 * ch))) ∧
       Cmd.SatList rd ρ (spForsHighArm ch (spFwArm ρ (2 * ch + 1))) := by
   simp only [spForsTree, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
-  obtain ⟨hlo, hl⟩ := sp_match_arm (by decide) h.1
-  obtain ⟨hho, hh⟩ := sp_match_arm (by decide) h.2
+  obtain ⟨hlo, -, hl⟩ := dispatch_arm (by decide) h.1
+  obtain ⟨hho, -, hh⟩ := dispatch_arm (by decide) h.2
   exact ⟨hlo, hho, hl, hh⟩
 
 /-- **A FORS tree reaches its root**: the leaf over the hinted secret at the arms' leaf index `32 hb + b`
@@ -215,7 +206,7 @@ theorem sp_fors_tree {ch : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : SpForsC
   obtain ⟨h0, hlow⟩ := spf_low_arm hA hb hh hfq hlo.1.1
   have hsib : ∀ z, (spfSib ρ ch z).length = 20 := fun _ => length_wordValue _
   refine ⟨?_, ?_⟩
-  · rw [spf_forsNode_kstep hA.len _ _ _ _ _ (by simp [spfSec, length_wordValue]), h0]
+  · rw [forsNode_kstep hA.len _ _ _ _ _ (by simp [spfSec, length_wordValue]), h0]
     simp [spfPre]
   · have hroot : spfRoot ρ ch = spfNode ρ ch Sphincs.forsTreeHeight := by rw [spfNode, ite_eq_left rfl]
     rw [hroot]
@@ -223,7 +214,7 @@ theorem sp_fors_tree {ch : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : SpForsC
     have hz' : z < 10 := hz
     have step : SpfStep ρ P tree leaf ch (32 * hb' + b) z :=
       if hz5 : z < 5 then hlow z hz5 else hhigh z (by omega) hz'
-    exact step.trans (spf_forsNode_kstep hA.len _ _ _ _ _
+    exact step.trans (forsNode_kstep hA.len _ _ _ _ _
       (length_nodeOrder (length_spfNode ch z) (hsib z)).le).symm
 
 /-! ## The FORS key -/
@@ -236,13 +227,8 @@ theorem sp_fors_key {P : List UInt8} {tree leaf : ℕ} (hA : SpForsCells ρ P tr
         (List.range 17).flatMap (spfRoot ρ)) := by
   have h : ρ (.signed 0) = _ := streamHash_sound streamOk_17 hk
   rw [h, wordValue_valueWord (length_kHash _), keyInput,
-    show spTr.eval ρ = (spTk 0).eval ρ + wordN spRootsType from rfl, spRootsType_eq, hA.pre_zero (by decide)]
+    show spTr.eval ρ = (spTk 0).eval ρ + wordN spRootsType from rfl, spRootsType_eq, (hA.row_zero (by decide)).2]
   rfl
-
-theorem spf_zip_map_range {α β : Type} (n : ℕ) (f : ℕ → α) (g : ℕ → β) :
-    ((List.range n).map f).zip ((List.range n).map g) = (List.range n).map fun i => (f i, g i) := by
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  simp
 
 /-- **The FORS trees and the FORS key**: when the commands of the trees and of the key hold, with the
 words `0` and `1` holding `P ‖ ADRS`, the bottom layer signs the FORS key
@@ -275,28 +261,13 @@ theorem sp_fors_sound (hts : Cmd.SatList rd ρ (unroll 0 spTrees spForsTree)) (h
         Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf x.2) lh x.1.1
           (Sphincs.OverPermutation.chunks (x.1.2.drop HashSig.valueBytes) HashSig.valueBytes)) =
       (List.range 17).map (spfRoot ρ) := by
-    rw [hch, spIndicesN, show Sphincs.forsTreeCount = 17 from rfl, spf_zip_map_range, zipIdx_map_range,
+    rw [hch, spIndicesN, show Sphincs.forsTreeCount = 17 from rfl, zip_map_range, zipIdx_map_range,
       mapM_id, List.map_map]
     exact List.map_congr_left fun ch hc => hroot ch (List.mem_range.mp hc)
   unfold Sphincs.OverPermutation.forsPublicKeyFromSignature
   simp only [Id.run_bind] at hroots ⊢
   rw [hroots, sp_fors_key hA hk, ← List.flatMap_def]
   rfl
-
-/-- **The trees' and the key's commands of `verify_lean_sphincs`**. -/
-theorem spf_ref_parts (hs : Cmd.SatList rd ρ sphincsRef) :
-    Cmd.SatList rd ρ (unroll 0 spTrees spForsTree) ∧ Cmd.SatList rd ρ spForsKey := by
-  simp only [sphincsRef, Cmd.satList_append] at hs
-  obtain ⟨⟨⟨⟨-, h2⟩, h3⟩, -⟩, -⟩ := hs
-  exact ⟨h2, h3⟩
-
-/-- **`sp_fors_sound` for the whole of `verify_lean_sphincs`'s commands.** -/
-theorem sp_fors_sound_ref (hs : Cmd.SatList rd ρ sphincsRef) {P : List UInt8} {tree leaf : ℕ}
-    (hA : SpForsCells ρ P tree leaf) :
-    wordValue (ρ (.signed 0)) =
-      Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf
-        (spIndicesN (spFwArm ρ)) (spForsBytes ρ)) :=
-  sp_fors_sound (spf_ref_parts hs).1 (spf_ref_parts hs).2 hA
 
 end
 end LeanVM.Guest.B1.Sig

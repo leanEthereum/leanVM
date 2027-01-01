@@ -34,51 +34,6 @@ variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 
 /-! ## The layers' positions -/
 
-theorem shTreeL_zero : shTreeL pk m σ 0 = 32 * shTop pk m σ + shL1 pk m σ := shTree_eq
-theorem shLeafL_zero : shLeafL pk m σ 0 = shL0 pk m σ := shLeaf_eq
-
-theorem shTreeL_one : shTreeL pk m σ 1 = shTop pk m σ := by
-  simp only [shTreeL, Sphincs.position, Sphincs.layerHeights, shTop]
-  norm_num [Nat.div_div_eq_div_mul]
-
-theorem shLeafL_one : shLeafL pk m σ 1 = shL1 pk m σ := by
-  simp only [shLeafL, Sphincs.position, Sphincs.layerHeights, shL1]
-  norm_num
-
-theorem shTreeL_two : shTreeL pk m σ 2 = 0 := by
-  have := shIndex_lt (pk := pk) (m := m) (σ := σ)
-  simp only [shTreeL, Sphincs.position, Sphincs.layerHeights]
-  norm_num [Nat.div_div_eq_div_mul]
-  omega
-
-theorem shLeafL_two : shLeafL pk m σ 2 = shTop pk m σ := by
-  have := shTop_lt (pk := pk) (m := m) (σ := σ)
-  simp only [shLeafL, Sphincs.position, Sphincs.layerHeights, shTop] at this ⊢
-  norm_num [Nat.div_div_eq_div_mul]
-  omega
-
-theorem shTreeL_lt {l : ℕ} (hl : l < 3) : shTreeL pk m σ l < 2 ^ 32 := by
-  have := shTop_lt (pk := pk) (m := m) (σ := σ)
-  have := shL1_lt (pk := pk) (m := m) (σ := σ)
-  interval_cases l
-  · rw [shTreeL_zero]; omega
-  · rw [shTreeL_one]; omega
-  · rw [shTreeL_two]; omega
-
-theorem shLeafL_lt {l : ℕ} (hl : l < 3) : shLeafL pk m σ l < 2 ^ 20 := by
-  have := shTop_lt (pk := pk) (m := m) (σ := σ)
-  have := shL1_lt (pk := pk) (m := m) (σ := σ)
-  have := shL0_lt (pk := pk) (m := m) (σ := σ)
-  interval_cases l
-  · rw [shLeafL_zero]; omega
-  · rw [shLeafL_one]; omega
-  · rw [shLeafL_two]; omega
-
-theorem shWin_low {l : ℕ} (hl : l < 2) : shWin pk m σ l = shLeafL pk m σ l := by
-  interval_cases l
-  · rw [shLeafL_zero]; rfl
-  · rw [shLeafL_one]; rfl
-
 theorem shWin_top {w : ℕ} (hw : w < 3) :
     shWin pk m σ (w + 2) = shTop pk m σ / 2 ^ (7 * w) % 2 ^ (7 - w / 2) := by
   interval_cases w <;> simp [shWin]
@@ -105,16 +60,6 @@ theorem length_shPathNode (hk : (shKey pk m σ l).length = 20) (z : ℕ) :
   · exact hk
   · exact length_tweakableHash _ _ _
 
-/-- A tree node over two children's 40 bytes is one step. -/
-theorem treeNode_kstep {P : List UInt8} (hP : P.length = 20) (layer tree z i : ℕ) {x : List UInt8}
-    (hx : x.length ≤ 40) :
-    Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x) =
-      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 z i) x := by
-  show Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P _ x) = _
-  refine sp_th_kstep ?_
-  simp [HashSig.address, hP]
-  omega
-
 theorem shPathNode_kstep {l z : ℕ} (hl : l < 3) (hk : (shKey pk m σ l).length = 20) (hz : z < shHeight l) :
     shPathNode pk m σ l (z + 1) = kstep (shP pk ++ HashSig.address l (shTreeL pk m σ l)
       Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (shLeafL pk m σ l / 2 ^ (z + 1)))
@@ -136,16 +81,6 @@ theorem spCur_eval (l z : ℕ) :
   · subst h; rfl
   · rfl
 
-/-! ## The prefixes -/
-
-theorem rho_tl {l : ℕ} (hl : l < 3) : (spTl l : Tm SphName).eval (sphHonest pk m σ rd bb p) =
-    eOfNat192 (addrWord1 (leNat (shP pk) / 2 ^ 128) l (shTreeL pk m σ l)
-      Sphincs.OverPermutation.AddressType.tree 0) := by
-  interval_cases l
-  · rw [shTreeL_zero]; exact tl0_eval rho_h4 shP4_lt shHx_idx shTop_lt shL1_lt
-  · rw [shTreeL_one]; exact tl1_eval rho_h4 shP4_lt shHx_idx shTop_lt
-  · rw [shTreeL_two]; exact tl2_eval rho_h4 shP4_lt
-
 /-! ## A node's row -/
 
 /-- **A path node's row holds**, its children in the order of its leaf's bit. -/
@@ -158,9 +93,8 @@ theorem pathNode_row {l z : ℕ} (hl : l < 3) (hk : (shKey pk m σ l).length = 2
   obtain ⟨z, rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩
   have h20 := shHeight_le l
   rw [Nat.add_sub_cancel] at hbit ⊢
-  refine node_sat (thPre_adr length_shP (by omega) (shTreeL_lt hl) (by simp [Sphincs.OverPermutation.AddressType.tree])
-    (by omega) rho_c0 (rho_tl hl) ha) (length_shPathNode hk z) (length_shPathSib hl (by omega)) (spCur_eval l z) rfl
-    (.inl rfl) rfl ?_
+  refine node_sat (by rw [ha, spTl_eval]; exact (sh_tree_words hl).row (by decide) (by omega) _) (length_shPathNode hk z)
+    (length_shPathSib hl (by omega)) (spCur_eval l z) rfl (.inl rfl) rfl ?_
   rw [List.map_cons, List.map_nil, ho, shPathNode_kstep hl hk (by omega), hbit]
   rfl
 
@@ -181,8 +115,7 @@ theorem acc_low {l : ℕ} (hl : l < 2) :
 theorem lowArm_sat {l : ℕ} (hl : l < 2) (h : HyperOk pk m σ) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) (spLowArm l (shWin pk m σ l)) := by
   have hk := h.key l (by omega)
-  have hb := shWin_low (pk := pk) (m := m) (σ := σ) hl
-  have hlt := shLeafL_lt (pk := pk) (m := m) (σ := σ) (l := l) (by omega)
+  have hb := (shLeafL_low (pk := pk) (m := m) (σ := σ) hl).symm
   unfold spLowArm
   rw [Cmd.satList_append]
   refine ⟨?_, ?_⟩
@@ -198,7 +131,10 @@ theorem lowArm_sat {l : ℕ} (hl : l < 2) (h : HyperOk pk m σ) :
     · exact spCur_eval l z
   · refine ⟨?_, ?_⟩
     · show sphHonest pk m σ rd bb p (.hx l) = word (shWin pk m σ l) 0
-      have hw : shWin pk m σ l < 2 ^ 64 := by rw [hb]; omega
+      have hw : shWin pk m σ l < 2 ^ 64 := by
+        have := shL0_lt (pk := pk) (m := m) (σ := σ)
+        have := shL1_lt (pk := pk) (m := m) (σ := σ)
+        interval_cases l <;> simp only [shWin, List.getD_cons_zero, List.getD_cons_succ] <;> omega
       have hx : sphHonest pk m σ rd bb p (.hx l) = eOfNat192 (shWin pk m σ l) := by
         interval_cases l
         · exact shHx_idx.h0
@@ -208,24 +144,10 @@ theorem lowArm_sat {l : ℕ} (hl : l < 2) (h : HyperOk pk m σ) :
 
 /-! ## The top root -/
 
-theorem shHint_rootBytes : (shHint pk m).rootBytes = shRoot pk := by
-  have hR := length_shRoot (pk := pk)
-  have e0 := leBytes_leNat ((shRoot pk).take 8)
-  have e1 := leBytes_leNat (((shRoot pk).drop 8).take 8)
-  have e2 := leBytes_leNat ((shRoot pk).drop 16)
-  simp only [List.length_take, List.length_drop, hR] at e0 e1 e2
-  show leBytes (leNat ((shRoot pk).take 8)) 8 ++ leBytes (leNat (((shRoot pk).drop 8).take 8)) 8 ++
-    leBytes (leNat ((shRoot pk).drop 16)) 4 = _
-  rw [show min 8 20 = 8 from rfl] at e0
-  rw [show min 8 (20 - 8) = 8 from rfl] at e1
-  rw [show 20 - 16 = 4 from rfl] at e2
-  rw [e0, e1, e2, ← List.take_add]
-  exact List.take_append_drop 16 _
-
 /-- **The key's root's word**, from the hint's words. -/
 theorem spRoot_eval :
     (spRoot : Tm SphName).eval (sphHonest pk m σ rd bb p) = valueWord (shRoot pk) := by
-  rw [← shHint_rootBytes (m := m)]
+  rw [← Hint.ofBytes_rootBytes (P := shP pk) (msg := shMsg m) length_shRoot]
   exact (shHint_words (pk := pk) (m := m) (σ := σ)).groot_eq shHint_ok
 
 /-! ## A top window's arm -/
@@ -340,17 +262,17 @@ theorem lowMatch_sat {l : ℕ} (hl : l < 2) (h : HyperOk pk m σ) :
     interval_cases l
     · exact shL0_lt
     · exact shL1_lt
-  refine match_arm' (a := shWin pk m σ l) (by simpa using hlt) rfl ?_
+  refine match_honest (a := shWin pk m σ l) (by simpa using hlt) rfl ?_
   rw [List.getElem_map, List.getElem_range]
   exact lowArm_sat hl h
 
 theorem topMatch_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
-    (Cmd.match_ (sv (.win (w + 2))) ((List.range (spTopArms w)).map (spTopArm w)) : Cmd SphName).Sat rd
+    (Cmd.match_ (sv (.win (w + 2))) ((List.range (spWinArms (w + 2))).map (spTopArm w)) : Cmd SphName).Sat rd
       (sphHonest pk m σ rd bb p) := by
   have h1 : shWin pk m σ (w + 2) < 2 ^ (7 - w / 2) := by
     rw [shWin_top hw]; exact Nat.mod_lt _ (Nat.two_pow_pos _)
-  have h2 : spTopArms w = 2 ^ (7 - w / 2) := by interval_cases w <;> rfl
-  refine match_arm' (a := shWin pk m σ (w + 2)) (by simpa [h2] using h1) rfl ?_
+  have h2 : spWinArms (w + 2) = 2 ^ (7 - w / 2) := by interval_cases w <;> rfl
+  refine match_honest (a := shWin pk m σ (w + 2)) (by simpa [h2] using h1) rfl ?_
   rw [List.getElem_map, List.getElem_range]
   exact topArm_sat hw h
 

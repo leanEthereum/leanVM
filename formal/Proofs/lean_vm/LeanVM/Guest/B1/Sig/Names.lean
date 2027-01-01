@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.Names
 
-  The names of the signature checks' reference functions: `verify_lean_xmss`, `verify_lean_sphincs`
-  and `sp_layer`, each a variable of the guest's.
+  The names of leanXMSS's reference function, each a variable of the guest's, and a key's stream as either
+  scheme's words.
 -/
 
 module
@@ -12,14 +12,14 @@ public import LeanVM.Core.Value.KeccakWords
 import Mathlib.Tactic.SplitIfs
 
 /-!
-# The signature checks' names
+# leanXMSS's names, and a key's stream
 
-A reference function (`XmssRef`, `SphincsRef`, `SpLayerRef`) names the words of a guest function's
-variables. The hinted ones carry the signature (`XmssSig`, `SphincsSig`): its randomizer, its
-chain starts, its siblings, its FORS secrets, its counters, and the keys' streams, whose words are
-the chain ends, those a digit at its top leaves unwalked among them.
+The reference function `XmssRef` names the words of `verify_lean_xmss`'s variables (`XName`; leanSPHINCS's are in
+`SphNames`). The hinted ones carry the signature (`XmssSig`): its randomizer, its chain starts, its siblings, and the
+key's stream, whose words are the chain ends, those a digit at its top leaves unwalked among them.
 
-A run of words `buf[k]` is the name `buf k`; a value of `20` bytes is one word (`wordValue`).
+A run of words `buf[k]` is the name `buf k`; a value of `20` bytes is one word (`wordValue`). The stream's words
+(`streamCells`) and the value they hold (`streamValue`) are both schemes'.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -73,6 +73,14 @@ inductive XName where
   | tmp (k : ℕ)
   deriving DecidableEq
 
+/-! ## leanXMSS's digits -/
+
+/-- Digit `j` of a byte `v` in base `4`, most significant first. -/
+def byteDigit (v j : ℕ) : ℕ := v / 4 ^ (3 - j) % 4
+
+/-- A byte's digit sum (the guest's `DIGIT_SUMS`). -/
+def digitSum4 (v : ℕ) : ℕ := byteDigit v 0 + byteDigit v 1 + byteDigit v 2 + byteDigit v 3
+
 /-! ## A key's stream
 
 A key hashes `P ‖ A ‖ values`, the values of `20` bytes from byte `42`, in blocks of `136` bytes.
@@ -108,6 +116,14 @@ def streamCells {α : Type} (st : ℕ → α) (i : ℕ) : List α :=
 /-- Value `i` of the stream `st`. -/
 def streamValue (st : ℕ → E) (i : ℕ) : List UInt8 := cutValue (streamCut i) (streamCells st i)
 
+/-- The value of a value's word. -/
+theorem wordValue_valueWord {v : List UInt8} (hv : v.length = 20) : wordValue (valueWord v) = v :=
+  ((eq_valueWord_iff hv).mp rfl).2
+
+/-- A value's word holds its twenty bytes. -/
+theorem wordHolds_valueWord {v : List UInt8} (hv : v.length = 20) : WordHolds 20 (valueWord v) :=
+  ((eq_valueWord_iff hv).mp rfl).1
+
 theorem length_wordValue (w : E) : (wordValue w).length = 20 := length_firstBytes (by decide) w
 
 theorem length_cutValue {cut : ℕ} (h : cut ≤ 20) (ws : List E) : (cutValue cut ws).length = 20 := by
@@ -138,7 +154,7 @@ theorem cutValue_cutWords {cut : ℕ} (h : cut ≤ 20) {v : List UInt8} (hv : v.
     cutValue cut (cutWords cut v) = v := by
   unfold cutValue cutWords
   split_ifs with h0
-  · exact ((eq_valueWord_iff hv).mp rfl).2
+  · exact wordValue_valueWord hv
   · have h1 := (eq_wordOfBytes_iff (bs := v) (a := 0) (b := cut) (by omega) (by omega)).mp rfl
     have h2 := (eq_wordOfBytes_iff (bs := v) (a := cut) (b := 20) (by omega) (by omega)).mp rfl
     simp only [List.getD_cons_zero, List.getD_cons_succ]

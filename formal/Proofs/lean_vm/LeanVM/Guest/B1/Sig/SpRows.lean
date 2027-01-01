@@ -34,11 +34,6 @@ open HashSig (HashInput valueBytes ofBigEndian address)
 
 @[expose] public section
 
-/-- An output's value has `20` bytes. -/
-theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 20 := by
-  rw [outputValue_eq_take, List.length_take, length_digestBytes]
-  rfl
-
 @[simp] theorem length_address (layer tree type keyPair w2 w3 : ℕ) :
     (address layer tree type keyPair w2 w3).length = 22 := by
   simp [address]
@@ -66,7 +61,7 @@ theorem sp_chain_kWalk {P : HashInput} (hP : P.length = 20) (layer tree leaf i :
   | 0, start, x, _ => by simp [chain, kWalk]
   | n + 1, start, x, hx => by
     have e := sp_chain_kWalk hP layer tree leaf i n (start + 1)
-      (kstep (P ++ address layer tree AddressType.chain leaf i start) x) (sp_length_outputValue _)
+      (kstep (P ++ address layer tree AddressType.chain leaf i start) x) (length_kstep _ _)
     rw [show start + 1 + n = start + (n + 1) by omega] at e
     rw [kWalk, ← e]
     simp only [chain, show start + (n + 1) - start = n + 1 by omega,

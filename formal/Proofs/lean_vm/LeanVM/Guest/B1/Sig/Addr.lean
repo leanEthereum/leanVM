@@ -25,7 +25,7 @@ The guest's words are words of numbers (`wordN n`, `eOfNat192 n`), and a sum of 
 numbers' `XOR` (`eOfNat192_xor`). Word `0` is the number of `P`'s first sixteen bytes (`word0_bytes`),
 word `1` is `addrWord1` (`addrWord1_bytes`; a type's constant adds to it, `addType`) and word `2` is
 `adrs_words(w2, w3)`, `adrsW` (`adrsW_bytes`): with these numbers the prefix is `P ‖ address`
-(`thPre_adr`). `be4 v`, the number of `v`'s four bytes big endian, is additive over `XOR` (`be4_xor`), so
+(`thPre_adr`): what `HashWords` gives of the words of any hash of a key pair. `be4 v`, the number of `v`'s four bytes big endian, is additive over `XOR` (`be4_xor`), so
 the pieces of an index that the arms and the hints hand over add up to it (`wordN_adrsW_add`,
 `nodeAddr_word`).
 -/
@@ -56,6 +56,9 @@ theorem thPre_address {c0 t a : E} {P : List UInt8} {layer tree type keyPair w2 
 /-- A value below `2^s` and a multiple of `2^s` `XOR` to their sum. -/
 theorem xor_lt_mul {s q r : ℕ} (hr : r < 2 ^ s) : r ^^^ 2 ^ s * q = r + 2 ^ s * q := by
   rw [Nat.xor_comm, two_pow_mul_xor hr, Nat.add_comm]
+
+theorem xor_pow {s r : ℕ} (hr : r < 2 ^ s) : r ^^^ 2 ^ s = r + 2 ^ s := by
+  simpa using xor_lt_mul (s := s) (q := 1) hr
 
 /-- `XOR` is additive on a multiple of `2^s`. -/
 theorem mul_two_pow_xor (s a b : ℕ) : 2 ^ s * (a ^^^ b) = 2 ^ s * a ^^^ 2 ^ s * b := by
@@ -208,9 +211,6 @@ theorem adrsW_eq (z v : ℕ) : adrsW z v = z * 2 ^ 24 + 2 ^ 32 * be4 v := by
   simp only [adrsW, be4]
   ring
 
-theorem wordN_zero : (0 : E) = wordN (adrsW 0 0) := by
-  rw [show adrsW 0 0 = 0 from rfl, wordN_eq, eOfNat192_zero]
-
 private theorem adrsW_word {z : ℕ} (hz : z < 256) (v : ℕ) : WordHolds 8 (wordN (adrsW z v)) ∧
     firstBytes 8 (wordN (adrsW z v)) = HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 v := by
   have hN : adrsW z v = leNat (HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 v) := by
@@ -256,6 +256,59 @@ theorem thPre_adr {P : List UInt8} (hP : P.length = 20) {c0 t a : E} {layer tree
     rwa [(leNat_take_eq P (k := 16) (by omega)).2, show (256 : ℕ) ^ 16 = 2 ^ 128 by norm_num, List.length_drop, hP] at h
   rw [hd] at w1
   exact ⟨⟨w0.1, w1.1, adrsW_holds hw2 _⟩, thPre_address w0.2 w1.2 (adrsW_bytes hw2 _)⟩
+
+/-! ## A hash's first three words
+
+Every addressed hash of a key pair reads the same word `0` and word `1` but for its type, which the row adds to a
+word `1` of type zero. -/
+
+/-- **Words `0` and `1` of a hash's prefix**, the type byte zero: `c0` is `P`'s first sixteen bytes, `t`
+`P`'s last four, the layer, the tree, a zero byte and the key pair. -/
+structure HashWords (c0 t : E) (P : List UInt8) (layer tree keyPair : ℕ) : Prop where
+  len : P.length = 20
+  layer_lt : layer < 256
+  tree_lt : tree < 2 ^ 32
+  c0 : c0 = eOfNat192 (leNat P % 2 ^ 128)
+  t : t = eOfNat192 (addrWord1 (leNat P / 2 ^ 128) layer tree 0 keyPair)
+
+section Cells
+
+variable {c0 t : E} {P : List UInt8} {layer tree keyPair : ℕ}
+
+/-- **A row's first three words**, of type `ty` and address words `z` and `v`, hold their bytes and spell
+`P ‖ ADRS`. -/
+theorem HashWords.row (h : HashWords c0 t P layer tree keyPair) {ty z : ℕ} (hty : ty < 256) (hz : z < 256) (v : ℕ) :
+    ThHolds c0 (t + wordN (ty * 2 ^ 104)) (wordN (adrsW z v)) ∧
+      thPre c0 (t + wordN (ty * 2 ^ 104)) (wordN (adrsW z v)) = P ++ HashSig.address layer tree ty keyPair z v :=
+  thPre_adr h.len h.layer_lt h.tree_lt hty hz h.c0
+    (by rw [h.t, addType (leNat_high_lt h.len) h.layer_lt hty]) rfl
+
+/-- A type-`0` row's words, a chain's: word `1` alone. -/
+theorem HashWords.row_chain (h : HashWords c0 t P layer tree keyPair) {z : ℕ} (hz : z < 256) (v : ℕ) :
+    ThHolds c0 t (wordN (adrsW z v)) ∧
+      thPre c0 t (wordN (adrsW z v)) = P ++ HashSig.address layer tree 0 keyPair z v :=
+  thPre_adr h.len h.layer_lt h.tree_lt (by norm_num) hz h.c0 h.t rfl
+
+/-- **The first three words of a hash whose address words are zero**: the encoding's, a key's. -/
+theorem HashWords.row_zero (h : HashWords c0 t P layer tree keyPair) {ty : ℕ} (hty : ty < 256) :
+    ThHolds c0 (t + wordN (ty * 2 ^ 104)) 0 ∧
+      thPre c0 (t + wordN (ty * 2 ^ 104)) 0 = P ++ HashSig.address layer tree ty keyPair :=
+  h.row hty (z := 0) (by norm_num) 0
+
+end Cells
+
+/-- **The hashes' words `0` and `1` from the hint**: word `0` as the guest sums it, and a word `1` that is the number
+of `P`'s last four bytes, the layer, the tree and the key pair. -/
+theorem Hint.Words.hashWords {h : Hint} {hv : ℕ → E} {r t : E} {rn layer tree kp : ℕ} (hw : h.Words hv r rn)
+    (ho : h.Ok) (hl : layer < 256) (ht : tree < 2 ^ 32) (e : t = eOfNat192 (addrWord1 (h.p 4) layer tree 0 kp)) :
+    HashWords (gc0 hv) t h.pBytes layer tree kp := by
+  have hP := length_pBytes h
+  have w0 := word0_bytes hP
+  have h4 : h.p 4 = leNat h.pBytes / 2 ^ 128 := by
+    have := (leNat_take_eq h.pBytes (k := 16) (by omega)).2
+    rwa [pBytes_drop, leNat_leBytes, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num, Nat.mod_eq_of_lt (ho.p 4 (by decide)),
+      show (256 : ℕ) ^ 16 = 2 ^ 128 by norm_num] at this
+  exact ⟨hP, hl, ht, (hw.gc0_holds ho).ext w0.1 ((hw.gc0_bytes ho).trans w0.2.symm), h4 ▸ e⟩
 
 /-! ## A path's node -/
 

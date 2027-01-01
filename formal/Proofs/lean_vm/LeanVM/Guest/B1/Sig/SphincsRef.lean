@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.SpDigestBits
 public import LeanVM.Guest.Data.NameStrings
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # `verify_lean_sphincs`, from its source
@@ -52,12 +53,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 
 /-- A name of `verify_lean_sphincs`. -/
 abbrev sv (x : SphName) : Tm SphName := .v x
-
-/-- `g^31`, `g^63`, `g^127` and `g^7`, the bounds of range checks below `32`, `64`, `128` and `8`. -/
-def bound32W : E := word (2 ^ 31) 0
-def bound64W : E := word (2 ^ 63) 0
-def bound128W : E := word 9223372036854775983 0
-def bound8W : E := word (2 ^ 7) 0
 
 /-- The address types and the frame (`SP_TREE_TYPE`, `SP_FORS_TYPE`, `SP_ROOTS_TYPE`, `SP_FRAME0`,
 `SP_FRAME`). -/
@@ -118,12 +113,13 @@ def spInK : List (Cmd SphName) :=
   unroll 0 6 (fun k => [.inK (spH (2 * k)) (spH (2 * k + 1))]) ++
   [.inK (spH 12) (sv (.rnd 1)), .inK (sv (.junk 0)) (sv (.ctr 0)), .inK (sv (.ctr 1)) (sv (.ctr 2))]
 
-/-- The range checks of `junk[1..4]`: below `256`, `64`, `128`, `8`. -/
+/-- The values of `junk[1..4]`, the digest's bits no window reads: below `256`, `64`, `128` and `8`. -/
+def spJunkArms (i : ℕ) : ℕ := [256, 64, 128, 8].getD i 0
+
+/-- The range checks of `junk[1..4]`. -/
 def spJunkRanges : List (Cmd SphName) :=
-  [.range (sv (.junk 1)) (sv (.rcj 0 0)) (sv (.rcj 0 1)) (sv (.rcj 0 2)) (.const bound256W),
-    .range (sv (.junk 2)) (sv (.rcj 1 0)) (sv (.rcj 1 1)) (sv (.rcj 1 2)) (.const bound64W),
-    .range (sv (.junk 3)) (sv (.rcj 2 0)) (sv (.rcj 2 1)) (sv (.rcj 2 2)) (.const bound128W),
-    .range (sv (.junk 4)) (sv (.rcj 3 0)) (sv (.rcj 3 1)) (sv (.rcj 3 2)) (.const bound8W)]
+  unroll 0 4 fun i =>
+    [.range (sv (.junk (i + 1))) (sv (.rcj i 0)) (sv (.rcj i 1)) (sv (.rcj i 2)) (.const (rangeBound (spJunkArms i)))]
 
 /-- The claim's five cells stored at `signer`. -/
 def spStores : List (Cmd SphName) :=
@@ -137,13 +133,17 @@ def spDigCmd : Cmd SphName :=
 
 /-! ## The index's windows -/
 
-/-- The index windows' range checks' bounds: `32`, `32`, `128`, `128`, `64`. -/
-def spWinBound (j : ℕ) : E := if j < 2 then bound32W else if j < 4 then bound128W else bound64W
+/-- The index windows' arms: the bottom and middle leaves', then the top leaf's three windows'. -/
+def spWinArms (j : ℕ) : ℕ := if j < 2 then 32 else if j < 4 then 128 else 64
+
+theorem spWinArms_le (j : ℕ) : spWinArms j ≤ 256 := by
+  unfold spWinArms
+  split_ifs <;> omega
 
 /-- The windows' range checks. -/
 def spWinRanges : List (Cmd SphName) :=
   unroll 0 5 fun j =>
-    [.range (sv (.win j)) (sv (.rcw j 0)) (sv (.rcw j 1)) (sv (.rcw j 2)) (.const (spWinBound j))]
+    [.range (sv (.win j)) (sv (.rcw j 0)) (sv (.rcw j 1)) (sv (.rcw j 2)) (.const (rangeBound (spWinArms j)))]
 
 /-- Layer `l`'s hashes' word `1` at key pair `0` (`t0`, `t1`, `t2`): `h[4]`, `P`'s last bytes, plus the
 layer's bits and `y` times the tree's bytes. -/
@@ -264,10 +264,9 @@ byte `26 - l` of cell `1`. -/
 def spLowArm (l b : ℕ) : List (Cmd SphName) :=
   spLowPath l b ++ [.eq (sv (.hx l)) (kn b), spAccEq 1 (34 + l) (b * 2 ^ (80 - 8 * l))]
 
-/-- The top layer's window `w`: its low level, its levels, its arms. -/
+/-- The top layer's window `w`: its low level, its levels. -/
 def spTopLo (w : ℕ) : ℕ := 7 * w
 def spTopN (w : ℕ) : ℕ := 7 - w / 2
-def spTopArms (w : ℕ) : ℕ := if w = 2 then 64 else 128
 
 /-- The top layer's window `w`, arm `b`: node `z = lo + r + 1`, ordered by bit `r` of `b`, its
 address words the arm's constant plus the `q` cells of the windows above; the top node writes the
@@ -298,7 +297,7 @@ def spLayers : List (Cmd SphName) :=
   [spLayerCall 0, .match_ (sv (.win 0)) ((List.range 32).map (spLowArm 0)),
     spLayerCall 1, .match_ (sv (.win 1)) ((List.range 32).map (spLowArm 1)),
     spLayerCall 2] ++
-  unroll 0 3 fun w => [.match_ (sv (.win (w + 2))) ((List.range (spTopArms w)).map (spTopArm w))]
+  unroll 0 3 fun w => [.match_ (sv (.win (w + 2))) ((List.range (spWinArms (w + 2))).map (spTopArm w))]
 
 /-! ## The digest -/
 
@@ -310,7 +309,7 @@ windows' range checks. -/
 def spPrologue : List (Cmd SphName) :=
   spInK ++ spRangeRows ++ spJunkRanges ++ spStores ++ [spDigCmd] ++ spWinRanges ++
     unroll 0 (2 * spTrees) (fun i =>
-      [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const bound32W)])
+      [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const (rangeBound spArms))])
 
 /-- **The digest's cells**: the accumulators, and the bits no window reads, hinted. -/
 def spDigest : List (Cmd SphName) :=

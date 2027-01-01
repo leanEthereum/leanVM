@@ -39,12 +39,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 
 meta section
 
-/-- The body's cuts (`slCuts`). -/
-def slCutsM : List Nat := 141 :: List.replicate 7 4 ++ [5, 4]
-
-/-- The commands' cuts (`slRefCuts`). -/
-def slRefCutsM : List Nat := 85 :: List.replicate 7 4 ++ [4, 4]
-
 /-- `sp_layer_map%`: `inferA` of `sp_layer`'s core function and `spLayerRef`, as a literal map. -/
 syntax (name := spLayerMapStx) "sp_layer_map%" : term
 
@@ -52,14 +46,14 @@ open Lean Elab Term in
 def elabSpLayerMap : TermElab := fun _ _ => do
   return Ref.Elab.mapE (inferA (← Ref.Elab.decFn ``Fn.«sp_layer».core) spLayerRef)
 
-/-- `sp_layer_ref_pieces%`: `spLayerRef`'s commands cut at `slRefCutsM`, as a literal. -/
+/-- `sp_layer_ref_pieces%`: `spLayerRef`'s commands cut at `slRefCuts`, as a literal. -/
 syntax (name := spLayerRefPiecesStx) "sp_layer_ref_pieces%" : term
 
 open Lean Elab Term in
 def elabSpLayerRefPieces : TermElab := fun _ _ => do
   let ty := mkApp (mkConst ``Cmd) (toTypeExpr LName)
   return Ref.Elab.listE (mkApp (mkConst ``List [.zero]) ty)
-    ((cutAt slRefCutsM spLayerRef.body).map fun q => Ref.Elab.listE ty (q.map Ref.Elab.cmdE))
+    ((cutAt slRefCuts spLayerRef.body).map fun q => Ref.Elab.listE ty (q.map Ref.Elab.cmdE))
 
 /-- `sp_layer_kc%`: the values known after the first piece, as a literal. -/
 syntax (name := spLayerKcStx) "sp_layer_kc%" : term
@@ -69,7 +63,7 @@ def elabSpLayerKc : TermElab := fun _ _ => do
   let f ← Ref.Elab.decFn ``Fn.«sp_layer».core
   let A := (inferA f spLayerRef).arr
   let some K0 := usesA A 0 f.params | throwError "sp_layer_kc%: the parameters"
-  match stmtsA A K0 ((cutAt slCutsM f.body).headD []) ((cutAt slRefCutsM spLayerRef.body).headD []) with
+  match stmtsA A K0 ((cutAt slCuts f.body).headD []) ((cutAt slRefCuts spLayerRef.body).headD []) with
   | some (K, []) => return mkNatLit K
   | _ => throwError "sp_layer_kc%: the first piece fails"
 
@@ -83,14 +77,6 @@ attribute [local term_elab spLayerKcStx] elabSpLayerKc
 
 /-- `sp_layer`'s map, computed at elaboration. -/
 noncomputable def slMap : Map LName := sp_layer_map%
-
-/-- The body's pieces: the encoding, the hints and the digits' range checks with the first four digits;
-four digits a piece, the constant the compiler leaves unread before digit `32` with the four after it;
-the rest, the encoding's word and the key's blocks. -/
-def slCuts : List ℕ := 141 :: List.replicate 7 4 ++ [5, 4]
-
-/-- The commands' pieces, cut as the body. -/
-def slRefCuts : List ℕ := 85 :: List.replicate 7 4 ++ [4, 4]
 
 /-- The values every piece after the first reads known: the first's, computed at elaboration. -/
 def slKc : ℕ := sp_layer_kc%

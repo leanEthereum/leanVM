@@ -17,7 +17,7 @@ public import Spec.Guest.Prover
 /-!
 # `verify_lean_xmss`, sound
 
-`xmssRef_sound`: when the reference commands hold of the names' words `ρ`, there are a claim `cl`
+`xmssRef_out`: when the reference commands hold of the names' words `ρ`, there are a claim `cl`
 and a signature `sig` such that the five words at `signer` are the cells of the claim's bytes
 (`cellsOfBytes`, `Spec/Guest/Prover.lean`) and `sig` verifies the claim with Keccak-256. The pieces are the
 windows' index (`xWindows_index`), the prologue (`xPrologue_sound`: the claim's cells), which with it

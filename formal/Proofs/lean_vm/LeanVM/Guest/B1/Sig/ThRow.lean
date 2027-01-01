@@ -29,7 +29,7 @@ value that one permutation gives of the padded block, cut in two when the row cu
 
 Each is an equivalence, soundness and completeness at once. `kstep pre x` is the value one
 permutation of the padded block `pre ‖ x` gives: the first `20` bytes of Keccak-256 of `pre ‖ x`
-(`kstep_eq_kHash`), the schemes' `Th` (`kstep_th`).
+(`kstep_eq_kHash`), the schemes' `Th`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -69,15 +69,6 @@ theorem kstep_eq_kHash {pre x : List UInt8} (h : (pre ++ x).length < 136) :
     kstep pre x = kHash (pre ++ x) := by
   rw [kstep, kHash, keccak256_one _ h, outputValue_eq_take]
 
-/-- **leanXMSS's `Th` is a step** over the prefix `P ‖ A`. -/
-theorem kstep_th {pre : List UInt8} (P : HashSig.PublicParameter) (A : List UInt8)
-    (x : List UInt8) (hpre : pre = HashSig.littleEndianBytes 20 P ++ A)
-    (h : (pre ++ x).length < 136) :
-    kstep pre x = HashSig.littleEndianBytes 20 (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 P A x)) := by
-  rw [le20_th _ _ _ (by rw [HashSig.hasherInput, ← hpre]; exact h)]
-  rw [HashSig.hasherInput, ← hpre]
-  rfl
-
 /-! ## The padding -/
 
 /-- A padded block of a message shorter than `135` bytes: the message, `0x01`, zeros, `0x80`. -/
@@ -115,6 +106,20 @@ theorem xorRate_pad {L R : List UInt8} (hL : L.length < 135)
   congr 1
   rw [List.take_append, List.take_of_length_le (by simp only [rate]; omega)]
   simp only [rate, hR, List.append_assoc, List.cons_append]
+
+/-! ## A fresh row -/
+
+/-- **A fresh row**, in any layouts: its nine words hold their bytes and it writes one permutation of them. -/
+theorem freshRow_iff {f : KeccakFlags} {xs outs : List E} (hx : xs.length = 9) :
+    KeccakHolds f (xs ++ [0, 0, 0, 0]) outs ↔ (f.input.Holds fun c ↦ xs.getD c 0) ∧
+      KeccakWrites f (absorbBlock zeroState (f.input.rate fun c ↦ xs.getD c 0)) outs := by
+  refine keccakHolds_block (S := zeroState) fun c ↦ ?_
+  rw [stateWord_zero, zero_add, cellsOf]
+  split
+  · exact List.getD_append _ _ _ _ (by omega)
+  · rw [List.getD_append_right _ _ _ _ (by omega), hx, show [(0 : E), 0, 0, 0] = List.replicate 4 0 from rfl,
+      List.getD_eq_getElem?_getD, List.getElem?_replicate]
+    split <;> rfl
 
 /-! ## The prefix -/
 

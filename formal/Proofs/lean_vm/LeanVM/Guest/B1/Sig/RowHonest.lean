@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.RowHonest
 
-  Commands at honest words, either scheme's: a load from memory, a range check, a `KECCAK` command
-  from its words.
+  Commands at honest words, either scheme's: a load from memory, a range check, a dispatch.
 -/
 
 module
@@ -18,8 +17,8 @@ import Mathlib.Data.List.GetD
 # Commands, honestly
 
 A load holds of the word memory holds there (`memWord`, `loadHolds_memWord`); a range check of `g^a`
-under `g^n` holds with its witnesses read from memory (`range_honest`); a `KECCAK` command holds
-when its words do.
+below `n` holds with its witnesses read from memory (`range_honest`, `rcWord`); a dispatch holds when the arm its word
+names does (`match_honest`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -40,18 +39,29 @@ theorem loadHolds_memWord {i : ℕ} (h : (rd (addressOfIndex i)).isSome = true) 
   simp only [limb_ofK, memWord, hw, Option.getD_some]
   simpa [addressOfIndex] using hw
 
-/-- **A range check of `g^a` under `g^n`**, `a ≤ n`, its witnesses read from a memory defined at
-`g^a` and `g^(n - a)`. -/
-theorem range_honest {x y t1 t2 k : Tm X} {a n : ℕ} (ha : a ≤ n)
-    (h1 : (rd (addressOfIndex a)).isSome = true) (h2 : (rd (addressOfIndex (n - a))).isSome = true)
-    (hx : x.eval ρ = ofK (addressOfIndex a)) (hy : y.eval ρ = ofK (addressOfIndex (n - a)))
-    (ht1 : t1.eval ρ = memWord rd a) (ht2 : t2.eval ρ = memWord rd (n - a))
-    (hk : k.eval ρ = ofK (addressOfIndex n)) : Cmd.Sat rd ρ (.range x y t1 t2 k) := by
-  refine ⟨?_, ?_, ?_⟩
-  · rw [hx, ht1]; exact loadHolds_memWord h1
-  · rw [hk, hx, hy, ← LeanVM.Core.Value.gen_pow_eq_ofK, ← LeanVM.Core.Value.gen_pow_eq_ofK,
-    ← LeanVM.Core.Value.gen_pow_eq_ofK, ← pow_add, Nat.add_sub_cancel' ha]
-  · rw [hy, ht2]; exact loadHolds_memWord h2
+/-- The words of a range check of `g^a` under `g^n`: the complement, then the two words read. -/
+def rcWord (rd : Reader) (n a : ℕ) : ℕ → E
+  | 0 => Prover.count (n - a)
+  | 1 => memWord rd a
+  | _ => memWord rd (n - a)
+
+theorem count_eq (a : ℕ) : Prover.count a = ofK (addressOfIndex a) := LeanVM.Core.Value.gen_pow_eq_ofK a
+
+/-- **A range check of `g^a` below `n`**, `a < n ≤ 256`, on a memory holding its first `256` words, its witnesses
+`rcWord`. -/
+theorem range_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome) {a n : ℕ} (ha : a < n) (hn : n ≤ 256)
+    {x y t1 t2 : X} (hx : ρ x = Prover.count a) (hy : ρ y = rcWord rd (n - 1) a 0) (h1 : ρ t1 = rcWord rd (n - 1) a 1)
+    (h2 : ρ t2 = rcWord rd (n - 1) a 2) :
+    Cmd.Sat rd ρ (.range (.v x) (.v y) (.v t1) (.v t2) (.const (rangeBound n))) := by
+  refine ⟨?_, ?_, ?_⟩ <;> simp only [Tm.eval, hx, hy, h1, h2, rcWord, rangeBound, count_eq]
+  · exact loadHolds_memWord (hm a (by omega))
+  · rw [← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add, Nat.add_sub_cancel' (by omega)]
+  · exact loadHolds_memWord (hm _ (by omega))
+
+/-- **A dispatch holds at the arm `a`** that its word `g^a` names. -/
+theorem match_honest {c : Tm X} {arms : List (List (Cmd X))} {a : ℕ} (ha : a < arms.length)
+    (hc : c.eval ρ = Prover.count a) (h : Cmd.SatList rd ρ arms[a]) : Cmd.Sat rd ρ (.match_ c arms) :=
+  (Cmd.satArms_iff 0 _).mpr ⟨a, ha, by rw [hc, count_eq, Nat.zero_add], h⟩
 
 /-- **A load of table entry `v`**: a table at `p` holding `d` at offset `v`, read at `p · g^v`. -/
 theorem loadHolds_mul_gen {p d : E} {v : ℕ} (h : LoadHolds rd p v d) :

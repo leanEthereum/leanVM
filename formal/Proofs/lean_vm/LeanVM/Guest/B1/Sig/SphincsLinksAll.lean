@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Sig.SphincsLinks3
 import LeanVM.Guest.B1.Sig.SphincsLinks4
 import LeanVM.Guest.B1.Sig.SphincsLinks5
 public import LeanVM.Guest.B1.Sig.SphincsLinks
+import LeanVM.Guest.B1.Sig.Segments
 import LeanVM.Core.Lemmas
 import Mathlib.Tactic.IntervalCases
 
@@ -37,62 +38,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 
 public section
 
-variable {X : Type} [DecidableEq X] [Coded X] (m : Map X)
-
-/-- Pieces of a block from piece `j` on, calls allowed, piece `i` answering its commands exactly
-from the known values `Kf i`, leaving those of `Kf (i + 1)` known. -/
-def SegsOkC (Kf : ℕ → ℕ) : ℕ → List (List Stmt) → List (List (Cmd X)) → Prop
-  | _, [], [] => True
-  | j, p :: P, q :: Q => m.segOk (Kf j) (Kf (j + 1)) p q = true ∧ SegsOkC Kf (j + 1) P Q
-  | _, _, _ => False
-
-omit [Coded X] in
-theorem segsOkC_of (Kf : ℕ → ℕ) : ∀ (n j : ℕ) (P : List (List Stmt)) (Q : List (List (Cmd X))),
-    P.length = n → Q.length = n →
-    (∀ i < n, m.segOk (Kf (j + i)) (Kf (j + i + 1)) (P.getD i []) (Q.getD i []) = true) →
-    SegsOkC m Kf j P Q
-  | 0, _, [], [], _, _, _ => trivial
-  | n + 1, j, p :: P, q :: Q, hP, hQ, hs =>
-    ⟨by simpa using hs 0 (by omega), segsOkC_of Kf n (j + 1) P Q (by simpa using hP) (by simpa using hQ)
-      fun i hi => by
-        have h := hs (i + 1) (by omega)
-        rw [show j + (i + 1) = j + 1 + i by omega] at h
-        simpa using h⟩
-
 variable {C : CallRel} {rd : Reader}
-
-omit [Coded X] in
-/-- **Pieces that check hold as their commands**, calls under `C`: from the known values, the rest
-of the body holds and the names' words satisfy the commands. -/
-theorem segsC_fwd {σ : Val} {Kf : ℕ → ℕ} {rest : List Stmt} {next : Prop} {kret : List E → Prop} :
-    ∀ (j : ℕ) (P : List (List Stmt)) (Q : List (List (Cmd X))), SegsOkC m Kf j P Q →
-      m.Known σ (Kf j) → Stmt.HoldsList C rd σ (P.flatten ++ rest) next kret →
-      Stmt.HoldsList C rd σ rest next kret ∧ Cmd.SatListC C rd (m.rho σ) Q.flatten
-  | _, [], [], _, _, hb => ⟨by simpa using hb, trivial⟩
-  | j, p :: P, q :: Q, h, hK, hb => by
-    obtain ⟨hs, hr⟩ := h
-    obtain ⟨k, hk, hkc⟩ := Map.segOk_eq (m := m) hs
-    rw [List.flatten_cons, List.append_assoc, holdsList_append] at hb
-    obtain ⟨hK', hn, i⟩ := Map.stmts_fwd (m := m) kret p _ _ _ _ _ hk hK hb
-    obtain ⟨h1, h2⟩ := segsC_fwd (j + 1) P Q hr (Map.known_mono (m := m) hkc hK') hn
-    exact ⟨h1, by rw [List.flatten_cons, Cmd.satListC_append]; exact ⟨i Cmd.satListC_nil, h2⟩⟩
-  | _, [], _ :: _, h, _, _ | _, _ :: _, [], h, _, _ => h.elim
-
-omit [Coded X] in
-/-- **Pieces that check, backward**, calls under `C`: commands that hold make the pieces hold of
-the words' values (`Map.sig`) before any `rest` that does. -/
-theorem segsC_bwd {ρ : X → E} {Kf : ℕ → ℕ} {rest : List Stmt} {next : Prop} {kret : List E → Prop} :
-    ∀ (j : ℕ) (P : List (List Stmt)) (Q : List (List (Cmd X))), SegsOkC m Kf j P Q →
-      Cmd.SatListC C rd ρ Q.flatten → Stmt.HoldsList C rd (m.sig ρ) rest next kret →
-      Stmt.HoldsList C rd (m.sig ρ) (P.flatten ++ rest) next kret
-  | _, [], [], _, _, hr => by simpa using hr
-  | j, p :: P, q :: Q, h, hs, hr => by
-    obtain ⟨hs0, hrP⟩ := h
-    obtain ⟨k, hk, -⟩ := Map.segOk_eq (m := m) hs0
-    rw [List.flatten_cons, Cmd.satListC_append] at hs
-    rw [List.flatten_cons, List.append_assoc, holdsList_append]
-    exact Map.stmts_bwd (m := m) kret p _ _ _ _ _ hk hs.1 fun _ => segsC_bwd (j + 1) P Q hrP hs.2 hr
-  | _, [], _ :: _, h, _, _ | _, _ :: _, [], h, _, _ => h.elim
 
 private theorem sph_piece {i : ℕ} (hi : i < sphN) : sphPiece i = true := by
   interval_cases i
@@ -100,20 +46,10 @@ private theorem sph_piece {i : ℕ} (hi : i < sphN) : sphPiece i = true := by
     sph_piece_7, sph_piece_8, sph_piece_9, sph_piece_10, sph_piece_11]
 
 /-- The pieces, together. -/
-theorem sph_segs :
-    SegsOkC sphMap (fun i => sphKs.getD i 0) 0 (cutAt sphCuts sphSeg) (cutAt sphRefCuts sphincsRef) :=
-  segsOkC_of sphMap _ sphN 0 _ _ (by rw [length_cutAt]; rfl) (by rw [length_cutAt]; rfl)
-    fun i hi => by rw [Nat.zero_add]; exact sph_piece hi
-
-/-- The starting names' words are their values'. -/
-private theorem sph_rho_pre (σ : Val) : ∀ p ∈ sphPreOwners, sphMap.rho σ p.2 = σ (.n p.1) := by
-  intro p hp
-  have := List.all_eq_true.mp sph_pre.2 p hp
-  split at this
-  · rename_i x he
-    rw [← of_decide_eq_true this]
-    exact Map.rho_owner (m := sphMap) sph_distinct σ he
-  · cases this
+private theorem sph_link : SegLink sphMap (fun i => sphKs.getD i 0) sphPre sphPreOwners (cutAt sphCuts sphSeg)
+    (cutAt sphRefCuts sphincsRef) :=
+  ⟨sph_distinct, sph_pre.1, sph_pre.2, segsOk_of sphMap _ sphN 0 _ _ (by rw [length_cutAt]; rfl)
+    (by rw [length_cutAt]; rfl) fun i hi => by rw [Nat.zero_add]; exact sph_piece hi⟩
 
 /-- **`verify_lean_sphincs`'s statements hold as its reference commands**: whenever they hold of
 `σ` before `rest`, `rest` holds, the names' words satisfy `sphincsRef` (calls under `C`), and the
@@ -122,19 +58,16 @@ theorem sphincs_fwd {σ : Val} {rest : List Stmt} {next : Prop} {kret : List E �
     (hb : Stmt.HoldsList C rd σ (sphSeg ++ rest) next kret) :
     Stmt.HoldsList C rd σ rest next kret ∧ Cmd.SatListC C rd (sphMap.rho σ) sphincsRef ∧
       ∀ p ∈ sphPreOwners, sphMap.rho σ p.2 = σ (.n p.1) := by
-  have hK0 : sphMap.Known σ 0 :=
-    ⟨fun _ _ => Map.rho_owner (m := sphMap) sph_distinct σ, fun k hk => by simp at hk⟩
-  obtain ⟨hK, -⟩ := Map.uses_fwd (m := sphMap) sph_pre.1 hK0
   rw [← flatten_cutAt sphCuts sphSeg] at hb
-  obtain ⟨h1, h2⟩ := segsC_fwd sphMap 0 _ _ sph_segs hK hb
-  exact ⟨h1, by rwa [flatten_cutAt] at h2, sph_rho_pre σ⟩
+  have h := sph_link.fwd hb
+  rwa [flatten_cutAt] at h
 
 /-- `sphincsRef` around its layers' calls. -/
 private theorem sph_ref_split : sphincsRef = (spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey) ++
     ([spLayerCall 0, .match_ (sv (.win 0)) ((List.range 32).map (spLowArm 0)), spLayerCall 1,
       .match_ (sv (.win 1)) ((List.range 32).map (spLowArm 1)), spLayerCall 2] ++
     (unroll 0 3 (fun w => [Cmd.match_ (sv (.win (w + 2)))
-      ((List.range (spTopArms w)).map (spTopArm w))]) ++ spDigest)) := by
+      ((List.range (spWinArms (w + 2))).map (spTopArm w))]) ++ spDigest)) := by
   simp only [sphincsRef, spLayers, List.append_assoc]
 
 /-- The pointer and the window table are the first starting values. -/
@@ -176,27 +109,15 @@ theorem sphincs_bwd {ρ : SphName → E} {rest : List Stmt} {next : Prop} {kret 
     (hs : Cmd.SatListC C rd ρ sphincsRef) (hr : Stmt.HoldsList C rd (sphMap.sig ρ) rest next kret) :
     Stmt.HoldsList C rd (sphMap.sig ρ) (sphSeg ++ rest) next kret := by
   rw [← flatten_cutAt sphCuts sphSeg]
-  exact segsC_bwd sphMap 0 _ _ sph_segs (by rwa [flatten_cutAt]) hr
-
-/-- The starting values' words are their names'. -/
-theorem sphincs_sig_pre {ρ : SphName → E} : ∀ p ∈ sphPreOwners, sphMap.sig ρ (.n p.1) = ρ p.2 := by
-  intro p hp
-  have := List.all_eq_true.mp sph_pre.2 p hp
-  split at this
-  · rename_i x he
-    rw [← of_decide_eq_true this]
-    show (sphMap.e p.1).1.eval ρ = ρ x
-    rw [he]
-    rfl
-  · cases this
+  exact sph_link.bwd (by rwa [flatten_cutAt]) hr
 
 /-- The pointer's word is its name's. -/
 theorem sphincs_sig_signer {ρ : SphName → E} : sphMap.sig ρ sphSigner = ρ .signer :=
-  sphincs_sig_pre _ sph_signer_mem
+  sph_link.sig_pre sph_signer_mem
 
 /-- The window table's word is its name's. -/
 theorem sphincs_sig_bb {ρ : SphName → E} : sphMap.sig ρ sphBb = ρ .bb :=
-  sphincs_sig_pre _ sph_bb_mem
+  sph_link.sig_pre sph_bb_mem
 
 /-- The commands call nothing but `sp_layer`, whose relation is `spLayerR`: they mean their core
 function's statements wherever `C` relates `sp_layer`'s words as `spLayerR` does. -/
@@ -205,7 +126,7 @@ theorem sphincs_callsOk (hC : ∀ args rets, C fn_idx% «sp_layer» args rets �
   have h1 : Cmd.noCalls (spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey) = true := by
     decide +kernel
   have h2 : Cmd.noCalls (unroll 0 3 (fun w => [Cmd.match_ (sv (.win (w + 2)))
-      ((List.range (spTopArms w)).map (spTopArm w))]) ++ spDigest) = true := by
+      ((List.range (spWinArms (w + 2))).map (spTopArm w))]) ++ spDigest) = true := by
     decide +kernel
   have a0 : Cmd.noCallsArms ((List.range 32).map (spLowArm 0)) = true := by decide +kernel
   have a1 : Cmd.noCallsArms ((List.range 32).map (spLowArm 1)) = true := by decide +kernel

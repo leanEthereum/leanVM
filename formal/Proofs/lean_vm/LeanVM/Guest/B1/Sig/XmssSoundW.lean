@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssRows
 import LeanVM.Core.Value.Bits
+import LeanVM.Guest.B1.Sig.Codeword
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
@@ -42,13 +43,6 @@ def xSibl (ρ : XName → E) (z : ℕ) : List UInt8 := wordValue (ρ (.sib z))
 
 /-! ## A window's arm -/
 
-/-- **A window's dispatch** takes an arm below `256`. -/
-private theorem win_arm {w : ℕ} (h : Cmd.SatList rd ρ (xWindow w)) :
-    ∃ b < 256, Cmd.SatList rd ρ (xWindowArm w b) := by
-  obtain ⟨i, hi, -, hs⟩ := (Cmd.satArms_iff 0 _).mp h.2.1
-  simp only [List.length_map, List.length_range] at hi
-  exact ⟨i, hi, by simpa using hs⟩
-
 /-- An arm's last command pins `his[w]`. -/
 private theorem arm_his {w b : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) :
     ρ (.his w) = (hisTerm w b).eval ρ := by
@@ -76,7 +70,8 @@ theorem xWindows_index (hsat : Cmd.SatList rd ρ (unroll 0 4 xWindow)) :
     ∃ e < 2 ^ 32, (∀ w < 4, ρ (.his w) = word (e / 2 ^ (8 * w)) 0) ∧
       ∀ w < 4, Cmd.SatList rd ρ (xWindowArm w (e / 2 ^ (8 * w) % 256)) := by
   have hwin : ∀ w < 4, ∃ b < 256, Cmd.SatList rd ρ (xWindowArm w b) := fun w hw =>
-    win_arm ((Cmd.satList_unroll _ _ _).mp hsat w (Nat.zero_le _) hw)
+    have h := dispatch_arm (by decide) ((Cmd.satList_unroll _ _ _).mp hsat w (Nat.zero_le _) hw).2.1
+    ⟨_, h.1, h.2.2⟩
   choose! k hk harm using hwin
   have k0 := hk 0 (by omega)
   have k1 := hk 1 (by omega)

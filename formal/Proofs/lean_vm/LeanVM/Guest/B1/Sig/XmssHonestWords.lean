@@ -34,13 +34,6 @@ open LeanVM.Guest.Prover
 
 @[expose] public section
 
-/-- The range check of `g^a` under `g^255`: its complement, then the words memory holds at both. -/
-def rangeW (rd : Reader) (a j : ℕ) : E :=
-  if j = 0 then gen ^ (255 - a) else if j = 1 then memWord rd a else memWord rd (255 - a)
-
-/-- The encoding's number after group `g` of the digest `D`: its bytes up to byte `g`. -/
-def encN (D : List UInt8) (g : ℕ) : ℕ := leNat (D.take (g + 1))
-
 section Words
 
 variable (rd : Reader) (p : E) (pk : PublicKey) (e : LeafIndex) (m : Message) (sig : Signature)
@@ -59,15 +52,15 @@ def xHonestAt : XName → E
   | .spare => rangeOut [xdH pk m 0, xdH pk m 1, xdH pk m 2, xdH pk m 3, xdH pk m 4, xdRnd sig 1]
   | .his w => lowWord (e.val / 2 ^ (8 * w))
   | .win w => gen ^ (e.val / 2 ^ (8 * w) % 256)
-  | .rcw w j => rangeW rd (e.val / 2 ^ (8 * w) % 256) j
+  | .rcw w j => rcWord rd 255 (e.val / 2 ^ (8 * w) % 256) j
   | .dig => valueWord (xdD pk e m sig)
   | .grp g => gen ^ xdByte pk e m sig g
-  | .rc g j => rangeW rd (xdByte pk e m sig g) j
+  | .rc g j => rcWord rd 255 (xdByte pk e m sig g) j
   | .start i => valueWord (xdVal sig i)
   | .cv i v u => if v = xdByte pk e m sig (i / 4) then valueWord (xdWalk pk e m sig i u) else 0
   | .st k => (keyStream (xdEnds pk e m sig)).getD k 0
   | .prod g => gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (xdByte pk e m sig j)
-  | .encd g => wordN (encN (xdD pk e m sig) g)
+  | .encd g => ∑ j ∈ Finset.range (g + 1), wordN (encConst j (xdByte pk e m sig j))
   | .state j => streamState (xdKeyInput pk e m sig) (j / 13 + 1) (j % 13)
   | .cur z => valueWord (xdNode pk e m sig z)
   | .sib z => valueWord (xdSib sig z)
@@ -79,10 +72,6 @@ end Words
 /-- **The names' honest words** of a signature: at the leaf index it carries. -/
 def xHonest (rd : Reader) (p : E) (pk : PublicKey) (m : Message) (sig : Signature) : XName → E :=
   xHonestAt rd p pk sig.fields.leafIndex m sig
-
-/-- A value's word holds it. -/
-theorem holds_valueWord {v : List UInt8} (hv : v.length = 20) :
-    WordHolds 20 (valueWord v) ∧ wordValue (valueWord v) = v := (eq_valueWord_iff hv).mp rfl
 
 end
 end LeanVM.Guest.B1.Sig

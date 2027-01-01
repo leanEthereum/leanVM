@@ -8,6 +8,7 @@
 
 module
 
+public import LeanVM.Guest.B1.Sig.Names
 public import Common.LeanXmss.Fields
 public import Mathlib.Algebra.BigOperators.Fin
 import Common.LeanXmss.Codec
@@ -21,6 +22,10 @@ Over Keccak-f[1600] in `Id` every routine of the verifier is a function. `verify
 fields' key and signature holds exactly when the message digest `D` is a codeword
 (`LeanXmss.Codeword.Valid`) and the tree fold of the leaf of the chains recovered at `D`'s digits
 reaches the key's root. The guest checks those conditions in this order.
+
+A chain's walk one step further hashes the value it reached at the chain's address of that step
+(`chainWalk_succ`), and the path's fold one level further hashes the node it reached with the sibling at
+that level, ordered by the index's bit (`treeFold_succ`).
 
 The guest dispatches the digest a byte at a time: chain `i`'s digit is digit `i mod 4`, most
 significant first, of byte `i / 4` (`digestDigits_val`), and the codeword's digit sum is the sum of
@@ -69,13 +74,30 @@ def xmssLeaf (P : PublicParameter) (e : LeafIndex) (σ : SignatureFields) (D : D
 def xmssRoot (P : PublicParameter) (e : LeafIndex) (σ : SignatureFields) (D : Digest) : Digest :=
   Id.run (treeFold (m := Id) keccakF1600 P e σ.authenticationPath logLifetime (xmssLeaf P e σ D))
 
+/-! ## Chains and paths, a hash at a time -/
+
+/-- **A chain's walk one step further** hashes the value it reached. -/
+theorem chainWalk_succ (P : PublicParameter) (key : LeafIndex) (i : ChainIndex) (start k : Nat)
+    (v : Digest) (h : start + k < HashSig.chainLength - 1) :
+    Id.run (chainWalk (m := Id) keccakF1600 P key i start (k + 1) v) =
+      Id.run (tweakableHash (m := Id) keccakF1600 P (.chain key i ⟨start + k, h⟩)
+        (littleEndianBytes 20 (Id.run (chainWalk (m := Id) keccakF1600 P key i start k v)))) := by
+  simp only [chainWalk, walkChain, h, ↓reduceDIte]
+  rfl
+
+/-- **The path's fold one level further** hashes the node it reached with the sibling at that
+level, the sibling first at the index's bit `1`. -/
+theorem treeFold_succ (P : PublicParameter) (key : LeafIndex) (path : Fin logLifetime → Digest)
+    {z : Nat} (hz : z < logLifetime) (leaf : Digest) :
+    Id.run (treeFold (m := Id) keccakF1600 P key path (z + 1) leaf) =
+      Id.run (tweakableHash (m := Id) keccakF1600 P (.node (z + 1) (key.val / 2 ^ (z + 1)))
+        (if key.val.testBit z then
+          nodePayload (path ⟨z, hz⟩) (Id.run (treeFold (m := Id) keccakF1600 P key path z leaf))
+        else nodePayload (Id.run (treeFold (m := Id) keccakF1600 P key path z leaf)) (path ⟨z, hz⟩))) := by
+  simp only [treeFold, foldPath, hz, ↓reduceDIte]
+  rfl
+
 /-! ## Digits by bytes -/
-
-/-- Digit `j` of a byte `v`, most significant first. -/
-def byteDigit (v j : ℕ) : ℕ := v / 4 ^ (3 - j) % 4
-
-/-- A byte's digit sum (the guest's `DIGIT_SUMS`). -/
-def digitSum4 (v : ℕ) : ℕ := byteDigit v 0 + byteDigit v 1 + byteDigit v 2 + byteDigit v 3
 
 theorem digitSum4_le (v : ℕ) : digitSum4 v ≤ 12 := by
   unfold digitSum4 byteDigit; omega

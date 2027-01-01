@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsHonestVerify
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.SphincsDigest
-public import LeanVM.Guest.B1.Sig.SphincsHonest
 public import LeanVM.Guest.B1.Sig.SphincsHonestFors
 public import LeanVM.Guest.B1.Sig.DigestRow
 public import LeanVM.Guest.B1.Sig.SphincsHonestHyper
@@ -39,51 +38,23 @@ section P
 
 variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
-/-! ## Words of `K` -/
-
-theorem shIsInK_word (n : ℕ) : IsInK (word n 0) := ofK_isInK (K.ofBits n)
-
-/-! ## The hint's words -/
-
-theorem shH_inK (k : ℕ) : IsInK (shHintE pk m k) := by
-  rw [shHintE_get]
-  refine isInK_getD ?_ k
-  simp only [hintList, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
-  exact ⟨shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _,
-    shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _, shIsInK_word _⟩
+/-! ## The hinted words -/
 
 theorem shH_word {i : ℕ} (hi : i < 5) : ∃ n < 2 ^ 32, shHintE pk m i = word n 0 :=
-  ⟨_, (shHint_ok (pk := pk) (m := m)).p i hi, (shHint_words (σ := sig0)).p i hi⟩
+  ⟨_, (shHint_ok (pk := pk) (m := m)).p i hi, (Hint.ofBytes_words length_shRoot.le (rn := 0) rfl).p i hi⟩
 
-/-- A hinted word of at most four bytes is the word of a number below `2^32`. -/
-theorem lowBytes_word32 {b : List UInt8} (hb : b.length ≤ 4) : ∃ n < 2 ^ 32, Prover.lowBytesWord b = word n 0 := by
-  refine ⟨leNat b, ?_, by rw [lowBytesWord_eq_leNat, List.take_of_length_le (by omega)]⟩
-  calc leNat b < 256 ^ b.length := leNat_lt b
-    _ ≤ 256 ^ 4 := Nat.pow_le_pow_right (by norm_num) hb
-    _ = 2 ^ 32 := by norm_num
+theorem shJunk0_word : ∃ n < 2 ^ 32, shJunk pk m σ 0 = word n 0 := lowBytesWord_lt (by simp)
 
-theorem shJunk0_word : ∃ n < 2 ^ 32, shJunk pk m σ 0 = word n 0 := lowBytes_word32 (by simp)
+theorem shCtr_word (l : ℕ) : ∃ n < 2 ^ 32, shCtrE σ l = word n 0 := lowBytesWord_lt (by simp)
 
-theorem shCtr_word (l : ℕ) : ∃ n < 2 ^ 32, shCtrE σ l = word n 0 := lowBytes_word32 (by simp)
-
-theorem shRnd1_word : ∃ n < 2 ^ 32, shRndE σ 1 = word n 0 :=
-  ⟨_, shR_drop_lt, shRndE_one⟩
-
-/-! ## The hinted words are in `K` -/
-
-/-- A word of a number is in `K`. -/
-theorem inK_of_word {x : E} (h : ∃ n < 2 ^ 32, x = word n 0) : IsInK x := by
-  obtain ⟨n, -, rfl⟩ := h
-  exact shIsInK_word n
+theorem shRnd1_word : ∃ n < 2 ^ 32, shRndE σ 1 = word n 0 := lowBytesWord_lt (by simp [length_shR])
 
 theorem spInK_holds : Cmd.SatList rd (sphHonest pk m σ rd bb p) spInK := by
+  have hH : ∀ k, IsInK (sphHonest pk m σ rd bb p (.h k)) := isInK_claimHint length_shRoot.le
+  have hC : ∀ l, IsInK (sphHonest pk m σ rd bb p (.ctr l)) := fun _ => isInK_lowBytesWord _
   simp only [spInK, Cmd.satList_append, Cmd.satList_unroll]
-  refine ⟨fun k _ _ => ?_, ?_⟩
-  · simp only [Cmd.SatList, Cmd.Sat, and_true]
-    exact ⟨shH_inK _, shH_inK _⟩
-  · simp only [Cmd.SatList, Cmd.Sat, and_true]
-    exact ⟨⟨shH_inK _, inK_of_word shRnd1_word⟩, ⟨inK_of_word shJunk0_word, inK_of_word (shCtr_word 0)⟩,
-      inK_of_word (shCtr_word 1), inK_of_word (shCtr_word 2)⟩
+  exact ⟨fun k _ _ => ⟨⟨hH _, hH _⟩, trivial⟩, ⟨hH _, isInK_lowBytesWord _⟩, ⟨isInK_lowBytesWord _, hC 0⟩, ⟨hC 1, hC 2⟩,
+    trivial⟩
 
 /-! ## The range rows -/
 
@@ -98,120 +69,43 @@ theorem spRangeRows_holds : Cmd.SatList rd (sphHonest pk m σ rd bb p) spRangeRo
 
 /-! ## The ranges -/
 
-theorem sh_bound32 : bound32W = ofK (addressOfIndex 31) := by decide +kernel
-theorem sh_bound64 : bound64W = ofK (addressOfIndex 63) := by decide +kernel
-theorem sh_bound128 : bound128W = ofK (addressOfIndex 127) := by decide +kernel
-theorem sh_bound8 : bound8W = ofK (addressOfIndex 7) := by decide +kernel
-theorem sh_bound256 : bound256W = ofK (addressOfIndex 255) := by decide +kernel
-
-theorem shWin_le' {j : ℕ} (hj : j < 5) : shWin pk m σ j ≤ spWinMax' j := by
+theorem shWin_lt {j : ℕ} (hj : j < 5) : shWin pk m σ j < spWinArms j := by
   have h0 := shL0_lt (pk := pk) (m := m) (σ := σ)
   have h1 := shL1_lt (pk := pk) (m := m) (σ := σ)
-  interval_cases j <;> simp [shWin, spWinMax'] <;> omega
+  interval_cases j <;> simp [shWin, spWinArms] <;> omega
 
 /-- **The index windows' range checks hold.** -/
 theorem spWinRanges_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) spWinRanges := by
-  simp only [spWinRanges, Cmd.satList_unroll]
-  intro j _ hj
-  simp only [Cmd.SatList, and_true]
-  have hle := shWin_le' (pk := pk) (m := m) (σ := σ) (by omega)
-  refine sh_range_rc hm hle (by unfold spWinMax'; split_ifs <;> omega) rfl rfl rfl rfl ?_
-  show spWinBound j = Prover.count (spWinMax' j)
-  rw [count_eq]
-  unfold spWinBound spWinMax'
-  split_ifs
-  · exact sh_bound32
-  · exact sh_bound128
-  · exact sh_bound64
+  rw [spWinRanges, Cmd.satList_unroll]
+  exact fun j _ hj => ⟨range_honest hm (shWin_lt hj) (spWinArms_le j) rfl rfl rfl rfl, trivial⟩
 
-theorem shJunkN_le : ∀ i < 4, shJunkN pk m σ (i + 1) ≤ spJunkMax i := by
+theorem shJunkN_lt_arms : ∀ i < 4, shJunkN pk m σ (i + 1) < spJunkArms i := by
   have b : ∀ k, shByte pk m σ k < 256 := fun k => UInt8.toNat_lt _
   intro i hi
-  interval_cases i <;> simp only [shJunkN, spJunkMax, List.getD_cons_zero, List.getD_cons_succ] <;>
+  interval_cases i <;> simp only [shJunkN, spJunkArms, List.getD_cons_zero, List.getD_cons_succ] <;>
     have := b 31 <;> have := b 21 <;> have := b 22 <;> have := b 26 <;> omega
 
 /-- **The junk's range checks hold.** -/
 theorem spJunkRanges_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) spJunkRanges := by
-  have key : ∀ i < 4, ∀ (x y t1 t2 : SphName) (k : Tm SphName), x = .junk (i + 1) →
-      y = .rcj i 0 → t1 = .rcj i 1 → t2 = .rcj i 2 → k.eval (sphHonest pk m σ rd bb p) = Prover.count (spJunkMax i) →
-      Cmd.Sat rd (sphHonest pk m σ rd bb p) (.range (.v x) (.v y) (.v t1) (.v t2) k) := by
-    intro i hi x y t1 t2 k hx hy ht1 ht2 hk
-    subst hx hy ht1 ht2
-    refine sh_range_rc hm (shJunkN_le i hi) (by interval_cases i <;> norm_num [spJunkMax]) ?_ rfl rfl rfl hk
-    show shJunk pk m σ (i + 1) = _
-    simp [shJunk]
-  refine ⟨key 0 (by norm_num) _ _ _ _ _ rfl rfl rfl rfl ?_, key 1 (by norm_num) _ _ _ _ _ rfl rfl rfl rfl ?_,
-    key 2 (by norm_num) _ _ _ _ _ rfl rfl rfl rfl ?_, key 3 (by norm_num) _ _ _ _ _ rfl rfl rfl rfl ?_, trivial⟩
-  · show bound256W = _; rw [count_eq, sh_bound256]; rfl
-  · show bound64W = _; rw [count_eq, sh_bound64]; rfl
-  · show bound128W = _; rw [count_eq, sh_bound128]; rfl
-  · show bound8W = _; rw [count_eq, sh_bound8]; rfl
+  rw [spJunkRanges, Cmd.satList_unroll]
+  exact fun i _ hi => ⟨range_honest hm (shJunkN_lt_arms i hi) (by interval_cases i <;> decide) rfl rfl rfl rfl, trivial⟩
 
-theorem shFw_le {i : ℕ} (hi : i < 34) : shFw pk m σ i ≤ 31 := by
-  have hs := shS_lt_1024 (pk := pk) (m := m) (σ := σ) (ch := i / 2) (by omega)
+theorem shFw_lt {i : ℕ} (hi : i < 2 * spTrees) : shFw pk m σ i < spArms := by
+  have hs := shS_lt_1024 (pk := pk) (m := m) (σ := σ) (ch := i / 2) (by simp only [spTrees] at hi; omega)
+  show _ < 32
   unfold shFw
   split_ifs <;> omega
 
 /-- **The FORS windows' range checks hold.** -/
 theorem spForsRanges_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome) :
-    Cmd.SatList rd (sphHonest pk m σ rd bb p)
-      (unroll 0 (2 * spTrees) (fun i =>
-        [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const bound32W)])) := by
-  simp only [Cmd.satList_unroll]
-  intro i _ hi
-  simp only [Cmd.SatList, and_true]
-  have : spTrees = 17 := rfl
-  refine sh_range_rc hm (shFw_le (by omega)) (by norm_num) rfl rfl rfl rfl ?_
-  show bound32W = Prover.count 31
-  rw [count_eq, sh_bound32]
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) (unroll 0 (2 * spTrees) fun i =>
+      [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const (rangeBound spArms))]) := by
+  rw [Cmd.satList_unroll]
+  exact fun i _ hi => ⟨range_honest hm (shFw_lt hi) (by decide) rfl rfl rfl rfl, trivial⟩
 
 /-! ## The claim's stores -/
-
-theorem shHint_pBytes : (shHint pk m).pBytes = shP pk := by
-  have hl : ∀ i < 5, (((shP pk).drop (4 * i)).take 4).length = 4 := fun i hi => by
-    simp [length_shP]; omega
-  have h : ∀ i < 5, leBytes (shPn pk i) 4 = ((shP pk).drop (4 * i)).take 4 := fun i hi => by
-    have := leBytes_leNat (((shP pk).drop (4 * i)).take 4)
-    rwa [hl i hi] at this
-  have hc := take_eq_flatMap_chunks (shP pk) 4 5
-  rw [List.take_of_length_le (by rw [length_shP])] at hc
-  simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
-    List.append_nil, List.cons_append] at hc
-  refine Eq.trans ?_ hc.symm
-  show leBytes (shPn pk 0) 4 ++ leBytes (shPn pk 1) 4 ++ leBytes (shPn pk 2) 4 ++ leBytes (shPn pk 3) 4 ++
-    leBytes (shPn pk 4) 4 = _
-  rw [h 0 (by norm_num), h 1 (by norm_num), h 2 (by norm_num), h 3 (by norm_num), h 4 (by norm_num)]
-  simp only [List.append_assoc]
-
-theorem shHint_msgBytes : (shHint pk m).msgBytes = shMsg m := by
-  have hl : ∀ i < 5, (((shMsg m).drop (8 * i)).take 8).length = 8 := fun i hi => by
-    simp [length_shMsg]; omega
-  have h : ∀ i < 5, leBytes (leNat (((shMsg m).drop (8 * i)).take 8)) 8 = ((shMsg m).drop (8 * i)).take 8 :=
-    fun i hi => by
-      have := leBytes_leNat (((shMsg m).drop (8 * i)).take 8)
-      rwa [hl i hi] at this
-  have hc := take_eq_flatMap_chunks (shMsg m) 8 5
-  rw [List.take_of_length_le (by rw [length_shMsg])] at hc
-  simp only [List.range_succ, List.range_zero, List.nil_append, List.flatMap_cons, List.flatMap_nil,
-    List.append_nil, List.cons_append] at hc
-  refine Eq.trans ?_ hc.symm
-  show leBytes (leNat (((shMsg m).drop (8 * 0)).take 8)) 8 ++ leBytes (leNat (((shMsg m).drop (8 * 1)).take 8)) 8 ++
-    leBytes (leNat (((shMsg m).drop (8 * 2)).take 8)) 8 ++ leBytes (leNat (((shMsg m).drop (8 * 3)).take 8)) 8 ++
-    leBytes (leNat (((shMsg m).drop (8 * 4)).take 8)) 8 = _
-  rw [h 0 (by norm_num), h 1 (by norm_num), h 2 (by norm_num), h 3 (by norm_num), h 4 (by norm_num)]
-  simp only [List.append_assoc]
-
-/-- **The claim's cells** are the hint's. -/
-theorem shClaim_cells :
-    Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m)) = (shHint pk m).claimCells := by
-  have e : Node.LeanSphincsClaim.bytes (pk, m) = shRoot pk ++ shP pk ++ shMsg m := rfl
-  rw [e, ← shHint_rootBytes, ← shHint_pBytes, ← shHint_msgBytes,
-    ← Hint.claimCells_bytes (shHint_ok (pk := pk) (m := m))]
-  exact cellsOfBytes_cellsBytes _ fun c hc => by
-    simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- **The claim's stores hold** when the five words at the pointer are the claim's cells. -/
 theorem spStores_holds (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m)))) :
@@ -220,48 +114,25 @@ theorem spStores_holds (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSp
   intro k _ hk
   simp only [Cmd.SatList, Cmd.Sat, and_true]
   have hg := (shHint_words (pk := pk) (m := m) (σ := σ)).gsig_eq (shHint_ok (pk := pk) (m := m))
-  rw [← shClaim_cells] at hg
+  rw [← Hint.ofBytes_cells length_shRoot length_shP length_shMsg] at hg
   have := hc k (by omega)
-  rw [← hg] at this
+  rw [show Node.LeanSphincsClaim.bytes (pk, m) = shRoot pk ++ shP pk ++ shMsg m from rfl, ← hg] at this
   rw [spRawTms_eval k (by omega)]
   exact this
 
 /-! ## `H_msg`'s row -/
 
-theorem shR_bytes : cellBytes (shRndE σ 0) ++ leBytes (leNat ((shR σ).drop 16)) 4 = shR σ := by
-  have h1 : cellBytes (shRndE σ 0) = (shR σ).take 16 := by
-    show cellBytes (Prover.cellOfBytes ((shR σ).take 16)) = _
-    rw [sph_cellBytes_cellOfBytes (by simp [length_shR])]
-    exact List.take_of_length_le (by simp [length_shR])
-  have h2 : leBytes (leNat ((shR σ).drop 16)) 4 = (shR σ).drop 16 := by
-    have := leBytes_leNat ((shR σ).drop 16)
-    rwa [show ((shR σ).drop 16).length = 4 by simp [length_shR]] at this
-  rw [h1, h2, List.take_append_drop]
+theorem shR_bytes : cellBytes (shRndE σ 0) ++ leBytes (shRn σ) 4 = shR σ := by
+  rw [show shRndE σ 0 = Prover.cellOfBytes ((shR σ).take 16) from rfl, cellBytes_cellOfBytes (by simp [length_shR]),
+    List.take_take, Nat.min_self, shRn_spec.2, List.take_append_drop]
 
 /-- **`H_msg`'s row holds.** -/
 theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
-  have hw := shHint_words (pk := pk) (m := m) (σ := σ)
-  have ho := shHint_ok (pk := pk) (m := m)
-  have hrn := shR_drop_lt (σ := σ)
-  obtain ⟨g1, g2, g3, g5, g6, g7⟩ := hw.gdg_eq ho hrn (f := spFrameF) (T := 1)
-  have hblk := sp_digest_block ho hrn (shRndE σ 0)
-  rw [shR_bytes, shHint_pBytes, shHint_rootBytes, shHint_msgBytes] at hblk
-  refine ⟨rfl, rfl, ?_⟩
-  rw [spDig_ins]
-  show KeccakHolds _ ([shRndE σ 0, gdg1 (shHintE pk m) (shRndE σ 1), gdg2 (shHintE pk m), gdg3 (shHintE pk m) _, _,
-    gdg5 (shHintE pk m), gdg6 (shHintE pk m), gdg7 (shHintE pk m) _, _] ++ _) _
-  rw [g1, g2, g3, g5, g6, g7]
-  refine (evenRow_iff rfl).mpr ⟨⟨?_, rfl⟩, ?_⟩
-  · intro x hx
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-  · have hd : (shInput pk m σ).length < 136 := by
-      simp [shInput, Sphincs.OverPermutation.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
-        HashSig.frame, Sphincs.contextString]
-    rw [← xorRate_take, show rate = 136 from rfl, hblk]
-    refine (keccakWrites_8 rfl).mpr (Prod.mk.inj ?_)
-    rw [← digestHalves_digestOf]
-    exact congrArg digestHalves (keccak256_one _ hd)
+  refine (spDigCmd_iff (ρ := sphHonest pk m σ rd bb p) (shHint_words (pk := pk) (m := m)) shHint_ok
+    shRn_spec.1).mpr ⟨rfl, ?_⟩
+  rw [show sphHonest pk m σ rd bb p (.rnd 0) = shRndE σ 0 from rfl, shR_bytes, Hint.ofBytes_pBytes length_shP,
+    Hint.ofBytes_rootBytes length_shRoot, Hint.ofBytes_msgBytes length_shMsg]
+  rfl
 
 end P
 

@@ -73,7 +73,7 @@ theorem path_eq {l : ℕ} (hl : l < 3) :
 /-- The FORS trees' roots, as `Prover.sphincsHints` computes them. -/
 def shRootsRaw (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) : List (List UInt8) :=
   ((shIndices pk m σ).zip σ.forsOpenings).zipIdx.map fun ((s, opening), c) =>
-    let node := Sphincs.forsNode (shP pk) (shTree pk m σ) (shLeaf pk m σ) c
+    let node := Sphincs.forsNode (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) c
     HashSig.climb node (node 0 s (opening.take HashSig.valueBytes)) s
       (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes (opening.drop HashSig.valueBytes))
 
@@ -94,19 +94,19 @@ theorem climb_stmt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : 
 /-- The roots as `Prover.sphincsHints` computes them are the FORS trees' top nodes. -/
 theorem shRootsRaw_eq : shRootsRaw pk m σ = shRoots pk m σ := by
   unfold shRootsRaw
-  rw [forsOpenings_eq, shIndices_eq, zip_map_range', zipIdx_map_range, List.map_map]
+  rw [forsOpenings_eq, shIndices_eq, zip_map_range, zipIdx_map_range, List.map_map]
   refine List.map_congr_left fun ch hc => ?_
-  show HashSig.climb (Sphincs.forsNode (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch)
-    (Sphincs.forsNode (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0 (shS pk m σ ch)
+  show HashSig.climb (Sphincs.forsNode (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch)
+    (Sphincs.forsNode (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch 0 (shS pk m σ ch)
       ((shOpen σ ch).take HashSig.valueBytes)) (shS pk m σ ch)
     (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes ((shOpen σ ch).drop HashSig.valueBytes)) = _
   rw [siblings_eq (List.mem_range.mp hc)]
-  exact climb_stmt (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch)
+  exact climb_stmt (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch)
     _ _ _ 10
 
 /-- The FORS key, as `Prover.sphincsHints` computes it. -/
 def shForsKeyRaw (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) : List UInt8 :=
-  HashSig.th (shP pk) (HashSig.address 0 (shTree pk m σ) 4 (shLeaf pk m σ)) (shRootsRaw pk m σ).flatten
+  HashSig.th (shP pk) (HashSig.address 0 (shTreeL pk m σ 0) 4 (shLeafL pk m σ 0)) (shRootsRaw pk m σ).flatten
 
 /-- It is the value the bottom layer signs. -/
 theorem shForsKeyRaw_eq : shForsKeyRaw pk m σ = shSigned pk m σ 0 := by
@@ -221,7 +221,7 @@ theorem fors_hints_eq :
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z =>
           Prover.indexWord (shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2) /
             2 ^ z))]) := by
-  rw [forsOpenings_eq, shIndices_eq, zip_map_range', List.flatMap_map]
+  rw [forsOpenings_eq, shIndices_eq, zip_map_range, List.flatMap_map]
   refine List.flatMap_congr fun ch hc => ?_
   show [("sp_fors", [E.ofBytes ((shOpen σ ch).take HashSig.valueBytes)]),
     ("sp_fors_sibs", (HashSig.chunks Sphincs.forsTreeHeight HashSig.valueBytes
@@ -288,7 +288,7 @@ variable {rd : Reader} {bb p : E}
 theorem stream_claim :
     (List.range 13).map (fun j => sphHonest pk m σ rd bb p (.h j)) =
       Prover.claimHint (shRoot pk) (shP pk) (shMsg m) :=
-  map_getD_range _ 0 (by rw [shClaimHint_eq]; rfl)
+  map_getD_range _ 0 (by rw [claimHint_eq length_shRoot.le]; rfl)
 
 theorem stream_rand :
     (List.range 2).map (fun j => sphHonest pk m σ rd bb p (.rnd j)) = Prover.randomizerHint (shR σ) :=

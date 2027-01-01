@@ -22,10 +22,10 @@ import Mathlib.Tactic.Ring
 Each of the twenty groups' dispatches takes the arm `v` of its selector (`xgArm`: the `match` pins
 `groups[g]` to `g^v`), which fixes the group's four digits, its product and its encoding. The
 products multiply to `g` to the digit sums (`xgProd`), the encodings assemble the digest's word
-(`xgEnc`), whose byte `g` is so the arm `v` of group `g` (`xGroups_bytes`). Then the digest is a
+(`encd_word`), whose byte `g` is so the arm `v` of group `g` (`xGroups_bytes`). Then the digest is a
 codeword (`xGroups_digest`: digit sum `160`) and every chain's end is the walk from its digit
 (`xGroups_chains`): in arm `v`, chain `i = 4 g + j` is `wotsChain` from the digit `byteDigit v j`
-(`wotsChain_iff`). A chain at its top digit has no row: its end is the value the stream holds, which is
+(`wotsChain_sound`). A chain at its top digit has no row: its end is the value the stream holds, which is
 its value in the signature read off the words (`xChainVal`).
 
 `xKey_sound`: the leaf is the hash of `P ‖ address 0 0 1 e` and the eighty ends.
@@ -40,11 +40,6 @@ open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanV
 
 variable {rd : Reader} {ρ : XName → E}
 
-theorem digSum_eq (v : ℕ) : digSum v = digitSum4 v := by
-  unfold digSum digitSum4 byteDigit
-  norm_num
-  omega
-
 theorem xTargetW_eq : xTargetW = gen ^ 160 := by
   rw [gen_pow_eq_ofK]; rfl
 
@@ -53,50 +48,45 @@ theorem xTargetW_eq : xTargetW = gen ^ 160 := by
 /-- The arm a group's dispatch takes: the exponent of its selector. -/
 noncomputable def xgArm (ρ : XName → E) (g : ℕ) : ℕ := logG (ρ (.grp g)) 256
 
-/-- **A group's dispatch takes the arm of its selector's exponent**, below `256`. -/
-theorem xgGroup_arm {g : ℕ}
-    (hm : Cmd.SatList rd ρ [.match_ (.v (.grp g)) ((List.range 256).map (lxGroup g))]) :
-    xgArm ρ g < 256 ∧ Cmd.SatList rd ρ (lxGroup g (xgArm ρ g)) := by
-  have hm1 : Cmd.SatArms rd ρ (ρ (.grp g)) 0 ((List.range 256).map (lxGroup g)) :=
-    (Cmd.satList_cons.mp hm).1
-  obtain ⟨i, hi, e, hs⟩ := (Cmd.satArms_iff 0 _).mp hm1
-  simp only [List.length_map, List.length_range] at hi
-  have hk : xgArm ρ g = i := logG_eq hi (by norm_num) (by simpa using e)
-  rw [hk]
-  exact ⟨hi, by simpa using hs⟩
-
 /-- The pieces `xGroups` gives: each group's dispatch at its arm, and the last two commands. -/
 theorem xGroups_split (hg : Cmd.SatList rd ρ xGroups) :
     (∀ g < 20, xgArm ρ g < 256 ∧ Cmd.SatList rd ρ (lxGroup g (xgArm ρ g))) ∧
       ρ .dig = ρ (.encd 19) ∧ ρ (.prod 19) = xTargetW := by
   rw [xGroups, Cmd.satList_append, Cmd.satList_unroll] at hg
   obtain ⟨hA, hB⟩ := hg
-  refine ⟨fun g hg20 => xgGroup_arm (hA g (Nat.zero_le _) hg20), ?_⟩
-  simpa [Cmd.SatList, Cmd.Sat, Tm.eval] using hB
+  refine ⟨fun g hg20 => ?_, ?_⟩
+  · have h := dispatch_arm (by decide) (hA g (Nat.zero_le _) hg20).1
+    exact ⟨h.1, h.2.2⟩
+  · simpa [Cmd.SatList, Cmd.Sat, Tm.eval] using hB
 
 /-- A group arm's commands: its four chains, its product and its encoding. -/
 theorem lxGroup_split {g k : ℕ} (h : Cmd.SatList rd ρ (lxGroup g k)) :
     (∀ j < 4, Cmd.SatList rd ρ (xChain (4 * g + j) k (byteDigit k j))) ∧
-      ρ (.prod g) = (prodTerm g k).eval ρ ∧ ρ (.encd g) = (encTerm g k).eval ρ := by
+      ρ (.prod g) = (prodTerm g k).eval ρ ∧ ρ (.encd g) = (encodeTerm .encd encConst g k).eval ρ := by
   simp only [lxGroup, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.Sat] at h
   exact ⟨fun j hj => h.1 j (Nat.zero_le _) hj, h.2.1, h.2.2.1⟩
 
 /-! ## The products -/
 
+/-- **The product after group `g`** in arm `v g` is `g` to the digit sums so far, when the product before it is. -/
+theorem prodTerm_eval {v : ℕ → ℕ} {g : ℕ}
+    (hp : g ≠ 0 → ρ (.prod (g - 1)) = gen ^ ∑ j ∈ Finset.range g, digitSum4 (v j)) :
+    (prodTerm g (v g)).eval ρ = gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (v j) := by
+  have hw : word (2 ^ digitSum4 (v g)) 0 = gen ^ digitSum4 (v g) :=
+    word_two_pow_eq_gen (by have := digitSum4_le (v g); omega)
+  unfold prodTerm
+  split
+  · rename_i h0
+    subst h0
+    simp only [Tm.eval, hw, Nat.zero_add, Finset.sum_range_one]
+  · rename_i h0
+    simp only [Tm.eval, hp h0, hw, ← pow_add, Finset.sum_range_succ]
+
 /-- **The products**: after group `g`, `g` to the digit sums of the groups so far. -/
 theorem xgProd (hp : ∀ g < 20, ρ (.prod g) = (prodTerm g (xgArm ρ g)).eval ρ) :
-    ∀ g < 20, ρ (.prod g) = gen ^ ∑ g' ∈ Finset.range (g + 1), digitSum4 (xgArm ρ g') := by
-  intro g hg
-  have hw : ∀ g', word (2 ^ digSum (xgArm ρ g')) 0 = gen ^ digitSum4 (xgArm ρ g') := fun g' => by
-    rw [digSum_eq, word_two_pow_eq_gen (by have := digitSum4_le (xgArm ρ g'); omega)]
-  induction g with
-  | zero =>
-    rw [hp 0 (by omega)]
-    simp only [prodTerm, ↓reduceIte, xPow, kn, Tm.eval, hw, Nat.zero_add, Finset.sum_range_one]
-  | succ g ih =>
-    rw [hp (g + 1) hg]
-    simp only [prodTerm, Nat.add_one_ne_zero, ↓reduceIte, xPow, kn, Tm.eval, Nat.add_sub_cancel, hw]
-    rw [ih (by omega), ← pow_add, Finset.sum_range_succ _ (g + 1)]
+    ∀ g < 20, ρ (.prod g) = gen ^ ∑ g' ∈ Finset.range (g + 1), digitSum4 (xgArm ρ g')
+  | 0, hg => (hp 0 hg).trans (prodTerm_eval fun h => absurd rfl h)
+  | g + 1, hg => (hp _ hg).trans (prodTerm_eval fun _ => xgProd hp g (by omega))
 
 /-- **The digits sum to leanXMSS's target**, from the last product. -/
 theorem xgDigitSum (hp : ∀ g < 20, ρ (.prod g) = (prodTerm g (xgArm ρ g)).eval ρ)
@@ -111,22 +101,13 @@ theorem xgDigitSum (hp : ∀ g < 20, ρ (.prod g) = (prodTerm g (xgArm ρ g)).ev
 
 /-! ## The encodings -/
 
-/-- **The digest's word**: after group `g`, the sum of groups `0` to `g`'s bytes at their places. -/
-theorem xgEnc (henc : ∀ g < 20, ρ (.encd g) = (encTerm g (xgArm ρ g)).eval ρ) :
-    ∀ g < 20, ρ (.encd g) = ∑ g' ∈ Finset.range (g + 1), eOfNat192 (xgArm ρ g' * 2 ^ (8 * g')) := by
-  intro g hg
-  induction g with
-  | zero =>
-    rw [henc 0 hg, Finset.sum_range_one, ← wordN_eq]
-    rfl
-  | succ g ih =>
-    rw [henc (g + 1) hg, Finset.sum_range_succ, ← ih (by omega), encTerm, ite_eq_right (by omega), Nat.add_sub_cancel]
-    split
-    · rename_i h0
-      rw [h0, Nat.zero_mul, eOfNat192_zero, add_zero]
-      rfl
-    · rw [← wordN_eq]
-      rfl
+theorem encConst_zero (g : ℕ) : encConst g 0 = 0 := Nat.zero_mul _
+
+/-- **The digest's word** is that of the groups' arms as bytes, when the last encoding is. -/
+theorem encd_word {v : ℕ → ℕ} (hv : ∀ g < 20, v g < 256) {w : E}
+    (h : w = ∑ g ∈ Finset.range 20, wordN (encConst g (v g))) :
+    w = valueWord ((List.range 20).map fun g => UInt8.ofNat (v g)) :=
+  digest_word hv (h.trans (Finset.sum_congr rfl fun _ _ => wordN_eq _))
 
 /-- The digest's bytes. -/
 abbrev xgDigest (ρ : XName → E) : List UInt8 := wordValue (ρ .dig)
@@ -136,7 +117,8 @@ theorem xGroups_bytes (hg : Cmd.SatList rd ρ xGroups) :
     ∀ g < 20, ((xgDigest ρ).getD g 0).toNat = xgArm ρ g := by
   obtain ⟨hA, hd, -⟩ := xGroups_split hg
   have hk : ∀ g < 20, xgArm ρ g < 256 := fun g hg => (hA g hg).1
-  have hD := digest_word hk (hd.trans (xgEnc (fun g hg ↦ (lxGroup_split (hA g hg).2).2.2) 19 (by norm_num)))
+  have hD := encd_word hk (hd.trans
+    (encodeTerm_sum encConst_zero (fun g hg ↦ (lxGroup_split (hA g hg).2).2.2) 19 (by norm_num)))
   intro g hg20
   rw [xgDigest, ((eq_valueWord_iff (by simp)).mp hD).2, List.getD_eq_getElem?_getD]
   simp only [List.getElem?_map, List.getElem?_range, hg20, Option.map_some, Option.getD_some,
@@ -172,16 +154,9 @@ top over its prefixes, from its value in the signature. -/
 theorem xChain_sound (c : XmssWords ρ h rn e) {i v d : ℕ} (hi : i < 80) (hd : d < 4)
     (hc : Cmd.SatList rd ρ (xChain i v d)) :
     xChainEnd ρ i = kWalk (xChainPre h.pBytes e i) d (3 - d) (xChainVal ρ i d) := by
-  by_cases h3 : d = 3
-  · subst h3
-    rw [xChainVal, ite_eq_left rfl]
-    rfl
-  · have := ((wotsChain_iff (by omega) (fun j _ ↦ c.chain_holds (by omega) j)
-      (fun j _ ↦ c.chain_pre (by omega) j)).mp hc).2.2
-    rw [streamCells_map] at this
-    rw [xChainEnd, streamValue, show streamCells (fun k ↦ ρ (.st k)) i = _ from this, xChainVal, ite_eq_right h3,
-      cutValue_cutWords (streamCut_le i) (length_kWalk (length_wordValue _) _ _)]
-    rfl
+  have := wotsChain_sound (pre := xChainPre h.pBytes e i) (by omega) (fun j ↦ c.chain_row (by omega) j) hc
+  rw [xChainVal, xChainEnd]
+  exact this
 
 /-- **The chains**: every chain `i < 80`'s end is the walk from its digit `xDigit D i` in the digest `D`
 to the top over its prefixes, from its value in the signature. -/
@@ -202,7 +177,7 @@ theorem xGroups_chains (c : XmssWords ρ h rn e) (hg : Cmd.SatList rd ρ xGroups
 theorem xKey_sound (c : XmssWords ρ h rn e) (hk : Cmd.SatList rd ρ xKey) :
     ρ (.cur 0) = valueWord (kHash (xLeafPre h.pBytes e ++ (List.range 80).flatMap (xChainEnd ρ))) := by
   have := streamHash_sound streamOk_80 hk
-  rwa [keyInput, c.leaf_pre] at this
+  rwa [keyInput, c.leaf_row.2] at this
 
 end
 end LeanVM.Guest.B1.Sig

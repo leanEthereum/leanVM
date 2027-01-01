@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SharedSpe
 public import LeanVM.Guest.B1.Sig.SphincsGlue
 public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.SphincsLinksAll

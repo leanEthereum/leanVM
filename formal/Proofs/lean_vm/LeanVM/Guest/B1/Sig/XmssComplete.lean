@@ -8,16 +8,12 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssPops
-public import LeanVM.Guest.B1.Sig.XmssHonestTop
+public import LeanVM.Guest.B1.Sig.XmssHonestWin
 public import LeanVM.Guest.B1.Sig.XmssLinksAll
 public import LeanVM.Guest.B1.Sig.TopPops
 public import LeanVM.Guest.B1.Sig.Frame
-public import LeanVM.Guest.B1.Sig.XmssFrame
 public import LeanVM.Guest.B1.Sig.XmssSegPops
 public import LeanVM.Guest.B1.Sig.BlockPops
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop3
-import LeanVM.Guest.B1.Sig.Codeword
 import Mathlib.Tactic.NormNum
 import LeanVM.Core.Value.Bits
 
@@ -27,12 +23,10 @@ import LeanVM.Core.Value.Bits
 On a memory holding its first `256` words and, at the claim's pointer, the claim of a key and a
 message, a signature that verifies makes `xmssRef` hold at the honest words (`xmssRef_honest`).
 
-The statements `xSeg` name the pointer and the values they define, `xLo ..< xHi`
-(`XmssFrame.x_frame`), so names satisfying the commands make them hold of `xPatch σ ρ`
-(`xmss_complete_of_sat`, on the link's `xmss_bwd`). Their pops are their items, each dispatch its
-arm's (`TopPops.topPopsV`), which the link's map reads as the honest names' words
-(`XmssSegPops`): the signature's hints in the guest's order (`xmss_fallPops`, `xmssPops`). Hence
-`verify_lean_xmss_complete`.
+The statements `xSeg` name the pointer and the values they define, `xLo ..< xHi` (`XmssSegPops.x_frame`), so names
+satisfying the commands make them hold of `xPatch σ ρ` (`xmss_complete_of_sat`, on the link's `xmss_bwd`). They pop
+the runs of their hints, which the link's map reads as the names' words (`XmssSegPops.x_chk`): at the honest ones, the
+signature's hints in the guest's order (`xmss_fallPops`, `xmssPops`). Hence `verify_lean_xmss_complete`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -44,12 +38,6 @@ open LeanVM.Node LeanVM.Guest.Prover
 @[expose] public section
 
 /-! ## The segment -/
-
-/-- The first value `xSeg` defines, the claim's first hinted cell. -/
-def xLo : ℕ := val% «main_loop3» "h[0]"
-
-/-- The first value after it, the counter's step. -/
-def xHi : ℕ := val% «main_loop3» "s5#0"
 
 /-- The valuation taking `xMap.sig ρ` on `xLo ..< xHi` and `σ` elsewhere. -/
 noncomputable def xPatch (σ : Val) (ρ : XName → E) : Val := fun v =>
@@ -71,9 +59,9 @@ theorem xmss_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : XName 
       (by rw [Stmt.HoldsList]; exact hn)
     rw [List.append_nil] at hb
     refine (holdsList_congr xSeg (fun v hv => ?_) next kret).mp hb
-    have hok := x_frame v hv
+    have hok := List.all_eq_true.mp x_frame v hv
     obtain ⟨p, tg, k⟩ := v
-    simp only [xValOkN, Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, Nat.beq_eq, Nat.ble_eq,
+    simp only [xValOk, Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, Nat.beq_eq, Nat.ble_eq,
       Nat.blt_eq] at hok
     obtain ⟨⟨rfl, rfl⟩, rfl | ⟨h3, h4⟩⟩ := hok
     · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by decide), ← hsg]
@@ -81,10 +69,6 @@ theorem xmss_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : XName 
     · rw [xPatch, ite_eq_left ⟨rfl, rfl, h3, h4⟩]
 
 /-! ## The segment's pops -/
-
-/-- The exponent of `g^a`, `a < 256`. -/
-theorem xc_logG_gen_pow_256 {a : ℕ} (ha : a < 256) : logG (gen ^ a) 256 = a :=
-  logG_eq ha (by norm_num) (gen_pow_eq_ofK a)
 
 section SegPops
 
@@ -99,57 +83,15 @@ theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonestA
   have hσ : ∀ k, xLo ≤ k → k < xHi → σ'' (.n k) = xMap.sig ρ (.n k) := by
     intro k h1 h2
     rw [← hag k h2, xPatch, ite_eq_left ⟨rfl, rfl, h1, h2⟩]
-  have hs := x_selOk
-  rw [Bool.and_eq_true] at hs
-  have hs1 := List.all_eq_true.mp hs.1
-  have hs2 := List.all_eq_true.mp hs.2
-  have hgrp : ∀ g < 20, σ'' (.n (xvGrp + g)) = gen ^ xdByte pk e m sig g := fun g hg =>
-    valOk_sound (hs1 g (List.mem_range.mpr hg)) ρ hσ
-  have hwin : ∀ w < 4, σ'' (.n (xvWin + w)) = gen ^ (e.val / 2 ^ (8 * w) % 256) := fun w hw =>
-    valOk_sound (hs2 w (List.mem_range.mpr hw)) ρ hσ
-  set sel : V → ℕ := fun x => logG (σ'' x) 256 with hsel
-  have hselG : ∀ g < 20, sel (.n (xvGrp + g)) = xdByte pk e m sig g := fun g hg => by
-    rw [hsel]; dsimp only; rw [hgrp g hg, xc_logG_gen_pow_256 (xdByte_lt g)]
-  have hsp := topOkV_splicePops (rd := read) (σ := σ'') sel xSeg [] x_topOk (by rw [x_calls]; rfl) (by
-    rw [x_matches]
-    intro q hq
-    simp only [List.mem_append, List.mem_map, List.mem_range] at hq
-    rcases hq with ⟨g, hg, rfl⟩ | ⟨w, hw, rfl⟩
-    · have hb := xdByte_lt (pk := pk) (e := e) (m := m) (sig := sig) g
-      refine ⟨by rw [hselG g hg]; exact hb, by rw [hselG g hg]; omega, ?_⟩
-      rw [hselG g hg, hgrp g hg, gen_pow_eq_ofK]
-    · have hw' : e.val / 2 ^ (8 * w) % 256 < 256 := Nat.mod_lt _ (by decide)
-      have e' : sel (.n (xvWin + w)) = e.val / 2 ^ (8 * w) % 256 := by
-        rw [hsel]; dsimp only; rw [hwin w hw, xc_logG_gen_pow_256 hw']
-      refine ⟨by rw [e']; exact hw', by rw [e']; omega, ?_⟩
-      rw [e', hwin w hw, gen_pow_eq_ofK])
-  have hf := fallPops_of_splicePops hsp
-  rw [topPopsV_eq sel xSeg [] x_calls, flatMap_selItems sel _ (by rw [x_shape]; exact x_nodup), x_shape] at hf
+  have hf := fallPops_of_splicePops (chkS_splicePops (rd := read) ρ hσ _ xEx [] x_chk rfl fun t n A hA => by
+    have hm := mem_matsOf hA
+    rw [x_mats, List.mem_append, List.mem_map, List.mem_map] at hm
+    have key : ∀ a < 256, a < 2 ^ 64 - 1 ∧ gen ^ a = ofK (addressOfIndex a) := fun a ha => ⟨by omega, gen_pow_eq_ofK a⟩
+    rcases hm with ⟨g, -, he⟩ | ⟨w, -, he⟩ <;> cases he
+    · exact ⟨_, xdByte_lt g, key _ (xdByte_lt g)⟩
+    · exact ⟨e.val / 2 ^ (8 * w) % 256, Nat.mod_lt _ (by decide), key _ (Nat.mod_lt _ (by decide))⟩)
   refine FallPops.congr_pops hf ?_
-  set A := armsAt (topItemsS xSeg)
-  -- the four parts of the shape
-  simp only [xShape, List.flatMap_append, List.map_append, List.flatMap_map]
-  have hid : ∀ l : List (String × Dest), l.flatMap (fun a ↦ shapeItems sel A (Sum.inl a)) = l := fun l => by
-    induction l <;> simp_all [shapeItems]
-  have hpre := itemsOk_pops (rd := read) ρ hσ _ _ x_preOk
-  have hpost := itemsOk_pops (rd := read) ρ hσ _ _ x_postOk
-  -- a dispatch whose arms pop nothing pops nothing: the groups' and the windows'
-  have hnil : ∀ x, ((A x).all fun a => armItems a == some []) = true → shapeItems sel A (.inr x) = [] := by
-    intro x hx
-    simp only [shapeItems]
-    rw [List.getD_eq_getElem?_getD]
-    cases e : (A x)[sel x]? with
-    | none => rfl
-    | some a => rw [Option.getD_some, beq_iff_eq.mp (List.all_eq_true.mp hx a (List.mem_of_getElem? e))]; rfl
-  have hwins : (List.range 4).flatMap (fun w => shapeItems sel A (.inr (.n (xvWin + w)))) = [] :=
-    List.flatMap_eq_nil_iff.mpr fun w hw => hnil _ (List.all_eq_true.mp x_winOk w hw)
-  have hgroups : (List.range 20).flatMap (fun g => shapeItems sel A (.inr (.n (xvGrp + g)))) = [] :=
-    List.flatMap_eq_nil_iff.mpr fun g hg => hnil _ (List.all_eq_true.mp x_groupOk g hg)
-  rw [hwins, hgroups]
-  simp only [List.map_nil, List.append_nil]
-  rw [hid, hid, hpre, hpost]
-  simp only [xPreExp, xPostExp, List.map_cons, List.map_nil, List.map_map, Function.comp_def, Tm.eval]
-  rw [xh_claimHint, xh_randHint, xh_indexHint, xh_windowsHint, xh_digitsHint, xh_startsHint, xh_streamHint,
+  rw [xPops_eq, xh_claimHint, xh_randHint, xh_indexHint, xh_windowsHint, xh_digitsHint, xh_startsHint, xh_streamHint,
     xh_sibsHint, xh_qHint]
   rfl
 

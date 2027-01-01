@@ -32,24 +32,6 @@ open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.C
 
 /-! ## The bits of the steps' constants -/
 
-theorem testBit_small {c j : ℕ} (hc : c < 2) : c.testBit j = (decide (j = 0) && decide (c = 1)) := by
-  interval_cases c <;> cases j <;> simp [Nat.testBit_succ]
-
-/-- A term of `spPlace` at any bit `r`: `k`'s bit `i` where the field's bit `i` sits. -/
-theorem testBit_placeTerm' {e i k q r : ℕ} :
-    (if spCellQ (e + i) = q then k / 2 ^ i % 2 * 2 ^ spCellR (e + i) else 0).testBit r =
-      (decide (spCellQ (e + i) = q ∧ spCellR (e + i) = r) && k.testBit i) := by
-  by_cases hq : spCellQ (e + i) = q
-  · have hk : k.testBit i = decide (k / 2 ^ i % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
-    rw [ite_eq_left hq, Nat.testBit_mul_two_pow, testBit_small (Nat.mod_lt _ (by norm_num)), hk]
-    by_cases hr : spCellR (e + i) = r
-    · subst hr; simp [hq]
-    · by_cases hle : spCellR (e + i) ≤ r
-      · have : r - spCellR (e + i) ≠ 0 := by omega
-        simp [hq, hr, hle, this]
-      · simp [hq, hr, hle]
-  · simp [hq]
-
 /-- A field none of whose bits sits at `(q, r)` places no bit there. -/
 theorem spPlace_testBit_false {e n k q r : ℕ} (h : ∀ i < n, ¬(spCellQ (e + i) = q ∧ spCellR (e + i) = r)) :
     (spPlace e n k q).testBit r = false := by
@@ -57,7 +39,7 @@ theorem spPlace_testBit_false {e n k q r : ℕ} (h : ∀ i < n, ¬(spCellQ (e + 
   have : ∀ i ∈ List.range n, ∀ b, (((if spCellQ (e + i) = q then k / 2 ^ i % 2 * 2 ^ spCellR (e + i) else 0).testBit r)
       ^^ b) = b := by
     intro i hi b
-    rw [testBit_placeTerm', decide_eq_false (h i (List.mem_range.mp hi))]
+    rw [testBit_placeTerm, decide_eq_false (h i (List.mem_range.mp hi))]
     simp
   rw [foldr_congr_mem (g := fun _ b => b) this]
   induction (List.range n) <;> simp_all
@@ -228,126 +210,6 @@ theorem sp_cells_nat {N0 N1 : ℕ} (h0 : N0 < 2 ^ 128) (h1 : N1 < 2 ^ 128) :
         Nat.testBit_lt_two_pow (lt_of_lt_of_le hJ (Nat.pow_le_pow_right (by norm_num) (by omega)))]
       rfl
 
-/-! ## The accumulators -/
-
-/-- Whether the last writer of cell `q` before step `s` is `spAccLast`: nothing between writes it. -/
-def spLastOkB (q s : ℕ) : Bool :=
-  match spAccLast q s with
-  | none => (List.range s).all fun j => !spWrites q j
-  | some s' => decide (s' < s) && spWrites q s' && (List.range' (s' + 1) (s - s' - 1)).all fun j => !spWrites q j
-
-theorem spLastOkAll : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOkB q s = true := by
-  decide +kernel
-
-theorem spLastOk_spec {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s = true) :
-    (match spAccLast q s with
-      | none => ∀ j < s, spWrites q j = false
-      | some s' => s' < s ∧ spWrites q s' = true ∧ ∀ j, s' < j → j < s → spWrites q j = false) := by
-  have := spLastOkAll q hq s hs hw
-  unfold spLastOkB at this
-  split at this <;> rename_i hl
-  · intro j hj
-    simpa using List.all_eq_true.mp this j (List.mem_range.mpr hj)
-  · simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at this
-    obtain ⟨⟨h1, h2⟩, h3⟩ := this
-    refine ⟨h1, h2, fun j hj1 hj2 => ?_⟩
-    simpa using h3 j (List.mem_range'_1.mpr ⟨hj1, by omega⟩)
-
-/-- **The accumulators' equations at the honest words**: each step writing a cell adds its constant
-at its value to the accumulator before it. -/
-theorem acc_step {ρ : SphName → E} {kv : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
-    (hA : ∀ q < 2, ∀ s < 39, spWrites q s = true →
-      ρ (.acc q s) = wordN (xorL ((List.range (s + 1)).map fun j => spCst j (kv j) q))) :
-    ∀ s < 39, ∀ q < 2, spWrites q s = true →
-      ρ (.acc q s) = (spAccTerm q s (spCst s (kv s) q)).eval ρ := by
-  intro s hs q hq hw
-  set c : ℕ → ℕ := fun j => spCst j (kv j) q with hc
-  have hz : ∀ j < 39, spWrites q j = false → c j = 0 := fun j hj h => spCst_zero j hj _ (hk j hj) q hq h
-  have hok := spLastOk_spec hq hs hw
-  rw [hA q hq s hs hw, xorL_range_succ]
-  cases hl : spAccLast q s with
-  | none =>
-    simp only [hl] at hok
-    have h0 := xorL_range_skip c 0 s fun j _ hj => hz j (by omega) (hok j (by omega))
-    simp only [Nat.zero_add, List.range_zero, List.map_nil] at h0
-    rw [h0]
-    simp only [spAccTerm, hl, Tm.eval]
-    show wordN (0 ^^^ c s) = wordN (c s)
-    rw [Nat.zero_xor]
-  | some s' =>
-    simp only [hl] at hok
-    obtain ⟨hlt', hw', hmid⟩ := hok
-    have hprev := hA q hq s' (by omega) hw'
-    have hskip := xorL_range_skip c (s' + 1) (s - s' - 1) fun j h1 h2 => hz j (by omega) (hmid j (by omega) (by omega))
-    rw [show s' + 1 + (s - s' - 1) = s by omega] at hskip
-    rw [hskip]
-    simp only [spAccTerm, hl]
-    split
-    · rename_i h0
-      rw [h0, Nat.xor_zero]
-      show _ = ρ (.acc q s')
-      rw [hprev]
-    · show _ = ρ (.acc q s') + wordN (c s)
-      rw [hprev, wordN_add]
-
-/-! ## The index and the FORS leaves from the fields -/
-
-/-- **The digest's fields give the windows' index and the FORS trees' leaves** (`sp_md_nat` for a
-digest read as bytes). -/
-theorem sp_md_fields (D : List UInt8) (hlen : D.length = 32) {kv : ℕ → ℕ}
-    (hf : ∀ s < 39, HashSig.ofBigEndian (D.take 27) / 2 ^ spE s % 2 ^ spN s = kv s) :
-    spMdOf D = (spIndexN kv, spIndicesN kv) := by
-  generalize hT' : HashSig.ofBigEndian (D.take 27) = T at hf
-  have hsplit : D.take 27 = D.take 22 ++ ((D.drop 22).take 4 ++ [D.getD 26 0]) := by
-    have e1 := List.take_succ_eq_append_getElem (l := D) (i := 26) (by omega)
-    have e2 : D.take 26 = D.take 22 ++ (D.drop 22).take 4 := by show D.take (22 + 4) = _; exact List.take_add ..
-    rw [show (27 : ℕ) = 26 + 1 from rfl, e1, e2, List.getD_eq_getElem _ _ (by omega), List.append_assoc]
-  have hl4 : ((D.drop 22).take 4).length = 4 := by simp; omega
-  have hb4 := toNat_lt ((D.drop 22).take 4)
-  rw [hl4] at hb4
-  have hd26 := (D.getD 26 0).toNat_lt
-  have hTe : T = HashSig.ofBigEndian (D.take 22) * 2 ^ 40 + (HashSig.ofBigEndian ((D.drop 22).take 4) * 256 +
-      (D.getD 26 0).toNat) := by
-    rw [← hT', hsplit, toNat_append, toNat_append]
-    simp [HashSig.ofBigEndian, hl4]
-  unfold spMdOf
-  refine Prod.ext ?_ ?_
-  · have f34 := hf 34 (by omega)
-    have f35 := hf 35 (by omega)
-    have f36 := hf 36 (by omega)
-    have f37 := hf 37 (by omega)
-    have f38 := hf 38 (by omega)
-    simp only [spE, spN] at f34 f35 f36 f37 f38
-    norm_num at f34 f35 f36 f37 f38
-    show _ = spIndexN kv
-    unfold spIndexN
-    generalize (D.getD 26 0).toNat = b at hd26 hTe ⊢
-    generalize HashSig.ofBigEndian ((D.drop 22).take 4) = B at hb4 hTe ⊢
-    generalize HashSig.ofBigEndian (D.take 22) = X at hTe
-    norm_num at hb4 hd26 ⊢
-    omega
-  · show _ = spIndicesN kv
-    unfold spIndicesN
-    refine List.map_congr_left fun c hc => ?_
-    have hc : c < 17 := List.mem_range.mp hc
-    have fl := hf (2 * c) (by omega)
-    have fh := hf (2 * c + 1) (by omega)
-    have el : spE (2 * c) = 206 - 10 * c := by unfold spE; rw [ite_eq_left (by omega)]; omega
-    have eh : spE (2 * c + 1) = 206 - 10 * c + 5 := by unfold spE; rw [ite_eq_left (by omega)]; omega
-    have nl : spN (2 * c) = 5 := by unfold spN; rw [ite_eq_left (by omega)]
-    have nh : spN (2 * c + 1) = 5 := by unfold spN; rw [ite_eq_left (by omega)]
-    rw [el, nl] at fl
-    rw [eh, nh, pow_add, ← Nat.div_div_eq_div_mul] at fh
-    have e : HashSig.ofBigEndian (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
-        T / 2 ^ (206 - 10 * c) := by
-      rw [show 206 - 10 * c = 40 + (176 - Sphincs.forsTreeHeight * (c + 1)) by
-        simp only [Sphincs.forsTreeHeight]; omega, pow_add, ← Nat.div_div_eq_div_mul, hTe]
-      congr 1
-      omega
-    rw [e, show Sphincs.forsTreeHeight = 10 from rfl]
-    generalize T / 2 ^ (206 - 10 * c) = X at fl fh
-    omega
-
 /-! ## The honest digest -/
 
 section Digest
@@ -388,20 +250,7 @@ theorem shDigest_bytes : shDigest pk m σ = leBytes (shN pk m σ 0) 16 ++ leByte
 theorem shDigest_length : (shDigest pk m σ).length = 32 := by
   rw [shDigest_bytes]; simp
 
-theorem pow256 (n : ℕ) : (256 : ℕ) ^ n = 2 ^ (8 * n) := by rw [pow_mul]; norm_num
-
-theorem spDigestBytes_eq : spDigestBytes (shN pk m σ 0) (shN pk m σ 1) = shDigest pk m σ := by
-  rw [shDigest_bytes]
-  refine List.ext_getElem (by simp [length_spDigestBytes]) fun k h1 h2 => ?_
-  have hk32 : k < 32 := by simpa [length_spDigestBytes] using h1
-  simp only [spDigestBytes, List.getElem_map, List.getElem_range]
-  by_cases hk : k < 16
-  · rw [List.getElem_append_left (by simp; omega), getElem_leBytes, ite_eq_left hk]
-    apply (uint8_ofNat_eq_iff).mpr
-    rw [pow256, Nat.mod_eq_of_lt hk, Nat.mod_mod]
-  · rw [List.getElem_append_right (by simp; omega), getElem_leBytes, ite_eq_right hk]
-    apply (uint8_ofNat_eq_iff).mpr
-    rw [length_leBytes, pow256, show 8 * (k - 16) = 8 * (k % 16) by omega, Nat.mod_mod]
+theorem spDigestBytes_eq : spDigestBytes (shN pk m σ 0) (shN pk m σ 1) = shDigest pk m σ := shDigest_bytes.symm
 
 theorem shKv_eq (s : ℕ) : shKv pk m σ s = kvOf (shN pk m σ 0) (shN pk m σ 1) s := by
   unfold shKv kvOf shT spT
@@ -409,11 +258,7 @@ theorem shKv_eq (s : ℕ) : shKv pk m σ s = kvOf (shN pk m σ 0) (shN pk m σ 1
 
 theorem shByte_eq {b : ℕ} (hb : b < 32) :
     shByte pk m σ b = (if b < 16 then shN pk m σ 0 else shN pk m σ 1) / 2 ^ (8 * (b % 16)) % 256 := by
-  have e := spDigestBytes_eq (pk := pk) (m := m) (σ := σ)
-  unfold shByte
-  rw [← e, spDigestBytes, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hb]
-  simp only [Option.map_some, Option.getD_some, toNat_uint8_ofNat]
-  omega
+  rw [shByte, ← spDigestBytes_eq, getD_spDigestBytes _ _ hb]
 
 theorem shKv_lt : ∀ s < 39, shKv pk m σ s < 2 ^ spN s := fun s hs => by
   rw [shKv_eq]; exact kvOf_lt _ _ s hs
@@ -479,7 +324,7 @@ theorem leBytes_drop (n : ℕ) {j k : ℕ} (_h : j ≤ k) : (leBytes n k).drop j
 theorem shJunk0_num : leNat (((shDigest pk m σ).drop 27).take 4) = shN pk m σ 1 / 2 ^ 88 % 2 ^ 32 := by
   rw [shDigest_bytes, List.drop_append, List.drop_eq_nil_of_le (by simp), List.nil_append, length_leBytes,
     leBytes_drop _ (by norm_num), show 16 - 11 = 5 from rfl, show 27 - 16 = 11 from rfl, leBytes_take (by norm_num),
-    leNat_leBytes, pow256, pow256]
+    leNat_leBytes, show (256 : ℕ) ^ 11 = 2 ^ 88 by norm_num, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num]
 
 /-- **The junk's numbers** are slices of `N1`. -/
 theorem shJunkN_eq :

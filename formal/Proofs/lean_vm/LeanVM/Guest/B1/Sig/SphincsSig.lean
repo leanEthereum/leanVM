@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.SpLayerRef
-public import LeanVM.Guest.B1.Sig.SharedSpl
+public import LeanVM.Guest.B1.Sig.SpLayerValues
 
 /-!
 # The signature of `verify_lean_sphincs`

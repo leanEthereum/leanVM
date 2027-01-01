@@ -1,14 +1,13 @@
 /-
   LeanVM.Guest.B1.Sig.Codeword
 
-  A codeword's groups as its check walks them: the digit values a group's dispatch takes, each
-  chain's hinted start, and sums of digits.
+  What either scheme's check reads off a codeword's dispatches: the arm a dispatch takes, and the
+  encoding's word as the digits' bytes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssVerify
-public import LeanVM.Guest.B1.Sig.Names
+public import LeanVM.Guest.B1.Sig.WotsRef
 public import LeanVM.Guest.B1.Sig.KBlock
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Core.Value.Tower
@@ -18,25 +17,25 @@ import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import Mathlib.Tactic.SplitIfs
 
 /-!
-# A codeword's groups
+# A codeword's dispatches
 
-leanXMSS's digest is 20 bytes, and a group is one byte: its four digits, most significant first
-(`byteDigit`). A group's dispatch takes the arm of its byte, its selector's exponent (`logG`, the
-unique exponent below the arm count). The guest folds the groups' digit sums into a product of
-powers of `g` (the product is `g ^ 160` exactly when the digits sum to the
-target) and the bytes into one word, byte `g` at group `g` (`digest_word`).
+A dispatch takes the arm of its word's exponent (`logG`, the unique exponent below the arm count;
+`dispatch_arm`). Each arm adds its digits' constant to the encoding's word, which is so the sum of the
+constants (`encodeTerm_eval`, `encodeTerm_sum`) and, when they are bytes at their places, the word of those
+twenty bytes (`digest_word`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
 open LeanVM.Protocol.Verifier LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
+variable {rd : Reader}
 
 /-! ## Exponents -/
 
@@ -68,11 +67,51 @@ theorem logG_lt (x : E) {bound : Nat} (hb : 0 < bound) : logG x bound < bound :=
   | none => simpa using hb
   | some k => simpa using List.mem_range.mp (List.mem_of_find?_eq_some hf)
 
+/-- **A dispatch on `n` arms takes the arm of its word's exponent**: the word is `g` to it. -/
+theorem dispatch_arm {X : Type} {ρ : X → E} {x : X} {n : ℕ} (hn : n ≤ 256) {f : ℕ → List (Cmd X)}
+    (h : Cmd.Sat rd ρ (.match_ (.v x) ((List.range n).map f))) :
+    logG (ρ x) n < n ∧ ρ x = ofK (addressOfIndex (logG (ρ x) n)) ∧ Cmd.SatList rd ρ (f (logG (ρ x) n)) := by
+  obtain ⟨i, hi, e, hs⟩ := (Cmd.satArms_iff 0 _).mp h
+  simp only [List.length_map, List.length_range] at hi
+  simp only [Tm.eval, Nat.zero_add] at e
+  have hk : logG (ρ x) n = i := logG_eq hi (by omega) e
+  rw [hk]
+  exact ⟨hi, e, by simpa using hs⟩
+
 /-! ## Sums of digits -/
 
 theorem eOfNat192_add_shift {S k s : Nat} (hS : S < 2 ^ s) :
     eOfNat192 S + eOfNat192 (2 ^ s * k) = eOfNat192 (S + 2 ^ s * k) := by
   rw [← eOfNat192_xor, Nat.xor_comm, two_pow_mul_xor hS, add_comm]
+
+/-! ## The encoding's word -/
+
+section Encoding
+
+variable {X : Type} {ρ : X → E} {encd : ℕ → X} {c : ℕ → ℕ → ℕ} {v : ℕ → ℕ}
+
+/-- **The encoding's word after digit `i`** is the sum of the digits' constants, when the word before it is. -/
+theorem encodeTerm_eval (hc : ∀ i, c i 0 = 0) {i : ℕ}
+    (h : i ≠ 0 → ρ (encd (i - 1)) = ∑ j ∈ Finset.range i, wordN (c j (v j))) :
+    (encodeTerm encd c i (v i)).eval ρ = ∑ j ∈ Finset.range (i + 1), wordN (c j (v j)) := by
+  unfold encodeTerm
+  split_ifs with h0 hv
+  · subst h0
+    rw [Nat.zero_add, Finset.sum_range_one]
+    rfl
+  · rw [Finset.sum_range_succ, ← h h0, hv, hc, show wordN 0 = 0 from rfl, add_zero]
+    rfl
+  · rw [Finset.sum_range_succ, ← h h0]
+    rfl
+
+/-- **The encoding's words**, each its digit's term: the sums of the constants so far. -/
+theorem encodeTerm_sum (hc : ∀ i, c i 0 = 0) {n : ℕ}
+    (h : ∀ i < n, ρ (encd i) = (encodeTerm encd c i (v i)).eval ρ) :
+    ∀ i < n, ρ (encd i) = ∑ j ∈ Finset.range (i + 1), wordN (c j (v j))
+  | 0, hi => (h 0 hi).trans (encodeTerm_eval hc fun h ↦ absurd rfl h)
+  | i + 1, hi => (h _ hi).trans (encodeTerm_eval hc fun _ ↦ encodeTerm_sum hc h i (by omega))
+
+end Encoding
 
 /-! ## The digest's bytes in a word -/
 
