@@ -5,7 +5,6 @@ import Mathlib.Tactic.NormNum
 import LeanVM.Semantics.Lemmas
 import LeanVM.Prover.ExecuteSound
 import LeanVM.Prover.ExecuteKeccak
-import LeanVM.Prover.ExecuteCompleteKeccak
 import Mathlib.Tactic.IntervalCases
 
 /-!

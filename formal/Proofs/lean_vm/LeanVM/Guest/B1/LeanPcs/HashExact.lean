@@ -10,7 +10,6 @@ public import LeanVM.Guest.Exact.State
 public import LeanVM.Guest.B1.LeanPcs.HashFns
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Core.Value.Tower
 import LeanVM.KernelRfl

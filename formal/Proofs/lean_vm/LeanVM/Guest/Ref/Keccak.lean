@@ -11,7 +11,6 @@ module
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.Value.KeccakChain
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
 import Mathlib.Order.SuccPred.Nat
 import Mathlib.Tactic.FinCases

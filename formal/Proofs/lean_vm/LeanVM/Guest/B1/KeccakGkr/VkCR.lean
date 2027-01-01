@@ -10,7 +10,6 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCM
 public import LeanVM.Guest.B1.KeccakGkr.VkCR1
 public import LeanVM.Guest.B1.KeccakGkr.VkCCK
 import LeanVM.Guest.B1.KeccakGkr.VkCRV
-import LeanVM.Guest.B1.KeccakGkr.VkCA
 import LeanVM.Guest.B1.KeccakGkr.LayerW
 import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.KeccakGkr.VkBody

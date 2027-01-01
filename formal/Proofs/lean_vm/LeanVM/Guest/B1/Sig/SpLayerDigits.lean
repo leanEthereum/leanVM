@@ -10,10 +10,8 @@ public import LeanVM.Guest.B1.Sig.SpLayerValues
 public import LeanVM.Guest.B1.Sig.SpRows
 public import LeanVM.Guest.B1.Sig.SpTop
 import LeanVM.Parameters.Field
-import LeanVM.Parameters.Generator
 public import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.Tower
-import LeanVM.Core.Lemmas
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases

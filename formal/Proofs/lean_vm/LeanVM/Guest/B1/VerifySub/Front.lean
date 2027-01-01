@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Core.Value.KeccakSponge
 import LeanVM.Core.Value.KeccakLayout
 import LeanVM.Guest.Value.KeccakConst
-import LeanVM.Semantics.KeccakCells
 public import LeanVM.Core.Word
 public import LeanVM.Guest.B1.Tables.Perms
 public import LeanVM.Protocol.KeccakHash

@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Sig.SphincsHints
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Core.Memory.Regions
 import LeanVM.Guest.B1.Sig.SphincsLinksAll
-import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop4

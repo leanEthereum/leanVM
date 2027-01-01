@@ -13,7 +13,6 @@ import LeanVM.Core.Value.KeccakEval
 import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import LeanVM.KernelRfl
-import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases

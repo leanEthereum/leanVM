@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestWords
-import LeanVM.Guest.B1.Sig.SpVerifyParts
 import Mathlib.Tactic.IntervalCases
 
 /-!
