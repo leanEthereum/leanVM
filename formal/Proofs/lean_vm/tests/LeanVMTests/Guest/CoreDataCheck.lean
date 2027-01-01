@@ -27,7 +27,7 @@ open LeanVM.Cli.ReadCore
 The guest elaborates to one core function per compiled function, in the compiler's order (after
 `__jump_tables`), at the compiled function's position (`Dsl.Program.assemble`) and index (`FnId`);
 its `KECCAK` atoms are the compiled function's `KECCAK` instructions, one for one and in order: the
-same flags, thirteen read values, the output run's `keccakOutCount` values at the consecutive
+same flags, twelve read values, the output run's `keccakOutCount` values at the consecutive
 cells from `o_out`, and every value an atom names at one frame offset of the instructions
 (`keccakIns`, `o_out + k`) throughout the function,
 each constant among them `SET` at its offset to its word (checked below with the data, the
@@ -53,7 +53,7 @@ atom is malformed) with the flags. -/
 def keccakAtoms (f : LeanVM.Core.Fn) : List (List LeanVM.Core.V × LeanVM.Semantics.KeccakFlags) :=
   (atomsList f.body).filterMap fun
     | .keccak ins outs fl =>
-        some (if ins.length == 13 && outs.length == keccakOutCount fl then ins ++ outs else [], fl)
+        some (if ins.length == 12 && outs.length == keccakOutCount fl then ins ++ outs else [], fl)
     | _ => none
 
 /-- The `KECCAK` instructions of a compiled function, their offsets in operand order (`n` outputs
@@ -72,7 +72,7 @@ def keccakAgree (f : LeanVM.Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   let mut off : Std.HashMap LeanVM.Core.V Nat := {}
   for ((vs, ka), (cs, ki)) in as.zip is do
     if ka != ki || vs.isEmpty then return false
-    let cs := cs (vs.length - 13)
+    let cs := cs (vs.length - 12)
     if vs.length != cs.length then return false
     for (v, k) in vs.zip cs do
       match off[v]? with

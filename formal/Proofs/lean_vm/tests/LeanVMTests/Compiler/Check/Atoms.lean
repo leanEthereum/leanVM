@@ -60,9 +60,9 @@ example : takes (.assertNe (v 0) (v 1) (v 20)) [.op [] (.mul 10 12 30), .op [] (
 
 def fl : KeccakFlags := ⟨0, 0⟩
 
-def ins : List V := (List.range 13).map v
+def ins : List V := (List.range 12).map v
 
-def outs (i : Nat) : List V := (List.range 13).map fun k => v (i + k)
+def outs (i : Nat) : List V := (List.range 12).map fun k => v (i + k)
 
 example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 fl)] = true := by
   decide +kernel

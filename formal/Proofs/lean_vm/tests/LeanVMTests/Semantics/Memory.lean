@@ -70,7 +70,7 @@ example : prog.fetch 0 = none := prog.fetch_zero
 def msg : Vector K 9 := .ofFn fun c ↦ addressOfIndex c.val
 
 /-- A block in layout `0`, writing two words. -/
-def flagsA : KeccakFlags := ⟨0, 8⟩
+def flagsA : KeccakFlags := ⟨0, 7⟩
 
 /-- A `KECCAK` with fixed `o_9` and `o_out`. -/
 def kc (os : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
@@ -79,9 +79,9 @@ def kc (os : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
 #guard ∀ c : Fin 9, kc msg flagsA ≠ kc (msg.set c (addressOfIndex 17)) flagsA
-#guard kc msg flagsA ≠ kc msg ⟨1, 8⟩
-#guard kc msg flagsA ≠ kc msg ⟨0, 9⟩
-#guard kc msg ⟨3, 8⟩ ≠ kc msg ⟨4, 8⟩
+#guard kc msg flagsA ≠ kc msg ⟨1, 7⟩
+#guard kc msg flagsA ≠ kc msg ⟨0, 8⟩
+#guard kc msg ⟨3, 7⟩ ≠ kc msg ⟨4, 7⟩
 #guard kc msg ⟨2, 0⟩ ≠ kc msg ⟨2, 1⟩
 #guard kc msg ⟨2, 3⟩ ≠ kc msg ⟨2, 10⟩
 #guard kc msg flagsA ≠ .keccak msg (addressOfIndex 10) (addressOfIndex 13) flagsA
