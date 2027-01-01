@@ -24,6 +24,7 @@ namespace NativeRustcVmArm.Layout.ColumnKappas
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.ColumnKappas
 open NativeRustcVmArm.Arrays (calleeRegs inSlots keepsAll restores)
+open NativeRustcVm.Layout (kappasBytes)
 
 @[expose] public section
 
@@ -75,7 +76,7 @@ public theorem b0_frame : (after b0 entryS).sp = .ptr 0 0 ∧
   decide +kernel
 
 public theorem b1_facts : keepsAll fillS { after b1 fillS with mem := [] } keptRegs = true ∧
-    (∀ w ∈ (after b1 fillS).mem, w.r = 0 ∧ w.off + w.n ≤ 2096) ∧
+    (∀ w ∈ (after b1 fillS).mem, w.r = 0 ∧ w.off + w.n ≤ lit% kappasBytes) ∧
     ∀ c < 71, ∀ i < 8, findWrite 0 (8 * c + i) (after b1 fillS).mem =
       some (colSym (srcOf c), i) := by
   decide +kernel
@@ -86,7 +87,7 @@ public theorem b2_facts : keepsAll quadS { after b2 quadS with mem := [] } keptR
   decide +kernel
 
 public theorem b3_facts : keepsAll frameS { after b3 frameS with mem := [] } keptRegs = true ∧
-    (∀ w ∈ (after b3 frameS).mem, w.r = 0 ∧ 2072 ≤ w.off ∧ w.off + w.n ≤ 2096) ∧
+    (∀ w ∈ (after b3 frameS).mem, w.r = 0 ∧ 2072 ≤ w.off ∧ w.off + w.n ≤ lit% kappasBytes) ∧
     ∀ j < 3, ∀ i < 8, findWrite 0 (2072 + 8 * j + i) (after b3 frameS).mem = some (.reg .X10, i) := by
   decide +kernel
 

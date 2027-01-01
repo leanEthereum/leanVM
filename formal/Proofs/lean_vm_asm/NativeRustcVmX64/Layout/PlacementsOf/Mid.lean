@@ -94,19 +94,19 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **`b11` to `b17`**: the stacked columns placed, the second loop's head. -/
 theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hso : Spec (label NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost) (hF : Facts m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset)) (hI : I1 m0 262 262 st.data) :
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset)) (hI : I1 m0 lit% columnCountW lit% columnCountW st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧ I2 m0 0 s.data) st := by
   have hrsp := hF.rsp
-  have hall : below 262 = blockList := below_all
-  have hlen : (below 262).length = 98 := by rw [hall, blockList_length]
+  have hall : below lit% columnCountW = blockList := below_all
+  have hlen : (below lit% columnCountW).length = 98 := by rw [hall, blockList_length]
   -- the columns and sizes, by position in `blockList`
-  have hcols : ∀ (d : MachineData), (∀ q (h : q < (below 262).length),
-      WordAt d.dmem (off (fb m0) (800 + 8 * q)) ((below 262)[q]).toUInt64) →
+  have hcols : ∀ (d : MachineData), (∀ q (h : q < (below lit% columnCountW).length),
+      WordAt d.dmem (off (fb m0) (800 + 8 * q)) ((below lit% columnCountW)[q]).toUInt64) →
       ∀ q (h : q < 98), WordAt d.dmem (off (fb m0) (800 + 8 * q))
         (blockList[q]'(by rw [blockList_length]; exact h)).toUInt64 := fun d h q hq ↦ by
     have := h q (by omega); simp only [hall] at this; exact this
-  have hsizes : ∀ (d : MachineData), (∀ q (h : q < (below 262).length),
-      WordAt d.dmem (off (fb m0) (16 + 8 * q)) (κ m0 (below 262)[q]).toUInt64) →
+  have hsizes : ∀ (d : MachineData), (∀ q (h : q < (below lit% columnCountW).length),
+      WordAt d.dmem (off (fb m0) (16 + 8 * q)) (κ m0 (below lit% columnCountW)[q]).toUInt64) →
       SizesAt m0 d.dmem := fun d h q hq ↦ by
     have := h q (by omega); simp only [hall] at this; exact this
   -- `b11`: `memset(block_offsets)`
@@ -255,7 +255,7 @@ theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.e
     show (reg st6.data .rdx).toNat = _
     rw [kreg hm6 hK12 (by simp), hrdx5, ow_snd]
   have hrdi7 : reg st7.data .rdi = off (fb m0) 2368 := (hm7.regs .rdi _ h137).trans (eval_ptr0 2368)
-  have hrdx7 : (reg st7.data .rdx).toNat = 2096 := by
+  have hrdx7 : (reg st7.data .rdx).toNat = lit% kappasBytes := by
     show (st7.data.regs.get64 .rdx).toNat = _; rw [hm7.regs .rdx _ h132]; rfl
   refine call_then hpc7 hms (memset_pre hF hb7 hrdi7 hrdx7 (by omega) (by omega))
     fun st8 hpc8 hrsp8 hpost8 ↦ ?_

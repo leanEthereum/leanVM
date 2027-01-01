@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Layout.BuildFrame
 public import Bridge.NativeRustcVmX64.Code.Vm.ColumnKappas
 public import Bridge.NativeRustcVmX64.Code.Vm.Memcpy.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
+import NativeRustcVm.Layout.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.ColumnKappas
 public meta import NativeRustcVmX64.Layout.BuildFrame
 
@@ -21,6 +22,7 @@ namespace NativeRustcVmX64.Layout.ColumnKappas
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ColumnKappas NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Layout.BuildFrame (Keeps)
+open NativeRustcVm.Layout (kappasBytes)
 
 @[expose] public section
 
@@ -117,7 +119,7 @@ public theorem tail_facts : ∀ j : Fin 24, j.val + 1 < 24 → let sy := after b
 public theorem b4_facts : MidOk F 0 slots (after b4 copyS) = true ∧
     (∀ w ∈ (after b4 copyS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b4 copyS).reg .rdi = some (.reg .rbx) ∧
-    (after b4 copyS).reg .rsi = some (.ptr 0 16) ∧ (after b4 copyS).reg .rdx = some (.lit 2096) := by
+    (after b4 copyS).reg .rsi = some (.ptr 0 16) ∧ (after b4 copyS).reg .rdx = some (.lit lit% kappasBytes) := by
   decide +kernel
 
 public theorem b5_facts : EpiOk F slots (after b5 retS) = true ∧ (after b5 retS).mem = [] := by

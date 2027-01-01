@@ -12,9 +12,8 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
-open NativeRustcVm.Top (walkKeccak)
-open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
-  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
+open NativeRustcVm.Top (walkKeccak workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
+  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt claimCap claimsBytes)
 open NativeRustcVm.Tables (TableEvalsAt tableEvalsBytes)
 open LeanVM.Protocol.Verifier (opKeccak keccakInw keccakInputWords)
@@ -70,7 +69,7 @@ theorem callClaims (hp : Placed code k)
     fun r hr ↦ hm1.regs r (.reg r) (by simpa using List.all_eq_true.mp hkr r hr)
   have eRdi : reg st1.data .rdi = off (reg m0 .r8) workEvalsOff := (hm1.regs .rdi _ hrdi).trans hrbp
   have eRsi : reg st1.data .rsi = off (reg m0 .r8) workClaimsOff := (hm1.regs .rsi _ hrsi).trans (wptr workClaimsOff)
-  have hsW : ∀ {o n : Nat}, o + n ≤ 1064000 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ lit% workAreaBytes →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n :=
     fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hle (Or.inr (Nat.zero_le _))
   have hev1 := NativeRustcVm.Top.TableEvalsAt.of_same hev (hsW (by decide +kernel))

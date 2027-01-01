@@ -91,16 +91,16 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
     rw [hr5 .X19 rfl, hsv4 .X19 rfl, hr3 .X19 rfl, hsv2 .X19 rfl]; exact g19'
 
 /-- **The first loop**, from `.L2` at column `c` to `.L6` with every column tested. -/
-theorem loop1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < 262)
+theorem loop1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset)) (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧ I1 m0 262 262 s.data)
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧ I1 m0 lit% columnCountW lit% columnCountW s.data)
       st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < 262 ∧ 262 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
+  refine Sym.loop (fun n s ↦ ∃ c, c < lit% columnCountW ∧ lit% columnCountW - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
       I1 m0 c c s.data) (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
   refine Eventually.bind (turn1 hp hF hc hpc hI) fun s1 ⟨hpc1, hI1⟩ ↦ ?_
   refine Eventually.mono (l1 hp hc hpc1 hI1) fun s2 h ↦ ?_
   rcases h with ⟨hlt, hpc2, hI2⟩ | ⟨_, hpc2, hI2⟩
-  · exact Or.inr ⟨262 - (c + 1), by omega, c + 1, hlt, rfl, hpc2, hI2⟩
+  · exact Or.inr ⟨lit% columnCountW - (c + 1), by omega, c + 1, hlt, rfl, hpc2, hI2⟩
   · exact Or.inl ⟨hpc2, hI2⟩
 
 end

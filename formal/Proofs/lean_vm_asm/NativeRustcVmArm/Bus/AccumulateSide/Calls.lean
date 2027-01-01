@@ -105,9 +105,9 @@ theorem inputEW_eq (h : Pre L rows bl Fm SL m0) {st : MachineData}
 omit [Labels] in
 /-- The compiler's two affine strides select the owner's FormBuf on this side. -/
 theorem form_address (a s : BitVec 64) (o : Nat) :
-    BitVec.ofNat 64 o * 65016#64 + (s * 21672#64 + a) =
+    BitVec.ofNat 64 o * (BitVec.ofNat 64 lit% (3 * formBufBytes)) + (s * (BitVec.ofNat 64 lit% formBufBytes) + a) =
       a + BitVec.ofNat 64 (formBufBytes * (3 * o + s.toNat)) := by
-  have hbytes : formBufBytes = 21672 := rfl
+  have hbytes : formBufBytes = lit% formBufBytes := rfl
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, hbytes, Nat.reducePow]
   omega

@@ -35,12 +35,12 @@ private theorem eval_ite_ult [Labels] (env : Env) (c : Sym) (v : Nat) (a b : Sym
 private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
     {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
     let env := Env.ofMachine m [(fb, 80), (e, 31920)]
-    (countAddr i).eval env = e + BitVec.ofNat 64 (5320 * i + 736) ∧
+    (countAddr i).eval env = e + BitVec.ofNat 64 (lit% tableEvalBytes * i + 736) ∧
       (countBytes i).eval env = BitVec.ofNat 64 (24 * (valsOf ev i).size) := by
   let env := Env.ofMachine m [(fb, 80), (e, 31920)]
   have hv : (valsOf ev i).size ≤ 191 := vals_le hev hi
   have hw := count_at hev hi
-  rw [show tableEvalBytes = 5320 from rfl, show valuesOff = 728 from rfl] at hw
+  rw [show tableEvalBytes = lit% tableEvalBytes from rfl, show valuesOff = 728 from rfl] at hw
   have wv : (valueCount i).eval env = (valsOf ev i).size.toUInt64.toBitVec := by
     rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt hw]
   have nv : ((valsOf ev i).size.toUInt64).toBitVec.toNat = (valsOf ev i).size :=
@@ -50,11 +50,11 @@ private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
   refine ⟨?_, ?_⟩
   · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true]
-    show e + BitVec.ofInt 64 ((5320 * i + 736 : Nat) : Int) = _
+    show e + BitVec.ofInt 64 ((lit% tableEvalBytes * i + 736 : Nat) : Int) = _
     rw [BitVec.ofInt_natCast]
   · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true, Sym.eval, BinOp.apply, low_W64, ext_W64, Arrays.lsl3]
-    rw [show (Env.ofMachine m [(fb, 80), (e, 31920)]).load 1 (5320 * i + 728) 8 =
+    rw [show (Env.ofMachine m [(fb, 80), (e, 31920)]).load 1 (lit% tableEvalBytes * i + 728) 8 =
       (valsOf ev i).size.toUInt64.toBitVec from wv]
     congr 1
     rw [show UnOp.apply (.shift .LSL 1) .W64 (valsOf ev i).size.toUInt64.toBitVec =
@@ -66,12 +66,12 @@ private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
 private theorem point_eval [Labels] {m : MachineData} {fb e : BitVec 64}
     {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
     let env := Env.ofMachine m [(fb, 80), (e, 31920)]
-    (pointAddr i).eval env = e + BitVec.ofNat 64 (5320 * i + 8) ∧
+    (pointAddr i).eval env = e + BitVec.ofNat 64 (lit% tableEvalBytes * i + 8) ∧
       ((pointLength i).eval env).toNat = (ptOf ev i).size := by
   let env := Env.ofMachine m [(fb, 80), (e, 31920)]
   have hv := pt_le hev hi
   have hw := ptCount_at hev hi
-  rw [show tableEvalBytes = 5320 from rfl] at hw
+  rw [show tableEvalBytes = lit% tableEvalBytes from rfl] at hw
   have wv : (pointCount i).eval env = (ptOf ev i).size.toUInt64.toBitVec := by
     rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt hw]
   have nv : ((ptOf ev i).size.toUInt64).toBitVec.toNat = (ptOf ev i).size :=
@@ -81,7 +81,7 @@ private theorem point_eval [Labels] {m : MachineData} {fb e : BitVec 64}
   refine ⟨?_, ?_⟩
   · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true]
-    show e + BitVec.ofInt 64 ((5320 * i + 8 : Nat) : Int) = _
+    show e + BitVec.ofInt 64 ((lit% tableEvalBytes * i + 8 : Nat) : Int) = _
     rw [BitVec.ofInt_natCast]
   · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true]

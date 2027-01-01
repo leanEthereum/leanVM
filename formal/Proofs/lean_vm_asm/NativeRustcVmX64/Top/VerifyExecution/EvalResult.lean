@@ -9,6 +9,7 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region)
+open NativeRustcVm.Top (workAreaBytes)
 
 public section
 
@@ -52,7 +53,7 @@ private theorem guardLimb (hp : Placed code k) {a : Region} {m0 : MachineData} (
     (keep .r15 (by simp)).trans h.r15⟩
   have hflag : (SBool.cmp .eq .W64 (.load 0 f 8) (.load 1 w 8)).not.eval (wenv m0 st.data 0) =
       !(c == v) := by
-    simp only [SBool.eval, Sym.eval, fload (rest := [(reg m0 .r8, 1064000)]) (ret := 0) hc,
+    simp only [SBool.eval, Sym.eval, fload (rest := [(reg m0 .r8, lit% workAreaBytes)]) (ret := 0) hc,
       wload (ret := 0) hv, CmpOp.apply, low_W64, wordCmp]
   simp only [PcOk, hflag] at hpc'
   have hrax := hzero _ hm'
@@ -103,7 +104,7 @@ private theorem compareValue (hp : Placed code k) {a : Region} {m0 : MachineData
     fun out ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, ?_, ?_, by rw [h4, hd]; exact h.same, h5⟩
   · unfold OkAl boolRet
     rw [h3, show reg st3.data .rax = _ from hm3.regs .rax _ hrax]
-    have lc := fload (rest := [(reg m0 .r8, 1064000)]) (ret := 0) (d := st2.data)
+    have lc := fload (rest := [(reg m0 .r8, lit% workAreaBytes)]) (ret := 0) (d := st2.data)
       (show NativeRustcVm.WordAt st2.data.dmem (off (fb m0) 72) c.c2 by rw [hd2, hd1]; exact hc2)
     have lv := wload (ret := 0) (d := st2.data)
       (show NativeRustcVm.WordAt st2.data.dmem (off (reg m0 .r8) (bytecodeValueOff + 16)) v.c2 by

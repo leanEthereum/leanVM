@@ -17,7 +17,7 @@ namespace NativeRustcVmArm.Tables.ColumnClaims
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.TableColumnClaims (label_37 b49Offset)
 open NativeRustcVm.Tables
-open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap pointCap)
+open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap pointCap columnCountW)
 open NativeRustcVm (addr_add_add addr_add_zero)
 
 public section
@@ -30,7 +30,7 @@ variable [Host] {k js je i j : Nat} {R : Regs} {ev : Array (Array EW × Array EW
   {cs : Array ColumnClaimW} {m0 : MachineData} {Q : MachineState → Prop}
 
 private theorem guard_false {m : MachineData} {rs : List (BitVec 64 × Nat)} {c j : Nat}
-    (hr : (m.regs.getXReg R.c).toNat = c + j) (hj : c + j < 262) :
+    (hr : (m.regs.getXReg R.c).toNat = c + j) (hj : c + j < lit% columnCountW) :
     (outsideFlag R c).eval (Env.ofMachine m rs) = false := by
   have hsub : (BinOp.apply .sub .W64 (m.regs.getXReg R.c).toBitVec (BitVec.ofNat 64 c)).toNat = j :=
     (sub_lit _ _ (by show c ≤ (m.regs.getXReg R.c).toNat; omega)).trans
@@ -43,11 +43,11 @@ private theorem guard_false {m : MachineData} {rs : List (BitVec 64 × Nat)} {c 
   · simp [he, show j < 261 - c by omega]
 
 omit [Host] in
-private theorem flag_length : (NativeRustcVm.Data.Item.keccakVirtual).bytes.length = 262 := by
+private theorem flag_length : (NativeRustcVm.Data.Item.keccakVirtual).bytes.length = lit% columnCountW := by
   decide +kernel
 
 omit [Host] in
-private theorem flag_byte {c : Nat} (hc : c < 262) :
+private theorem flag_byte {c : Nat} (hc : c < lit% columnCountW) :
     (NativeRustcVm.Data.Item.keccakVirtual).bytes[c]'(by rw [flag_length]; exact hc) =
       if isVirtualColumn c then 1 else 0 := by
   have hc' : c < columnCount := by rw [NativeVm.Math.Layout.columnCount_eq]; exact hc
@@ -73,7 +73,7 @@ private theorem rodata_byte {m : MachineData} {t : NativeRustcVm.Data.Item} {c :
 
 /-- Read the flag. Only the nonvirtual branch can call `push_claim`. -/
 private theorem flag (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
-    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < 262)
+    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < lit% columnCountW)
     (hreal : ∀ m', LoopAt R ev cs m0 i j m' →
       isVirtualColumn (globalColumnBasesW.getD i 0 + j) = false →
       Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + L.jp)⟩)
@@ -132,7 +132,7 @@ private theorem flag (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
 
 /-- The scan's byte index is within the virtual-column table. -/
 private theorem scan (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
-    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < 262)
+    {m : MachineData} (h : LoopAt R ev cs m0 i j m) (hc : globalColumnBasesW.getD i 0 + j < lit% columnCountW)
     (cont : ∀ m', LoopAt R ev cs m0 i j m' →
       Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + L.jv)⟩) :
     Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + js)⟩ := by
@@ -145,7 +145,7 @@ private theorem scan (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
 omit [Host] in
 private theorem advance_addr (m0 : MachineData) (i j : Nat) :
     valueAddr m0 i j + BitVec.ofNat 64 24 = valueAddr m0 i (j + 1) := by
-  rw [addr_add_add, show 5320 * i + 736 + 24 * j + 24 = 5320 * i + 736 + 24 * (j + 1) by omega]
+  rw [addr_add_add, show lit% tableEvalBytes * i + 736 + 24 * j + 24 = lit% tableEvalBytes * i + 736 + 24 * (j + 1) by omega]
 
 /-- The common advance after either a successful push or a virtual column. -/
 private theorem advance (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0) (hi : i < 6)
@@ -228,9 +228,9 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   obtain ⟨hS, hin, hev, hcR, hcO, -, -, -⟩ := hpre'
   have hpl := pt_le hev hi
   have hvl : (valsOf ev i).size ≤ 191 := vals_le hev hi
-  have hinP := ReadIn.sub hin (o := 5320 * i + 8) (k := 24 * (ptOf ev i).size)
+  have hinP := ReadIn.sub hin (o := lit% tableEvalBytes * i + 8) (k := 24 * (ptOf ev i).size)
     (by rw [evalsBytes_eq]; omega) (by rw [evalsBytes_eq]; omega)
-  have hinV := ReadIn.sub hin (o := 5320 * i + 736 + 24 * j) (k := 24)
+  have hinV := ReadIn.sub hin (o := lit% tableEvalBytes * i + 736 + 24 * j) (k := 24)
     (by rw [evalsBytes_eq]; omega) (by rw [evalsBytes_eq]; omega)
   obtain ⟨hq, hk, h0, h1, h2, h3, h4⟩ := L.pushOk
   refine L.push.runRegs hS h.fr hq (hk.sub fun r hr ↦ by simp [hr]) (fun st hf hd hm hpc ↦ ?_)
@@ -238,7 +238,7 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   have x0 : st.data.regs.X0 = m0.regs.X1 := (Bus.Gkr.reg_of hm h0).trans h.x19
   have x1 : st.data.regs.X1.toNat = globalColumnBasesW.getD i 0 + j :=
     (congrArg UInt64.toNat (Bus.Gkr.reg_of hm h1)).trans h.c
-  have x2 : st.data.regs.X2.toBitVec = m0.regs.X0.toBitVec + BitVec.ofNat 64 (5320 * i + 8) :=
+  have x2 : st.data.regs.X2.toBitVec = m0.regs.X0.toBitVec + BitVec.ofNat 64 (lit% tableEvalBytes * i + 8) :=
     (congrArg UInt64.toBitVec (Bus.Gkr.reg_of hm h2)).trans h.p
   have x3 : st.data.regs.X3.toNat = (ptOf ev i).size :=
     (congrArg UInt64.toNat (Bus.Gkr.reg_of hm h3)).trans h.l
@@ -250,7 +250,7 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   have hsl : slice st.data st.data.regs.X2 st.data.regs.X3 = ptOf ev i := by
     have hpt := NativeRustcVm.ewsOf_of_ewsAt (pt_at (evals_in hpre hf) hi)
     rw [Array.length_toList] at hpt
-    rw [show tableEvalBytes = 5320 from rfl] at hpt
+    rw [show tableEvalBytes = lit% tableEvalBytes from rfl] at hpt
     unfold slice
     rw [x2, x3, hpt]
   have hap : Apart m0.regs.X1.toBitVec claimsBytes (base m0 80) 80 := apart_frame hS.2.1 F_le hcO
@@ -317,7 +317,7 @@ theorem loop (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumnClaimsPr
   | zero => intro j m h hj; omega
   | succ n ih =>
     intro j m hlen hj h
-    have hc : globalColumnBasesW.getD i 0 + j < 262 := by
+    have hc : globalColumnBasesW.getD i 0 + j < lit% columnCountW := by
       have := base_le i
       have : (valsOf ev i).size ≤ 191 := vals_le hpre.2.2.1 hi
       omega

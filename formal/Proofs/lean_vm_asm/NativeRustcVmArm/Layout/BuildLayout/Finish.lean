@@ -291,7 +291,7 @@ theorem finish (hp : Placed code k)
     rw [hsd]
     refine layoutWAt_of hrs hlm hlb hr hW4 (by rw [hpl3.2.1]; exact hsl64)
       (by rw [hpl3.2.2]; exact hsn64) fun c hc ↦ ?_
-    have hc' : c < 262 := by
+    have hc' : c < lit% columnCountW := by
       obtain ⟨-, -, -, -, f6, -, -⟩ := layoutF_facts lm lb rows
       rw [f6] at hc; exact hc
     have := hpw c (by rw [hsz]; exact hc')

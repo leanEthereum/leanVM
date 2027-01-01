@@ -12,9 +12,8 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
-open NativeRustcVm.Top (walkKeccak run_bind_eq)
-open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
-  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
+open NativeRustcVm.Top (walkKeccak run_bind_eq workLayoutOff workOodOff workBusOff workEvalsOff
+  workClaimsOff workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt)
 open NativeRustcVm.Tables (TableEvalsAt tableEvalsBytes)
 open NativeRustcVm.KeccakGkr (scratchBytes outBytes)
@@ -188,7 +187,7 @@ theorem callKeccak (hp : Placed code k)
     have := hL.heights_le _ (Array.getElem_mem h5)
     omega
   have hts1 := g.keepT hts hk hs1 (by decide) (by decide)
-  have hsW : ∀ {o n : Nat}, o + n ≤ 1064000 → NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem
+  have hsW : ∀ {o n : Nat}, o + n ≤ lit% workAreaBytes → NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem
       (off (reg m0 .r8) o) n := fun hn ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hn (Or.inr (Nat.zero_le _))
   have hro := hC.rodataAt g hN
   have hpre : KeccakPhasePre a s L ev st1.data := by
@@ -221,14 +220,14 @@ theorem callKeccak (hp : Placed code k)
   have hR : ∀ q, NativeRustcVm.InAny [⟨stackBelow st1.data keccakPhaseStack, keccakPhaseStack⟩,
       ⟨reg m0 .rdi, tstateBytes⟩, ⟨off (reg m0 .r8) workScratchOff, scratchBytes⟩,
       ⟨off (reg m0 .r8) workKeccakOff, outBytes⟩] q →
-      Chg m0 40 workKeccakOff 1064000 q := by
+      Chg m0 40 workKeccakOff lit% workAreaBytes q := by
     intro q hq
     rcases NativeRustcVm.inAny_cons_iff.mp hq with hq | hq
-    · exact hC.chgS g hN hq 40 workKeccakOff 1064000
+    · exact hC.chgS g hN hq 40 workKeccakOff lit% workAreaBytes
     rcases NativeRustcVm.inAny_cons_iff.mp hq with hq | hq
     · exact Or.inr (g.inT hq)
-    have hw : ∀ {o n}, workKeccakOff ≤ o → o < 1064000 → o + n ≤ 1064000 →
-        NativeRustcVm.InRange (off (reg m0 .r8) o) n q → Chg m0 40 workKeccakOff 1064000 q := by
+    have hw : ∀ {o n}, workKeccakOff ≤ o → o < lit% workAreaBytes → o + n ≤ lit% workAreaBytes →
+        NativeRustcVm.InRange (off (reg m0 .r8) o) n q → Chg m0 40 workKeccakOff lit% workAreaBytes q := by
       intro o n hlo ho hn hq
       have := g.inW ho hn hq
       exact Or.inl (Or.inr (by omega))
@@ -238,7 +237,7 @@ theorem callKeccak (hp : Placed code k)
     · exact hw (n := outBytes) (by decide) (by decide) (by decide) hq
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem _ := hch
   have h2 := hC.ret g hsv hrsp2 hch' (by decide) (by decide) hR
-  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workKeccakOff 1064000) :=
+  have hs2 : NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (Chg m0 40 workKeccakOff lit% workAreaBytes) :=
     (hs1.trans (hch'.mono hR)).mono fun _ hq ↦ chg_join (by decide) (by decide) hq
   have hn2 := g.keepFrame hs2 (by decide) (by decide) (by decide) hn
   have hb2 := hbus.of_same (g.keep hs2 (by decide +kernel) (by decide +kernel) (by decide +kernel))

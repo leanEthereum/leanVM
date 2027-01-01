@@ -13,6 +13,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Mode
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVm.Transcript (TStateAt tstateBytes off off_off)
 open NativeRustcVm (EWAt EWsAt WordAt)
+open NativeRustcVm.KeccakGkr (scratchBytes)
 
 @[expose] public section
 
@@ -82,7 +83,7 @@ private theorem old_lane_ok (hpre : VerifyLayerPre a s c m) {d : MachineData} (h
       else NativeRustcVm.KeccakGkr.weightsOff) ≤ 38400 := by split <;> decide
   exact scratch_slice_ok hpre (front_outs hpre) hb (n := 1536) (by decide) (by omega) (by omega)
 
-private theorem dot_apart (hpre : VerifyLayerPre a s c m) {o : Nat} (ho : o + 1536 ≤ 169824) :
+private theorem dot_apart (hpre : VerifyLayerPre a s c m) {o : Nat} (ho : o + 1536 ≤ lit% scratchBytes) :
     Apart (backLoc m 16) 24 (off (sA m) o) 1536 := by
   have g := geo_of hpre
   have := g.hss

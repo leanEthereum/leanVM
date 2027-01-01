@@ -122,17 +122,17 @@ structure Facts (f : FormW) (t : TermW) (m0 : MachineData) : Prop where
   stack : StackOk m0 58
   form : FormBufAt m0.dmem (bb m0) f
   term : TermWAt m0.dmem (pp m0) t
-  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 21672
-  bn : NativeRustcVm.NoWrap (bb m0) 21672
-  bo : NativeRustcVm.Apart (bb m0) 21672 (fb m0) (58 + 8)
+  bm : NativeRustcVm.Mapped m0.dmem (bb m0) lit% formBufBytes
+  bn : NativeRustcVm.NoWrap (bb m0) lit% formBufBytes
+  bo : NativeRustcVm.Apart (bb m0) lit% formBufBytes (fb m0) (58 + 8)
   pm : NativeRustcVm.Mapped m0.dmem (pp m0) 32
   pn : NativeRustcVm.NoWrap (pp m0) 32
   po : NativeRustcVm.Apart (pp m0) 32 (fb m0) (58 + 8)
-  apart : NativeRustcVm.Apart (bb m0) 21672 (pp m0) 32
+  apart : NativeRustcVm.Apart (bb m0) lit% formBufBytes (pp m0) 32
   cm : NativeRustcVm.Mapped m0.dmem (reg m0 .rdx) 24
   cn : NativeRustcVm.NoWrap (reg m0 .rdx) 24
   co : NativeRustcVm.Apart (reg m0 .rdx) 24 (fb m0) 66
-  cb : NativeRustcVm.Apart (bb m0) 21672 (reg m0 .rdx) 24
+  cb : NativeRustcVm.Apart (bb m0) lit% formBufBytes (reg m0 .rdx) 24
 
 theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddTermPre f t m0) :
     Facts f t m0 := by
@@ -146,14 +146,14 @@ theorem Facts.deg_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m
     t.cols.size ≤ 2 := h.term.degree_le
 
 theorem Facts.bnat {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    (bb m0).toNat + 21672 ≤ 2 ^ 64 := h.bn
+    (bb m0).toNat + lit% formBufBytes ≤ 2 ^ 64 := h.bn
 
 theorem Facts.fnw {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     NativeRustcVm.NoWrap (fb m0) (58 + 8) := Transcript.frame_noWrap h.stack le_rfl
 
 /-- A sub-range of the buffer is apart from the frame. -/
 theorem Facts.bfr {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) {o n : Nat}
-    (hon : o + n ≤ 21672) (hn : 0 < n) :
+    (hon : o + n ≤ lit% formBufBytes) (hn : 0 < n) :
     NativeRustcVm.Apart (fb m0) (58 + 8) (bb m0 + BitVec.ofNat 64 o) n := by
   have := apart_offs (o' := 0) (n' := 66) h.bo h.bn h.fnw hon (by omega) hn (by omega)
   rw [BitVec.add_zero] at this
@@ -481,7 +481,7 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
   let rest : List (BitVec 64 × Nat) := [(u, 32), (p, 24), (bb m0, 8)]
   have a12 : NativeRustcVm.Apart u 32 p 24 := hF.term_coeff_apart hlt
   have a13 : NativeRustcVm.Apart u 32 (bb m0) 8 := by
-    have := NativeRustcVm.apart_of_le (a := bb m0) (N := 21672) (o := 8 + 32 * n) (n := 32)
+    have := NativeRustcVm.apart_of_le (a := bb m0) (N := lit% formBufBytes) (o := 8 + 32 * n) (n := 32)
       (o' := 0) (n' := 8) hF.bn (by omega) (by omega) (by omega)
     rwa [BitVec.add_zero] at this
   have a23 : NativeRustcVm.Apart p 24 (bb m0) 8 := by
@@ -634,7 +634,7 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
   · exact hc.same q fun h ↦ hq (.inr h)
   · rcases h with h | h | h
     · exact .inl (NativeRustcVm.InRange.of_sub (o := 0) (by rw [BitVec.add_zero]; exact h) hF.bn (by decide))
-    · exact .inl (NativeRustcVm.InRange.of_sub h hF.bn (by change 8 + 32 * n + 32 ≤ 21672; omega))
+    · exact .inl (NativeRustcVm.InRange.of_sub h hF.bn (by change 8 + 32 * n + 32 ≤ lit% formBufBytes; omega))
     · exact .inr (Transcript.inRange_mono h (by decide))
 
 /-- **A term with `t`'s columns**: `b11` adds `c` to its coefficient. -/
@@ -694,7 +694,7 @@ theorem found (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (h
     (by rw [hadd, Array.size_modify]; exact hF.form.len_le) hg fun q hq ↦ ?_
   rw [hws q fun h ↦ hq (Or.inl ?_)]
   · exact hc.same q fun h ↦ hq (Or.inr h)
-  · show InRange (bb m0) 21672 q
+  · show InRange (bb m0) lit% formBufBytes q
     rw [hu, NativeRustcVm.addr_add_add] at h
     exact NativeRustcVm.InRange.of_sub h hF.bn (by omega)
 

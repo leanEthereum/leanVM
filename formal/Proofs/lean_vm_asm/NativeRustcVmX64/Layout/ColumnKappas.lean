@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ColumnKappas NativeVm
 open NativeVm.Math.Layout (kapF columnKappas_getD columnKappas_size')
 open NativeRustcVm (wordOf wordsOf WordAt WordsAt)
 open NativeRustcVm.Transcript NativeRustcVmX64.Transcript NativeRustcVmX64.Layout.BuildFrame
-open NativeRustcVm.Layout (kappasBytes natWords)
+open NativeRustcVm.Layout (kappasBytes natWords columnCountW)
 
 public section
 
@@ -110,14 +110,14 @@ private theorem fill_value {d : MachineData} (h : ColumnKappasPre m) (hb : bdy m
     rw [height_load h hb (by decide), UInt64.ofBitVec_toBitVec]
 
 omit [Host] in
-private theorem filled_copy {d d' : MachineData} (h : Filled m d 262)
-    (hc : NativeRustcX64.BytesAt d'.dmem (out m) (NativeRustcX64.bytesOf d.dmem (off (fb m) 16) 2096)) :
+private theorem filled_copy {d d' : MachineData} (h : Filled m d lit% columnCountW)
+    (hc : NativeRustcX64.BytesAt d'.dmem (out m) (NativeRustcX64.bytesOf d.dmem (off (fb m) 16) lit% kappasBytes)) :
     WordsAt d'.dmem (out m) (natWords (columnKappas (reg m .rsi).toNat (reg m .rdx).toNat (hs m))) := by
   unfold natWords
   rw [NativeRustcVm.wordsAt_iff]
   intro c hc'
   have hsz := columnKappas_size' (reg m .rsi).toNat (reg m .rdx).toNat (hs m)
-  have hc'': c < 262 := by simpa [hsz] using hc'
+  have hc'': c < lit% columnCountW := by simpa [hsz] using hc'
   have hca : c < (columnKappas (reg m .rsi).toNat (reg m .rdx).toNat (hs m)).size := by omega
   have he := columnKappas_getD (reg m .rsi).toNat (reg m .rdx).toNat (hs m) hc''
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hca, Option.getD_some] at he
@@ -138,7 +138,7 @@ omit [Host] in
 /-- **A block that writes RAX to the `n` columns from `a`** fills them. -/
 private theorem filled_step [Labels] {m : MachineData} (hst : StackOk m F) {d d' : MachineData}
     {sy : SState} (hwf : (frameEnv m d F [] (fun _ ↦ 0) 0).WF)
-    (hm : Match (frameEnv m d F [] (fun _ ↦ 0) 0) sy d') {a n : Nat} (ha : 71 ≤ a) (hn : a + n ≤ 262)
+    (hm : Match (frameEnv m d F [] (fun _ ↦ 0) 0) sy d') {a n : Nat} (ha : 71 ≤ a) (hn : a + n ≤ lit% columnCountW)
     (hax : reg d .rax = ((hs m).getD 5 0).toUInt64.toBitVec)
     (hmem : ∀ w ∈ sy.mem, w.r = 0 ∧ 16 + 8 * a ≤ w.off ∧ w.off + w.n ≤ 16 + 8 * (a + n))
     (hwrite : ∀ c < n, ∀ i < 8, findWrite 0 (16 + 8 * (a + c) + i) sy.mem = some (.reg .rax, i))
@@ -173,7 +173,7 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
     (hax : reg st.data .rax = ((hs m).getD 5 0).toUInt64.toBitVec)
     (hbx : reg st.data .rbx = out m) (hf : Filled m st.data (71 + 8 * j)) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b4Offset) ∧
-      bdy m 8 s.data ∧ reg s.data .rbx = out m ∧ Filled m s.data 262) st := by
+      bdy m 8 s.data ∧ reg s.data .rbx = out m ∧ Filled m s.data lit% columnCountW) st := by
   let j' : Fin 24 := ⟨j, hj⟩
   have hwf : (frameEnv m st.data F [] (fun _ ↦ 0) 0).WF := fr_wf0 hb hst le_rfl
   have hm : Match (frameEnv m st.data F [] (fun _ ↦ 0) 0) (loopS j') st.data :=
@@ -312,10 +312,10 @@ theorem columnKappas_spec (hp : Placed code k)
     (fun a ha ↦ ⟨(hw4 a ha).1, (hw4 a ha).2.trans (by decide)⟩)
   have edi4 : reg st4.data .rdi = out m := (hm4.regs .rdi _ hdi4).trans hbx3
   have esi4 : reg st4.data .rsi = off (fb m) 16 := (hm4.regs .rsi _ hsi4).trans (eval_ptr0 16)
-  have edx4 : (reg st4.data .rdx).toNat = 2096 := by
+  have edx4 : (reg st4.data .rdx).toNat = lit% kappasBytes := by
     show (st4.data.regs.get64 .rdx).toNat = _
     rw [hm4.regs .rdx _ hdx4]; rfl
-  have hf4 : Filled m st4.data 262 := by
+  have hf4 : Filled m st4.data lit% columnCountW := by
     intro c hc
     refine NativeRustcVm.BytesAt.of_sameOutside (hf3 c hc)
       (sameOutside_low hwf3 hm4 rfl (by decide) hw4) ?_
