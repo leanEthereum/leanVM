@@ -88,7 +88,7 @@ noncomputable def glKid (fs : FnId → ℕ) (cert : FnId → V → ℕ) (p o m j
     fun ps ↦ glLoopLin fs cert (glLoopName p o) s st D p m (eR + 3 * P) ec (eP + 40 * (j + 1))
       ((D.st' s st 2).point ++ if o = 1 then [0] else []) 0 a (ps.getLastD 0),
     fun ps rets Lout Ldem ↦ (rets = [] ∧
-      Lout = loopOut fs cert (glLoopName p o) 519 (glSt s st D p) m 0 (ps.getLastD 0)) ∧ Ldem = []⟩
+      Lout = loopOut fs cert (glLoopName p o) 511 (glSt s st D p) m 0 (ps.getLastD 0)) ∧ Ldem = []⟩
 
 /-- Layer `j`'s demand: the records from `P`, the head run at `a`, the loop's frames from `fpL`, and
 the next slot, its pointer `g^tN`. -/
@@ -358,7 +358,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
     · exact ⟨a, rfl⟩
     · exact (show _ ∧ False from ho').2.elim
   have hoL : decide (1 + gen ^ m ≠ 0) = true → (oL.1 = [] ∧
-      oL.2 = loopOut fs cert (glLoopName p o) 519 (glSt s st D p) m 0 fpL) ∧ dL = [] := ho'.1
+      oL.2 = loopOut fs cert (glLoopName p o) 511 (glSt s st D p) m 0 fpL) ∧ dL = [] := ho'.1
   have hRl : (glRecs fs cert (glLoopName p o) s st D p ec m 0 (fp + r0) fpL).length = 3 * (m + 1) :=
     glRecs_length m 0 (Nat.sub_zero m) _ _
   have hRl' : (glRecs fs cert (glLoopName p o) s st D p ec m 0 (fp + r0) ([fpL].getD 0 0)).length =

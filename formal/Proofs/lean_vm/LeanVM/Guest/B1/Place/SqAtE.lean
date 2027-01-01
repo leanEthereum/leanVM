@@ -134,8 +134,8 @@ def sqRunAt (cert : FnId → V → ℕ) (name : FnId) (fp : ℕ) : ℕ := fp + c
 
 theorem sqLoopPre_run_mem (lv : OsLv) (name : FnId) (σ : Val) :
     ((.n 17 : V), 13) ∈ runs ((sqLoopPre lv name).flatMap (Main.slEvs σ)) := by
-  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 33) (osRun 17 13)), List.mem_flatMap.mpr
-    ⟨.atom (.frameAddr (.n 33) (osRun 17 13)), ?_, List.mem_singleton_self _⟩, rfl⟩
+  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 33) (osRun 17 12)), List.mem_flatMap.mpr
+    ⟨.atom (.frameAddr (.n 33) (osRun 17 12)), ?_, List.mem_singleton_self _⟩, rfl⟩
   simp [sqLoopPre, sqLoopA, addrT]
 
 /-- **One iteration of a squeeze loop, placed at `(fp, c)`, its nodes satisfying `Q`**: its decoder at `c`, its

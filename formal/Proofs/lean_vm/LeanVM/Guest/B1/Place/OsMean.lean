@@ -28,8 +28,8 @@ complete placed on its meaning, its loads in the caller's words. The Fiat-Shamir
 (`plain_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
 state run, so they are no leaves: their placed completeness hands back that run
 (`Fs/PlainRoundC`, `Fs/SqueezePointC`). `opening_message` and `squeeze_point_from` read the
-sponge's run at the argument pointer, its thirteen cells (`OsKind.spec`); `plain_round` reads only
-its capacity cells `8 .. 12` (`OsKind.capArgs`), so a sponge pointer naming its state suffices.
+sponge's run at the argument pointer, its twelve cells (`OsKind.spec`); `plain_round` reads only
+its capacity cells `8 .. 11` (`OsKind.capArgs`), so a sponge pointer naming its state suffices.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
 holds the same lie in their region.
@@ -75,7 +75,7 @@ def OsKind.spec : OsKind → List (ℕ × ℕ)
   | .ffm n => foldFinalSpec n
   | .iz => []
 
-/-- A kind's sponge pointers read at their capacity cells `8 .. 12` only. -/
+/-- A kind's sponge pointers read at their capacity cells `8 .. 11` only. -/
 def OsKind.capArgs : OsKind → List ℕ
   | .plain => [0]
   | _ => []

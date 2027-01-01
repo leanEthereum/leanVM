@@ -22,7 +22,7 @@ A squeeze loop helper's body (`sqLoopBody lv name`) is straight-line: before its
 (`sqLoopPre`) it allocates nothing, names its squeeze's output run by one `frameAddr` (`sqLoopPre_addrs`),
 calls `decode_query_windows__L{depth}_L{capDepth}` (`sqDecName`, at `sqDecArgs`) and its tail
 (`sqLoopPre_calls`), and loads through the row `sqz·x` at offsets `0` and `1` and through the row's pointer
-at `8 .. 12` (`sqLoopPre_loads`). A loop entered at `fp` has its `m + 1` frames at `fp + t·fs L`, then its
+at `8 .. 11` (`sqLoopPre_loads`). A loop entered at `fp` has its `m + 1` frames at `fp + t·fs L`, then its
 iterations' decoders in order, decoder `t` at `sqDecAt`; from iteration `t` on it takes
 `(m - t + 1)·fs L + (m - t)·fs D` words (`sqTot`).
 
@@ -134,7 +134,7 @@ theorem sqLoopPre_calls (lv : OsLv) (name : FnId) :
     List.append_nil]
   rfl
 
-/-- The squeeze's state cells through the row's pointer (`stLoadT`, at `8 .. 12`). -/
+/-- The squeeze's state cells through the row's pointer (`stLoadT`, at `8 .. 11`). -/
 def sqStLoads : List (V × ℕ) := (List.range 5).map fun j => ((.n 6 : V), 8 + j)
 
 theorem sqLoopPre_loadsEq (lv : OsLv) (name : FnId) :
