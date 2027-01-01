@@ -10,6 +10,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkFirst
 public import LeanVM.Guest.B1.KeccakGkr.VkT
 import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 `verify_keccak`'s 64 slices: read at the cursor, stored, absorbed four to a permutation; and the

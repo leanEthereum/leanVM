@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.KeccakGkr.Lib
 import VCVio.EvalDist.ProbabilityNotation
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Tables.Perms
 
 /-!
 # The product polynomial
