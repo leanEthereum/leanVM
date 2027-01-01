@@ -31,10 +31,10 @@ open LeanVM NativeVm.Model NativeVm.Equiv LeanVM.Parameters LeanVM.Protocol.Veri
 /-! ## The columns -/
 
 /-- A stacked global column: not a `KECCAK` virtual column. -/
-def isBlockF (c : Nat) : Bool := decide (c < 71 ∨ 235 ≤ c)
+def isBlockF (c : Nat) : Bool := decide (c < 71 ∨ 233 ≤ c)
 
 /-- A `KECCAK` virtual column. -/
-def virtualF (c : Nat) : Bool := decide (71 ≤ c ∧ c < 235)
+def virtualF (c : Nat) : Bool := decide (71 ≤ c ∧ c < 233)
 
 theorem keccakVirtual_eq : ∀ c < lit% columnCount, decide (c ∈ keccakVirtualColumns) = virtualF c := by
   decide +kernel
@@ -341,13 +341,13 @@ def kapF (lm lb : Nat) (hs : Array Nat) (c : Nat) : Nat :=
   else if c < 57 then hs.getD 3 0 else if c < 71 then hs.getD 4 0 else hs.getD 5 0
 
 theorem tablesW_shape : tablesW.map (fun t ↦ (t.opcode, t.width)) =
-    #[(0, 15), (1, 15), (2, 8), (3, 13), (4, 14), (5, 191)] := by decide +kernel
+    #[(0, 15), (1, 15), (2, 8), (3, 13), (4, 14), (5, 187)] := by decide +kernel
 
 theorem columnKappas_eq (lm lb : Nat) (hs : Array Nat) :
     (Model.columnKappas lm lb hs).toList = [lm, lm, lm, lm, lb, hs.getD 5 0 + 6] ++
       (List.replicate 15 (hs.getD 0 0) ++ List.replicate 15 (hs.getD 1 0) ++
         List.replicate 8 (hs.getD 2 0) ++ List.replicate 13 (hs.getD 3 0) ++
-        List.replicate 14 (hs.getD 4 0) ++ List.replicate 191 (hs.getD 5 0)) := by
+        List.replicate 14 (hs.getD 4 0) ++ List.replicate 187 (hs.getD 5 0)) := by
   have h : tablesW.flatMap (fun t ↦ Array.replicate t.width (hs.getD t.opcode 0)) =
       (tablesW.map (fun t ↦ (t.opcode, t.width))).flatMap
         (fun p ↦ Array.replicate p.2 (hs.getD p.1 0)) := by
