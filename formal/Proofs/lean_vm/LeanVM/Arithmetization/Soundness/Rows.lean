@@ -9,7 +9,8 @@
 module
 
 public import LeanVM.Arithmetization.Sends
-import LeanVM.Arithmetization.Soundness.KeccakRow
+public import LeanVM.Arithmetization.Tables.Keccak
+import LeanVM.Core.Value.KeccakWords
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.FinCases
 
@@ -38,8 +39,8 @@ flag word).
 image's words, the bytecode entry decodes), Clean's
 instantiated soundness theorem (`Component.weakSoundness`) gives the table's `Spec`: some
 instruction `ins` with `entry ins = e` executes from `(pc, fp)` to `next`, and to the fall-through
-`(g·pc, fp)` unless it is a `JUMP`. A `KECCAK` row's step is `Soundness.KeccakRow`'s, under its
-words (`KeccakRowValid`, the table's assumption).
+`(g·pc, fp)` unless it is a `JUMP`. A `KECCAK` row's step (`executeWith_keccak_of_row`)
+is under its words (`KeccakRowValid`, the table's assumption).
 
 ## Wrong readings excluded
 
@@ -375,6 +376,15 @@ theorem keccak_opRow_gates (env : Environment K)
   have hdec : decode (keccakRecOf r).e = some ins := by rw [he]; exact decode_entry ins
   obtain ⟨f, hf⟩ := keccak_flags_of_decode hdec
   exact keccak_gates_bits hv hf
+
+/-- **A bound `KECCAK` row is a step**: the `KECCAK` its columns name executes from its registers to
+the fall-through. -/
+theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
+    {f : KeccakFlags} (hb : KeccakBindings mem r f) :
+    executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.os r.o9 r.oout f) =
+      some (Registers.next ⟨r.pc, r.fp⟩) :=
+  executeWith_keccak_iff.mpr ⟨fun c ↦ stateWord f.input r.lanes c, r.lanes, hb.cells,
+    Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun _ ↦ rfl, hb.writes, rfl⟩
 
 /-- A `KECCAK` row steps to the fall-through under its words, its constraints and its pull
 guarantees (`executeWith_keccak_of_row`). -/

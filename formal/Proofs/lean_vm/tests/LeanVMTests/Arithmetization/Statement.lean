@@ -3,7 +3,7 @@ import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Arithmetization.Completeness.KeccakRow
 import LeanVM.Arithmetization.Completeness.Theorem
-import LeanVM.Arithmetization.Soundness.KeccakRow
+import LeanVM.Arithmetization.Soundness.Rows
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.MulN
 import LeanVM.GetElemDecide
