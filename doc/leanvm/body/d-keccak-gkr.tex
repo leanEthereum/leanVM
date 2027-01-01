@@ -89,7 +89,7 @@ Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permu
 \[
   \kout{w}(\kperm)=\sum_{(\ell,f,n,t)\in\mathcal R_w}\ \sum_{z<n}a_{24}(f+z+64\ell;\kperm)\,x^{t+z}.
 \]
-The $63$ output words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): lane $\ell<25$ is the window $(\ell,0,64,0)$, and a chunk, a head or the tail, which holds the state's bytes $[a,b)$, has the window $(\ell,\,8(a-8\ell),\,8(b'-a),\,0)$ and, when $b'<b$, the window $(\ell+1,\,0,\,8(b-b'),\,8(b'-a))$, with $\ell=\lfloor a/8\rfloor$ and $b'=\min(b,8\ell+8)$. We are given weights $c_w\in\E$, a point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$ and a value $X$ (in leanVM, $\kwc^{w}$, $\tau$ and $X$ of \S\ref{sec:e2e-keccak}), and prove
+The $63$ output words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): lane $\ell<25$ is the window $(\ell,0,64,0)$, and a chunk or a head, which holds the state's bytes $[a,b)$, has the window $(\ell,\,8(a-8\ell),\,8(b'-a),\,0)$ and, when $b'<b$, the window $(\ell+1,\,0,\,8(b-b'),\,8(b'-a))$, with $\ell=\lfloor a/8\rfloor$ and $b'=\min(b,8\ell+8)$. We are given weights $c_w\in\E$, a point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$ and a value $X$ (in leanVM, $\kwc^{w}$, $\tau$ and $X$ of \S\ref{sec:e2e-keccak}), and prove
 \begin{equation}\label{keccak:eq:statement}
 X=\sum_{w<63}c_w\,\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \end{equation}
@@ -148,7 +148,7 @@ We claim both halves at the given point with the same position weights $\kpw$: h
 \[
   \kinw{v}(\kperm)=\sum_{(\sigma,f,n,t)\in\mathcal R'_v}\ \sum_{z<n}Q_{f+z}(\kperm,\sigma)\,x^{t+z}.
 \]
-Slot $\ell<25$ holds input lane $\ell$, so a chunk has the windows of the same chunk of the output (\S\ref{keccak:statement}). With $h_j$ as in \S\ref{sec:tab-keccak}:
+Slot $\ell<25$ holds input lane $\ell$, so a chunk has the windows of the same chunk of the output (\S\ref{keccak:statement}). With $h'_j$ as in \S\ref{sec:tab-keccak}:
 \begin{center}
 \small
 \begin{tabular}{@{}lll@{}}
@@ -157,7 +157,7 @@ $v$ & word & windows\\
 \hline
 $k<22$ & flag $k$ & $(52,k,1,0)$\\
 $22+i$, $i<34$ & the chunk $\kib{2+4i}{\min(6+4i,136)}$ & one per lane it meets\\
-$56+j$, $j<4$ & the head $\kib{h_j}{h_j+2}$ & $(h_j/8,0,16,0)$\\
+$56+j$, $j<4$ & the head $\kib{h'_j}{h'_j+2}$ & $(h'_j/8,0,16,0)$\\
 $60+\ell$, $\ell<25$ & $\kin{\ell}$ & $(\ell,0,64,0)$\\
 $85+k$, $k<14$ & $\pc$, $\fp$, $F$, $o_0$ to $o_9$, $o_{\mathit{out}}$ & $(50+k,0,64,0)$\\
 \hline
