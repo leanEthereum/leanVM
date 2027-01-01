@@ -16,13 +16,6 @@ impl Rng {
 /// A memory word, its three limbs.
 pub type Word = [u64; 3];
 
-/// Up to eight bytes, little endian.
-pub fn le(b: &[u8]) -> u64 {
-    let mut x = [0u8; 8];
-    x[..b.len()].copy_from_slice(b);
-    u64::from_le_bytes(x)
-}
-
 /// A state's bytes, lanes little endian.
 pub fn state_bytes(a: &[u64; 25]) -> [u8; 200] {
     let mut bytes = [0u8; 200];
@@ -30,13 +23,6 @@ pub fn state_bytes(a: &[u64; 25]) -> [u8; 200] {
         bytes[8 * l..8 * l + 8].copy_from_slice(&lane.to_le_bytes());
     }
     bytes
-}
-
-/// The word holding `bytes`, at most 24, from its byte 0, zero beyond.
-pub fn word_of(bytes: &[u8]) -> Word {
-    let mut b = [0u8; 24];
-    b[..bytes.len()].copy_from_slice(bytes);
-    [le(&b[..8]), le(&b[8..16]), le(&b[16..])]
 }
 
 /// The bytes each of the thirteen words holds in input layout `i`. In layouts 3 to 7 the first holds `4 i - 10`, and
@@ -65,12 +51,14 @@ pub fn output_sizes(j: usize) -> Vec<usize> {
     }
 }
 
-/// The words holding the first bytes of `state`, laid end to end, as many each as `sizes` gives.
+/// The words holding the first bytes of `state`, laid end to end, as many each as `sizes` gives, zero beyond.
 pub fn words(sizes: &[usize], state: &[u8; 200]) -> Vec<Word> {
     let mut at = 0;
     let word = |&size: &usize| {
+        let mut bytes = [0; 24];
+        bytes[..size].copy_from_slice(&state[at..at + size]);
         at += size;
-        word_of(&state[at - size..at])
+        std::array::from_fn(|i| u64::from_le_bytes(bytes[8 * i..8 * i + 8].try_into().unwrap()))
     };
     sizes.iter().map(word).collect()
 }
