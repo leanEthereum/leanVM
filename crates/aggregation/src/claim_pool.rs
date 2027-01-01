@@ -133,7 +133,7 @@ pub(super) fn claim_pool(sides: &[Vec<Block>; 3], kbc: usize) -> (Vec<ClaimSite>
                 // settles: its claim is at the table's point, where the Keccak reduction takes it.
                 assert!(
                     !keccak_virtual(column),
-                    "a framework block must not reference a virtual value column"
+                    "a framework block must not reference a virtual column"
                 );
                 slot_of.insert(key, pool.len());
                 pool.push(ClaimSite::Framework { column, source });

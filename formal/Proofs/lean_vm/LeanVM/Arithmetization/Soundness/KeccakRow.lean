@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Arithmetization.Tables.Keccak
-import LeanVM.Core.KeccakStep
 import LeanVM.Core.Value.KeccakWords
 
 @[expose] public section

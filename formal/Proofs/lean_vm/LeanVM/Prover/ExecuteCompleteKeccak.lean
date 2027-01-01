@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Prover.ExecuteCompleteOp
 public import LeanVM.Prover.ExecuteKeccak
-import LeanVM.Core.KeccakStep
 import Mathlib.Data.List.Forall2
 import Mathlib.Tactic.NormNum
 

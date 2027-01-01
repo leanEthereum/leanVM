@@ -182,14 +182,14 @@ theorem wholeSlot_stackOf (c : Col) (h : IsVirtual c) (hc : lit% keccakIn ≤ c.
   have hv := h.2
   have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
   have hs : Verifier.qkeccakSlots = 50 := by decide
-  have hslot := wholeSlot_lt (v := c.2.val - lit% keccakOutputWords)
+  have hslot := wholeSlot_lt (c.2.val - lit% keccakOutputWords)
     (by have : Verifier.keccakInputWords = lit% Verifier.keccakInputWords := by decide
         omega)
   refine (column_wholeSlot prog s _ c h hc x).trans ?_
-  generalize hk : Verifier.wholeSlot (c.2.val - lit% keccakOutputWords) = k at hslot ⊢
+  generalize hk : wholeSlot (c.2.val - lit% keccakOutputWords) = k at hslot ⊢
   refine (word_stackOf prog s w k hslot x).trans
     ((keccakWitness_getElem prog s w k hslot x x.isLt _).trans ?_)
-  simp only [Verifier.wholeSlot, hr, hs] at hk
+  simp only [wholeSlot, hr, hs] at hk
   split_ifs at hk
   · rw [dite_eq_left (by omega)]
     exact congrArg (cellOf _ _) (show lit% keccakIn + k = c.2.val by omega)

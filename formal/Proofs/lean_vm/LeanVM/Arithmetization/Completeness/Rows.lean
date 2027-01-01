@@ -10,7 +10,6 @@ module
 public import LeanVM.Arithmetization.Sends
 public import LeanVM.Arithmetization.Completeness.KeccakRow
 public import LeanVM.Arithmetization.Completeness.Skeletons
-import LeanVM.Core.KeccakStep
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
 

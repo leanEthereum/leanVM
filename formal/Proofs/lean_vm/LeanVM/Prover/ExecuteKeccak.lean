@@ -4,7 +4,6 @@ public import LeanVM.Prover.ExecuteOp
 public import LeanVM.Facts.KeccakWords
 import Mathlib.Data.List.Forall2
 import LeanVM.Prover.ExecuteCompleteHint
-import LeanVM.Core.KeccakStep
 
 /-!
 # The executor's `KECCAK`

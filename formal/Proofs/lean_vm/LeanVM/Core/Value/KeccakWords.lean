@@ -192,7 +192,7 @@ theorem xorRate_take (S : KeccakState) (bs : List UInt8) : xorRate S (bs.take ra
 /-! ## The bytes of a state -/
 
 @[simp] theorem length_stateBytes (S : KeccakState) : (stateBytes S).length = 200 := by
-  simp [stateBytes, wordBytes]
+  simp [stateBytes_eq_flatMap_lane, wordBytes]
 
 /-- Lane `i` of the bytes of a run of lanes is the run's `i`-th. -/
 theorem littleEndianLane_flatMap (f : ℕ → UInt64) {n i : ℕ} (hi : i < n) :
@@ -216,8 +216,8 @@ theorem littleEndianLane_flatMap (f : ℕ → UInt64) {n i : ℕ} (hi : i < n) :
 
 /-- Lane `i` of a state's bytes is the state's. -/
 theorem littleEndianLane_stateBytes (S : KeccakState) {i : ℕ} (hi : i < 25) :
-    littleEndianLane (stateBytes S) i = Keccak.lane S i :=
-  littleEndianLane_flatMap (Keccak.lane S) hi
+    littleEndianLane (stateBytes S) i = Keccak.lane S i := by
+  rw [stateBytes_eq_flatMap_lane, littleEndianLane_flatMap (Keccak.lane S) hi]
 
 /-! ## The thirteen words of a layout -/
 
@@ -421,7 +421,7 @@ theorem stateWord_zero (l : KeccakInputLayout) (c : ℕ) : stateWord l zeroState
     simp only [Keccak.lane, zeroState, Vector.toArray_replicate, Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
     split <;> rfl
   have hb : stateBytes zeroState = List.replicate 200 0 := by
-    simp only [stateBytes, hz]
+    simp only [stateBytes_eq_flatMap_lane, hz]
     decide
   have hr : ∀ n k : ℕ, (List.replicate n (0 : UInt8)).getD k 0 = 0 := fun n k ↦ by
     rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]

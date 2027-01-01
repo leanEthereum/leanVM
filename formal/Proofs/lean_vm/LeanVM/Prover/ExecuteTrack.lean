@@ -3,7 +3,6 @@ module
 public import LeanVM.Prover.ExecuteComplete
 import Mathlib.Tactic.NormNum
 import LeanVM.Semantics.Lemmas
-import LeanVM.Core.KeccakStep
 import LeanVM.Prover.ExecuteSound
 import LeanVM.Prover.ExecuteKeccak
 import LeanVM.Prover.ExecuteCompleteKeccak

@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Core.Code
-import LeanVM.Core.KeccakStep
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
