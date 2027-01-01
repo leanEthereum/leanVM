@@ -577,19 +577,18 @@ theorem At.walk_block {ld : Bool} (hat : W.At σ pad A (oqAt A ld) d0 pr prevV)
   · -- the padding run
     cases pad
     · exact blockOkQ_nil
-    · have p : ∀ k < 5, σ (.n (oqBd W.s (oqAt A ld) + 4 + k)) =
-          [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
+    · have p : ∀ k < 4, σ (.n (oqBd W.s (oqAt A ld) + 4 + k)) =
+          [word 1 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
         rw [Nat.add_assoc, hat.bdv (by simp only [padN]; omega)]
         interval_cases k <;> rfl
       refine blockOkQ_of_quiet rfl fun a ha ↦ ?_
       simp only [↓reduceIte, oqPadT, List.mem_cons, List.not_mem_nil, or_false,
         Stmt.atom.injEq] at ha
-      rcases ha with rfl | rfl | rfl | rfl | rfl
+      rcases ha with rfl | rfl | rfl | rfl
       · exact p 0 (by omega)
       · exact p 1 (by omega)
       · exact p 2 (by omega)
       · exact p 3 (by omega)
-      · exact p 4 (by omega)
   · exact blockOkQ_cons.mpr ⟨atomOkQ_of_quiet hat.ho rfl, blockOkQ_nil⟩
   · -- the windows' dispatches
     refine blockOkQ_map.mpr fun i hi ↦ ?_
