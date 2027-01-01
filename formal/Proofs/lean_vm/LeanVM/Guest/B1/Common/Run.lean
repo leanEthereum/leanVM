@@ -408,20 +408,24 @@ theorem rateOf_limb2 (ps : List (E × ℕ)) : ∀ w ∈ rateOf ps, w.limb 2 = 0 
   obtain ⟨c, -, rfl⟩ := List.mem_map.mp hw
   rfl
 
-/-- The words of a permutation from four loaded ones are as the layout says when those are. -/
-theorem cells0_rateOf (ps : List (E × ℕ)) {ws : List E} (h : CapHolds ws) : Cells0 (rateOf ps ++ ws) := by
-  have hl : (rateOf ps).length = 8 := by simp [rateOf]
-  have hr : ∀ c, 8 ≤ c → (rateOf ps ++ ws).getD c 0 = ws.getD (c - 8) 0 := fun c hc ↦ by
+/-- **Eight cells, then words `8` to `11` as layout `0` says**, are a permutation's words as it says. -/
+theorem cells0_append {rate ws : List E} (hl : rate.length = 8) (hz : ∀ w ∈ rate, w.limb 2 = 0) (h : CapHolds ws) :
+    Cells0 (rate ++ ws) := by
+  have hr : ∀ c, 8 ≤ c → (rate ++ ws).getD c 0 = ws.getD (c - 8) 0 := fun c hc ↦ by
     rw [List.getD_append_right _ _ _ _ (hl.le.trans hc), hl]
   refine ⟨fun c h9 h10 ↦ ?_, (hr 8 le_rfl) ▸ h.2.2⟩
   rw [cellsOf]
   rcases Nat.lt_or_ge c.val 8 with hc | hc
   · rw [List.getD_append _ _ _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
-    exact rateOf_limb2 ps _ (List.getElem_mem _)
+    exact hz _ (List.getElem_mem _)
   · rw [hr _ hc]
     obtain h8 | h11 : c.val = 8 ∨ c.val = 11 := by omega
     · rw [h8]; exact h.1
     · rw [h11]; exact h.2.1
+
+/-- The words of a permutation from four loaded ones are as the layout says when those are. -/
+theorem cells0_rateOf (ps : List (E × ℕ)) {ws : List E} (h : CapHolds ws) : Cells0 (rateOf ps ++ ws) :=
+  cells0_append (by simp [rateOf]) (rateOf_limb2 ps) h
 
 /-- **The words of the carried sponge's permutation are as the layout says.** -/
 theorem cells0_carried (S : KeccakState) (ps : List (E × ℕ)) : Cells0 (rateOf ps ++ capOf S) :=

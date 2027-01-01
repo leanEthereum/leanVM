@@ -73,12 +73,9 @@ evaluate `keccakInput`. -/
 theorem keccak_isSome {σ : Val} {ins : List V} {odd : Bool} (hl : ins.length = 12)
     (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hh : ((ins.map σ).getD (halfCell odd).val 0).limb 1 = 0) :
     (keccakInput (cellLayout odd) (cellsOf (ins.map σ))).isSome = true := by
-  have htz : TopsZero (cellsOf (ins.map σ)) := fun c _ _ => by
-    have hc : c.val < ins.length := by rw [hl]; exact c.isLt
-    show ((ins.map σ).getD c.val 0).limb 2 = 0
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hc, Option.map_some,
-      Option.getD_some]
-    exact ht _ (List.getElem_mem hc)
+  have htz : TopsZero (cellsOf (ins.map σ)) := (topsZero_iff_topWords (by simpa)).mpr fun w hw => by
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp ((List.mem_append.mp hw).elim List.mem_of_mem_take List.mem_of_mem_drop)
+    exact ht v hv
   exact Option.isSome_iff_exists.mpr ⟨_, keccakInput_cells.mpr ⟨⟨htz, hh⟩, rfl⟩⟩
 
 /-- `mTouches`, listed. -/

@@ -333,6 +333,25 @@ theorem cellsOfState_zero (odd : Bool) (c : Fin 12) :
 /-- Every one of a `KECCAK`'s twelve read words has a zero limb `2`, but words `9` and `10`, which hold three lanes. -/
 def TopsZero (cells : Fin 12 → E) : Prop := ∀ c : Fin 12, c.val ≠ 9 → c.val ≠ 10 → (cells c).limb 2 = 0
 
+/-- The words of a state that `TopsZero` is about: all but words `9` and `10`. -/
+def topWords {α : Type} (ws : List α) : List α := ws.take 9 ++ ws.drop 11
+
+theorem map_topWords {α β : Type} (f : α → β) (ws : List α) : (topWords ws).map f = topWords (ws.map f) := by
+  simp [topWords]
+
+/-- **`TopsZero` on a list of twelve words** is a condition on its `topWords`. -/
+theorem topsZero_iff_topWords {ws : List E} (hl : ws.length = 12) :
+    TopsZero (fun c ↦ ws.getD c.val 0) ↔ ∀ w ∈ topWords ws, w.limb 2 = 0 := by
+  match ws, hl with
+  | [_, _, _, _, _, _, _, _, _, _, _, _], _ =>
+    simp only [topWords, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, List.cons_append,
+      List.nil_append, List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+    refine ⟨fun h ↦ ⟨h 0 ?_ ?_, h 1 ?_ ?_, h 2 ?_ ?_, h 3 ?_ ?_, h 4 ?_ ?_, h 5 ?_ ?_, h 6 ?_ ?_, h 7 ?_ ?_, h 8 ?_ ?_,
+      h 11 ?_ ?_⟩, ?_⟩
+    any_goals decide
+    rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h11⟩ c h9 h10
+    fin_cases c <;> first | assumption | exact absurd rfl h9 | exact absurd rfl h10
+
 /-- A state's cells hold at most sixteen bytes where a layout of cells says so. -/
 theorem topsZero_cellsOfState (S : KeccakState) (odd : Bool) : TopsZero (cellsOfState S odd) := by
   intro c h9 h10

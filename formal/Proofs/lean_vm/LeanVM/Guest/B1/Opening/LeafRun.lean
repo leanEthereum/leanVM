@@ -43,7 +43,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Sig
-open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells topWords map_topWords topsZero_iff_topWords)
 
 /-- `c && t` by the recursor, `t` evaluated only at `c`. -/
 local macro "andK% " c:term:max t:term:max : term =>
@@ -163,7 +163,7 @@ def atomOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) (k : ℕ)
   | .load d p off => bif storeAt sts p off then below k d else isN k d && loadOk spec p off
   | .assertInK a b => below k a && below k b
   | .keccak ins outs f => Nat.beq ins.length 12 && Nat.beq outs.length (keccakOutCount f) &&
-      cellFlags f && ins.all (below k) && (ins.take 9).all (topOk ts) && topOk ts (ins.getD 11 (.n 0)) &&
+      cellFlags f && ins.all (below k) && (topWords ins).all (topOk ts) &&
       hasF ks fLimb1 0 (ins.getD (Value.Keccak.halfCell (inputIs1 f)).val (.n 0)) && consec k outs
   | .hint (.witness _ (.stack cells)) => consec k cells && Nat.blt k (k + cells.length)
   | .hint (.limbs v cells) => below k v && consec k cells && Nat.blt k (k + cells.length)
@@ -192,7 +192,7 @@ def leafFactsOf (k : ℕ) (ks : List (ℕ × ℕ × ℕ)) (ts : List (ℕ × ℕ
   | _ => ks
 
 /-- The ranges of values with a zero top limb after a `KECCAK` whose outputs are numbered from `k` up to `k'`: all of a
-digest's, and all but words `9` and `10` of a state's. -/
+digest's, and a state's `topWords`. -/
 def outTops (f : KeccakFlags) (k k' : ℕ) (ts : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
   bif stateOut f then (k, k + 9) :: (k + 11, k') :: ts else (k, k') :: ts
 
@@ -491,7 +491,7 @@ theorem atomOk_vals {a : Atom} (hok : atomOk spec sts k ks ts a = true) (hsp : �
     simp only [atomOk, Bool.and_eq_true, List.all_eq_true] at hok
     simp only [Atom.vals, List.mem_append] at hv
     rcases hv with hv | hv
-    · exact lo (hok.1.1.1.1.2 v hv)
+    · exact lo (hok.1.1.1.2 v hv)
     · exact df hv
   | hint x =>
     cases x with
@@ -658,7 +658,7 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
     simp only [atomOk, Bool.and_eq_true] at hok
     rcases mem_consIf hr with hr | ⟨hc, rfl⟩
     · exact old hr
-    · have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.1.2
+    · have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.2
       have h12 : outs.length = 12 := by
         have key : ∀ w : KeccakOutputLayout, Nat.blt w.val 7 = true → w.words = 12 := by decide
         rw [hol, keccakOutCount]
@@ -789,8 +789,8 @@ theorem _root_.LeanVM.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k ks 
     · exact new d hok.1 (by simp [Atom.defs]) (by simpa [Atom.outV] using top hok.2 hc) hr
   | keccak ins outs f =>
     simp only [atomOk, Bool.and_eq_true] at hok
-    have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.1.2
-    rcases outTops_limb2 hok.1.1.1.1.1.2 (by rw [hol]) (keccakF1600 (stateOfCells (cellsOf (ins.map σ)) (inputIs1 f)))
+    have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.2
+    rcases outTops_limb2 hok.1.1.1.1.2 (by rw [hol]) (keccakF1600 (stateOfCells (cellsOf (ins.map σ)) (inputIs1 f)))
       hr with hr | ⟨hle, htop⟩
     · exact old hr
     · refine ⟨hle, fun j hj1 hj2 ↦ ?_⟩
@@ -887,7 +887,7 @@ theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k ks
   | assertInK a b => simp [isLate] at hns
   | keccak ins outs f =>
     simp only [atomOk, Bool.and_eq_true, List.all_eq_true] at hok'
-    obtain ⟨⟨⟨⟨⟨⟨⟨hin, hout⟩, hpl⟩, hins⟩, htop⟩, htop11⟩, hhalf⟩, hc⟩ := hok'
+    obtain ⟨⟨⟨⟨⟨⟨hin, hout⟩, hpl⟩, hins⟩, htop⟩, hhalf⟩, hc⟩ := hok'
     have hmap : ins.map (Atom.run sts rd h σ (.keccak ins outs f)) = ins.map σ :=
       List.map_congr_left fun v hv ↦ Atom.run_of_below hok (hins v hv)
     have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hout
@@ -895,13 +895,11 @@ theorem _root_.LeanVM.Core.Atom.run_holds {a : Atom} (hok : atomOk spec sts k ks
     have hcell : ∀ c : Fin 12, cellsOf (ins.map σ) c = σ (ins[c.val]'(by rw [hil]; exact c.isLt)) := fun c ↦ by
       rw [cellsOf, getD_lt (by rw [List.length_map, hil]; exact c.isLt), List.getElem_map]
     have ht : Value.Keccak.TopsZero
-        (cellsOf (ins.map (Atom.run sts rd h σ (.keccak ins outs f)))) := fun c h9 h10 ↦ by
-      rw [hmap, hcell]
-      refine topOk_limb2 hI ?_
-      rcases Nat.lt_or_ge c.val 9 with h | h
-      · exact htop _ (List.mem_take_iff_getElem.mpr ⟨c.val, by omega, rfl⟩)
-      · rw [List.getD_eq_getElem _ _ (by omega)] at htop11
-        simpa only [show c.val = 11 by omega] using htop11
+        (cellsOf (ins.map (Atom.run sts rd h σ (.keccak ins outs f)))) := by
+      rw [hmap]
+      refine (topsZero_iff_topWords (by simpa)).mpr ?_
+      rw [← map_topWords, List.forall_mem_map]
+      exact fun v hv ↦ topOk_limb2 hI (htop v hv)
     have hh : (cellsOf (ins.map (Atom.run sts rd h σ (.keccak ins outs f)))
         (Value.Keccak.halfCell (inputIs1 f))).limb 1 = 0 := by
       rw [hmap, hcell]
@@ -1156,8 +1154,7 @@ noncomputable def atomK : Atom → List (ℕ × ℕ × ℕ) → List (ℕ × ℕ
     (fun a b _ _ k S nx ↦ andK% (belowK k a) (andK% (belowK k b)
       (nx k (consIf (hasFK S.1 fWit 0 a) (a.idx, fLimb1, 0) S.1, S.2))))
     (fun ins outs f _ _ k S nx ↦ Nat.beq ins.length 12 && Nat.beq outs.length (keccakOutCount f) &&
-      cellFlags f && ListK.allK ins (belowK k) && ListK.allK (ins.take 9) (topOkK S.2) &&
-      topOkK S.2 (ins.getD 11 (.n 0)) &&
+      cellFlags f && ListK.allK ins (belowK k) && ListK.allK (topWords ins) (topOkK S.2) &&
       hasFK S.1 fLimb1 0 (ins.getD (Value.Keccak.halfCell (inputIs1 f)).val (.n 0)) && consecK outs k fun k' ↦
         nx k' (consIf (stateOut f) (k + (Value.Keccak.halfCell (outputIs1 f)).val, fLimb1, 0) S.1, outTops f k k' S.2))
     (fun _ _ _ _ _ _ _ ↦ false) (fun x _ _ k S nx ↦ hintK x k S nx)
@@ -1299,7 +1296,7 @@ theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
     simp [andK_eq, belowK_eq, hasFK_eq, atomOk, Atom.defs, leafFactsOf, leafTopsOf, Bool.and_assoc]
   | keccak ins outs f =>
     show (Nat.beq ins.length 12 && Nat.beq outs.length (keccakOutCount f) && cellFlags f &&
-      ListK.allK ins (belowK k) && ListK.allK (ins.take 9) (topOkK ts) && topOkK ts (ins.getD 11 (.n 0)) &&
+      ListK.allK ins (belowK k) && ListK.allK (topWords ins) (topOkK ts) &&
       hasFK ks fLimb1 0 (ins.getD (Value.Keccak.halfCell (inputIs1 f)).val (.n 0)) &&
       consecK outs k fun k' ↦
         nx k' (consIf (stateOut f) (k + (Value.Keccak.halfCell (outputIs1 f)).val, fLimb1, 0) ks, outTops f k k' ts)) = _

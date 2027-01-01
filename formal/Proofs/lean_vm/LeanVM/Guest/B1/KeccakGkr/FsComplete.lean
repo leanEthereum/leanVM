@@ -84,18 +84,8 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
 /-- Eight `KECCAK` cells, then a state's capacity cells, are words as layout `0` says. -/
 theorem cells0_of {rate cap : List V} {T : KeccakState} (hr : rate.length = 8)
     (hk : ∀ v ∈ rate, (σ v).limb 2 = 0) (hc : cap.map σ = capOf T) : Cells0 ((rate ++ cap).map σ) := by
-  have hl : (rate.map σ).length = 8 := by rw [List.length_map, hr]
   rw [List.map_append, hc]
-  refine ⟨fun c h9 h10 ↦ ?_, ?_⟩
-  · rw [cellsOf]
-    rcases Nat.lt_or_ge c.val 8 with h | h
-    · rw [List.getD_append _ _ _ _ (by omega), List.getD_eq_getElem _ _ (by omega), List.getElem_map]
-      exact hk _ (List.getElem_mem _)
-    · rw [List.getD_append_right _ _ _ _ (by omega), hl]
-      obtain h | h : c.val = 8 ∨ c.val = 11 := by omega
-      all_goals rw [h]; rfl
-  · rw [List.getD_append_right _ _ _ _ (by omega), hl]
-    rfl
+  exact cells0_append (by rw [List.length_map, hr]) (List.forall_mem_map.mpr hk) (capHolds_capOf T)
 
 /-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once the words it reads are as layout
 `0` says: the evaluator computes its outputs from them. -/
