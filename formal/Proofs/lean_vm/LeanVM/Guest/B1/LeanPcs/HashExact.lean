@@ -18,8 +18,8 @@ import LeanVM.KernelRfl
 /-!
 # `lean_pcs_shake`'s callees, exact
 
-A function of these that splits the cell two blocks share is exact only where the words of `8` bytes its `KECCAK`s add to
-the two halves are such words (`Guest/Exact/State.lean`):
+A function of these that splits the cell two blocks share is exact only where the words of `8` bytes that its `KECCAK`s
+add to the two halves are such words (`Guest/Exact/State.lean`):
 
 * `lean_pcs_absorb_pair` adds word `8` of the state at its second argument (`pair_exact`);
 * `lean_pcs_absorb`'s loop passes it the state of its record, so it is exact on a chain of states (`absorbLoop_exact`);

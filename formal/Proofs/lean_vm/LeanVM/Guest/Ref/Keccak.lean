@@ -83,9 +83,9 @@ def spongeWord (sp : Nat → Tm X) (P : List (Tm X)) (B b c : Nat) : Tm X :=
   else if b % 2 = 0 ∧ c = 8 ∧ b + 1 < B then (halves sp (P.getD (17 * (b / 2) + 8) (.const 0)) (b / 2)).1
   else P.getD (17 * b / 2 + c) (.const 0)
 
-/-- Block `b`'s thirteen read words among `B` over the padded cells `P`: its nine message words, added to the first nine of
-the state it continues, `st` or the one block `b - 1` wrote, and that state's capacity; the words alone, over the zero
-capacity, for a first block with no `st`. -/
+/-- Block `b`'s thirteen read words among `B` over the padded cells `P`: its nine words of `P`, added to the first nine
+of the state it continues, `st` or the one block `b - 1` wrote, and that state's capacity; the words alone, over the
+zero capacity, for a first block with no `st`. -/
 def absorbIns (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) : List (Tm X) :=
   (List.range 13).map fun c =>
     let m : Tm X := if c < 9 then spongeWord sp P B b c else .const 0
@@ -163,7 +163,7 @@ theorem splitCmds_sat {rd : Reader} {ρ : X → E} {sp : Nat → Tm X} {P : List
   cases P.getD (17 * j + 8) (.const 0) <;>
     simp [Cmd.satList_cons, Cmd.satList_nil, Cmd.Sat, Tm.eval, eq_comm, show LeanVM.Core.word 0 1 = y from rfl]
 
-/-- Block `b`'s read words: its message words, zero past them, added to the cells of the state it continues. -/
+/-- Block `b`'s read words: its words of `P`, zero past them, added to the cells of the state it continues. -/
 theorem cellsOf_absorbIns (ρ : X → E) (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) (c : Fin 13) :
     cellsOf ((absorbIns tk sp st P B b).map (Tm.eval ρ)) c =
       (if b = 0 then (st.getD c (.const 0)).eval ρ else (tk (13 * (b - 1) + c)).eval ρ) +

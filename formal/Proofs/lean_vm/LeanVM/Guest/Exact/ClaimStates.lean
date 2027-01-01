@@ -42,7 +42,8 @@ open LeanVM.Guest.B1.Digest (claimGroup keccakState monoRec)
 
 /-! ## The last blocks -/
 
-/-- The last block's specializations, one for each number of claims it reads, below `claimGroup`, from the function `j`. -/
+/-- The last block's specializations, one for each number of claims it reads, below `claimGroup`, from the function `j`.
+-/
 def lastIds (j : ℕ) : List FnId := (List.range claimGroup).map (j + · + 1)
 
 /-- Each `claim_list_last` is exact where its first argument points to a state. -/

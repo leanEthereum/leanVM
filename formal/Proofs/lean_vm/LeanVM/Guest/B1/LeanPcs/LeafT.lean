@@ -34,8 +34,8 @@ open LeanVM.Core.Value
 
 /-! ## The hash -/
 
-/-- The values of the sum of word `c` of block `k` start after this many of the block's: one for each word before it, and
-one more for the padding's first byte, in the cell `m`; the words past it, but the last, have none. -/
+/-- The values of the sum of word `c` of block `k` start after this many of the block's: one for each word before it,
+and one more for the padding's first byte, in the cell `m`; the words past it, but the last, have none. -/
 def lfOff (m k c : ℕ) : ℕ := if 17 * k / 2 + c ≤ m then c else m - 17 * k / 2 + 2
 
 /-- The values of block `k ≥ 1`'s sums. -/
@@ -44,8 +44,8 @@ def lfSums (m B k : ℕ) : ℕ := if k + 1 = B then m - 17 * k / 2 + 4 else 9
 /-- Cell `c` of the state block `k` of `B` writes, the hash's first value `kL`. -/
 def lfOut (m B kL k c : ℕ) : ℕ := if k = 0 then kL + c else oqBs kL k + lfSums m B k + c
 
-/-- The value of word `c < 9` of block `k ≥ 1`: the state's cell plus the message's, or the state's cell where the padded
-message is zero. -/
+/-- The value of word `c < 9` of block `k ≥ 1`: the state's cell plus the message's, or the state's cell where the
+padded message is zero. -/
 def lfIn (m B kL k c : ℕ) : ℕ :=
   if 17 * k / 2 + c < m then oqBs kL k + c
   else if 17 * k / 2 + c = m ∨ c = 8 then oqBs kL k + lfOff m k c + 1

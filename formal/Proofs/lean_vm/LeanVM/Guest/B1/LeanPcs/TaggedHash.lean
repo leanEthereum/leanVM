@@ -53,8 +53,8 @@ theorem limb2_byteCell (pos v : ℕ) : (byteCell pos v).limb 2 = 0 := by
 
 theorem limb2_endWord (odd : Bool) : (endWord odd).limb 2 = 0 := by cases odd <;> rfl
 
-/-- **Cells and a pad with zero top limbs give a tail what it asks**, with zero high halves where the message ends in the
-middle of the last block's cell `8`. -/
+/-- **Cells and a pad with zero top limbs give a tail what it asks**, with zero high halves where the message ends in
+the middle of the last block's cell `8`. -/
 theorem tailTops_of {cs : List E} (hc : ∀ c ∈ cs, c.limb 2 = 0) {pad : E} (hp : pad.limb 2 = 0) {j : ℕ} (hj : j ≤ 8)
     {odd : Bool} (h8 : odd = false → j = 8 → (cs.getD 8 0).limb 1 = 0 ∧ pad.limb 1 = 0) : TailTops cs j odd pad := by
   have zero : ∀ {p : Prop} [Decidable p] {x : E} {l : Fin 3}, (p → x.limb l = 0) → (if p then x else 0).limb l = 0 := by
@@ -104,7 +104,8 @@ theorem HoldsBytes.limb1 {cells : List E} {data : Bytes} (h : HoldsBytes cells d
   have hz : (cellsBytes cells).getD (16 * i + (8 + b)) 0 = 0 := by
     rw [h, getD_append_right' (by omega), List.getD_eq_getElem?_getD, List.getElem?_replicate]
     split <;> rfl
-  rw [getD_cellsBytes, show (16 * i + (8 + b)) / 16 = i by omega, show (16 * i + (8 + b)) % 16 = 8 + b by omega, cellByte,
+  rw [getD_cellsBytes, show (16 * i + (8 + b)) / 16 = i by omega, show (16 * i + (8 + b)) % 16 = 8 + b by omega,
+    cellByte,
     show (⟨(8 + b) / 8 % 2, by omega⟩ : Fin 3) = 1 from Fin.ext (by simp only [Fin.val_one]; omega),
     show (8 + b) % 8 = b by omega] at hz
   rw [hz, kBytes_zero, List.getD_eq_getElem?_getD, List.getElem?_replicate]

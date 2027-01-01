@@ -21,20 +21,20 @@ import Mathlib.Tactic.Ring
 # `KECCAK` chains
 
 The compiler lowers `keccak(...)` and `keccak_cells(...)` to one `KECCAK` per block of `136` bytes: block `k`
-reads the thirteen cells of the state it continues in the layout of `k`'s parity, its nine rate
-cells added to the message words from cell `17k/2` (`blockIns`): the cells, but the halves of each cell an even block
+reads the thirteen cells of the state it continues in the layout of `k`'s parity, its first nine
+cells added to the message's words from cell `17k/2` (`blockIns`): the cells, but the halves of each cell an even block
 shares with the odd one after it (`chainWord`), two words the prover chooses, tied to the cell by their sum
 `lo + y·hi`. The padding bytes `0x01`, `0x80` are XORed in as constants (folded into a constant cell, or one `XOR` with
 a constant cell). The first block continues the zero state, or the thirteen cells of a state (`state=`); each later one
-the thirteen cells the block before wrote, in its layout. The last block writes in the output layout `last`: the digest's
-two cells (`8`), or the state's thirteen cells (`0`, `final=0`). `absorbFlags` are the blocks' flags.
+the thirteen cells the block before wrote, in its layout. The last block writes in the output layout `last`: the
+digest's two cells (`8`), or the state's thirteen cells (`0`, `final=0`). `absorbFlags` are the blocks' flags.
 
 * `ChainR`: the chain's relation on words, the states its blocks before the last write and the halves
   existential; `HashR`: Keccak-256 of message cells, `keccak_cells(cells, out)`.
 * From the state `InitR` names (`ChainR.keccakChain`): `ChainR.digest`, the last block's words are the digest of the
   bytes absorbed before and the message's; `ChainR.stateFrom`, `ChainR.state`, a chain of whole blocks without padding
   writes the state after them; `HashR.sound`. `ChainR.tops`, `ChainR.cells_tops`,
-  `ChainR.pad_tops`, `HashR.tops`: the message words a chain reads have zero top limbs.
+  `ChainR.pad_tops`, `HashR.tops`: the cells a chain reads have zero top limbs.
 * `ChainR.of_writes`, `ChainR.of_stateFrom`, `ChainR.honest_digest`, `ChainR.honest_state`, `HashR.honest`: the honest
   words hold the chain.
 * `sponge_hashR`, `sponge_of_hashR`: the reference functions' `sponge` (`LeanVM.Guest.Ref`) is
@@ -124,7 +124,7 @@ def prevCell (init : List E) (ws : ℕ → List E) (k c : ℕ) : E :=
   if k = 0 then init.getD c 0 else (ws (k - 1)).getD c 0
 
 /-- Block `k`'s thirteen read words among `B`: the state it continues (`prevCell`), its words of `P` (`chainWord`), the
-halves of the shared cells `lo` and `hi`, added to its nine rate cells. -/
+halves of the shared cells `lo` and `hi`, added to its first nine cells. -/
 def blockIns (init P : List E) (lo hi : ℕ → E) (B : ℕ) (ws : ℕ → List E) (k : ℕ) : List E :=
   (List.range 13).map fun c => prevCell init ws k c + if c < 9 then chainWord P lo hi B k c else 0
 
@@ -275,8 +275,7 @@ theorem HashR.sound2 {cs : List E} {d0 d1 : E} (h : HashR cs [d0, d1]) :
     [d0, d1] = digestCells (keccak256 (cellsBytes cs)) :=
   HashR.sound h rfl
 
-/-- **A chain's message words have zero top limbs**: each `KECCAK` asks a zero top limb of every cell it reads, a
-state's cell plus a message word, and a shared cell is `lo + y·hi` of two words of eight bytes. -/
+/-- **A chain's cells have zero top limbs** (`KeccakChain.tops`). -/
 theorem ChainR.tops {init P : List E} {B : ℕ} {last : KeccakOutputLayout} {out : List E} {S0 : KeccakState}
     (h0 : InitR init S0) (h : ChainR init P B last out) {i : ℕ} (hi : 2 * i < 17 * B) :
     (P.getD i 0).limb 2 = 0 := by

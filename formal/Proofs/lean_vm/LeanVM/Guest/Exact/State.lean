@@ -486,8 +486,8 @@ def callIfs (ss : List Stmt) : List (V × FnId × List V) := ss.filterMap fun s 
   | _ => none
 
 /-- **Two loops over states and what follows them**: the block `ss` is flat, its conditional calls are the loops `f0`
-from `S`, whose word `8` it sets to zero, and `f1` from `S·N₀^K`, each from the counter `1` to its end `N`, and its other
-calls, of functions in `last`, continue the state at `S·N₀^K·N₁^K`. -/
+from `S`, whose word `8` it sets to zero, and `f1` from `S·N₀^K`, each from the counter `1` to its end `N`, and its
+other calls, of functions in `last`, continue the state at `S·N₀^K·N₁^K`. -/
 noncomputable def stateChainOk (s K : ℕ) (f0 f1 : FnId) (last : List FnId) (ss : List Stmt) : Bool :=
   ss.all B1.Digest.Stmt.flat && match callIfs ss with
     | [(x0, g0, a0), (x1, g1, a1)] =>

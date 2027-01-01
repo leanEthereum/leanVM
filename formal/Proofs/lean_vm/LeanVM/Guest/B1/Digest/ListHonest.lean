@@ -44,8 +44,8 @@ theorem ChainR.honest_cells {init : List E} {pre : List UInt8} {n : ℕ} (hpre :
 
 /-! ## Frames -/
 
-/-- **A frame's hash, honest**: the `CLAIM_CELLS · G` cells of the claims in the slots from `blk` in `nb` whole blocks from the
-state after `pre`, the record after `st` holding the state after them. -/
+/-- **A frame's hash, honest**: the `CLAIM_CELLS · G` cells of the claims in the slots from `blk` in `nb` whole blocks
+from the state after `pre`, the record after `st` holding the state after them. -/
 theorem frameChain_honest {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
     {st blk : E} {init cells : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
     (h0 : InitR init (absorbChunks n zeroState pre)) (hl : cells.length = claimCells * G)
@@ -78,8 +78,8 @@ theorem lastChain_honest {k : ℕ} {init cells : List E} {pre : List UInt8} {n :
   rw [hl, ← hd] at this
   exact this
 
-/-- **`claim_list_last`, honest**: the `CLAIM_CELLS · k` cells of the claims in the slots from `blk`, hashed from the state after
-`pre`, give the digest of `pre` and their bytes. -/
+/-- **`claim_list_last`, honest**: the `CLAIM_CELLS · k` cells of the claims in the slots from `blk`, hashed from the
+state after `pre`, give the digest of `pre` and their bytes. -/
 theorem claimLast_honest {k : ℕ} {st blk : E} {init cells : List E} {pre : List UInt8} {n : ℕ}
     (hpre : pre.length = rate * n) (hst : RecAt rd st init) (h0 : InitR init (absorbChunks n zeroState pre))
     (hl : cells.length = claimCells * k) (hr : SlotsAt rd blk cells) (hc : ∀ c ∈ cells, c.limb 2 = 0)
