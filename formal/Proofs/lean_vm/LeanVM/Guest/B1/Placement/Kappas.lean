@@ -39,8 +39,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The committed columns: all but `KECCAK`'s virtual columns. -/
 theorem committedCols_global :
     committedCols nGlobalCols = List.range lit% keccakBase ++
-      (List.range lit% (nCommittedCols - keccakBase)).map (· + lit% (keccakBase + nVirtualCols)) := by
-  decide +kernel
+      (List.range lit% (nCommittedCols - keccakBase)).map (· + lit% (keccakBase + nVirtualCols)) :=
+  stackedColumns_eq
 
 theorem committedCols_length : (committedCols nGlobalCols).length = nCommittedCols := by
   rw [committedCols_global]; decide +kernel

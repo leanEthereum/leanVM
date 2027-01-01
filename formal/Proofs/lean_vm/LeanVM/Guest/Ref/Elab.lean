@@ -44,15 +44,15 @@ partial def decNat (e : Expr) : MetaM Nat := do
     | (``OfNat.ofNat, #[_, n, _]) => decNat n
     | _ => throwError "decNat: {e}"
 
-/-- A layout, by its number below `n`. -/
-private def decFin (n : Nat) (e : Expr) : MetaM (Fin n) := do
+/-- A layout, by its number. -/
+private def decFin {n : Nat} (e : Expr) : MetaM (Fin n) := do
   let i ← decNat e
   if h : i < n then return ⟨i, h⟩ else throwError "decFin: {e}"
 
 /-- A `KECCAK`'s flags, from `KeccakFlags.mk` of an input layout and an output layout (or a definition naming them). -/
 private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := do
   match e.getAppFnArgs with
-  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← decFin 8 r, ← decFin 15 w⟩
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← decFin r, ← decFin w⟩
   | _ => match e with
     | .const n _ =>
         let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "decFlags: {n}"
@@ -128,7 +128,7 @@ def eE (w : E) : Expr :=
 
 /-- The term of a `KECCAK`'s flags: `KeccakFlags.mk` of its input layout and its output layout. -/
 def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
-  mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) (toExpr (α := Fin 8) f.input) (toExpr (α := Fin 15) f.output)
+  mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) (toExpr f.input) (toExpr f.output)
 
 /-- The term of a term over names. -/
 def tmE {X : Type} [ToExpr X] : Tm X → Expr

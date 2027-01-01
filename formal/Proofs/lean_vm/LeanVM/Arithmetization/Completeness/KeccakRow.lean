@@ -34,8 +34,8 @@ noncomputable def keccakCellsAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om :
 
 /-- The input state of a `KECCAK` step (`keccakInput`), the zero state where it fails. -/
 noncomputable def keccakInputAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Vector K 9) (o9 : K)
-    (read : KeccakInputLayout) : KeccakState :=
-  (keccakInput read (keccakCellsAt mem fp om o9)).getD (Vector.replicate 25 0)
+    (layout : KeccakInputLayout) : KeccakState :=
+  (keccakInput layout (keccakCellsAt mem fp om o9)).getD (Vector.replicate 25 0)
 
 /-- **The `KECCAK` row** of the step at `(pc, fp)` over the image with these operands and flags,
 the read counts `cnt` and the bytecode count `rbc`. -/

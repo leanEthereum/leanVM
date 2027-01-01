@@ -172,11 +172,11 @@ theorem keccakOutD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout 
 
 /-- **`keccakOutD` is the step's output check.** -/
 theorem keccakOutD_written (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
-    (write : KeccakOutputLayout) (s : KeccakState) :
-    keccakOutD d κ mem fp oout (packState s) 0 write.ranges = true ↔
-      ∀ k : Fin 13, k.val < (keccakWritten write s).length →
-        readD d κ mem (fp * (g ^ k.val * oout)) = some ((keccakWritten write s).getD k.val 0) := by
-  have h13 := length_ranges_le write
+    (layout : KeccakOutputLayout) (s : KeccakState) :
+    keccakOutD d κ mem fp oout (packState s) 0 layout.ranges = true ↔
+      ∀ k : Fin 13, k.val < (keccakWritten layout s).length →
+        readD d κ mem (fp * (g ^ k.val * oout)) = some ((keccakWritten layout s).getD k.val 0) := by
+  have h13 := length_ranges_le layout
   simp only [keccakOutD_iff, keccakWritten_eq, List.length_map, Nat.zero_add]
   exact ⟨fun h k hk ↦ h k.val hk, fun h i hi ↦ h ⟨i, by omega⟩ hi⟩
 

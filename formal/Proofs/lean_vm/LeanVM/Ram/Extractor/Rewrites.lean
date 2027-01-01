@@ -132,23 +132,23 @@ theorem outputOfFlagC_iff {b : ℕ} {m : KeccakOutputLayout} :
 mode's. -/
 def keccakFlagsC (w : K) : Option KeccakFlags :=
   match inputOfFlagC (w.lane.toNat % 256), outputOfFlagC (w.lane.toNat / 256) with
-  | some read, some write => some ⟨read, write⟩
+  | some input, some output => some ⟨input, output⟩
   | _, _ => none
 
 theorem keccakFlagsC_iff {w : K} {f : KeccakFlags} :
     keccakFlagsC w = some f ↔ w.lane.toNat = flagsNat f := by
-  obtain ⟨read, write⟩ := f
-  have h8 := inputFlagNat_lt read
-  have hw : 256 ∣ outputFlagNat write := by
+  obtain ⟨input, output⟩ := f
+  have h8 := inputFlagNat_lt input
+  have hw : 256 ∣ outputFlagNat output := by
     rw [outputFlagNat, Nat.shiftLeft_eq]
     exact Nat.dvd_mul_right ..
-  have h : keccakFlagsC w = some ⟨read, write⟩ ↔
-      inputOfFlagC (w.lane.toNat % 256) = some read ∧
-        outputOfFlagC (w.lane.toNat / 256) = some write := by
+  have h : keccakFlagsC w = some ⟨input, output⟩ ↔
+      inputOfFlagC (w.lane.toNat % 256) = some input ∧
+        outputOfFlagC (w.lane.toNat / 256) = some output := by
     unfold keccakFlagsC
     cases inputOfFlagC (w.lane.toNat % 256) <;> cases outputOfFlagC (w.lane.toNat / 256) <;> simp
   rw [h, inputOfFlagC_iff, outputOfFlagC_iff]
-  change _ ↔ _ = inputFlagNat read + outputFlagNat write
+  change _ ↔ _ = inputFlagNat input + outputFlagNat output
   omega
 
 theorem keccakFlagsWritten (w : K) : keccakFlags? w = keccakFlagsC w := by

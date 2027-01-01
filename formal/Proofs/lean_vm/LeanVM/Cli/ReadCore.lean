@@ -90,8 +90,8 @@ def option {α : Type} (f : Expr → R α) (e : Expr) : R (Option α) := do
   | (``Option.some, #[_, a]) => return some (← f a)
   | _ => bad "an Option" e
 
-/-- A layout, by its number below `n`. -/
-def layout (n : ℕ) (e : Expr) : R (Fin n) := do
+/-- A layout, by its number. -/
+def layout {n : ℕ} (e : Expr) : R (Fin n) := do
   let k ← match ← app e with
     | (``Fin.mk, #[_, k, _]) => nat k
     | _ => nat e
@@ -99,7 +99,7 @@ def layout (n : ℕ) (e : Expr) : R (Fin n) := do
 
 def keccakFlags (e : Expr) : R LeanVM.Semantics.KeccakFlags := do
   match ← app e with
-  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← layout 8 r, ← layout 15 w⟩
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← layout r, ← layout w⟩
   | _ => bad "KECCAK flags" e
 
 def dest (e : Expr) : R Dest := do

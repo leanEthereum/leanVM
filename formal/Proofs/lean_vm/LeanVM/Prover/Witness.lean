@@ -339,8 +339,8 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
   generalize hI : keccakInputAt img fp om o9 f.input = I
   have hI' : (((keccakReadOffsets om o9).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
       (stateOfWords f.input.sizes)).getD (Vector.replicate 25 0) = I := by
-    have h0 (read : KeccakInputLayout) : keccakInput read (fun _ ↦ 0) = some (Vector.replicate 25 0) :=
-      Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun c ↦ (Core.Value.Keccak.stateWord_zero read c).symm
+    have h0 (layout : KeccakInputLayout) : keccakInput layout (fun _ ↦ 0) = some (Vector.replicate 25 0) :=
+      Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun c ↦ (Core.Value.Keccak.stateWord_zero layout c).symm
     rw [← hI, keccakInputAt, keccakCellsAt, readIn_powIndex hκ, mapM_keccakReadOffsets]
     cases readCells img.read fp (keccakInputCellOffset om o9) with
     | none => simp [h0]
