@@ -94,36 +94,36 @@ def grindRoundHead : List Stmt :=
 
 /-- A grinding round's sponge (`lean_pcs_grind_round` up to its `grind_check`): `c0` at `13`, `c2`
 at `22` and the nonce at `31`, each read and packed, the five loads through the pointer, the
-permutation of the three scalars into the run from `50`, its proof-of-work lane at `66` and its
-challenge at `69`. -/
+permutation of the three scalars into the run from `48`, its proof-of-work lane at `63` and its
+challenge at `66`. -/
 def grindRoundFs : List Stmt :=
   fsNextT (.n 11) 0 13 ⧺ fsNextT (.n 11) 1 22 ⧺ fsNonceT (.n 11) 2 31 ⧺ stLoadT (.n 8) 40 ⧺
-    padRunT 45 ⧺
-    [permA (rateIns 3 [.n 19, .n 21, .n 28, .n 30, .n 37, .n 39] 46 ++ vRun 40 5) (vRun 50 13)] ⧺
-    challengeLanesT (.n 50) (.n 51) 63
+    padRunT 44 ⧺
+    [permA (rateIns 3 [.n 19, .n 21, .n 28, .n 30, .n 37, .n 39] 45 ++ vRun 40 4) (vRun 48 12)] ⧺
+    challengeLanesT (.n 48) (.n 49) 60
 
 /-- A grinding round after its `grind_check`, from the value `q`: the folded claim at `q + 5`, the
 pointer to the permutation's run at `q + 6`, both into the chain's next cells, the challenge
 stored, and the loop's next `x` at `q + 12` behind its guard at `q + 10`. -/
 def grindRoundTail (q : ℕ) : List Stmt :=
-  [.atom (.const (.n q) (word 1 0)), .atom (.add (.n (q + 1)) (.n q) (.n 69)),
+  [.atom (.const (.n q) (word 1 0)), .atom (.add (.n (q + 1)) (.n q) (.n 66)),
     .atom (.mul (.n (q + 2)) (.n (q + 1)) (.n 22)),
     .atom (.add (.n (q + 3)) (.n 12) (.n (q + 2))),
-    .atom (.mul (.n (q + 4)) (.n 69) (.n (q + 3))),
+    .atom (.mul (.n (q + 4)) (.n 66) (.n (q + 3))),
     .atom (.add (.n (q + 5)) (.n 13) (.n (q + 4))),
-    addrT (q + 6) (vRun 50 13),
+    addrT (q + 6) (vRun 48 12),
     .atom (.load (.n (q + 6)) (.n 7) 2), .atom (.load (.n (q + 5)) (.n 7) 3),
-    .atom (.mul (.n (q + 7)) (.n 5) (.n 0)), .atom (.load (.n 69) (.n (q + 7)) 0),
+    .atom (.mul (.n (q + 7)) (.n 5) (.n 0)), .atom (.load (.n 66) (.n (q + 7)) 0),
     .atom (.const (.n (q + 8)) (word 2 0)), .atom (.mul (.n (q + 9)) (.n 0) (.n (q + 8))),
     .atom (.add (.n (q + 10)) (.n (q + 9)) (.n 1)), .atom (.const (.n (q + 11)) (word 2 0)),
     .atom (.mul (.n (q + 12)) (.n 0) (.n (q + 11)))]
 
-/-- The value after an inlined `grind_check` of `bits` whose own values start at `70`. -/
-def grindEnd (bits : ℕ) : ℕ := 68 + gcLen bits
+/-- The value after an inlined `grind_check` of `bits` whose own values start at `67`. -/
+def grindEnd (bits : ℕ) : ℕ := 65 + gcLen bits
 
 /-- The loop's iteration at a grind of `bits`, before its tail. -/
 def grindLoopA (bits : ℕ) : List Stmt :=
-  grindRoundHead ⧺ grindRoundFs ⧺ gcInlineT bits 70 (.n 66) (.n 4) ⧺
+  grindRoundHead ⧺ grindRoundFs ⧺ gcInlineT bits 67 (.n 63) (.n 4) ⧺
     grindRoundTail (grindEnd bits)
 
 /-- **The loop helper's body at a grind of `bits`.** -/
@@ -250,17 +250,17 @@ theorem holds_fsNonceT (cur : V) (off b : ℕ) (next : Prop) (kret : List E → 
   rw [fsNonceT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, holds_fsPackT, and_assoc]
 
 /-- **A grinding round's sponge**, through a pointer naming `S`: the round's three words at the
-cursor, the round run from `S` (`foldStep`), its challenge at the value `69` and the run from `50`
+cursor, the round run from `S` (`foldStep`), its challenge at the value `66` and the run from `48`
 holding the state left. -/
 theorem grindRound_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : MemoryImage κ)
     (hrd : rd = L.read) {bits : ℕ} (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0)
     (ht : WinTabs rd (σ (.n 4))) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ grindRoundFs
-      (Stmt.HoldsList C rd σ (gcInlineT bits 70 (.n 66) (.n 4)) next kret) kret) :
+      (Stmt.HoldsList C rd σ (gcInlineT bits 67 (.n 63) (.n 4)) next kret) kret) :
     (∀ S, PtrOf rd (σ (.n 8)) S →
       ReadsAt rd (σ (.n 11)) [σ (.n 13), σ (.n 22), σ (.n 31)] ∧
-        ∃ S', foldStep bits S (σ (.n 13), σ (.n 22), σ (.n 31)) = some (σ (.n 69), S') ∧
-          RunOf σ (vRun 50 13) S') ∧ next := by
+        ∃ S', foldStep bits S (σ (.n 13), σ (.n 22), σ (.n 31)) = some (σ (.n 66), S') ∧
+          RunOf σ (vRun 48 12) S') ∧ next := by
   simp only [grindRoundFs, holdsList_append, holds_fsNextT, holds_fsNonceT, holds_stLoadT,
     holds_padRunT] at h
   obtain ⟨⟨l13, p13⟩, ⟨l22, p22⟩, ⟨l31, p31⟩, hst, hpad, hperm⟩ := h
@@ -270,11 +270,11 @@ theorem grindRound_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : Mem
   obtain ⟨hcl, hgc⟩ := hrest
   obtain ⟨hlow, hn⟩ := gcInline_sound hκ hκ8 L hrd hb ht hgc
   refine ⟨fun S hS ↦ ?_, hn⟩
-  have hrun : RunOf σ (vRun 50 13)
+  have hrun : RunOf σ (vRun 48 12)
       (⟨S, [(σ (.n 13), dsObserve), (σ (.n 22), dsObserve), (σ (.n 31), dsPowNonce)]⟩ :
         Fs).perm := by
     refine Tables.perm_ptr (C := C)
-      (rate := rateIns 3 [.n 19, .n 21, .n 28, .n 30, .n 37, .n 39] 46) rfl (fun hz ↦ ?_) hS hst
+      (rate := rateIns 3 [.n 19, .n 21, .n 28, .n 30, .n 37, .n 39] 45) rfl (fun hz ↦ ?_) hS hst
       ⟨kret, by simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk⟩
     have c13 := fsPackT_cells p13 (hz (.n 19) (by simp [rateIns]))
     have c22 := fsPackT_cells p22 (hz (.n 28) (by simp [rateIns]))
@@ -296,7 +296,7 @@ theorem grindRound_sound {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : Mem
     | 0, _ => exact l13
     | 1, _ => exact l22
     | 2, _ => exact l31
-  · rw [show σ (.n 69) = _ from hc]
+  · rw [show σ (.n 66) = _ from hc]
     exact foldStep_grind hb0 S hok
 
 theorem grindLoopA_flat (bits : ℕ) : (grindLoopA bits).all Whir.Stmt.flat = true := by
@@ -331,7 +331,7 @@ theorem grindLoop_step {κ : ℕ} (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (L : Memor
   · rw [cursorAt, ite_eq_right hb0, roundWords, ite_eq_right hb0, ← e9, ← e10, ← e11]
     exact hreads
   · show σ (.n (grindEnd bits + 5)) =
-      σ (.n 13) + σ (.n 69) * (σ (.n 12) + (1 + σ (.n 69)) * σ (.n 22))
+      σ (.n 13) + σ (.n 66) * (σ (.n 12) + (1 + σ (.n 66)) * σ (.n 22))
     rw [t5, t4, t3, t2, t1, t0, word_one]
 
 /-! ## The rounds in order -/

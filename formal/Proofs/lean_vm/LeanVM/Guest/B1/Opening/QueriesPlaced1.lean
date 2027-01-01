@@ -347,13 +347,13 @@ variable (d : QD)
 
 /-- The padding run a row emits. -/
 theorem pad_of_emit {σ : Val} (he : d.emit = true) (hv : d.Hv σ) :
-    σ (.n d.prV) = word 1 0 ∧ ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0 := by
+    σ (.n d.prV) = word 1 0 ∧ ∀ i < 3, σ (.n (d.prV + 1 + i)) = word 0 0 := by
   have hk1 := d.k1_eq
   have hk2 := d.k2_eq
   have hkL := d.kL_eq
   have hc := d.ch_eq
   have hcv := d.ch_le_v
-  have hpl : d.padVals.length = 5 := by rw [padVals_length, he]; rfl
+  have hpl : d.padVals.length = 4 := by rw [padVals_length, he]; rfl
   have hpr : d.prV = d.k2 := by simp only [prV, oqPr, he, ↓reduceIte]; rfl
   refine ⟨?_, fun i hi => ?_⟩
   · have := d.hv_of hv (i := d.k2 + 0) (by omega) (by omega)

@@ -59,7 +59,7 @@ theorem lean_pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
   vc
   constructor
   · rintro ⟨node, kid, rfl, k3, hk3, h3, -, k4, hk4, lo4, hlo4, hhi4, k5, hk5, lo5, hlo5, hhi5,
-      n0, hn0, n1, hn1, n2, hn2, k0, hk0, k1, hk1, k2, hk2, h02, t1, t2, -, -, -, -, -, -, -, -, -, -,
+      n0, hn0, n1, hn1, n2, hn2, k0, hk0, k1, hk1, k2, hk2, h02, t1, t2, -, -, -, -, -, -, -,
       h01, e0, e1, e2, rfl⟩
     rw [word_y_inv] at hhi4 hhi5
     obtain ⟨h42, rfl⟩ := (split_iff k4 lo4).mp ⟨hlo4, hhi4⟩
@@ -88,7 +88,7 @@ theorem lean_pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
       (loadHolds_mul_gen_pow rd kid 3 1 k4).mp hk4, ofK (k4.limb 0), ofK_isInK _, ?_, k5,
       (loadHolds_mul_gen_pow rd kid 3 2 k5).mp hk5, ofK (k5.limb 0), ofK_isInK _, ?_, _, hn.1, _,
       hn.2.1, _, hn.2.2, k0, hk0, k1, hk1, k2, hk2, h02, t1, t2, ?_, ?_, ?_, word_limb2 _ _, word_limb2 _ _,
-      word_limb2 _ _, word_limb2 _ _, word_limb2 _ _, word_limb2 _ _, word_limb2 _ _, h01, ?_, ?_, ?_, rfl⟩
+      word_limb2 _ _, word_limb2 _ _, h01, ?_, ?_, ?_, rfl⟩
     · rw [word_y_inv]
       exact ((split_iff k4 _).mpr ⟨h42, rfl⟩).2
     · rw [word_y_inv]

@@ -19,8 +19,8 @@ import Mathlib.Tactic.Ring
 `xWindows_holds`: at `xHonestAt`, with every `g^i` below `256` defined and a signature that verifies,
 the four windows' commands hold. Window `w`'s dispatch takes the arm of `e / 2^(8 w) % 256`; its
 eight nodes' rows read node `z - 1`'s word and sibling `z - 1`'s and write node `z`'s, the last the
-root's; its `q` cells are the hinted ones (`xh_lxQ`: entry `z` of window `u`'s, `addressWord`, is the part that its arm pins,
-`lxPart`); `his[w]` is as the arm writes it.
+root's; its `q` cells are the hinted ones (`xh_lxQ`: entry `z` of window `u`'s is the part that its arm
+pins, `lxPart`); `his[w]` is as the arm writes it.
 
 `xmssRef_honest`: with the claim's cells at the pointer too, every command of `xmssRef` holds: the prologue
 (`XmssHonestP`), the groups and the key (`XmssHonestG`) and the windows.
@@ -96,12 +96,13 @@ pins. -/
 theorem xh_lxQ {u z : ℕ} (hu1 : 1 ≤ u) (hu : u < 4) (hz1 : 1 ≤ z) (hz : z ≤ 8 * u) :
     xHonestAt rd p pk e m sig (.q (4 * u * (u - 1) + z - 1)) =
       wordN (lxPart u (e.val / 2 ^ (8 * u) % 256) z) := by
-  have h := (xh_chunks (fun u z ↦ addressWord (if u + 1 = 4 then z else 0) ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) 0 3).2 u z hu1
-    (by omega) hz1 hz
+  let cell (u z : ℕ) : E :=
+    addressWord (if u + 1 = 4 then z else 0) ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)
+  have h := (xh_chunks cell 0 3).2 u z hu1 (by omega) hz1 hz
   show (lxQ e.val).getD _ 0 = _
-  rw [show lxQ e.val = (List.range' 1 3).flatMap (fun u ↦ (List.range' 1 (8 * u)).map
-    fun z ↦ addressWord (if u + 1 = 4 then z else 0) ((e.val &&& (2 ^ 8 - 1) * 2 ^ (8 * u)) / 2 ^ z)) from rfl, h, addressWord_eq (by split_ifs <;> omega),
-    and_mask]
+  rw [show lxQ e.val = (List.range' 1 3).flatMap (fun u ↦ (List.range' 1 (8 * u)).map (cell u)) from rfl, h]
+  simp only [cell]
+  rw [addressWord_eq (by split_ifs <;> omega), and_mask]
   rfl
 
 end Q

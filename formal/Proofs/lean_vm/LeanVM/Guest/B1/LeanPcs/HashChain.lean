@@ -56,7 +56,7 @@ theorem readsAt_sub {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) (a
   rw [loadHolds_mul_gen_pow, List.getElem_take, List.getElem_drop]
   exact h (a + k) (by omega)
 
-/-- A record of thirteen words holding a state is that state's record. -/
+/-- A record of twelve words holding a state is that state's record. -/
 theorem RecAt.recState {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h : RecAt rd p ws)
     (hS : InitR ws S) : RecState rd p S := by
   rw [RecState, ← InitR.eq_stateCells h.1 hS]
@@ -78,31 +78,28 @@ theorem ChainR.half_one {init P : List E} {last : KeccakOutputLayout} {out : Lis
 
 /-! ## A state's cells, by number -/
 
-/-- Cell `c` of the state `S` in layout `0`, zero past the thirteenth. -/
+/-- Cell `c` of the state `S` in layout `0`, zero past the twelfth. -/
 def cellN (S : KeccakState) (c : ℕ) : E := (Digest.stateCells S).getD c 0
 
 theorem getD_stateCells (S : KeccakState) (c : ℕ) : (Digest.stateCells S).getD c 0 = cellN S c := rfl
 
 /-- `cellN` at a cell number of the layout. -/
-theorem cellN_fin (S : KeccakState) (c : Fin 13) : cellN S c = cellsOfState S false c := getD_ofFn13 _ c
+theorem cellN_fin (S : KeccakState) (c : Fin 12) : cellN S c = cellsOfState S false c := getD_ofFn12 _ c
 
-/-- A state's cells have zero top limbs. -/
-theorem limb2_cellN (S : KeccakState) (c : ℕ) : (cellN S c).limb 2 = 0 := by
-  by_cases h : c < 13
-  · rw [show cellN S c = _ from cellN_fin S ⟨c, h⟩]
-    rfl
-  · rw [cellN, List.getD_eq_default _ _ (by rw [length_stateCells]; omega)]
-    exact limb_zero 2
+/-- A state's first nine cells have zero top limbs. -/
+theorem limb2_cellN (S : KeccakState) {c : ℕ} (h : c < 9) : (cellN S c).limb 2 = 0 := by
+  rw [show cellN S c = _ from cellN_fin S ⟨c, by omega⟩]
+  exact cellsOfState_limb2 S false h
 
 /-- **A record's cell reads its state's.** -/
 theorem RecState.load {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) {i : ℕ}
-    (hi : i < 13) : LoadHolds rd p i (cellN S i) := by
+    (hi : i < 12) : LoadHolds rd p i (cellN S i) := by
   rw [cellN, List.getD_eq_getElem _ _ (by rw [length_stateCells]; exact hi)]
   exact h.2 i _
 
 /-- **A word read at a record's cell is its state's.** -/
 theorem RecState.load_eq {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) {i : ℕ}
-    (hi : i < 13) {w : E} (hw : LoadHolds rd p i w) : w = cellN S i :=
+    (hi : i < 12) {w : E} (hw : LoadHolds rd p i w) : w = cellN S i :=
   loadHolds_unique hw (h.load hi)
 
 end

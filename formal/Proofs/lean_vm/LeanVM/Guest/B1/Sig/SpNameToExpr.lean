@@ -87,7 +87,7 @@ instance : Coded SphName where
 /-- The body's pieces: the encoding, the hints and the digits' range checks with the first four digits;
 four digits a piece, the constant the compiler leaves unread before digit `32` with the four after it;
 the rest, the encoding's word and the key's blocks. -/
-def slCuts : List ℕ := 141 :: List.replicate 7 4 ++ [5, 4]
+def slCuts : List ℕ := 140 :: List.replicate 7 4 ++ [5, 4]
 
 /-- The commands' pieces, cut as the body. -/
 def slRefCuts : List ℕ := 85 :: List.replicate 7 4 ++ [4, 4]

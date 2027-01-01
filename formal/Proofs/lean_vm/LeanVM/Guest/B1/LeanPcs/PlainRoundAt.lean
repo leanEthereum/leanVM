@@ -16,7 +16,7 @@ import LeanVM.Guest.Memory.GuestWf
 
 `Fs/PlainRoundC` places `plain_round`'s returned run somewhere in its frame. leanPCS's round loops
 pass that run to their next round, whose words then depend on the frame pointer, so here the run
-lies at `fp + cert (.n 31)` (`PlainRoundOutAt`).
+lies at `fp + cert (.n 29)` (`PlainRoundOutAt`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -71,18 +71,18 @@ theorem completeAtFBT_of_runLeaf {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
     exact ⟨t, ht, trivial⟩
 
 /-- **What `plain_round` returns at its frame `fp`** after the squeeze `s`: a pointer to the run of
-`s.2.state` at `fp + cert (.n 31)`, the cursor two words on, the round's value and `s.1`. -/
+`s.2.state` at `fp + cert (.n 29)`, the cursor two words on, the round's value and `s.1`. -/
 def PlainRoundOutAt (cert : FnId → V → ℕ) (s : E × Fs) (cur claim c0 c2 : E) (fp : ℕ) :
     List E → Main.Layout → Prop := fun rets L =>
-  rets = [ptr (fp + cert fn_idx% «plain_round» (.n 31)), cur * gen ^ 2,
+  rets = [ptr (fp + cert fn_idx% «plain_round» (.n 29)), cur * gen ^ 2,
       c0 + s.1 * (claim + (1 + s.1) * c2), s.1] ∧
-    L = [(fp + cert fn_idx% «plain_round» (.n 31), cellsList s.2.state)]
+    L = [(fp + cert fn_idx% «plain_round» (.n 29), cellsList s.2.state)]
 
 /-- `plain_round` has no computed hint and no callee. -/
 theorem pr_exactFree : ExactFreeG fn_idx% «plain_round» :=
   exactFreeG_of (j := idx% «plain_round») (by decide +kernel)
 
-/-- **`plain_round` complete, placed, its run at `fp + cert (.n 31)`**, by a tree exact at every
+/-- **`plain_round` complete, placed, its run at `fp + cert (.n 29)`**, by a tree exact at every
 node, on a memory holding the run of `S`'s cells at `g^fsE` and the round's words `c0`, `c2` at
 `g^curE`. -/
 theorem plain_round_completeAtFBT (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakState)
@@ -118,16 +118,16 @@ theorem plain_round_completeAtFBT (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : 
   · intro σ hp hr has
     rw [pr_params] at hp
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp hr
-    have hc : σ (.n 48) = σ (.n 47) := has _ (List.mem_of_getElem? pr_copy)
+    have hc : σ (.n 45) = σ (.n 44) := has _ (List.mem_of_getElem? pr_copy)
     refine ⟨fun q hq => ?_, fun A hA => ?_⟩
     · rw [pr_addrs, List.mem_singleton] at hq
       subst hq
-      show σ (.n 47) = _
+      show σ (.n 44) = _
       rw [← hc]
       exact hr.1
     · rw [pr_loads, hp.1, hp.2.1] at hA
       simp only [Main.addr_ofK, List.mem_cons, List.not_mem_nil, or_false] at hA
-      rcases hA with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases hA with rfl | rfl | rfl | rfl | rfl | rfl
       · exact ⟨_, rfl, hreg curE [c0, c2] 0 (by simp) (by simp)⟩
       · exact ⟨_, rfl, hreg curE [c0, c2] 1 (by simp) (by simp)⟩
       all_goals exact ⟨_, rfl, hreg fsE (cellsList S) _ (by simp) (by simp [cellsList])⟩
