@@ -146,8 +146,8 @@ def capF (first : ℕ) : List V := if first = 1 then prodEnd1.1 else prodEnd0.1
 def pendF (first : ℕ) : List (V × V) := if first = 1 then prodEnd1.2 else prodEnd0.2
 
 /-- The offset of the values from the squeeze of `s` to the first local round's loads: `__L0`'s are `__L1`'s plus
-`3`, the padding run it sets at that squeeze less the two cells `__L1` copies. -/
-def layOff (first : ℕ) : ℕ := 3 - 3 * first
+`2`, the padding run it sets at that squeeze less the two cells `__L1` copies. -/
+def layOff (first : ℕ) : ℕ := 2 - 2 * first
 
 /-- The offset of the values from the first local round's run on: `__L1`'s, which sets the padding run at that
 round's permutation, are `__L0`'s plus the two cells it copies. -/

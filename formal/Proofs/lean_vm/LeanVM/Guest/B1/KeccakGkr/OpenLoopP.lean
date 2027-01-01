@@ -197,7 +197,7 @@ theorem olA_allocSz : olA.filterMap Main.Stmt.allocSz = [] := by decide +kernel
 
 theorem olA_loadS : olA.filterMap Stmt.loadS =
     [(.n 9, 0), (.n 9, 1), (.n 11, 0), (.n 11, 1), (.n 10, 8), (.n 10, 9), (.n 10, 10), (.n 10, 11),
-      (.n 10, 12), (.n 53, 0), (.n 9, 5), (.n 9, 6), (.n 9, 2), (.n 9, 7), (.n 9, 3), (.n 65, 0),
+      (.n 53, 0), (.n 9, 5), (.n 9, 6), (.n 9, 2), (.n 9, 7), (.n 9, 3), (.n 65, 0),
       (.n 9, 8), (.n 9, 4), (.n 70, 0), (.n 9, 9)] := by decide +kernel
 
 theorem ol_frame : Atom.frameAddr (.n 56) (vRun 38 12) ∈
@@ -540,13 +540,12 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     intro q hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl
+      rfl | rfl | rfl | rfl | rfl
     all_goals dsimp only
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
     · exact rIn P11 mC (by omega) (by rw [pairs_length]; omega)
     · exact rIn P11 mC (by omega) (by rw [pairs_length]; omega)
-    · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
     · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
     · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
     · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
