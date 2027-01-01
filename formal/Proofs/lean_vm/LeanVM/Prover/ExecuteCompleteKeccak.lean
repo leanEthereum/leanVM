@@ -8,7 +8,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The executor's `KECCAK` is complete
 
-`keccak_complete`: with its thirteen cells written, the executor's `KECCAK` reads the reference's
+`keccak_complete`: with its twelve cells written, the executor's `KECCAK` reads the reference's
 cells, forms the reference's input, writes the reference's output cells, which the reference's
 reads fix, and moves to the next instruction. The
 permutation's value is never evaluated.
@@ -36,7 +36,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     {os : Vector K 9} {o9 : K} {f : KeccakFlags} {L : List ℕ}
     {out : ℕ} (hs : Fine M s) (hrd : RefRd rd M)
     (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset os o9 c)
-      (List.finRange 13) L)
+      (List.finRange 12) L)
     (hsm : OpSmall (.keccak L.toArray out f))
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
     (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak os o9 (g ^ out) f) = some r')
@@ -45,14 +45,14 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
   obtain ⟨inp, input, hinp, hinput, hw, hr⟩ := executeWith_keccak_iff.mp hex
   generalize hO : keccakF1600 input = O at hw
   obtain ⟨hsmI, hsmO⟩ := hsm
-  have hmoI : ∀ c : Fin 13, s.mem.written (kCell s.fp L.toArray c) = true := hmo
+  have hmoI : ∀ c : Fin 12, s.mem.written (kCell s.fp L.toArray c) = true := hmo
   have hsmI' : ∀ i ∈ L, i < maxCells := fun i hi ↦ hsmI i (by simpa using hi)
-  have hlL : L.length = 13 := by rw [← hL.length_eq, List.length_finRange]
+  have hlL : L.length = 12 := by rw [← hL.length_eq, List.length_finRange]
   have hmoI' : ∀ i ∈ L, s.mem.written (s.fp + i) = true := fun i hi ↦ by
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
     have := hmoI ⟨j, by rw [← hlL]; exact hj⟩
     simpa [kCell, Array.getD_eq_getD_getElem?, hj] using this
-  have hin : ∀ (j : ℕ) (hj : j < 13), s.fp + L[j]'(by rw [hlL]; exact hj) < maxCells ∧
+  have hin : ∀ (j : ℕ) (hj : j < 12), s.fp + L[j]'(by rw [hlL]; exact hj) < maxCells ∧
       M (s.fp + L[j]'(by rw [hlL]; exact hj)) = inp ⟨j, hj⟩ := by
     intro j hj
     have h1 := forall₂_getElem hL (i := j) (by simpa using hj) (by rw [hlL]; exact hj)
@@ -82,7 +82,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     refine exMapM_eq _ fun c hc ↦ ?_
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc
     exact hs.agree.read (hmoI' i hi)
-  have hcell : (fun c : Fin 13 ↦ ((L.map (s.fp + ·)).map M).getD c.val 0) = inp := by
+  have hcell : (fun c : Fin 12 ↦ ((L.map (s.fp + ·)).map M).getD c.val 0) = inp := by
     funext c
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [hlL]), Option.getD_some]
     simp only [List.getElem_map]

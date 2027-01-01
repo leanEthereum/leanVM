@@ -155,9 +155,9 @@ noncomputable def vbgRetsP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (d : 
   [vbgTl d (vbgRoot cert d S xs fp).1 (outs.getD 0 ([], [])).2 d, ofK (addressOfIndex ec) * gen ^ xs.length,
     ofK (addressOfIndex (vbgEV d (vbgBase fs fp)))]
 
-/-- A frame run of 13 cells from the cell `v`. -/
+/-- A frame run of 12 cells from the cell `v`. -/
 def vbgRunAt (v : V) : Atom → Bool
-  | .frameAddr _ (r :: rs) => decide (r = v ∧ rs.length = 12)
+  | .frameAddr _ (r :: rs) => decide (r = v ∧ rs.length = 11)
   | _ => false
 
 theorem vbg_rootRun : ∀ d < 2, (blockAtoms (fn% «verify_bus_gkr»).body).any (vbgRunAt (vbgRootV d)) = true := by
@@ -165,7 +165,7 @@ theorem vbg_rootRun : ∀ d < 2, (blockAtoms (fn% «verify_bus_gkr»).body).any 
 
 /-- The root-most state run fits `verify_bus_gkr`'s frame. -/
 theorem vbg_rootFit (hfit : Lift.RunsFit fs cert) (d : ℕ) :
-    cert fn_idx% «verify_bus_gkr» (vbgRootV d) + 13 ≤ fs fn_idx% «verify_bus_gkr» := by
+    cert fn_idx% «verify_bus_gkr» (vbgRootV d) + 12 ≤ fs fn_idx% «verify_bus_gkr» := by
   have e : vbgRootV d = vbgRootV (d % 2) := by simp [vbgRootV]
   obtain ⟨a, ha, h⟩ := List.any_eq_true.mp (vbg_rootRun (d % 2) (Nat.mod_lt _ (by omega)))
   rw [← e] at h
@@ -703,7 +703,7 @@ theorem vbg_path {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {S : Kecc
       by_cases hJ : (depth - 1) / 2 = 0 <;> simpa [hJ] using hq
     subst hq'
     obtain ⟨pr, rs, hmem, hrs⟩ := vbg_runS_mem harm.2.2.2.2.2
-    refine ⟨((vbgAddr depth).2, 13), List.mem_filterMap.mpr ⟨_, List.mem_append_right _
+    refine ⟨((vbgAddr depth).2, 12), List.mem_filterMap.mpr ⟨_, List.mem_append_right _
       (List.mem_cons_of_mem _ (List.mem_append_left _ (atom_mem_slEvs hmem))), by simp [Ev.run?, hrs]⟩, ?_, ?_⟩
     · dsimp only
       rw [← vbgRootV_eq]

@@ -54,7 +54,7 @@ theorem ready_virtual {d : Nat} {s : MachineData} (ho : virtualF d = true)
 theorem loadPair (hF : Facts m0) {c n d j : Nat} (hj : j ≤ 1) (hd : d < lit% columnCountW) (ho : virtualF d = false)
     {st : MachineState} (hI : I3 m0 c n st.data) (hax : (reg st.data .rax).toNat = d + j)
     {ds : List Directive} {Sy1 : SState} {x : Exit} {kc : Nat} {Q : MachineState → Prop}
-    (hk : ds.IsInfixAt Host.prog kc) {o o' : Int} (hoo : o = (8 * j : Nat)) (ho' : o' = 8 + 8 * j - 2368)
+    (hk : ds.IsInfixAt Host.prog kc) {o o' : Int} (hoo : o = (8 * j : Nat)) (ho' : o' = 8 + 8 * j - 2320)
     (hx : exec ds (ldS o o') = some (Sy1, x)) (hret : ∀ l, x ≠ .call l)
     (hpc : st.pc = Host.addrOf kc) (hok : AOk slots Sy1 = true) (hmem : Sy1.mem = [])
     (hrsi : Sy1.reg .rsi = some (.lit 1)) (hrcx : Sy1.reg .rcx = some (.load 0 0 8))
@@ -69,16 +69,16 @@ theorem loadPair (hF : Facts m0) {c n d j : Nat} (hj : j ≤ 1) (hd : d < lit% c
   have hkn : (kk m0).toNat + lit% kappasBytes ≤ 2 ^ 64 := hF.kr.2
   have hknw : NativeRustcVm.NoWrap (kk m0 + BitVec.ofNat 64 (8 * d)) 8 := by
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
-  have p1 := hF.part (o := 2368 + 8 * d) (l := 8) hb (by omega)
+  have p1 := hF.part (o := 2320 + 8 * d) (l := 8) hb (by omega)
   have hko : NativeRustcVm.Apart (kk m0 + BitVec.ofNat 64 (8 * d)) 8
-      (off (fb m0) (2368 + 8 * d)) 8 := by
-    have := hF.part_apart_off (o := 2368 + 8 * d) (l := 8) (by omega) hF.ko
+      (off (fb m0) (2320 + 8 * d)) 8 := by
+    have := hF.part_apart_off (o := 2320 + 8 * d) (l := 8) (by omega) hF.ko
     unfold NativeRustcVm.Apart at this ⊢
     rw [kappasBytes_eq, hF.off_toNat (by omega)] at this
     rw [hF.off_toNat (by omega), toNat_off (by omega)]
     omega
   let env := Env.ofMachine st.data [(kk m0 + BitVec.ofNat 64 (8 * d), 8),
-    (off (fb m0) (2368 + 8 * d), 8)] (fun _ ↦ 0) 0
+    (off (fb m0) (2320 + 8 * d), 8)] (fun _ ↦ 0) 0
   have hwf : env.WF := Env.wf_of ⟨⟨Mapped.keeps hkr hb.fr.kept, hknw⟩, ⟨p1.1, p1.2⟩, trivial⟩
     (List.pairwise_pair.mpr hko)
   have hm : Match env (ldS o o') st.data := by
@@ -92,11 +92,11 @@ theorem loadPair (hF : Facts m0) {c n d j : Nat} (hj : j ≤ 1) (hd : d < lit% c
     · show (idx .rsp .rax).eval env = _
       rw [idx_eval]
       show reg st.data .rsp + BitVec.ofNat 64 (8 * (reg st.data .rax).toNat) =
-        off (fb m0) (2368 + 8 * d) + BitVec.ofInt 64 o'
+        off (fb m0) (2320 + 8 * d) + BitVec.ofInt 64 o'
       rw [show reg st.data .rsp = _ from hb.fr.sp, hax,
-        add_negative_offset _ o' (2368 - (8 + 8 * j)) (by omega), off_sub _ (by omega)
+        add_negative_offset _ o' (2320 - (8 + 8 * j)) (by omega), off_sub _ (by omega)
           (by rw [hF.fb_toNat]; have := hF.rsp; omega), off_add,
-        show 2368 + 8 * d - (2368 - (8 + 8 * j)) = 8 + 8 * (d + j) by omega]
+        show 2320 + 8 * d - (2320 - (8 + 8 * j)) = 8 + 8 * (d + j) by omega]
   have hblk : d ∈ blockList := mem_blockList hd ho
   refine exec_at hk hx hwf (fun l h ↦ absurd h (hret l)) hpc hm fun st1 hm1 hpc1 ↦ ?_
   have hb1 := hb.of_read' hwf hm1 hok hmem
@@ -153,7 +153,7 @@ theorem pick0 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% colu
   have ho' : virtualF c = false := by simpa using ho
   obtain ⟨hok, hmem, hsi, hcx, hdx, hK⟩ := ok_b27
   refine loadPair hF (j := 1) le_rfl hc ho' hI1 hI1.rax (b27_in_code.trans hp.1 (List.cons_ne_nil _ _))
-    (o := 8) (o' := -2352) rfl (by rfl) exit_b27 (by simp) ((hy ho').trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_20_at))
+    (o := 8) (o' := -2304) rfl (by rfl) exit_b27 (by simp) ((hy ho').trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_20_at))
     hok hmem hsi hcx hdx hK fun st2 env hpc2 hI2 hR ↦ .done _ ⟨hpc2.trans rfl, hI2, hR⟩
 
 /-- **`b28`**: column `c` stored, column `c + 1`'s words, to `b23`. -/
@@ -243,7 +243,7 @@ theorem pick1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < lit% 
   have ho' : virtualF (c + 1) = false := by simpa using ho
   obtain ⟨hok, hmem, hsi, hcx, hdx, hK⟩ := ok_b22
   refine loadPair hF (j := 0) (d := c + 1) (by omega) hc ho' hI1 hI1.rax
-    (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) (o := 0) (o' := -2360) rfl (by rfl) exit_b22 (by simp)
+    (b22_in_code.trans hp.1 (List.cons_ne_nil _ _)) (o := 0) (o' := -2312) rfl (by rfl) exit_b22 (by simp)
     ((hy ho').trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_16_at))
     hok hmem hsi hcx hdx hK fun st2 env hpc2 hI2 hR ↦ .done _ ⟨hpc2.trans rfl, hI2, hR⟩
 
@@ -291,7 +291,7 @@ theorem next3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < lit% 
   simp only [PcOk] at hpc1
   obtain ⟨hy, hno⟩ := pc_of (P := c + 2 = lit% columnCountW) hpc1 (by
     rw [eq_eval, hax1]
-    show decide (c + 3 = 263) = _
+    show decide (c + 3 = 259) = _
     exact decide_eq_decide.mpr (by omega))
   by_cases hl : c + 2 = lit% columnCountW
   · refine .done _ (.inr ⟨hl, (hy hl).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_24_at), ?_⟩)

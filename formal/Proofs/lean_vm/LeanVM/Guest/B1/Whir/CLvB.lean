@@ -37,7 +37,7 @@ variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 /-- **A block's state moved on**, from its fields. -/
 theorem osStep_of {σ σ' : Val} {st st' : OsSt} (hsf : st.Sf c) (hok : st.Ok c σ)
     (hag : AgreeBelow st.k σ σ') (hk : st.k ≤ st'.k) (hsp : st'.sp < st'.k)
-    (hrun : st'.run = true → st'.sp + 13 ≤ st'.k) (hcb : st'.cb < st'.k)
+    (hrun : st'.run = true → st'.sp + 12 ≤ st'.k) (hcb : st'.cb < st'.k)
     (hcl : st'.claim < st'.k) (hco : st'.co < u128Bound) (hpad : st'.pad = st.pad)
     (hm : MatsOk σ' st'.mats) (hmb : MatsBelow st'.k st'.mats) : OsStep c σ σ' st st' :=
   ⟨⟨⟨⟨hsp, hrun, hcb, hcl, fun p hp ↦ by have := hsf.below.pad p (hpad ▸ hp); omega, hmb⟩, hco,
@@ -128,7 +128,7 @@ theorem osHsFinal_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf :
   refine ⟨osStep_of hsf hok' hag (by omega) ?_ ?_ ?_ ?_ hsf.co rfl
     (matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi) ?_, e0, e1⟩
   · have := hsf.below.sp; show st.sp < K; omega
-  · intro h; have := hsf.below.run h; show st.sp + 13 ≤ K; omega
+  · intro h; have := hsf.below.run h; show st.sp + 12 ≤ K; omega
   · have := hsf.below.cb; show st.cb < K; omega
   · have := hsf.below.claim; show st.claim < K; omega
   · intro m hm'; obtain ⟨a, b, d⟩ := hsf.below.mats m hm'
@@ -374,7 +374,7 @@ theorem osGlue_complete {lvl : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf c)
   refine osStep_of hsf hok' hag (show st.k ≤ st.k + 4 by omega) ?_ ?_ ?_ ?_ hsf.co rfl
     (matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi) ?_
   · have := hsf.below.sp; show st.sp < st.k + 4; omega
-  · intro h; have := hsf.below.run h; show st.sp + 13 ≤ st.k + 4; omega
+  · intro h; have := hsf.below.run h; show st.sp + 12 ≤ st.k + 4; omega
   · have := hsf.below.cb; show st.cb < st.k + 4; omega
   · show st.k + 1 < st.k + 4; omega
   · intro m hm'; obtain ⟨a, b, d⟩ := hsf.below.mats m hm'

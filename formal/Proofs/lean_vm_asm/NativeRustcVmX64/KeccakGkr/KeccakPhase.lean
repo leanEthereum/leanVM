@@ -41,10 +41,10 @@ private theorem args_word [Labels] {m d : MachineData} {E : Env} {S : SState} {i
   rw [hsp, NativeRustcVm.wordOf_of_wordAt (wordAt_write hm hb (by omega) hw), UInt64.toBitVec_ofBitVec]
 
 private theorem output_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 4096 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 4032 := by decide +kernel
 
 private theorem input_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 6400 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 6336 := by decide +kernel
 
 private theorem project_length : (rmfeProjectW.toList.flatMap NativeRustcVm.wordBytes).length = 128 := by
   rw [NativeRustcVm.length_wordsBytes]
@@ -124,7 +124,7 @@ theorem keccakPhase_spec (hp : Placed code k)
   have hcV := cap_ok hvn hv (by decide)
   have erdi : reg st.data .rdi = reg m .rdi := hm0.regs .rdi _ hrdi
   have ersi : reg st.data .rsi = reg m .rsi := hm0.regs .rsi _ hrsi
-  have erdx : reg st.data .rdx = off (reg m .rdx) 26608 := by
+  have erdx : reg st.data .rdx = off (reg m .rdx) 26128 := by
     rw [NativeRustcX64.reg, hm0.regs .rdx _ hrdx, slicePtrS]
     change (if !(SBool.cmp .ult .W64 pointLenS (.lit 31)).eval E then 8#64 else _) = _
     rw [hcP]
@@ -134,7 +134,7 @@ theorem keccakPhase_spec (hp : Placed code k)
     change (if !(SBool.cmp .ult .W64 pointLenS (.lit 31)).eval E then 0#64 else _).toNat = _
     rw [hcP]
     exact hpn
-  have er8 : reg st.data .r8 = off (reg m .rdx) 27336 := by
+  have er8 : reg st.data .r8 = off (reg m .rdx) 26856 := by
     rw [NativeRustcX64.reg, hm0.regs .r8 _ hr8, slicePtrS]
     change (if !(SBool.cmp .ult .W64 valuesLenS (.lit lit% (widthCap + 1))).eval E then 8#64 else _) = _
     rw [hcV]
