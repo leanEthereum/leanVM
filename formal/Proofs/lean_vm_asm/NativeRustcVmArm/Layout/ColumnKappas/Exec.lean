@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Layout.Common
 public import NativeRustcVmArm.Arrays.Common
 public import Bridge.NativeRustcVmArm.Code.Vm.ColumnKappas
+public import NativeRustcVm.Layout.ColumnKappas
 public meta import Bridge.NativeRustcVmArm.Code.Vm.ColumnKappas
 public meta import NativeRustcVmArm.Layout.Common
 public meta import NativeRustcVmArm.Arrays.Common
@@ -24,7 +25,7 @@ namespace NativeRustcVmArm.Layout.ColumnKappas
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.ColumnKappas
 open NativeRustcVmArm.Arrays (calleeRegs inSlots keepsAll restores)
-open NativeRustcVm.Layout (kappasBytes)
+open NativeRustcVm.Layout (kappasBytes srcOf)
 
 @[expose] public section
 
@@ -44,12 +45,6 @@ def slots : List (Nat × XReg) :=
 
 /-- The callee-saved registers outside the slots. -/
 abbrev keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
-
-/-- Where column `c`'s log-size comes from: `0` the memory's, `1` the bytecode's, `2`
-`q_keccak`'s, `3 + t` table `t`'s height. -/
-def srcOf (c : Nat) : Nat :=
-  if c < 4 then 0 else if c = 4 then 1 else if c = 5 then 2 else if c < 21 then 3
-  else if c < 36 then 4 else if c < 44 then 5 else if c < 57 then 6 else if c < 71 then 7 else 8
 
 /-- The symbolic value of a source. -/
 def colSym : Nat → Sym

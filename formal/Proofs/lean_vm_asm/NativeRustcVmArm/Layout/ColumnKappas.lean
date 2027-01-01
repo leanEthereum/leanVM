@@ -30,23 +30,6 @@ public section
 
 /-! ## The sources -/
 
-/-- A source's value: the memory's and the bytecode's log-sizes, `q_keccak`'s, a table's. -/
-def srcNat (lm lb : Nat) (hs : Array Nat) : Nat → Nat
-  | 0 => lm
-  | 1 => lb
-  | 2 => hs.getD 5 0 + 6
-  | s => hs.getD (s - 3) 0
-
-theorem kapF_eq (lm lb : Nat) (hs : Array Nat) (c : Nat) :
-    kapF lm lb hs c = srcNat lm lb hs (srcOf c) := by
-  unfold kapF srcOf
-  rw [show bytecodeFinalCounters = 4 from rfl, show qkeccak = 5 from rfl]
-  split_ifs <;> rfl
-
-theorem srcOf_le (c : Nat) : srcOf c ≤ 8 := by
-  unfold srcOf
-  split_ifs <;> decide
-
 /-- **A source's symbolic value** is its log-size. -/
 theorem colSym_eval [Labels] {env : Env} {lm lb : UInt64} {hs : Array Nat}
     (h22 : env.regs .X22 = lm.toBitVec) (h21 : env.regs .X21 = lb.toBitVec)
@@ -88,8 +71,7 @@ structure Filled (m0 : MachineData) (n : Nat) (st : MachineData) : Prop where
 /-- The `KECCAK` table's columns have its height. -/
 theorem κ_keccak (m0 : MachineData) {c : Nat} (hc : 71 ≤ c) : κ m0 c = κ m0 261 := by
   unfold κ
-  rw [kapF_eq, kapF_eq, show srcOf c = 8 by unfold srcOf; split_ifs <;> omega]
-  rfl
+  rw [kapF_keccak _ _ _ hc, kapF_keccak _ _ _ (by decide)]
 
 theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 2160) : NoWrap (fb m0) 2160 :=
   (Arrays.frame_ok hS (Nat.le_refl _)).2.1
@@ -133,12 +115,8 @@ theorem start (hp : Placed code k)
         s.data.regs.X8 = 0 ∧ Filled m0 71 s.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b0Offset)⟩ := by
   obtain ⟨hS, -, -, hrh, hoh⟩ := hpre
-  have nt : nTables = 6 := by
-    unfold nTables
-    rw [← Array.size_map (f := fun t ↦ (t.opcode, t.width)), NativeVm.Math.Layout.tablesW_shape]
-    rfl
   have hS : StackOk m0 2160 := hS
-  rw [nt] at hrh hoh
+  rw [nTables_eq_six] at hrh hoh
   obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 2160) (by decide) (by decide)
   -- `b0`: the prologue
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
@@ -184,7 +162,7 @@ theorem start (hp : Placed code k)
   have hval := colSym_eval (env := Env.ofMachine st2.data [(fb m0, 2160), (m0.regs.X3.toBitVec, 48)])
     (hs := heights m0) (congrArg UInt64.toBitVec g22) (congrArg UInt64.toBitVec g21)
     (fun t ht ↦ by
-      rw [show heights m0 = natsOf m0 m0.regs.X3 6 by simp only [heights, nt],
+      rw [show heights m0 = natsOf m0 m0.regs.X3 6 by simp only [heights, nTables_eq_six],
         natsOf_getD m0 _ ht, Arrays.load8_eq, UInt64.toNat_toBitVec]
       refine congrArg UInt64.toNat (NativeRustcVm.wordOf_congr fun i hi ↦ ?_)
       rw [addr_add_add]

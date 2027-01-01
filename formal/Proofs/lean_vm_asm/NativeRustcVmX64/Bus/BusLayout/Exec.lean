@@ -93,7 +93,7 @@ public theorem ok_b1 : MidOk 1872 8 slots (after b1 midS) = true ∧ (after b1 m
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b1 midS) := by
   decide +kernel
 
-public theorem ok_b234 : MidOk 1872 8 slots (after b2 (fwS 1)) = true ∧
+public theorem ok_b2345 : MidOk 1872 8 slots (after b2 (fwS 1)) = true ∧
     (∀ w ∈ (after b2 (fwS 1)).mem, w.r = 0) ∧
     Wrote 0 [(928, .load 1 0 8)] (after b2 (fwS 1)) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14] (after b2 (fwS 1)) ∧
