@@ -73,17 +73,16 @@ theorem mem_shakeLevelsA_level {k levels r : ℕ} (hr : r < levels) {s : Stmt}
 hinted sibling's cells are its digest's, and the cells its `KECCAK` writes hold the node above in
 the first three, the node hashed with the sibling on the side the level's bit names. -/
 theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → a.Holds rd σ)
-    (hz : ∀ i < 4, σ (.n (shPr k + 1 + i)) = 0) {d : Digest320}
+    (hz : ∀ i < 3, σ (.n (shPr k + 1 + i)) = 0) {d : Digest320}
     (hn : ∀ j < 3, σ (.n (shNode k r j)) = (digestCells1 d).getD j 0) :
     digestSib (sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2)))) =
         [σ (.n (shC k r)), σ (.n (shC k r + 1)), σ (.n (shC k r + 2))] ∧
-      (∀ j < 3, σ (.n (shO k r + j)) =
+      ∀ j < 3, σ (.n (shO k r + j)) =
         (digestCells1 (if k / 2 ^ r % 2 = 0
           then nodeOf d
             (sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))))
           else nodeOf (sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))))
-            d)).getD j 0) ∧
-      ∀ j < 13, (σ (.n (shO k r + j))).limb 2 = 0 := by
+            d)).getD j 0 := by
   have hP : ∀ a, Stmt.atom a ∈ shPrepT k r → a.Holds rd σ := fun a ha ↦ hA a (mem_shLevelT_prep ha)
   have hik : IsInK (σ (.n (shC k r + 1))) :=
     (hP (.assertInK (.n (shC k r + 1)) (.n (shC k r + 1))) (by simp [shPrepT])).1
@@ -93,9 +92,8 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
   have z0 := hz 0 (by omega)
   have z1 := hz 1 (by omega)
   have z2 := hz 2 (by omega)
-  have z3 := hz 3 (by omega)
-  simp only [Nat.add_zero, Nat.add_assoc, Nat.reduceAdd] at z0 z1 z2 z3
-  have hout : ∀ j < 13, ((shOuts k r).map σ).getD j 0 = σ (.n (shO k r + j)) := fun j hj ↦
+  simp only [Nat.add_zero, Nat.add_assoc, Nat.reduceAdd] at z0 z1 z2
+  have hout : ∀ j < 12, ((shOuts k r).map σ).getD j 0 = σ (.n (shO k r + j)) := fun j hj ↦
     getD_map_range hj
   set s := sibOfCells (σ (.n (shC k r))) (σ (.n (shC k r + 1))) (σ (.n (shC k r + 2))) with hs
   by_cases h : k / 2 ^ r % 2 = 0
@@ -113,14 +111,12 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
     rw [← hs] at hsib
     have hins : [σ (.n (shNode k r 0)), σ (.n (shNode k r 1)), σ (.n (shNode k r 2)), σ (.n (shC k r)),
         σ (.n (shC k r + 2)), σ (.n (shC k r + 4)), σ (.n (shPr k + 1)), σ (.n (shPr k + 1)),
-        σ (.n (shC k r + 5)), σ (.n (shPr k + 1)), σ (.n (shPr k + 2)), σ (.n (shPr k + 3)),
-        σ (.n (shPr k + 4))] = pairCells1 d s := by
-      rw [hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), a4, c5, z0, z1, z2, z3, pairCells1, hsib]
+        σ (.n (shC k r + 5)), σ (.n (shPr k + 1)), σ (.n (shPr k + 2)), σ (.n (shPr k + 3))] = pairCells1 d s := by
+      rw [hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), a4, c5, z0, z1, z2, pairCells1, hsib]
       rfl
     rw [hins] at hK
-    obtain ⟨hd, htop⟩ := keccak_pair (odd := true) hK rfl rfl (stateOfCells_pairCells1 _ _)
-    exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj,
-      fun j hj ↦ by rw [← hout j hj]; exact htop j hj⟩
+    have hd := keccak_pair (odd := true) hK rfl rfl (stateOfCells_pairCells1 _ _)
+    exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj⟩
   · -- the node on the right
     rw [ite_eq_right h] at hK ⊢
     have c3 : σ (.n (shC k r + 3)) = word 0 1 := hP (.const _ _) (by simp [shPrepT, h])
@@ -139,22 +135,20 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
     rw [← hs] at hsib
     have hins : [σ (.n (shC k r)), σ (.n (shC k r + 2)), σ (.n (shC k r + 5)), σ (.n (shNode k r 1)),
         σ (.n (shNode k r 2)), σ (.n (shC k r + 6)), σ (.n (shPr k + 1)), σ (.n (shPr k + 1)),
-        σ (.n (shC k r + 7)), σ (.n (shPr k + 1)), σ (.n (shPr k + 2)), σ (.n (shPr k + 3)),
-        σ (.n (shPr k + 4))] = pairCells0 s d := by
-      rw [a5, hn 1 (by omega), hn 2 (by omega), c6, c7, z0, z1, z2, z3, pairCells0, hsib]
+        σ (.n (shC k r + 7)), σ (.n (shPr k + 1)), σ (.n (shPr k + 2)), σ (.n (shPr k + 3))] = pairCells0 s d := by
+      rw [a5, hn 1 (by omega), hn 2 (by omega), c6, c7, z0, z1, z2, pairCells0, hsib]
       rfl
     rw [hins] at hK
-    obtain ⟨hd, htop⟩ := keccak_pair (odd := false) hK rfl rfl (stateOfCells_pairCells0 fun _ ↦ rfl)
-    exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj,
-      fun j hj ↦ by rw [← hout j hj]; exact htop j hj⟩
+    have hd := keccak_pair (odd := false) hK rfl rfl (stateOfCells_pairCells0 fun _ ↦ rfl)
+    exact ⟨hsib, fun j hj ↦ by rw [← hout j (by omega)]; exact hd j hj⟩
 
 /-! ## The run -/
 
 /-- The run's cells `0` to `2` of block `r`: the node entering level `r`. -/
 theorem shRunCell_node (k : ℕ) {levels r j : ℕ} (hr : r ≤ levels) (hj : j < 3) :
-    shRunCell k levels (16 * r + j) = .n (shNode k r j) := by
-  have e1 : (16 * r + j) / 16 = r := by omega
-  have e2 : (16 * r + j) % 16 = j := by omega
+    shRunCell k levels (15 * r + j) = .n (shNode k r j) := by
+  have e1 : (15 * r + j) / 15 = r := by omega
+  have e2 : (15 * r + j) % 15 = j := by omega
   unfold shRunCell
   simp only [e1, e2]
   rcases Nat.lt_or_eq_of_le hr with h | rfl
@@ -163,9 +157,9 @@ theorem shRunCell_node (k : ℕ) {levels r j : ℕ} (hr : r ≤ levels) (hj : j 
 
 /-- The run's cells from `LEAN_PCS_SIB` of block `r`: level `r`'s hinted sibling. -/
 theorem shRunCell_sib (k : ℕ) {levels r j : ℕ} (hr : r < levels) (hj : j < 3) :
-    shRunCell k levels (16 * r + 13 + j) = .n (shC k r + j) := by
-  have e1 : (16 * r + 13 + j) / 16 = r := by omega
-  have e2 : (16 * r + 13 + j) % 16 = 13 + j := by omega
+    shRunCell k levels (15 * r + 12 + j) = .n (shC k r + j) := by
+  have e1 : (15 * r + 12 + j) / 15 = r := by omega
+  have e2 : (15 * r + 12 + j) % 15 = 12 + j := by omega
   unfold shRunCell
   simp only [e1, e2]
   rw [ite_eq_left hr, ite_eq_left (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
@@ -174,7 +168,7 @@ theorem getElem_shRun (k levels : ℕ) {i : ℕ} (hi : i < (shRun k levels).leng
     (shRun k levels)[i] = shRunCell k levels i := by
   simp [shRun]
 
-theorem length_shRun (k levels : ℕ) : (shRun k levels).length = 109 := by
+theorem length_shRun (k levels : ℕ) : (shRun k levels).length = 102 := by
   simp [shRun]
 
 /-- **The levels' cells**: on a node `d` read through the parameter, every level's hinted cells are
@@ -214,7 +208,7 @@ theorem shakeLevelsA_cells {k levels : ℕ} (h1 : 1 ≤ levels)
     | zero =>
       intro hr
       have hr' : 0 < levels := by simpa using hr
-      obtain ⟨e1, e2, -⟩ := shLevel_sound (hL 0 hr') hz (d := d) fun j hj ↦ by
+      obtain ⟨e1, e2⟩ := shLevel_sound (hL 0 hr') hz (d := d) fun j hj ↦ by
         rw [shNode, ite_eq_left rfl]; exact hld j hj
       rw [getElem_frameSibs]
       refine ⟨e1, fun j hj ↦ ?_⟩
@@ -224,7 +218,7 @@ theorem shakeLevelsA_cells {k levels : ℕ} (h1 : 1 ≤ levels)
     | succ r ih =>
       intro hr
       have hr' : r + 1 < levels := by simpa using hr
-      obtain ⟨e1, e2, -⟩ := shLevel_sound (hL (r + 1) hr') hz
+      obtain ⟨e1, e2⟩ := shLevel_sound (hL (r + 1) hr') hz
         (d := climbNode d k (frameSibs k levels σ) (r + 1)) (ih (by omega)).2
       rw [getElem_frameSibs]
       refine ⟨e1, fun j hj ↦ ?_⟩
@@ -251,14 +245,14 @@ theorem shakeLevelsA_sound {k levels : ℕ} (h1 : 1 ≤ levels) (h6 : levels ≤
   · rw [length_frameSibs] at hr
     refine (readsIf_mul_gen_pow rd _ _ _).mpr ⟨hFK, fun j hj v hv ↦ ?_⟩
     have hj3 : j < 3 := by simpa [digestCells1] using hj
-    have hi : 16 * r + j < (shRun k levels).length := by rw [length_shRun]; omega
-    rw [hF (16 * r + j) hi v hv, getElem_shRun, shRunCell_node k hr hj3, hnode r hr j hj3]
+    have hi : 15 * r + j < (shRun k levels).length := by rw [length_shRun]; omega
+    rw [hF (15 * r + j) hi v hv, getElem_shRun, shRunCell_node k hr hj3, hnode r hr j hj3]
     exact List.getD_eq_getElem _ _ hj
   · have hr' : r < levels := by simpa using hr
     refine (readsIf_mul_gen_pow rd _ _ _).mpr ⟨hFK, fun j hj v hv ↦ ?_⟩
     have hj3 : j < 3 := by simpa [digestSib] using hj
-    have hi : 16 * r + 13 + j < (shRun k levels).length := by rw [length_shRun]; omega
-    rw [hF (16 * r + 13 + j) hi v hv, getElem_shRun, shRunCell_sib k hr' hj3,
+    have hi : 15 * r + 12 + j < (shRun k levels).length := by rw [length_shRun]; omega
+    rw [hF (15 * r + 12 + j) hi v hv, getElem_shRun, shRunCell_sib k hr' hj3,
       ← List.getD_eq_getElem _ 0 hj, hsib r hr]
     interval_cases j <;> rfl
 

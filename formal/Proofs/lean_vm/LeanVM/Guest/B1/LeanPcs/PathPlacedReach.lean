@@ -145,7 +145,7 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
       LoadHolds rd x.1 x.2.1 x.2.2 ∧
         ∃ i, x.1.limb 0 * addressOfIndex x.2.1 = addressOfIndex i ∧
           (RegionL L i ∨ RegionL [(A.recE j, (List.range X.w).map fun v ↦ ptr (r v))] i ∨
-            (r (X.w - 1) ≤ i ∧ i < r (X.w - 1) + 109)) := by
+            (r (X.w - 1) ≤ i ∧ i < r (X.w - 1) + 102)) := by
   obtain ⟨-, -, e3, -⟩ := rec_layout
   have hw0 : ¬ X.w = 0 := by omega
   have hreach : tieReaches (X.path j).tie := by
@@ -515,7 +515,7 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
     · refine Or.inr (Or.inr (Or.inr (Or.inr (outRegion_atR _ h4 h5 h6 (v := X.w - 1) (by omega) rfl
         ?_))))
       rw [(hout (X.w - 1) (by omega)).1]
-      have hl : (winRunW (X.path j) (X.w - 1)).length = 109 := length_shakeRunW
+      have hl : (winRunW (X.path j) (X.w - 1)).length = 102 := length_shakeRunW
       refine ⟨_, List.mem_singleton_self _, a, ?_⟩
       show i < winRunE cert (X.path j).leafIndex (X.w - 1) (fps.getD (X.w - 1) 0) +
         (winRunW (X.path j) (X.w - 1)).length
