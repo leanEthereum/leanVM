@@ -49,7 +49,7 @@ inductive SdName where
   | top (p : ℕ)
   /-- Pair `p`'s hinted low limb of its second word (`t_lo[0]`). -/
   | lo (p : ℕ)
-  /-- Cell `j` of the hash's states: block `b`'s cell `c` is `state (13 b + c)`. -/
+  /-- Cell `j` of the hash's states: block `b`'s cell `c` is `state (12 b + c)`. -/
   | state (j : ℕ)
   /-- `st[j]`. -/
   | out (j : ℕ)

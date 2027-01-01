@@ -7,7 +7,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.FormBufAddTerm.Names
 /-!
 # `FormBuf::add_term` on x86-64
 
-`b0` reads the count `n` (at most `677`, so its `ja` is not taken); the prologue `b1` pushes
+`b0` reads the count `n` (at most `625`, so its `ja` is not taken); the prologue `b1` pushes
 RBP, R15, R14, R12 and RBX and reads `t`'s degree `d`; no terms: on to `.L12`. The search (`.L5`,
 `Head j`) compares term `j`'s degree with `d` (`b5`), then its 16-bit columns (`.L7`,
 `Inner j c`: `b7`, `b8`); a mismatch goes on to the next term (`.L9`, `b4`). A term with `t`'s
@@ -431,7 +431,7 @@ private theorem push_coeff_bytes [Labels] {env : Env} {d : MachineData} {u p b :
     exact congrArg some ((byte_trunc16 _ (by omega)).trans
       (hr (o := 24) (n := 2) (j := i - 22) (by decide) (by decide) (by omega) (by omega)))
 
-/-- **No room**: `b13` sets AL = `0`; the model's form has `678` terms. -/
+/-- **No room**: `b13` sets AL = `0`; the model's form has `626` terms. -/
 theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b13Offset)) (hc : Ctx f t m0 st.data)
     (hn : f.size = lit% formCap) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :

@@ -37,7 +37,7 @@ theorem size_sizes (m : MachineData) : (sizes m).size = n m := by
 /-! ## Memory -/
 
 /-- The order array: byte `8` of the frame. -/
-def ob (m : MachineData) : BitVec 64 := stackBelow m 848 + BitVec.ofNat 64 16
+def ob (m : MachineData) : BitVec 64 := stackBelow m 832 + BitVec.ofNat 64 16
 /-- `offsets`. -/
 abbrev out (m : MachineData) : BitVec 64 := reg m .rdx
 /-- `offsets`' length. -/

@@ -61,7 +61,7 @@ def xHonestAt : XName → E
   | .st k => (keyStream (xdEnds pk e m sig)).getD k 0
   | .prod g => gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (xdByte pk e m sig j)
   | .encd g => ∑ j ∈ Finset.range (g + 1), wordN (encConst j (xdByte pk e m sig j))
-  | .state j => streamState (xdKeyInput pk e m sig) (j / 13 + 1) (j % 13)
+  | .state j => streamState (xdKeyInput pk e m sig) (j / 12 + 1) (j % 12)
   | .cur z => valueWord (xdNode pk e m sig z)
   | .sib z => valueWord (xdSib sig z)
   | .q k => (lxQ e.val).getD k 0

@@ -159,7 +159,7 @@ private structure FirstDesc (m0 : MachineData) (words : Array EW) (j : Nat) (d :
   stride : reg d .r8 = BitVec.ofNat 64 (64 * j)
 
 private theorem first_desc (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 64) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
+    {j : Nat} (hj : j < 63) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b7Offset) ∧ FirstDesc m0 words j s'.data) s := by
   let env := windowEnv m0 s.data [(tableA j, 64)]
@@ -221,7 +221,7 @@ abbrev SetupWrites (o : Nat) := (24 ≤ o ∧ o < 32) ∨ (80 ≤ o ∧ o < 96) 
 
 /-- Load the cubic scale and byte addresses for the first output window. -/
 theorem setup_first (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 64) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
+    {j : Nat} (hj : j < 63) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b8Offset) ∧ FirstStart m0 words j s'.data) s := by
   refine (first_desc hp h hj hc hi).bind fun st ⟨hpc, hi⟩ ↦ ?_

@@ -32,7 +32,7 @@ bytes, so `lo` is the cell's low half only when `state[8]` holds `8` bytes too, 
 * `exactWhen_leaves`: `exactWhen_leaf` for a function's specializations, one after another.
 * `stateLoopOk`: a loop whose iteration `x` continues the state at `S·x^K` and writes the next one at `S·(x·g)^K`:
   `exactWhen_loop`, and `State8` at the state it leaves, `S·N^K` (`loop_state`).
-* `stateChainOk`: a function that writes thirteen zeros at `S`, runs two loops over states from there, and ends with a
+* `stateChainOk`: a function that writes twelve zeros at `S`, runs two loops over states from there, and ends with a
   function that continues the state they leave: `exactWhen_chain`.
 * `exactWhen_pass`: a function that passes its first argument, a state, to exact ones.
 * `exactWhen_calls`: a function whose callees are exact whatever their arguments.
