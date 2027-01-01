@@ -17,8 +17,8 @@
 //! in place, a class of linked cells holds the one value any of its cells was given, in whatever order the links and
 //! stores came, so the image is the serial one; a segment gives up where its own decisions could depend on that order (a
 //! read of a cell it did not see written, a test of a linked own cell or of a linked cell of the next segment's first
-//! frame). Any failed check, fault, or touch of another segment's cells sends the whole run back to a serial rerun,
-//! which reports any error as the serial run does.
+//! frame). Any failed check, fault, touch of another segment's cells, or segment past its steps' budget ([`BUDGET`])
+//! sends the whole run back to a serial rerun, which reports any error as the serial run does.
 
 use std::ops::Range;
 
@@ -43,6 +43,10 @@ const MIN_ITERATIONS: usize = 8;
 /// through. The check of iteration `FIRST` also starts the first segment where the serial run is
 /// (`detoured_start_is_not_dispatched`).
 const FIRST: usize = 5;
+
+/// A segment gives up past this many times the steps of its iterations at the pace of iterations 1 to `FIRST - 1`:
+/// from a wrong prediction it could otherwise loop to `MAX_STEPS`, a row a step.
+const BUDGET: usize = 16;
 
 /// Whether a stream of `entries` may be a loop's that runs as segments: the [`FIRST`] iterations before the segments,
 /// two segments, and the last.
@@ -202,7 +206,7 @@ pub(super) fn run(
         if !walk(plan, m, run, steps, stop(1))? {
             break;
         }
-        let at1 = start_of(run);
+        let (at1, steps1) = (start_of(run), run.steps);
         let heap0 = at1.next_free - nf0;
         // Iteration 1's frame as it starts: reserved frames lie a stride apart, and a frame is far smaller than `LOW`.
         if at1.fp.saturating_sub(fp0) > LOW {
@@ -245,7 +249,8 @@ pub(super) fn run(
         }
         m.reserve(reach as usize);
         m.g.grow_to(reach as usize);
-        let merged = dispatch(plan, m, run, steps, &pred, &bounds);
+        let pace = (run.steps - steps1).div_ceil(FIRST - 1);
+        let merged = dispatch(plan, m, run, steps, &pred, &bounds, pace);
         #[cfg(test)]
         LOOPS.with(|l| l.set((l.get().0 + 1, l.get().1 + usize::from(merged))));
         if !merged {
@@ -278,7 +283,7 @@ fn cell_ptr(pages: &[SendPtr<Cell>], c: u32) -> Option<*mut Cell> {
 type Out<'a, 'w> = (Run<'w>, Segment<'a>, Vec<Lanes>);
 
 /// Run iterations `bounds[0]..bounds[last]` as segments from `run`, which is at the first's start, and merge them:
-/// whether every segment's checks held.
+/// whether every segment's checks held. A segment runs at most [`BUDGET`] times `pace` steps an iteration.
 fn dispatch(
     plan: &Plan<'_>,
     m: &mut Mem<'_>,
@@ -286,6 +291,7 @@ fn dispatch(
     steps: &mut Vec<Lanes>,
     pred: &Prediction,
     bounds: &[usize],
+    pace: usize,
 ) -> bool {
     let segments = bounds.len() - 1;
     debug_assert!(
@@ -344,6 +350,7 @@ fn dispatch(
                 })
                 .collect();
             let mut r = Run::new(pred.pc, start.fp, start.next_free, streams, run.bytecode_count.len());
+            r.max_steps = (BUDGET * pace).saturating_mul(b - a).min(MAX_STEPS);
             let mut lanes = Vec::new();
             let walked = walk(plan, &mut seg, &mut r, &mut lanes, pred.stop(b));
             (matches!(walked, Ok(true)) && !seg.abandoned).then_some((r, seg, lanes))
