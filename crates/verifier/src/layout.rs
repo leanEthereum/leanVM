@@ -36,7 +36,7 @@ impl Monomial {
 }
 
 /// A polynomial of degree at most 2 in a table's columns.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub struct Form {
     terms: BTreeMap<Monomial, E>, // monomial -> coefficient
 }
@@ -48,7 +48,7 @@ impl Form {
         }
     }
 
-    pub fn add_scaled(&mut self, other: &Form, weight: E) {
+    fn add_scaled(&mut self, other: &Form, weight: E) {
         for (&monomial, &coefficient) in &other.terms {
             *self.terms.entry(monomial).or_default() += weight * coefficient;
         }
@@ -192,7 +192,7 @@ pub fn gpow(index: u64) -> E {
     E::GEN.pow(index)
 }
 
-pub fn constant(value: E) -> Form {
+fn constant(value: E) -> Form {
     Form::term(&[], value)
 }
 
