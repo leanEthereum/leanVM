@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Tables.TableTerms.Exit
 /-!
 # `table_terms`: table `i`'s evaluations
 
-From the loop head before table `i`: `b1` reads the table's width into X28 (at most `191`, so it
+From the loop head before table `i`: `b1` reads the table's width into X28 (at most `187`, so it
 goes on), `b2` writes it as the length of entry `i`'s `values` and calls `read_scalars` into them,
 `b3` leaves with `None` when it failed (the model's run fails too, `exit_none`) and goes on with
 `It` otherwise (`read_step`).
