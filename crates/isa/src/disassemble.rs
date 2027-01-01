@@ -42,8 +42,9 @@ pub fn disassemble(prog: &[Op]) -> String {
                 let [words @ .., o9] = o;
                 let words = words.map(|o| format!("fp[{o}]")).join(",");
                 format!(
-                    "KECCAK fp[{out}..+{}] = keccak_f({words},fp[{o9}..+4]), input layout {}, output layout {}",
+                    "KECCAK fp[{out}..+{}] = keccak_f({words},fp[{o9}..+{}]), input layout {}, output layout {}",
                     verifier::layout::KECCAK_OUTPUT_LAYOUTS[flags.output].len(),
+                    crate::KECCAK_WORDS - crate::KECCAK_O9,
                     flags.input,
                     flags.output,
                 )
@@ -79,7 +80,7 @@ mod tests {
             Op::Keccak {
                 o: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
                 out: 11,
-                flags: KeccakFlags { input: 0, output: 8 },
+                flags: KeccakFlags { input: 0, output: 7 },
             },
         ];
         let text = disassemble(&prog);

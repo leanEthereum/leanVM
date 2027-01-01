@@ -26,7 +26,7 @@ const FIRST_BYTES: [Limbs; 25] = {
     masks
 };
 
-/// The state a `KECCAK` in input layout `layout` permutes: the bytes of the thirteen words it reads, laid end to end.
+/// The state a `KECCAK` in input layout `layout` permutes: the bytes of the twelve words it reads, laid end to end.
 /// `Err(c)` names word `c`, which holds a byte beyond those the layout gives it.
 pub fn keccak_input(layout: usize, reads: &[Limbs; KECCAK_WORDS]) -> Result<[u64; STATE_LANES], usize> {
     let mut state = [0; STATE_BYTES];

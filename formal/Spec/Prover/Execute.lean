@@ -313,7 +313,7 @@ def Mem.link (m : Mem) (a b : Nat) : Mem :=
 
 /-! ## The run -/
 
-/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s are those of the thirteen
+/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s are those of the twelve
 words it reads (`keccakReadOffsets`) and of the first word it writes. -/
 inductive Op where
   | xor (a b c : Nat)

@@ -40,7 +40,7 @@ prover commits to, every committed column at its table's height, the least power
 table's rows (`1` for no row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`,
 `Verifier/Layout.lean`). The memory has four columns of `2^κ` rows (its three limbs and its final
 counts), and the bytecode's counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table
-of one row per instruction of that opcode, with `15, 15, 8, 13, 14, 27` committed columns for `XOR`,
+of one row per instruction of that opcode, with `15, 15, 8, 13, 14, 25` committed columns for `XOR`,
 `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (the `KECCAK` table's output and input words
 are not committed, `keccakVirtualColumns`); and `q_keccak` has `2^6` rows per row of the
 `KECCAK` table. -/
@@ -49,7 +49,7 @@ def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
   let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
   4 * 2 ^ κ + 2 ^ logSize +
     15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 13 * height .deref +
-    14 * height .jump + 27 * keccakHeight + 2 ^ 6 * keccakHeight
+    14 * height .jump + 25 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-- **The committed size of an execution**: `committedSizeOf` at its program's and its memory's
 log-sizes and the instructions of each opcode it executes (`Execution.opcodeCount`). -/

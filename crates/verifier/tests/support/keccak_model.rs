@@ -25,29 +25,29 @@ pub fn state_bytes(a: &[u64; 25]) -> [u8; 200] {
     bytes
 }
 
-/// The bytes each of the thirteen words holds in input layout `i`. In layouts 3 to 7 the first holds `4 i - 10`, and
-/// the next eight twenty each up to byte 136.
+/// The bytes each of the twelve words holds in input layout `i`. In layouts 2 to 6 the first holds `4 i - 6`, and the
+/// next eight twenty each up to byte 136.
 pub fn input_sizes(i: usize) -> Vec<usize> {
     let mut sizes = match i {
         0 => vec![16, 16, 16, 16, 16, 16, 16, 16, 8],
         1 => vec![8, 16, 16, 16, 16, 16, 16, 16, 16],
-        2 => vec![16, 18, 8, 20, 20, 20, 20, 14, 0],
-        _ => vec![4 * i - 10],
+        7 => vec![16, 18, 8, 20, 20, 20, 20, 14, 0],
+        _ => vec![4 * i - 6],
     };
     while sizes.len() < 9 {
         sizes.push((136 - sizes.iter().sum::<usize>()).min(20));
     }
-    sizes.extend([16; 4]);
+    sizes.extend([24, 24, 16]);
     sizes
 }
 
-/// The bytes each word written holds in output layout `j`. Layouts 10 to 14 cut twenty bytes at byte `4 j - 38`.
+/// The bytes each word written holds in output layout `j`. Layouts 9 to 13 cut twenty bytes at byte `4 j - 34`.
 pub fn output_sizes(j: usize) -> Vec<usize> {
     match j {
-        0..8 => input_sizes(j),
-        8 => vec![16, 16],
-        9 => vec![20],
-        _ => vec![4 * j - 38, 58 - 4 * j],
+        0..7 => input_sizes(j),
+        7 => vec![16, 16],
+        8 => vec![20],
+        _ => vec![4 * j - 34, 54 - 4 * j],
     }
 }
 

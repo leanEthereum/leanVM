@@ -109,7 +109,7 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes the thirteen words read hold, those at
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes the twelve words read hold, those at
     /// the ten offsets `o` and the three after the last, as the input layout says. The words from `out` on hold the
     /// first bytes of its output, as the output layout says. The prover proves the relation by its Keccak reduction.
     Keccak {
