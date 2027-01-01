@@ -116,7 +116,7 @@ theorem sqLoopPre_allocs (lv : OsLv) (name : FnId) :
   rfl
 
 theorem sqLoopPre_addrs (lv : OsLv) (name : FnId) :
-    (sqLoopPre lv name).filterMap Main.Stmt.addrS = [(.n 33, .n 17)] := by
+    (sqLoopPre lv name).filterMap Main.Stmt.addrS = [(.n 30, .n 15)] := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil Main.Stmt.addrS (fun _ _ _ => rfl),
     List.append_nil]
@@ -135,7 +135,7 @@ theorem sqLoopPre_calls (lv : OsLv) (name : FnId) :
   rfl
 
 /-- The squeeze's state cells through the row's pointer (`stLoadT`, at `8 .. 11`). -/
-def sqStLoads : List (V × ℕ) := (List.range 5).map fun j => ((.n 6 : V), 8 + j)
+def sqStLoads : List (V × ℕ) := (List.range 4).map fun j => ((.n 6 : V), 8 + j)
 
 theorem sqLoopPre_loadsEq (lv : OsLv) (name : FnId) :
     (sqLoopPre lv name).filterMap Stmt.loadS =
@@ -148,7 +148,7 @@ theorem sqLoopPre_loadsEq (lv : OsLv) (name : FnId) :
 
 theorem sqLoopPre_loads (lv : OsLv) (name : FnId) :
     ∀ q ∈ (sqLoopPre lv name).filterMap Stmt.loadS,
-      (q.1 = .n (valf% «level_positions» «_loop0» "row") ∧ q.2 < 2) ∨ (q.1 = .n 6 ∧ 8 ≤ q.2 ∧ q.2 < 13) := by
+      (q.1 = .n (valf% «level_positions» «_loop0» "row") ∧ q.2 < 2) ∨ (q.1 = .n 6 ∧ 8 ≤ q.2 ∧ q.2 < 12) := by
   intro q hq
   rw [sqLoopPre_loadsEq] at hq
   simp only [sqStLoads, List.cons_append, List.mem_cons, List.mem_append, List.mem_map, List.mem_range,
@@ -167,7 +167,7 @@ def SqIterF (lv : OsLv) (X N sqz queries tabs t t' : E) (S : KeccakState) (σ : 
   (osParams 5).map σ = [X, N, sqz, queries, tabs] ∧ σ (.n 5) = sqz * X ∧
     (sqDecArgs lv).map σ = [challengeOf (⟨S, []⟩ : Fs).perm, queries * X ^ (192 / lv.depth), tabs] ∧
     σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
-    (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs] ∧ σ (.n 6) = t ∧ σ (.n 33) = t'
+    (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs] ∧ σ (.n 6) = t ∧ σ (.n 30) = t'
 
 /-- **One iteration's honest values** at `x = X`, on a memory holding at its row `sqz·X` the pointer `t`
 to the sponge `S` and after it the pointer `t'` to a run of the squeeze's state: the loop's body before its

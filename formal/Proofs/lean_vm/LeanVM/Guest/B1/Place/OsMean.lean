@@ -69,8 +69,8 @@ def OsKind.Pre : OsKind → Reader → List E → List E → Prop
 /-- A kind's loads: the argument index and the words read from it. -/
 def OsKind.spec : OsKind → List (ℕ × ℕ)
   | .plain => [(1, 2)]
-  | .msg n nonce => [(0, 13), (1, n + nonce), (2, n)]
-  | .spf n => [(0, 13), (2, n)]
+  | .msg n nonce => [(0, 12), (1, n + nonce), (2, n)]
+  | .spf n => [(0, 12), (2, n)]
   | .cap d => merkleCapSpec d
   | .ffm n => foldFinalSpec n
   | .iz => []

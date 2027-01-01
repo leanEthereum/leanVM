@@ -223,7 +223,7 @@ theorem kidOk_lp (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
     rcases regionL_append hR with h | h
     · exact regionL_append_left (hRk (regionL_lkA_lin h))
     · exact Arm.regionL_append_right h
-  have ht0 : ∀ p, ∀ o, 8 ≤ o → o < 13 → ∃ i, (ofK (addressOfIndex e0)).limb 0 * addressOfIndex o =
+  have ht0 : ∀ p, ∀ o, 8 ≤ o → o < 12 → ∃ i, (ofK (addressOfIndex e0)).limb 0 * addressOfIndex o =
       addressOfIndex i ∧ RegionL ((Lk ++ X) ++ winW fs cert (osCfgR m ri) b0 l p) i := by
     intro p o _ ho
     refine ⟨e0 + o, Main.addr_ofK e0 o, regionL_append_left (regionL_append_left

@@ -130,12 +130,12 @@ theorem RelAtInPE.qmonoIn {P : Core.Program} {fs : FnId → ℕ} {cert : FnId �
   ⟨t, ⟨hn, hv, hb, hpl, htot, hl, hd⟩, hp, hq t hn hv ⟨_, rd, args, rets, hv, hb, hpl, hl⟩ hE⟩
 
 /-- The squeeze's output run of an iteration of `name` entered at `fp`: its frame's run at `17`. -/
-def sqRunAt (cert : FnId → V → ℕ) (name : FnId) (fp : ℕ) : ℕ := fp + cert name (.n 17)
+def sqRunAt (cert : FnId → V → ℕ) (name : FnId) (fp : ℕ) : ℕ := fp + cert name (.n 15)
 
 theorem sqLoopPre_run_mem (lv : OsLv) (name : FnId) (σ : Val) :
-    ((.n 17 : V), 13) ∈ runs ((sqLoopPre lv name).flatMap (Main.slEvs σ)) := by
-  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 33) (osRun 17 12)), List.mem_flatMap.mpr
-    ⟨.atom (.frameAddr (.n 33) (osRun 17 12)), ?_, List.mem_singleton_self _⟩, rfl⟩
+    ((.n 15 : V), 12) ∈ runs ((sqLoopPre lv name).flatMap (Main.slEvs σ)) := by
+  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 30) (osRun 15 12)), List.mem_flatMap.mpr
+    ⟨.atom (.frameAddr (.n 30) (osRun 15 12)), ?_, List.mem_singleton_self _⟩, rfl⟩
   simp [sqLoopPre, sqLoopA, addrT]
 
 /-- **One iteration of a squeeze loop, placed at `(fp, c)`, its nodes satisfying `Q`**: its decoder at `c`, its
@@ -154,17 +154,17 @@ theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv}
     (hdec : RelAtInPE coreProgram fs cert rd Q Rd Dd c (fs (sqDecName lv))
       (sqDecName lv) [ch, queries * X ^ (192 / lv.depth), tabs] [] [])
     (hRd : ∀ i, Rd i → R i) (hK : IsInK (X * gen + N))
-    (hRt : ∀ i, Rt i → R i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 13))
+    (hRt : ∀ i, Rt i → R i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 12))
     (htail : if X * gen + N ≠ 0 then
       RelAtInCPE coreProgram fs cert rd Q Rt Dt (fp + fs name) (c + fs (sqDecName lv)) Bt m
         name [X * gen, N, sqz, queries, tabs] [] []
       else Bt = fs (Memory.tailKey name) ∧ m = 0)
     (hreg : ∀ o < 2, ∃ i, (sqz * X).limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ R i)
-    (hregt : ∀ o, 8 ≤ o → o < 13 → ∃ i, t.limb 0 * Parameters.addressOfIndex o =
+    (hregt : ∀ o, 8 ≤ o → o < 12 → ∃ i, t.limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ R i) :
     RelAtInCPE coreProgram fs cert rd Q R
-      (fun i => Dd i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 13) ∨ (X * gen + N ≠ 0 ∧ Dt i))
+      (fun i => Dd i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 12) ∨ (X * gen + N ≠ 0 ∧ Dt i))
       fp c (fs name + Bt) (fs (sqDecName lv) + m) name [X, N, sqz, queries, tabs] [] [] := by
   obtain ⟨σ, hA, hF⟩ := hit rd X N sqz queries tabs t t' S hrow hptr hnext hst
   obtain ⟨hpar, h8, hdargs, hg, hta, h6, h30⟩ := id hF
@@ -188,13 +188,13 @@ theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv}
       [⟨name, sqTailArgs lv, [], decide (σ (.n (sqLoopE lv + 1 + 2)) ≠ 0)⟩] := by
     rw [hcl', sqLoopPre_calls]; rfl
   have hno := evs_noHint (σ := σ) (sqLoopPre_hints lv name)
-  have hown : ∀ i, sqRunAt cert name fp ≤ i → i < sqRunAt cert name fp + 13 →
+  have hown : ∀ i, sqRunAt cert name fp ≤ i → i < sqRunAt cert name fp + 12 →
       ownData cert fp c name (allocs σ es) es i :=
     fun i h1 h2 => Or.inr ⟨_, sqLoopPre_run_mem lv name σ, h1, h2⟩
   have h := relAtInPE_of_walk_loop (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (Q := Q) (pss := [[]]) (pt := []) (ps := [])
     coreProgram_wf (R := R)
-    (D := fun i => Dd i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 13) ∨ (X * gen + N ≠ 0 ∧ Dt i))
+    (D := fun i => Dd i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 12) ∨ (X * gen + N ≠ 0 ∧ Dt i))
     (Dk := fun i => False ∨ (true = true ∧ Dd i)) (Rt := Rt) (Dt := Dt) (fp := fp) (c := c)
     (Bt := Bt) (m := m)
     (N := fs (sqDecName lv)) (args := [X, N, sqz, queries, tabs]) (rets := [])
@@ -264,7 +264,7 @@ def sqStRuns (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name : FnId) (fp :
 
 theorem regionL_sqStRuns {fs : FnId → ℕ} {cert : FnId → V → ℕ} {name : FnId} {fp : ℕ} {S0 : KeccakState}
     {m t i : ℕ} : RegionL (sqStRuns fs cert name fp S0 m t) i ↔
-      ∃ t', t ≤ t' ∧ t' < m ∧ sqRunT fs cert name fp t' ≤ i ∧ i < sqRunT fs cert name fp t' + 13 := by
+      ∃ t', t ≤ t' ∧ t' < m ∧ sqRunT fs cert name fp t' ≤ i ∧ i < sqRunT fs cert name fp t' + 12 := by
   constructor
   · rintro ⟨q, hq, h1, h2⟩
     simp only [sqStRuns, List.mem_map, List.mem_range] at hq
@@ -278,8 +278,8 @@ theorem regionL_sqStRuns {fs : FnId → ℕ} {cert : FnId → V → ℕ} {name :
 
 /-- A word of iteration `t'`'s output run, the loop entered at `fp`, lies in iteration `t'`'s frame. -/
 theorem sqRunT_frame {fs : FnId → ℕ} {cert : FnId → V → ℕ} {name : FnId} {fp t' i : ℕ}
-    (hfit : cert name (.n 17) + 13 ≤ fs name) (h1 : sqRunT fs cert name fp t' ≤ i)
-    (h2 : i < sqRunT fs cert name fp t' + 13) : fp + t' * fs name ≤ i ∧ i < fp + (t' + 1) * fs name := by
+    (hfit : cert name (.n 15) + 12 ≤ fs name) (h1 : sqRunT fs cert name fp t' ≤ i)
+    (h2 : i < sqRunT fs cert name fp t' + 12) : fp + t' * fs name ≤ i ∧ i < fp + (t' + 1) * fs name := by
   unfold sqRunT sqRunAt at h1 h2
   rw [Nat.succ_mul]
   omega
@@ -296,7 +296,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     (hp : fn.params = osParams 5) (hb : fn.body = sqLoopBody lv name)
     (hlp : coreProgram.loop name = true) (hit : SqIterC lv) (Q : Reader → FnId → Val → Prop)
     (hdec : QwDecodeAtDE fs cert k lv.depth lv.capDepth (sqDecName lv))
-    (hfit : cert name (.n 17) + 13 ≤ fs name)
+    (hfit : cert name (.n 15) + 12 ≤ fs name)
     {e n : ℕ} (hen : e < n) (hn' : n < ordG) {sqz queries tabs : E} (S0 : KeccakState) (p0 : E) (w : ℕ → E)
     (hw : ∀ t < n - e, w t = challengeOf (sqStates S0 (t + 1))) {Lin : Layout} (fp : ℕ)
     (hQ : ∀ rd t (σ : Val), t < n - e → SqIterF lv (gen ^ (e + t)) (gen ^ n) sqz queries tabs
@@ -316,7 +316,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     (hreg : ∀ j, e ≤ j → j < n → ∀ o < 2, ∃ i,
       (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
-    (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
+    (hreg0 : ∀ o, 8 ≤ o → o < 12 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hregd : ∀ t < n - e, QwRegs lv.depth [w t,
         queries * (gen ^ (e + t)) ^ (192 / lv.depth), tabs] Rd) :
@@ -481,11 +481,11 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     isInK_add (by rw [gen_pow_mul_gen]; exact gen_pow_isInK _) (gen_pow_isInK _)
   -- iteration `t`'s region: the caller's, and the run of the iteration before it
   let Rg : ℕ → ℕ → Prop := fun t i => RegionL Lin i ∨
-    ∃ s, t = s + 1 ∧ sqRunT fs cert name fp s ≤ i ∧ i < sqRunT fs cert name fp s + 13
+    ∃ s, t = s + 1 ∧ sqRunT fs cert name fp s ≤ i ∧ i < sqRunT fs cert name fp s + 12
   -- the data from iteration `t` on: its decoders' runs and its output runs
   let Dg : ℕ → ℕ → Prop := fun t i => RegionL (sqRuns fs cert lv name m fp w t) i ∨
     RegionL (sqStRuns fs cert name fp S0 m t) i
-  have hregt : ∀ t < m, ∀ o, 8 ≤ o → o < 13 → ∃ i,
+  have hregt : ∀ t < m, ∀ o, 8 ≤ o → o < 12 → ∃ i,
       (sqPtr fs cert name fp p0 t).limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ Rg t i := by
     intro t ht o h1 h2
