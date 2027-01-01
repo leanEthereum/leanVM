@@ -62,9 +62,9 @@ theorem oqPad_complete (he : d.emit = true) (hv : d.Hv σ) :
   have hkL := d.kL_eq
   have hc := d.ch_eq
   have hcv := d.ch_le_v
-  have hpl : d.padVals.length = 5 := by rw [padVals_length, he]; rfl
+  have hpl : d.padVals.length = 4 := by rw [padVals_length, he]; rfl
   have v : ∀ i < 5, σ (.n (d.k2 + i)) =
-      [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD i 0 := fun i hi => by
+      [word 1 0, word 0 0, word 0 0, word 0 0].getD i 0 := fun i hi => by
     rw [d.hv_of hv (by omega) (by omega), val_pad d he hi]
   intro a ha
   simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
