@@ -45,7 +45,7 @@ theorem step_nums : ∀ s, 1 ≤ s → s < 12 →
       claimV s < stepTI s (stepB s) := by
   decide +kernel
 
-theorem step0I_le : 92 ≤ step0I := by decide +kernel
+theorem step0I_le : v% "claims" ≤ step0I := by decide +kernel
 
 /-- **Step `s ≥ 1`, completely**, on claim `s`'s record. -/
 theorem step_complete {s : ℕ} (hs1 : 1 ≤ s) (hs : s < 12) {tok cur cb pn : ℕ}
@@ -89,7 +89,7 @@ theorem step0_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ step
       σ (.n (step0I + 4)) = gen ^ (τ - 3) ∧ σ (.n (step0I + 6)) = σ (.n v% "claims") * gen ^ (22 * 1) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ stepT0 next kret := by
-  have hT : 93 ≤ step0I + 1 := by have := step0I_le; omega
+  have hT : v% "claims" + 1 ≤ step0I + 1 := by have := step0I_le; omega
   have gC : ∀ st ∈ stepCore0, GoodS rd vkSt w σ st := fun st h ↦
     hg st (by rw [stepT0_split]; exact List.mem_append_left _ h)
   have gT : ∀ st ∈ stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1), GoodS rd vkSt w σ st :=

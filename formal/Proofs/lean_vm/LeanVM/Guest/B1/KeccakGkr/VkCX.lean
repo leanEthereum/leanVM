@@ -124,7 +124,7 @@ theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx
     (hW : ∀ q ∈ finPs, ∀ off, q.2.1 ≤ off → off < q.2.2 → ∃ v, LoadHolds rd (σ q.1) off v)
     (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12)).Holds rd σ) :
     σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 ∧
-      σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 15)) ∧
+      σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 14)) ∧
       ∀ {next : Prop} {kret : List E → Prop},
         kret [σ (.n (vkE + 7)), σ (.n (vkE + 10)), σ (.n (vkE + 11))] →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkFinT next kret := by

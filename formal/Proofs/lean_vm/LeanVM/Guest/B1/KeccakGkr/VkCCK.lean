@@ -108,7 +108,7 @@ instance (s b : ℕ) : Decidable (stepKer s b) := by unfold stepKer; infer_insta
 /-- What the kernel checks of the first step's core. -/
 def stepKer0 : Prop :=
   (flipsT 0 v% "flips").all isAtom = true ∧
-  (resid (atomsL (flipsT 0 v% "flips"))).all (ldR (flipPs 0 167)) = true ∧
+  (resid (atomsL (flipsT 0 v% "flips"))).all (ldR (flipPs 0 v% "flips")) = true ∧
   noneIn (resid (atomsL (flipsT 0 v% "flips"))) vkSt = true ∧
   (iotaSegT 0 v% "flips" (flipsEnd 0 v% "flips") v% "seg_w[0]" v% "seg_w[1]").all isAtom = true ∧
   resid (atomsL (iotaSegT 0 v% "flips" (flipsEnd 0 v% "flips") v% "seg_w[0]" v% "seg_w[1]")) = []

@@ -110,7 +110,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
   have hst : StLoadOk rd σ (.n v% "layers_fs") v% "gamma_cap" := fun j hj ↦ by rw [hld j hj]; exact hS2 j hj
   have hcap := capV_of_load hst hS2.ptrOf
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S2, []⟩ : Fs).pend :=
-    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := v% "pad[1]") (by simp) hpad.2.1 rfl
   have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 4)
       (outs := vRun v% "gamma_run" 12)
     (by simp [rateIns]) (by simp) (gx _ (by simp [vkOpenT, permA])) (permV_cells0 (s := ⟨S2, []⟩) hr hcap)

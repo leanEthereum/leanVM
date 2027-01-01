@@ -163,7 +163,7 @@ theorem vkSeg_holds {S : KeccakState} (ht : PtrOf rd (σ (.n v% "fs0")) S) {next
   obtain ⟨hch, l82, h⟩ := (holds_challengeT _ _ _ _ _).1 h
   obtain ⟨⟨l83, p83⟩, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S, []⟩ : Fs).pend :=
-    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := v% "pad[1]") (by simp) hpad.2.1
       rfl
   have hrun := permV (s := ⟨S, []⟩) hr (capV_of_load hst ht) hk
   have c82 := Tables.runOf_challenge hrun hch

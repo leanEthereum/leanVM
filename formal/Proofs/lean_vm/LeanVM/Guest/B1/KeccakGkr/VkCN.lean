@@ -84,8 +84,8 @@ def retIdx (k j : ℕ) : ℕ := ((vkCalls.getD k default).2.2.2.getD j (.n 0)).i
 /-- Call `k`'s return `j` is apart from the oracle's other values and names its call and position
 in `vkRetTab`. -/
 def retOkB (k j : ℕ) : Bool :=
-  !(decide (14 ≤ retIdx k j) && decide (retIdx k j < 19)) && retIdx k j != 53 && retIdx k j != 92 &&
-    retIdx k j != 96 && retIdx k j != step0I && retIdx k j != v% "fs0@13~4" && retIdx k j != vkE + 6 &&
+  !(decide (14 ≤ retIdx k j) && decide (retIdx k j < 19)) && retIdx k j != v% "rounds" &&
+    retIdx k j != v% "claims" && retIdx k j != v% "inst_tree" && retIdx k j != step0I && retIdx k j != v% "fs0@13~4" && retIdx k j != vkE + 6 &&
     VkData.vkRetTab.find? (fun r ↦ r.1 == retIdx k j) == some (retIdx k j, k, j)
 
 theorem retTab_ok : ∀ k < 15, ∀ j < ((vkCalls.getD k default).2.2.2).length, retOkB k j = true := by

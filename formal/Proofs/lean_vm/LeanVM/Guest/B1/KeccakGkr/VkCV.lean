@@ -73,8 +73,8 @@ theorem kidsOBound_kids (A : VkAt) (KP KR fp : ℕ) :
   simp [kidsA, kids, kidsOBound, layKid, kid4, kidL, kid6, Bs, List.range_succ, Nat.add_assoc]
 
 theorem w_eq {fp : ℕ} {outs : List (List E × Main.Layout)} :
-    D.w fs cert fp outs 53 = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs 92 = ptr (D.b92 fs fp) ∧
-    D.w fs cert fp outs 96 = ptr (D.b96 fs fp) ∧
+    D.w fs cert fp outs v% "rounds" = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs v% "claims" = ptr (D.b92 fs fp) ∧
+    D.w fs cert fp outs v% "inst_tree" = ptr (D.b96 fs fp) ∧
     D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "seg_run")) ∧
     D.w fs cert fp outs v% "fs0@13~4" = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "gamma_run")) ∧
     D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP v% "slice" 15))) := by
