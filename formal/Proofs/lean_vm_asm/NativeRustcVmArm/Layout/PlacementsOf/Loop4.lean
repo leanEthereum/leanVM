@@ -8,7 +8,7 @@ public import NativeRustcVmArm.Layout.PlacementsOf.Loop3
 After the third loop, `b20` takes the stack's log-size `max(16, total_log)` into X8, `8 n` into
 X10, the sum `0` into X9 and `block_sizes` into X11 (`to4`, `I4 m0 0`). At `.L16` (`I4 m0 j`) the
 sizes `2^κ` of the first `j` stacked columns are summed in X9 (`psum`); a turn (`turn4`: `b21`,
-`b22`, `b23`) adds the `j`th, and `loop4` all `98`, to `.L19` (`b25`).
+`b22`, `b23`) adds the `j`th, and `loop4` all `96`, to `.L19` (`b25`).
 -/
 
 namespace NativeRustcVmArm.Layout.PlacementsOf
@@ -266,11 +266,11 @@ theorem loop4 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {j : Nat}
     (hI : I4 m0 j st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b25Offset) ∧
       I4 m0 lit% stackedCount s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ j, 99 - j = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
+  refine Sym.loop (fun n s ↦ ∃ j, 97 - j = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧
       I4 m0 j s.data) (fun n s ⟨j, hn, hpc, hI⟩ ↦ ?_) ⟨j, rfl, hpc, hI⟩
   refine Eventually.mono (turn4 hp hF hpc hI) fun s h ↦ ?_
   rcases h with ⟨hlt, hpc', hI'⟩ | ⟨_, hpc', hI'⟩
-  · exact Or.inr ⟨99 - (j + 1), by omega, j + 1, rfl, hpc', hI'⟩
+  · exact Or.inr ⟨97 - (j + 1), by omega, j + 1, rfl, hpc', hI'⟩
   · exact Or.inl ⟨hpc', hI'⟩
 
 

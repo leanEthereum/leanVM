@@ -167,15 +167,15 @@ private theorem block_effect (h : KeccakOpenPre a s inst first claim iw m)
   exact ⟨hr.1, hr.2.1, hd ▸ NativeRustcVm.SameOutside.mono (hm'.sameOutside hwf) hw⟩
 
 private theorem carryFixed (h : KeccakOpenPre a s inst first claim iw m)
-    (hiw : iw.size = 100) (hs : slots.size = 64) (hin : inputs.size = 64)
+    (hiw : iw.size = 99) (hs : slots.size = 64) (hin : inputs.size = 64)
     {u w : MachineData} (F : Fixed a m t p sl gamma value iw slots inputs u)
     (hb : Body m w) (hk : Kept u.dmem w.dmem) (hw : SameOutside u.dmem w.dmem (SetupWrites m)) :
     Fixed a m t p sl gamma value iw slots inputs w :=
   F.advance h (hiw.trans wordCount.symm) hs hin hb hk (NativeRustcVm.SameOutside.mono hw (fun _ ↦ setup_writes_word))
 
 theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m) (hmul : MulSpec)
-    (hiw : iw.size = 100) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
-    (hv : v < 100) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b21Offset))
+    (hiw : iw.size = 99) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
+    (hv : v < 99) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b21Offset))
     (I : FirstFactor a m t p sl gamma value iw slots inputs row v st.data)
     (h8 : st.data.regs.X8.toBitVec = BitVec.ofNat 64 (firstWin v).fromBit)
     (h20 : st.data.regs.X20.toBitVec = BitVec.ofNat 64 (firstWin v).len) :
@@ -298,8 +298,8 @@ theorem first_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first cl
 /-- Multiply the saved first factor by the slot weight for the second descriptor, read back from
 the frame, whose window passed the reader's bound checks. -/
 theorem second_slot_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m) (hmul : MulSpec)
-    (hiw : iw.size = 100) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
-    (hv : v < 100) (hs : splitWord v) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b28Offset))
+    (hiw : iw.size = 99) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
+    (hv : v < 99) (hs : splitWord v) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b28Offset))
     (F : Fixed a m t p sl gamma value iw slots inputs st.data) (save : WindowSave m gamma iw v st.data)
     (hone : st.data.regs.X24.toBitVec = 1#64) (h12 : st.data.regs.X12.toBitVec = recordAddr v)
     (h19 : st.data.regs.X19.toBitVec = BitVec.ofNat 64 (secondWin v).len)
