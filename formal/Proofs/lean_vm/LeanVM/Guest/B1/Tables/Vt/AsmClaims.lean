@@ -7,6 +7,7 @@
 
 module
 
+import LeanVM.Facts.LayoutNumbers
 import LeanVM.Guest.B1.Tables.Vt.AsmRun
 public import LeanVM.Guest.B1.Tables.Vt.AsmForms
 import LeanVM.Guest.B1.Tables.Vt.Pi
@@ -30,6 +31,8 @@ evaluation `k`'s claim on column `vtColOf k` at the point's first `h_t` coordina
 -/
 
 namespace LeanVM.Guest.B1.Tables
+
+set_option guest.valFn "verify_tables"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -59,8 +62,8 @@ def vtTabClaims (rows : List ℕ) (chis : List E) (σ : Val) : List ColumnClaim 
 /-- **All the claims** `tablesSeg` returns. -/
 def vtAllClaims (bc : List K) (lm : ℕ) (rows : List ℕ) (point pts fp : List E)
     (forms3 : List (List Form)) (σ : Val) : List ColumnClaim :=
-  vtBusClaims (layoutOf bc lm rows) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")),
-      σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) ++
+  vtBusClaims (layoutOf bc lm rows) point [σ (.n v% "x@1"), σ (.n v% "x@2"),
+      σ (.n v% "x@3")] (σ (.n v% "x@4")) (σ (.n v% "x@5")) ++
     (termsPure fp pts.reverse (List.zip (vtRows (tableHeightsOf rows) forms3 point pts)
       (vtEvsT σ)) 0 []).2
 
@@ -129,8 +132,8 @@ theorem vt_tab_claims {rows : List ℕ} (hr : rows.length = 6) {forms3 : List (L
     vt_piece_claims rows _ σ (t := 4) (by norm_num), vt_piece_claims rows _ σ (t := 5) (by norm_num)]
   have hsplit : List.range vtNEv = List.range 15 ++ ((List.range 15).map (15 + ·) ++
       ((List.range 8).map (30 + ·) ++ ((List.range 13).map (38 + ·) ++
-      ((List.range 14).map (51 + ·) ++ (List.range lit% vtKeccakWidth).map (65 + ·))))) := by
-    rw [show vtNEv = 15 + (15 + (8 + (13 + (14 + lit% vtKeccakWidth)))) from rfl]
+      ((List.range 14).map (51 + ·) ++ (List.range lit% nKeccakCols).map (65 + ·))))) := by
+    rw [show vtNEv = 15 + (15 + (8 + (13 + (14 + lit% nKeccakCols)))) from rfl]
     simp only [List.range_add, List.map_append, List.map_map, Function.comp_def]
     simp only [← Nat.add_assoc, Nat.reduceAdd]
   rw [vtTabClaims, hsplit]
@@ -163,47 +166,47 @@ include hμ
 /-- **The claims.** -/
 theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
     {bc : List K} (hbc : bc.length = 2 ^ 23) {point : List E}
-    (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) point) (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length)
-    (hml : point.length < 33) (hE : ExpTablesAt rd (σ (.n (val% «verify_tables» "g_squares"))))
-    (hidxc : ReadsAt rd (σ (.n (val% «verify_tables» "idxc_tab"))) idxcList) {lm : ℕ} (hlm : lm ≤ 32) {rows : List ℕ}
+    (hz : ReadsAt rd (σ (.n v% "zeta")) point) (hmu : σ (.n v% "g_bus_mu") = gen ^ point.length)
+    (hml : point.length < 33) (hE : ExpTablesAt rd (σ (.n v% "g_squares")))
+    (hidxc : ReadsAt rd (σ (.n v% "idxc_tab")) idxcList) {lm : ℕ} (hlm : lm ≤ 32) {rows : List ℕ}
     (hr : rows.length = 6) (hτ : ∀ t < 6, vtHt rows t < 33)
-    (hkb : ∀ i < 8, σ (.n ((val% «verify_tables» "kb[0]") + i)) =
+    (hkb : ∀ i < 8, σ (.n (v% "kb[0]" + i)) =
       gen ^ ([0, lm] ++ vtTauList (vtHt rows)).getD i 0)
-    {n : ℕ} (hgn : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hnm : n ≤ point.length)
+    {n : ℕ} (hgn : σ (.n v% "g_zc_n") = gen ^ n) (hnm : n ≤ point.length)
     (hhn : ∀ t < 6, vtHt rows t ≤ n) {pts : List E} (hpl : pts.length = n)
-    (hchi : ∀ i < n, LoadHolds rd (σ (.n (val% «verify_tables» "chi"))) (n - 1 - i) (pts.getD i 0))
+    (hchi : ∀ i < n, LoadHolds rd (σ (.n v% "chi")) (n - 1 - i) (pts.getD i 0))
     (bus : BusResult) (hbp : bus.point = point) (fp : List E) (forms3 : List (List Form))
     (hf : forms3.length = 6) :
     (vtAllClaims bc lm rows point pts fp forms3 σ).length = nClaims ∧
-      ReadsAt rd (σ (.n (val% «verify_tables» "claim_pool")))
+      ReadsAt rd (σ (.n v% "claim_pool"))
         (((vtAllClaims bc lm rows point pts fp forms3 σ).take nBusClaims).map
           (·.value)) ∧
-      ReadsAt rd (σ (.n (val% «verify_tables» "cursor@2")))
+      ReadsAt rd (σ (.n v% "cursor@2"))
         ((((vtAllClaims bc lm rows point pts fp forms3 σ).drop
           nBusClaims).take nColEvals).map (·.value)) ∧
       TCtx rd (layoutOf bc lm rows) bus (vtAllClaims bc lm rows point pts fp
-        forms3 σ) [σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "g_zc_n"))] := by
+        forms3 σ) [σ (.n v% "zeta"), σ (.n v% "chi"), σ (.n v% "g_bus_mu"), σ (.n v% "g_zc_n")] := by
   have hNE : vtNEv = lit% vtNEv := vtNEv_eq
   obtain ⟨h1p, hl1, hl2, -⟩ := vt_sels hμ Lm hrd h hz hmu hml hE hidxc hlm hτ hkb
-  have e0 : σ (.n (val% «verify_tables» "kb[0]")) = 1 := by simpa using hkb 0 (by norm_num)
-  have hk0 : σ (.n (val% «verify_tables» "kappa_g@1")) = gen ^ 1 := by rw [vt_fw1_kappa h, e0, one_mul]
-  have hk1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by simpa using hkb 1 (by norm_num)
-  have hk2 : σ (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19 := by
+  have e0 : σ (.n v% "kb[0]") = 1 := by simpa using hkb 0 (by norm_num)
+  have hk0 : σ (.n v% "kappa_g@1") = gen ^ 1 := by rw [vt_fw1_kappa h, e0, one_mul]
+  have hk1 : σ (.n v% "kb[1]") = gen ^ lm := by simpa using hkb 1 (by norm_num)
+  have hk2 : σ (.n v% "kappa_g@2") = gen ^ 19 := by
     rw [vt_fw3_kappa h, e0, one_mul]
   obtain ⟨-, -, -, -, -, -, -, -, -, p0, p1, p2, p3, p4⟩ := vt_fw h hz h1p hl1 (by omega) hl2 hk0 hk1 hk2
   -- the claims, explicitly
-  have hB : vtBusClaims (layoutOf bc lm rows) point [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))]
-      (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5"))) =
-      [⟨memory0, point.take lm, σ (.n (val% «verify_tables» "x@1"))⟩, ⟨memory1, point.take lm, σ (.n (val% «verify_tables» "x@2"))⟩,
-        ⟨memory2, point.take lm, σ (.n (val% «verify_tables» "x@3"))⟩, ⟨memoryFinalCounters, point.take lm, σ (.n (val% «verify_tables» "x@4"))⟩,
-        ⟨bytecodeFinalCounters, point.take 19, σ (.n (val% «verify_tables» "x@5"))⟩] := by
+  have hB : vtBusClaims (layoutOf bc lm rows) point [σ (.n v% "x@1"), σ (.n v% "x@2"), σ (.n v% "x@3")]
+      (σ (.n v% "x@4")) (σ (.n v% "x@5")) =
+      [⟨memory0, point.take lm, σ (.n v% "x@1")⟩, ⟨memory1, point.take lm, σ (.n v% "x@2")⟩,
+        ⟨memory2, point.take lm, σ (.n v% "x@3")⟩, ⟨memoryFinalCounters, point.take lm, σ (.n v% "x@4")⟩,
+        ⟨bytecodeFinalCounters, point.take 19, σ (.n v% "x@5")⟩] := by
     simp only [vtBusClaims, vt_layout_logMemory, vt_layout_logBytecode bc lm rows hbc]
     rfl
   have hT := vt_tab_claims hr hf fp point pts σ
   have hS : vtAllClaims bc lm rows point pts fp forms3 σ =
-      [⟨memory0, point.take lm, σ (.n (val% «verify_tables» "x@1"))⟩, ⟨memory1, point.take lm, σ (.n (val% «verify_tables» "x@2"))⟩,
-        ⟨memory2, point.take lm, σ (.n (val% «verify_tables» "x@3"))⟩, ⟨memoryFinalCounters, point.take lm, σ (.n (val% «verify_tables» "x@4"))⟩,
-        ⟨bytecodeFinalCounters, point.take 19, σ (.n (val% «verify_tables» "x@5"))⟩] ++ vtTabClaims rows pts.reverse σ := by
+      [⟨memory0, point.take lm, σ (.n v% "x@1")⟩, ⟨memory1, point.take lm, σ (.n v% "x@2")⟩,
+        ⟨memory2, point.take lm, σ (.n v% "x@3")⟩, ⟨memoryFinalCounters, point.take lm, σ (.n v% "x@4")⟩,
+        ⟨bytecodeFinalCounters, point.take 19, σ (.n v% "x@5")⟩] ++ vtTabClaims rows pts.reverse σ := by
     rw [vtAllClaims, hB, hT]
   rw [hS]
   have hNB : nBusClaims = 5 := rfl
@@ -231,7 +234,7 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
     exact (vt_eval h.toF hk).1
   · -- the context
     unfold TCtx
-    have hchiR : ReadsAt rd (σ (.n (val% «verify_tables» "chi"))) pts.reverse := by
+    have hchiR : ReadsAt rd (σ (.n v% "chi")) pts.reverse := by
       intro k hk
       simp only [List.length_reverse, hpl] at hk
       have := hchi (n - 1 - k) (by omega)

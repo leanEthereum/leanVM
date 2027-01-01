@@ -34,7 +34,10 @@ import LeanVM.Guest.Data.ValNames.verify_sub
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+set_option guest.valFn "verify_sub"
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory
+    LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
 
 @[expose] public section
@@ -81,8 +84,8 @@ theorem childPops_sameStreams {bytecode : List K} {iv : Digest256} {c : Child} {
 
 /-- **`verify_sub`'s own entries on the honest buffers**: the stream padded, the heights. -/
 theorem vsPops_honest {rd : Reader} {σ : Val} {lm : ℕ} {stream : List E} {hs : List ℕ}
-    (hm1 : ReadsAt rd (σ (.n (val% «verify_sub» "stream"))) (vsStreamW stream))
-    (hm3 : ReadsAt rd (σ (.n (val% «verify_sub» "dims_g"))) (vsDimsW lm hs))
+    (hm1 : ReadsAt rd (σ (.n v% "stream")) (vsStreamW stream))
+    (hm3 : ReadsAt rd (σ (.n v% "dims_g")) (vsDimsW lm hs))
     (hst : stream.length ≤ Coverage.childStreamCap) (hl : hs.length = 6) :
     vsPops rd σ = [("stream", vsStreamW stream), ("table_logs", hs.map Hints.count)] := by
   have hw : (vsStreamW stream).length = 4096 := by
@@ -284,16 +287,17 @@ theorem vs_childPops {bytecode : List K} {iv : Digest256} {c : Child} {S : Child
       rw [vsBases_length]; exact hi), Option.map_some, Option.some.injEq] at e
     rw [List.getD_eq_getElem _ _ (by rw [vsBases_length]; exact hi)]
     exact e
-  have hmem : ∀ i < 17, (own fp).getD i [] ≠ [] → ReadsAt rd (ofK (addressOfIndex (bs.getD i 0))) ((own fp).getD i []) :=
+  have hmem : ∀ i < 17, (own fp).getD i [] ≠ [] → ReadsAt rd (ofK (addressOfIndex (bs.getD i 0))) ((own fp).getD i [])
+      :=
     fun i hi hne ↦ hB _ (List.mem_append_right _ (mem_bufL_of (hi.trans_eq rfl) hne))
   have hh : S.layout.tableLogHeights = S.hs := by rw [S.hlayout]; rfl
-  have hm1 : ReadsAt rd (vsσAt fs cert args rd fp kw outs (.n (val% «verify_sub» "stream")))
+  have hm1 : ReadsAt rd (vsσAt fs cert args rd fp kw outs (.n v% "stream"))
       (vsStreamW (Coverage.childStream bytecode iv c)) := by
-    rw [hptr 1 (by norm_num) (val% «verify_sub» "stream") (by decide +kernel), ← (hOw fp).stream]
+    rw [hptr 1 (by norm_num) v% "stream" (by decide +kernel), ← (hOw fp).stream]
     exact hmem 1 (by norm_num) (by rw [(hOw fp).stream]; exact vsStreamW_ne_nil _)
-  have hm3 : ReadsAt rd (vsσAt fs cert args rd fp kw outs (.n (val% «verify_sub» "dims_g")))
+  have hm3 : ReadsAt rd (vsσAt fs cert args rd fp kw outs (.n v% "dims_g"))
       (vsDimsW S.logMem S.layout.tableLogHeights) := by
-    rw [hptr 3 (by norm_num) (val% «verify_sub» "dims_g") (by decide +kernel), hh, ← (hOw fp).dims]
+    rw [hptr 3 (by norm_num) v% "dims_g" (by decide +kernel), hh, ← (hOw fp).dims]
     exact hmem 3 (by norm_num) (by rw [(hOw fp).dims]; exact List.cons_ne_nil _ _)
   have hl6 : S.layout.tableLogHeights.length = 6 := by
     rw [hh, ChildSegs.hs]

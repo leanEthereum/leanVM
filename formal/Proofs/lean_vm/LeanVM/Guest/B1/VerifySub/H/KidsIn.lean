@@ -8,6 +8,8 @@
 
 module
 
+import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.VerifySub.H.Lin
 public import LeanVM.Guest.B1.VerifySub.H.Slots
 public import LeanVM.Guest.B1.VerifySub.C.Calls
@@ -77,7 +79,7 @@ theorem expTableWords_sq : (expTabAllWords.drop 0).take 34 = Tables.gSquaresList
     etListK_sq k hk, ofK_pow, ← gen_eq_ofK]
   simp [Tables.gSquaresList]
 
-theorem expTableWords_rank : (expTabAllWords.drop 178).take 34 = Tables.rankKeysList := by
+theorem expTableWords_rank : (expTabAllWords.drop (guest_const% RANK_KEYS_AT)).take 34 = Tables.rankKeysList := by
   apply List.ext_getElem (by simp [length_expTabAllWords, Tables.rankKeysList])
   intro k h1 h2
   have hk : k < 34 := by simpa [Tables.rankKeysList] using h2
@@ -239,7 +241,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
         (by rw [show Tables.gSquaresList.length = 34 by simp [Tables.gSquaresList], expTableWords_sq])
       rw [Nat.add_zero] at this
       exact Or.inl this
-    · exact Or.inl (subOf_exp hexp 178 Tables.rankKeysList
+    · exact Or.inl (subOf_exp hexp (guest_const% RANK_KEYS_AT) Tables.rankKeysList
         (by simp [Tables.rankKeysList, winTabAt_eq, winTabBits, Tables.placeSizeBits])
         (by rw [show Tables.rankKeysList.length = 34 by simp [Tables.rankKeysList, Tables.placeSizeBits],
           expTableWords_rank]))

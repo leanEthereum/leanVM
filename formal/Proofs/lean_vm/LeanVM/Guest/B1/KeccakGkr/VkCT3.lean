@@ -15,6 +15,8 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.KeccakGkr.VkCU1
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The steps, on the layout
@@ -25,6 +27,8 @@ twelve steps hold on the honest valuation.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -40,10 +44,10 @@ variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 /-- **The twelve steps on the layout.** -/
 theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems)))
-    (h11 : D.σA fs cert rd A fp outs (.n 11) = gen ^ (D.τ - 4))
-    (hrun : RunOf (D.σA fs cert rd A fp outs) (vRun 67 13) D.s0.perm)
-    (h169 : D.σA fs cert rd A fp outs (.n 169) = 1 + challengeOf D.s0.perm)
-    (h170 : D.σA fs cert rd A fp outs (.n 170) = challengeOf D.s0.perm) :
+    (h11 : D.σA fs cert rd A fp outs (.n v% "pack_g") = gen ^ (D.τ - 4))
+    (hrun : RunOf (D.σA fs cert rd A fp outs) (vRun v% "seg_run" 13) D.s0.perm)
+    (h169 : D.σA fs cert rd A fp outs (.n v% "seg_w[0]") = 1 + challengeOf D.s0.perm)
+    (h170 : D.σA fs cert rd A fp outs (.n v% "seg_w[1]") = challengeOf D.s0.perm) :
     ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd (D.σA fs cert rd A fp outs) vkStepsT next kret := by
   have hτ1 := h.1
@@ -57,10 +61,10 @@ theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     have hl4 : (D.inst.drop 4).length = D.τ - 4 := by simp [inst_length h]
     rw [c0, keccakFirstClaim, List.getD_append_right _ _ _ _ (by rw [hl4]), hl4, Nat.sub_self]
     rfl
-  have hA : (Atom.frameAddr (.n step0I) (vRun 67 13)).Holds rd (D.σA fs cert rd A fp outs) := by
-    have g0 : GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) (addrT step0I (vRun 67 13)) :=
+  have hA : (Atom.frameAddr (.n step0I) (vRun v% "seg_run" 13)).Holds rd (D.σA fs cert rd A fp outs) := by
+    have g0 : GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) (addrT step0I (vRun v% "seg_run" 13)) :=
       gS _ (by refine mem_stepT0 ?_; simp [stepT0])
-    have e0 : D.σA fs cert rd A fp outs (.n step0I) = ptr (fp + cert fn_idx% «verify_keccak» (.n 67)) := by
+    have e0 : D.σA fs cert rd A fp outs (.n step0I) = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "seg_run")) := by
       rw [show D.σA fs cert rd A fp outs (.n step0I) = D.w fs cert fp outs step0I from g0]
       simp (config := { decide := true }) [w]
     refine frameAddr_of_stateAt (by simp) (by rw [e0]; exact stateAt_of_readsAt (ct_r67 hc)) ?_

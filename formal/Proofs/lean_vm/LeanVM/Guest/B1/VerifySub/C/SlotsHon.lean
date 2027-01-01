@@ -27,6 +27,8 @@ valuation.
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
@@ -96,7 +98,7 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
     (ha4 : args.getD 4 0 = ptr sqE)
     (h10 : (outs.getD 10 ([], [])).1.getD 1 0 = ptr (ChildSegs.cK S bs) * gen ^ S.xsKk.length)
     (Ch : VsChain S (vsσ rd (vsWo 0 bs ra outs) args))
-    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n (val% «verify_sub» "batch_target")) = S.target) :
+    (htarget : vsσ rd (vsWo 0 bs ra outs) args (.n v% "batch_target") = S.target) :
     VsSlotVals S bs sqE (vsσ rd (vsWo 0 bs ra outs) args) := by
   have hl := D.hl
   have hroot : ∀ k < 2, vsσ rd (vsWo 0 bs ra outs) args (.n (vsWv (8 + k))) = [S.x0, S.x1].getD k 0 :=
@@ -113,7 +115,8 @@ theorem vs_slotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildS
   · rw [(vs_sizesV hl D.hr1 D.hlm1 D.h112 D.h120).2.1, hr, Whir.rateSel, gen_pow_eq_ofK]
   · rw [← hx]; exact hroot 0 (by norm_num)
   · rw [← hx]; exact hroot 1 (by norm_num)
-  · rw [show (575 : ℕ) = (vsRetVarsV.getD 10 []).getD 1 0 by decide, vs_oracle_ret (rd := rd) 0 bs ra outs hl (j := 10) (k := 1) (by norm_num) (by decide), h10]
+  · rw [show (v% "cursor@3" : ℕ) = (vsRetVarsV.getD 10 []).getD 1 0 by decide,
+        vs_oracle_ret (rd := rd) 0 bs ra outs hl (j := 10) (k := 1) (by norm_num) (by decide), h10]
     show _ = ptr (ChildSegs.cK S bs + S.xsK.length + S.xsR.length)
     rw [S.hxsK, S.xsKc_nil, S.ring_inv.1, List.nil_append, List.length_nil, Nat.add_zero, ptr_add]
 

@@ -21,7 +21,10 @@ round count `g^n`.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+set_option guest.valFn "verify_tables"
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory
+    LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -36,8 +39,8 @@ theorem vtGOrdW_length (lm : ℕ) (τ : ℕ → ℕ) : (vtGOrdW lm τ).length = 
 round count `g^n`. -/
 theorem vtPops_of {H : VtHonest} {rd : Reader} {σ : Val} {bufs : List ℕ} {ks : List Memory.Tree} {args rets : List E}
     (hv : (Memory.Tree.node fn_idx% «verify_tables» σ bufs ks).Valid coreProgram rd args rets)
-    (hg : ReadsAt rd (σ (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ))
-    (hz : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n) :
+    (hg : ReadsAt rd (σ (.n v% "group_order")) (vtGOrdW H.lm H.τ))
+    (hz : σ (.n v% "g_zc_n") = gen ^ H.n) :
     VtPops H rd (.node fn_idx% «verify_tables» σ bufs ks) := by
   have hl := vtGOrdW_length H.lm H.τ
   rw [VtPops, VerifySub.vt_pops hv, VerifySub.vtPops, VerifySub.heap_words hg (by rw [hl]; decide +kernel),

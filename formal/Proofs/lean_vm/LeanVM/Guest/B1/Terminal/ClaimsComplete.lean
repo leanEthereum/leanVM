@@ -20,13 +20,14 @@ import LeanVM.Guest.B1.Digest.PairComplete
 # The claims' blocks, completely
 
 The completeness counterpart of `Terminal/Blocks`: on a valuation satisfying the blocks' defining
-equations (`GoodS`, the evaluator's, with no store), a block holds once its loads read words (`LoadHolds`); its loads lie in a region
-`R` when their addresses do (`AddrIn`). `kapT_complete`: a low length's `g`-power;
-`zrT_complete`: a chain's block; `claimsT_complete`: all
-of them.
+equations (`GoodS`, the evaluator's, with no store), a block holds once its loads read words (`LoadHolds`); its loads
+lie in a region `R` when their addresses do (`AddrIn`). `kapT_complete`: a low length's `g`-power; `zrT_complete`: a
+chain's block; `claimsT_complete`: all of them.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "check_opening_terminal"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier hiding gpow
@@ -92,7 +93,7 @@ theorem kapT_complete {src adj r : ℕ} (hsrc : src < kbLen) (hadj : adj < 64) (
 /-- **A claim on a prefix chain, completely.** -/
 theorem zrT_complete {ch kr sel lr r acc n : ℕ} (hch' : ch < r) (hkr : kr < r)
     (hsel : sel < r) (hlr : lr < r)
-    (hr : val% «check_opening_terminal» "chi_eq_chain" < r) (hg : ∀ s ∈ zrT ch kr sel lr r acc, GoodS rd [] w σ s)
+    (hr : v% "chi_eq_chain" < r) (hg : ∀ s ∈ zrT ch kr sel lr r acc, GoodS rd [] w σ s)
     (ekr : σ (.n kr) = gen ^ n)
     (hch : ∃ v, LoadHolds rd (σ (.n ch) * gen ^ n) 0 v) (ach : AddrIn R (σ (.n ch) * gen ^ n) 0) :
     (∀ s ∈ zrT ch kr sel lr r acc, Fwd.SHolds C rd σ s) ∧
@@ -125,10 +126,10 @@ theorem zrT_complete {ch kr sel lr r acc n : ℕ} (hch' : ch < r) (hkr : kr < r)
 low length `cLow e j`, its address in `R`. -/
 def ClaimIn (rd : Reader) (σ : Val) (R : ℕ → Prop) (e : ℕ → ℕ) (j : ℕ) : Prop :=
   match termKind j with
-  | 0 => (∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) * gen ^ cLow e j) 0 v) ∧
-      AddrIn R (σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) * gen ^ cLow e j) 0
-  | 1 => (∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ cLow e j) 0 v) ∧
-      AddrIn R (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ cLow e j) 0
+  | 0 => (∃ v, LoadHolds rd (σ (.n v% "zeta_eq_chain") * gen ^ cLow e j) 0 v) ∧
+      AddrIn R (σ (.n v% "zeta_eq_chain") * gen ^ cLow e j) 0
+  | 1 => (∃ v, LoadHolds rd (σ (.n v% "chi_eq_chain") * gen ^ cLow e j) 0 v) ∧
+      AddrIn R (σ (.n v% "chi_eq_chain") * gen ^ cLow e j) 0
   | _ => True
 
 /-- The claims' first value lies past the head's. -/
@@ -178,9 +179,10 @@ theorem claimsT_complete {e : ℕ → ℕ}
       have hgk := fun s h => hg1 s (Or.inl h)
       obtain ⟨k1, k2, -, k3, k4⟩ := hkap hgk
       have k5 : r ≤ (claimKap j r).2.2 := k4
-      obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) (show val% «check_opening_terminal» "zeta_eq_chain" < (claimKap j r).2.2 by
+      obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) (show v% "zeta_eq_chain" < (claimKap j r).2.2 by
           have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) k3 (by omega) (by omega) (by
-          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1
+              hij.2
       obtain ⟨c1, c2⟩ := claimsT_complete he js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       refine ⟨fun s h => ?_, fun q h => ?_⟩
@@ -196,9 +198,10 @@ theorem claimsT_complete {e : ℕ → ℕ}
       have hgk := fun s h => hg1 s (Or.inl h)
       obtain ⟨k1, k2, -, k3, k4⟩ := hkap hgk
       have k5 : r ≤ (claimKap j r).2.2 := k4
-      obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) (show val% «check_opening_terminal» "chi_eq_chain" < (claimKap j r).2.2 by
+      obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) (show v% "chi_eq_chain" < (claimKap j r).2.2 by
           have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) k3 (by omega) (by omega) (by
-          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1
+              hij.2
       obtain ⟨c1, c2⟩ := claimsT_complete he js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       refine ⟨fun s h => ?_, fun q h => ?_⟩

@@ -14,6 +14,7 @@ import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 /-!
 # A memory holding `verify_tables`' words
@@ -29,6 +30,8 @@ the records' pointers, `VtHonest.ownW_getD_ne`), `VtMem.lin`, `VtMem.ownR` (own 
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -39,7 +42,8 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut)
 /-- The runs the rounds loop returns, framed from `fps[125]`. -/
 noncomputable def VtHonest.outsL (H : VtHonest) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (fps : List ℕ) : Main.Layout :=
-  loopOut fs cert fn_idx% «verify_tables_loop0» 48 (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
+  loopOut fs cert fn_idx% «verify_tables_loop0» (val% «verify_tables_loop0» "run")
+      (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
     (fps.getD lit% vtNPre 0)
 
 /-- **A memory holding `verify_tables`' words** at frame pointer `fp`, its callees at `fps`. -/
@@ -55,14 +59,14 @@ structure VtMem (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : F
 `eq_prefix_chain_rev`. -/
 def VtTailArgs (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (fps : List ℕ)
     (σ : Val) : Prop :=
-  σ (.n (val% «verify_tables» "s52#1")) = 1 + gen ^ H.n ∧
-  [σ (.n (val% «verify_tables» "s52#2")), σ (.n (val% «verify_tables» "g_zc_n")),
-  σ (.n (val% «verify_tables» "zc_rounds")), σ (.n (val% «verify_tables» "zc_rk")),
-  σ (.n (val% «verify_tables» "zc_cprod"))] =
+  σ (.n v% "s52#1") = 1 + gen ^ H.n ∧
+  [σ (.n v% "s52#2"), σ (.n v% "g_zc_n"),
+  σ (.n v% "zc_rounds"), σ (.n v% "zc_rk"),
+  σ (.n v% "zc_cprod")] =
     ((H.kidsIn0 B fs).loopK fs cert fp).args (fps.take lit% vtNPre) ∧
-  [σ (.n (val% «verify_tables» "zc_peq")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "zc_rk")),
-  σ (.n (val% «verify_tables» "zeta1")),
-  σ (.n (val% «verify_tables» "g_zc_n"))] = ((H.kidsIn0 B fs).epcK fp).args (fps.take lit% vtNPre)
+  [σ (.n v% "zc_peq"), σ (.n v% "chi"), σ (.n v% "zc_rk"),
+  σ (.n v% "zeta1"),
+  σ (.n v% "g_zc_n")] = ((H.kidsIn0 B fs).epcK fp).args (fps.take lit% vtNPre)
 
 namespace VtHonest
 
@@ -136,8 +140,8 @@ theorem VtMem.linR (M : VtMem H B cert fs S₀ fp fps rd) {q : ℕ × List E} (h
   M.lin q hq
 
 theorem VtMem.runZc (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp)) (cellsList H.Sz) :=
-  M.fr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp, cellsList H.Sz) (by simp [vtLfr])
+    ReadsAt rd (ptr (vtRunAt cert v% "nxt[0]@2" fp)) (cellsList H.Sz) :=
+  M.fr (vtRunAt cert v% "nxt[0]@2" fp, cellsList H.Sz) (by simp [vtLfr])
 
 theorem VtMem.runRet (M : VtMem H B cert fs S₀ fp fps rd) :
     ReadsAt rd (ptr (vtRunAt cert vtLastOut fp)) (cellsList H.S') :=
@@ -146,9 +150,11 @@ theorem VtMem.runRet (M : VtMem H B cert fs S₀ fp fps rd) :
 /-- **The rounds loop's frames' runs.** -/
 theorem VtMem.loopR (M : VtMem H B cert fs S₀ fp fps rd) {j : ℕ} (hj : j < H.n) :
     ReadsAt rd (ptr (fps.getD lit% vtNPre 0 + j * fs fn_idx% «verify_tables_loop0» +
-      cert fn_idx% «verify_tables_loop0» (.n 48))) (cellsList (zcRec H.Sz H.target H.xsR (j + 1)).1) := by
+      cert fn_idx% «verify_tables_loop0» (.n val% «verify_tables_loop0» "run")))
+          (cellsList (zcRec H.Sz H.target H.xsR (j + 1)).1) := by
   have := M.outs (fps.getD lit% vtNPre 0 + j * fs fn_idx% «verify_tables_loop0» +
-      cert fn_idx% «verify_tables_loop0» (.n 48), cellsList (zcRec H.Sz H.target H.xsR (0 + j + 1)).1)
+      cert fn_idx% «verify_tables_loop0» (.n val% «verify_tables_loop0» "run"),
+          cellsList (zcRec H.Sz H.target H.xsR (0 + j + 1)).1)
     (List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩)
   simpa using this
 

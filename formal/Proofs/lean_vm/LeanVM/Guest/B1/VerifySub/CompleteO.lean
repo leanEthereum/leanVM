@@ -24,6 +24,8 @@ frames (`h`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -70,13 +72,15 @@ theorem verify_sub_completeO {bytecode : List K} {iv : Digest256} {c : Child} {S
       OutsOk (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs) →
-      (VsChain S (vsσAt fs cert args rd fp 0 outs) ∧ vsσAt fs cert args rd fp 0 outs (.n (val% «verify_sub» "batch_target")) = S.target) ∧
+      (VsChain S (vsσAt fs cert args rd fp 0 outs) ∧ vsσAt fs cert args rd fp 0 outs (.n v% "batch_target") =
+          S.target) ∧
       VsReadsIn (vsWo 0 (vsBases fs fp) (vsRunsAt cert fp) outs) args (S.hs.map Hints.count)
         (fun i ↦ RegionL Lin i ∨ RegionL (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes (own fp)) i ∨
           outRegion (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs i) ∧
       VsSlotsHon S (vsBases fs fp) outs rd args (own fp) ∧
       (VsFrameVals S (vsBases fs fp) sqE (vsRunsAt cert fp) outs (vsσAt fs cert args rd fp 0 outs) →
-        VsSlotVals S (vsBases fs fp) sqE (vsσAt fs cert args rd fp 0 outs) → ∀ j ∈ [3, 7, 12, 13], FrameOk (vsσAt fs cert args rd fp 0 outs) (vsFrame (vsσAt fs cert args rd fp 0 outs) j)
+        VsSlotVals S (vsBases fs fp) sqE (vsσAt fs cert args rd fp 0 outs) → ∀ j ∈ [3, 7, 12, 13],
+            FrameOk (vsσAt fs cert args rd fp 0 outs) (vsFrame (vsσAt fs cert args rd fp 0 outs) j)
           (kidAt (vsKidsAt S fs cert sqE Q fp) [] outs j) (outs.getD j ([], [])))) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»

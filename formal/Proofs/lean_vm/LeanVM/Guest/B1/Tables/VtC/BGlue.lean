@@ -33,6 +33,8 @@ algebraic lemmas, stated on `VtP`, hold of it.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
 
@@ -40,7 +42,7 @@ open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
 
 /-- No store goes through `fp_w`. -/
 theorem vtSL_no13 : vtSL.all (fun a ↦ match a with
-    | .load _ p _ => !decide (p = .n (val% «verify_tables» "fp_w"))
+    | .load _ p _ => !decide (p = .n v% "fp_w")
     | _ => true) = true := by decide +kernel
 
 section
@@ -48,7 +50,7 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **The honest valuation satisfies `VtP`.** -/
 theorem vtP_honest (hl : args.length = 16) {W : List E} (hW16 : 16 ≤ W.length)
-    (hW : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "fp_w"))) W) : VtP rd (vtσ rd w args) := by
+    (hW : ReadsAt rd (vtσ rd w args (.n v% "fp_w")) W) : VtP rd (vtσ rd w args) := by
   intro n a heq hok
   have hs : Stmt.atom a ∈ vtPre := vt_mem_slice (blk := [_]) heq List.mem_cons_self
   have hg := vt_goodS (rd := rd) (w := w) hl hs
@@ -57,7 +59,7 @@ theorem vtP_honest (hl : args.length = 16) {W : List E} (hW16 : 16 ≤ W.length)
   | load d p off =>
     simp only [okP, Bool.and_eq_true, decide_eq_true_eq] at hok
     obtain ⟨rfl, hoff⟩ := hok
-    have hS : Atom.load d (.n (val% «verify_tables» "fp_w")) off ∉ vtSL := by
+    have hS : Atom.load d (.n v% "fp_w") off ∉ vtSL := by
       intro hm
       have := List.all_eq_true.mp vtSL_no13 _ hm
       simp at this
@@ -144,7 +146,8 @@ theorem vtB_keccakAt {rate cap outs : List V} (hl : args.length = 16) (n : ℕ)
     {S : KeccakState} (hc : cap.map (vtσ rd wo args) = capOf S) :
     VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (rate ++ cap) outs fsFlags)) := by
   have hcl : cap.length = 5 := by simpa [capOf] using congrArg List.length hc
-  exact VerifySub.keccakA_complete (rd := rd) (S := vtSL) (by simp [hr, hcl]) ho (vt_goodAt (rd := rd) (w := wo) hl n _ heq)
+  exact VerifySub.keccakA_complete (rd := rd) (S := vtSL) (by simp [hr, hcl]) ho
+      (vt_goodAt (rd := rd) (w := wo) hl n _ heq)
     (VerifySub.evenCells_of hr hk hc)
 
 /-- **A stream read, complete.** -/

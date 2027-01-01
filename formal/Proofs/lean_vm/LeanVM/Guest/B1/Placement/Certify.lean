@@ -26,6 +26,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.KernelLit
+import LeanVM.Core.Word
 
 /-!
 # `certify_placement`
@@ -52,6 +54,8 @@ ranks and a tie has `c₀` increase: `stackOffsets`'s order, group by group. `tb
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "certify_placement"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -65,8 +69,11 @@ abbrev w33 : E := word 8589934592 0
 /-- `g^8`, the range check against `N_COL_GROUPS = 9`. -/
 abbrev w8 : E := word 256 0
 
+/-- `g^(RANK_KEY_BOUND - 1)`, as the data writes it. -/
+kernel_lit compiled rankBoundWord : ℕ := (Parameters.addressOfIndex (guest_const% RANK_KEY_BOUND - 1)).lane.toNat
+
 /-- `g^(RANK_KEY_BOUND - 1)`, the range check against `RANK_KEY_BOUND = 34·RANK_STRIDE`. -/
-abbrev wRankBound : E := word 9224419691587052207 0
+abbrev wRankBound : E := word (lit% rankBoundWord) 0
 
 /-- `INV_GEN`. -/
 abbrev wInvGen : E := word 9223372036854775821 0
@@ -76,10 +83,10 @@ theorem word_g8 : word 256 0 = ofK (Parameters.addressOfIndex 8) := by
   show ofK (K.ofBits 256) = ofK (Parameters.addressOfIndex 8)
   rw [show K.ofBits 256 = Parameters.addressOfIndex 8 by decide +kernel]
 
-theorem word_gRankBound : word 9224419691587052207 0 = ofK (Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1)) := by
-  rw [word_eOfNat]
-  show ofK (K.ofBits 9224419691587052207) = ofK (Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1))
-  rw [show K.ofBits 9224419691587052207 = Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1) by decide +kernel]
+theorem word_gRankBound : wRankBound = ofK (Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1)) := by
+  rw [wRankBound, word_eOfNat]
+  exact congrArg ofK (by decide +kernel :
+    K.ofBits (lit% rankBoundWord) = Parameters.addressOfIndex lit% (guest_const% RANK_KEY_BOUND - 1))
 
 theorem wInvGen_mul_gen : wInvGen * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl,
@@ -100,9 +107,8 @@ def cpSrc (gi : ℕ) : ℕ := colKappaSrc (cpC0 gi)
 def cpAdj (gi : ℕ) : ℕ := colKappaAdj (cpC0 gi)
 
 /-- `INV_GEN^c₀` per group, as the data writes it (`1` for `c₀ = 0`, where the data has none). -/
-def cpInvWords : List ℕ :=
-  [1, 8070450532247928836, 4035225266123964418, 2017612633061982209, 16397104865953710088,
-    2049638230382346241, 14347467612885090315, 16397105843297379208, 1361087887383083234]
+kernel_lit compiled cpInvWords : List ℕ :=
+  (List.range 9).map fun gi ↦ (powBin 128 (K.ofBits 9223372036854775821) 1 (cpC0 gi)).lane.toNat
 
 theorem cpInvWords_K : ∀ gi < 9,
     K.ofBits (cpInvWords.getD gi 0) * Parameters.addressOfIndex (cpC0 gi) = 1 := by
@@ -113,8 +119,24 @@ theorem cpInvWord_mul {gi : ℕ} (h : gi < 9) :
   rw [word_eOfNat, gen_pow_eq_ofK, eOfNat, ← ofK_mul, cpInvWords_K gi h]
   exact map_one (algebraMap K E)
 
+/-- The groups' addition chains for their sizes, by the binary method: `true` squares, `false` multiplies by the
+base. -/
+kernel_lit compiled cpChains : List (List Bool) := (List.range 9).map fun gi ↦
+  (List.range (Nat.log2 (cpLen gi))).reverse.flatMap fun i ↦ if (cpLen gi).testBit i then [true, false] else [true]
+
+/-- Group `gi`'s addition chain for its size. -/
+def cpCh (gi : ℕ) : List Bool := cpChains.getD gi []
+
+/-- The number of group `gi`'s values: its `g^κ`'s two when `adj ≠ 0`, its key's last two when `c₀ ≠ 0`, eight more
+and its chain's. -/
+def cpVals (gi : ℕ) : ℕ := (if cpAdj gi = 0 then 0 else 2) + (if cpC0 gi = 0 then 0 else 2) + 8 + (cpCh gi).length
+
+/-- The groups' first values. -/
+kernel_lit compiled cpBs : List ℕ :=
+  (List.range 9).map fun gi ↦ v% "group_size" + 1 + ((List.range gi).map cpVals).sum
+
 /-- Group `gi`'s first value. -/
-def cpB (gi : ℕ) : ℕ := [12, 22, 34, 46, 62, 78, 91, 106, 121].getD gi 0
+def cpB (gi : ℕ) : ℕ := cpBs.getD gi 0
 
 /-- The value of group `gi`'s `g^κ`: the source word, or its product with `g^adj`. -/
 def cpKv (gi : ℕ) : ℕ := if cpAdj gi = 0 then 2 + cpSrc gi else cpB gi + 1
@@ -124,12 +146,6 @@ def cpQ (gi : ℕ) : ℕ := if cpAdj gi = 0 then cpB gi else cpB gi + 2
 
 /-- The pointer to `g_squares[g^κ]`; the key is the value before it. -/
 def cpZ (gi : ℕ) : ℕ := if cpC0 gi = 0 then cpQ gi + 6 else cpQ gi + 8
-
-/-- Group `gi`'s addition chain for its size: `true` squares, `false` multiplies by the base. -/
-def cpCh (gi : ℕ) : List Bool :=
-  [[true, true], [], [], [true, false, true, false, true, false], [true, false, true, false, true, false],
-    [true, true, true], [true, false, true, true, false], [true, false, true, false, true],
-    [true, false, true, true, false, true, false]].getD gi []
 
 /-- An addition chain from value `v0`. -/
 def cpChain (v0 : ℕ) (bs : List Bool) : List Stmt :=
@@ -153,8 +169,8 @@ def cpRcS (gi : ℕ) : List Stmt :=
   [.atom (.const (.n (cpQ gi)) w33),
     .atom (.rangeCheck (.n (cpKv gi)) (.n (cpQ gi + 1)) (.n (cpQ gi + 2)) (.n (cpQ gi + 3))
       (.n (cpQ gi))),
-    .atom (.mul (.n (cpQ gi + 4)) (.n (val% «certify_placement» "g_squares")) (.n (cpKv gi))),
-    .atom (.load (.n (cpQ gi + 5)) (.n (cpQ gi + 4)) 178)]
+    .atom (.mul (.n (cpQ gi + 4)) (.n v% "g_squares") (.n (cpKv gi))),
+    .atom (.load (.n (cpQ gi + 5)) (.n (cpQ gi + 4)) (guest_const% RANK_KEYS_AT))]
 
 /-- The key times `INV_GEN^c₀`, when `c₀ ≠ 0`. -/
 def cpKeyS (gi : ℕ) : List Stmt :=
@@ -164,83 +180,88 @@ def cpKeyS (gi : ℕ) : List Stmt :=
 
 /-- The key's store, the size's chain and its store. -/
 def cpSizeS (gi : ℕ) : List Stmt :=
-  [.atom (.load (.n (cpZ gi - 1)) (.n (val% «certify_placement» "group_key")) gi), .atom (.mul (.n (cpZ gi)) (.n (val% «certify_placement» "g_squares")) (.n (cpKv gi))),
+  [.atom (.load (.n (cpZ gi - 1)) (.n v% "group_key") gi), .atom (.mul (.n (cpZ gi)) (.n v% "g_squares")
+      (.n (cpKv gi))),
     .atom (.load (.n (cpZ gi + 1)) (.n (cpZ gi)) 0)] ⧺
   cpChain (cpZ gi + 1) (cpCh gi) ⧺
-  [.atom (.load (.n (cpZ gi + 1 + (cpCh gi).length)) (.n (val% «certify_placement» "group_size")) gi)]
+  [.atom (.load (.n (cpZ gi + 1 + (cpCh gi).length)) (.n v% "group_size") gi)]
 
 /-- Group `gi`: its `g^κ`, key and size. -/
 def cpGroup (gi : ℕ) : List Stmt := cpKapS gi ⧺ cpRcS gi ⧺ cpKeyS gi ⧺ cpSizeS gi
 
 /-- Rank `0`, the eleven values from `gi@1`. -/
 def cpRank0 : List Stmt :=
-  [.atom (.load (.n (val% «certify_placement» "gi@1")) (.n (val% «certify_placement» "group_order")) 0), .atom (.const (.n (val% «certify_placement» "s10.u0.s1#0")) w8),
-    .atom (.rangeCheck (.n (val% «certify_placement» "gi@1")) (.n (val% «certify_placement» "s10.u0.s1#1")) (.n (val% «certify_placement» "s10.u0.s1#2")) (.n (val% «certify_placement» "s10.u0.s1#3")) (.n (val% «certify_placement» "s10.u0.s1#0"))),
-    .atom (.mul (.n (val% «certify_placement» "key@1~0")) (.n (val% «certify_placement» "group_key")) (.n (val% «certify_placement» "gi@1"))), .atom (.load (.n (val% «certify_placement» "key@1")) (.n (val% «certify_placement» "key@1~0")) 0),
-    .atom (.const (.n (val% «certify_placement» "s10.u0.s4#0")) (word 1 0)), .atom (.mul (.n (val% «certify_placement» "s10.u0.s4#1")) (.n (val% «certify_placement» "group_base")) (.n (val% «certify_placement» "gi@1"))),
-    .atom (.load (.n (val% «certify_placement» "s10.u0.s4#0")) (.n (val% «certify_placement» "s10.u0.s4#1")) 0), .atom (.mul (.n (val% «certify_placement» "g_total@1~0")) (.n (val% «certify_placement» "group_size")) (.n (val% «certify_placement» "gi@1"))),
-    .atom (.load (.n (val% «certify_placement» "g_total@1")) (.n (val% «certify_placement» "g_total@1~0")) 0)]
+  [.atom (.load (.n v% "gi@1") (.n v% "group_order") 0), .atom (.const (.n v% "s10.u0.s1#0") w8),
+    .atom (.rangeCheck (.n v% "gi@1") (.n v% "s10.u0.s1#1") (.n v% "s10.u0.s1#2") (.n v% "s10.u0.s1#3")
+        (.n v% "s10.u0.s1#0")),
+    .atom (.mul (.n v% "key@1~0") (.n v% "group_key") (.n v% "gi@1")),
+    .atom (.load (.n v% "key@1") (.n v% "key@1~0") 0),
+    .atom (.const (.n v% "s10.u0.s4#0") (word 1 0)), .atom (.mul (.n v% "s10.u0.s4#1") (.n v% "group_base")
+        (.n v% "gi@1")),
+    .atom (.load (.n v% "s10.u0.s4#0") (.n v% "s10.u0.s4#1") 0),
+    .atom (.mul (.n v% "g_total@1~0") (.n v% "group_size") (.n v% "gi@1")),
+    .atom (.load (.n v% "g_total@1") (.n v% "g_total@1~0") 0)]
 
 /-- Rank `r ≥ 1`'s eighteen values start at `cpRankAt + 18·r`: rank `1`'s at `gi@2`. -/
-abbrev cpRankAt : ℕ := val% «certify_placement» "gi@2" - 18
+abbrev cpRankAt : ℕ := v% "gi@2" - 18
 
 /-- Rank `r`'s group, key, base (the total before it) and total after it, by value number. -/
-def cpRB (r : ℕ) : ℕ := if r = 0 then (val% «certify_placement» "gi@1") else lit% cpRankAt + 18 * r
-def cpRK (r : ℕ) : ℕ := if r = 0 then (val% «certify_placement» "key@1") else lit% (cpRankAt + 6) + 18 * r
-def cpRP (r : ℕ) : ℕ := if r = 0 then (val% «certify_placement» "s10.u0.s4#0") else lit% (cpRankAt - 1) + 18 * r
-def cpRT (r : ℕ) : ℕ := (val% «certify_placement» "g_total@1") + 18 * r
+def cpRB (r : ℕ) : ℕ := if r = 0 then v% "gi@1" else lit% cpRankAt + 18 * r
+def cpRK (r : ℕ) : ℕ := if r = 0 then v% "key@1" else lit% (cpRankAt + 6) + 18 * r
+def cpRP (r : ℕ) : ℕ := if r = 0 then v% "s10.u0.s4#0" else lit% (cpRankAt - 1) + 18 * r
+def cpRT (r : ℕ) : ℕ := v% "g_total@1" + 18 * r
 
 /-- Rank `r ≥ 1`, from value `B = cpRankAt + 18·r`. -/
 def cpRank (r : ℕ) : List Stmt :=
   let B := lit% cpRankAt + 18 * r
-  [.atom (.load (.n B) (.n (val% «certify_placement» "group_order")) r), .atom (.const (.n (B + 1)) w8),
+  [.atom (.load (.n B) (.n v% "group_order") r), .atom (.const (.n (B + 1)) w8),
     .atom (.rangeCheck (.n B) (.n (B + 2)) (.n (B + 3)) (.n (B + 4)) (.n (B + 1))),
-    .atom (.mul (.n (B + 5)) (.n (val% «certify_placement» "group_key")) (.n B)), .atom (.load (.n (B + 6)) (.n (B + 5)) 0),
+    .atom (.mul (.n (B + 5)) (.n v% "group_key") (.n B)), .atom (.load (.n (B + 6)) (.n (B + 5)) 0),
     .atom (.const (.n (B + 7)) wRankBound),
     .atom (.mul (.n (cpRK (r - 1))) (.n (B + 8)) (.n (B + 6))),
     .atom (.const (.n (B + 9)) wInvGen), .atom (.mul (.n (B + 10)) (.n (B + 8)) (.n (B + 9))),
     .atom (.rangeCheck (.n (B + 10)) (.n (B + 11)) (.n (B + 12)) (.n (B + 13)) (.n (B + 7))),
-    .atom (.mul (.n (B + 14)) (.n (val% «certify_placement» "group_base")) (.n B)), .atom (.load (.n (B - 1)) (.n (B + 14)) 0),
-    .atom (.mul (.n (B + 15)) (.n (val% «certify_placement» "group_size")) (.n B)), .atom (.load (.n (B + 16)) (.n (B + 15)) 0),
+    .atom (.mul (.n (B + 14)) (.n v% "group_base") (.n B)), .atom (.load (.n (B - 1)) (.n (B + 14)) 0),
+    .atom (.mul (.n (B + 15)) (.n v% "group_size") (.n B)), .atom (.load (.n (B + 16)) (.n (B + 15)) 0),
     .atom (.mul (.n (B + 17)) (.n (B - 1)) (.n (B + 16)))]
 
 /-- Group `gi`'s columns' first value. -/
-def cpD (gi : ℕ) : ℕ := lit% (val% «certify_placement» "col_off_g" + 1) + 2 * gi + cpC0 gi
+def cpD (gi : ℕ) : ℕ := lit% (v% "col_off_g" + 1) + 2 * gi + cpC0 gi
 
 /-- Group `gi`'s columns: the step `g_squares[g^κ]`, the base, and each column's offset. -/
 def cpCols (gi : ℕ) : List Stmt :=
-  [.atom (.mul (.n (cpD gi)) (.n (val% «certify_placement» "g_squares")) (.n (2 + cpSrc gi))),
+  [.atom (.mul (.n (cpD gi)) (.n v% "g_squares") (.n (2 + cpSrc gi))),
     .atom (.load (.n (cpD gi + 1)) (.n (cpD gi)) (cpAdj gi)),
-    .atom (.load (.n (cpD gi + 2)) (.n (val% «certify_placement» "group_base")) gi),
-    .atom (.load (.n (cpD gi + 2)) (.n (val% «certify_placement» "col_off_g")) (cpC0 gi))] ⧺
+    .atom (.load (.n (cpD gi + 2)) (.n v% "group_base") gi),
+    .atom (.load (.n (cpD gi + 2)) (.n v% "col_off_g") (cpC0 gi))] ⧺
   ((List.range (cpLen gi - 1)).map fun j ↦
     [.atom (.mul (.n (cpD gi + 3 + j)) (.n (cpD gi + 2 + j)) (.n (cpD gi + 1))),
-      .atom (.load (.n (cpD gi + 3 + j)) (.n (val% «certify_placement» "col_off_g")) (cpC0 gi + 1 + j))]).flatten
+      .atom (.load (.n (cpD gi + 3 + j)) (.n v% "col_off_g") (cpC0 gi + 1 + j))]).flatten
 
 /-- `certify_placement`'s statements before its `ret`. -/
 def cpPre : List Stmt :=
-  ((List.range 8).map fun i ↦ [Stmt.atom (.load (.n ((val% «certify_placement» "kb[0]") + i)) (.n (val% «certify_placement» "kappa_base")) i)]).flatten ⧺
-    [.atom (.hint (.alloc (.n (val% «certify_placement» "group_key")) 9)), .atom (.hint (.alloc (.n (val% «certify_placement» "group_size")) 9))] ⧺
+  ((List.range 8).map fun i ↦ [Stmt.atom (.load (.n (v% "kb[0]" + i)) (.n v% "kappa_base") i)]).flatten ⧺
+    [.atom (.hint (.alloc (.n v% "group_key") 9)), .atom (.hint (.alloc (.n v% "group_size") 9))] ⧺
     ((List.range 9).map cpGroup).flatten ⧺
-    [.atom (.hint (.alloc (.n (val% «certify_placement» "group_order")) 9)),
-      .atom (.hint (.witness "col_group_order" (.heap (.n (val% «certify_placement» "group_order")) 0 9))),
-      .atom (.hint (.alloc (.n (val% «certify_placement» "group_base")) 9))] ⧺
+    [.atom (.hint (.alloc (.n v% "group_order") 9)),
+      .atom (.hint (.witness "col_group_order" (.heap (.n v% "group_order") 0 9))),
+      .atom (.hint (.alloc (.n v% "group_base") 9))] ⧺
     cpRank0 ⧺ ((List.range 8).map fun r ↦ cpRank (r + 1)).flatten ⧺
-    [.atom (.hint (.alloc (.n (val% «certify_placement» "col_off_g")) nCommittedCols))] ⧺ ((List.range 9).map cpCols).flatten ⧺
-    [.atom (.copy (.n (val% «certify_placement» "s13#0")) (.n (cpRT 8))), .atom (.copy (.n (val% «certify_placement» "s13#0[1]")) (.n (val% «certify_placement» "col_off_g")))]
+    [.atom (.hint (.alloc (.n v% "col_off_g") nCommittedCols))] ⧺ ((List.range 9).map cpCols).flatten ⧺
+    [.atom (.copy (.n v% "s13#0") (.n (cpRT 8))), .atom (.copy (.n v% "s13#0[1]") (.n v% "col_off_g"))]
 
 /-- The parameters `cpCheck` and `cpFound` name. -/
-abbrev cpParams : List V := [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")]
+abbrev cpParams : List V := [.n v% "kappa_base", .n v% "g_squares"]
 
 /-- The function found by index is the template. -/
 noncomputable def cpCheck : Bool :=
   fnIs coreProgram (fn_idx% «certify_placement») cpParams
-    (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]])
+    (cpPre ⧺ [.ret [.n v% "s13#0", .n v% "s13#0[1]"]])
 
 theorem cpCheck_eq : cpCheck = true := by decide +kernel
 
 theorem cpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «certify_placement» = some fn ∧
-    fn.params = cpParams ∧ fn.body = cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]] := by
+    fn.params = cpParams ∧ fn.body = cpPre ⧺ [.ret [.n v% "s13#0", .n v% "s13#0[1]"]] := by
   exact fnIs_sound cpCheck_eq
 
 /-! ## The tables' facts -/
@@ -284,7 +305,7 @@ theorem cpPre_noRet : Stmt.noRetList cpPre = true := by
   simp only [cpPre, Core.noRetList_append, Core.noRetList_flatten_range _ _ cpGroup_noRet,
     Core.noRetList_flatten_range _ _ cpCols_noRet,
     Core.noRetList_flatten_range _ _ (fun r ↦ (rfl : Stmt.noRetList (cpRank (r + 1)) = true)),
-    Core.noRetList_flatten_range 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n (val% «certify_placement» "kappa_base")) i)])
+    Core.noRetList_flatten_range 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n v% "kappa_base") i)])
       (fun _ ↦ rfl)]
   rfl
 
@@ -299,25 +320,25 @@ def TbRcHolds (rd : K → Option E) (σ : Val) (x y t1 t2 k : ℕ) : Prop :=
 def CpGroupOk (rd : K → Option E) (σ : Val) (gi : ℕ) : Prop :=
   σ (.n (cpKv gi)) = σ (.n (2 + cpSrc gi)) * word (2 ^ cpAdj gi) 0 ∧
     σ (.n (cpQ gi)) = w33 ∧ TbRcHolds rd σ (cpKv gi) (cpQ gi + 1) (cpQ gi + 2) (cpQ gi + 3) (cpQ gi) ∧
-    LoadHolds rd (σ (.n (val% «certify_placement» "g_squares")) * σ (.n (cpKv gi))) 178 (σ (.n (cpQ gi + 5))) ∧
+    LoadHolds rd (σ (.n v% "g_squares") * σ (.n (cpKv gi))) (guest_const% RANK_KEYS_AT) (σ (.n (cpQ gi + 5))) ∧
     σ (.n (cpZ gi - 1)) = σ (.n (cpQ gi + 5)) * word (cpInvWords.getD gi 0) 0 ∧
-    LoadHolds rd (σ (.n (val% «certify_placement» "group_key"))) gi (σ (.n (cpZ gi - 1))) ∧
-    LoadHolds rd (σ (.n (val% «certify_placement» "g_squares")) * σ (.n (cpKv gi))) 0 (σ (.n (cpZ gi + 1))) ∧
+    LoadHolds rd (σ (.n v% "group_key")) gi (σ (.n (cpZ gi - 1))) ∧
+    LoadHolds rd (σ (.n v% "g_squares") * σ (.n (cpKv gi))) 0 (σ (.n (cpZ gi + 1))) ∧
     (∀ j ≤ (cpCh gi).length,
       σ (.n (cpZ gi + 1 + j)) = σ (.n (cpZ gi + 1)) ^ cpChainExp ((cpCh gi).take j)) ∧
-    LoadHolds rd (σ (.n (val% «certify_placement» "group_size"))) gi (σ (.n (cpZ gi + 1 + (cpCh gi).length)))
+    LoadHolds rd (σ (.n v% "group_size")) gi (σ (.n (cpZ gi + 1 + (cpCh gi).length)))
 
 /-- What rank `r ≥ 1` asks of a valuation. -/
 def CpRankOk (rd : K → Option E) (σ : Val) (r : ℕ) : Prop :=
   let B := lit% cpRankAt + 18 * r
-  LoadHolds rd (σ (.n (val% «certify_placement» "group_order"))) r (σ (.n B)) ∧ σ (.n (B + 1)) = w8 ∧
-    TbRcHolds rd σ B (B + 2) (B + 3) (B + 4) (B + 1) ∧ σ (.n (B + 5)) = σ (.n (val% «certify_placement» "group_key")) * σ (.n B) ∧
+  LoadHolds rd (σ (.n v% "group_order")) r (σ (.n B)) ∧ σ (.n (B + 1)) = w8 ∧
+    TbRcHolds rd σ B (B + 2) (B + 3) (B + 4) (B + 1) ∧ σ (.n (B + 5)) = σ (.n v% "group_key") * σ (.n B) ∧
     LoadHolds rd (σ (.n (B + 5))) 0 (σ (.n (B + 6))) ∧ σ (.n (B + 7)) = wRankBound ∧
     σ (.n (cpRK (r - 1))) = σ (.n (B + 8)) * σ (.n (B + 6)) ∧ σ (.n (B + 9)) = wInvGen ∧
     σ (.n (B + 10)) = σ (.n (B + 8)) * σ (.n (B + 9)) ∧
     TbRcHolds rd σ (B + 10) (B + 11) (B + 12) (B + 13) (B + 7) ∧
-    σ (.n (B + 14)) = σ (.n (val% «certify_placement» "group_base")) * σ (.n B) ∧ LoadHolds rd (σ (.n (B + 14))) 0 (σ (.n (B - 1))) ∧
-    σ (.n (B + 15)) = σ (.n (val% «certify_placement» "group_size")) * σ (.n B) ∧ LoadHolds rd (σ (.n (B + 15))) 0 (σ (.n (B + 16))) ∧
+    σ (.n (B + 14)) = σ (.n v% "group_base") * σ (.n B) ∧ LoadHolds rd (σ (.n (B + 14))) 0 (σ (.n (B - 1))) ∧
+    σ (.n (B + 15)) = σ (.n v% "group_size") * σ (.n B) ∧ LoadHolds rd (σ (.n (B + 15))) 0 (σ (.n (B + 16))) ∧
     σ (.n (B + 17)) = σ (.n (B - 1)) * σ (.n (B + 16))
 
 section
@@ -383,16 +404,16 @@ theorem holds_cpRank (r : ℕ) :
   simp only [cpRank, CpRankOk, TbRcHolds, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
 
 theorem holds_cpCols {gi : ℕ} (h : Stmt.HoldsList C rd σ (cpCols gi) True kret) :
-    LoadHolds rd (σ (.n (val% «certify_placement» "g_squares")) * σ (.n (2 + cpSrc gi))) (cpAdj gi) (σ (.n (cpD gi + 1))) ∧
-    LoadHolds rd (σ (.n (val% «certify_placement» "group_base"))) gi (σ (.n (cpD gi + 2))) ∧
-    ∀ j < cpLen gi, LoadHolds rd (σ (.n (val% «certify_placement» "col_off_g"))) (cpC0 gi + j)
+    LoadHolds rd (σ (.n v% "g_squares") * σ (.n (2 + cpSrc gi))) (cpAdj gi) (σ (.n (cpD gi + 1))) ∧
+    LoadHolds rd (σ (.n v% "group_base")) gi (σ (.n (cpD gi + 2))) ∧
+    ∀ j < cpLen gi, LoadHolds rd (σ (.n v% "col_off_g")) (cpC0 gi + j)
       (σ (.n (cpD gi + 2)) * σ (.n (cpD gi + 1)) ^ j) := by
   rw [cpCols, tb_holdsList_append_noRet rfl, tb_holdsList_flatten_range _ _ fun _ ↦ rfl] at h
   obtain ⟨h0, h1⟩ := h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h0
   obtain ⟨m0, l1, l2, l3⟩ := h0
   have hv : ∀ j < cpLen gi, σ (.n (cpD gi + 2 + j)) = σ (.n (cpD gi + 2)) * σ (.n (cpD gi + 1)) ^ j ∧
-      LoadHolds rd (σ (.n (val% «certify_placement» "col_off_g"))) (cpC0 gi + j) (σ (.n (cpD gi + 2 + j))) := by
+      LoadHolds rd (σ (.n v% "col_off_g")) (cpC0 gi + j) (σ (.n (cpD gi + 2 + j))) := by
     intro j hj
     induction j with
     | zero => exact ⟨by rw [pow_zero, mul_one], l3⟩
@@ -414,9 +435,9 @@ end
 /-- What rank `r` gives, uniformly. -/
 def CpFacts (rd : K → Option E) (σ : Val) (r : ℕ) : Prop :=
   (∃ gi < 9, σ (.n (cpRB r)) = gen ^ gi) ∧
-    LoadHolds rd (σ (.n (val% «certify_placement» "group_key")) * σ (.n (cpRB r))) 0 (σ (.n (cpRK r))) ∧
-    LoadHolds rd (σ (.n (val% «certify_placement» "group_base")) * σ (.n (cpRB r))) 0 (σ (.n (cpRP r))) ∧
-    (∃ t, LoadHolds rd (σ (.n (val% «certify_placement» "group_size")) * σ (.n (cpRB r))) 0 t ∧
+    LoadHolds rd (σ (.n v% "group_key") * σ (.n (cpRB r))) 0 (σ (.n (cpRK r))) ∧
+    LoadHolds rd (σ (.n v% "group_base") * σ (.n (cpRB r))) 0 (σ (.n (cpRP r))) ∧
+    (∃ t, LoadHolds rd (σ (.n v% "group_size") * σ (.n (cpRB r))) 0 t ∧
       σ (.n (cpRT r)) = σ (.n (cpRP r)) * t) ∧
     (r = 0 → σ (.n (cpRP r)) = 1) ∧ (1 ≤ r → σ (.n (cpRP r)) = σ (.n (cpRT (r - 1)))) ∧
     (1 ≤ r → ∃ e < (guest_const% RANK_KEY_BOUND), σ (.n (cpRK (r - 1))) = gen ^ (e + 1) * σ (.n (cpRK r)))
@@ -463,13 +484,14 @@ theorem cpFacts_succ {σ : Val} {r : ℕ} (h : CpRankOk Lm.read σ (r + 1)) :
 /-- Group `gi`'s `κ`, key and size. -/
 theorem cp_group_meaning {σ : Val} {gi : ℕ} (hgi : gi < 9) {eb : ℕ} (heb : eb ≤ 33)
     (hkb : σ (.n (2 + cpSrc gi)) = gen ^ eb)
-    (hsq : ∀ j < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) j (gen ^ 2 ^ j))
-    (hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * rankStride)))
+    (hsq : ∀ j < 34, LoadHolds Lm.read (σ (.n v% "g_squares")) j (gen ^ 2 ^ j))
+    (hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n v% "g_squares")) ((guest_const% RANK_KEYS_AT) + k)
+        (gen ^ (k * rankStride)))
     (h : CpGroupOk Lm.read σ gi) :
     eb + cpAdj gi < 34 ∧
-      (∃ K, LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_key"))) gi K ∧
+      (∃ K, LoadHolds Lm.read (σ (.n v% "group_key")) gi K ∧
         K * gen ^ cpC0 gi = gen ^ ((eb + cpAdj gi) * rankStride)) ∧
-      LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_size"))) gi (gen ^ (cpLen gi * 2 ^ (eb + cpAdj gi))) := by
+      LoadHolds Lm.read (σ (.n v% "group_size")) gi (gen ^ (cpLen gi * 2 ^ (eb + cpAdj gi))) := by
   obtain ⟨hkv, hq, hrc, hload, hkey, hkeyL, hsqL, hch, hsz⟩ := h
   have hadj := cpAdj_le gi hgi
   have ekv : σ (.n (cpKv gi)) = gen ^ (eb + cpAdj gi) := by
@@ -510,7 +532,7 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar hret
   obtain ⟨h0, h1⟩ := hpar
   simp only [cpPre, holdsList_append,
-    tb_holdsList_range_flatten 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n (val% «certify_placement» "kappa_base")) i)])
+    tb_holdsList_range_flatten 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n v% "kappa_base") i)])
       (fun _ ↦ rfl),
     tb_holdsList_range_flatten 9 cpGroup cpGroup_noRet,
     tb_holdsList_range_flatten 8 (fun r ↦ cpRank (r + 1)) (fun _ ↦ rfl),
@@ -550,7 +572,7 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
   set ebL : List ℕ := 0 :: logMem :: hs with hebL
   have hebLlen : ebL.length = 8 := by simp [ebL, hl]
   have hkb' : ReadsAt Lm.read kb (ebL.map (gen ^ ·)) := by simpa [ebL] using hkb
-  have heb : ∀ i < 8, σ (.n ((val% «certify_placement» "kb[0]") + i)) = gen ^ ebL.getD i 0 ∧ ebL.getD i 0 ≤ 33 := fun i hi ↦ by
+  have heb : ∀ i < 8, σ (.n (v% "kb[0]" + i)) = gen ^ ebL.getD i 0 ∧ ebL.getD i 0 ≤ 33 := fun i hi ↦ by
     refine ⟨loadHolds_unique (by rw [← h0]; exact hloads i hi)
       ((tbReadsAt_map_iff.mp hkb') i (by omega)), ?_⟩
     rcases i with _ | _ | i
@@ -560,19 +582,20 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
       rw [List.getD_eq_getElem _ _ (by omega)]
       have := hhs _ (List.getElem_mem (by omega : i < hs.length))
       omega
-  have hsq' : ∀ j < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) j (gen ^ 2 ^ j) := fun j hj ↦ by
+  have hsq' : ∀ j < 34, LoadHolds Lm.read (σ (.n v% "g_squares")) j (gen ^ 2 ^ j) := fun j hj ↦ by
     have := hsq j (by simp [gSquaresList]; omega)
     rw [h1]; simpa [gSquaresList] using this
-  have hrk' : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * rankStride)) :=
+  have hrk' : ∀ k < 34, LoadHolds Lm.read (σ (.n v% "g_squares")) ((guest_const% RANK_KEYS_AT) + k)
+      (gen ^ (k * rankStride)) :=
     fun k hk ↦ by
       have := tbReadsAt_gen_pow_mul.mp hrk k (by simp [rankKeysList]; omega)
       rw [h1]; simpa [rankKeysList] using this
   -- the columns' sizes
   set κc : ℕ → ℕ := fun c ↦ ebL.getD (colKappaSrc c) 0 + colKappaAdj c with hκc
   have hG : ∀ gi < 9, κc (cpC0 gi) < 34 ∧
-      (∃ K, LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_key"))) gi K ∧
+      (∃ K, LoadHolds Lm.read (σ (.n v% "group_key")) gi K ∧
         K * gen ^ cpC0 gi = gen ^ (κc (cpC0 gi) * rankStride)) ∧
-      LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_size"))) gi (gen ^ (cpLen gi * 2 ^ κc (cpC0 gi))) := fun gi hgi ↦
+      LoadHolds Lm.read (σ (.n v% "group_size")) gi (gen ^ (cpLen gi * 2 ^ κc (cpC0 gi))) := fun gi hgi ↦
     cp_group_meaning hμ Lm hgi (heb _ (cpSrc_lt gi hgi)).2 (heb _ (cpSrc_lt gi hgi)).1 hsq' hrk'
       (holds_cpGroup hgi (hgroups gi hgi))
   obtain ⟨Kf, hKf⟩ := tb_exists_fun_of_forall (n := 9) fun gi hgi ↦ (hG gi hgi).2.1
@@ -610,7 +633,7 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
       exact hstep r (by omega) (ih (by omega))
   have hT : ∀ r < 9, σ (.n (cpRP r)) = gen ^ P r ∧ σ (.n (cpRT r)) = gen ^ P (r + 1) :=
     fun r hr ↦ ⟨hTP r hr, hstep r hr (hTP r hr)⟩
-  have hbase : ∀ r < 9, LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_base"))) (π r) (gen ^ P r) := fun r hr ↦ by
+  have hbase : ∀ r < 9, LoadHolds Lm.read (σ (.n v% "group_base")) (π r) (gen ^ P r) := fun r hr ↦ by
     have := (hf r hr).2.2.1
     rw [(hπ r hr).2, loadHolds_mul_gen_pow, Nat.add_zero, (hT r hr).1] at this
     exact this
@@ -638,7 +661,7 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
     refine ⟨by omega, fun ht ↦ cpC0_lt _ ha _ hb (by omega)⟩
   -- the columns
   have hoff : ∀ r < 9, ∀ i, cpC0 (π r) + i < cpC0 (π r + 1) →
-      LoadHolds Lm.read (σ (.n (val% «certify_placement» "col_off_g"))) (cpC0 (π r) + i)
+      LoadHolds Lm.read (σ (.n v% "col_off_g")) (cpC0 (π r) + i)
         (gen ^ (P r + i * 2 ^ κc (cpC0 (π r)))) := fun r hr i hi ↦ by
     have hg := hπ9 r hr
     obtain ⟨lstep, lbase, lcols⟩ := holds_cpCols (hcols _ hg)
@@ -653,13 +676,13 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
     fun g hg c hc1 hc2 ↦ by
       obtain ⟨e1, e2⟩ := cp_group_const g hg c (by have := cpC0_le g hg; omega) hc1 hc2
       simp only [κc, e1, e2, cpSrc, cpAdj]
-  obtain ⟨hoffs, htot⟩ := tb_group_stack_cert (rd := Lm.read) (off := σ (.n (val% «certify_placement» "col_off_g"))) (m := 9) cpC0 κc π
+  obtain ⟨hoffs, htot⟩ := tb_group_stack_cert (rd := Lm.read) (off := σ (.n v% "col_off_g")) (m := 9) cpC0 κc π
     cpC0_zero cpC0_mono hconst hπ9 hadj hoff
   rw [cpC0_last] at hoffs htot
   -- the statement's sizes
   have hκ : committedKappas (columnKappas logMem guestLogBytecode hs) = (List.range nCommittedCols).map κc :=
     committedKappas_columnKappas logMem hs hl
-  refine ⟨σ (.n (val% «certify_placement» "s13#0[1]")), ?_, columnKappas_length _ _ _, ?_⟩
+  refine ⟨σ (.n v% "s13#0[1]"), ?_, columnKappas_length _ _ _, ?_⟩
   · rw [← hret, e406, e407, stackTotal, hκ, List.map_map]
     have := (hT 8 (by omega)).2
     rw [this]

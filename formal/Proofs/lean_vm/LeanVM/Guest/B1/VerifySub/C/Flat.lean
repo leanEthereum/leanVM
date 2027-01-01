@@ -27,6 +27,8 @@ of frame runs (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluatio
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 
@@ -42,7 +44,8 @@ theorem vs_cflat : vsCPre.all Stmt.flat = true := by decide +kernel
 
 /-- `verify_sub`'s three `frameAddr`s: the sponge states it hands `squeeze_point_from`, `verify_bus_gkr` and
 `open_stacked`, each a run of the `KECCAK` outputs it points at. -/
-theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [(.n 354, .n 337), (.n 512, .n 496), (.n (val% «verify_sub» "sumcheck_target~1"), .n 1353)] := by
+theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [(.n v% "fs0@1~1", .n v% "ood_run"),
+    (.n v% "fs0@2~4", .n v% "beta_run"), (.n v% "sumcheck_target~1", .n v% "lambda_run")] := by
   decide +kernel
 
 theorem vs_not_loop : coreProgram.loop fn_idx% «verify_sub» = false := by decide +kernel

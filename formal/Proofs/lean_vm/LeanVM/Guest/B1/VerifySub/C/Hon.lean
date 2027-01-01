@@ -12,19 +12,22 @@ public import LeanVM.Guest.B1.Fwd.FlatIte
 public import LeanVM.Guest.B1.Fwd.NotStored
 public import LeanVM.Guest.B1.Terminal.KidsDep
 import LeanVM.Guest.ValRef
+public import LeanVM.Guest.KernelLit
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The honest valuation
 
 `vsσ rd w args`: `vsEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
-arguments `args` (`vs_chk'` counts its values). `verify_sub` has no `ite` and no `assertNe`, so each
-statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the
-parameters are the arguments (`vsC_param`), an allocation's, a `frameAddr`'s or a callee's value is the oracle's
-(`vs_w`). `vs_goodL`: the equations of a slice, by its position.
+arguments `args` (`vs_chk'`: each value's first statement defines it). `verify_sub` has no `ite` and no `assertNe`, so
+each statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the parameters are the
+arguments (`vsC_param`), an allocation's, a `frameAddr`'s or a callee's value is the oracle's (`vs_w`). `vs_goodL`: the
+equations of a slice, by its position.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
@@ -51,7 +54,8 @@ def vsSL : List Atom := storesOf 6 vsEvL
 /-- The pointers of `verify_sub`'s stores: `table_rows`, `dims_g`, `kappa_base`, `bc_point`, `fp_tree`, `idx_tab`, the
 ring map's challenges, `c_table`, the deferred claim's cells. -/
 def vsStorePtrs : List ℕ :=
-  [val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "bc_point", val% «verify_sub» "fp_tree", val% «verify_sub» "idx_tab", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table", val% «verify_sub» "defer_out"]
+  [v% "table_rows", v% "dims_g", v% "kappa_base", v% "bc_point", v% "fp_tree", v% "idx_tab", v% "map_challenges",
+    v% "c_table", v% "defer_out"]
 
 theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 
@@ -59,7 +63,7 @@ theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
-theorem vs_chk' : chk 6 vsEvL = some 1790 := by decide +kernel
+theorem vs_chk' : ∃ n, chk 6 vsEvL = some n := Option.isSome_iff_exists.1 (by decide +kernel)
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -69,13 +73,15 @@ section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 theorem vs_good (hl : args.length = 6) : ∀ s ∈ vsEvL, GoodS rd vsSL w (vsσ rd w args) s := by
-  have h := (ev_spec rd w vsEvL args (by rw [hl]; exact vs_chk')).2.2
+  obtain ⟨_, hc⟩ := vs_chk'
+  have h := (ev_spec rd w vsEvL args (by rw [hl]; exact hc)).2.2
   rw [hl] at h
   exact h
 
 theorem vsC_param (hl : args.length = 6) {i : ℕ} (hi : i < 6) :
-    vsσ rd w args (.n i) = args.getD i 0 :=
-  ev_params rd w (by rw [hl]; exact vs_chk') (by rw [hl]; exact hi)
+    vsσ rd w args (.n i) = args.getD i 0 := by
+  obtain ⟨_, hc⟩ := vs_chk'
+  exact ev_params rd w (by rw [hl]; exact hc) (by rw [hl]; exact hi)
 
 theorem vs_mem_slice {n : ℕ} {blk : List Stmt}
     (heq : stmtsEqb blk ((vsCPre.drop n).take blk.length) = true) {s : Stmt} (hs : s ∈ blk) :
@@ -108,10 +114,7 @@ def vsDefW : Stmt → List V
   | _ => []
 
 /-- The values the oracle defines, in order: the allocations, the `frameAddr`s and the callees' returns. -/
-def vsWVars : List ℕ :=
-  [6, 25, 26, 112, 119, 120, 131, 307, 308, 328, 329, 330, 353, 354, 355, 392, 441, 512, 515, 516, 517, 518, 519,
-    556, 557, 558, 559, 560, 561, 563, 564, 565, 569, 572, 573, 574, 575, 576, 838, 839, 1352, (val% «verify_sub» "sumcheck_target~1"), (val% «verify_sub» "sumcheck_target"), (val% «verify_sub» "point"),
-    (val% «verify_sub» "point1"), (val% «verify_sub» "inner_total"), (val% «verify_sub» "yr_at_tail")]
+kernel_lit compiled vsWVars : List ℕ := (vsCPre.flatMap vsDefW).map V.idx
 
 theorem vs_defW : vsCPre.flatMap vsDefW = vsWVars.map V.n := by decide +kernel
 

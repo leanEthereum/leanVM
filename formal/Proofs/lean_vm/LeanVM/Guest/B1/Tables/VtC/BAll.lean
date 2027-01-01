@@ -30,6 +30,8 @@ as `vt_asm_totals`); every load reads inside the buffers `vtBufsB`.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
@@ -67,10 +69,10 @@ structure VtBIn where
 /-- The buffers the bus sides read and write: the cursor (the framework's words and the bytecode's
 value), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`, the point `zeta`. -/
 def vtBufsBIdx : List (ℕ × ℕ) :=
-  [(0, 13), (val% «verify_tables» "cursor@1", 6), (val% «verify_tables» "fp_w", 16),
-  (val% «verify_tables» "claim_pool", 5),
-    (val% «verify_tables» "block_index_mle", lit% nBlocks), (val% «verify_tables» "gkr_leaves", 3),
-    (val% «verify_tables» "zeta", 1)]
+  [(0, 13), (v% "cursor@1", 6), (v% "fp_w", 16),
+  (v% "claim_pool", 5),
+    (v% "block_index_mle", lit% nBlocks), (v% "gkr_leaves", 3),
+    (v% "zeta", 1)]
 
 /-- The buffers, as pointers and lengths. -/
 def vtBufsB (σ : Val) : List (E × ℕ) := vtBufsBIdx.map fun q ↦ (σ (.n q.1), q.2)
@@ -101,25 +103,25 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   /-- `fs0`'s capacity cells, a state's. -/
   hcap : ∃ S, PtrAt rd (args.getD 0 0) S
   /-- The earlier statements' values (`vtS_complete`). -/
-  ekb : ∀ i < 8, vtσ rd wo args (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0,
+  ekb : ∀ i < 8, vtσ rd wo args (.n (v% "kb[0]" + i)) = gen ^ ([0,
   D.lm] ++ vtTauList (vtHt D.rows)).getD i 0
   eoP : ∀ x < lit% nSideBlocks, vtσ rd wo args (.n (vtBoffV x)) =
     gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD x 0
   eoC : ∀ x < lit% nCountBlocks, vtσ rd wo args (.n (vtBoffV (lit% countBlock0 + x))) =
     gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD x 0
   eSh : ∀ t < 6, vtσ rd wo args (.n (vtShLen t)) = gen ^ (D.point.length - vtHt D.rows t)
-  e699 : vtσ rd wo args (.n (val% «verify_tables» "zeta1")) = wo (val% «verify_tables» "zeta1")
+  e699 : vtσ rd wo args (.n v% "zeta1") = wo v% "zeta1"
   eSp : ∀ t < 6, vtσ rd wo args (.n (vtEqV t)) = wo (vtShV t + 11) ∧
     vtσ rd wo args (.n (vtGV t)) = wo (vtShV t + 15)
   hpw : ∀ t < 6, vtσ rd wo args (.n (vtPadV t)) =
     paddingWeight (D.point.take (vtHt D.rows t)) (vtRw D.rows t)
   /-- The own buffers' words. -/
-  hz1 : ReadsAt rd (wo (val% «verify_tables» "zeta1")) (D.point.map (1 + ·))
+  hz1 : ReadsAt rd (wo v% "zeta1") (D.point.map (1 + ·))
   hrun : ∀ t < 6, RunTables rd (wo (vtShV t + 11)) (wo (vtShV t + 15))
     (D.point.length - vtHt D.rows t) (D.point.drop (vtHt D.rows t))
     ((D.point.map (1 + ·)).drop (vtHt D.rows t))
     ((gSquaresList.drop (vtHt D.rows t)).take (D.point.length - vtHt D.rows t))
-  hidxB : ReadsAt rd (wo (val% «verify_tables» "block_index_mle")) (vtIdxBufW D.point D.lm)
+  hidxB : ReadsAt rd (wo v% "block_index_mle") (vtIdxBufW D.point D.lm)
   /-- Each side's blocks fit in the bus cube. -/
   hfitP : ((vtSizesP D.lm (vtHt D.rows)).map (2 ^ ·)).sum ≤ 2 ^ D.point.length
   hfitC : ((vtSizesC (vtHt D.rows)).map (2 ^ ·)).sum ≤ 2 ^ D.point.length
@@ -145,9 +147,9 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
       blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point ∧
     wo (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0
-  hwI : wo (val% «verify_tables» "coord_val@1") = indexMle (D.point.take 1) ∧
-    wo (val% «verify_tables» "coord_val@6") = indexMle (D.point.take D.lm) ∧
-    wo (val% «verify_tables» "coord_val@2") = indexMle (D.point.take 19)
+  hwI : wo v% "coord_val@1" = indexMle (D.point.take 1) ∧
+    wo v% "coord_val@6" = indexMle (D.point.take D.lm) ∧
+    wo v% "coord_val@2" = indexMle (D.point.take 19)
   /-- The bytecode's size. -/
   hbc : D.bc.length = 2 ^ 23
 

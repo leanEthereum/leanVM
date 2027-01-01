@@ -8,7 +8,6 @@ module
 
 import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 public import LeanVM.Guest.Data.NameStrings
@@ -23,6 +22,8 @@ import LeanVM.Guest.B1.KeccakGkr.LayerSecB
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import Clean.Circuit.Explicit
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # `keccak_layer`'s cursor
@@ -33,13 +34,15 @@ import Mathlib.Tactic.IntervalCases
 * `pack_cur`, `rem_cur`: the two loops' records, by their iterations (`B1.VerifySub.pack8_step`,
   `packRem_step`), hold the cursor sixteen, then two words on per iteration;
 * `layer_cur`: on `y`'s facts alone, a layer's body puts its last record's cursor (value
-  `layOff first + 1026`, `cursor@2`) `47 + 2y` words past its cursor and returns the cursor `83 + 2y`
+  `last_cursor`, `cursor@2`) `47 + 2y` words past its cursor and returns the cursor `83 + 2y`
   words past it;
 * `LayQAll`: `LayQ` at every honest instance of every reference, which its caller `verify_keccak`'s
   cursor facts give.
 -/
 
 namespace LeanVM.Guest.EndExec
+
+set_option guest.valFn "keccak_layer__L1"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub
@@ -51,8 +54,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 `83 + 2y` words. -/
 def LayQ (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ first < 2, f = layerName first →
-    ∃ p y, σ (.n (valf% «keccak_layer» "cursor@1")) = σ (.n (valf% «keccak_layer» "stream")) * gen ^ p ∧ y < 32 ∧ σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (y / krStep) ∧
-      σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep) ∧ p + 83 + 2 * y ≤ 4096
+    ∃ p y, σ (.n v% "cursor@1") = σ (.n v% "stream") * gen ^ p ∧ y < 32 ∧ σ (.n v% "step_g") = gen ^ (y / krStep) ∧
+      σ (.n v% "rem_g") = gen ^ (y % krStep) ∧ p + 83 + 2 * y ≤ 4096
 
 /-- **`LayQ` at every honest instance**, of every reference that holds. -/
 def LayQAll : Prop :=
@@ -61,15 +64,15 @@ def LayQAll : Prop :=
 /-- A layer's statements before its pack rounds' setup. -/
 def layA (first : ℕ) : List Stmt :=
   headT first ⧺
-    prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
+    prodT (.n v% "sp@1") (.n v% "cursor@1") (muB first)
       (prodTab first) ⧺
-    checkT (accL first) ⧺ sqT first ⧺ pointT (layOff first) ⧺ rmfeBlockT (layOff first + 347) ⧺
-    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 829) (layOff first + 911)
+    checkT (accL first) ⧺ sqT first ⧺ pointT (layOff first) ⧺ rmfeBlockT (layOff first + v% "s") ⧺
+    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + v% "s") (layOff first + v% "prod_s~0")
 
 /-- A layer's statements between its last record and its tail. -/
 def layB (first : ℕ) : List Stmt :=
   layerLocalT first ⧺ tReadsT (layOff first) (locOff first) ⧺
-    eqfT (.n (layOff first + 1028)) 6 5 25 (locOff first + 1625) ⧺
+    eqfT (.n (layOff first + v% "local_point")) 6 5 25 (locOff first + val% «keccak_layer__L0» "lane_w") ⧺
       weightT first (layOff first) (locOff first)
 
 /-- A layer's tail. -/
@@ -82,7 +85,7 @@ record's. -/
 def layEnd (first : ℕ) : List Stmt :=
   let W := weightEnd first (locOff first) + 13
   [.atom (.const (.n (topV W + 307)) (word 68719476736 0)),
-    .atom (.mul (.n (topV W + 308)) (.n (layOff first + 1026)) (.n (topV W + 307))),
+    .atom (.mul (.n (topV W + 308)) (.n (layOff first + v% "last_cursor")) (.n (topV W + 307))),
     .atom (.copy (.n (topV W + 309)) (.n (topV W + 308))),
     .ret [.n (topV W + 306), .n (topV W + 309)]]
 
@@ -188,11 +191,11 @@ theorem layTail_split {first : ℕ} (hf : first < 2) : layTail first = layTailPr
 /-- **A layer's cursors**, on `y`'s facts alone: the last record's cursor `47 + 2y` words on, the
 returned cursor `83 + 2y`. -/
 theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel rd))
-    {σ : Val} {kret : List E → Prop} {y : ℕ} (hy : y < 32) (h9 : σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (y / krStep))
-    (h10 : σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep)) {body : List Stmt} (hbd : body = layerT first)
+    {σ : Val} {kret : List E → Prop} {y : ℕ} (hy : y < 32) (h9 : σ (.n v% "step_g") = gen ^ (y / krStep))
+    (h10 : σ (.n v% "rem_g") = gen ^ (y % krStep)) {body : List Stmt} (hbd : body = layerT first)
     (h : Stmt.HoldsList C rd σ body False kret) :
-    σ (.n (layOff first + 1026)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) ∧
-      ∃ t, kret [t, σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (83 + 2 * y)] := by
+    σ (.n (layOff first + v% "last_cursor")) = σ (.n v% "cursor@1") * gen ^ (47 + 2 * y) ∧
+      ∃ t, kret [t, σ (.n v% "cursor@1") * gen ^ (83 + 2 * y)] := by
   rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
@@ -213,7 +216,7 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
   rw [← h10, ← e664, ← e676] at hR
   have e678 := loadHolds_unique hlast.2.1 hR
   have hy' : 16 * (y / krStep) + 2 * (y % krStep) = 2 * y := by simp only [krStep]; omega
-  have hcur : σ (.n (layOff first + 1026)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (47 + 2 * y) := by
+  have hcur : σ (.n (layOff first + v% "last_cursor")) = σ (.n v% "cursor@1") * gen ^ (47 + 2 * y) := by
     rw [e678, mul_assoc, mul_assoc, ← pow_add, ← pow_add, hy']
   rw [c309, m308, c307, word_2p36, hcur, mul_assoc, ← pow_add,
     show 47 + 2 * y + 36 = 83 + 2 * y by ring] at hk

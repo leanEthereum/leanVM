@@ -12,13 +12,15 @@ import LeanVM.Guest.B1.KeccakGkr.VkCA
 import LeanVM.Guest.B1.KeccakGkr.VkWin
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The steps, completely
 
 On a valuation satisfying the equations of the body:
 
-* `step0_complete`: the first step, on the first claim (its segment weights at `169`, `170`, the
+* `step0_complete`: the first step, on the first claim (its segment weights at `seg_w[0]`, `seg_w[1]`, the
   output words' weights at `4`) and its frame run at `step0I`;
 * `step_complete`: step `s ≥ 1`, on claim `s`'s record at `claims·g^(22 s)`;
 
@@ -26,6 +28,8 @@ Each gives its `ι` term and the arguments its call computes.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd
@@ -47,8 +51,8 @@ theorem step0I_le : 92 ≤ step0I := by decide +kernel
 theorem step_complete {s : ℕ} (hs1 : 1 ≤ s) (hs : s < 12) {tok cur cb pn : ℕ}
     (hcbT : cb < stepTI s (stepB s)) (hpnT : pn < stepTI s (stepB s))
     (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ stepT s (stepB s) tok cur cb pn, GoodS rd vkSt w σ st)
-    {τ : ℕ} (hτ1 : 9 ≤ τ) (h11 : σ (.n 11) = gen ^ (τ - 4)) {c : KeccakClaim}
-    (hrec : ClaimRec rd false (σ (.n 92) * gen ^ (22 * s)) c (τ - 3)) :
+    {τ : ℕ} (hτ1 : 9 ≤ τ) (h11 : σ (.n v% "pack_g") = gen ^ (τ - 4)) {c : KeccakClaim}
+    (hrec : ClaimRec rd false (σ (.n v% "claims") * gen ^ (22 * s)) c (τ - 3)) :
     σ (.n (stepTI s (stepB s) - 1)) = keccakIota τ s c ∧ σ (.n (stepTI s (stepB s))) = 0 ∧
       σ (.n (stepTI s (stepB s) + 1)) = 0 ∧ σ (.n (stepTI s (stepB s) + 3)) = gen ^ (τ - 3) ∧
       σ (.n (stepTI s (stepB s) + 5)) = σ (.n cb) * gen ^ 22 ∧
@@ -74,15 +78,15 @@ theorem step_complete {s : ℕ} (hs1 : 1 ≤ s) (hs : s < 12) {tok cur cb pn : �
 
 /-- **The first step, completely**, on the first claim and its frame run. -/
 theorem step0_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ stepT0, GoodS rd vkSt w σ st)
-    {τ : ℕ} (hτ1 : 9 ≤ τ) (h11 : σ (.n 11) = gen ^ (τ - 4)) {c : KeccakClaim}
+    {τ : ℕ} (hτ1 : 9 ≤ τ) (h11 : σ (.n v% "pack_g") = gen ^ (τ - 4)) {c : KeccakClaim}
     (hptL : c.point.length = τ - 3)
-    (hg0 : σ (.n 169) = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
-    (hg1 : σ (.n 170) = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
-    {cs : List E} (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n 4)) cs)
+    (hg0 : σ (.n v% "seg_w[0]") = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
+    (hg1 : σ (.n v% "seg_w[1]") = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
+    {cs : List E} (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n v% "weights")) cs)
     (hw : c.weights = keccakOutputWeights cs)
-    (hA : (Atom.frameAddr (.n step0I) (vRun 67 13)).Holds rd σ) :
-    σ (.n (step0I - 1)) = keccakIota τ 0 c ∧ σ (.n (step0I + 2)) = σ (.n 1) * gen ∧
-      σ (.n (step0I + 4)) = gen ^ (τ - 3) ∧ σ (.n (step0I + 6)) = σ (.n 92) * gen ^ (22 * 1) ∧
+    (hA : (Atom.frameAddr (.n step0I) (vRun v% "seg_run" 13)).Holds rd σ) :
+    σ (.n (step0I - 1)) = keccakIota τ 0 c ∧ σ (.n (step0I + 2)) = σ (.n v% "cursor@1") * gen ∧
+      σ (.n (step0I + 4)) = gen ^ (τ - 3) ∧ σ (.n (step0I + 6)) = σ (.n v% "claims") * gen ^ (22 * 1) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ stepT0 next kret := by
   have hT : 93 ≤ step0I + 1 := by have := step0I_le; omega

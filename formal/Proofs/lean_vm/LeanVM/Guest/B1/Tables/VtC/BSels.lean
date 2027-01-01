@@ -30,6 +30,8 @@ selectors are `blockSel` (the soundness's `vt_sels`, from the honest valuation).
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
@@ -39,7 +41,7 @@ open Finset (range)
 
 /-- Framework block `b`'s first value. -/
 def vtFwW (b : ℕ) : ℕ :=
-  [val% «verify_tables» "sel_len_g@1", val% «verify_tables» "sel_len_g@2", val% «verify_tables» "sel_len_g@4", val% «verify_tables» "sel_len_g@3"].getD b 0
+  [v% "sel_len_g@1", v% "sel_len_g@2", v% "sel_len_g@4", v% "sel_len_g@3"].getD b 0
 
 section
 variable {rd : Reader} {wo : ℕ → E} {args : List E}
@@ -48,15 +50,16 @@ local notation "σv" => vtσ rd wo args
 
 /-- **All the block selectors, complete.** -/
 theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
-    (hmu : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
-    (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
-    (hidxc : ReadsAt rd (σv (.n (val% «verify_tables» "idxc_tab"))) vtIdxcW) {lm : ℕ} (hlmμ : lm ≤ point.length)
+    (hmu : σv (.n v% "g_bus_mu") = gen ^ point.length) (hml : point.length < 33)
+    (hz1 : ReadsAt rd (σv (.n v% "zeta1")) (point.map (1 + ·)))
+    (hidxc : ReadsAt rd (σv (.n v% "idxc_tab")) vtIdxcW) {lm : ℕ} (hlmμ : lm ≤ point.length)
     (h19 : 19 ≤ point.length) (h1p : 1 ≤ point.length) {τ : ℕ → ℕ} (hτμ : ∀ t < 6, τ t ≤ point.length)
-    (hkb : ∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0)
+    (hkb : ∀ i < 8, σv (.n (v% "kb[0]" + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0)
     (hfitP : ((vtSizesP lm τ).map (2 ^ ·)).sum ≤ 2 ^ point.length)
     (hfitC : ((vtSizesC τ).map (2 ^ ·)).sum ≤ 2 ^ point.length)
     (hoP : ∀ x < lit% nSideBlocks, σv (.n (vtBoffV x)) = gen ^ (stackOffsets (vtSizesP lm τ)).1.getD x 0)
-    (hoC : ∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) = gen ^ (stackOffsets (vtSizesC τ)).1.getD x 0)
+    (hoC : ∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) = gen ^ (stackOffsets (vtSizesC τ)).1.getD
+        x 0)
     (hsh : ∀ t < 6, σv (.n (vtShLen t)) = gen ^ (point.length - τ t))
     (hrun : ∀ t < 6, RunTables rd (σv (.n (vtEqV t))) (σv (.n (vtGV t)))
       (point.length - τ t) (point.drop (τ t)) ((point.map (1 + ·)).drop (τ t))
@@ -78,32 +81,35 @@ theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
         (vtCountSel.getD i default).2.2.2.1) = blockSel (vtSizesC τ) point.length i point ∧
       wo (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
         gen ^ (stackOffsets (vtSizesC τ)).1.getD i 0) :
-    (∀ s ∈ vtFwSelT (val% «verify_tables» "sel_len_g@1") 0 (val% «verify_tables» "kb[0]") none, VSH (coreProgram.Rel rd) rd σv s) ∧
-      (∀ s ∈ vtFwSelT (val% «verify_tables» "sel_len_g@2") 1 (val% «verify_tables» "kappa_g@1") (some (val% «verify_tables» "eq_hi@1")), VSH (coreProgram.Rel rd) rd σv s) ∧
-      (∀ s ∈ vtFwSelT (val% «verify_tables» "sel_len_g@4") 2 (val% «verify_tables» "kb[1]") (some (val% «verify_tables» "selector_sum@1")), VSH (coreProgram.Rel rd) rd σv s) ∧
-      (∀ s ∈ vtFwSelT (val% «verify_tables» "sel_len_g@3") 3 (val% «verify_tables» "kappa_g@2") (some (val% «verify_tables» "sel_len_g@4" + 12)), VSH (coreProgram.Rel rd) rd σv s) ∧
+    (∀ s ∈ vtFwSelT v% "sel_len_g@1" 0 v% "kb[0]" none, VSH (coreProgram.Rel rd) rd σv s) ∧
+      (∀ s ∈ vtFwSelT v% "sel_len_g@2" 1 v% "kappa_g@1" (some v% "eq_hi@1"), VSH (coreProgram.Rel rd) rd σv s) ∧
+      (∀ s ∈ vtFwSelT v% "sel_len_g@4" 2 v% "kb[1]" (some v% "selector_sum@1"), VSH (coreProgram.Rel rd) rd σv s) ∧
+      (∀ s ∈ vtFwSelT v% "sel_len_g@3" 3 v% "kappa_g@2" (some (v% "sel_len_g@4" + 12)),
+          VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < lit% nTableBlocks, ∀ s ∈ vtSelT (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).1
         (vtPushSel.getD i default).2.2.2.1 (vtPushSel.getD i default).2.2.2.2, VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ i < lit% nCountBlocks, ∀ s ∈ vtSelT (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).1
         (vtCountSel.getD i default).2.2.2.1 (vtCountSel.getD i default).2.2.2.2, VSH (coreProgram.Rel rd) rd σv s) ∧
-      σv (.n (val% «verify_tables» "eq_hi@1")) = blockSel (vtSizesP lm τ) point.length 0 point ∧
-      σv (.n (val% «verify_tables» "eq_hi@2")) = blockSel (vtSizesP lm τ) point.length 1 point ∧
-      σv (.n (val% «verify_tables» "eq_mem")) = blockSel (vtSizesP lm τ) point.length 2 point ∧
-      σv (.n (val% «verify_tables» "eq_hi@3")) = blockSel (vtSizesP lm τ) point.length 3 point ∧
-      σv (.n (val% «verify_tables» "block_eq_hi[0]")) = σv (.n (val% «verify_tables» "eq_hi@1")) ∧ σv (.n (val% «verify_tables» "block_eq_hi[1]")) = σv (.n (val% «verify_tables» "eq_hi@2")) ∧ σv (.n (val% «verify_tables» "eq_mem_push")) = σv (.n (val% «verify_tables» "eq_mem")) ∧ σv (.n (val% «verify_tables» "block_eq_hi[2]")) = σv (.n (val% «verify_tables» "eq_hi@3")) ∧
+      σv (.n v% "eq_hi@1") = blockSel (vtSizesP lm τ) point.length 0 point ∧
+      σv (.n v% "eq_hi@2") = blockSel (vtSizesP lm τ) point.length 1 point ∧
+      σv (.n v% "eq_mem") = blockSel (vtSizesP lm τ) point.length 2 point ∧
+      σv (.n v% "eq_hi@3") = blockSel (vtSizesP lm τ) point.length 3 point ∧
+      σv (.n v% "block_eq_hi[0]") = σv (.n v% "eq_hi@1") ∧ σv (.n v% "block_eq_hi[1]") = σv (.n v% "eq_hi@2") ∧
+          σv (.n v% "eq_mem_push") = σv (.n v% "eq_mem") ∧ σv (.n v% "block_eq_hi[2]") = σv (.n v% "eq_hi@3") ∧
       (∀ i < lit% nTableBlocks, σv (.n (vtPushPadData.getD i default).2.2.1) =
         blockSel (vtSizesP lm τ) point.length (4 + i) point) ∧
-      σv (.n (val% «verify_tables» "selector_sum@58")) = σv (.n (val% «verify_tables» "eq_hi@1")) + σv (.n (val% «verify_tables» "eq_hi@2")) + σv (.n (val% «verify_tables» "eq_mem")) + σv (.n (val% «verify_tables» "eq_hi@3")) +
+      σv (.n v% "selector_sum@58") = σv (.n v% "eq_hi@1") + σv (.n v% "eq_hi@2") + σv (.n v% "eq_mem") + σv
+          (.n v% "eq_hi@3") +
         (vtPushPadData.map fun x ↦ σv (.n x.2.2.1)).sum ∧
       (∀ i < lit% nCountBlocks, σv (.n (vtCountPadData.getD i default).2.2.1) =
         blockSel (vtSizesC τ) point.length i point) ∧
-      σv (.n (val% «verify_tables» "selector_sum@164")) = (vtCountPadData.map fun x ↦ σv (.n x.2.2.1)).sum := by
+      σv (.n v% "selector_sum@164") = (vtCountPadData.map fun x ↦ σv (.n x.2.2.1)).sum := by
   have hlow16 : ∀ i < 16, (rd (Parameters.addressOfIndex i)).isSome := fun i hi ↦
     hlow i (by norm_num; omega)
-  have hkbt : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t := fun t ht => by
+  have hkbt : ∀ t < 6, σv (.n (v% "kb[2]" + t)) = gen ^ τ t := fun t ht => by
     have := hkb (2 + t) (by omega)
-    rwa [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by
-      show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t; omega, Nat.add_comm 2 t, vt_tau_getD lm τ ht] at this
+    rwa [show v% "kb[0]" + (2 + t) = v% "kb[2]" + t by
+      show v% "kb[0]" + (2 + t) = v% "kb[2]" + t; omega, Nat.add_comm 2 t, vt_tau_getD lm τ ht] at this
   have hlenP := vtSizesP_length lm τ
   have hlenC := vtSizesC_length τ
   have halP : ∀ b < lit% nSideBlocks, 2 ^ (vtSizesP lm τ).getD b 0 ∣ (stackOffsets (vtSizesP lm τ)).1.getD b 0 :=
@@ -115,20 +121,22 @@ theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
   have hobC : ∀ b < lit% nCountBlocks, (stackOffsets (vtSizesC τ)).1.getD b 0 < 2 ^ point.length :=
     fun b hb ↦ vtB_stack_lt _ (by rw [hlenC]; exact hb) hfitC
   -- the framework blocks
-  have k0 : σv (.n (val% «verify_tables» "kb[0]")) = gen ^ (vtSizesP lm τ).getD 0 0 := hkb 0 (by norm_num)
-  have e0 : σv (.n (val% «verify_tables» "kb[0]")) = 1 := by simpa using hkb 0 (by norm_num)
-  have k1 : σv (.n (val% «verify_tables» "kappa_g@1")) = gen ^ (vtSizesP lm τ).getD 1 0 := by
-    rw [vt_mulAt hl (pos% «verify_tables» "kappa_g@1") (d := val% «verify_tables» "kappa_g@1") (x := val% «verify_tables» "kb[0]")
-        (y := val% «verify_tables» "kappa_g@1~0") (by decide) (by decide)
-        (by decide +kernel), vt_constAt hl (pos% «verify_tables» "kappa_g@1~0") (d := .n (val% «verify_tables» "kappa_g@1~0")) (e := word 2 0)
+  have k0 : σv (.n v% "kb[0]") = gen ^ (vtSizesP lm τ).getD 0 0 := hkb 0 (by norm_num)
+  have e0 : σv (.n v% "kb[0]") = 1 := by simpa using hkb 0 (by norm_num)
+  have k1 : σv (.n v% "kappa_g@1") = gen ^ (vtSizesP lm τ).getD 1 0 := by
+    rw [vt_mulAt hl (pos% «verify_tables» "kappa_g@1") (d := v% "kappa_g@1") (x := v% "kb[0]")
+        (y := v% "kappa_g@1~0") (by decide) (by decide)
+        (by decide +kernel), vt_constAt hl (pos% «verify_tables» "kappa_g@1~0") (d := .n v% "kappa_g@1~0")
+            (e := word 2 0)
         (by decide +kernel), show (2 : ℕ) = 2 ^ 1 by norm_num,
       word_two_pow (by norm_num), e0, one_mul]
     rfl
-  have k2 : σv (.n (val% «verify_tables» "kb[1]")) = gen ^ (vtSizesP lm τ).getD 2 0 := hkb 1 (by norm_num)
-  have k3 : σv (.n (val% «verify_tables» "kappa_g@2")) = gen ^ (vtSizesP lm τ).getD 3 0 := by
-    rw [vt_mulAt hl (pos% «verify_tables» "kappa_g@2") (d := val% «verify_tables» "kappa_g@2") (x := val% «verify_tables» "kb[0]")
-        (y := val% «verify_tables» "kappa_g@2~0") (by decide) (by decide)
-        (by decide +kernel), vt_constAt hl (pos% «verify_tables» "kappa_g@2~0") (d := .n (val% «verify_tables» "kappa_g@2~0")) (e := word 524288 0)
+  have k2 : σv (.n v% "kb[1]") = gen ^ (vtSizesP lm τ).getD 2 0 := hkb 1 (by norm_num)
+  have k3 : σv (.n v% "kappa_g@2") = gen ^ (vtSizesP lm τ).getD 3 0 := by
+    rw [vt_mulAt hl (pos% «verify_tables» "kappa_g@2") (d := v% "kappa_g@2") (x := v% "kb[0]")
+        (y := v% "kappa_g@2~0") (by decide) (by decide)
+        (by decide +kernel), vt_constAt hl (pos% «verify_tables» "kappa_g@2~0") (d := .n v% "kappa_g@2~0")
+            (e := word 524288 0)
         (by decide +kernel), show (524288 : ℕ) = 2 ^ 19 by norm_num,
       word_two_pow (by norm_num), e0, one_mul]
     rfl
@@ -184,7 +192,7 @@ theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
         σv (.n (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1)) ∧
       σv (.n (vtSelSum (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1
         (vtPushSel.getD i default).2.2.2.2)) =
-        σv (.n (if i = 0 then val% «verify_tables» "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
+        σv (.n (if i = 0 then v% "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
           (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)) +
         σv (.n (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1)) := by
     intro i hi
@@ -238,9 +246,9 @@ theorem vtc_sels (hl : args.length = 16) (hlow : LowDefB 14 rd) {point : List E}
   -- the sums
   have hsumP := vt_running_sum (fun i ↦ σv (.n (vtSelSum (vtPushSel.getD i default).2.2.1
       (vtPushSel.getD i default).2.2.2.1 (vtPushSel.getD i default).2.2.2.2)))
-    (fun i ↦ σv (.n (if i = 0 then val% «verify_tables» "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
+    (fun i ↦ σv (.n (if i = 0 then v% "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
       (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)))
-    (fun i ↦ σv (.n (vtPushPadData.getD i default).2.2.1)) (σv (.n (val% «verify_tables» "selector_sum@2"))) lit% nTableBlocks
+    (fun i ↦ σv (.n (vtPushPadData.getD i default).2.2.1)) (σv (.n v% "selector_sum@2")) lit% nTableBlocks
     (fun i hi ↦ by rw [(hP i hi).2.2.2, (hP i hi).2.2.1]) (by simp)
     (fun i h0 _ ↦ by simp [show i ≠ 0 by omega]) lit% (nTableBlocks - 1) (by norm_num)
   have hsumC := vt_running_sum (fun i ↦ σv (.n (vtSelSum (vtCountSel.getD i default).2.2.1

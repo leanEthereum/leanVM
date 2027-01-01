@@ -28,7 +28,10 @@ sides' hypotheses before the bytecode's value; `vtP_holds`: statements `0 ..< se
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value LeanVM.Guest.Value
+set_option guest.valFn "verify_tables"
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value
+    LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -63,7 +66,8 @@ theorem ownW0_head {j : ℕ} (hj : j < 4) : H.ownW0 B j =
     [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ].getD j [] := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
-  rw [List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
+  rw [List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map,
+      List.length_range, VtHonest.shW_length]; omega)]
 
 theorem ownW0_sh {t : ℕ} (ht : t < 6) : H.ownW0 B (4 + 2 * t) = vtShEqW H.point H.τ t ∧
     H.ownW0 B (5 + 2 * t) = vtShGW H.point H.τ t := by
@@ -71,7 +75,10 @@ theorem ownW0_sh {t : ℕ} (ht : t < 6) : H.ownW0 B (4 + 2 * t) = vtShEqW H.poin
     intro k hk
     unfold ownW0 VtHonest.ownW
     simp only [List.append_assoc]
-    rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
+    rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+        List.length_map, List.length_range, VtHonest.shW_length]; omega),
+        List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map,
+        List.length_range, VtHonest.shW_length]; omega)]
     simp
   rw [show 5 + 2 * t = 4 + (2 * t + 1) by omega, e _ (by omega), e _ (by omega)]
   simp only [VtHonest.shW]
@@ -81,34 +88,61 @@ theorem ownW0_mid {k : ℕ} (hk : k < 2) : H.ownW0 B (16 + k) =
     [H.point.map (1 + ·), vtIdxBufW H.point H.lm].getD k [] := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
-  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
-    List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
+  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+      List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+    List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map,
+        List.length_range, VtHonest.shW_length]; omega)]
   simp [VtHonest.shW_length, show 16 + k - 4 - 12 = k by omega]
 
 theorem ownW0_F {b : ℕ} (hb : b < 4) : H.ownW0 B (18 + b) = offBits (H.offP.getD b 0) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
-  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
-    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
+  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+      List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+        List.length_map, List.length_range, VtHonest.shW_length]; omega),
+        List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map,
+        List.length_range, VtHonest.shW_length]; omega)]
   simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 18 + b - 4 - 12 - 2 = b by omega, hb]
 
 theorem ownW0_P {i : ℕ} (hi : i < lit% nTableBlocks) : H.ownW0 B (22 + i) =
     offDigits (H.offP.getD (4 + i) 0) (H.τ (vtPushSel.getD i default).2.2.2.1) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
-  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
-    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
-    List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
+  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+      List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+        List.length_map, List.length_range, VtHonest.shW_length]; omega),
+        List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+        List.length_map, List.length_range, VtHonest.shW_length]; omega),
+    List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map,
+        List.length_range, VtHonest.shW_length]; omega)]
   simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show 22 + i - 4 - 12 - 2 - 4 = i by omega, hi]
 
 theorem ownW0_C {i : ℕ} (hi : i < lit% nCountBlocks) : H.ownW0 B (lit% vtOwnC + i) =
     offDigits (H.offC.getD i 0) (H.τ (vtCountSel.getD i default).2.2.2.1) := by
   unfold ownW0 VtHonest.ownW
   simp only [List.append_assoc]
-  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
-    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega),
-    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega), List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map, List.length_range, VtHonest.shW_length]; omega)]
-  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show lit% vtOwnC + i - 4 - 12 - 2 - 4 - lit% nTableBlocks = i by omega, hi]
+  rw [List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+      List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+      List.length_map, List.length_range, VtHonest.shW_length]; omega),
+    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+        List.length_map, List.length_range, VtHonest.shW_length]; omega),
+        List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+        List.length_map, List.length_range, VtHonest.shW_length]; omega),
+    List.getD_append_right _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append,
+        List.length_map, List.length_range, VtHonest.shW_length]; omega),
+        List.getD_append _ _ _ _ (by simp only [List.length_cons, List.length_nil, List.length_append, List.length_map,
+        List.length_range, VtHonest.shW_length]; omega)]
+  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show lit% vtOwnC + i - 4 - 12 - 2 - 4 - lit% nTableBlocks = i
+      by omega, hi]
 
 end VtHonest
 
@@ -150,22 +184,23 @@ variable {rd : Reader} {w : ℕ → E} {κ : ℕ}
 
 local notation "σv" => vtσ rd w (H.args B)
 
-theorem vtAllocVars_lt : ∀ j < lit% vtOwnZ, vtAllocVars.getD j 0 < (val% «verify_tables» "x@6") := by decide +kernel
+theorem vtAllocVars_lt : ∀ j < lit% vtOwnZ, vtAllocVars.getD j 0 < v% "x@6" := by decide +kernel
 
-theorem vtSelK_lt : (∀ i < lit% nTableBlocks, vtSelKP i + 1 < (val% «verify_tables» "x@6")) ∧ ∀ i < lit% nCountBlocks, vtSelKC i + 1 < (val% «verify_tables» "x@6") := by decide +kernel
+theorem vtSelK_lt : (∀ i < lit% nTableBlocks, vtSelKP i + 1 < v% "x@6") ∧ ∀ i < lit% nCountBlocks,
+    vtSelKC i + 1 < v% "x@6" := by decide +kernel
 
 theorem vtAllocVars_at :
-    (∀ j < 4, vtAllocVars.getD j 0 = (val% «verify_tables» "group_key") + j) ∧
+    (∀ j < 4, vtAllocVars.getD j 0 = v% "group_key" + j) ∧
     (∀ t < 6, vtAllocVars.getD (4 + 2 * t) 0 = vtShV t + 11 ∧ vtAllocVars.getD (5 + 2 * t) 0 = vtShV t + 15) ∧
-    vtAllocVars.getD 16 0 = val% «verify_tables» "zeta1" ∧
-    vtAllocVars.getD 17 0 = val% «verify_tables» "block_index_mle" ∧
+    vtAllocVars.getD 16 0 = v% "zeta1" ∧
+    vtAllocVars.getD 17 0 = v% "block_index_mle" ∧
     (∀ b < 4, vtAllocVars.getD (18 + b) 0 = vtFwW b + 6) ∧
     (∀ i < lit% nTableBlocks, vtAllocVars.getD (22 + i) 0 = (vtPushSel.getD i default).2.2.1) ∧
     (∀ i < lit% nCountBlocks, vtAllocVars.getD (lit% vtOwnC + i) 0 = (vtCountSel.getD i default).2.2.1) := by
   decide +kernel
 
 /-- An own buffer below the records, through the oracle. -/
-theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i)
+theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i)
     {j v : ℕ} (hj : j < lit% vtOwnZ) (hv : vtAllocVars.getD j 0 = v) : ReadsAt rd (w v) (H.ownW0 B j) := by
   rw [← hv, hw _ (vtAllocVars_lt j hj), vtWb_alloc H cert fs fp (by omega)]
   exact vt_linP_own hm (by omega) (by omega)
@@ -173,16 +208,17 @@ theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «ve
 set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< 743`** on a memory holding `linP`, with the values the bus sides read. -/
 theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : MemL rd (H.linP B fs S₀ fp))
-    (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
+    (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
-      (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
+      (∀ i < 8, σv (.n (v% "kb[0]" + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
       (∀ x < lit% nSideBlocks, σv (.n (vtBoffV x)) = gen ^ (stackOffsets (vtSizesP H.lm H.τ)).1.getD x 0) ∧
-      (∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) = gen ^ (stackOffsets (vtSizesC H.τ)).1.getD x 0) ∧
+      (∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) = gen ^ (stackOffsets (vtSizesC H.τ)).1.getD x
+          0) ∧
       (∀ t < 6, σv (.n (vtShLen t)) = gen ^ (H.point.length - H.τ t)) ∧
-      σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") ∧
+      σv (.n v% "zeta1") = w v% "zeta1" ∧
       (∀ t < 6, σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15)) ∧
       (∀ t < 6, σv (.n (vtPadV t)) = paddingWeight (H.point.take (H.τ t)) (vtRw H.rows t)) ∧
-      (∀ i < 4, σv (.n ((val% «verify_tables» "group_key") + i)) = w ((val% «verify_tables» "group_key") + i)) ∧
+      (∀ i < 4, σv (.n (v% "group_key" + i)) = w (v% "group_key" + i)) ∧
       (∀ t < 6, σv (.n (vtShV t + 10)) = gen ^ (8 * (H.point.length - H.τ t + 1)) ∧
         σv (.n (vtShV t + 14)) = gen ^ (4 * (H.point.length - H.τ t + 1))) := by
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
@@ -196,21 +232,21 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
   obtain ⟨a03, aSh, a16, -, -, -, -⟩ := vtAllocVars_at
   have own := fun {j v : ℕ} (hj : j < lit% vtOwnZ) (hv : vtAllocVars.getD j 0 = v) ↦
     vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw hj hv
-  have o0 : ReadsAt rd (w (val% «verify_tables» "group_key")) (vtGKeyW H.lm H.τ) := by
+  have o0 : ReadsAt rd (w v% "group_key") (vtGKeyW H.lm H.τ) := by
     simpa [VtHonest.ownW0_head H B (j := 0) (by norm_num)] using own (j := 0) (by norm_num) (a03 0 (by norm_num))
-  have o1 : ReadsAt rd (w (val% «verify_tables» "group_size")) (vtGSizeW H.lm H.τ) := by
+  have o1 : ReadsAt rd (w v% "group_size") (vtGSizeW H.lm H.τ) := by
     simpa [VtHonest.ownW0_head H B (j := 1) (by norm_num)] using own (j := 1) (by norm_num) (a03 1 (by norm_num))
-  have o2 : ReadsAt rd (w (val% «verify_tables» "group_base")) (vtGBaseW H.lm H.τ) := by
+  have o2 : ReadsAt rd (w v% "group_base") (vtGBaseW H.lm H.τ) := by
     simpa [VtHonest.ownW0_head H B (j := 2) (by norm_num)] using own (j := 2) (by norm_num) (a03 2 (by norm_num))
-  have o3 : ReadsAt rd (w (val% «verify_tables» "group_order")) (vtGOrdW H.lm H.τ) := by
+  have o3 : ReadsAt rd (w v% "group_order") (vtGOrdW H.lm H.τ) := by
     simpa [VtHonest.ownW0_head H B (j := 3) (by norm_num)] using own (j := 3) (by norm_num) (a03 3 (by norm_num))
-  have oZ1 : ReadsAt rd (w (val% «verify_tables» "zeta1")) (H.point.map (1 + ·)) := by
+  have oZ1 : ReadsAt rd (w v% "zeta1") (H.point.map (1 + ·)) := by
     simpa [VtHonest.ownW0_mid H B (k := 0) (by norm_num)] using own (j := 16) (by norm_num) a16
   have oSh : ∀ t < 6, ReadsAt rd (w (vtShV t + 11)) (vtShEqW H.point H.τ t) ∧
       ReadsAt rd (w (vtShV t + 15)) (vtShGW H.point H.τ t) := fun t ht ↦
     ⟨(VtHonest.ownW0_sh H B ht).1 ▸ own (j := 4 + 2 * t) (by omega) (aSh t ht).1,
       (VtHonest.ownW0_sh H B ht).2 ▸ own (j := 5 + 2 * t) (by omega) (aSh t ht).2⟩
-  have hrows : ∀ t < 6, LoadHolds rd (σv (.n (val% «verify_tables» "table_rows"))) t (eOfNat (vtRw H.rows t)) := by
+  have hrows : ∀ t < 6, LoadHolds rd (σv (.n v% "table_rows")) t (eOfNat (vtRw H.rows t)) := by
     intro t ht
     have e : (H.args B).getD 7 0 = ptr B.rows := rfl
     rw [p 7 (by norm_num), e]
@@ -228,10 +264,10 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
   have wPad : ∀ t < 6, w (vtPadV t) = paddingWeight (H.point.take (H.τ t)) (vtRw H.rows t) ∧
       w (vtPadV t + 1) = PadLead (H.τ t) (vtRw H.rows t) ∧ w (vtPadV t + 2) = PadRest (H.τ t) (vtRw H.rows t) := by
     intro t ht
-    have h1 : vtPadV t + 2 < (val% «verify_tables» "x@6") := by interval_cases t <;> decide
+    have h1 : vtPadV t + 2 < v% "x@6" := by interval_cases t <;> decide
     obtain ⟨e0, e1, e2⟩ := vtWb_pad H cert fs fp ht
     exact ⟨(hw _ (by omega)).trans e0, (hw _ (by omega)).trans e1, (hw _ h1).trans e2⟩
-  have w768 : w (val% «verify_tables» "zeta1_done") = 0 :=
+  have w768 : w v% "zeta1_done" = 0 :=
     (hw _ (by decide)).trans (vtWb_misc H cert fs fp).1
   obtain ⟨sV, skb, sGrp, sP, sC, sPad, sSh, s699, sSz, sSp⟩ :=
     vtS_complete (rd := rd) (w := w) (args := H.args B) hl (hlow.mono hκ) hlm H.point hμ33 H.τ (vtRw H.rows)
@@ -245,7 +281,7 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
 set_option maxRecDepth 20000 in
 /-- **The bus sides' hypotheses before the bytecode's value** on a memory holding `linP`. -/
 theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :
     VtBHypA rd w (H.args B) ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bv, H.values, H.bc, H.pi⟩ := by
   obtain ⟨sV, skb, sP, sC, sSh, s699, sSp, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm hw
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
@@ -271,9 +307,10 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
     show LoadHolds rd (ptr B.pool) i _
     rw [List.getD_eq_getElem H.xs5 0 (by omega)]
     exact m4 i (by omega)
-  have hwB := fun {i : ℕ} (hi : i < (val% «verify_tables» "x@6")) ↦ hw i hi
+  have hwB := fun {i : ℕ} (hi : i < v% "x@6") ↦ hw i hi
   exact
-    { hl := hl, hlow := hlow.mono hκ, hml := hμ33, hlmμ := hlmμ, h19 := h19, h1p := le_trans (by norm_num) h19, hpi := rfl, hr := hr, hτμ := hτμ,
+    { hl := hl, hlow := hlow.mono hκ, hml := hμ33, hlmμ := hlmμ, h19 := h19, h1p := le_trans (by norm_num) h19,
+        hpi := rfl, hr := hr, hτμ := hτμ,
       hmu := rfl, hz := mZeta, hxl := hx5, hcur := hcur, hpool := hpool, hidxc := mIdxc,
       hcap := ⟨S₀, ptrAt_of_reads mFs⟩,
       ekb := skb, eoP := sP, eoC := sC, eSh := sSh, e699 := s699, eSp := sSp,
@@ -288,11 +325,13 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
       hdigP := fun i hi ↦ (VtHonest.ownW0_P H B hi) ▸ own (j := 22 + i) (by omega) (aP i hi),
       hdigC := fun i hi ↦ (VtHonest.ownW0_C H B hi) ▸ own (j := lit% vtOwnC + i) (by omega) (aC i hi),
       hwF := fun b hb ↦ by
-        have h1 : vtFwW b + 11 < (val% «verify_tables» "x@6") := by interval_cases b <;> decide
+        have h1 : vtFwW b + 11 < v% "x@6" := by interval_cases b <;> decide
         exact ⟨(hwB (by omega)).trans (vtWb_fw H cert fs fp hb).1, (hwB h1).trans (vtWb_fw H cert fs fp hb).2⟩,
-      hwP := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.1 i hi; simp only [vtSelKP] at this; omega)).trans (vtWb_push H cert fs fp hi).1,
+      hwP := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.1 i hi; simp only [vtSelKP] at this; omega)).trans
+          (vtWb_push H cert fs fp hi).1,
         (hwB (vtSelK_lt.1 i hi)).trans (vtWb_push H cert fs fp hi).2⟩,
-      hwC := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.2 i hi; simp only [vtSelKC] at this; omega)).trans (vtWb_count H cert fs fp hi).1,
+      hwC := fun i hi ↦ ⟨(hwB (by have := vtSelK_lt.2 i hi; simp only [vtSelKC] at this; omega)).trans
+          (vtWb_count H cert fs fp hi).1,
         (hwB (vtSelK_lt.2 i hi)).trans (vtWb_count H cert fs fp hi).2⟩,
       hwI := ⟨(hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.1,
         (hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.2.1,
@@ -301,7 +340,7 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
 set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< selector_sums[2]`** on a memory holding `linP`. -/
 theorem vtP_holds (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :
     ∀ s ∈ vtPre.take (pos% «verify_tables» "selector_sums[2]"), VSH (coreProgram.Rel rd) rd σv s := by
   obtain ⟨sV, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm hw
   have hB := vtB_completeA (vtP_hypA H B cert fs S₀ fp hκ h hs hlow hm hw)

@@ -25,6 +25,8 @@ power.
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "check_opening_terminal"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
@@ -51,8 +53,8 @@ def cLow (e : ℕ → ℕ) (j : ℕ) : ℕ := e (claimKappaSrc j) + claimKappaAd
 `chi_eq_chain` at its low length, and the column's selector. -/
 noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (j : ℕ) : E :=
   match termKind j with
-  | 0 => L * valOf rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
-  | 1 => L * valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
+  | 0 => L * valOf rd (σ (.n v% "zeta_eq_chain")) (cLow e j) * σ (.n (selV (termCol j)))
+  | 1 => L * valOf rd (σ (.n v% "chi_eq_chain")) (cLow e j) * σ (.n (selV (termCol j)))
   | _ => 0
 
 /-- **A low length**: `kb[src]·g^adj`. -/
@@ -74,7 +76,7 @@ theorem zrT_sound {ch kr sel lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^
     (hl : σ (.n lr) = L) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (zrT ch kr sel lr r acc) next kret) :
     σ (.n (r + 4)) = σ (.n acc) + L * valOf rd (σ (.n ch)) n * σ (.n sel) ∧
-      σ (.n (r + 5)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
+      σ (.n (r + 5)) = L * σ (.n v% "lam_cl") ∧ next := by
   simp only [zrT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨e0, l1, e2, e3, e4, e5, hn⟩ := h
   rw [e0, hkr, loadHolds_mul_gen_pow, Nat.add_zero] at l1
@@ -112,7 +114,7 @@ theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = ge
     {L : E} (hl : σ (.n lr) = L) {rest : List Stmt} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ ((claimT j r acc lr).1 ++ rest) next kret) :
     σ (.n (claimT j r acc lr).2.2.1) = σ (.n acc) + claimTerm rd σ e L j ∧
-      σ (.n (claimT j r acc lr).2.2.2) = (if termKind j < 2 then L * σ (.n (val% «check_opening_terminal» "lam_cl")) else L) ∧
+      σ (.n (claimT j r acc lr).2.2.2) = (if termKind j < 2 then L * σ (.n v% "lam_cl") else L) ∧
       Stmt.HoldsList C rd σ rest next kret := by
   rcases hk : termKind j with _ | _ | k
   · simp only [claimT, claimTerm, hk, List.append_assoc] at h ⊢
@@ -132,7 +134,7 @@ theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = ge
 and `rk` counting the kept claims, the sum's value is the start plus every claim's term at its
 power, and the final power is `λ^(1 + rk (s + n))`. -/
 theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {rk : ℕ → ℕ}
-    {lam : E} (h9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lam) :
+    {lam : E} (h9 : σ (.n v% "lam_cl") = lam) :
     ∀ (n s r acc lr : ℕ) {next : Prop} {kret : List E → Prop},
       (∀ j < s + n, rk (j + 1) = rk j + if termKind j < 2 then 1 else 0) →
       σ (.n lr) = lam ^ (1 + rk s) →

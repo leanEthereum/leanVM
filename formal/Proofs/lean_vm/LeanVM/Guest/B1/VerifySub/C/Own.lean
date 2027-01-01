@@ -10,18 +10,18 @@ module
 public import LeanVM.Guest.B1.VerifySub.C.Flat
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.KernelLit
 import LeanVM.Guest.ValRef
 import LeanVM.Protocol.Verifier.EqKernel
-import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.LitRef
 
 /-!
 # The own buffers
 
-`vs_allocs` (by the kernel): `verify_sub`'s seventeen allocations, in order, are `claim_pool` (`N_CLAIMS` words), `stream`
-(`STREAM_CAP`), `table_rows` (`N_TABLES`), `dims_g` (`N_TABLES + 1`), `kappa_base` (`N_TABLES + 2`), `zeta`, `ood_z`,
-`bc_point`, `fp_tree`, `chi`, `idx_tab`, `z_vals`, `slices`, `rho`, `word_weights`, the ring map's
-challenges and `c_table`, all of static sizes (`vsSizes`).
+`vs_allocs` (by the kernel): `verify_sub`'s seventeen allocations, in order, are `claim_pool` (`N_CLAIMS` words),
+`stream` (`STREAM_CAP`), `table_rows` (`N_TABLES`), `dims_g` (`N_TABLES + 1`), `kappa_base` (`N_TABLES + 2`), `zeta`,
+`ood_z`, `bc_point`, `fp_tree`, `chi`, `idx_tab`, `z_vals`, `slices`, `rho`, `word_weights`, the ring map's challenges
+and `c_table`, all of static sizes (`vsSizes`).
 
 Words fixed by the run alone (`vsStreamW`, `vsDimsW`, `vsKbW`): the stream padded to `childStreamCap`
 (`Hints.childHints`' `"stream"`), the row counts, `dims_g` (`g^logMem`, then the tables' heights as `count`,
@@ -36,12 +36,12 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- The allocations' values, in order. -/
-def vsAllocVars : List ℕ :=
-  [val% «verify_sub» "claim_pool", val% «verify_sub» "stream", val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "zeta", val% «verify_sub» "ood_z", val% «verify_sub» "bc_point", val% «verify_sub» "fp_tree", val% «verify_sub» "chi", val% «verify_sub» "idx_tab", val% «verify_sub» "z_vals", val% «verify_sub» "slices", val% «verify_sub» "rho", val% «verify_sub» "word_weights", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table"]
+kernel_lit compiled vsAllocVars : List ℕ :=
+  (vsCPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map (·.1.idx)
 
-/-- The own buffers' sizes. -/
-def vsSizes : List ℕ :=
-  [lit% Tables.nClaims, 4096, 6, 7, 8, 34, 32, 4, 30, 34, 34, 39, 64, 35, lit% nVirtualCols, 16, 64]
+/-- The own buffers' sizes, each a numeral. -/
+kernel_lit compiled vsSizes : List ℕ :=
+  (vsCPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).filterMap (·.2.getLeft?)
 
 /-- **The allocations, by the kernel**: their values and sizes. -/
 theorem vs_allocs : vsCPre.filterMap LeanVM.Core.Memory.Stmt.allocSz =

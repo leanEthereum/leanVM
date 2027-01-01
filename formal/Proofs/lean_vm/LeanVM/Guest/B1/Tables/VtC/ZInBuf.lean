@@ -27,6 +27,8 @@ words of `zc_rounds`, the last one `3n` on) and the first running product (of th
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -47,14 +49,17 @@ theorem vt_load_rest {a len : ℕ} {rest : List Stmt}
 
 /-- **The loads of `vtZLo ..< vtZHi`** read the records and the running products. -/
 theorem vtZ_inBuf (hl : args.length = 16) {n : ℕ} (hn : σv (.n
-    (val% «verify_tables» "g_zc_n")) = gen ^ n) (hn34 : n ≤ 34)
-    {bufs : List (E × ℕ)} (bR : (σv (.n (val% «verify_tables» "zc_rounds")),
-    105) ∈ bufs) (bC : (σv (.n (val% «verify_tables» "zc_cprod")), 35) ∈ bufs) :
+    v% "g_zc_n") = gen ^ n) (hn34 : n ≤ 34)
+    {bufs : List (E × ℕ)} (bR : (σv (.n v% "zc_rounds"),
+    105) ∈ bufs) (bC : (σv (.n v% "zc_cprod"), 35) ∈ bufs) :
     LoadsInBuf σv bufs ((vtPre.drop vtZLo).take (vtZHi - vtZLo)) := by
-  have vL : σv (.n (val% «verify_tables» "zc_last")) = σv (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * n) := by
-    rw [zM hl (pos% «verify_tables» "zc_last") (val% «verify_tables» "zc_last") (val% «verify_tables» "zc_rounds") (val% «verify_tables» "zc_last~1") (by omega) (by omega) (by decide +kernel),
-      zM hl (pos% «verify_tables» "zc_last~1") (val% «verify_tables» "zc_last~1") (val% «verify_tables» "zc_last~0") (val% «verify_tables» "g_zc_n") (by omega) (by omega) (by decide +kernel),
-      zM hl (pos% «verify_tables» "zc_last~0") (val% «verify_tables» "zc_last~0") (val% «verify_tables» "g_zc_n") (val% «verify_tables» "g_zc_n") (by omega) (by omega) (by decide +kernel), hn]
+  have vL : σv (.n v% "zc_last") = σv (.n v% "zc_rounds") * gen ^ (3 * n) := by
+    rw [zM hl (pos% «verify_tables» "zc_last") v% "zc_last" v% "zc_rounds" v% "zc_last~1" (by omega) (by omega)
+        (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_last~1") v% "zc_last~1" v% "zc_last~0" v% "g_zc_n" (by omega) (by omega)
+          (by decide +kernel),
+      zM hl (pos% «verify_tables» "zc_last~0") v% "zc_last~0" v% "g_zc_n" v% "g_zc_n" (by omega) (by omega)
+          (by decide +kernel), hn]
     ring
   intro d p off hm
   have hr := vt_load_rest zRest_eq hm
@@ -66,9 +71,9 @@ theorem vtZ_inBuf (hl : args.length = 16) {n : ℕ} (hn : σv (.n
   · exact vt_inBuf_direct bR (by norm_num)
   · exact vt_inBuf_direct bR (by norm_num)
   · exact vt_inBuf_direct bC (by norm_num)
-  · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
-  · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
-  · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n v% "zc_rounds"), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n v% "zc_rounds"), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n v% "zc_rounds"), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
 
 /-- **`vtZtLo ..< vtZtHi` loads nothing.** -/
 theorem vtZt_inBuf {bufs : List (E × ℕ)} :

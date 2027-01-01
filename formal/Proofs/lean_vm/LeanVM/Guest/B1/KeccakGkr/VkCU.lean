@@ -12,6 +12,8 @@ import LeanVM.Guest.B1.KeccakGkr.FlatGI
 import LeanVM.Guest.B1.Common.Vc
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The frames
@@ -22,6 +24,8 @@ the steps and the opening compute: `VkCU1`, `VkCU2`), and their returns what the
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory
@@ -72,7 +76,7 @@ theorem rets_map {k : ℕ} (hk : k < 15)
     (vkCalls.getD k default).2.2.2.map (D.σA fs cert rd A fp outs) = (outs.getD k ([], [])).1 := by
   refine List.ext_getElem (by rw [List.length_map, hlen]) fun j h1 h2 ↦ ?_
   rw [List.length_map] at h1
-  rw [List.getElem_map, ← List.getD_eq_getElem _ (.n 0) h1, σA_ret hk h1, List.getD_eq_getElem _ 0 h2]
+  rw [List.getElem_map, ← List.getD_eq_getElem _ (.n v% "fs0") h1, σA_ret hk h1, List.getD_eq_getElem _ 0 h2]
 
 theorem layer_rets_len (hc : D.Ctx fs cert κ rd A fp fps outs dems) {k : ℕ} (hk : k < 12) :
     (outs.getD k ([], [])).1.length = 2 := by
@@ -105,8 +109,9 @@ theorem layer0_args (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have e2 : D.σA fs cert rd A fp outs (.n (step0I + 2)) = _ := t1
   have e4 : D.σA fs cert rd A fp outs (.n (step0I + 4)) = _ := t3
   have e6 : D.σA fs cert rd A fp outs (.n (step0I + 6)) = _ := t5
-  rw [show (vkCalls.getD 0 default).2.2.1 = [.n step0I, .n 89, .n 91, .n (step0I + 2), .n (step0I + 4),
-      .n 27, .n 41, .n 92, .n (step0I + 6), .n (step0I - 1), .n 9] from rfl]
+  rw [show (vkCalls.getD 0 default).2.2.1 = [.n step0I, .n v% "committed_cell[0]", .n v% "committed_cell[1]",
+      .n (step0I + 2), .n (step0I + 4),
+      .n v% "step_g@2", .n v% "rem_g@3", .n v% "claims", .n (step0I + 6), .n (step0I - 1), .n v% "stream"] from rfl]
   simp only [layKid]
   simp only [layerSp]
   simp only [cells, ↓reduceIte]
@@ -146,8 +151,8 @@ theorem layerK_args (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   rw [← ecur] at r1
   rw [ec, show stepCall k =
     (none, fn_idx% «keccak_layer__L0», [.n (stepB k - 2), .n (stepTI k (stepB k)),
-      .n (stepTI k (stepB k) + 1), .n (stepB k - 1), .n (stepTI k (stepB k) + 3), .n 27, .n 41,
-      .n (stepTI k (stepB k) + 5), .n (stepTI k (stepB k) + 7), .n (stepTI k (stepB k) - 1), .n 9],
+      .n (stepTI k (stepB k) + 1), .n (stepB k - 1), .n (stepTI k (stepB k) + 3), .n v% "step_g@2", .n v% "rem_g@3",
+      .n (stepTI k (stepB k) + 5), .n (stepTI k (stepB k) + 7), .n (stepTI k (stepB k) - 1), .n v% "stream"],
       [.n (stepTI k (stepB k) + 8), .n (stepTI k (stepB k) + 9)]) from rfl]
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
   simp only [Nat.add_sub_cancel] at r0 r1
@@ -202,18 +207,18 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   · obtain rfl | rfl | rfl : i = 12 ∨ i = 13 ∨ i = 14 := by omega
     · rw [kids_12]
       refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show [D.σA fs cert rd A fp outs (.n 633), D.σA fs cert rd A fp outs (.n 606),
-          D.σA fs cert rd A fp outs (.n 632), D.σA fs cert rd A fp outs (.n 7)] = _
+      · show [D.σA fs cert rd A fp outs (.n v% "fs0@13~4"), D.σA fs cert rd A fp outs (.n v% "cursor@13"),
+          D.σA fs cert rd A fp outs (.n v% "value@1"), D.σA fs cert rd A fp outs (.n v% "z_vals")] = _
         rw [b679, e652, e678, p7]; rfl
       · show (vkCalls.getD 12 default).2.2.2.map _ = _
         exact rets_map (by norm_num) (by rw [u_kid4 hc, l12]; rfl)
     · rw [kids_13]
       refine ⟨rfl, ?_, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show decide (D.σA fs cert rd A fp outs (.n 663) ≠ 0) = true
+      · show decide (D.σA fs cert rd A fp outs (.n v% "s45#1") ≠ 0) = true
         exact decide_eq_true n709
-      · show [D.σA fs cert rd A fp outs (.n 664), D.σA fs cert rd A fp outs (.n 11),
-          D.σA fs cert rd A fp outs (.n 53), D.σA fs cert rd A fp outs (.n 666),
-          D.σA fs cert rd A fp outs (.n 660), D.σA fs cert rd A fp outs (.n 668)] = _
+      · show [D.σA fs cert rd A fp outs (.n v% "s45#2"), D.σA fs cert rd A fp outs (.n v% "pack_g"),
+          D.σA fs cert rd A fp outs (.n v% "rounds"), D.σA fs cert rd A fp outs (.n v% "s45#4"),
+          D.σA fs cert rd A fp outs (.n v% "last_point"), D.σA fs cert rd A fp outs (.n v% "s45#6")] = _
         rw [e710, h11, b53, e712, e706, e714]
         simp only [kidL, rounds_len h, nm]
       · show ([] : List V).map _ = _
@@ -222,8 +227,8 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
         rw [ho.1]; rfl
     · rw [kids_14]
       refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show [D.σA fs cert rd A fp outs (.n 674), D.σA fs cert rd A fp outs (.n 675),
-          D.σA fs cert rd A fp outs (.n 676), D.σA fs cert rd A fp outs (.n 673)] = _
+      · show [D.σA fs cert rd A fp outs (.n v% "opened_fs"), D.σA fs cert rd A fp outs (.n v% "sp@2~4"),
+          D.σA fs cert rd A fp outs (.n v% "opened_value"), D.σA fs cert rd A fp outs (.n v% "slot_z")] = _
         rw [e720, e721, e722, e719]; rfl
       · show (vkCalls.getD 14 default).2.2.2.map _ = _
         obtain ⟨q, hq, -⟩ := ctx_kid6 hc
