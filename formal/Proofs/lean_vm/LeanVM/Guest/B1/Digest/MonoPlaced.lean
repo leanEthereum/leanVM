@@ -243,7 +243,7 @@ theorem mb_sigma {Lin : Layout} {eP L n c0 : ℕ} {o : ℕ → ℕ} {cells : Lis
   set σ := mbMap.sig ρ with hσ
   have v8 : σ (.n (val% «child_claim_list_mono» "chain~8")) = gen ^ (monoRec * frames n) := by
     rw [s_c8, hbb, hgg]
-    have hx : ∀ x : E, x * x * x * (x * x * x) * x * (x * x * x * (x * x * x) * x) = x ^ 14 := fun x => by ring
+    have hx : ∀ x : E, x * x * x * (x * x * x) * (x * x * x * (x * x * x)) * x = x ^ 13 := fun x => by ring
     simp only [monoSize, hx, word_gen]
     rw [show gen ^ a * gen ^ b * gen = gen ^ (a + b + 1) by rw [pow_succ, pow_add], ← pow_mul, hfr, Nat.mul_comm]
   have hL64 : monoRec * frames n < 2 ^ 64 - 1 := by rw [hfr]; simp only [monoRec]; omega
