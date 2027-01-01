@@ -661,7 +661,7 @@ mod tests {
             if let Some(cell) = cell {
                 exec.mem.cell_mut(cell).word += F192::ONE;
             }
-            let program = program((20..33).map(|cell| exec.mem.word(cell)).collect(), named);
+            let program = program((20..32).map(|cell| exec.mem.word(cell)).collect(), named);
             FLIPPED_COLUMNS.set(columns);
             assert_eq!(verdict(&program, exec, blocks, pi), expected, "{what}");
         }
