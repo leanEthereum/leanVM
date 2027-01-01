@@ -18,8 +18,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 * `OsSt.Below`: the state's carried values (its sponge, cursor, claim, padding run) and
   materializations lie below its next free value.
 * `SpHeld rd σ run sp S`: the sponge holds the state `S`: under `run` the output run at `sp` holds
-  its cells (`RunOf`), else the memory holds its cells `8 .. 12` at the pointer `σ sp` (`PtrAt`).
-* `RunHeld rd p S`: the memory holds the state `S`'s thirteen cells at `p` (where a materialized
+  its cells (`RunOf`), else the memory holds its cells `8 .. 11` at the pointer `σ sp` (`PtrAt`).
+* `RunHeld rd p S`: the memory holds the state `S`'s twelve cells at `p` (where a materialized
   output run lies): a run of `S` there (`RunHeld.stateAt`), the pointer naming it
   (`RunHeld.ptrAt`).
 * `osCurS_blk`, `osMatS_blk`: a materialized pointer (the cursor; a fixed buffer's, as the plan
@@ -41,10 +41,10 @@ variable {C : CallRel} {rd : Reader}
 /-- The state's carried values and materializations lie below its next free value. -/
 structure OsSt.Below (st : OsSt) : Prop where
   sp : st.sp < st.k
-  run : st.run = true → st.sp + 13 ≤ st.k
+  run : st.run = true → st.sp + 12 ≤ st.k
   cb : st.cb < st.k
   claim : st.claim < st.k
-  pad : ∀ p, st.pad = some p → p + 5 ≤ st.k
+  pad : ∀ p, st.pad = some p → p + 4 ≤ st.k
   mats : MatsBelow st.k st.mats
 
 /-- The carried pointer, claim and cursor on a valuation agreeing below the next free value. -/
@@ -56,19 +56,18 @@ theorem OsSt.agree {st : OsSt} (hb : st.Below) {σ σ' : Val} (ha : AgreeBelow s
 theorem OsSt.padOk_agree {st : OsSt} (hb : st.Below) {σ σ' : Val} (ha : AgreeBelow st.k σ σ')
     (hp : PadOk σ st.pad) : PadOk σ' st.pad := fun p e ↦ by
   have h := hb.pad p e
-  obtain ⟨a0, a1, a2, a3, a4⟩ := hp p e
+  obtain ⟨a0, a1, a2, a3⟩ := hp p e
   exact ⟨by rw [ha _ (by omega)]; exact a0, by rw [ha _ (by omega)]; exact a1,
-    by rw [ha _ (by omega)]; exact a2, by rw [ha _ (by omega)]; exact a3,
-    by rw [ha _ (by omega)]; exact a4⟩
+    by rw [ha _ (by omega)]; exact a2, by rw [ha _ (by omega)]; exact a3⟩
 
 /-! ## The sponge -/
 
 /-- **The sponge holds the state `S`**: under `run` the output run at `sp` holds its cells, else
-the memory holds its cells `8 .. 12` at the pointer `σ sp`. -/
+the memory holds its cells `8 .. 11` at the pointer `σ sp`. -/
 def SpHeld (rd : Reader) (σ : Val) (run : Bool) (sp : ℕ) (S : KeccakState) : Prop :=
-  if run then RunOf σ (osRun sp 13) S else PtrAt rd (σ (.n sp)) S
+  if run then RunOf σ (osRun sp 12) S else PtrAt rd (σ (.n sp)) S
 
-theorem osRun_getD {sp k : ℕ} (hk : k < 13) : (osRun sp 13).getD k default = .n (sp + k) := by
+theorem osRun_getD {sp k : ℕ} (hk : k < 12) : (osRun sp 12).getD k default = .n (sp + k) := by
   simp [osRun, List.getD_eq_getElem?_getD, hk]
 
 /-- The sponge on a valuation agreeing below the next free value. -/
@@ -89,17 +88,17 @@ theorem OsSt.spHeld_agree {st : OsSt} (hb : st.Below) {rd : Reader} {σ σ' : Va
 
 /-! ## A permutation's output run in memory -/
 
-/-- **The memory holds the state `S`'s run at `p`**: its thirteen cells in layout `0` at
-`p·g^k`, `k < 13`. -/
+/-- **The memory holds the state `S`'s run at `p`**: its twelve cells in layout `0` at
+`p·g^k`, `k < 12`. -/
 def RunHeld (rd : Reader) (p : E) (S : KeccakState) : Prop :=
-  ∀ k (hk : k < 13), LoadHolds rd p k (cellsOfState S false ⟨k, hk⟩)
+  ∀ k (hk : k < 12), LoadHolds rd p k (cellsOfState S false ⟨k, hk⟩)
 
 /-- A run held at `p` is a run of `S` there. -/
 theorem RunHeld.stateAt {rd : Reader} {p : E} {S : KeccakState} (h : RunHeld rd p S) :
     StateAt rd p S :=
   ⟨(h 0 (by omega)).1, fun k hk _ hw ↦ loadHolds_unique hw (h k hk)⟩
 
-/-- A run held at `p` lies at its pointer: the five words a permutation from `p` loads. -/
+/-- A run held at `p` lies at its pointer: the four words a permutation from `p` loads. -/
 theorem RunHeld.ptrAt {rd : Reader} {p : E} {S : KeccakState} (h : RunHeld rd p S) :
     PtrAt rd p S := fun j hj ↦ by
   have := h (8 + j) (by omega)

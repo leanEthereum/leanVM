@@ -27,9 +27,9 @@ theorem windows_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h 
   let rows := rowPrefix x.gamma rho xs initRow
   have hinit : initRow.size = 64 := NativeVm.Math.Keccak.slotRow_size ..
   have hsize (v : Nat) : (rows v).size = 64 := (prefix_size ..).trans hinit
-  have hfinal : rows 100 = x.windowed inst first rho := rfl
+  have hfinal : rows 99 = x.windowed inst first rho := rfl
   have hslots := slots_size h0.ready
-  let rec loop (v : Nat) (hv : v < 100) (u : MachineState)
+  let rec loop (v : Nat) (hv : v < 99) (u : MachineState)
       (hpU : u.pc = Host.addrOf (k + b18Offset)) (hb : Body m0 u.data) (hr : EntryRegs m0 u.data v)
       (hso : NativeRustcVm.SameOutside st.data.dmem u.data.dmem (Changed m0 temporaries))
       (hk : Kept st.data.dmem u.data.dmem) (hrow : EWsAt u.data.dmem (committedA m0) (rows v).toList) :
@@ -54,13 +54,13 @@ theorem windows_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h 
       rw [he]; exact hs02
     have hk03 : Kept st.data.dmem u3.data.dmem := by rw [he]; exact hk02
     have hrow3 : EWsAt u3.data.dmem (committedA m0) (rows (v + 1)).toList := by rw [he]; exact hr2'
-    by_cases hdone : v + 1 = 100
+    by_cases hdone : v + 1 = 99
     · rw [ite_eq_left hdone] at ht3
       rw [hdone, hfinal] at hrow3
       exact .done _ ⟨ht3, keep_ready h h0.ready hb3 hk03 hs03, hrow3⟩
     · rw [ite_eq_right hdone] at ht3
       exact loop (v + 1) (by omega) u3 ht3.1 hb3 ht3.2 hs03 hk03 hrow3
-  termination_by 100 - v
+  termination_by 99 - v
   exact loop 0 (by decide) st hpc h0.ready.body ⟨h0.r14, h0.rbx, h0.r12⟩ (fun _ _ ↦ rfl)
     (fun _ hq ↦ hq) h0.committed
 

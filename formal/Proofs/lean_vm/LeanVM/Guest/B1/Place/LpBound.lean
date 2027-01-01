@@ -115,7 +115,7 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hSQ : S * (192 / d) ≤ qWins)
     (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
-    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 15) + 12 ≤ fs loop)
     (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
     (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B)) :
     lpN fs name loop S d cd ≤ B := by
@@ -126,14 +126,14 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
   set S0 : KeccakState := Vector.replicate 25 0 with hS0
   set w : ℕ → E := fun j ↦ if j = 0 then 0 else challengeOf (sqStates S0 j) with hwd
   set pE := 256 + qWins + M with hpE
-  set fp0 := pE + 13 with hfp0
+  set fp0 := pE + 12 with hfp0
   set tabW : List E := (List.range 256).map eOfNat with htabW
   set posW : List E := (List.range M).map fun k ↦ eOfNat (qwPosOf d (w (k / Q)) (k % Q))
     with hposW
   set ptrW : List E := (List.range M).map fun k ↦
     qwPtrAt cert (dqwName d cd) (lpDecPos fs name loop S d cd fp0 (k / Q)) d cd (k % Q) with hptrW
   set Lin0 : Layout := [(0, tabW), (256, posW), (256 + qWins, ptrW), (pE, cellsList S0)] with hLin0
-  have hlC : (cellsList S0).length = 13 := by simp [cellsList]
+  have hlC : (cellsList S0).length = 12 := by simp [cellsList]
   have hLW : Within Lin0 0 fp0 := by
     intro q hq
     simp only [hLin0, List.mem_cons, List.not_mem_nil, or_false] at hq

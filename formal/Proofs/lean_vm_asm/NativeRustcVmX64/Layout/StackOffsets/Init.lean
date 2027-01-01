@@ -168,11 +168,11 @@ theorem u64_of {v : BitVec 64} {t : Nat} (h : v.toNat = t) : UInt64.ofBitVec v =
 variable {m0 : MachineData}
 
 theorem ob_add (m0 : MachineData) (x : Nat) :
-    ob m0 + BitVec.ofNat 64 x = off (stackBelow m0 848) (16 + x) := by
+    ob m0 + BitVec.ofNat 64 x = off (stackBelow m0 832) (16 + x) := by
   rw [ob_eq, off_add]
 
 /-- **`c` words written** into the order array from word `j`. -/
-theorem ords_write {j c : Nat} {d d' : Mem 64} (hst : StackOk m0 864) (h : Ords (ob m0) j d)
+theorem ords_write {j c : Nat} {d d' : Mem 64} (hst : StackOk m0 848) (h : Ords (ob m0) j d)
     (hle : 8 * (j + c) ≤ lit% (8 * stackedCount))
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (ob m0 + BitVec.ofNat 64 (8 * j))
       (8 * c)))
@@ -200,10 +200,10 @@ theorem wf_one {d : MachineData} {a : BitVec 64} {l : Nat} {vars : Nat → BitVe
   Env.wf_of ⟨⟨hm, hn⟩, trivial⟩ (List.pairwise_singleton _ _)
 
 /-- The order array's bytes from word `j`, mapped and not wrapping, in a body. -/
-theorem ord_ok {d : MachineData} {oo : Nat} (hst : StackOk m0 864) (hb : B m0 oo d) {o l : Nat}
-    (hl : 16 + o + l ≤ 848) :
-    NativeRustcVm.Mapped d.dmem (off (stackBelow m0 848) (16 + o)) l ∧
-      NativeRustcVm.NoWrap (off (stackBelow m0 848) (16 + o)) l := by
+theorem ord_ok {d : MachineData} {oo : Nat} (hst : StackOk m0 848) (hb : B m0 oo d) {o l : Nat}
+    (hl : 16 + o + l ≤ 832) :
+    NativeRustcVm.Mapped d.dmem (off (stackBelow m0 832) (16 + o)) l ∧
+      NativeRustcVm.NoWrap (off (stackBelow m0 832) (16 + o)) l := by
   have hnw := fb_noWrap hst
   unfold NativeRustcVm.NoWrap at hnw
   refine ⟨Mapped.keeps (mapped_off (frame_mapped hst (by decide)) (by omega)) hb.fr.kept, ?_⟩
@@ -222,7 +222,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     Eventually (step1 Host.exe) (fun s ↦ Post m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset) ∧
       n m0 ≤ cap m0 ∧ B m0 8 s.data ∧ Regs m0 s.data ∧ reg s.data .r13 = ob m0))
       ⟨m0, label NativeRustcVmX64.Vm.StackOffsets.entryLabel⟩ := by
-  have hst : StackOk m0 864 := hpre.1
+  have hst : StackOk m0 848 := hpre.1
   have hfnw := fb_noWrap hst
   unfold NativeRustcVm.NoWrap at hfnw
   have hfb := fb_toNat hst
@@ -232,14 +232,14 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   rw [show Labels.label NativeRustcVmX64.Vm.StackOffsets.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b0Offset) from hp.label NativeRustcVmX64.Vm.StackOffsets.entry_at]
   have hg := hpre.2.2.2.2.2.2.2
   have hslot := hg.1 "memset" (by simp)
-  have hap := apart_frame hslot.2.2.1 hst.1 (show 848 ≤ stackOffsetsStack by decide)
-  have hwf0 : (frameEnv m0 m0 848 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hap := apart_frame hslot.2.2.1 hst.1 (show 832 ≤ stackOffsetsStack by decide)
+  have hwf0 : (frameEnv m0 m0 832 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset)).toBitVec).WF :=
     frame_wf ⟨frame_mapped hst (by decide), frame_noWrap hst (by decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hg.mapped (by simp), hslot.2.1⟩)
       (List.pairwise_pair.mpr hap.symm)
-  have hm0 : Match (frameEnv m0 m0 848 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hm0 : Match (frameEnv m0 m0 832 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset)).toBitVec) entryS m0 := by
     apply Match.withKnownBytes
     · exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
@@ -262,7 +262,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     have hrdx : (reg st2.data .rdx).toNat = lit% (8 * stackedCount) := by
       show (st2.data.regs.get64 .rdx).toNat = _
       rw [hm2.regs .rdx _ hx2]; rfl
-    have hrsp2 : rspOf st2.data = stackBelow m0 848 := hb2.rsp0
+    have hrsp2 : rspOf st2.data = stackBelow m0 832 := hb2.rsp0
     have hpre2 : MemsetPre st2.data := by
       unfold MemsetPre
       rw [hrdi, hrdx]
@@ -275,8 +275,8 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     refine call_then hpc2 hms hpre2 fun st3 hpc3 hrsp3 hpost ↦ ?_
     obtain ⟨-, -, hso3, hsv3⟩ := hpost
     rw [hrdi, hrdx] at hso3
-    have hR : ∀ j, 800 ≤ j → j < 856 →
-        ¬ NativeRustcVm.InRange (ob m0) lit% (8 * stackedCount) (off (stackBelow m0 848) j) := fun j h1 h2 h ↦ by
+    have hR : ∀ j, 784 ≤ j → j < 840 →
+        ¬ NativeRustcVm.InRange (ob m0) lit% (8 * stackedCount) (off (stackBelow m0 832) j) := fun j h1 h2 h ↦ by
       rw [ob_eq, inRange_off_iff (by omega) (by omega)] at h
       omega
     have hb3 : B m0 8 st3.data := hb2.call hsv3 hrsp3 hso3

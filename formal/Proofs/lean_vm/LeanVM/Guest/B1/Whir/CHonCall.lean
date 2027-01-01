@@ -73,17 +73,17 @@ theorem FixedAt.toS {p : E} {m : ℕ} (h : FixedAt c b own cur tabs xs p m) :
   let ⟨ws, hl, hw⟩ := h
   ⟨ws, hl, fun rd' hm ↦ hw rd' hm.1 hm.2.1 hm.2.2.1⟩
 
-/-- A run held at `p` is its thirteen cells there. -/
+/-- A run held at `p` is its twelve cells there. -/
 theorem RunHeld.readsAt {p : E} {S : KeccakState} (h : RunHeld rd p S) : ReadsAt rd p (cellsList S) :=
   fun k hk ↦ by
-    have hk' : k < 13 := by simpa [cellsList] using hk
+    have hk' : k < 12 := by simpa [cellsList] using hk
     have := h k hk'
     interval_cases k <;> exact this
 
 /-- **A run the sponge's memory holds is fixed.** -/
 theorem fixedAtS_run {p : E} {S : KeccakState}
     (h : ∀ rd', OsMemQ c b own cur tabs xs Sp rd' → RunHeld rd' p S) :
-    FixedAtS c b own cur tabs xs Sp p 13 :=
+    FixedAtS c b own cur tabs xs Sp p 12 :=
   ⟨cellsList S, rfl, fun rd' hm ↦ (h rd' hm).readsAt⟩
 
 /-- **The capacity cells at `p` fixed** on every memory holding the caller's words and the

@@ -103,7 +103,7 @@ theorem osTailRounds_k (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.k ≤ (osTa
 `a0`: `plain_round`'s output run at `t`, the sponge then a pointer to it. -/
 theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (htch : tch < st.k) (S : KeccakState) (p : E × E) (a0 t : E)
-    (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 13) S)
+    (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 12) S)
     (ha0 : ∀ C rd, HM M H C rd → if st.run then RunHeld rd a0 S else a0 = σ (.n st.sp))
     (hC : ∀ C rd, HM M H C rd → C fn_idx% «plain_round»
         [a0, st.cur σ, σ (.n st.claim)] (tailRets S (st.cur σ) (σ (.n st.claim)) p t) ∧
@@ -192,7 +192,7 @@ theorem tailRets_claim (S : KeccakState) (cur cl : E) (p : E × E) (t : E) :
 `a0`, the rounds' output runs at `ts`: the claim after them `tailRun`'s. -/
 theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : ℕ) (st : OsSt) (σ : Val)
     (S : KeccakState) (a0 : E) (ts : List E), st.Sf c → (∀ C rd, HM M H C rd → st.Ok c σ) → tch < st.k →
-    (∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 13) S) →
+    (∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 12) S) →
     (∀ C rd, HM M H C rd → if st.run then RunHeld rd a0 S else a0 = σ (.n st.sp)) →
     (∀ C rd, HM M H C rd → TailC C rd (σ (.n tch)) j pairs S a0
       (σ (.n st.claim)) (st.cur σ) ts) →
@@ -283,7 +283,7 @@ rounds, the unused entries zeroed. -/
 theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (pT : E) (S : KeccakState) (pairs : List (E × E))
     (a0 : E) (ts : List E) (hlen : pairs.length = c.yrLog)
-    (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 13) S)
+    (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 12) S)
     (ha0 : ∀ C rd, HM M H C rd → if st.run then RunHeld rd a0 S else a0 = σ (.n st.sp))
     (hT : ∀ C rd, HM M H C rd → TailC C rd pT 0 pairs S a0
       (σ (.n st.claim)) (st.cur σ) ts)
@@ -301,9 +301,9 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
   set m := yrLogCap - c.yrLog with hm
   have kB := hsf.kB
   have hsf0 : s0.Sf c := ⟨⟨by have := hsf.below.sp; show st.sp < k + 2; omega,
-    fun h ↦ by have := hsf.below.run h; show st.sp + 13 ≤ k + 2; omega,
+    fun h ↦ by have := hsf.below.run h; show st.sp + 12 ≤ k + 2; omega,
     by have := hsf.below.cb; show st.cb < k + 2; omega, by have := hsf.below.claim; show st.claim < k + 2; omega,
-    fun x hx ↦ by have := hsf.below.pad x hx; show x + 5 ≤ k + 2; omega,
+    fun x hx ↦ by have := hsf.below.pad x hx; show x + 4 ≤ k + 2; omega,
     fun x hx ↦ by
       obtain ⟨a, b, d⟩ := hsf.below.mats x hx
       exact ⟨show x.out < k + 2 by omega, show x.src < k + 2 by omega, show x.base < k + 2 by omega⟩⟩,
@@ -326,8 +326,8 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
       rw [e1, show s0.cur σ1 = st.cur σ from ec,
         show σ1 (.n s0.claim) = σ (.n st.claim) from ecl]
       exact hT C rd hH
-    have hS0 : ∀ C rd, HM M H C rd → s0.run = true → RunOf σ1 (osRun s0.sp 13) S := fun C rd hH h ↦ by
-      have hr : st.sp + 13 ≤ k := hsf.below.run h
+    have hS0 : ∀ C rd, HM M H C rd → s0.run = true → RunOf σ1 (osRun s0.sp 12) S := fun C rd hH h ↦ by
+      have hr : st.sp + 12 ≤ k := hsf.below.run h
       have hsp0 : s0.sp = st.sp := rfl
       have h0 := hS C rd hH h
       intro i hi
@@ -370,10 +370,10 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
   refine BlkA.congr (BlkA.monoH b2.agree fun C rd hH σ' ha ⟨⟨⟨⟨e0, e1⟩, hO, ecl, ecur, ecv⟩, _⟩, hag⟩ ↦ ?_)
     rfl
   refine ⟨⟨⟨⟨⟨by have := hsfj.below.sp; show f.2.sp < j + m; omega,
-      fun h ↦ by have := hsfj.below.run h; show f.2.sp + 13 ≤ j + m; omega,
+      fun h ↦ by have := hsfj.below.run h; show f.2.sp + 12 ≤ j + m; omega,
       by have := hsfj.below.cb; show f.2.cb < j + m; omega,
       by have := hsfj.below.claim; show f.2.claim < j + m; omega,
-      fun x hx ↦ by have := hsfj.below.pad x hx; show x + 5 ≤ j + m; omega,
+      fun x hx ↦ by have := hsfj.below.pad x hx; show x + 4 ≤ j + m; omega,
       fun m' hm' ↦ by obtain ⟨a, b, d⟩ := hsfj.below.mats m' hm'; exact ⟨by omega, by omega, by omega⟩⟩,
       hsfj.co, by have := hsfj.k; show osHeadK c ≤ j + m; omega⟩, hO.mats, hO.pad⟩, by omega, hag⟩,
     rfl, e0, e1, ecl, ecur, ?_⟩

@@ -102,7 +102,7 @@ theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : V
   have k33 := hsf.k
   have kB := hsf.kB
   obtain ⟨ss, p, j, e⟩ : ∃ ss p j, osPad st.pad st.k = (ss, p, j) := ⟨_, _, _, rfl⟩
-  have hpj : st.k ≤ j ∧ p + 5 ≤ j := by
+  have hpj : st.k ≤ j ∧ p + 4 ≤ j := by
     cases hpad : st.pad with
     | none =>
       rw [hpad] at e
@@ -202,10 +202,10 @@ theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : V
   refine BlkA.monoH B.agree fun C rd hH σ' ha ⟨⟨hpad, hodd, hq⟩, hag⟩ ↦ ?_
   have hok' := hok C rd hH
   refine ⟨⟨⟨⟨⟨by have := hsf.below.sp; show st.sp < m + 1; omega,
-    fun h ↦ by have := hsf.below.run h; show st.sp + 13 ≤ m + 1; omega,
+    fun h ↦ by have := hsf.below.run h; show st.sp + 12 ≤ m + 1; omega,
     by have := hsf.below.cb; show st.cb < m + 1; omega,
     by have := hsf.below.claim; show st.claim < m + 1; omega,
-    fun p0 hp0 ↦ by cases Option.some.inj hp0; show p + 5 ≤ m + 1; omega, ?_⟩, hsf.co,
+    fun p0 hp0 ↦ by cases Option.some.inj hp0; show p + 4 ≤ m + 1; omega, ?_⟩, hsf.co,
     by show osHeadK c ≤ m + 1; omega⟩,
     matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi, fun p0 hp0 ↦ ?_⟩,
     by show st.k ≤ m + 1; omega, hag⟩, hodd, hq⟩
@@ -224,7 +224,7 @@ it. -/
 theorem osPositions_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (hw0 : st.word0 < st.k) (hlp : st.lp < st.k)
     (hsq : osSqCell st < st.k) (hrate : ∀ C rd, HM M H C rd → LvRate σ c lvl lv) (S : KeccakState)
-    (a0 tq : E) (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 13) S)
+    (a0 tq : E) (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 12) S)
     (ha0 : ∀ C rd, HM M H C rd → if st.run then RunHeld rd a0 S else a0 = σ (.n st.sp))
     (hC : ∀ C rd, HM M H C rd → C (osPositionsName lv)
       [σ (.n st.word0), a0, σ (.n st.lp), σ (.n osTabs), σ (.n (osSqCell st))] [tq]) :
@@ -282,7 +282,7 @@ theorem osPositions_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ
       rw [mrun] at h'; cases h'),
     by have := hsf.below.cb; show st.cb < m.2.k + 1; omega,
     by have := hsf.below.claim; show st.claim < m.2.k + 1; omega,
-    fun p hp ↦ by have := hsf.below.pad p hp; show p + 5 ≤ m.2.k + 1; omega, ?_⟩, hsf.co,
+    fun p hp ↦ by have := hsf.below.pad p hp; show p + 4 ≤ m.2.k + 1; omega, ?_⟩, hsf.co,
     by have := hsf.k; show osHeadK c ≤ m.2.k + 1; omega⟩,
     matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi, (hok'.agree hag).pad⟩,
     by show k ≤ m.2.k + 1; omega, hag⟩, ?_, ?_, ?_, e4', mrun⟩

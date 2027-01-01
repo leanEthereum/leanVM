@@ -98,13 +98,13 @@ theorem ite9 (x : BitVec 64) {inst : Decidable (((!x.ult (BitVec.ofNat 64 9)) &&
 
 omit [Host] in
 /-- The callee's stack below the frame is off the stack's top `96` bytes. -/
-theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 2224 ≤ m0.regs.SP.toNat)
-    (hn : 2224 + n' ≤ m0.regs.SP.toNat)
-    (hsp : st.regs.SP.toBitVec = m0.regs.SP.toBitVec - BitVec.ofNat 64 2224) {p : BitVec 64}
+theorem callee_not_top {m0 st : MachineData} {n' : Nat} (hsp1 : 2192 ≤ m0.regs.SP.toNat)
+    (hn : 2192 + n' ≤ m0.regs.SP.toNat)
+    (hsp : st.regs.SP.toBitVec = m0.regs.SP.toBitVec - BitVec.ofNat 64 2192) {p : BitVec 64}
     (h : InRange (stackBelow st n') n' p) :
     ¬InRange (m0.regs.SP.toBitVec - BitVec.ofNat 64 96) 96 p := by
   have e1 := sp_toNat_sub (m0 := m0) hsp1
-  have e2 : (stackBelow st n').toNat = m0.regs.SP.toNat - 2224 - n' := by
+  have e2 : (stackBelow st n').toNat = m0.regs.SP.toNat - 2192 - n' := by
     unfold stackBelow
     rw [hsp, Arrays.toNat_sub_ofNat (by rw [e1]; omega), e1]
   have hnw : NoWrap (stackBelow st n') n' := by
@@ -167,8 +167,8 @@ theorem kappas (hp : Placed code k)
     heights_words hrs hW1
   have hnat : natsOf st1.data st1.data.regs.X3 nTables = heightsF rows :=
     natsOf_of_words (by rw [hx3]; exact hhw) (heights_lt hrs hr) (by rw [table_count]; exact heightsF_size hrs)
-  have hfr := Arrays.frame_ok hS (F := 2224) (by decide)
-  have hle : 2224 + columnKappasStack ≤ SS := by decide
+  have hfr := Arrays.frame_ok hS (F := 2192) (by decide)
+  have hle : 2192 + columnKappasStack ≤ SS := by decide
   have hpre : ColumnKappasPre st1.data := by
     refine ⟨hb1.stackOk hS (by decide) hle, ?_, ?_, ?_, ?_⟩
     · rw [hx0']
@@ -186,7 +186,7 @@ theorem kappas (hp : Placed code k)
     intro p hp
     rcases hp with hp | hp
     · rw [hx0'] at hp
-      exact kap_in hS (F := 2224) (K := 8 + kappasBytes) (by decide) (by decide)
+      exact kap_in hS (F := 2192) (K := 8 + kappasBytes) (by decide) (by decide)
         (NativeRustcVm.InRange.of_sub hp (NativeRustcVm.NoWrap.mono hfr.2.1 (by decide)) (Nat.le_refl _))
     · exact ⟨callee_stack hS hb1.sp hle hp, callee_not_top hsp (by have := hS.2.1; omega) hb1.sp hp⟩
   have hb2 : Bd m0 st2.data := Body.of_call_stack (G := 96) hb1 hch
