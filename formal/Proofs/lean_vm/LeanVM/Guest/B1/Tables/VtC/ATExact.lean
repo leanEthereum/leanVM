@@ -35,7 +35,10 @@ kernel). `vtT_root_exact`: a valid `verify_tables` node at the honest valuation 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
+set_option guest.valFn "verify_tables"
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory
+    LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol.Verifier (gen kToNat)
 open LeanVM.Guest.B1.Main (MemL)
@@ -83,15 +86,16 @@ theorem ownW_getD_CT {i : ℕ} (hi : i < lit% nCountBlocks) : (H.ownW B tr).getD
   rw [List.getD_append_right _ _ _ _ (by len_omega), List.getD_append_right _ _ _ _ (by len_omega),
     List.getD_append_right _ _ _ _ (by len_omega), List.getD_append_right _ _ _ _ (by len_omega),
     List.getD_append_right _ _ _ _ (by len_omega), List.getD_append _ _ _ _ (by len_omega)]
-  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show lit% vtOwnC + i - 4 - 12 - 2 - 4 - lit% nTableBlocks = i by omega, hi]
+  simp [List.getD_eq_getElem?_getD, VtHonest.shW_length, show lit% vtOwnC + i - 4 - 12 - 2 - 4 - lit% nTableBlocks = i
+      by omega, hi]
 
 end
 
 /-! ## The honest valuation's facts -/
 
-theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group_key" ∧
-    vtAllocVars.getD 1 0 = val% «verify_tables» "group_size" ∧ vtAllocVars.getD 2 0 = val% «verify_tables» "group_base" ∧
-    vtAllocVars.getD 3 0 = val% «verify_tables» "group_order" := by decide
+theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = v% "group_key" ∧
+    vtAllocVars.getD 1 0 = v% "group_size" ∧ vtAllocVars.getD 2 0 = v% "group_base" ∧
+    vtAllocVars.getD 3 0 = v% "group_order" := by decide
 
 /-- The allocations hold the oracle's words. -/
 theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) :
@@ -161,7 +165,7 @@ theorem vtQ_lin (hq : H.vtQ B cert fs S₀ fp fps rd σ) {q : ℕ × List E} (hm
 
 /-- **The `kappa_base` words and the blocks' offsets**, on the honest valuation. -/
 theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
-    (∀ i < 8, σ (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
+    (∀ i < 8, σ (.n (v% "kb[0]" + i)) = gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0) ∧
       (∀ x < lit% nSideBlocks, σ (.n (vtBoffV x)) = gen ^ H.offP.getD x 0) ∧
       (∀ x < lit% nCountBlocks, σ (.n (vtBoffV (lit% countBlock0 + x))) = gen ^ H.offC.getD x 0) := by
   have hq' := hq
@@ -182,8 +186,10 @@ theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
   obtain ⟨-, hkb, -, hP, hC⟩ :=
     vtS_sort (rd := rd) (w := vtWb H cert fs fp) (args := H.args B) hl (fun i hi ↦ hlow i hi) hs.hlm hτ33
       (by rw [p _ (by decide)]; exact mDims) (by rw [p _ (by decide)]; exact vt_expTablesAt mSq)
-      (by have := ow 0 (by norm_num); rw [a0] at this; exact this) (by have := ow 1 (by norm_num); rw [a1] at this; exact this)
-      (by have := ow 2 (by norm_num); rw [a2] at this; exact this) (by have := ow 3 (by norm_num); rw [a3] at this; exact this)
+      (by have := ow 0 (by norm_num); rw [a0] at this; exact this)
+          (by have := ow 1 (by norm_num); rw [a1] at this; exact this)
+      (by have := ow 2 (by norm_num); rw [a2] at this; exact this)
+          (by have := ow 3 (by norm_num); rw [a3] at this; exact this)
   rw [vt_sizesP_eq] at hP
   rw [vt_sizesC_eq] at hC
   exact ⟨hkb, hP, hC⟩
@@ -194,14 +200,14 @@ end
 
 /-- A table block's digits hint: block `b`, buffer `w`, table `t`. -/
 def vtTDigA (b w t : ℕ) : Atom :=
-  .hint (.digitsExp (.n (vtBoffV b)) 34 9 4 0 (some (.n ((val% «verify_tables» "kb[2]") + t))) (.heap (.n w) 0 9))
+  .hint (.digitsExp (.n (vtBoffV b)) 34 9 4 0 (some (.n (v% "kb[2]" + t))) (.heap (.n w) 0 9))
 
 /-- A framework block's bits hint. -/
 def vtTBitA (b : ℕ) : Atom := .hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (vtFwW b + 6)) 0 34))
 
 /-- The two limbs hints. -/
-def vtTLimbA : List Atom := [.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]),
-    .hint (.limbs (.n (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")])]
+def vtTLimbA : List Atom := [.hint (.limbs (.n v% "pi_0") [.n v% "lo[0]@1"]),
+    .hint (.limbs (.n v% "pi_1") [.n v% "lo[0]@2"])]
 
 /-- **`verify_tables`' computed hints `pinsAll` does not pin.** -/
 def vtTSites : List Atom :=
@@ -215,9 +221,11 @@ theorem vt_sites_okT : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ 
     (core% «verify_tables» body) = true := by
   decide +kernel
 
-theorem vt_sel_dataT : (∀ i < lit% nTableBlocks, (vtPushSel.getD i default).1 = 4 + i ∧ (vtPushSel.getD i default).2.2.2.1 < 6 ∧
+theorem vt_sel_dataT : (∀ i < lit% nTableBlocks, (vtPushSel.getD i default).1 = 4 + i ∧
+    (vtPushSel.getD i default).2.2.2.1 < 6 ∧
       (vtPushSel.getD i default).2.2.1 = vtAllocVars.getD (22 + i) 0) ∧
-    (∀ i < lit% nCountBlocks, (vtCountSel.getD i default).1 = lit% countBlock0 + i ∧ (vtCountSel.getD i default).2.2.2.1 < 6 ∧
+    (∀ i < lit% nCountBlocks, (vtCountSel.getD i default).1 = lit% countBlock0 + i ∧
+        (vtCountSel.getD i default).2.2.2.1 < 6 ∧
       (vtCountSel.getD i default).2.2.1 = vtAllocVars.getD (lit% vtOwnC + i) 0) ∧
     ∀ b < 4, vtFwW b + 6 = vtAllocVars.getD (18 + b) 0 := by
   decide
@@ -271,9 +279,9 @@ set_option maxRecDepth 20000 in
 theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
   have g1 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@1") (.atom (.hint (.limbs (.n
-      (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))) (by decide +kernel)
+      v% "pi_0") [.n v% "lo[0]@1"]))) (by decide +kernel)
   have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@2") (.atom (.hint (.limbs (.n
-      (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")]))) (by decide +kernel)
+      v% "pi_1") [.n v% "lo[0]@2"]))) (by decide +kernel)
   generalize vtσ rd w args = σ at g1 g2 ⊢
   simp only [GoodS, fixNe, Good] at g1 g2
   intro a ha
@@ -299,9 +307,9 @@ theorem vt_sites_exactT {H : VtHonest} (hs : VtShape H) {B : VtBases} {cert : Fn
   have hfC : ∀ x < lit% nCountBlocks, H.offC.getD x 0 < 2 ^ 34 := fun x hx ↦
     lt_of_lt_of_le (vtB_stack_lt _ (by rw [vtSizesC_length]; exact hx) hs.hfitC)
       (Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hkbt : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := fun t ht ↦ by
+  have hkbt : ∀ t < 6, σ (.n (v% "kb[2]" + t)) = gen ^ H.τ t := fun t ht ↦ by
     have := hkb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega,
+    rw [show v% "kb[0]" + (2 + t) = v% "kb[2]" + t by omega,
       Nat.add_comm 2 t, vt_tau_getD H.lm H.τ ht] at this
     exact this
   have hτ : ∀ t < 6, H.τ t < 96 := fun t ht ↦ by have := hs.hτ31 t ht; simp only [VtHonest.τ]; omega

@@ -25,6 +25,8 @@ that the budget reads them alone.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
@@ -58,8 +60,8 @@ def vtCallKindB : Stmt → Bool
       (f != fn_idx% «shared_selector_tables» || (a.length == 6 && r.isEmpty))
   | .dispatch _ fs' _ _ => fs'.all fun g ↦ g != fn_idx% «verify_tables_loop0» &&
       g != fn_idx% «shared_selector_tables_loop0» && g != fn_idx% «shared_selector_tables»
-  | .callIf c f a => f == fn_idx% «verify_tables_loop0» && c == .n (val% «verify_tables» "s52#1") &&
-      a == [.n (val% «verify_tables» "s52#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+  | .callIf c f a => f == fn_idx% «verify_tables_loop0» && c == .n v% "s52#1" &&
+      a == [.n v% "s52#2", .n v% "g_zc_n", .n v% "zc_rounds", .n v% "zc_rk", .n v% "zc_cprod"]
   | _ => true
 
 theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel

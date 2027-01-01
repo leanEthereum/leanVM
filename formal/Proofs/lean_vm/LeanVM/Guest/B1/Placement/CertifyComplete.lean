@@ -59,6 +59,8 @@ the guest range-checks; the deployed limits give `τ_5 ≤ 22`).
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "certify_placement"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -121,7 +123,7 @@ end
 /-! ## The value map -/
 
 /-- Group `gi`'s first value, then `group_order`. -/
-def cpBx (gi : ℕ) : ℕ := [12, 22, 34, 46, 62, 78, 91, 106, 121, (val% «certify_placement» "group_order")].getD gi 0
+def cpBx (gi : ℕ) : ℕ := (cpBs ++ [v% "group_order"]).getD gi 0
 
 /-- The group whose values hold `v`. -/
 def cpGOf (v : ℕ) : ℕ := ((List.range 8).filter fun g ↦ cpBx (g + 1) ≤ v).length
@@ -132,22 +134,22 @@ def cpCOf (v : ℕ) : ℕ := ((List.range 8).filter fun g ↦ cpD (g + 1) ≤ v)
 /-- The group of column `c`. -/
 def cpCGrp (c : ℕ) : ℕ := ((List.range 8).filter fun g ↦ cpC0 (g + 1) ≤ c).length
 
-theorem cpGOf_eq : ∀ gi < 9, ∀ v < (val% «certify_placement» "group_order"), cpB gi ≤ v → v < cpBx (gi + 1) → cpGOf v = gi := by
+theorem cpGOf_eq : ∀ gi < 9, ∀ v < v% "group_order", cpB gi ≤ v → v < cpBx (gi + 1) → cpGOf v = gi := by
   decide +kernel
 
-theorem cpCOf_eq : ∀ gi < 9, ∀ v < (val% «certify_placement» "s13#0"), cpD gi ≤ v → v < cpD (gi + 1) → cpCOf v = gi := by
+theorem cpCOf_eq : ∀ gi < 9, ∀ v < v% "s13#0", cpD gi ≤ v → v < cpD (gi + 1) → cpCOf v = gi := by
   decide +kernel
 
 theorem cpCGrp_eq : ∀ gi < 9, ∀ c < lit% nCommittedCols, cpC0 gi ≤ c → c < cpC0 (gi + 1) → cpCGrp c = gi := by
   decide +kernel
 
 /-- The groups' values lie between the parameters and `group_order`, in order. -/
-theorem cp_grp_geom : ∀ gi < 9, 12 ≤ cpB gi ∧ cpZ gi + 1 + (cpCh gi).length < cpBx (gi + 1) ∧
-    cpBx (gi + 1) ≤ (val% «certify_placement» "group_order") := by decide +kernel
+theorem cp_grp_geom : ∀ gi < 9, lit% (v% "group_size" + 1) ≤ cpB gi ∧ cpZ gi + 1 + (cpCh gi).length < cpBx (gi + 1) ∧
+    cpBx (gi + 1) ≤ v% "group_order" := by decide +kernel
 
 /-- The columns' values lie between `col_off_g` and `s13#0`, in order. -/
-theorem cp_col_geom : ∀ gi < 9, lit% (val% «certify_placement» "col_off_g" + 1) ≤ cpD gi ∧ cpD (gi + 1) = cpD gi + 2 + cpLen gi ∧
-    cpD (gi + 1) ≤ val% «certify_placement» "s13#0" := by decide +kernel
+theorem cp_col_geom : ∀ gi < 9, lit% (v% "col_off_g" + 1) ≤ cpD gi ∧ cpD (gi + 1) = cpD gi + 2 + cpLen gi ∧
+    cpD (gi + 1) ≤ v% "s13#0" := by decide +kernel
 
 theorem cpC0_le_max : ∀ gi < 9, cpC0 gi ≤ lit% keccakBase := by decide +kernel
 
@@ -232,14 +234,14 @@ noncomputable def cpF (v : ℕ) : E :=
   else if v < 10 then gen ^ cpEb lm hs (v - 2)
   else if v = 10 then ofK (addressOfIndex e10)
   else if v = 11 then ofK (addressOfIndex e11)
-  else if v < (val% «certify_placement» "group_order") then cpGrpV lm hs esq rd (cpGOf v) v
-  else if v = (val% «certify_placement» "group_order") then ofK (addressOfIndex eOrd)
-  else if v = (val% «certify_placement» "group_base") then ofK (addressOfIndex eBase)
-  else if v < (val% «certify_placement» "gi@2") then cpRank0V lm hs e10 e11 eBase rd (v - (val% «certify_placement» "gi@1"))
-  else if v < (val% «certify_placement» "col_off_g") then cpRankV lm hs e10 e11 eBase rd ((v - lit% cpRankAt) / 18) ((v - lit% cpRankAt) % 18)
-  else if v = (val% «certify_placement» "col_off_g") then ofK (addressOfIndex eOff)
-  else if v < val% «certify_placement» "s13#0" then cpColV lm hs esq (cpCOf v) v
-  else if v = val% «certify_placement» "s13#0" then gen ^ cpGP lm hs 9
+  else if v < v% "group_order" then cpGrpV lm hs esq rd (cpGOf v) v
+  else if v = v% "group_order" then ofK (addressOfIndex eOrd)
+  else if v = v% "group_base" then ofK (addressOfIndex eBase)
+  else if v < v% "gi@2" then cpRank0V lm hs e10 e11 eBase rd (v - v% "gi@1")
+  else if v < v% "col_off_g" then cpRankV lm hs e10 e11 eBase rd ((v - lit% cpRankAt) / 18) ((v - lit% cpRankAt) % 18)
+  else if v = v% "col_off_g" then ofK (addressOfIndex eOff)
+  else if v < v% "s13#0" then cpColV lm hs esq (cpCOf v) v
+  else if v = v% "s13#0" then gen ^ cpGP lm hs 9
   else ofK (addressOfIndex eOff)
 
 /-- **The honest valuation.** -/
@@ -260,9 +262,9 @@ theorem cpσ_grp {gi v : ℕ} (hgi : gi < 9) (h1 : cpB gi ≤ v) (h2 : v < cpBx 
     tb_ite_neg (by omega), tb_ite_pos (by omega), cpGOf_eq gi hgi v (by omega) h1 h2]
 
 theorem cpσ_rank0 {j : ℕ} (hj : j < 11) :
-    cpσ lm hs ekb esq e10 e11 eOrd eBase eOff rd (.n ((val% «certify_placement» "gi@1") + j)) =
+    cpσ lm hs ekb esq e10 e11 eOrd eBase eOff rd (.n (v% "gi@1" + j)) =
       cpRank0V lm hs e10 e11 eBase rd j := by
-  show cpF lm hs ekb esq e10 e11 eOrd eBase eOff rd ((val% «certify_placement» "gi@1") + j) = _
+  show cpF lm hs ekb esq e10 e11 eOrd eBase eOff rd (v% "gi@1" + j) = _
   unfold cpF
   rw [tb_ite_neg (by omega), tb_ite_neg (by omega), tb_ite_neg (by omega), tb_ite_neg (by omega),
     tb_ite_neg (by omega), tb_ite_neg (by omega), tb_ite_neg (by omega), tb_ite_neg (by omega),
@@ -498,7 +500,8 @@ theorem cp_offsets (hl : hs.length = nPlaceTables) :
         (gen ^ (tbGroupPrefix cpC0 (cpKc lm hs) (cpPi lm hs) r +
           i * 2 ^ cpKc lm hs (cpC0 (cpPi lm hs r)))) := fun r hr i hi ↦ by
     have hg := cpPi_lt (lm := lm) (hs := hs) hr
-    have h := cpOffRd_load Q (c := cpC0 (cpPi lm hs r) + i) (by have := cpC0_le _ hg; show _ < lit% nCommittedCols; omega)
+    have h := cpOffRd_load Q (c := cpC0 (cpPi lm hs r) + i)
+      (by have := cpC0_le _ hg; show _ < lit% nCommittedCols; omega)
     rw [hQg _ hg i (by unfold cpLen; omega), cpRho_pi hr] at h
     exact h
   obtain ⟨hoffs, htot⟩ := tb_group_stack_cert (rd := cpOffRd Q) (off := ofK (addressOfIndex 0))
@@ -552,7 +555,7 @@ structure CpReads (lm : ℕ) (hs : List ℕ) (ekb esq e10 e11 eOrd eBase eOff : 
     Prop where
   kb : ∀ s < 8, LoadHolds rd (ofK (addressOfIndex ekb)) s (gen ^ cpEb lm hs s)
   sq : ∀ k < 34, LoadHolds rd (ofK (addressOfIndex esq)) k (gen ^ 2 ^ k)
-  rk : ∀ k < 34, LoadHolds rd (ofK (addressOfIndex esq)) (178 + k) (gen ^ (k * rankStride))
+  rk : ∀ k < 34, LoadHolds rd (ofK (addressOfIndex esq)) ((guest_const% RANK_KEYS_AT) + k) (gen ^ (k * rankStride))
   key : ∀ g < 9, LoadHolds rd (ofK (addressOfIndex e10)) g (cpKey lm hs g)
   size : ∀ g < 9, LoadHolds rd (ofK (addressOfIndex e11)) g (gen ^ cpSize lm hs g)
   ord : ∀ r < 9, LoadHolds rd (ofK (addressOfIndex eOrd)) r (gen ^ cpPi lm hs r)
@@ -762,14 +765,15 @@ theorem cp_rank (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : ∀ h �
     fun j hj ↦ cpσ_rank lm hs ekb esq e10 e11 eOrd eBase eOff rd (by omega) (by omega) hj
   have vB : σ (.n (lit% cpRankAt + 18 * (r + 1))) = gen ^ cpPi lm hs (r + 1) := vR 0 (by norm_num)
   obtain ⟨vK, vT⟩ : σ (.n (cpRK r)) = cpKey lm hs (cpPi lm hs r) ∧
-      σ (.n (cpRT r)) = gen ^ cpGP lm hs (r + 1) := cp_rankKey (lm := lm) (hs := hs) (ekb := ekb) (esq := esq) (e10 := e10)
+      σ (.n (cpRT r)) = gen ^ cpGP lm hs (r + 1) := cp_rankKey (lm := lm) (hs := hs) (ekb := ekb) (esq := esq)
+          (e10 := e10)
     (e11 := e11) (eOrd := eOrd) (eBase := eBase) (eOff := eOff) (rd := rd) (r := r) (by omega)
   have eT : cpRT r = lit% cpRankAt + 18 * (r + 1) - 1 := by unfold cpRT; omega
   rw [eT] at vT
-  have v10 : σ (.n (val% «certify_placement» "group_key")) = ofK (addressOfIndex e10) := rfl
-  have v11 : σ (.n (val% «certify_placement» "group_size")) = ofK (addressOfIndex e11) := rfl
-  have vOrd : σ (.n (val% «certify_placement» "group_order")) = ofK (addressOfIndex eOrd) := rfl
-  have vBase : σ (.n (val% «certify_placement» "group_base")) = ofK (addressOfIndex eBase) := rfl
+  have v10 : σ (.n v% "group_key") = ofK (addressOfIndex e10) := rfl
+  have v11 : σ (.n v% "group_size") = ofK (addressOfIndex e11) := rfl
+  have vOrd : σ (.n v% "group_order") = ofK (addressOfIndex eOrd) := rfl
+  have vBase : σ (.n v% "group_base") = ofK (addressOfIndex eBase) := rfl
   have hp := cpPi_lt (lm := lm) (hs := hs) (r := r + 1) (by omega)
   obtain ⟨hE, -⟩ := cpE_spec hl hlm hhs h5 (r := r) (by omega)
   simp only [CpRankOk, TbRcHolds, Nat.add_sub_cancel]
@@ -780,7 +784,8 @@ theorem cp_rank (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : ∀ h �
     vR 17 (by norm_num), vK, vT, v10, v11, vOrd, vBase]
   simp only [cpRankV]
   obtain ⟨c1, c2, c3⟩ := rc_ok hlow (a := cpPi lm hs (r + 1)) (K := 8) (by omega) (by norm_num)
-  obtain ⟨d1, d2, d3⟩ := rc_ok hlow (a := cpE lm hs (r + 1)) (K := lit% (guest_const% RANK_KEY_BOUND - 1)) hE (by norm_num)
+  obtain ⟨d1, d2, d3⟩ := rc_ok hlow (a := cpE lm hs (r + 1)) (K := lit% (guest_const% RANK_KEY_BOUND - 1)) hE
+      (by norm_num)
   refine ⟨R.ord _ (by omega), trivial, ⟨c1, by rw [w8_eq, c2], c3⟩, trivial, ?_, trivial,
     cpKey_step hl hlm hhs h5 (by omega), trivial, ?_, ⟨d1, by rw [wRankBound_eq, d2], d3⟩,
     trivial, ?_, trivial, ?_, ?_⟩
@@ -814,7 +819,7 @@ theorem cp_cols_holds (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : �
     intro j hj
     rw [vC _ (by omega) (by omega), cpColV, tb_ite_neg (by omega), tb_ite_neg (by omega),
       show cpD gi + 2 + j - cpD gi - 2 = j by omega]
-  have hO : ∀ j < cpLen gi, LoadHolds rd (σ (.n (val% «certify_placement» "col_off_g"))) (cpC0 gi + j) (σ (.n (cpD gi + 2 + j))) := by
+  have hO : ∀ j < cpLen gi, LoadHolds rd (σ (.n v% "col_off_g")) (cpC0 gi + j) (σ (.n (cpD gi + 2 + j))) := by
     intro j hj
     rw [vO j hj, ← hoffs gi hgi j hj]
     exact R.off _ (by have := cpC0_le gi hgi; unfold cpLen at hj; show _ < lit% nCommittedCols; omega)
@@ -826,7 +831,7 @@ theorem cp_cols_holds (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32) (hhs : �
         cpσ_kb lm hs ekb esq e10 e11 eOrd eBase eOff rd hsrc
       rw [v0, vkb]; rfl
     · rw [v0, v1, loadHolds_mul_gen_pow]; exact R.sq _ hκ
-    · rw [show σ (.n (val% «certify_placement» "group_base")) = ofK (addressOfIndex eBase) from rfl,
+    · rw [show σ (.n v% "group_base") = ofK (addressOfIndex eBase) from rfl,
         show cpD gi + 2 = cpD gi + 2 + 0 from rfl, vO 0 (by omega), Nat.zero_mul, Nat.add_zero]
       exact R.base gi hgi
     · have := hO 0 (by omega)
@@ -853,25 +858,25 @@ theorem cp_body_holds {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables)
     (hm : MemLay rd (cpOwn lm hs e10 e11 eOrd eBase eOff ++ cpLin lm hs ekb esq))
     (hlow : LowDefB 14 rd) :
     Stmt.HoldsList (coreProgram.Rel rd) rd (cpσ lm hs ekb esq e10 e11 eOrd eBase eOff rd)
-      (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]]) False
+      (cpPre ⧺ [.ret [.n v% "s13#0", .n v% "s13#0[1]"]]) False
       (fun rs => rs = [gen ^ stackTotal (columnKappas lm guestLogBytecode hs),
         ofK (addressOfIndex eOff)]) := by
   have R := cp_reads hl hm
   set σ := cpσ lm hs ekb esq e10 e11 eOrd eBase eOff rd with hσ
-  have r0 : ∀ j < 11, σ (.n ((val% «certify_placement» "gi@1") + j)) = cpRank0V lm hs e10 e11 eBase rd j := fun j hj =>
+  have r0 : ∀ j < 11, σ (.n (v% "gi@1" + j)) = cpRank0V lm hs e10 e11 eBase rd j := fun j hj =>
     cpσ_rank0 lm hs ekb esq e10 e11 eOrd eBase eOff rd hj
   have hp0 := cpPi_lt (lm := lm) (hs := hs) (r := 0) (by norm_num)
   obtain ⟨-, htot⟩ := cp_offsets (lm := lm) hl
   obtain ⟨c1, c2, c3⟩ := rc_ok hlow (a := cpPi lm hs 0) (K := 8) (by omega) (by norm_num)
-  have sOrd0 : σ (.n (val% «certify_placement» "gi@1")) = gen ^ cpPi lm hs 0 := r0 0 (by norm_num)
-  have sTot : σ (.n (val% «certify_placement» "s13#0")) = gen ^ cpGP lm hs 9 := rfl
+  have sOrd0 : σ (.n v% "gi@1") = gen ^ cpPi lm hs 0 := r0 0 (by norm_num)
+  have sTot : σ (.n v% "s13#0") = gen ^ cpGP lm hs 9 := rfl
   have sRk : σ (.n (cpRT 8)) = gen ^ cpGP lm hs 9 :=
     (cp_rankKey (lm := lm) (hs := hs) (ekb := ekb) (esq := esq) (e10 := e10) (e11 := e11)
       (eOrd := eOrd) (eBase := eBase) (eOff := eOff) (rd := rd) (r := 8) (by norm_num)).2
   rw [holdsList_append, holdsList_noRet _ cpPre_noRet]
   refine ⟨?_, ?_⟩
   · simp only [cpPre, holdsList_append,
-      tb_holdsList_range_flatten 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n (val% «certify_placement» "kappa_base")) i)])
+      tb_holdsList_range_flatten 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n v% "kappa_base") i)])
         (fun _ ↦ rfl),
       tb_holdsList_range_flatten 9 cpGroup cpGroup_noRet,
       tb_holdsList_range_flatten 8 (fun r ↦ cpRank (r + 1)) (fun _ ↦ rfl),
@@ -885,28 +890,28 @@ theorem cp_body_holds {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables)
         cpσ_kb lm hs ekb esq e10 e11 eOrd eBase eOff rd hi
       rw [vkb]; exact R.kb i hi
     · rw [sOrd0]; exact R.ord 0 (by norm_num)
-    · rw [sOrd0, show σ (.n (val% «certify_placement» "s10.u0.s1#2")) = rdv rd (cpPi lm hs 0) from r0 3 (by norm_num)]; exact c1
-    · rw [show σ (.n (val% «certify_placement» "s10.u0.s1#0")) = w8 from r0 1 (by norm_num), sOrd0,
-        show σ (.n (val% «certify_placement» "s10.u0.s1#1")) = gen ^ (8 - cpPi lm hs 0) from r0 2 (by norm_num), w8_eq, c2]
-    · rw [show σ (.n (val% «certify_placement» "s10.u0.s1#1")) = gen ^ (8 - cpPi lm hs 0) from r0 2 (by norm_num),
-        show σ (.n (val% «certify_placement» "s10.u0.s1#3")) = rdv rd (8 - cpPi lm hs 0) from r0 4 (by norm_num)]
+    · rw [sOrd0, show σ (.n v% "s10.u0.s1#2") = rdv rd (cpPi lm hs 0) from r0 3 (by norm_num)]; exact c1
+    · rw [show σ (.n v% "s10.u0.s1#0") = w8 from r0 1 (by norm_num), sOrd0,
+        show σ (.n v% "s10.u0.s1#1") = gen ^ (8 - cpPi lm hs 0) from r0 2 (by norm_num), w8_eq, c2]
+    · rw [show σ (.n v% "s10.u0.s1#1") = gen ^ (8 - cpPi lm hs 0) from r0 2 (by norm_num),
+        show σ (.n v% "s10.u0.s1#3") = rdv rd (8 - cpPi lm hs 0) from r0 4 (by norm_num)]
       exact c3
-    · rw [show σ (.n (val% «certify_placement» "key@1~0")) = ofK (addressOfIndex e10) * gen ^ cpPi lm hs 0 from r0 5 (by norm_num),
-        show σ (.n (val% «certify_placement» "key@1")) = cpKey lm hs (cpPi lm hs 0) from r0 6 (by norm_num),
+    · rw [show σ (.n v% "key@1~0") = ofK (addressOfIndex e10) * gen ^ cpPi lm hs 0 from r0 5 (by norm_num),
+        show σ (.n v% "key@1") = cpKey lm hs (cpPi lm hs 0) from r0 6 (by norm_num),
         loadHolds_mul_gen_pow, Nat.add_zero]
       exact R.key _ hp0
     · have h0 := R.base _ hp0
       rw [cpRho_pi (by norm_num), cpGP_zero, pow_zero] at h0
-      rw [show σ (.n (val% «certify_placement» "s10.u0.s4#1")) = ofK (addressOfIndex eBase) * gen ^ cpPi lm hs 0 from r0 8 (by norm_num),
-        show σ (.n (val% «certify_placement» "s10.u0.s4#0")) = word 1 0 from r0 7 (by norm_num), loadHolds_mul_gen_pow,
+      rw [show σ (.n v% "s10.u0.s4#1") = ofK (addressOfIndex eBase) * gen ^ cpPi lm hs 0 from r0 8 (by norm_num),
+        show σ (.n v% "s10.u0.s4#0") = word 1 0 from r0 7 (by norm_num), loadHolds_mul_gen_pow,
         Nat.add_zero, word_one]
       exact h0
-    · rw [show σ (.n (val% «certify_placement» "g_total@1~0")) = ofK (addressOfIndex e11) * gen ^ cpPi lm hs 0 from r0 9 (by norm_num),
-        show σ (.n (val% «certify_placement» "g_total@1")) = gen ^ cpGP lm hs 1 from r0 10 (by norm_num), loadHolds_mul_gen_pow,
+    · rw [show σ (.n v% "g_total@1~0") = ofK (addressOfIndex e11) * gen ^ cpPi lm hs 0 from r0 9 (by norm_num),
+        show σ (.n v% "g_total@1") = gen ^ cpGP lm hs 1 from r0 10 (by norm_num), loadHolds_mul_gen_pow,
         Nat.add_zero, cpGP_succ, cpGP_zero, Nat.zero_add]
       exact R.size _ hp0
-  · show [σ (.n (val% «certify_placement» "s13#0")), σ (.n (val% «certify_placement» "s13#0[1]"))] = _
-    rw [sTot, htot, show σ (.n (val% «certify_placement» "s13#0[1]")) = ofK (addressOfIndex eOff) from rfl]
+  · show [σ (.n v% "s13#0"), σ (.n v% "s13#0[1]")] = _
+    rw [sTot, htot, show σ (.n v% "s13#0[1]") = ofK (addressOfIndex eOff) from rfl]
 
 /-- **The offsets' buffer satisfies `PCtx`** on any memory holding the buffers. -/
 theorem cp_ctx {lm : ℕ} {hs : List ℕ} {e10 e11 eOrd eBase eOff : ℕ} {rd : Reader}

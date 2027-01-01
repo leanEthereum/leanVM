@@ -13,6 +13,9 @@ import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
 public import LeanVM.Guest.B1.KeccakGkr.FlatGBE
 import Mathlib.Tactic.IntervalCases
 public import LeanVM.Core.Memory.Atoms
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.LitRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak`, exact
@@ -20,11 +23,13 @@ public import LeanVM.Core.Memory.Atoms
 `verify_keccak_completeAtBE_fs`: `VkCompleteAtBKE` at `Deployed.fs`, any cells `cert` and `vkBound`. An
 accepting run is a `VkData`'s (`vkData_of_run`); `vk_completeAtDem` places `verify_keccak` on it,
 returning the slices' last run (`D.Lret`) and its callees' layouts, which it keeps as its own words;
-its node is exact (`vk_node_exT`: its paths are, `vk_pathExact`, given `committed`'s top limb, and its callees' trees are); its
-words are within `vkBound` (`vkWords_le`).
+its node is exact (`vk_node_exT`: its paths are, `vk_pathExact`, given `committed`'s top limb, and its callees' trees
+are); its words are within `vkBound` (`vkWords_le`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Count
@@ -67,10 +72,10 @@ theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact hTt
 
-/-- The plain rounds' frames: over the pack at most `172`, over the slot at most `244`. -/
-theorem plain_fs : LeanVM.Guest.Deployed.fs (plainName 4) ≤ 172 ∧ LeanVM.Guest.Deployed.fs (plainName 6) ≤ 244 := by
-  show LeanVM.Guest.Deployed.fs fn_idx% «keccak_plain_rounds__L4» ≤ 172 ∧
-    LeanVM.Guest.Deployed.fs fn_idx% «keccak_plain_rounds__L6» ≤ 244
+/-- The plain rounds' frames, over the pack and over the slot. -/
+theorem plain_fs : LeanVM.Guest.Deployed.fs (plainName 4) ≤ lit% vkPlain4W ∧ LeanVM.Guest.Deployed.fs (plainName 6) ≤ lit% vkPlain6W := by
+  show LeanVM.Guest.Deployed.fs fn_idx% «keccak_plain_rounds__L4» ≤ lit% vkPlain4W ∧
+    LeanVM.Guest.Deployed.fs fn_idx% «keccak_plain_rounds__L6» ≤ lit% vkPlain6W
   rw [fs_idx (j := idx% «keccak_plain_rounds__L4») (by decide +kernel),
     fs_idx (j := idx% «keccak_plain_rounds__L6») (by decide +kernel)]
   decide +kernel
@@ -92,18 +97,18 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     hrun
   obtain ⟨D, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, h, rfl, rfl, hsim⟩ :=
     vkData_of_run hτ1 hτ2 hch hcs hes hrun
-  have hKP : ∀ first < 2, LeanVM.Guest.Deployed.fs (packLoopName first) ≤ 352 := fun first hf ↦ by
+  have hKP : ∀ first < 2, LeanVM.Guest.Deployed.fs (packLoopName first) ≤ lit% vkPackW := fun first hf ↦ by
     interval_cases first
     · exact (packLoop_totalLeOn_fs _ (by simp [packLoopName])).2
     · exact (packLoop_totalLeOn_fs _ (by simp [packLoopName])).2
-  have hKR : ∀ first < 2, LeanVM.Guest.Deployed.fs (remLoopName first) ≤ 76 := fun first hf ↦ by
+  have hKR : ∀ first < 2, LeanVM.Guest.Deployed.fs (remLoopName first) ≤ lit% vkRemW := fun first hf ↦ by
     interval_cases first
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
   let A : VkAt := ⟨fsE, curE, rhoE, wtsE, zvE, slE, stream⟩
   have H := VkData.vk_completeAtDem (κ := κ) h hfit hri hKP hKR htk A
   have hB : LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» + D.vkSizes.sum +
-      (D.Bs LeanVM.Guest.Deployed.fs 352 76).sum ≤ vkBound := by
+      (D.Bs LeanVM.Guest.Deployed.fs (lit% vkPackW) (lit% vkRemW)).sum ≤ vkBound := by
     have hw := vkWords_le hτ1 hτ2
     unfold vkBufW vkKidsW vkLayerW at hw
     have hl0 := Nat.mul_le_mul_left (D.nm + 1) vkLoop_fs
@@ -113,9 +118,10 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     have hP1 := hKP 1 (by norm_num)
     have hR0 := hKR 0 (by norm_num)
     have hR1 := hKR 1 (by norm_num)
-    have hBs : (D.Bs LeanVM.Guest.Deployed.fs 352 76).sum = layerWords LeanVM.Guest.Deployed.fs 1 D.ny 352 76 +
-        11 * layerWords LeanVM.Guest.Deployed.fs 0 D.ny 352 76 + (LeanVM.Guest.Deployed.fs (plainName 4) +
-        ((D.nm + 1) * LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» + LeanVM.Guest.Deployed.fs (plainName 6))) := by
+    have hBs : (D.Bs LeanVM.Guest.Deployed.fs (lit% vkPackW) (lit% vkRemW)).sum = layerWords LeanVM.Guest.Deployed.fs 1 D.ny (lit% vkPackW) (lit% vkRemW) +
+        11 * layerWords LeanVM.Guest.Deployed.fs 0 D.ny (lit% vkPackW) (lit% vkRemW) + (LeanVM.Guest.Deployed.fs (plainName 4) +
+        ((D.nm + 1) * LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» + LeanVM.Guest.Deployed.fs
+            (plainName 6))) := by
       simp only [VkData.Bs, List.cons_append, List.sum_cons, List.sum_append, List.sum_replicate,
         List.sum_nil, smul_eq_mul]
       ring
@@ -132,7 +138,8 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     omega
   intro fp
   obtain ⟨n, Lown, rets, Lout, Ldem, hn, ⟨⟨L₂, rfl⟩, rfl, rfl⟩, hw, hd, hr⟩ := H fp
-  refine ⟨n, L₂ ++ Lown, _, D.Lret cert fp, hn.trans hB, ⟨fp + cert fn_idx% «verify_keccak» (.n (slP 680 15)), by rw [← hsim.squeeze], ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨n, L₂ ++ Lown, _, D.Lret cert fp, hn.trans hB, ⟨fp + cert fn_idx% «verify_keccak» (.n (slP v% "slice" 15)),
+      by rw [← hsim.squeeze], ?_⟩, ?_, ?_, ?_⟩
   · simp [VkData.Lret, hsim.perm, Fs.squeeze]
   · simpa only [List.append_assoc] using hw
   · simpa only [List.append_assoc] using hd

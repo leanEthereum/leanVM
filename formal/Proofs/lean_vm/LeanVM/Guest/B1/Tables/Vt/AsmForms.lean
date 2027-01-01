@@ -37,6 +37,8 @@ blocks' copies of the push ones (`VtPullSelsH`, generated in `PullSels`), which 
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel)
@@ -131,12 +133,12 @@ theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.le
 
 /-- The guest's form values: table `t`'s push, pull and count forms. -/
 def vtFV : List (List ℕ) :=
-  [[(val% «verify_tables» "form@5"), (val% «verify_tables» "form@11"), (val% «verify_tables» "form@15")],
-    [(val% «verify_tables» "form@20"), (val% «verify_tables» "form@26"), (val% «verify_tables» "form@30")],
-    [(val% «verify_tables» "form@33"), (val% «verify_tables» "form@37"), (val% «verify_tables» "form@39")],
-    [(val% «verify_tables» "form@44"), (val% «verify_tables» "form@50"), (val% «verify_tables» "form@54")],
-    [(val% «verify_tables» "form@60"), (val% «verify_tables» "form@67"), (val% «verify_tables» "form@71")],
-    [(val% «verify_tables» "form@103"), (val% «verify_tables» "form@136"), (val% «verify_tables» "form@167")]]
+  [[v% "form@5", v% "form@11", v% "form@15"],
+    [v% "form@20", v% "form@26", v% "form@30"],
+    [v% "form@33", v% "form@37", v% "form@39"],
+    [v% "form@44", v% "form@50", v% "form@54"],
+    [v% "form@60", v% "form@67", v% "form@71"],
+    [v% "form@103", v% "form@136", v% "form@167"]]
 
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
@@ -146,22 +148,22 @@ theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
     (hC : ∀ i < lit% nCountBlocks, σ (.n (vtCountPadData.getD i default).2.2.1) =
       blockSel (vtSizesC (vtHt rows)) point.length i point)
     (hpull : VtPullSelsH σ) {weights : List E} (hwl : weights.length = 16)
-    (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) {t : ℕ} (ht : t < 6) :
-    ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n (val% «verify_tables» "beta"))) point input
-        [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
-        (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
-        (σ (.n (val% «verify_tables» "s32.u2.s5#0")))).1.getD t []).map
+    (hW : ReadsAt rd (σ (.n v% "fp_w")) weights) {t : ℕ} (ht : t < 6) :
+    ((vtAcc2 (layoutOf bc lm rows) weights (σ (.n v% "beta")) point input
+        [σ (.n v% "x@1"), σ (.n v% "x@2"), σ (.n v% "x@3")] (σ (.n v% "x@4")) (σ (.n v% "x@5"))
+        (σ (.n v% "x@6")) (σ (.n v% "s32.u0.s5#0")) (σ (.n v% "s32.u1.s5#0"))
+        (σ (.n v% "s32.u2.s5#0"))).1.getD t []).map
         (·.evaluate ((vtEvT σ t).getD · 0)) =
       (vtFV.getD t []).map fun v ↦ σ (.n v) := by
   obtain ⟨q0, q1, q2, q3, q4, q5⟩ := hpull
-  have hw : ∀ i < 16, LoadHolds rd (σ (.n (val% «verify_tables» "fp_w"))) i (weights.getD i 0) :=
+  have hw : ∀ i < 16, LoadHolds rd (σ (.n v% "fp_w")) i (weights.getD i 0) :=
     fun i hi ↦ by
       have := hW i (by omega)
       rwa [← List.getD_eq_getElem _ 0] at this
-  obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n (val% «verify_tables» "beta"))) point input
-    [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3"))] (σ (.n (val% «verify_tables» "x@4"))) (σ (.n (val% «verify_tables» "x@5")))
-        (σ (.n (val% «verify_tables» "x@6"))) (σ (.n (val% «verify_tables» "s32.u0.s5#0"))) (σ (.n (val% «verify_tables» "s32.u1.s5#0")))
-        (σ (.n (val% «verify_tables» "s32.u2.s5#0"))) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
+  obtain ⟨e0, e1, e2⟩ := vt_forms hbc weights (σ (.n v% "beta")) point input
+    [σ (.n v% "x@1"), σ (.n v% "x@2"), σ (.n v% "x@3")] (σ (.n v% "x@4")) (σ (.n v% "x@5"))
+        (σ (.n v% "x@6")) (σ (.n v% "s32.u0.s5#0")) (σ (.n v% "s32.u1.s5#0"))
+        (σ (.n v% "s32.u2.s5#0")) (fun c ↦ σ (.n c)) hP hC hr ⟨t, ht⟩ ((vtEvT σ t).getD · 0)
   simp only at e0 e1 e2
   rw [vt_three _ ((vt_forms3_shape bc lm hr _ _ _ _ _ _ _ _ _ _ _).2 t ht) {}]
   simp only [List.map_cons, List.map_nil, e0, e1, e2]

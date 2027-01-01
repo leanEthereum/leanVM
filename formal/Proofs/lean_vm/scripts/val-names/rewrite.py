@@ -676,8 +676,8 @@ def add_imports(src, fs):
     imps = ["import LeanVM.Guest.ValRef"] + [f"import LeanVM.Guest.Data.ValNames.«{f}»" for f in sorted(fs)]
     lines = src.split("\n")
     last = max((i for i, l in enumerate(lines) if re.match(r'(public |meta )*import ', l)), default=None)
-    have = set(l.strip() for l in lines)
-    new = [x for x in imps if x not in have]
+    have = {re.sub('[«»]', '', l.strip()) for l in lines}
+    new = [x for x in imps if re.sub('[«»]', '', x) not in have]
     if last is None or not new: return src
     return "\n".join(lines[:last + 1] + new + lines[last + 1:])
 

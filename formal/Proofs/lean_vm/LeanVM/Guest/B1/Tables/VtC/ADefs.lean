@@ -150,6 +150,8 @@ round records naming the sponge states by `tr`.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (termsPure blockSel)
@@ -233,14 +235,14 @@ structure VtBases where
 `block_index_mle`, the framework blocks' offset bits, the push and count blocks' digits, the table
 sumcheck's four. -/
 def vtAllocVars : List ℕ :=
-  [val% «verify_tables» "group_key", val% «verify_tables» "group_size", val% «verify_tables» "group_base",
-    val% «verify_tables» "group_order"] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
-    [val% «verify_tables» "zeta1", val% «verify_tables» "block_index_mle"] ++
+  [v% "group_key", v% "group_size", v% "group_base",
+    v% "group_order"] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
+    [v% "zeta1", v% "block_index_mle"] ++
     (List.range 4).map (fun b ↦ vtFwW b + 6) ++
     (List.range lit% nTableBlocks).map (fun i ↦ (vtPushSel.getD i default).2.2.1) ++
     (List.range lit% nCountBlocks).map (fun i ↦ (vtCountSel.getD i default).2.2.1) ++
-    [val% «verify_tables» "zc_rounds", val% «verify_tables» "zc_cprod", val% «verify_tables» "zc_rk",
-      val% «verify_tables» "zc_peq"]
+    [v% "zc_rounds", v% "zc_cprod", v% "zc_rk",
+      v% "zc_peq"]
 
 /-- The first count block's digits among the allocations: past the group sort's four, the shared tables' twelve,
 `zeta1`, `block_index_mle`, the framework blocks' four and the push blocks' digits. -/
@@ -317,7 +319,8 @@ def shW : List (List E) := (List.range 6).flatMap fun t ↦ [vtShEqW H.point H.�
 
 /-- The own buffers' sizes, in allocation order. -/
 def sizes : List ℕ :=
-  [26, 26, 26, 26] ++ H.shSizes ++ [H.μ, lit% nBlocks, 34, 34, 34, 34] ++ List.replicate lit% (nTableBlocks + nCountBlocks) 9 ++
+  [26, 26, 26, 26] ++ H.shSizes ++ [H.μ, lit% nBlocks, 34, 34, 34, 34] ++ List.replicate
+      lit% (nTableBlocks + nCountBlocks) 9 ++
     [105, 35, 34, 35]
 
 /-- **The own buffers' honest words**, in allocation order, the round records naming the sponge

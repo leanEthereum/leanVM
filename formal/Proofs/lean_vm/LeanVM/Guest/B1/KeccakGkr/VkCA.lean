@@ -17,6 +17,8 @@ import LeanVM.Guest.B1.KeccakGkr.PackLoop
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Tables.Perms
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The head, completely
@@ -26,12 +28,14 @@ On a valuation satisfying the equations of the body (`GoodS`, the honest valuati
 * `vkBits_complete`: the bits of `y = τ - 3` hinted, `y` in the exponent (`y_g`,
   `step_g = g^(y/8)`, `rem_g = g^(y%8)`) is computed and the section holds (its pins, its check);
 * `vkHead_complete`: from a pointer whose memory holds `capOf S0` at `8..12`, the segment's
-  squeeze is the permutation of the five loaded words (its run from `67` holds `(⟨S0, []⟩).perm`, its
-  challenge at `82`),
+  squeeze is the permutation of the five loaded words (its run from `seg_run` holds `(⟨S0, []⟩).perm`, its
+  challenge at `seg_r`),
   the committed word is read at the cursor, and the head holds once the segment's store does.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -52,12 +56,12 @@ theorem div8_bits {y : ℕ} (hy : y < 32) : bitsVal (fun j ↦ y.testBit (j + 3)
 theorem mod8_bits {y : ℕ} (hy : y < 32) : bitsVal (fun j ↦ y.testBit j) 3 = y % 8 := by
   interval_cases y <;> rfl
 
-/-- **`y` in the exponent, completely**: `step_g = g^(y/8)` (`27`), `rem_g = g^(y%8)` (`41`). -/
+/-- **`y` in the exponent, completely**: `step_g = g^(y/8)` (`step_g@2`), `rem_g = g^(y%8)` (`rem_g@3`). -/
 theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
-    (hg : ∀ s ∈ vkBitsT, pinB s = false → GoodS rd S w σ s) (h2 : σ (.n 2) = gen ^ τ)
+    (hg : ∀ s ∈ vkBitsT, pinB s = false → GoodS rd S w σ s) (h2 : σ (.n v% "tau_g") = gen ^ τ)
     (hbits : ∀ j < 5, σ (.n (14 + j)) = bitE ((τ - 3).testBit j)) :
-    σ (.n 11) = gen ^ (τ - 4) ∧ σ (.n 13) = gen ^ (τ - 3) ∧
-      σ (.n 27) = gen ^ ((τ - 3) / krStep) ∧ σ (.n 41) = gen ^ ((τ - 3) % krStep) ∧
+    σ (.n v% "pack_g") = gen ^ (τ - 4) ∧ σ (.n v% "s4#1") = gen ^ (τ - 3) ∧
+      σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep) ∧ σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkBitsT next kret := by
   have gd : ∀ a, Stmt.atom a ∈ vkBitsT → pinB (.atom a) = false → Good rd S w σ a :=
     fun a h hp ↦ hg (.atom a) h hp
@@ -102,21 +106,21 @@ theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
   simp only [Nat.add_zero, Nat.reduceAdd] at b0 b1 b2 b3 b4
   set y := τ - 3 with hy
   have hy32 : y < 32 := by omega
-  have h11 : σ (.n 11) = gen ^ (τ - 4) := by
+  have h11 : σ (.n v% "pack_g") = gen ^ (τ - 4) := by
     rw [m11, h2, c10, show τ = τ - 4 + 4 by omega, pow_add, mul_assoc, mul_comm (gen ^ 4),
       word_ginv4_mul, mul_one]
     congr 1
-  have h13 : σ (.n 13) = gen ^ y := by
+  have h13 : σ (.n v% "s4#1") = gen ^ y := by
     rw [m13, h11, c12, word_gen, ← pow_succ]; congr 1; omega
-  have h27 : σ (.n 27) = gen ^ (y / 8) := by
+  have h27 : σ (.n v% "step_g@2") = gen ^ (y / 8) := by
     rw [m27, a26, m25, c24, c23, a22, m21, c20, c19, b3, b4, word_one, word_3, word_5,
       ← div8_bits hy32, ← prod_bitE_gen_pow]
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-  have h41 : σ (.n 41) = gen ^ (y % 8) := by
+  have h41 : σ (.n v% "rem_g@3") = gen ^ (y % 8) := by
     rw [m41, a40, m39, c38, c37, m36, a35, m34, c33, c32, a31, m30, c29, c28, b0, b1, b2, word_one,
       word_3, word_5, word_17, ← mod8_bits hy32, ← prod_bitE_gen_pow]
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-  have h45 : σ (.n 45) = gen ^ y := by
+  have h45 : σ (.n v% "s10#3") = gen ^ y := by
     rw [m45, m44, m43, m42, h27, h41]
     simp only [← pow_add]
     congr 1; omega
@@ -151,16 +155,16 @@ theorem vkHeadRest_noPin : (vkRoundsT ++ vkSegT).all (fun s ↦ !pinB s) = true 
 /-- **`verify_keccak`'s head, completely**, from the pointer `fs0` whose words `8..12` are
 `capOf S0` and the committed word at the cursor. -/
 theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkSt w σ s)
-    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h2 : σ (.n 2) = gen ^ τ)
+    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h2 : σ (.n v% "tau_g") = gen ^ τ)
     (hbits : ∀ j < 5, σ (.n (14 + j)) = bitE ((τ - 3).testBit j)) {S0 : KeccakState}
-    (hfs : ∀ j < 5, LoadHolds rd (σ (.n 0)) (8 + j) ((capOf S0).getD j 0)) {committed : E}
-    (hcur : LoadHolds rd (σ (.n 1)) 0 committed) :
-    σ (.n 11) = gen ^ (τ - 4) ∧ σ (.n 13) = gen ^ (τ - 3) ∧
-    σ (.n 27) = gen ^ ((τ - 3) / krStep) ∧ σ (.n 41) = gen ^ ((τ - 3) % krStep) ∧
-    σ (.n 56) = σ (.n 3) * gen ^ τ ∧ PadRunOk σ 62 ∧
-    RunOf σ (vRun 67 13) (⟨S0, []⟩ : Fs).perm ∧ σ (.n 82) = challengeOf (⟨S0, []⟩ : Fs).perm ∧
-    σ (.n 83) = committed ∧ FsPackOk σ (.n 83) 84 dsObserve ∧
-    ∀ {next : Prop} {kret : List E → Prop}, LoadHolds rd (σ (.n 56)) 0 (σ (.n 82)) → next →
+    (hfs : ∀ j < 5, LoadHolds rd (σ (.n v% "fs0")) (8 + j) ((capOf S0).getD j 0)) {committed : E}
+    (hcur : LoadHolds rd (σ (.n v% "cursor@1")) 0 committed) :
+    σ (.n v% "pack_g") = gen ^ (τ - 4) ∧ σ (.n v% "s4#1") = gen ^ (τ - 3) ∧
+    σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep) ∧ σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep) ∧
+    σ (.n v% "segment") = σ (.n v% "rho") * gen ^ τ ∧ PadRunOk σ v% "pad[0]" ∧
+    RunOf σ (vRun v% "seg_run" 13) (⟨S0, []⟩ : Fs).perm ∧ σ (.n v% "seg_r") = challengeOf (⟨S0, []⟩ : Fs).perm ∧
+    σ (.n v% "committed") = committed ∧ FsPackOk σ (.n v% "committed") v% "committed~0" dsObserve ∧
+    ∀ {next : Prop} {kret : List E → Prop}, LoadHolds rd (σ (.n v% "segment")) 0 (σ (.n v% "seg_r")) → next →
       Stmt.HoldsList C rd σ vkHeadT next kret := by
   have gx : ∀ a, Stmt.atom a ∈ vkRoundsT ++ vkSegT → Good rd vkSt w σ a := fun a ha ↦
     hg (.atom a) (by simp only [vkHeadT, List.mem_append] at ha ⊢; tauto)
@@ -168,57 +172,69 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
   obtain ⟨h11, h13, h27, h41, HB⟩ := vkBits_complete (C := C) hτ1 hτ2
     (fun s hs hp ↦ hg s (by simp only [vkHeadT, List.mem_append]; tauto) hp) h2 hbits
   -- the rounds
-  have c48 : σ (.n 48) = word 2 0 := gx (.const (.n 48) _) (by simp [vkRoundsT])
-  have m49 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 49) (.n 11) (.n 48)) (by simp [vkRoundsT]))
-  have m50 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 50) (.n 49) (.n 49)) (by simp [vkRoundsT]))
-  have m51 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 51) (.n 50) (.n 50)) (by simp [vkRoundsT]))
-  have m52 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 52) (.n 51) (.n 49)) (by simp [vkRoundsT]))
+  have c48 : σ (.n v% "rounds~0") = word 2 0 := gx (.const (.n v% "rounds~0") _) (by simp [vkRoundsT])
+  have m49 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~1") (.n v% "pack_g") (.n v% "rounds~0"))
+      (by simp [vkRoundsT]))
+  have m50 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~2") (.n v% "rounds~1") (.n v% "rounds~1"))
+      (by simp [vkRoundsT]))
+  have m51 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~3") (.n v% "rounds~2") (.n v% "rounds~2"))
+      (by simp [vkRoundsT]))
+  have m52 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1"))
+      (by simp [vkRoundsT]))
   -- the point and the segment
-  have c54 : σ (.n 54) = word 16 0 := gx (.const (.n 54) _) (by simp [vkSegT])
-  have m55 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 55) (.n 3) (.n 54)) (by simp [vkSegT]))
-  have m56 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 56) (.n 55) (.n 11)) (by simp [vkSegT]))
-  have h56 : σ (.n 56) = σ (.n 3) * gen ^ τ := by
+  have c54 : σ (.n v% "point~0") = word 16 0 := gx (.const (.n v% "point~0") _) (by simp [vkSegT])
+  have m55 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "point") (.n v% "rho") (.n v% "point~0"))
+      (by simp [vkSegT]))
+  have m56 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "segment") (.n v% "point") (.n v% "pack_g"))
+      (by simp [vkSegT]))
+  have h56 : σ (.n v% "segment") = σ (.n v% "rho") * gen ^ τ := by
     rw [m56, m55, c54, h11, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by norm_num), mul_assoc,
       ← pow_add, show 4 + (τ - 4) = τ by omega]
   -- the five loads through `fs0`
   have hld : ∀ j < 5, σ (.n (57 + j)) = (capOf S0).getD j 0 := by
     intro j hj
-    exact load_val (gx (.load (.n (57 + j)) (.n 0) (8 + j)) (by
+    exact load_val (gx (.load (.n (57 + j)) (.n v% "fs0") (8 + j)) (by
       simp only [vkSegT, stLoadT, List.mem_append, List.mem_cons]
       interval_cases j <;> simp)) (head_notSt (Or.inl rfl)) (hfs j hj)
-  have hcap : CapV σ (vRun 57 5) S0 := by
+  have hcap : CapV σ (vRun v% "seg_cap" 5) S0 := by
     unfold CapV
     refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
     have hj : j < 5 := by simpa using h1
     rw [List.getElem_map, getElem_vRun, hld j hj, List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
   -- the padding run
-  have hpad : PadRunOk σ 62 := by
-    refine ⟨gx (.const (.n 62) _) (by simp [vkSegT, padRunT]), gx (.const (.n 63) _) (by simp [vkSegT, padRunT]),
-      gx (.const (.n 64) _) (by simp [vkSegT, padRunT]), gx (.const (.n 65) _) (by simp [vkSegT, padRunT]),
-      gx (.const (.n 66) _) (by simp [vkSegT, padRunT])⟩
+  have hpad : PadRunOk σ v% "pad[0]" := by
+    refine ⟨gx (.const (.n v% "pad[0]") _) (by simp [vkSegT, padRunT]),
+        gx (.const (.n v% "pad[1]") _) (by simp [vkSegT, padRunT]),
+      gx (.const (.n v% "pad[2]") _) (by simp [vkSegT, padRunT]),
+          gx (.const (.n v% "pad[3]") _) (by simp [vkSegT, padRunT]),
+      gx (.const (.n v% "pad[4]") _) (by simp [vkSegT, padRunT])⟩
   -- the segment's squeeze
-  have hr : (rateIns 0 [] 63).map σ = rateOf (⟨S0, []⟩ : Fs).pend :=
+  have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S0, []⟩ : Fs).pend :=
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
-  have hk := keccakA_complete (ins := rateIns 0 [] 63 ++ vRun 57 5) (outs := vRun 67 13)
+  have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 5) (outs := vRun v% "seg_run" 13)
     (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) (permV_even (s := ⟨S0, []⟩) hr hcap)
   have hrun := permV (s := ⟨S0, []⟩) hr hcap hk
   -- `challenge_from_state`
-  have gc : ∀ x, Stmt.atom x ∈ challengeT (.n 67) (.n 68) 80 → Good rd vkSt w σ x :=
+  have gc : ∀ x, Stmt.atom x ∈ challengeT (.n v% "seg_run") (.n v% "seg_run[1]") v% "seg_r~0" → Good rd vkSt w σ x :=
     fun x hx ↦ gx x (by simp [vkSegT, hx])
-  have c80 : σ (.n 80) = word 0 0 1 := gc (.const (.n 80) _) (by simp [challengeT])
-  have m81 := mulG (by norm_num) (by norm_num) (gc (.mul (.n 81) (.n 80) (.n 68)) (by simp [challengeT]))
-  have a82 : σ (.n 82) = σ (.n 67) + σ (.n 81) := gc (.add (.n 82) (.n 67) (.n 81)) (by simp [challengeT])
-  have hch : ChallengeOk σ (.n 67) (.n 68) 80 := ⟨c80, m81, a82⟩
-  have c82 : σ (.n 82) = challengeOf (⟨S0, []⟩ : Fs).perm := Tables.runOf_challenge hrun hch
+  have c80 : σ (.n v% "seg_r~0") = word 0 0 1 := gc (.const (.n v% "seg_r~0") _) (by simp [challengeT])
+  have m81 := mulG (by norm_num) (by norm_num) (gc (.mul (.n v% "seg_r~1") (.n v% "seg_r~0") (.n v% "seg_run[1]"))
+      (by simp [challengeT]))
+  have a82 : σ (.n v% "seg_r") = σ (.n v% "seg_run") + σ (.n v% "seg_r~1") := gc
+      (.add (.n v% "seg_r") (.n v% "seg_run") (.n v% "seg_r~1")) (by simp [challengeT])
+  have hch : ChallengeOk σ (.n v% "seg_run") (.n v% "seg_run[1]") v% "seg_r~0" := ⟨c80, m81, a82⟩
+  have c82 : σ (.n v% "seg_r") = challengeOf (⟨S0, []⟩ : Fs).perm := Tables.runOf_challenge hrun hch
   -- the committed word
-  have l83 : σ (.n 83) = committed :=
-    load_val (gx (.load (.n 83) (.n 1) 0) (by simp [vkSegT, fsNextT])) (head_notSt (Or.inr rfl)) hcur
-  obtain ⟨-, -, H83⟩ := fsNext_complete (C := C) (S := vkSt) (w := w) (cur := .n 1) (off := 0) (b := 83)
+  have l83 : σ (.n v% "committed") = committed :=
+    load_val (gx (.load (.n v% "committed") (.n v% "cursor@1") 0) (by simp [vkSegT, fsNextT]))
+        (head_notSt (Or.inr rfl)) hcur
+  obtain ⟨-, -, H83⟩ := fsNext_complete (C := C) (S := vkSt) (w := w) (cur := .n v% "cursor@1") (off := 0)
+      (b := v% "committed")
     (fun s hs ↦ hg s (by simp only [vkHeadT, vkSegT, List.mem_append]; tauto)
       (by simpa using List.all_eq_true.mp vkHeadRest_noPin s (by simp only [vkSegT, List.mem_append]; tauto)))
     (head_notSt (Or.inr rfl)) hcur
-  have p83 : FsPackOk σ (.n 83) 84 dsObserve :=
-    (fsNextT_facts (rd := rd) (σ := σ) ((holdsList_atoms (C := C) (fsNextT_atoms (.n 1) 0 83) True
+  have p83 : FsPackOk σ (.n v% "committed") v% "committed~0" dsObserve :=
+    (fsNextT_facts (rd := rd) (σ := σ) ((holdsList_atoms (C := C) (fsNextT_atoms (.n v% "cursor@1") 0 83) True
       (fun _ ↦ False)).1 (H83 trivial)).1).2
   refine ⟨h11, h13, h27, h41, h56, hpad, hrun, c82, l83, p83, fun {next kret} l82 hn ↦ ?_⟩
   rw [vkHeadT, holdsList_append, holdsList_append]

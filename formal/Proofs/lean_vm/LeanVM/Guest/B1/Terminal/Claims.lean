@@ -22,17 +22,18 @@ import Mathlib.Tactic.Ring
 # The claims' terms
 
 `claimFact_all` checks, entry by entry, what the source's arrays say of each claim against the
-specification's claims (`ClaimFact`). `ClaimsCtx` collects what the head of `check_opening_terminal` and its precondition establish
-about the words the claims' blocks read: the selectors (`selProd` of each committed column's offset
-bits), the chains at `zeta` and `chi` (the points' weights), the columns' sizes (over the base
-`[0, log_mem, τ_0, …, τ_6]`, `kbExp`) and placements and
-the claims' points and their low lengths (`claimLow`). A claim's source and adjustment are its
-column's (`ChainFact`), so its low length is its column's size.
-`claimTerm_eq`: claim `j`'s term at `λ^(1 + poolRank j)` is that power times its weight on the
-stack, `0` for a `KECCAK` virtual column's.
+specification's claims (`ClaimFact`). `ClaimsCtx` collects what the head of `check_opening_terminal` and its
+precondition establish about the words the claims' blocks read: the selectors (`selProd` of each committed column's
+offset bits), the chains at `zeta` and `chi` (the points' weights), the columns' sizes (over the base
+`[0, log_mem, τ_0, …, τ_6]`, `kbExp`) and placements and the claims' points and their low lengths (`claimLow`). A
+claim's source and adjustment are its column's (`ChainFact`), so its low length is its column's size. `claimTerm_eq`:
+claim `j`'s term at `λ^(1 + poolRank j)` is that power times its weight on the stack, `0` for a `KECCAK` virtual
+column's.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "check_opening_terminal"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
@@ -115,9 +116,9 @@ structure ClaimsCtx (rd : Reader) (σ : Val) (layout : Layout) (kappas : List �
       ((Tables.committedKappas kappas).getD c 0)
       (layout.stackLog - (Tables.committedKappas kappas).getD c 0) x
   hzc : ∀ n ≤ zs.length, n ≤ layout.stackLog →
-    valOf rd (σ (.n (val% «check_opening_terminal» "zeta_eq_chain"))) n = eqEval (zs.take n) (x.take n)
+    valOf rd (σ (.n v% "zeta_eq_chain")) n = eqEval (zs.take n) (x.take n)
   hrc : ∀ n ≤ chis.length, n ≤ layout.stackLog →
-    valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n = eqEval (chis.take n) (x.take n)
+    valOf rd (σ (.n v% "chi_eq_chain")) n = eqEval (chis.take n) (x.take n)
 
 theorem ClaimsCtx.kappa_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List ℕ}
     {claims : List ColumnClaim} {zs chis x : List E}

@@ -25,6 +25,8 @@ data. `vtPre_length`: the body's statements before its `ret`.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -58,23 +60,27 @@ theorem vt_bodyHon {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 33)
   obtain ⟨hF, -, -⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨hT, -, -, -⟩ := vtAB_tail h hs hn hS₀ M
   have hV : ∀ s ∈ vtPre, VSH (coreProgram.Rel rd) rd (vtσ rd (vtWb H cert fs fp) (H.args B)) s := by
-    have hall := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "g_zc_n") (l2 := span% «verify_tables» "g_zc_n" "ret") (vtAB_bus h hs M)
-      (forall_slice_join (a := pos% «verify_tables» "g_zc_n") (l1 := span% «verify_tables» "g_zc_n" "x@7") (l2 := span% «verify_tables» "x@7" "ret") hZ
-        (forall_slice_join (a := pos% «verify_tables» "x@7") (l1 := span% «verify_tables» "x@7" "nxt[0]@53") (l2 := span% «verify_tables» "nxt[0]@53" "ret") hF hT))
+    have hall := forall_slice_join (a := 0) (l1 := pos% «verify_tables» "g_zc_n")
+        (l2 := span% «verify_tables» "g_zc_n" "ret") (vtAB_bus h hs M)
+      (forall_slice_join (a := pos% «verify_tables» "g_zc_n") (l1 := span% «verify_tables» "g_zc_n" "x@7")
+          (l2 := span% «verify_tables» "x@7" "ret") hZ
+        (forall_slice_join (a := pos% «verify_tables» "x@7") (l1 := span% «verify_tables» "x@7" "nxt[0]@53")
+            (l2 := span% «verify_tables» "nxt[0]@53" "ret") hF hT))
     intro s hs'
     apply hall
     rw [List.drop_zero, List.take_of_length_le (by rw [vtPre_length])]
     exact hs'
   obtain ⟨e53, e54, e59, e69⟩ := vtAB_zPtrs (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp)
     (rd := rd)
-  have p12 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n (val% «verify_tables» "chi")) = ptr B.chi := vtAB_param (by norm_num)
-  have cOne0 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n (val% «verify_tables» "s52#0")) = 1 :=
+  have p12 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n v% "chi") = ptr B.chi := vtAB_param (by norm_num)
+  have cOne0 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n v% "s52#0") = 1 :=
     (vt_constAt hl (pos% «verify_tables» "s52#0") (by decide +kernel)).trans word_one
-  have cOne2 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n (val% «verify_tables» "s52#2")) = 1 :=
+  have cOne2 : vtσ rd (vtWb H cert fs fp) (H.args B) (.n v% "s52#2") = 1 :=
     (vt_constAt hl (pos% «verify_tables» "s52#2") (by decide +kernel)).trans word_one
   refine ⟨hV, fun s hs' ↦ dispOk_of_vsh (hV s hs') (vtPre_dispSmall hs'), vtAB_rets h hs hn hS₀ M,
     vtAB_sizes hs M, vtAB_loads h hs hn hS₀ M, ?_, ?_, ?_⟩
-  · rw [vt_addAt hl (pos% «verify_tables» "s52#1") (d := .n (val% «verify_tables» "s52#1")) (x := .n (val% «verify_tables» "s52#0")) (y := .n (val% «verify_tables» "g_zc_n")) (by decide +kernel), cOne0, z0]
+  · rw [vt_addAt hl (pos% «verify_tables» "s52#1") (d := .n v% "s52#1") (x := .n v% "s52#0") (y := .n v% "g_zc_n")
+        (by decide +kernel), cOne0, z0]
   · rw [cOne2, z0, e53, e59, e54]
     rfl
   · rw [e69, p12, e59, vtAB_z1Ptr hs M, z0]

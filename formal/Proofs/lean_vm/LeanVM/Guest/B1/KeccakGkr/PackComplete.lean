@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.B1.Fwd.Eval
+import LeanVM.Guest.LitRef
 import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import Mathlib.Data.List.GetD
@@ -401,10 +402,10 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
   obtain ⟨-, kl, kr, kq⟩ := key 8 le_rfl
   replace kr := kr (by norm_num)
   rw [show pkCl 8 = 362 from rfl] at kl
-  rw [show pkC (8 - 1) = 340 from rfl] at kr
+  rw [show pkC (8 - 1) = lit% pkRunV from rfl] at kr
   -- the tail
   have e363 : σ (.n 363) = tN := by
-    have := gT (.frameAddr (.n 363) (vRun 340 13)) (by simp [pk8Tail, addrT])
+    have := gT (.frameAddr (.n 363) (vRun lit% pkRunV 13)) (by simp [pk8Tail, addrT])
     simpa [Good, hw] using this
   have e364 : σ (.n 364) = word 65536 0 := gT (.const (.n 364) (word 65536 0)) (by simp [pk8Tail])
   have e365 : σ (.n 365) = σ (.n 15) * σ (.n 364) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
@@ -521,7 +522,7 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   have m2 : ∀ s ∈ fsNextT (.n 9) 1 19, s ∈ packRemPre := fun s hs ↦ by
     simp only [packRemPre, List.mem_append]
     exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hs)))))
-  have mc : ∀ s ∈ challengeT (.n 38) (.n 39) 51, s ∈ packRemPre := fun s hs ↦ by
+  have mc : ∀ s ∈ challengeT (.n lit% remRunV) (.n 39) 51, s ∈ packRemPre := fun s hs ↦ by
     simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inr hs)
   obtain ⟨v10, -, H1⟩ := fsNext_complete (C := fun _ _ _ ↦ True) (fun s hs ↦ g s (m1 s hs))
     (by decide) (by rw [v9]; exact lg1)
@@ -555,16 +556,16 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
       rcases h with rfl | rfl | rfl | rfl
       exacts [c1.1, c1.2, c2.1, c2.2]
     · exact zero_limb2 hz
-  have gk : Good rd packRemS w σ (.keccak (rate2 9 34 ++ vRun 28 5) (vRun 38 13)
+  have gk : Good rd packRemS w σ (.keccak (rate2 9 34 ++ vRun 28 5) (vRun lit% remRunV 13)
       fsFlags) := gA _ (by simp [packRemPre, permA])
   have hk := keccakA_complete (by simp [rate2, rateIns]) (by simp) gk
     (evenCells_of (by simp [rate2, rateIns]) hins hcap)
-  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n 38) (.n 39) 51 → a.Holds rd σ := by
+  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n lit% remRunV) (.n 39) 51 → a.Holds rd σ := by
     intro a ha
     have hm := mc _ ha
     simp only [challengeT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl <;> exact holds_of_pure (by decide) (gA _ hm)
-  obtain ⟨q1, q2, -⟩ := sq2_run (b := 9) (z := 34) (c := 38) pk1 pk2 hz hcap hk (challengeT_facts HC)
+  obtain ⟨q1, q2, -⟩ := sq2_run (b := 9) (z := 34) (c := lit% remRunV) pk1 pk2 hz hcap hk (challengeT_facts HC)
   rw [show (9 + 1 : ℕ) = 10 from rfl, show (9 + 10 : ℕ) = 19 from rfl, v10, v19] at q1 q2
   replace q1 : σ (.n 53) = _ := q1
   -- the round's arithmetic and the next record
@@ -572,7 +573,7 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   have v54 : σ (.n 54) = pt * x := by rw [e54, p4, p0]
   have e55 : σ (.n 55) = σ (.n 7) + σ (.n 53) := gA (.add (.n 55) (.n 7) (.n 53)) (by simp [packRemPre])
   have e56 : σ (.n 56) = tN := by
-    have := gA (.frameAddr (.n 56) (vRun 38 13)) (by simp [packRemPre, addrT])
+    have := gA (.frameAddr (.n 56) (vRun lit% remRunV 13)) (by simp [packRemPre, addrT])
     simpa [Good, hw] using this
   have e57 : σ (.n 57) = word 4 0 := gA (.const (.n 57) (word 4 0)) (by simp [packRemPre])
   have e58 : σ (.n 58) = σ (.n 9) * σ (.n 57) := good_mul (by decide) (gA _ (by simp [packRemPre]))

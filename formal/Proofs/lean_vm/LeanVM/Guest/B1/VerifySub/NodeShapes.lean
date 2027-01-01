@@ -29,9 +29,10 @@ public import LeanVM.Guest.B1.Tables.InterfaceP
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement`, `verify_tables` and the `open_stacked` dispatch;
-* `certify_placement` (`cpShape_ok`): the group order's hint at `138`;
-* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `g_zc_n`'s statement.
+* `verify_sub` (`vsShape_ok`): the stream's and the table logs' hints, `certify_placement`, `verify_tables` and the
+  `open_stacked` dispatch;
+* `certify_placement` (`cpShape_ok`): the group order's hint at `kb[6]`;
+* `verify_tables` (`vtShape_ok`): the block group order's and `zc_tau_max`'s hints.
 -/
 
 /-!
@@ -82,8 +83,8 @@ open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 
 @[expose] public section
 
-/-- The block of `n` statements from `a` of function `j`'s body `l` cannot return and has no witness hint in its subtree,
-its callees in the bit set `G`. -/
+/-- The block of `n` statements from `a` of function `j`'s body `l` cannot return and has no witness hint in its
+subtree, its callees in the bit set `G`. -/
 noncomputable def segOk (j G : ℕ) (l : List Stmt) (a n : ℕ) : Bool :=
   noRetLR ((B2C.dropR l a).take n) && Arm.noWitBlockG j G ((B2C.dropR l a).take n)
 
@@ -113,8 +114,8 @@ def vsCpS : Stmt := .call fn_idx% «certify_placement» [.n (val% «verify_sub»
 def vsVtS : Stmt :=
   .call fn_idx% «verify_tables» ([val% «verify_sub» "fs0@2", val% «verify_sub» "cursor@1", val% «verify_sub» "pi_0",
       val% «verify_sub» "pi_1", val% «verify_sub» "zeta", val% «verify_sub» "g_bus_mu", val% «verify_sub» "dims_g",
-      val% «verify_sub» "table_rows", val% «verify_sub» "g_squares", val% «verify_sub» "fs0@3~7",
-      val% «verify_sub» "challenge@6", val% «verify_sub» "claim_pool", val% «verify_sub» "chi",
+      val% «verify_sub» "table_rows", val% «verify_sub» "g_squares", val% «verify_sub» "fp_w",
+      val% «verify_sub» "beta", val% «verify_sub» "claim_pool", val% «verify_sub» "chi",
       val% «verify_sub» "idx_tab", val% «verify_sub» "gkr_leaves", val% «verify_sub» "stream"].map .n)
     ((List.range 6).map fun k => .n ((val% «verify_sub» "fs0@3") + k))
 
@@ -133,8 +134,10 @@ noncomputable def vsShapeOk : Bool :=
   let l := (fn% «verify_sub»).body
   let j := idx% «verify_sub»
   let G := Arm.nwBits ((Data.calleesJ j).filter fun k => !vsKids.contains k)
-  segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 102 && stmtAt l 111 (.atom vsLogsA) &&
-    segOk j G l 112 (pos% «verify_sub» "g_total" - 112) && stmtAt l (pos% «verify_sub» "g_total") vsCpS &&
+  segOk j G l 0 (pos% «verify_sub» "stream" + 1) && stmtAt l (pos% «verify_sub» "stream" + 1) (.atom vsStreamA) &&
+    segOk j G l (pos% «verify_sub» "stream" + 2) (span% «verify_sub» "stream" "kappa_base" - 3) &&
+    stmtAt l (pos% «verify_sub» "kappa_base" - 1) (.atom vsLogsA) &&
+    segOk j G l (pos% «verify_sub» "kappa_base") (span% «verify_sub» "kappa_base" "g_total") && stmtAt l (pos% «verify_sub» "g_total") vsCpS &&
     segOk j G l (pos% «verify_sub» "g_total" + 1) (span% «verify_sub» "g_total" "fs0@3" - 1) &&
     stmtAt l (pos% «verify_sub» "fs0@3") vsVtS &&
     segOk j G l (pos% «verify_sub» "fs0@3" + 1) (span% «verify_sub» "fs0@3" "sumcheck_target" - 1) &&
@@ -168,7 +171,8 @@ noncomputable def vtShapeOk : Bool :=
   let l := (fn% «verify_tables»).body
   let j := idx% «verify_tables»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 (pos% «verify_tables» "g_zc_n" - 13) &&
+  segOk j G l 0 (pos% «verify_tables» "group_order" + 1) && stmtAt l (pos% «verify_tables» "group_order" + 1) (.atom vtOrdA) &&
+    segOk j G l (pos% «verify_tables» "group_order" + 2) (span% «verify_tables» "group_order" "g_zc_n" - 2) &&
     stmtAt l (pos% «verify_tables» "g_zc_n") (.atom vtZcA) &&
     Arm.noWitBlockG j G (l.drop (pos% «verify_tables» "g_zc_n" + 1))
 

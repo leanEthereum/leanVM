@@ -12,6 +12,8 @@ import LeanVM.Guest.B1.Placement.Certify
 import LeanVM.Guest.B1.VerifySub.Body
 import LeanVM.Guest.B1.VerifySub.Mid
 import LeanVM.Guest.B1.VerifySub.Front
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # `verify_sub`'s cut obligations
@@ -33,6 +35,8 @@ inside `verify_tables`, so no such bound holds of them before its call.
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -48,7 +52,7 @@ theorem vsT_front : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT) ++ (vsPushT ++ vsRoo
 
 /-- **`kappa_base`'s entries are below `kbBound`.** -/
 theorem vsKnown_holds {κ : ℕ} (L : MemoryImage κ) (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem)
-    {rd : Reader} (hrd : rd = L.read) (σ : Val) (hexp : ExpTables L.read (σ (.n 4)))
+    {rd : Reader} (hrd : rd = L.read) (σ : Val) (hexp : ExpTables L.read (σ (.n v% "g_squares")))
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)
         True (fun _ ↦ True)) :
     ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds L.read (σ (.n End.vsKb)) i (ofK (addressOfIndex e)) := by

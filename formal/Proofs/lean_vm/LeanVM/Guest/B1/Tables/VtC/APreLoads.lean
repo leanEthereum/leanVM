@@ -17,12 +17,14 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 # The prefix's loads
 
 `vtEvA_load`: a load of `vtEvA` is a statement of `vtPreA` (no `ite` branch loads). `vtP_loadsB`: the loads of
-statements `block_index_mle ..< x@6` go through `vtBufsBIdx`'s pointers below their lengths (the kernel). `vt_prefix_loads`:
-on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtWb` below `x@6`, every load of
-`vtEvA` reads inside `linP`: statements `0 ..< block_index_mle` by `vtS_loads`, the others by `vtP_loadsB`.
+statements `block_index_mle ..< x@6` go through `vtBufsBIdx`'s pointers below their lengths (the kernel).
+`vt_prefix_loads`: on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtWb` below `x@6`, every
+load of `vtEvA` reads inside `linP`: statements `0 ..< block_index_mle` by `vtS_loads`, the others by `vtP_loadsB`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
+
+set_option guest.valFn "verify_tables"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -104,7 +106,7 @@ set_option maxRecDepth 100000 in
 /-- **The prefix's loads read what it reads.** -/
 theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) {κ : ℕ} (hκ : 14 ≤ κ)
     (h : H.Ok) (hs : VtShape H) (S₀ : KeccakState) (fp : ℕ) {rd : Reader} {w : ℕ → E} (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i) :
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :
     ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA → ∃ i,
       (vtσ rd w (H.args B) p).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL (H.linP B fs S₀ fp) i := by
   have hl : (H.args B).length = 16 := rfl
@@ -123,21 +125,21 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     exact mem _ (vt_linP_ownMem (by omega) (by omega)) n hn
   obtain ⟨a03, -, -, a17, -, -, -⟩ := vtAllocVars_at
   have aσ : ∀ j < 4, vtσ rd w (H.args B) (.n
-      ((val% «verify_tables» "group_key") + j)) = w ((val% «verify_tables» "group_key") + j) := by
+      (v% "group_key" + j)) = w (v% "group_key" + j) := by
     intro j hj
     interval_cases j
     · exact vt_allocAt hl 8 (k := 26) (by decide +kernel)
     · exact vt_allocAt hl 9 (k := 26) (by decide +kernel)
     · exact vt_allocAt hl 10 (k := 26) (by decide +kernel)
     · exact vt_allocAt hl 11 (k := 26) (by decide +kernel)
-  have a26 : vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + 0)) =
-      w ((val% «verify_tables» "group_key") + 0) := aσ 0 (by norm_num)
-  have a27 : vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + 1)) =
-      w ((val% «verify_tables» "group_key") + 1) := aσ 1 (by norm_num)
-  have a28 : vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + 2)) =
-      w ((val% «verify_tables» "group_key") + 2) := aσ 2 (by norm_num)
-  have a29 : vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + 3)) =
-      w ((val% «verify_tables» "group_key") + 3) := aσ 3 (by norm_num)
+  have a26 : vtσ rd w (H.args B) (.n (v% "group_key" + 0)) =
+      w (v% "group_key" + 0) := aσ 0 (by norm_num)
+  have a27 : vtσ rd w (H.args B) (.n (v% "group_key" + 1)) =
+      w (v% "group_key" + 1) := aσ 1 (by norm_num)
+  have a28 : vtσ rd w (H.args B) (.n (v% "group_key" + 2)) =
+      w (v% "group_key" + 2) := aσ 2 (by norm_num)
+  have a29 : vtσ rd w (H.args B) (.n (v% "group_key" + 3)) =
+      w (v% "group_key" + 3) := aσ 3 (by norm_num)
   have ownG : ∀ j < 4, (H.ownW0 B j).length = 26 := by
     intro j hj
     rw [VtHonest.ownW0_head H B hj]
@@ -146,12 +148,12 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
   obtain ⟨sV, -⟩ := vtP_secS H B cert fs S₀ fp hκ ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩
     hlow hm hw
   have hτ33 : ∀ t < 6, H.τ t < 33 := fun t ht ↦ Nat.lt_trans (hτ31 t ht) (by norm_num)
-  have hdims : ReadsAt rd (vtσ rd w (H.args B) (.n (val% «verify_tables» "dims_g"))) (gen ^ H.lm :: (vtTauList H.τ).map
+  have hdims : ReadsAt rd (vtσ rd w (H.args B) (.n v% "dims_g")) (gen ^ H.lm :: (vtTauList H.τ).map
       (gen ^ ·)) := by
     rw [p 6 (by norm_num)]
     exact hm _ (lin (B.dims, H.dimsW) (by simp [VtHonest.linL]))
-  have hord : ReadsAt rd (vtσ rd w (H.args B) (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ) := by
-    rw [show val% «verify_tables» "group_order" = (val% «verify_tables» "group_key") + 3 from rfl, aσ 3 (by norm_num)]
+  have hord : ReadsAt rd (vtσ rd w (H.args B) (.n v% "group_order")) (vtGOrdW H.lm H.τ) := by
+    rw [show v% "group_order" = v% "group_key" + 3 from rfl, aσ 3 (by norm_num)]
     have := vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw (j := 3) (by norm_num) (a03 3 (by norm_num))
     rwa [VtHonest.ownW0_head H B (j := 3) (by norm_num)] at this
   have LS := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
@@ -169,17 +171,21 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
         (by rw [length_expTableWordsW]; decide)
       exact ⟨q', h1, by rw [h2, p 8 (by norm_num)]; rfl, h3⟩
     all_goals first
-      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 0) (n := 26) (by norm_num) (a03 0 (by norm_num)) (ownG 0 (by norm_num)).ge
+      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 0) (n := v% "group_base") (by norm_num) (a03 0 (by norm_num))
+          (ownG 0 (by norm_num)).ge
          exact ⟨q', h1, by rw [h2, a26], h3⟩)
-      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 1) (n := 26) (by norm_num) (a03 1 (by norm_num)) (ownG 1 (by norm_num)).ge
+      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 1) (n := v% "group_base") (by norm_num) (a03 1 (by norm_num))
+          (ownG 1 (by norm_num)).ge
          exact ⟨q', h1, by rw [h2, a27], h3⟩)
-      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 2) (n := 26) (by norm_num) (a03 2 (by norm_num)) (ownG 2 (by norm_num)).ge
+      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 2) (n := v% "group_base") (by norm_num) (a03 2 (by norm_num))
+          (ownG 2 (by norm_num)).ge
          exact ⟨q', h1, by rw [h2, a28], h3⟩)
-      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 3) (n := 26) (by norm_num) (a03 3 (by norm_num)) (ownG 3 (by norm_num)).ge
+      | (obtain ⟨q', h1, h2, h3⟩ := own (j := 3) (n := v% "group_base") (by norm_num) (a03 3 (by norm_num))
+          (ownG 3 (by norm_num)).ge
          exact ⟨q', h1, by rw [h2, a29], h3⟩)
   -- statements `block_index_mle ..< x@6`
   have e787 : vtσ rd w (H.args B) (.n
-      (val% «verify_tables» "block_index_mle")) = w (val% «verify_tables» "block_index_mle") :=
+      v% "block_index_mle") = w v% "block_index_mle" :=
     vt_allocAt hl (pos% «verify_tables» "block_index_mle") (k := lit% nBlocks) (by decide +kernel)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_) (vtP_loadsB (vtσ rd w (H.args B)))
   rotate_left
@@ -204,7 +210,8 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.zeta, H.point) (by simp [VtHonest.linL])) 1 (by simp only; omega)
       exact ⟨q', h1, by rw [h2, p 4 (by norm_num)]; rfl, h3⟩
   intro d p' off hld
-  have hall := forall_slice_join (a := 0) (l1 := (pos% «verify_tables» "block_index_mle")) (l2 := (span% «verify_tables» "block_index_mle" "x@6"))
+  have hall := forall_slice_join (a := 0) (l1 := (pos% «verify_tables» "block_index_mle"))
+      (l2 := (span% «verify_tables» "block_index_mle" "x@6"))
     (P := fun s ↦ ∀ d p' off, s = .atom (.load d p' off) → InBuf (vtσ rd w (H.args B)) bufs p' off)
     (fun s hs d p' off e ↦ LS d p' off (e ▸ hs)) (fun s hs d p' off e ↦ LB d p' off (e ▸ hs))
   exact inBuf_regionL (hall _ (vtEvA_load hld) d p' off rfl)

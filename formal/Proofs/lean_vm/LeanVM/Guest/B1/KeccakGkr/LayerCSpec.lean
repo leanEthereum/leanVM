@@ -10,6 +10,9 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.Fwd.Eval
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # The honest valuation of a layer
@@ -23,6 +26,8 @@ equations (`layer_good`), and the parameters are the arguments (`layer_param`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "keccak_layer__L1"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd
 
@@ -32,14 +37,15 @@ open LeanVM.Guest.B1.Fwd
 first record, the local point, the next claim's value, point, local point, lanes and flips. -/
 def layerSt (first : ℕ) : List Atom :=
   (List.range 16).map (fun i ↦
-    Atom.load (.n (layOff first + 347 + rmfeStores.getD i 0)) (.n 8) (6 + i)) ++
-  [Atom.load (.n (layOff first + 910)) (.n 8) 1,
-    .load (.n (layOff first + 1006)) (.n (layOff first + 1005)) 0,
-    .load (.n (layOff first + 1008)) (.n (layOff first + 1005)) 11,
-    .load (.n (layOff first + 1002)) (.n (layOff first + 1005)) 22] ++
-  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + 1079 + 51 * i)) (.n (layOff first + 1028)) i) ++
+    Atom.load (.n (layOff first + v% "s" + rmfeStores.getD i 0)) (.n 8) (6 + i)) ++
+  [Atom.load (.n (layOff first + v% "kappa_out")) (.n 8) 1,
+    .load (.n (layOff first + v% "s_addr")) (.n (layOff first + v% "rounds")) 0,
+    .load (.n (layOff first + v% "rec_cursor")) (.n (layOff first + v% "rounds")) 11,
+    .load (.n (layOff first + v% "prod_s")) (.n (layOff first + v% "rounds")) 22] ++
+  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + val% «keccak_layer__L0» "local[0]" + 51 * i))
+      (.n (layOff first + v% "local_point")) i) ++
   [Atom.load (.n (weightEnd first (locOff first) + 24)) (.n 8) 0,
-    .load (.n (layOff first + 1004)) (.n 8) 2, .load (.n (layOff first + 1028)) (.n 8) 4] ++
+    .load (.n (layOff first + v% "points")) (.n 8) 2, .load (.n (layOff first + v% "local_point")) (.n 8) 4] ++
   (List.range 25).map (fun i ↦ Atom.load (.n (weightEnd first (locOff first) + 29 + 4 * i))
     (.n (weightEnd first (locOff first) + 25)) i) ++
   [Atom.load (.n (weightEnd first (locOff first) + 25)) (.n 8) 3] ++

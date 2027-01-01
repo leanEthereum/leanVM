@@ -11,11 +11,15 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerRmfe
 public import LeanVM.Guest.B1.KeccakGkr.EqFrame
 public import LeanVM.Guest.B1.KeccakGkr.Algebra
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Core.StmtsAppend
+public import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.KernelLit
+import LeanVM.Guest.LitRef
 public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
 public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 import LeanVM.Core.Value.Bits
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # `keccak_layer` as a template
@@ -47,6 +51,8 @@ and the first layer's weight section. From the squeeze of `s` on the values are 
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "keccak_layer__L1"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -83,26 +89,13 @@ theorem eq_of_add_eq_zero' {a b : E} (h : a + b = 0) : a = b := by
 /-! ## The readers -/
 
 /-- `KECCAK_PROJ_A`: reader `16 + t` is reader `projA t` plus reader `projB t`. -/
-def projA : List ℕ := [
-  1, 3, 2, 10, 8, 6, 1, 7, 14, 7, 4, 1, 3, 9, 20, 6, 8, 11, 18, 19, 8, 9, 10, 14, 17, 20, 10, 11,
-  12, 12, 13, 17, 19, 22, 23, 26, 0, 6, 6, 6, 6, 6, 7, 7, 8, 9, 10, 11, 11, 11, 11, 13, 14, 14,
-  14, 15, 17, 17, 17, 18, 18, 20, 20, 21, 22, 23, 23, 24, 24, 24, 24, 25, 25, 25, 26, 26, 26,
-  28, 28, 29, 29, 30, 30, 30, 30, 31, 31, 32, 32, 33, 33, 35, 39, 41, 43, 44, 44, 46, 47, 48,
-  48, 51, 51, 52, 53, 59, 60, 61, 63, 75, 79]
+kernel_lit compiled projA : List ℕ := Data.arr_KECCAK_PROJ_A.map (·.1)
 
 /-- `KECCAK_PROJ_B`. -/
-def projB : List ℕ := [
-  5, 16, 4, 13, 9, 12, 18, 11, 17, 19, 16, 2, 22, 21, 23, 7, 24, 12, 20, 21, 14, 13, 21, 28, 25,
-  22, 27, 27, 19, 23, 24, 34, 23, 25, 38, 31, 18, 10, 26, 41, 46, 47, 13, 20, 10, 14, 17, 19,
-  24, 35, 37, 21, 37, 41, 43, 36, 29, 45, 50, 24, 32, 35, 39, 22, 33, 27, 36, 30, 34, 35, 38,
-  26, 27, 28, 29, 36, 50, 29, 45, 40, 49, 39, 42, 54, 62, 32, 37, 33, 67, 34, 42, 81, 66, 65,
-  77, 69, 84, 105, 58, 76, 91, 68, 71, 95, 78, 86, 80, 106, 90, 102, 82]
+kernel_lit compiled projB : List ℕ := Data.arr_KECCAK_PROJ_B.map (·.1)
 
 /-- `KECCAK_PROJ_OUT`: coefficient `k`'s reader. -/
-def projOut : List ℕ := [
-  119, 40, 40, 49, 116, 93, 70, 112, 74, 83, 109, 117, 94, 98, 57, 101, 104, 126, 124, 108, 123,
-  113, 121, 85, 122, 99, 120, 107, 114, 56, 103, 96, 87, 89, 88, 115, 72, 64, 111, 92, 97, 110,
-  125, 73, 100, 55, 118]
+kernel_lit compiled projOut : List ℕ := Data.arr_KECCAK_PROJ_OUT.map (·.1)
 
 /-- The instance weights' base value. -/
 def muB (first : ℕ) : ℕ := 11 + 2 * first
@@ -110,120 +103,47 @@ def muB (first : ℕ) : ℕ := 11 + 2 * first
 /-- The waiting cells copied (first), the instance weights read, the readers. -/
 def headT (first : ℕ) : List Stmt :=
   (List.range (2 * first)).map (fun i ↦ .atom (.copy (.n (11 + i)) (.n (1 + i)))) ⧺
-    (List.range 16).map (fun i ↦ .atom (.load (.n (muB first + i)) (.n (valf% «keccak_layer» "claim")) (6 + i))) ⧺
+    (List.range 16).map (fun i ↦ .atom (.load (.n (muB first + i)) (.n v% "claim") (6 + i))) ⧺
     (List.range 111).map fun t ↦ .atom (.add (.n (muB first + 16 + t))
       (.n (muB first + projA.getD t 0)) (.n (muB first + projB.getD t 0)))
 
-/-- Coefficient `k`'s reader, as `Prod`'s index list. -/
-def projR (k : ℕ) : List ℕ := [projOut.getD k 0]
-
 /-! ## The product's tables -/
 
-/-- The product section's table, first = 1. -/
-def prodTab1 : List PPos := [
-    ⟨140, none, none, 141, [119], 0, 149, none, 149⟩,
-    ⟨150, none, none, 151, [40], 0, 159, some 149, 160⟩,
-    ⟨161, none, none, 162, [40], 0, 170, some 160, 171⟩,
-    ⟨172, some 173, some ([11, 12, 146, 148, 156, 158, 167, 169], 173, 178), 191, [49], 0, 199, some 171, 200⟩,
-    ⟨201, none, none, 202, [116], 0, 210, some 200, 211⟩,
-    ⟨212, none, none, 213, [93], 0, 221, some 211, 222⟩,
-    ⟨223, none, none, 224, [70], 0, 232, some 222, 233⟩,
-    ⟨234, none, some ([196, 198, 207, 209, 218, 220, 229, 231], 186, 235), 248, [112], 0, 256, some 233, 257⟩,
-    ⟨258, none, none, 259, [74], 0, 267, some 257, 268⟩,
-    ⟨269, none, none, 270, [83], 0, 278, some 268, 279⟩,
-    ⟨280, none, none, 281, [109], 0, 289, some 279, 290⟩,
-    ⟨291, none, some ([253, 255, 264, 266, 275, 277, 286, 288], 243, 292), 305, [117], 0, 313, some 290, 314⟩,
-    ⟨315, none, none, 316, [94], 0, 324, some 314, 325⟩,
-    ⟨326, none, none, 327, [98], 0, 335, some 325, 336⟩,
-    ⟨337, none, none, 338, [57], 0, 346, some 336, 347⟩,
-    ⟨348, none, some ([310, 312, 321, 323, 332, 334, 343, 345], 300, 349), 362, [101], 0, 370, some 347, 371⟩,
-    ⟨372, none, none, 373, [104], 0, 381, some 371, 382⟩,
-    ⟨383, none, none, 384, [126], 0, 392, some 382, 393⟩,
-    ⟨394, none, none, 395, [124], 0, 403, some 393, 404⟩,
-    ⟨405, none, some ([367, 369, 378, 380, 389, 391, 400, 402], 357, 406), 419, [108], 0, 427, some 404, 428⟩,
-    ⟨429, none, none, 430, [123], 0, 438, some 428, 439⟩,
-    ⟨440, none, none, 441, [113], 0, 449, some 439, 450⟩,
-    ⟨451, none, none, 452, [121], 0, 460, some 450, 461⟩,
-    ⟨462, none, some ([424, 426, 435, 437, 446, 448, 457, 459], 414, 463), 476, [85], 0, 484, some 461, 485⟩,
-    ⟨486, none, none, 487, [122], 0, 495, some 485, 496⟩,
-    ⟨497, none, none, 498, [99], 0, 506, some 496, 507⟩,
-    ⟨508, none, none, 509, [120], 0, 517, some 507, 518⟩,
-    ⟨519, none, some ([481, 483, 492, 494, 503, 505, 514, 516], 471, 520), 533, [107], 0, 541, some 518, 542⟩,
-    ⟨543, none, none, 544, [114], 0, 552, some 542, 553⟩,
-    ⟨554, none, none, 555, [56], 0, 563, some 553, 564⟩,
-    ⟨565, none, none, 566, [103], 0, 574, some 564, 575⟩,
-    ⟨576, none, some ([538, 540, 549, 551, 560, 562, 571, 573], 528, 577), 590, [96], 0, 598, some 575, 599⟩,
-    ⟨600, none, none, 601, [87], 0, 609, some 599, 610⟩,
-    ⟨611, none, none, 612, [89], 0, 620, some 610, 621⟩,
-    ⟨622, none, none, 623, [88], 0, 631, some 621, 632⟩,
-    ⟨633, none, some ([595, 597, 606, 608, 617, 619, 628, 630], 585, 634), 647, [115], 0, 655, some 632, 656⟩,
-    ⟨657, none, none, 658, [72], 0, 666, some 656, 667⟩,
-    ⟨668, none, none, 669, [64], 0, 677, some 667, 678⟩,
-    ⟨679, none, none, 680, [111], 0, 688, some 678, 689⟩,
-    ⟨690, none, some ([652, 654, 663, 665, 674, 676, 685, 687], 642, 691), 704, [92], 0, 712, some 689, 713⟩,
-    ⟨714, none, none, 715, [97], 0, 723, some 713, 724⟩,
-    ⟨725, none, none, 726, [110], 0, 734, some 724, 735⟩,
-    ⟨736, none, none, 737, [125], 0, 745, some 735, 746⟩,
-    ⟨747, none, some ([709, 711, 720, 722, 731, 733, 742, 744], 699, 748), 761, [73], 0, 769, some 746, 770⟩,
-    ⟨771, none, none, 772, [100], 0, 780, some 770, 781⟩,
-    ⟨782, none, none, 783, [55], 0, 791, some 781, 792⟩,
-    ⟨793, none, none, 794, [118], 0, 802, some 792, 803⟩]
+/-- The product section's positions at the first layer, where the waiting word's two cells wait. -/
+kernel_lit compiled prodTab1 : List PPos := prodPositions projOut (muB 1 + Data.const_KECCAK_PROJ_CELLS) [11, 12] none
+    none
 
-/-- The product section's table, first = 0. -/
-def prodTab0 : List PPos := [
-    ⟨138, none, none, 139, [119], 0, 147, none, 147⟩,
-    ⟨148, none, none, 149, [40], 0, 157, some 147, 158⟩,
-    ⟨159, none, none, 160, [40], 0, 168, some 158, 169⟩,
-    ⟨170, none, none, 171, [49], 0, 179, some 169, 180⟩,
-    ⟨181, some 182, some ([144, 146, 154, 156, 165, 167, 176, 178], 182, 187), 200, [116], 0, 208, some 180, 209⟩,
-    ⟨210, none, none, 211, [93], 0, 219, some 209, 220⟩,
-    ⟨221, none, none, 222, [70], 0, 230, some 220, 231⟩,
-    ⟨232, none, none, 233, [112], 0, 241, some 231, 242⟩,
-    ⟨243, none, some ([205, 207, 216, 218, 227, 229, 238, 240], 195, 244), 257, [74], 0, 265, some 242, 266⟩,
-    ⟨267, none, none, 268, [83], 0, 276, some 266, 277⟩,
-    ⟨278, none, none, 279, [109], 0, 287, some 277, 288⟩,
-    ⟨289, none, none, 290, [117], 0, 298, some 288, 299⟩,
-    ⟨300, none, some ([262, 264, 273, 275, 284, 286, 295, 297], 252, 301), 314, [94], 0, 322, some 299, 323⟩,
-    ⟨324, none, none, 325, [98], 0, 333, some 323, 334⟩,
-    ⟨335, none, none, 336, [57], 0, 344, some 334, 345⟩,
-    ⟨346, none, none, 347, [101], 0, 355, some 345, 356⟩,
-    ⟨357, none, some ([319, 321, 330, 332, 341, 343, 352, 354], 309, 358), 371, [104], 0, 379, some 356, 380⟩,
-    ⟨381, none, none, 382, [126], 0, 390, some 380, 391⟩,
-    ⟨392, none, none, 393, [124], 0, 401, some 391, 402⟩,
-    ⟨403, none, none, 404, [108], 0, 412, some 402, 413⟩,
-    ⟨414, none, some ([376, 378, 387, 389, 398, 400, 409, 411], 366, 415), 428, [123], 0, 436, some 413, 437⟩,
-    ⟨438, none, none, 439, [113], 0, 447, some 437, 448⟩,
-    ⟨449, none, none, 450, [121], 0, 458, some 448, 459⟩,
-    ⟨460, none, none, 461, [85], 0, 469, some 459, 470⟩,
-    ⟨471, none, some ([433, 435, 444, 446, 455, 457, 466, 468], 423, 472), 485, [122], 0, 493, some 470, 494⟩,
-    ⟨495, none, none, 496, [99], 0, 504, some 494, 505⟩,
-    ⟨506, none, none, 507, [120], 0, 515, some 505, 516⟩,
-    ⟨517, none, none, 518, [107], 0, 526, some 516, 527⟩,
-    ⟨528, none, some ([490, 492, 501, 503, 512, 514, 523, 525], 480, 529), 542, [114], 0, 550, some 527, 551⟩,
-    ⟨552, none, none, 553, [56], 0, 561, some 551, 562⟩,
-    ⟨563, none, none, 564, [103], 0, 572, some 562, 573⟩,
-    ⟨574, none, none, 575, [96], 0, 583, some 573, 584⟩,
-    ⟨585, none, some ([547, 549, 558, 560, 569, 571, 580, 582], 537, 586), 599, [87], 0, 607, some 584, 608⟩,
-    ⟨609, none, none, 610, [89], 0, 618, some 608, 619⟩,
-    ⟨620, none, none, 621, [88], 0, 629, some 619, 630⟩,
-    ⟨631, none, none, 632, [115], 0, 640, some 630, 641⟩,
-    ⟨642, none, some ([604, 606, 615, 617, 626, 628, 637, 639], 594, 643), 656, [72], 0, 664, some 641, 665⟩,
-    ⟨666, none, none, 667, [64], 0, 675, some 665, 676⟩,
-    ⟨677, none, none, 678, [111], 0, 686, some 676, 687⟩,
-    ⟨688, none, none, 689, [92], 0, 697, some 687, 698⟩,
-    ⟨699, none, some ([661, 663, 672, 674, 683, 685, 694, 696], 651, 700), 713, [97], 0, 721, some 698, 722⟩,
-    ⟨723, none, none, 724, [110], 0, 732, some 722, 733⟩,
-    ⟨734, none, none, 735, [125], 0, 743, some 733, 744⟩,
-    ⟨745, none, none, 746, [73], 0, 754, some 744, 755⟩,
-    ⟨756, none, some ([718, 720, 729, 731, 740, 742, 751, 753], 708, 757), 770, [100], 0, 778, some 755, 779⟩,
-    ⟨780, none, none, 781, [55], 0, 789, some 779, 790⟩,
-    ⟨791, none, none, 792, [118], 0, 800, some 790, 801⟩]
+/-- The product section's positions at a later layer, nothing waiting. -/
+kernel_lit compiled prodTab0 : List PPos := prodPositions projOut (muB 0 + Data.const_KECCAK_PROJ_CELLS) [] none none
 
-/-- The product section's table. -/
+/-- The product section's positions. -/
 def prodTab (first : ℕ) : List PPos := if first = 1 then prodTab1 else prodTab0
 
 /-- The last running sum. -/
-def accL (first : ℕ) : ℕ := if first = 1 then 803 else 801
+def accL (first : ℕ) : ℕ :=
+  if first = 1 then lit% ((accLast none prodTab1).getD 0) else lit% ((accLast none prodTab0).getD 0)
+
+/-- The waiting cells of a layer's start: the committed outputs' word's (`p0`, `p1`, copied to `11`, `12`) for the
+first. -/
+def pend0 (first : ℕ) : List (V × V) := if first = 1 then [(.n 11, .n 12)] else []
+
+/-- The first value of the five loads through `fs0` before the product's first permutation. -/
+def ldV (first : ℕ) : ℕ :=
+  if first = 1 then lit% ((prodTab1.findSome? (·.ld)).getD 0) else lit% ((prodTab0.findSome? (·.ld)).getD 0)
+
+/-- The sponge the product leaves (`spChain`), its capacity values and its waiting cells: the first layer's. -/
+kernel_lit compiled prodEnd1 : List V × List (V × V) :=
+  (spChain (vRun (ldV 1) 5, pend0 1) prodTab1).getD ([], [])
+
+/-- A later layer's. -/
+kernel_lit compiled prodEnd0 : List V × List (V × V) :=
+  (spChain (vRun (ldV 0) 5, pend0 0) prodTab0).getD ([], [])
+
+/-- The capacity values the product leaves: the cells `8..12` of its last permutation's run. -/
+def capF (first : ℕ) : List V := if first = 1 then prodEnd1.1 else prodEnd0.1
+
+/-- The waiting cells the product leaves. -/
+def pendF (first : ℕ) : List (V × V) := if first = 1 then prodEnd1.2 else prodEnd0.2
 
 /-- The offset of the values from the squeeze of `s` to the first local round's loads: `__L0`'s are `__L1`'s plus
 `3`, the padding run it sets at that squeeze less the two cells `__L1` copies. -/
@@ -235,7 +155,7 @@ def locOff (first : ℕ) : ℕ := 2 * first
 
 /-- The padding run's first value: the run is set at the first permutation with a missing cell, the squeeze of
 `s` at `first = 0` (its queue holds three scalars), the first local round's at `first = 1`. -/
-def padV (first : ℕ) : ℕ := if first = 1 then 1061 else 806
+def padV (first : ℕ) : ℕ := if first = 1 then v% "pad[0]" else val% «keccak_layer__L0» "pad[0]"
 
 /-- The padding run's zero, which every missing rate cell reads. -/
 def zeroV (first : ℕ) : ℕ := padV first + 1
@@ -244,38 +164,32 @@ def zeroV (first : ℕ) : ℕ := padV first + 1
 
 /-- The projection plus `ι·κ` against the claim's value. -/
 def checkT (a : ℕ) : List Stmt :=
-  [.atom (.load (.n (a + 1)) (.n (valf% «keccak_layer» "claim")) 1), .atom (.mul (.n (a + 2)) (.n (valf% «keccak_layer» "iota")) (.n (a + 1))),
-    .atom (.add (.n (a + 3)) (.n a) (.n (a + 2))), .atom (.load (.n (a + 4)) (.n (valf% «keccak_layer» "claim")) 0),
+  [.atom (.load (.n (a + 1)) (.n v% "claim") 1), .atom (.mul (.n (a + 2)) (.n v% "iota") (.n (a + 1))),
+    .atom (.add (.n (a + 3)) (.n a) (.n (a + 2))), .atom (.load (.n (a + 4)) (.n v% "claim") 0),
     .atom (.assertEq (.n (a + 3)) (.n (a + 4)))]
 
-/-- The capacity values the product leaves: the cells `8..12` of its last permutation's run. -/
-def capF (first : ℕ) : List V := if first = 1 then vRun 756 5 else vRun 765 5
-
-/-- The waiting cells the product leaves. -/
-def pendF (first : ℕ) : List (V × V) :=
-  if first = 1 then [(.n 766, .n 768), (.n 777, .n 779), (.n 788, .n 790), (.n 799, .n 801)]
-  else [(.n 775, .n 777), (.n 786, .n 788), (.n 797, .n 799)]
-
 /-- The squeeze of `s`'s challenge: at `first = 1` the full queue's permutation, at `first = 0` the
-padding run and the three waiting scalars', its run from `layOff first + 808`; the challenge
-(`challengeT`) at `layOff first + 823`. -/
+padding run and the three waiting scalars', its run from `s_run`; the challenge
+(`challengeT`) at `s_t`. -/
 def sqT (first : ℕ) : List Stmt :=
   if first = 1 then
-    [permA (pendCellsV (pendF 1) ++ capF 1) (vRun 808 13)] ⧺ challengeT (.n 808) (.n 809) 821
+    [permA (pendCellsV (pendF 1) ++ capF 1) (vRun v% "s_run" 13)] ⧺
+      challengeT (.n v% "s_run") (.n v% "s_run[1]") v% "s_t~0"
   else
     padRunT (padV 0) ⧺
-      [permA (rateIns 3 (pendCellsV (pendF 0)) (zeroV 0) ++ capF 0) (vRun 811 13)] ⧺
-        challengeT (.n 811) (.n 812) 824
+      [permA (rateIns 3 (pendCellsV (pendF 0)) (zeroV 0) ++ capF 0) (vRun val% «keccak_layer__L0» "s_run" 13)] ⧺
+        challengeT (.n val% «keccak_layer__L0» "s_run") (.n val% «keccak_layer__L0» "s_run[1]")
+          val% «keccak_layer__L0» "s_t~0"
 
-/-- The point `s = (t^2 + t + x^61)·y⁻¹` (`keccakLayerPoint`) from the challenge `t` at `o + 823`,
-at `o + 829`. -/
+/-- The point `s = (t^2 + t + x^61)·y⁻¹` (`keccakLayerPoint`) from the challenge `t` at `s_t`,
+at `s`. -/
 def pointT (o : ℕ) : List Stmt :=
-  [.atom (.mul (.n (o + 824)) (.n (o + 823)) (.n (o + 823))),
-    .atom (.add (.n (o + 825)) (.n (o + 824)) (.n (o + 823))),
-    .atom (.const (.n (o + 826)) (word 2305843009213693952 0)),
-    .atom (.add (.n (o + 827)) (.n (o + 825)) (.n (o + 826))),
-    .atom (.const (.n (o + 828)) (word 1 0 1)),
-    .atom (.mul (.n (o + 829)) (.n (o + 827)) (.n (o + 828)))]
+  [.atom (.mul (.n (o + v% "s~0")) (.n (o + v% "s_t")) (.n (o + v% "s_t"))),
+    .atom (.add (.n (o + v% "s~1")) (.n (o + v% "s~0")) (.n (o + v% "s_t"))),
+    .atom (.const (.n (o + v% "s~2")) (word 2305843009213693952 0)),
+    .atom (.add (.n (o + v% "s~3")) (.n (o + v% "s~1")) (.n (o + v% "s~2"))),
+    .atom (.const (.n (o + v% "s~4")) (word 1 0 1)),
+    .atom (.mul (.n (o + v% "s")) (.n (o + v% "s~3")) (.n (o + v% "s~4")))]
 
 /-- The product at `s`, Horner from the top coefficient `a 46`, from the value `b`. -/
 def hornerT (a : ℕ → ℕ) (s b : ℕ) : List Stmt :=
@@ -285,62 +199,71 @@ def hornerT (a : ℕ → ℕ) (s b : ℕ) : List Stmt :=
 
 /-! ## The pack rounds and the local rounds -/
 
-/-- The pack rounds' first record (`rounds`, `o + 1005`: the address of `s`'s run, the cursor past
+/-- The pack rounds' first record (`rounds`, `rounds`: the address of `s`'s run, the cursor past
 the product, the product at `s`), the eight-round loop on `step_g`, and the remainder loop on
 `rem_g` from `rounds·step_g`, `prev_point·step_g⁸`, `point·step_g⁸`. -/
 def packSetupT (o first : ℕ) : List Stmt :=
-  [.atom (.load (.n (o + 1003)) (.n (valf% «keccak_layer» "claim")) 2),
-    .atom (.hint (.allocDyn (.n (o + 1004)) (.n (valf% «keccak_layer» "y_g")))),
-    .atom (.hint (.alloc (.n (o + 1005)) 33)),
-    addrT (o + 1006) (vRun (o + 808) 13),
-    .atom (.load (.n (o + 1006)) (.n (o + 1005)) 0),
-    .atom (.const (.n (o + 1007)) (word 140737488355328 0)),
-    .atom (.mul (.n (o + 1008)) (.n (valf% «keccak_layer» "cursor@1")) (.n (o + 1007))),
-    .atom (.load (.n (o + 1008)) (.n (o + 1005)) 11), .atom (.load (.n (o + 1002)) (.n (o + 1005)) 22),
-    .atom (.const (.n (o + 1009)) (word 1 0)),
-    .atom (.add (.n (o + 1010)) (.n (o + 1009)) (.n (valf% «keccak_layer» "step_g"))),
-    .atom (.const (.n (o + 1011)) (word 1 0)),
-    .callIf (.n (o + 1010)) (packLoopName first)
-      [.n (o + 1011), .n (valf% «keccak_layer» "step_g"), .n (o + 1005), .n (o + 1003), .n (o + 1004)],
-    .atom (.mul (.n (o + 1012)) (.n (o + 1005)) (.n (valf% «keccak_layer» "step_g"))),
-    .atom (.mul (.n (o + 1013)) (.n (valf% «keccak_layer» "step_g")) (.n (valf% «keccak_layer» "step_g"))),
-    .atom (.mul (.n (o + 1014)) (.n (o + 1013)) (.n (o + 1013))),
-    .atom (.mul (.n (o + 1015)) (.n (o + 1014)) (.n (o + 1014))),
-    .atom (.mul (.n (o + 1016)) (.n (o + 1003)) (.n (o + 1015))),
-    .atom (.mul (.n (o + 1017)) (.n (valf% «keccak_layer» "step_g")) (.n (valf% «keccak_layer» "step_g"))),
-    .atom (.mul (.n (o + 1018)) (.n (o + 1017)) (.n (o + 1017))),
-    .atom (.mul (.n (o + 1019)) (.n (o + 1018)) (.n (o + 1018))),
-    .atom (.mul (.n (o + 1020)) (.n (o + 1004)) (.n (o + 1019))),
-    .atom (.const (.n (o + 1021)) (word 1 0)),
-    .atom (.add (.n (o + 1022)) (.n (o + 1021)) (.n (valf% «keccak_layer» "rem_g"))),
-    .atom (.const (.n (o + 1023)) (word 1 0)),
-    .callIf (.n (o + 1022)) (remLoopName first)
-      [.n (o + 1023), .n (valf% «keccak_layer» "rem_g"), .n (o + 1012), .n (o + 1016), .n (o + 1020)]]
+  [.atom (.load (.n (o + v% "prev_point")) (.n v% "claim") 2),
+    .atom (.hint (.allocDyn (.n (o + v% "points")) (.n v% "y_g"))),
+    .atom (.hint (.alloc (.n (o + v% "rounds")) 33)),
+    addrT (o + v% "s_addr") (vRun (o + v% "s_run") 13),
+    .atom (.load (.n (o + v% "s_addr")) (.n (o + v% "rounds")) 0),
+    .atom (.const (.n (o + v% "rec_cursor~0")) (word 140737488355328 0)),
+    .atom (.mul (.n (o + v% "rec_cursor")) (.n v% "cursor@1") (.n (o + v% "rec_cursor~0"))),
+    .atom (.load (.n (o + v% "rec_cursor")) (.n (o + v% "rounds")) 11),
+    .atom (.load (.n (o + v% "prod_s")) (.n (o + v% "rounds")) 22),
+    .atom (.const (.n (o + v% "pack_more~0")) (word 1 0)),
+    .atom (.add (.n (o + v% "pack_more")) (.n (o + v% "pack_more~0")) (.n v% "step_g")),
+    .atom (.const (.n (o + v% "pack_one")) (word 1 0)),
+    .callIf (.n (o + v% "pack_more")) (packLoopName first)
+      [.n (o + v% "pack_one"), .n v% "step_g", .n (o + v% "rounds"), .n (o + v% "prev_point"), .n (o + v% "points")],
+    .atom (.mul (.n (o + v% "rem_rounds")) (.n (o + v% "rounds")) (.n v% "step_g")),
+    .atom (.mul (.n (o + v% "rem_prev~0")) (.n v% "step_g") (.n v% "step_g")),
+    .atom (.mul (.n (o + v% "rem_prev~1")) (.n (o + v% "rem_prev~0")) (.n (o + v% "rem_prev~0"))),
+    .atom (.mul (.n (o + v% "rem_prev~2")) (.n (o + v% "rem_prev~1")) (.n (o + v% "rem_prev~1"))),
+    .atom (.mul (.n (o + v% "rem_prev")) (.n (o + v% "prev_point")) (.n (o + v% "rem_prev~2"))),
+    .atom (.mul (.n (o + v% "rem_point~0")) (.n v% "step_g") (.n v% "step_g")),
+    .atom (.mul (.n (o + v% "rem_point~1")) (.n (o + v% "rem_point~0")) (.n (o + v% "rem_point~0"))),
+    .atom (.mul (.n (o + v% "rem_point~2")) (.n (o + v% "rem_point~1")) (.n (o + v% "rem_point~1"))),
+    .atom (.mul (.n (o + v% "rem_point")) (.n (o + v% "points")) (.n (o + v% "rem_point~2"))),
+    .atom (.const (.n (o + v% "rem_more~0")) (word 1 0)),
+    .atom (.add (.n (o + v% "rem_more")) (.n (o + v% "rem_more~0")) (.n v% "rem_g")),
+    .atom (.const (.n (o + v% "rem_one")) (word 1 0)),
+    .callIf (.n (o + v% "rem_more")) (remLoopName first)
+      [.n (o + v% "rem_one"), .n v% "rem_g", .n (o + v% "rem_rounds"), .n (o + v% "rem_prev"), .n (o + v% "rem_point")]]
 
 /-- The last record (`rounds·step_g·rem_g`) read, the local point allocated. -/
 def lastT (o : ℕ) : List Stmt :=
-  [.atom (.mul (.n (o + 1024)) (.n (o + 1012)) (.n (valf% «keccak_layer» "rem_g")))] ⧺
-    (List.range 3).map (fun j ↦ .atom (.load (.n (o + 1025 + j)) (.n (o + 1024)) (11 * j))) ⧺
-    [.atom (.hint (.alloc (.n (o + 1028)) 11))]
+  [.atom (.mul (.n (o + v% "last_rec")) (.n (o + v% "rem_rounds")) (.n v% "rem_g"))] ⧺
+    (List.range 3).map (fun j ↦ .atom (.load (.n (o + v% "last_fs" + j)) (.n (o + v% "last_rec")) (11 * j))) ⧺
+    [.atom (.hint (.alloc (.n (o + v% "local_point")) 11))]
 
 /-- Before the first local round's permutation: the loads of the state's cells through the last
 record's pointer and, at `first = 1`, the padding run. -/
 def loc0Pre (first : ℕ) : List Stmt :=
-  stLoadT (.n (layOff first + 1025)) (layOff first + 1056) ⧺ if first = 1 then padRunT (padV 1) else []
+  stLoadT (.n (layOff first + v% "last_fs")) (layOff first + v% "local_cap") ⧺
+      if first = 1 then padRunT (padV 1) else []
 
 /-- The eleven local rounds. -/
 def layerLocalT (first : ℕ) : List Stmt :=
-  localRoundsT (.n (layOff first + 1026)) (.n (layOff first + 1028)) (.n (layOff first + 1027))
-    (loc0Pre first) (vRun (layOff first + 1056) 5) (zeroV first) (layOff first + 1029)
-    (locOff first + 1064) 11
+  localRoundsT (.n (layOff first + v% "last_cursor")) (.n (layOff first + v% "local_point"))
+      (.n (layOff first + v% "last_value"))
+    (loc0Pre first) (vRun (layOff first + v% "local_cap") 5) (zeroV first) (layOff first + v% "round")
+    (locOff first + val% «keccak_layer__L0» "round_run[0]") 11
 
-/-- `t`'s three words, from the cursor `o + 1026`. -/
+/-- `t`'s three words, from the cursor `last_cursor`. -/
 def tReadsT (o q : ℕ) : List Stmt :=
-  fsNextT (.n (o + 1026)) 33 (q + 1598) ⧺ fsNextT (.n (o + 1026)) 34 (q + 1607) ⧺
-    fsNextT (.n (o + 1026)) 35 (q + 1616)
+  fsNextT (.n (o + v% "last_cursor")) 33 (q + val% «keccak_layer__L0» "t[0]") ⧺
+      fsNextT (.n (o + v% "last_cursor")) 34 (q + val% «keccak_layer__L0» "t[1]") ⧺
+    fsNextT (.n (o + v% "last_cursor")) 35 (q + val% «keccak_layer__L0» "t[2]")
+
+/-- The cells of `t`'s three words, two each, past `locOff first`. -/
+def layTCells : List ℕ :=
+  [val% «keccak_layer__L0» "t_cell[0]", val% «keccak_layer__L0» "t_cell[1]", val% «keccak_layer__L0» "t_cell[2]",
+    val% «keccak_layer__L0» "t_cell[3]", val% «keccak_layer__L0» "t_cell[4]", val% «keccak_layer__L0» "t_cell[5]"]
 
 /-- The lane weights of the local point (`f_lanes[LANE_OFF + i]`). -/
-def laneW (q i : ℕ) : ℕ := eqfVal (q + 1625) 5 25 4 i
+def laneW (q i : ℕ) : ℕ := eqfVal (q + val% «keccak_layer__L0» "lane_w") 5 25 4 i
 
 /-! ## The first claim's weight -/
 
@@ -613,26 +536,35 @@ def formAll (lp : V) (sh f : ℕ → ℕ) (B : ℕ) : List Stmt × ℕ × ℕ :=
 /-- The weight section; a later claim's weight copied out of `keccak_form`'s total. -/
 def weightT (first o q : ℕ) : List Stmt :=
   if first = 1 then
-    .atom (.load (.n (q + 1694)) (.n (valf% «keccak_layer» "claim")) 3) ::
-      lanesEqT (.n (q + 1694)) (.n (o + 1028)) (laneW q) (q + 1695)
+    .atom (.load (.n (q + val% «keccak_layer__L0» "claim_lanes")) (.n v% "claim") 3) ::
+      lanesEqT (.n (q + val% «keccak_layer__L0» "claim_lanes")) (.n (o + v% "local_point")) (laneW q)
+          (q + val% «keccak_layer__L0» "claim_local")
   else
-    [.atom (.load (.n (q + 1694)) (.n (valf% «keccak_layer» "claim")) 3),
-      .atom (.load (.n (q + 1695)) (.n (valf% «keccak_layer» "claim")) 4)] ⧺
-      shiftsT (.n (q + 1695)) (.n (o + 1028)) (q + 1696) ⧺
-      (formAll (.n (q + 1694)) (shiftsV (q + 1696)) (laneW q) (shiftsEnd (q + 1696))).1 ⧺
-      [.atom (.copy (.n (formAll (.n (q + 1694)) (shiftsV (q + 1696)) (laneW q)
-        (shiftsEnd (q + 1696))).2.1)
-        (.n (formAll (.n (q + 1694)) (shiftsV (q + 1696)) (laneW q) (shiftsEnd (q + 1696))).2.2))]
+    [.atom (.load (.n (q + val% «keccak_layer__L0» "claim_lanes")) (.n v% "claim") 3),
+      .atom (.load (.n (q + val% «keccak_layer__L0» "claim_local")) (.n v% "claim") 4)] ⧺
+      shiftsT (.n (q + val% «keccak_layer__L0» "claim_local")) (.n (o + v% "local_point"))
+          (q + val% «keccak_layer__L0» "shifts") ⧺
+      (formAll (.n (q + val% «keccak_layer__L0» "claim_lanes")) (shiftsV (q + val% «keccak_layer__L0» "shifts"))
+          (laneW q) (shiftsEnd (q + val% «keccak_layer__L0» "shifts"))).1 ⧺
+      [.atom (.copy (.n (formAll (.n (q + val% «keccak_layer__L0» "claim_lanes"))
+          (shiftsV (q + val% «keccak_layer__L0» "shifts")) (laneW q)
+        (shiftsEnd (q + val% «keccak_layer__L0» "shifts"))).2.1)
+        (.n (formAll (.n (q + val% «keccak_layer__L0» "claim_lanes")) (shiftsV (q + val% «keccak_layer__L0» "shifts"))
+            (laneW q) (shiftsEnd (q + val% «keccak_layer__L0» "shifts"))).2.2))]
 
 /-- The weight's value. -/
 def weightVal (first q : ℕ) : ℕ :=
-  if first = 1 then (firstWins (.n (q + 1694)) (laneW q) (q + 1695)).2.1
-  else (formAll (.n (q + 1694)) (shiftsV (q + 1696)) (laneW q) (shiftsEnd (q + 1696))).2.1
+  if first = 1 then (firstWins (.n (q + val% «keccak_layer__L0» "claim_lanes")) (laneW q)
+      (q + val% «keccak_layer__L0» "claim_local")).2.1
+  else (formAll (.n (q + val% «keccak_layer__L0» "claim_lanes")) (shiftsV (q + val% «keccak_layer__L0» "shifts"))
+      (laneW q) (shiftsEnd (q + val% «keccak_layer__L0» "shifts"))).2.1
 
 /-- The value after the weight section. -/
 def weightEnd (first q : ℕ) : ℕ :=
-  if first = 1 then (firstWins (.n (q + 1694)) (laneW q) (q + 1695)).2.1 + 1
-  else (formAll (.n (q + 1694)) (shiftsV (q + 1696)) (laneW q) (shiftsEnd (q + 1696))).2.1 + 1
+  if first = 1 then (firstWins (.n (q + val% «keccak_layer__L0» "claim_lanes")) (laneW q)
+      (q + val% «keccak_layer__L0» "claim_local")).2.1 + 1
+  else (formAll (.n (q + val% «keccak_layer__L0» "claim_lanes")) (shiftsV (q + val% «keccak_layer__L0» "shifts"))
+      (laneW q) (shiftsEnd (q + val% «keccak_layer__L0» "shifts"))).2.1 + 1
 
 /-- The next claim's lanes: `f[x] + β (f[x - 1] + β f[x - 2])` in each row, from `B`. -/
 def lanesOutT (beta : ℕ) (f : ℕ → ℕ) (lp B : ℕ) : List Stmt :=
@@ -691,35 +623,36 @@ padding run's zero `z`) into the run from `W + 5`, `β` its challenge at `W + 20
 next claim's record, its flips, the return (the address of `β`'s run and the cursor); `W` the first
 value, `wv` the weight's, `o` and `q` the offsets. -/
 def tailT (o q W wv z : ℕ) : List Stmt :=
-  [.atom (.mul (.n W) (.n (o + 910)) (.n (q + 1598))),
-    .atom (.add (.n (W + 1)) (.n (o + 910)) (.n (q + 1607))),
-    .atom (.mul (.n (W + 2)) (.n (W + 1)) (.n (q + 1616))),
+  [.atom (.mul (.n W) (.n (o + v% "kappa_out")) (.n (q + val% «keccak_layer__L0» "t[0]"))),
+    .atom (.add (.n (W + 1)) (.n (o + v% "kappa_out")) (.n (q + val% «keccak_layer__L0» "t[1]"))),
+    .atom (.mul (.n (W + 2)) (.n (W + 1)) (.n (q + val% «keccak_layer__L0» "t[2]"))),
     .atom (.add (.n (W + 3)) (.n W) (.n (W + 2))),
     .atom (.mul (.n (W + 4)) (.n wv) (.n (W + 3))),
-    .atom (.assertEq (.n (W + 4)) (.n (q + 1597)))] ⧺
-  [permA (rate3 (q + 1598) z ++ vRun (q + 1582) 5) (vRun (W + 5) 13)] ⧺
+    .atom (.assertEq (.n (W + 4)) (.n (q + val% «keccak_layer__L0» "local_value")))] ⧺
+  [permA (rate3 (q + val% «keccak_layer__L0» "t[0]") z ++ vRun (q + val% «keccak_layer__L0» "round_cap[10]") 5)
+      (vRun (W + 5) 13)] ⧺
   challengeT (.n (W + 5)) (.n (W + 6)) (W + 18) ⧺
-  [.atom (.mul (.n (W + 21)) (.n (W + 20)) (.n (q + 1616))),
-    .atom (.add (.n (W + 22)) (.n (q + 1607)) (.n (W + 21))),
+  [.atom (.mul (.n (W + 21)) (.n (W + 20)) (.n (q + val% «keccak_layer__L0» "t[2]"))),
+    .atom (.add (.n (W + 22)) (.n (q + val% «keccak_layer__L0» "t[1]")) (.n (W + 21))),
     .atom (.mul (.n (W + 23)) (.n (W + 20)) (.n (W + 22))),
-    .atom (.add (.n (W + 24)) (.n (q + 1598)) (.n (W + 23))),
-    .atom (.load (.n (W + 24)) (.n (valf% «keccak_layer» "out")) 0),
-    .atom (.load (.n (o + 1004)) (.n (valf% «keccak_layer» "out")) 2),
-    .atom (.load (.n (o + 1028)) (.n (valf% «keccak_layer» "out")) 4),
+    .atom (.add (.n (W + 24)) (.n (q + val% «keccak_layer__L0» "t[0]")) (.n (W + 23))),
+    .atom (.load (.n (W + 24)) (.n v% "out") 0),
+    .atom (.load (.n (o + v% "points")) (.n v% "out") 2),
+    .atom (.load (.n (o + v% "local_point")) (.n v% "out") 4),
     .atom (.hint (.alloc (.n (W + 25)) 25))] ⧺
   lanesOutT (W + 20) (laneW q) (W + 25) (W + 26) ⧺
-  [.atom (.load (.n (W + 25)) (.n (valf% «keccak_layer» "out")) 3)] ⧺
-  eqfT (.n (o + 1028)) 0 5 32 (sliceB (W + 13)) ⧺
-  [.atom (.load (.n (topV (W + 13))) (.n (o + 1028)) 5),
+  [.atom (.load (.n (W + 25)) (.n v% "out") 3)] ⧺
+  eqfT (.n (o + v% "local_point")) 0 5 32 (sliceB (W + 13)) ⧺
+  [.atom (.load (.n (topV (W + 13))) (.n (o + v% "local_point")) 5),
     .atom (.const (.n (topV (W + 13) + 1)) (word 1 0)),
     .atom (.add (.n (topV (W + 13) + 2)) (.n (topV (W + 13) + 1)) (.n (topV (W + 13)))),
     .atom (.hint (.alloc (.n (topV (W + 13) + 3)) 7))] ⧺
   lflipsT (W + 13) ⧺
-  [.atom (.load (.n (topV (W + 13) + 3)) (.n (valf% «keccak_layer» "out")) 5),
+  [.atom (.load (.n (topV (W + 13) + 3)) (.n v% "out") 5),
     addrT (topV (W + 13) + 305) (vRun (W + 5) 13),
     .atom (.copy (.n (topV (W + 13) + 306)) (.n (topV (W + 13) + 305))),
     .atom (.const (.n (topV (W + 13) + 307)) (word 68719476736 0)),
-    .atom (.mul (.n (topV (W + 13) + 308)) (.n (o + 1026)) (.n (topV (W + 13) + 307))),
+    .atom (.mul (.n (topV (W + 13) + 308)) (.n (o + v% "last_cursor")) (.n (topV (W + 13) + 307))),
     .atom (.copy (.n (topV (W + 13) + 309)) (.n (topV (W + 13) + 308))),
     .ret [.n (topV (W + 13) + 306), .n (topV (W + 13) + 309)]]
 
@@ -728,12 +661,13 @@ def tailT (o q W wv z : ℕ) : List Stmt :=
 /-- **`keccak_layer__L{first}`'s body.** -/
 def layerT (first : ℕ) : List Stmt :=
   headT first ⧺
-    prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
+    prodT (.n v% "sp@1") (.n v% "cursor@1") (muB first)
       (prodTab first) ⧺
-    checkT (accL first) ⧺ sqT first ⧺ pointT (layOff first) ⧺ rmfeBlockT (layOff first + 347) ⧺
-    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 829) (layOff first + 911) ⧺
+    checkT (accL first) ⧺ sqT first ⧺ pointT (layOff first) ⧺ rmfeBlockT (layOff first + v% "s") ⧺
+    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + v% "s") (layOff first + v% "prod_s~0") ⧺
     packSetupT (layOff first) first ⧺ lastT (layOff first) ⧺ layerLocalT first ⧺
-    tReadsT (layOff first) (locOff first) ⧺ eqfT (.n (layOff first + 1028)) 6 5 25 (locOff first + 1625) ⧺
+    tReadsT (layOff first) (locOff first) ⧺ eqfT (.n (layOff first + v% "local_point")) 6 5 25
+        (locOff first + val% «keccak_layer__L0» "lane_w") ⧺
     weightT first (layOff first) (locOff first) ⧺
     tailT (layOff first) (locOff first) (weightEnd first (locOff first)) (weightVal first (locOff first))
       (zeroV first)

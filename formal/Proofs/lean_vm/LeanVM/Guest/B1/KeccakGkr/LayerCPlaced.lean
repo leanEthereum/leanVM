@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 public import LeanVM.Guest.B1.KeccakGkr.LayerCLoop
 public import LeanVM.Guest.B1.KeccakGkr.FlatGRBE
 public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import LeanVM.Guest.B1.KeccakGkr.LayerCC
 import LeanVM.Guest.B1.KeccakGkr.LayerCSpec
@@ -30,6 +30,8 @@ import Mathlib.Data.List.GetD
 import LeanVM.Protocol.Keccak.Rmfe
 import Mathlib.Tactic.IntervalCases
 public import LeanVM.Core.Memory.Atoms
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # `keccak_layer`, complete and placed
@@ -50,6 +52,8 @@ body (`layer_body_complete`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "keccak_layer__L1"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -68,11 +72,11 @@ def layerWords (fs : FnId → ℕ) (first y KP KR : ℕ) : ℕ :=
 
 /-- Iteration `i`'s run of the eight-round loop entered at `fpP`. -/
 def packRunAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (first fpP i : ℕ) : ℕ :=
-  fpP + i * fs (packLoopName first) + cert (packLoopName first) (.n 340)
+  fpP + i * fs (packLoopName first) + cert (packLoopName first) (.n lit% pkRunV)
 
 /-- Iteration `i`'s run of the remainder loop entered at `fpR`. -/
 def remRunAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (first fpR i : ℕ) : ℕ :=
-  fpR + i * fs (remLoopName first) + cert (remLoopName first) (.n 38)
+  fpR + i * fs (remLoopName first) + cert (remLoopName first) (.n lit% remRunV)
 
 /-- The run record `⌊y/8⌋` names: `s`'s when the eight-round loop is skipped, else its last
 iteration's. -/
@@ -99,25 +103,25 @@ noncomputable def layerKids (fs : FnId → ℕ) (cert : FnId → V → ℕ) (D :
   [⟨packLoopName first, decide (1 + gen ^ (D.y / 8) ≠ 0),
     fun _ ↦ [1, gen ^ (D.y / 8), ptr (fp + fs (layerName first) + D.y), ptr CL.bpp,
       ptr (fp + fs (layerName first))],
-    fun ps ↦ D.packLin first fs cert (packLoopName first) 340 (fp + fs (layerName first) + D.y) CL.bpp
+    fun ps ↦ D.packLin first fs cert (packLoopName first) lit% pkRunV (fp + fs (layerName first) + D.y) CL.bpp
       bcur (fp + fs (layerName first)) 0 (D.y / 8) 0 (sRunAt cert first fp) (ps.getLastD 0),
     fun ps rets Lout ↦ rets = [] ∧
-      Lout = loopOut fs cert (packLoopName first) 340 (packSt D first) (D.y / 8) 0 (ps.getLastD 0)⟩,
+      Lout = loopOut fs cert (packLoopName first) lit% pkRunV (packSt D first) (D.y / 8) 0 (ps.getLastD 0)⟩,
    ⟨remLoopName first, decide (1 + gen ^ (D.y % 8) ≠ 0),
     fun _ ↦ [1, gen ^ (D.y % 8), ptr (fp + fs (layerName first) + D.y) * gen ^ (D.y / 8),
       ptr CL.bpp * (gen ^ (D.y / 8)) ^ 8, ptr (fp + fs (layerName first)) * (gen ^ (D.y / 8)) ^ 8],
-    fun ps ↦ D.packLin first fs cert (remLoopName first) 38 (fp + fs (layerName first) + D.y) CL.bpp
+    fun ps ↦ D.packLin first fs cert (remLoopName first) lit% remRunV (fp + fs (layerName first) + D.y) CL.bpp
       bcur (fp + fs (layerName first)) (D.y / 8) (D.y % 8) 0
       (midRunAt fs cert D first fp (ps.dropLast.getLastD 0)) (ps.getLastD 0),
     fun ps rets Lout ↦ rets = [] ∧
-      Lout = loopOut fs cert (remLoopName first) 38 (remSt D first) (D.y % 8) 0 (ps.getLastD 0)⟩]
+      Lout = loopOut fs cert (remLoopName first) lit% remRunV (remSt D first) (D.y % 8) 0 (ps.getLastD 0)⟩]
 
 /-- **The oracle**: the buffers' bases and the frame runs' addresses. -/
 noncomputable def layerW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (D : LayerData) (first fp i : ℕ) : E :=
-  if i = layOff first + 1004 then ptr (fp + fs (layerName first))
-  else if i = layOff first + 1005 then ptr (fp + fs (layerName first) + D.y)
-  else if i = layOff first + 1006 then ptr (sRunAt cert first fp)
-  else if i = layOff first + 1028 then ptr (fp + fs (layerName first) + D.y + 33)
+  if i = layOff first + v% "points" then ptr (fp + fs (layerName first))
+  else if i = layOff first + v% "rounds" then ptr (fp + fs (layerName first) + D.y)
+  else if i = layOff first + v% "s_addr" then ptr (sRunAt cert first fp)
+  else if i = layOff first + v% "local_point" then ptr (fp + fs (layerName first) + D.y + 33)
   else if i = tW first + 25 then ptr (fp + fs (layerName first) + D.y + 44)
   else if i = topV (tW first + 13) + 3 then ptr (fp + fs (layerName first) + D.y + 69)
   else if i = topV (tW first + 13) + 305 then ptr (layRunAt cert first fp)
@@ -126,7 +130,8 @@ noncomputable def layerW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (D : La
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem layer_idx {first : ℕ} (hf : first < 2) :
-    layOff first ≤ 15 ∧ locOff first + 1624 < tW first ∧ tW first + 25 < topV (tW first + 13) := by
+    layOff first ≤ 15 ∧ locOff first + val% «keccak_layer__L0» "t_cell[5]" < tW first ∧
+        tW first + 25 < topV (tW first + 13) := by
   interval_cases first <;> exact ⟨by decide, by decide +kernel, by decide +kernel⟩
 
 set_option hygiene false in
@@ -140,16 +145,17 @@ local macro "layerW_tac" : tactic => `(tactic| (
   split_ifs <;> first | omega | rfl))
 
 theorem layerW_Point {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1004) = ptr (fp + fs (layerName first)) := by layerW_tac
+    layerW fs cert D first fp (layOff first + v% "points") = ptr (fp + fs (layerName first)) := by layerW_tac
 
 theorem layerW_Rounds {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1005) = ptr (fp + fs (layerName first) + D.y) := by layerW_tac
+    layerW fs cert D first fp (layOff first + v% "rounds") = ptr (fp + fs (layerName first) + D.y) := by layerW_tac
 
 theorem layerW_RunAddr {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1006) = ptr (sRunAt cert first fp) := by layerW_tac
+    layerW fs cert D first fp (layOff first + v% "s_addr") = ptr (sRunAt cert first fp) := by layerW_tac
 
 theorem layerW_Local {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (layOff first + 1028) = ptr (fp + fs (layerName first) + D.y + 33) := by layerW_tac
+    layerW fs cert D first fp (layOff first + v% "local_point") = ptr (fp + fs (layerName first) + D.y + 33) := by
+        layerW_tac
 
 theorem layerW_Lanes {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
     layerW fs cert D first fp (tW first + 25) = ptr (fp + fs (layerName first) + D.y + 44) := by layerW_tac
@@ -266,7 +272,8 @@ theorem alloc_good {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre
     | _ => simp [Main.Stmt.allocSz] at hsx
   | _ => simp [Main.Stmt.allocSz] at hsx
 
-theorem s_run_mem {first : ℕ} : Stmt.atom (.frameAddr (.n (layOff first + 1006)) (vRun (layOff first + 808) 13)) ∈
+theorem s_run_mem {first : ℕ} : Stmt.atom (.frameAddr (.n (layOff first + v% "s_addr"))
+    (vRun (layOff first + v% "s_run") 13)) ∈
     layerPre first := by
   simp [layerPre, packSetupT, addrT]
 
@@ -337,27 +344,30 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
   have hxl := LayerData.xs_length hpl hpm hlm
   have hbody' : fn.body = layerPre first ⧺ [.ret (layerVs first)] := hbody.trans (layerT_pre first)
   -- the frame runs fit and lie apart
-  have mS : Stmt.atom (.frameAddr (.n (layOff first + 1006)) (vRun (layOff first + 808) 13)) ∈ fn.body := by
+  have mS : Stmt.atom (.frameAddr (.n (layOff first + v% "s_addr")) (vRun (layOff first + v% "s_run") 13)) ∈ fn.body :=
+      by
     rw [hbody']; exact List.mem_append_left _ s_run_mem
   have mB : Stmt.atom (.frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 13)) ∈ fn.body := by
     rw [hbody']; exact List.mem_append_left _ beta_run_mem
   have fitS := runFit hrf hfind mS
   have fitB := runFit hrf hfind mB
-  have apart : cert (layerName first) (.n (layOff first + 808)) + 13 ≤ cert (layerName first) (.n (tW first + 5)) ∨
-      cert (layerName first) (.n (tW first + 5)) + 13 ≤ cert (layerName first) (.n (layOff first + 808)) := by
+  have apart : cert (layerName first) (.n (layOff first + v% "s_run")) + 13 ≤ cert (layerName first)
+      (.n (tW first + 5)) ∨
+      cert (layerName first) (.n (tW first + 5)) + 13 ≤ cert (layerName first) (.n (layOff first + v% "s_run")) := by
     rw [vRun_13] at mS mB
     by_contra hc
-    rcases le_total (cert (layerName first) (.n (layOff first + 808))) (cert (layerName first) (.n (tW first + 5)))
+    rcases le_total (cert (layerName first) (.n (layOff first + v% "s_run")))
+        (cert (layerName first) (.n (tW first + 5)))
       with h | h
     · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mS) (mem_blockAtoms mB)
-        (cert (layerName first) (.n (tW first + 5)) - cert (layerName first) (.n (layOff first + 808)))
+        (cert (layerName first) (.n (tW first + 5)) - cert (layerName first) (.n (layOff first + v% "s_run")))
         (by simp; omega) 0 (by simp) (by omega)
       rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
     · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mB) (mem_blockAtoms mS)
-        (cert (layerName first) (.n (layOff first + 808)) - cert (layerName first) (.n (tW first + 5)))
+        (cert (layerName first) (.n (layOff first + v% "s_run")) - cert (layerName first) (.n (tW first + 5)))
         (by simp; omega) 0 (by simp) (by omega)
       rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
       have := congrArg V.idx e
@@ -415,9 +425,9 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     all_goals first | exact ⟨a, c, rfl⟩ | exact (show False from ho).elim |
       exact (show _ ∧ False from ho).2.elim | exact (show _ ∧ _ ∧ False from ho).2.2.elim
   obtain ⟨ho1, ho2, -⟩ : (decide (1 + gen ^ (D.y / 8) ≠ 0) = true → o1.1 = [] ∧
-      o1.2 = loopOut fs cert (packLoopName first) 340 (packSt D first) (D.y / 8) 0 fpP) ∧
+      o1.2 = loopOut fs cert (packLoopName first) lit% pkRunV (packSt D first) (D.y / 8) 0 fpP) ∧
     (decide (1 + gen ^ (D.y % 8) ≠ 0) = true → o2.1 = [] ∧
-      o2.2 = loopOut fs cert (remLoopName first) 38 (remSt D first) (D.y % 8) 0 fpR) ∧ True := ho
+      o2.2 = loopOut fs cert (remLoopName first) lit% remRunV (remSt D first) (D.y % 8) 0 fpR) ∧ True := ho
   have hto' : MemL rd ((if decide (1 + gen ^ (D.y / 8) ≠ 0) then o1.2 else []) ++
       ((if decide (1 + gen ^ (D.y % 8) ≠ 0) then o2.2 else []) ++ [])) := hto
   simp only [List.getD_cons_zero, List.getD_cons_succ] at hB
@@ -427,19 +437,25 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
   rw [layerBufs_eq] at hB'
   -- the memory
   have mChs : ReadsAt rd (ptr b) (D.chs first) := hB' (b, _) List.mem_cons_self
-  have mRec : ReadsAt rd (ptr (b + D.y)) (D.recWords first (ptr bcur) rpL) := hB' (b + D.y, _) (List.mem_cons_of_mem _ List.mem_cons_self)
-  have mLoc : ReadsAt rd (ptr (b + D.y + 33)) (D.locPt first) := hB' (b + D.y + 33, _) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have mRec : ReadsAt rd (ptr (b + D.y)) (D.recWords first (ptr bcur) rpL) := hB' (b + D.y, _)
+      (List.mem_cons_of_mem _ List.mem_cons_self)
+  have mLoc : ReadsAt rd (ptr (b + D.y + 33)) (D.locPt first) := hB' (b + D.y + 33, _)
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have mLan : ReadsAt rd (ptr (b + D.y + 44)) (lanesOut (D.locPt first) (D.beta first).1) :=
     hB' (b + D.y + 44, _) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   have mFl : ReadsAt rd (ptr (b + D.y + 69)) (flipsOf (laterWeights (lanesOut (D.locPt first) (D.beta first).1)
-      (eqKernel ((D.locPt first).take 6)))) := hB' (b + D.y + 69, _) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+      (eqKernel ((D.locPt first).take 6)))) := hB' (b + D.y + 69, _)
+          (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (List.mem_cons_of_mem _ List.mem_cons_self))))
   have mSp : ReadsAt rd (ptr spE) (cellsList D.S) := hLin (spE, _) (List.mem_append_left _ List.mem_cons_self)
   have mOut : ReadsAt rd (ptr bout) (D.outW first (ptr b) (ptr (b + D.y + 44)) (ptr (b + D.y + 33))
       (ptr (b + D.y + 69))) := hLin (bout, _) (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  have mXs : ReadsAt rd (ptr bcur) D.xs := hLin (bcur, _) (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+  have mXs : ReadsAt rd (ptr bcur) D.xs := hLin (bcur, _) (List.mem_append_left _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
   have mCL : MemL rd (CL.L first D.c) := fun q hq ↦ hLin q (List.mem_append_right _ hq)
   have mCw : ReadsAt rd (ptr CL.bclaim) CL.cw := mCL (CL.bclaim, _) (List.mem_append_left _ List.mem_cons_self)
-  have mPp : ReadsAt rd (ptr CL.bpp) D.c.point := mCL (CL.bpp, _) (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  have mPp : ReadsAt rd (ptr CL.bpp) D.c.point := mCL (CL.bpp, _)
+      (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have mBeta : ReadsAt rd (ptr (layRunAt cert first fp)) (cellsList (D.betaSt first)) :=
     hRL (layRunAt cert first fp, _) (List.mem_append_left _ List.mem_cons_self)
   have mS : ReadsAt rd (ptr (sRunAt cert first fp)) (cellsList (D.stS first)) :=
@@ -453,7 +469,8 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
       exact mS
     by_cases hjp : j ≤ D.y / 8
     · have ht := taken_of_pos (m := D.y / 8) (by omega) (by omega)
-      have hm := hto' _ (List.mem_append_left _ (by simp only [ht, ↓reduceIte, (ho1 ht).2]; exact mem_loopOut (i := j - 1) (by omega)))
+      have hm := hto' _ (List.mem_append_left _
+        (by simp only [ht, ↓reduceIte, (ho1 ht).2]; exact mem_loopOut (i := j - 1) (by omega)))
       simp only [packSt, show 0 + (0 + (j - 1) + 1) = j by omega] at hm
       simp only [hrpL, layerRp, show j ≠ 0 by omega, hjp, ↓reduceIte, packRunAt]
       exact hm
@@ -468,12 +485,12 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     split_ifs <;> first | rfl | omega
   -- the callees' words
   have hrecP : ∀ j, 0 + 0 ≤ j → j ≤ 0 + D.y / 8 →
-      loopRp fs cert (packLoopName first) 340 0 0 (sRunAt cert first fp) fpP j = rpL j := by
+      loopRp fs cert (packLoopName first) lit% pkRunV 0 0 (sRunAt cert first fp) fpP j = rpL j := by
     intro j _ hj
     simp only [loopRp, hrpL, layerRp, packRunAt]
     split_ifs <;> first | rfl | omega
   have hrecR : ∀ j, D.y / 8 + 0 ≤ j → j ≤ D.y / 8 + D.y % 8 →
-      loopRp fs cert (remLoopName first) 38 (D.y / 8) 0 (midRunAt fs cert D first fp fpP) fpR j = rpL j := by
+      loopRp fs cert (remLoopName first) lit% remRunV (D.y / 8) 0 (midRunAt fs cert D first fp fpP) fpR j = rpL j := by
     intro j h1 _
     by_cases hj : j = D.y / 8
     · subst hj; rw [hmid]; simp [loopRp]
@@ -484,7 +501,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     rw [← hmid]; exact hrp _ (by omega)
   have hsS : ReadsAt rd (ptr (sRunAt cert first fp)) (cellsList (D.run first (D.recK (0 + 0))).2.state) := by
     simp only [Nat.add_zero, hk0, LayerData.run_zero]; exact mS
-  have hpLin : MemL rd (D.packLin first fs cert (packLoopName first) 340 (b + D.y) CL.bpp bcur b 0 (D.y / 8) 0
+  have hpLin : MemL rd (D.packLin first fs cert (packLoopName first) lit% pkRunV (b + D.y) CL.bpp bcur b 0 (D.y / 8) 0
       (sRunAt cert first fp) fpP) := by
     refine Main.memL_append.mpr ⟨LayerData.recL_of_recWords mRec (by omega) (by omega) hrecP, ?_⟩
     intro q hq
@@ -494,7 +511,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     · exact mPp
     · exact mXs
     · exact mChs
-  have hrLin : MemL rd (D.packLin first fs cert (remLoopName first) 38 (b + D.y) CL.bpp bcur b (D.y / 8)
+  have hrLin : MemL rd (D.packLin first fs cert (remLoopName first) lit% remRunV (b + D.y) CL.bpp bcur b (D.y / 8)
       (D.y % 8) 0 (midRunAt fs cert D first fp fpP) fpR) := by
     refine Main.memL_append.mpr ⟨LayerData.recL_of_recWords mRec (by omega) (by omega) hrecR, ?_⟩
     intro q hq
@@ -505,8 +522,8 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     · exact mXs
     · exact mChs
   refine ⟨?_, ?_, ?_⟩
-  · show MemL rd (D.packLin first fs cert (packLoopName first) 340 (b + D.y) CL.bpp bcur b 0 (D.y / 8) 0
-      (sRunAt cert first fp) fpP ++ (D.packLin first fs cert (remLoopName first) 38 (b + D.y) CL.bpp bcur b
+  · show MemL rd (D.packLin first fs cert (packLoopName first) lit% pkRunV (b + D.y) CL.bpp bcur b 0 (D.y / 8) 0
+      (sRunAt cert first fp) fpP ++ (D.packLin first fs cert (remLoopName first) lit% remRunV (b + D.y) CL.bpp bcur b
         (D.y / 8) (D.y % 8) 0 (midRunAt fs cert D first fp fpP) fpR ++ []))
     rw [List.append_nil]
     exact Main.memL_append.mpr ⟨hpLin, hrLin⟩
@@ -592,21 +609,22 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
       gen ^ (D.y / 8), gen ^ (D.y % 8), ptr CL.bclaim, ptr bout, iota, st] first = σ
       at hV hH hG hpar
     obtain ⟨v1002, v1023, v1024, v1025, v1734, v1735⟩ := hV
-    have a0 : σ (.n (valf% «keccak_layer» "sp@1")) = ptr spE := hpar 0 (by norm_num)
-    have a3 : σ (.n (valf% «keccak_layer» "cursor@1")) = ptr bcur := hpar 3 (by norm_num)
-    have a4 : σ (.n (valf% «keccak_layer» "y_g")) = gen ^ D.y := hpar 4 (by norm_num)
-    have a5 : σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (D.y / 8) := hpar 5 (by norm_num)
-    have a6 : σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (D.y % 8) := hpar 6 (by norm_num)
-    have a7 : σ (.n (valf% «keccak_layer» "claim")) = ptr CL.bclaim := hpar 7 (by norm_num)
-    have a8 : σ (.n (valf% «keccak_layer» "out")) = ptr bout := hpar 8 (by norm_num)
+    have a0 : σ (.n v% "sp@1") = ptr spE := hpar 0 (by norm_num)
+    have a3 : σ (.n v% "cursor@1") = ptr bcur := hpar 3 (by norm_num)
+    have a4 : σ (.n v% "y_g") = gen ^ D.y := hpar 4 (by norm_num)
+    have a5 : σ (.n v% "step_g") = gen ^ (D.y / 8) := hpar 5 (by norm_num)
+    have a6 : σ (.n v% "rem_g") = gen ^ (D.y % 8) := hpar 6 (by norm_num)
+    have a7 : σ (.n v% "claim") = ptr CL.bclaim := hpar 7 (by norm_num)
+    have a8 : σ (.n v% "out") = ptr bout := hpar 8 (by norm_num)
     have hGpre : ∀ s ∈ layerPre first, GoodS rd (layerSt first) (layerW fs cert D first fp) σ s :=
       fun s hs ↦ hG s (by rw [layerT_pre]; exact List.mem_append_left _ hs)
     have ga := alloc_good hGpre
-    have ga1003 : σ (.n (layOff first + 1004)) = layerW fs cert D first fp (layOff first + 1004) :=
+    have ga1003 : σ (.n (layOff first + v% "points")) = layerW fs cert D first fp (layOff first + v% "points") :=
       ga _ (by rw [halloc]; exact List.mem_cons_self)
-    have ga1004 : σ (.n (layOff first + 1005)) = layerW fs cert D first fp (layOff first + 1005) :=
+    have ga1004 : σ (.n (layOff first + v% "rounds")) = layerW fs cert D first fp (layOff first + v% "rounds") :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-    have ga1027 : σ (.n (layOff first + 1028)) = layerW fs cert D first fp (layOff first + 1028) :=
+    have ga1027 : σ (.n (layOff first + v% "local_point")) = layerW fs cert D first fp
+        (layOff first + v% "local_point") :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     have gaLan : σ (.n (tW first + 25)) = layerW fs cert D first fp (tW first + 25) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
@@ -614,7 +632,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     have gaFl : σ (.n (topV (tW first + 13) + 3)) = layerW fs cert D first fp (topV (tW first + 13) + 3) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
-    have g1005 : σ (.n (layOff first + 1006)) = layerW fs cert D first fp (layOff first + 1006) :=
+    have g1005 : σ (.n (layOff first + v% "s_addr")) = layerW fs cert D first fp (layOff first + v% "s_addr") :=
       hGpre _ s_run_mem
     have gBeta : σ (.n (topV (tW first + 13) + 305)) =
         layerW fs cert D first fp (topV (tW first + 13) + 305) := hGpre _ beta_run_mem
@@ -659,21 +677,21 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     · -- the calls
       unfold flatCalls
       rw [layerPre_callSF hf σ]
-      have h8 : σ (.n (layOff first + 1015)) = (gen ^ (D.y / 8)) ^ 8 := by
+      have h8 : σ (.n (layOff first + v% "rem_prev~2")) = (gen ^ (D.y / 8)) ^ 8 := by
         rw [← a5]; exact gen_pow_eight_of _ _ _ _ e1012 e1013 e1014
-      have h8' : σ (.n (layOff first + 1019)) = (gen ^ (D.y / 8)) ^ 8 := by
+      have h8' : σ (.n (layOff first + v% "rem_point~2")) = (gen ^ (D.y / 8)) ^ 8 := by
         rw [← a5]; exact gen_pow_eight_of _ _ _ _ e1016 e1017 e1018
       refine ⟨rfl, ?_, fun ht ↦ ⟨?_, ?_⟩, rfl, ?_, fun ht ↦ ⟨?_, ?_⟩, trivial⟩
-      · show decide (σ (.n (layOff first + 1010)) ≠ 0) = _
+      · show decide (σ (.n (layOff first + v% "pack_more")) ≠ 0) = _
         rw [e1009, e1008, word_one, a5]
-      · show [σ (.n (layOff first + 1011)), σ (.n (valf% «keccak_layer» "step_g")), σ (.n (layOff first + 1005)),
-          σ (.n (layOff first + 1003)), σ (.n (layOff first + 1004))] = _
+      · show [σ (.n (layOff first + v% "pack_one")), σ (.n v% "step_g"), σ (.n (layOff first + v% "rounds")),
+          σ (.n (layOff first + v% "prev_point")), σ (.n (layOff first + v% "points"))] = _
         rw [e1010, word_one, a5, ga1004, w1004, v1002, h2, ga1003, w1003]
       · exact ((ho1 ht).1).symm
-      · show decide (σ (.n (layOff first + 1022)) ≠ 0) = _
+      · show decide (σ (.n (layOff first + v% "rem_more")) ≠ 0) = _
         rw [e1021, e1020, word_one, a6]
-      · show [σ (.n (layOff first + 1023)), σ (.n (valf% «keccak_layer» "rem_g")), σ (.n (layOff first + 1012)),
-          σ (.n (layOff first + 1016)), σ (.n (layOff first + 1020))] = _
+      · show [σ (.n (layOff first + v% "rem_one")), σ (.n v% "rem_g"), σ (.n (layOff first + v% "rem_rounds")),
+          σ (.n (layOff first + v% "rem_prev")), σ (.n (layOff first + v% "rem_point"))] = _
         rw [e1022, word_one, a6, e1011, ga1004, w1004, a5, e1015, v1002, h2, h8, e1019, ga1003, w1003, h8']
       · exact ((ho2 ht).1).symm
     · -- the loads
@@ -719,14 +737,18 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
       subst hg1
       simp only [layerGroups, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hgm
       rcases hgm with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | hgm
-      · rw [a3]; exact toLin (inR0 (lMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) (by simp only at hg2; omega))
+      · rw [a3]; exact toLin (inR0 (lMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+            (by simp only at hg2; omega))
       · rw [a7]; exact toLin (inR0 (cMem (List.mem_append_left _ List.mem_cons_self)) (by simp only at hg2; omega))
       · rw [a8]; exact toLin (inR0 (lMem (List.mem_cons_of_mem _ List.mem_cons_self))
-          (by simp [LayerData.outW, LayerData.next, layerClaim, LeanVM.Protocol.KeccakGkr.keccakInstanceWeights_length]; omega))
+          (by simp [LayerData.outW, LayerData.next, layerClaim,
+              LeanVM.Protocol.KeccakGkr.keccakInstanceWeights_length]; omega))
       · rw [a0]; exact toLin (inR0 (lMem List.mem_cons_self) (by simp only at hg2; rw [cellsList_length]; omega))
-      · rw [ga1004, w1004]; exact toBuf (inR0 (bMem (List.mem_cons_of_mem _ List.mem_cons_self)) (by rw [recWords_length]; simp only at hg2; omega))
+      · rw [ga1004, w1004]; exact toBuf (inR0 (bMem (List.mem_cons_of_mem _ List.mem_cons_self))
+            (by rw [recWords_length]; simp only at hg2; omega))
       · rw [v1023, w1004, mul_assoc, ← pow_add]
-        exact toBuf (inRj (bMem (List.mem_cons_of_mem _ List.mem_cons_self)) (by rw [recWords_length]; simp only at hg2; omega))
+        exact toBuf (inRj (bMem (List.mem_cons_of_mem _ List.mem_cons_self))
+            (by rw [recWords_length]; simp only at hg2; omega))
       · -- the last record's state, in a loop's run
         rw [v1024]
         simp only at hg2
@@ -749,18 +771,25 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
           rw [(ho2 ht).2]
           exact regionL_of_mem (mem_loopOut (i := D.y % 8 - 1) (by omega)) (by simp only [remRunAt]; omega)
             (by simp only [remRunAt, cellsList_length]; omega)
-      · rw [v1025]; exact toLin (inRj (lMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) (by simp only at hg2; omega))
+      · rw [v1025]; exact toLin (inRj (lMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+            (by simp only at hg2; omega))
       · rw [v1734, h3]
         simp only at hg2
         by_cases h1 : first = 1
         · simp only [h1, ↓reduceIte] at hwt hg2
-          exact toLin (inR0 (cMem (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))) (by omega))
+          exact toLin (inR0 (cMem (List.mem_append_left _ (List.mem_cons_of_mem _
+              (List.mem_cons_of_mem _ List.mem_cons_self)))) (by omega))
         · simp only [h1, ↓reduceIte] at hwt hg2
-          exact toLin (inR0 (cMem (List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))) (by omega))
-      · rw [ga1027, w1027]; exact toBuf (inR0 (bMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) (by simp only at hg2; omega))
+          exact toLin (inR0 (cMem (List.mem_append_left _ (List.mem_cons_of_mem _
+              (List.mem_cons_of_mem _ List.mem_cons_self)))) (by omega))
+      · rw [ga1027, w1027]; exact toBuf (inR0 (bMem (List.mem_cons_of_mem _
+            (List.mem_cons_of_mem _ List.mem_cons_self))) (by simp only at hg2; omega))
       · rw [gaLan, wLan]
-        exact toBuf (inR0 (bMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))) (by rw [lanesOut_length]; simp only at hg2; omega))
-      · rw [gaFl, wFl]; exact toBuf (inR0 (bMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))) (by simp [flipsOf]; simp only at hg2; omega))
+        exact toBuf (inR0 (bMem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+            (List.mem_cons_of_mem _ List.mem_cons_self)))) (by rw [lanesOut_length]; simp only at hg2; omega))
+      · rw [gaFl, wFl]; exact toBuf (inR0 (bMem (List.mem_cons_of_mem _
+            (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))
+            (by simp [flipsOf]; simp only at hg2; omega))
       · split at hgm
         · simp at hgm
         · rename_i hf1
@@ -771,7 +800,8 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
           simp only [hf1, ↓reduceIte] at hwt
           obtain ⟨-, h4, -, hlcl, -⟩ := hwt
           rw [v1735 hf0, h4]
-          exact toLin (inR0 (cMem (List.mem_append_right _ (by simp only [hf1, ↓reduceIte]; exact List.mem_cons_self))) (by omega))
+          exact toLin (inR0 (cMem (List.mem_append_right _ (by simp only [hf1, ↓reduceIte]; exact List.mem_cons_self)))
+              (by omega))
     · -- the path is exact: the `limbs` hints by their equations
       have hw : walk σ (layerT first) = .ret ((layerPre first).flatMap (flEvs σ)) (layerVs first) :=
         (congrArg (walk σ) (layerT_pre first)).trans (walk_flat σ _ _ hflat (layerPre_disp hf σ))

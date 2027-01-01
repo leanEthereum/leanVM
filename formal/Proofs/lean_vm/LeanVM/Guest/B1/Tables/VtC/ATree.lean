@@ -31,7 +31,10 @@ its counter `1` to its round count `g^n`, `n < 31`), the others' within `Kvw` (`
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value LeanVM.Guest.Value
+set_option guest.valFn "verify_tables"
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value
+    LeanVM.Guest.Value
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
@@ -125,9 +128,9 @@ variable {H : VtHonest} {B : VtBases} {S₀ : KeccakState} {fp : ℕ} {fps : Lis
 theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t : ℕ} (ht : t < 6) :
     σ (.n (vtShLen t)) = gen ^ (H.μ - H.τ t) := by
   obtain ⟨hkb, -, -⟩ := vtQ_sort hs hq
-  have hkbt : σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
+  have hkbt : σ (.n (v% "kb[2]" + t)) = gen ^ H.τ t := by
     have := hkb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega, Nat.add_comm 2 t,
+    rw [show v% "kb[0]" + (2 + t) = v% "kb[2]" + t by omega, Nat.add_comm 2 t,
       vt_tau_getD H.lm H.τ ht] at this
     exact this
   have hq' := hq
@@ -137,19 +140,23 @@ theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t :
 
 /-- **The rounds loop's counter and round count**, on the honest valuation. -/
 theorem vtQ_loopVals (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
-    σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n ∧ σ (.n (val% «verify_tables» "s52#1")) = 1 + gen ^ H.n ∧ σ (.n (val% «verify_tables» "s52#2")) = 1 := by
+    σ (.n v% "g_zc_n") = gen ^ H.n ∧ σ (.n v% "s52#1") = 1 + gen ^ H.n ∧ σ (.n v% "s52#2") = 1 := by
   rw [hq.1]
   have hl : (H.args B).length = 16 := rfl
   set w := vtWb H cert fs fp
-  have g0 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "g_zc_n") (.atom (.hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")]))))
+  have g0 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "g_zc_n")
+      (.atom (.hint (.witness "zc_tau_max" (.stack [.n v% "g_zc_n"]))))
     (by decide +kernel)
-  have g1 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#0") (d := .n (val% «verify_tables» "s52#0")) (e := word 1 0) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#1") (.atom (.add (.n (val% «verify_tables» "s52#1")) (.n (val% «verify_tables» "s52#0")) (.n (val% «verify_tables» "g_zc_n")))) (by decide +kernel)
-  have g3 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#2") (d := .n (val% «verify_tables» "s52#2")) (e := word 1 0) (by decide +kernel)
+  have g1 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#0") (d := .n v% "s52#0") (e := word 1 0)
+      (by decide +kernel)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#1")
+      (.atom (.add (.n v% "s52#1") (.n v% "s52#0") (.n v% "g_zc_n"))) (by decide +kernel)
+  have g3 := vt_constAt (rd := rd) (w := w) hl (pos% «verify_tables» "s52#2") (d := .n v% "s52#2") (e := word 1 0)
+      (by decide +kernel)
   simp only [GoodS, fixNe, Good, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at g0 g2
-  have e0 : vtσ rd w (H.args B) (.n (val% «verify_tables» "g_zc_n")) = gen ^ H.n := by
+  have e0 : vtσ rd w (H.args B) (.n v% "g_zc_n") = gen ^ H.n := by
     rw [g0]
-    show vtWb H cert fs fp (val% «verify_tables» "g_zc_n") = _
+    show vtWb H cert fs fp v% "g_zc_n" = _
     exact (vtWb_misc H cert fs fp).2.1
   exact ⟨e0, by rw [g2, g1, e0, word_one], by rw [g3, word_one]⟩
 
@@ -167,7 +174,8 @@ theorem vt_weightT {H : VtHonest} (hs : VtShape H) (hn : H.n < 31) {B : VtBases}
   intro rd' args' rets' hv hb
   have hNH : Budget.NodeHonest coreProgram fn_idx% «verify_tables» (fun σ' ↦ H.vtQ B cert fs S₀ fp fps rd σ')
       (flatCalls vtPre)
-      (fun _ ↦ H.sizes) (List.replicate lit% (vtNPre + 2) fun _ ↦ True) (.node fn_idx% «verify_tables» σ H.sizes ks) := by
+      (fun _ ↦ H.sizes) (List.replicate lit% (vtNPre + 2) fun _ ↦ True) (.node fn_idx% «verify_tables» σ H.sizes ks) :=
+          by
     refine ⟨σ, ks, rfl, hq, calls_of_walk_flat vt_find vt_body vt_flat hq.2.2.2.2.2, ?_, kidsT_trueT _ _ _⟩
     rw [flatCalls_length, vt_ncalls, List.length_replicate]
   obtain ⟨σ', hq', hle⟩ := Budget.NodeHonest.weight_le (ω op)
@@ -269,7 +277,7 @@ theorem vt_treeOk {κ : ℕ} (_hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs :
     (hn : H.n < 31) (B : VtBases) (S₀ : KeccakState) {ω : Opcode → FnId → ℕ} (Ww : VtWeights ω) :
     VtTreeOk fs cert κ H B S₀ Ww := by
   rintro rd t rets - - hv ⟨fp, fps, σ, ks, rfl, hq, hkT⟩
-  have hg : ReadsAt rd (σ (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ) := by
+  have hg : ReadsAt rd (σ (.n v% "group_order")) (vtGOrdW H.lm H.τ) := by
     have e := vtQ_alloc hq (j := 3) (by norm_num)
     rw [vtAllocVars_head4.2.2.2] at e
     rw [e, show vtGOrdW H.lm H.τ = [vtGKeyW H.lm H.τ, vtGSizeW H.lm H.τ, vtGBaseW H.lm H.τ, vtGOrdW H.lm H.τ].getD 3 []

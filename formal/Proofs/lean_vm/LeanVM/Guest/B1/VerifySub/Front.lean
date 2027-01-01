@@ -38,6 +38,8 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -73,7 +75,7 @@ theorem vsWinWord_eq : vsWinWord = gen ^ winTabAt := by
 
 /-- `tabs` into `d`: `g_squares · g^WIN_TAB_AT`. -/
 theorem vsTabsT_holds {c d : ℕ} {X : Prop}
-    (h : Stmt.HoldsList C rd σ (vsTabsT c d) X kret) : σ (.n d) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt ∧ X := by
+    (h : Stmt.HoldsList C rd σ (vsTabsT c d) X kret) : σ (.n d) = σ (.n v% "g_squares") * gen ^ winTabAt ∧ X := by
   simp only [vsTabsT, vsConst, vsMul, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨hc, hm, hX⟩ := h
   exact ⟨by rw [hm, hc, vsWinWord_eq], hX⟩
@@ -81,7 +83,8 @@ theorem vsTabsT_holds {c d : ℕ} {X : Prop}
 /-! ## The seed -/
 
 /-- The seed's permutation's read values: the IV's and the public input's cells, zeros. -/
-abbrev vsSeedIns : List V := .n (val% «verify_sub» "iv_0") :: .n (val% «verify_sub» "iv_1") :: .n (val% «verify_sub» "pi_0") :: .n (val% «verify_sub» "pi_1") :: List.replicate 6 (.n (val% «verify_sub» "s3#0[1]")) ++ vRun (val% «verify_sub» "s3#0[1]" + 1) 3
+abbrev vsSeedIns : List V := .n v% "iv_0" :: .n v% "iv_1" :: .n v% "pi_0" :: .n v% "pi_1" :: List.replicate 6
+    (.n v% "zero") ++ vRun (v% "zero" + 1) 3
 
 /-- The head: the padding run, the seed's permutation. -/
 theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
@@ -109,18 +112,19 @@ theorem stateOfCells_seed (iv pi : Digest256) :
 run of the seed state. -/
 theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12)
     (hl : ∀ v ∈ vsSeedIns, (σ v).limb 2 = 0) :
-    ∃ iv pi : Digest256, (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))) = digestHalves iv ∧
-      (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi ∧
+    ∃ iv pi : Digest256, (σ (.n v% "iv_0"), σ (.n v% "iv_1")) = digestHalves iv ∧
+      (σ (.n v% "pi_0"), σ (.n v% "pi_1")) = digestHalves pi ∧
       RunOf σ (vRun 12 13) (keccakF1600 (Compile.seedInput iv pi)) := by
   obtain ⟨-, h8, h9, h10, h11⟩ := hpad
-  have hins : vsSeedIns.map σ = [σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
-    have h8' : σ (.n (val% «verify_sub» "s3#0[1]")) = 0 := h8
-    have h9' : σ (.n (val% «verify_sub» "s3#0[1]" + 1)) = 0 := h9
-    have h10' : σ (.n (val% «verify_sub» "s3#0[1]" + 1 + 1)) = 0 := h10
-    have h11' : σ (.n (val% «verify_sub» "s3#0[1]" + 1 + 2)) = 0 := h11
+  have hins : vsSeedIns.map σ = [σ (.n v% "iv_0"), σ (.n v% "iv_1"), σ (.n v% "pi_0"), σ (.n v% "pi_1"), 0, 0, 0, 0, 0,
+      0, 0, 0, 0] := by
+    have h8' : σ (.n v% "zero") = 0 := h8
+    have h9' : σ (.n (v% "zero" + 1)) = 0 := h9
+    have h10' : σ (.n (v% "zero" + 1 + 1)) = 0 := h10
+    have h11' : σ (.n (v% "zero" + 1 + 2)) = 0 := h11
     simp only [vsSeedIns, List.replicate, vRun, List.range_succ, List.range_zero, List.nil_append, List.cons_append,
       List.map_cons, List.map_nil, Nat.add_zero, h8', h9', h10', h11']
-  refine ⟨digestFromHalves (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))), digestFromHalves (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))),
+  refine ⟨digestFromHalves (σ (.n v% "iv_0"), σ (.n v% "iv_1")), digestFromHalves (σ (.n v% "pi_0"), σ (.n v% "pi_1")),
     (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm,
     (digestScalars_digestOfScalars _ (hl _ (by simp)) (hl _ (by simp))).symm, ?_⟩
   refine runOf_of_holds (by simp) fun c ↦ ?_
@@ -133,10 +137,11 @@ theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12)
 
 /-- The stream word at offset `off` read into `b`, packed (`fs_next`). -/
 def WordAt (rd : Reader) (σ : Val) (off b : ℕ) : Prop :=
-  LoadHolds rd (σ (.n (val% «verify_sub» "stream"))) off (σ (.n b)) ∧ FsPackOk σ (.n b) (b + 1) dsObserve
+  LoadHolds rd (σ (.n v% "stream")) off (σ (.n b)) ∧ FsPackOk σ (.n b) (b + 1) dsObserve
 
 theorem vsRead_holds {k : ℕ} {X : Prop} (h : Stmt.HoldsList C rd σ (vsRead k) X kret) :
-    WordAt rd σ k (vsRB k) ∧ (1 ≤ k → k ≤ Tables.nTables → LoadHolds rd (σ (.n (val% «verify_sub» "table_rows"))) (k - 1) (σ (.n (vsRB k)))) ∧
+    WordAt rd σ k (vsRB k) ∧ (1 ≤ k → k ≤ Tables.nTables → LoadHolds rd (σ (.n v% "table_rows")) (k - 1)
+        (σ (.n (vsRB k)))) ∧
       X := by
   rw [vsRead, holdsList_append, holds_fsNextT] at h
   obtain ⟨hw, h⟩ := h
@@ -148,7 +153,7 @@ theorem vsRead_holds {k : ℕ} {X : Prop} (h : Stmt.HoldsList C rd σ (vsRead k)
 
 theorem vsReadsT_holds (h : Stmt.HoldsList C rd σ vsReadsT next kret) :
     (∀ k < 8, WordAt rd σ k (vsRB k)) ∧
-      (∀ k < Tables.nTables, LoadHolds rd (σ (.n (val% «verify_sub» "table_rows"))) k (σ (.n (vsRB (k + 1))))) ∧
+      (∀ k < Tables.nTables, LoadHolds rd (σ (.n v% "table_rows")) k (σ (.n (vsRB (k + 1))))) ∧
       Tables.PermHolds σ (vsRateOf 0 ++ vRun 20 5) 63 ∧ (∀ v ∈ vsRateOf 0, (σ v).limb 2 = 0) ∧
       next := by
   rw [vsReadsT, show (List.range 4).flatMap vsRead = vsRead 0 ++ (vsRead 1 ++ (vsRead 2 ++ vsRead 3))
@@ -206,7 +211,7 @@ is a run of the state of `absorbAll` of the eight words, the last four waiting. 
 theorem vs_reads (hw : ∀ k < 8, WordAt rd σ k (vsRB k))
     (p0 : Tables.PermHolds σ (vsRateOf 0 ++ vRun 20 5) 63) (z0 : ∀ v ∈ vsRateOf 0, (σ v).limb 2 = 0)
     {S : KeccakState} (hS : RunOf σ (vRun 12 13) S) :
-    RunOf σ (vRun 63 13) ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).state ∧
+    RunOf σ (vRun v% "reads_run[0]" 13) ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).state ∧
       ((⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve).pend = vsChunk σ 1 := by
   have hr := Tables.perm_next_of (b := 12) (vsRateOf_eq hw (i := 0) (by decide) z0) hS p0
   have e : (⟨S, []⟩ : Fs).absorbAll (vsWords σ) dsObserve =
@@ -219,11 +224,11 @@ theorem vs_reads (hw : ∀ k < 8, WordAt rd σ k (vsRB k))
 
 /-- A root half at stream offset `off` read into `b`, packed as a cell (`fs_next_cell`). -/
 def HalfAt (rd : Reader) (σ : Val) (off b : ℕ) : Prop :=
-  LoadHolds rd (σ (.n (val% «verify_sub» "stream"))) off (σ (.n b)) ∧ FsPackCellOk σ (.n b) (b + 1) dsObserve
+  LoadHolds rd (σ (.n v% "stream")) off (σ (.n b)) ∧ FsPackCellOk σ (.n b) (b + 1) dsObserve
 
 theorem vsRootsT_holds (h : Stmt.HoldsList C rd σ vsRootsT next kret) :
-    Tables.PermHolds σ (vsRateOf 1 ++ vRun 71 5) 309 ∧ (∀ v ∈ vsRateOf 1, (σ v).limb 2 = 0) ∧
-      HalfAt rd σ 8 322 ∧ HalfAt rd σ 9 325 ∧ next := by
+    Tables.PermHolds σ (vsRateOf 1 ++ vRun v% "reads_cap" 5) v% "reads_run[1]" ∧ (∀ v ∈ vsRateOf 1, (σ v).limb 2 = 0) ∧
+      HalfAt rd σ 8 v% "x@9" ∧ HalfAt rd σ 9 v% "x@10" ∧ next := by
   rw [vsRootsT, holdsList_append, holds_cons1] at h
   have z1 := Tables.permLimbs_of (by simp [vsRateOf]) h
   obtain ⟨p1, h⟩ := Tables.permHolds_of (by simp [vsRateOf]) h

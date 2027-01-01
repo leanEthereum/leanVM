@@ -16,17 +16,22 @@ import LeanVM.Core.Value.FieldBits
 public import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak`'s own hints
 
 `verify_keccak`'s one computed hint, the bits of `y` (`vkBitsA`), is pinned by squaring each bit and rebuilding
 `g^y` from them (`vkBitsT`): on a path that holds, the bits are Boolean and their factors' product is the hint's word,
-so it is exact (`bitsExp_exact_of_prod`); its other computed hints are pinned by their context (`vk_pinned`, `pinsAll`) but `committed`'s top limb (`vkTopA`), whose cells only the first layer's permutation reads: `vk_pathExact` takes it exact. The body
-is flat but its return (`vkT_pre`), so a path walks every statement of `vkPre`.
+so it is exact (`bitsExp_exact_of_prod`); its other computed hints are pinned by their context (`vk_pinned`, `pinsAll`)
+but `committed`'s top limb (`vkTopA`), whose cells only the first layer's permutation reads: `vk_pathExact` takes it
+exact. The body is flat but its return (`vkT_pre`), so a path walks every statement of `vkPre`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
@@ -41,8 +46,9 @@ def vkVs : List V := [.n (vkE + 7), .n (vkE + 10), .n (vkE + 11)]
 
 /-- The body but its return. -/
 def vkPre : List Stmt :=
-  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 678) (.n 8) (.n 677) 680 ⧺
-    challengeT (.n (slP 680 15)) (.n (slP 680 15 + 1)) (slP 680 15 + 13) ⧺ vkFinPre
+  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n v% "slot_cursor") (.n v% "slices") (.n v% "slot_fs")
+      v% "slice" ⧺
+    challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 13) ⧺ vkFinPre
 
 open LeanVM.Guest.KernelLit in
 kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]
@@ -70,11 +76,12 @@ theorem word3 : word 3 0 = gen ^ 2 ^ 0 + 1 := by
     ← word_eOfNat, word_two_pow (by decide)]; simp
 
 /-- `verify_keccak`'s one computed hint: the bits of `y = τ - 3`. -/
-def vkBitsA : Atom := .hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))
+def vkBitsA : Atom := .hint (.bitsExp (.n v% "s4#1") 5 (.stack
+    [.n v% "y_bits[0]", .n v% "y_bits[1]", .n v% "y_bits[2]", .n v% "y_bits[3]", .n v% "y_bits[4]"]))
 
 /-- The top limb of `committed`'s `fs_pack`: its cells go to the first layer, whose permutation reads them, so
 no atom of the body pins it. -/
-def vkTopA : Atom := .hint (.limbs (.n 85) [.n 86])
+def vkTopA : Atom := .hint (.limbs (.n v% "committed~1") [.n v% "committed_hi"])
 
 theorem vk_pinned : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ [vkBitsA, vkTopA])) pinsAll []
     (fn% «verify_keccak»).body = true := by
@@ -131,7 +138,7 @@ theorem vk_pathExact (rd : Reader) (σ : Val) (es : List Ev) (vs : List V)
     · exact s3.symm
     · exact s4.symm
   refine bitsExp_exact_of_prod (fun j => σ (.n (14 + j))) rfl hb ?_
-  have h14 : σ (.n 13) = σ (.n 45) := by
+  have h14 : σ (.n v% "s4#1") = σ (.n v% "s10#3") := by
     rw [m14, e_add_eq_zero_iff.mp q, m48, c13, c47]
   rw [h14, m46, m45, m44, m43]
   exact vkBits_prod (b := fun j => σ (.n (14 + j))) s3.symm s4.symm

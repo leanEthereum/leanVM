@@ -34,6 +34,8 @@ the honest valuation (`vtF_of_vsh`, `vtP_honest`).
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 meta section
@@ -104,9 +106,9 @@ noncomputable def vtLast : List Stmt := vt_last%
 noncomputable def vtChunks : List (List Stmt) := vtInit ++ [vtLast.dropLast]
 
 /-- `verify_tables`' returned values. -/
-def vtRets : List V := [.n (val% «verify_tables» "s73#0"), .n (val% «verify_tables» "s73#0[1]"),
-  .n (val% «verify_tables» "s73#0[2]"), .n (val% «verify_tables» "s73#0[3]"), .n (val% «verify_tables» "s73#0[4]"),
-  .n (val% «verify_tables» "s73#0[5]")]
+def vtRets : List V := [.n v% "s73#0", .n v% "s73#0[1]",
+  .n v% "s73#0[2]", .n v% "s73#0[3]", .n v% "s73#0[4]",
+  .n v% "s73#0[5]"]
 
 /-- `verify_tables`' statements before its `ret`. -/
 noncomputable def vtPre : List Stmt := vtChunks.flatten
@@ -277,7 +279,7 @@ theorem VtF.atomAt (h : VtF rd σ) (n : ℕ) (a : Atom)
 /-- The atoms `VtP` keeps: constants, sums, copies, products of older values, reads through
 `fp_w` below `16`. -/
 def okP : Atom → Bool
-  | .load _ p off => decide (p = .n (val% «verify_tables» "fp_w")) && decide (off < 16)
+  | .load _ p off => decide (p = .n v% "fp_w") && decide (off < 16)
   | .const .. => true
   | .add .. => true
   | .copy .. => true

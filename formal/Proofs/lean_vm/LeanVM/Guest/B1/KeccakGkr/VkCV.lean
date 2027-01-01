@@ -21,6 +21,8 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.Exact.VkExact
 import Mathlib.Data.List.GetD
 public import LeanVM.Core.Memory.Atoms
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak` on the honest data
@@ -34,6 +36,8 @@ slices' last permutation (with its callees' returned layouts) and the cursor pas
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_keccak"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -42,12 +46,15 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The atoms the body's own facts come from. -/
 theorem vk_mems :
-    Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))) ∈ vkT ∧ Stmt.atom (.hint (.alloc (.n 92) 286)) ∈ vkT ∧
-    Stmt.atom (.hint (.alloc (.n 96) 30)) ∈ vkT ∧ addrT step0I (vRun 67 13) ∈ vkT ∧
-    addrT 633 (vRun 612 13) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP 680 15) 13) ∈ vkT := by
-  have h : [Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))), .atom (.hint (.alloc (.n 92) 286)),
-      .atom (.hint (.alloc (.n 96) 30)), addrT step0I (vRun 67 13), addrT 633 (vRun 612 13),
-      addrT (vkE + 6) (vRun (slP 680 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
+    Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))) ∈ vkT ∧
+        Stmt.atom (.hint (.alloc (.n v% "claims") 286)) ∈ vkT ∧
+    Stmt.atom (.hint (.alloc (.n v% "inst_tree") 30)) ∈ vkT ∧ addrT step0I (vRun v% "seg_run" 13) ∈ vkT ∧
+    addrT v% "fs0@13~4" (vRun v% "gamma_run" 13) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP v% "slice" 15) 13) ∈ vkT := by
+  have h : [Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))),
+      .atom (.hint (.alloc (.n v% "claims") 286)),
+      .atom (.hint (.alloc (.n v% "inst_tree") 30)), addrT step0I (vRun v% "seg_run" 13),
+      addrT v% "fs0@13~4" (vRun v% "gamma_run" 13),
+      addrT (vkE + 6) (vRun (slP v% "slice" 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
     decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   exact ⟨mem_of_any h.1, mem_of_any h.2.1, mem_of_any h.2.2.1, mem_of_any h.2.2.2.1,
@@ -68,9 +75,9 @@ theorem kidsOBound_kids (A : VkAt) (KP KR fp : ℕ) :
 theorem w_eq {fp : ℕ} {outs : List (List E × Main.Layout)} :
     D.w fs cert fp outs 53 = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs 92 = ptr (D.b92 fs fp) ∧
     D.w fs cert fp outs 96 = ptr (D.b96 fs fp) ∧
-    D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n 67)) ∧
-    D.w fs cert fp outs 633 = ptr (fp + cert fn_idx% «verify_keccak» (.n 612)) ∧
-    D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15))) := by
+    D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "seg_run")) ∧
+    D.w fs cert fp outs v% "fs0@13~4" = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "gamma_run")) ∧
+    D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP v% "slice" 15))) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> kernel_rfl
 
 /-- **`verify_keccak` on the honest data**, complete with no demand, by the node at the honest
@@ -85,7 +92,8 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     (hKR : ∀ first < 2, fs (remLoopName first) ≤ KR) (htk : ∀ f, fs (tailKey f) ≤ fs f) (A : VkAt) :
     CompleteAtDem fs cert κ fn_idx% «verify_keccak» (fun _ ↦ D.linA A) (D.argsA A)
       (fun fp r L Ld ↦ (∃ L₂, L = D.Lret cert fp ++ L₂) ∧ r = D.rets cert A.curE fp ∧ Ld = [])
-      (fun rd t ↦ ∃ (fp : ℕ) (_ : List ℕ) (σ : Val) (ks : List Tree), t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ vkTopA.Exact rd σ ∧
+      (fun rd t ↦ ∃ (fp : ℕ) (_ : List ℕ) (σ : Val) (ks : List Tree),
+          t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ vkTopA.Exact rd σ ∧
         KidsT (flatCalls vkPre σ) ((D.kidsA fs cert A fp).map fun _ => exT rd) ks)
       (fs fn_idx% «verify_keccak» + D.vkSizes.sum + (D.Bs fs KP KR).sum) := by
   have hruns := vk_runs (D := D) hfit hri
@@ -125,15 +133,15 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
   · rw [vkPre_kernel.2.2.2.1]
     simp [vkAllocs, vkSizes, h53, logG_gen_pow hy]
   · rw [vkPre_kernel.2.2.2.1]
-    have e54 : D.σA fs cert rd A fp outs (.n 53) = _ := gd m54 rfl
-    have e84 : D.σA fs cert rd A fp outs (.n 92) = _ := gd m84 rfl
-    have e88 : D.σA fs cert rd A fp outs (.n 96) = _ := gd m88 rfl
+    have e54 : D.σA fs cert rd A fp outs (.n v% "rounds") = _ := gd m54 rfl
+    have e84 : D.σA fs cert rd A fp outs (.n v% "claims") = _ := gd m84 rfl
+    have e88 : D.σA fs cert rd A fp outs (.n v% "inst_tree") = _ := gd m88 rfl
     simp only [vkAllocs, List.map_cons, List.map_nil, vkSizes, bases]
     rw [e54, e84, e88]
     simp only [w54, w84, w88, vkB53, b92, b96, ptr, Nat.add_assoc]
   · rw [vkPre_kernel.2.2.1]
     have e68 : D.σA fs cert rd A fp outs (.n step0I) = _ := gd m68 rfl
-    have e650 : D.σA fs cert rd A fp outs (.n 633) = _ := gd m650 rfl
+    have e650 : D.σA fs cert rd A fp outs (.n v% "fs0@13~4") = _ := gd m650 rfl
     have eL : D.σA fs cert rd A fp outs (.n (vkE + 6)) = _ := gd mL rfl
     simp only [vkAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro q (rfl | rfl | rfl)

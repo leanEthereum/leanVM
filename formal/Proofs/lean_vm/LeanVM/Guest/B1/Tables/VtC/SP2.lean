@@ -39,6 +39,8 @@ weight is `paddingWeight zs n`.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -49,11 +51,11 @@ variable {rd : Reader} {w : ℕ → E} {σ : Val}
 
 /-- The dispatch on `g^τ` to `padding_weight__L{τ}`. -/
 theorem pad_dispatch {x r a b c τ n : ℕ} {zs : List E} (hτ : τ < 31) (hv : σ (.n x) = gen ^ τ)
-    (hrow : σ (.n r) = eOfNat n) (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) zs) (hzl : zs.length = τ)
+    (hrow : σ (.n r) = eOfNat n) (hz : ReadsAt rd (σ (.n v% "zeta")) zs) (hzl : zs.length = τ)
     (hn : n ≤ 2 ^ τ) (h6 : σ (.n a) = paddingWeight zs n) (h7 : σ (.n b) = PadLead τ n)
     (h8 : σ (.n c) = PadRest τ n) :
     VSH (coreProgram.Rel rd) rd σ
-      (.dispatch (.n x) vtPadNames [.n r, .n (val% «verify_tables» "zeta")] [.n a, .n b, .n c]) := by
+      (.dispatch (.n x) vtPadNames [.n r, .n v% "zeta"] [.n a, .n b, .n c]) := by
   rw [vsh_dispatch]
   refine ⟨τ, by simp [vtPadNames]; exact hτ, by rw [hv, gen_pow_eq_ofK], ?_⟩
   simp only [vtPadNames, List.getElem_map, List.getElem_range, List.map_cons, List.map_nil]
@@ -62,10 +64,10 @@ theorem pad_dispatch {x r a b c τ n : ℕ} {zs : List E} (hτ : τ < 31) (hv : 
 /-- **Table `t < 5`'s height**: its `τ` at `kappa_base[2 + t]` (frame variable `kb[2] + t`). -/
 theorem pad_ok {v t τ n : ℕ} {zs : List E} (hlow : LowDefB 14 rd)
     (hg : GoodL rd w σ (vtPadT v t))
-    (s4 : Atom.load (.n (v + 4)) (.n (val% «verify_tables» "table_rows")) t ∉ vtSL)
-    (hkb : σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ)
-    (hrow : LoadHolds rd (σ (.n (val% «verify_tables» "table_rows"))) t (eOfNat n))
-    (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) zs) (hzl : zs.length = τ) (hτ : τ < 31) (hlog : log2Ceil n = τ)
+    (s4 : Atom.load (.n (v + 4)) (.n v% "table_rows") t ∉ vtSL)
+    (hkb : σ (.n (v% "kb[2]" + t)) = gen ^ τ)
+    (hrow : LoadHolds rd (σ (.n v% "table_rows")) t (eOfNat n))
+    (hz : ReadsAt rd (σ (.n v% "zeta")) zs) (hzl : zs.length = τ) (hτ : τ < 31) (hlog : log2Ceil n = τ)
     (hw5 : w (v + 5) = paddingWeight zs n) (hw6 : w (v + 6) = PadLead τ n)
     (hw7 : w (v + 7) = PadRest τ n) :
     (∀ st ∈ vtPadT v t, VSH (coreProgram.Rel rd) rd σ st) ∧
@@ -103,10 +105,10 @@ theorem pad5_ok {v τ n : ℕ} {zs : List E} (hlow : LowDefB 14 rd) (hv : 25 ≤
       .atom (.add (.n (v + 18)) (.n (v + 7)) (.n (v + 17))),
       .atom (.hint (.inverse (.n (v + 18)) (.n (v + 19)))),
       .atom (.assertNe (.n (v + 18)) (.n (v + 19)) (.n (v + 20)))])
-    (s4 : Atom.load (.n (v + 4)) (.n (val% «verify_tables» "table_rows")) 5 ∉ vtSL)
-    (hkb : σ (.n (val% «verify_tables» "kb[7]")) = gen ^ τ)
-    (hrow : LoadHolds rd (σ (.n (val% «verify_tables» "table_rows"))) 5 (eOfNat n))
-    (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) zs) (hzl : zs.length = τ) (hτ : τ < 31)
+    (s4 : Atom.load (.n (v + 4)) (.n v% "table_rows") 5 ∉ vtSL)
+    (hkb : σ (.n v% "kb[7]") = gen ^ τ)
+    (hrow : LoadHolds rd (σ (.n v% "table_rows")) 5 (eOfNat n))
+    (hz : ReadsAt rd (σ (.n v% "zeta")) zs) (hzl : zs.length = τ) (hτ : τ < 31)
     (hlog : τ = max (log2Ceil n) 9)
     (hw5 : w (v + 5) = paddingWeight zs n) (hw6 : w (v + 6) = PadLead τ n)
     (hw7 : w (v + 7) = PadRest τ n) :
@@ -118,7 +120,7 @@ theorem pad5_ok {v τ n : ℕ} {zs : List E} (hlow : LowDefB 14 rd) (hv : 25 ≤
   simp only [GoodL, GoodS, fixNe, Good, and_true] at hgb
   obtain ⟨b16, -, b17, b18, b19, b20⟩ := hgb
   simp only [show v < v + 1 by omega, show v + 8 < v + 11 by omega,
-    show ¬ (v + 10 < (val% «verify_tables» "kb[7]") ∧ v + 9 < (val% «verify_tables» "kb[7]")) from fun h => by omega,
+    show ¬ (v + 10 < v% "kb[7]" ∧ v + 9 < v% "kb[7]") from fun h => by omega,
     show v + 18 < v + 20 ∧ v + 19 < v + 20 from ⟨by omega, by omega⟩, ↓reduceIte] at g1 g10 g11 b20
   have hn : n ≤ 2 ^ τ := by
     have := log2Ceil_le_iff.mp (show log2Ceil n ≤ τ by omega)
@@ -161,6 +163,8 @@ end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -168,10 +172,10 @@ open Finset (range)
 
 @[expose] public section
 
-theorem vtPad_read : ∀ t < 5, Atom.load (.n (vtPadVal t + 4)) (.n (val% «verify_tables» "table_rows")) t ∉ vtSL := by
+theorem vtPad_read : ∀ t < 5, Atom.load (.n (vtPadVal t + 4)) (.n v% "table_rows") t ∉ vtSL := by
   decide +kernel
 
-theorem vtPad5_read : Atom.load (.n (val% «verify_tables» "rows@6")) (.n (val% «verify_tables» "table_rows")) 5 ∉ vtSL := by decide +kernel
+theorem vtPad5_read : Atom.load (.n v% "rows@6") (.n v% "table_rows") 5 ∉ vtSL := by decide +kernel
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
@@ -200,29 +204,30 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
     (hμ33 : point.length < 33) (τ n : ℕ → ℕ)
     (hτ : ∀ t < 6, τ t = max (log2Ceil (n t)) (tableLogFloors.getD t 0))
     (hτ31 : ∀ t < 6, τ t < 31) (hτμ : ∀ t < 6, τ t ≤ point.length)
-    (hkb : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t)
-    (hz : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) point) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length)
-    (hrows : ∀ t < 6, LoadHolds rd (σv (.n (val% «verify_tables» "table_rows"))) t (eOfNat (n t)))
-    (hsq : ReadsAt rd (σv (.n (val% «verify_tables» "g_squares"))) gSquaresList)
+    (hkb : ∀ t < 6, σv (.n (v% "kb[2]" + t)) = gen ^ τ t)
+    (hz : ReadsAt rd (σv (.n v% "zeta")) point) (h9 : σv (.n v% "g_bus_mu") = gen ^ point.length)
+    (hrows : ∀ t < 6, LoadHolds rd (σv (.n v% "table_rows")) t (eOfNat (n t)))
+    (hsq : ReadsAt rd (σv (.n v% "g_squares")) gSquaresList)
     (hwp : ∀ t < 6, w (vtPadV t) = paddingWeight (point.take (τ t)) (n t) ∧
       w (vtPadV t + 1) = PadLead (τ t) (n t) ∧ w (vtPadV t + 2) = PadRest (τ t) (n t))
-    (hz1 : ReadsAt rd (w (val% «verify_tables» "zeta1")) (point.map (1 + ·)))
-    (hw704 : w (val% «verify_tables» "zeta1_done") = 0)
+    (hz1 : ReadsAt rd (w v% "zeta1") (point.map (1 + ·)))
+    (hw704 : w v% "zeta1_done" = 0)
     (hrun : ∀ t < 6, RunTables rd (w (vtShV t + 11)) (w (vtShV t + 15))
       (point.length - τ t) (point.drop (τ t)) ((point.map (1 + ·)).drop (τ t))
       ((gSquaresList.drop (τ t)).take (point.length - τ t)))
     (hrpad : ∀ t < 6, RunPads rd (w (vtShV t + 11)) (w (vtShV t + 15))
       (point.length - τ t) (point.drop (τ t))) :
-    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "s16.u0.s0#0")).take (span% «verify_tables» "s16.u0.s0#0" "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
+    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "s16.u0.s0#0")).take
+        (span% «verify_tables» "s16.u0.s0#0" "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
       (∀ t < 6, σv (.n (vtPadV t)) = paddingWeight (point.take (τ t)) (n t)) ∧
       (∀ t < 6, σv (.n (vtShLen t)) = gen ^ (point.length - τ t)) ∧
-      σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") ∧
+      σv (.n v% "zeta1") = w v% "zeta1" ∧
       (∀ t < 6, σv (.n (vtShV t + 10)) = gen ^ (8 * (point.length - τ t + 1)) ∧
         σv (.n (vtShV t + 14)) = gen ^ (4 * (point.length - τ t + 1))) ∧
       ∀ t < 6, σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15) := by
-  have e703 : σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") :=
-    vt_allocDynAt hl (pos% «verify_tables» "zeta1") (s := .n (val% «verify_tables» "g_bus_mu")) (by decide +kernel)
-  have hz1' : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)) := by rw [e703]; exact hz1
+  have e703 : σv (.n v% "zeta1") = w v% "zeta1" :=
+    vt_allocDynAt hl (pos% «verify_tables» "zeta1") (s := .n v% "g_bus_mu") (by decide +kernel)
+  have hz1' : ReadsAt rd (σv (.n v% "zeta1")) (point.map (1 + ·)) := by rw [e703]; exact hz1
   -- the pads
   have hpad : ∀ t < 5, (∀ st ∈ vtPadT (vtPadVal t) t, VSH (coreProgram.Rel rd) rd σv st) ∧
       σv (.n (vtPadVal t + 5)) = paddingWeight (point.take (τ t)) (n t) := by
@@ -237,14 +242,15 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
       (tbReadsAt_take hz (τ t)) (by simp; exact hτμ t (by omega)) (hτ31 t (by omega))
       (by omega) w5 w6 (by rw [show vtPadVal t + 7 = vtPadVal t + 5 + 2 by ring]; exact w7)
   have hpad5 : (∀ st ∈ vtPad5T (vtPadVal 5), VSH (coreProgram.Rel rd) rd σv st) ∧
-      σv (.n (val% «verify_tables» "pad_weight[5]")) = paddingWeight (point.take (τ 5)) (n 5) := by
+      σv (.n v% "pad_weight[5]") = paddingWeight (point.take (τ 5)) (n 5) := by
     obtain ⟨w5, w6, w7⟩ := hwp 5 (by norm_num)
-    have hm : Stmt.ite (.n (val% «verify_tables» "s18.u5.s4.e.s1#1")) [] [.atom (.const (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s0#0")) (word 1 0)),
-      .atom (.assertEq (.n (val% «verify_tables» "lead@6")) (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s0#0"))),
-      .atom (.const (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#0")) (word 0 0)),
-      .atom (.add (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#1")) (.n (val% «verify_tables» "rest@6")) (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#0"))),
-      .atom (.hint (.inverse (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#1")) (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#2")))),
-      .atom (.assertNe (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#1")) (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#2")) (.n (val% «verify_tables» "s18.u5.s4.e.s1.t.s1#3")))] ∈ vtPre :=
+    have hm : Stmt.ite (.n v% "s18.u5.s4.e.s1#1") [] [.atom (.const (.n v% "s18.u5.s4.e.s1.t.s0#0") (word 1 0)),
+      .atom (.assertEq (.n v% "lead@6") (.n v% "s18.u5.s4.e.s1.t.s0#0")),
+      .atom (.const (.n v% "s18.u5.s4.e.s1.t.s1#0") (word 0 0)),
+      .atom (.add (.n v% "s18.u5.s4.e.s1.t.s1#1") (.n v% "rest@6") (.n v% "s18.u5.s4.e.s1.t.s1#0")),
+      .atom (.hint (.inverse (.n v% "s18.u5.s4.e.s1.t.s1#1") (.n v% "s18.u5.s4.e.s1.t.s1#2"))),
+      .atom (.assertNe (.n v% "s18.u5.s4.e.s1.t.s1#1") (.n v% "s18.u5.s4.e.s1.t.s1#2")
+          (.n v% "s18.u5.s4.e.s1.t.s1#3"))] ∈ vtPre :=
       vt_mem_slice (vtPre_drop _ ▸ vtPad5_check) (by simp [vtPad5T])
     have hgb := vt_goodIte' (rd := rd) (w := w) hl hm
     rw [List.nil_append] at hgb
@@ -264,19 +270,23 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
     exact vtc_shC hl ht rfl hμ33 (hτμ t ht) (hkb t ht) hlen hz hz1' hsq hr hp
   refine ⟨?_, ?_, fun t ht ↦ (hA t ht).2.1, e703, fun t ht ↦ ⟨(hA t ht).2.2.1, (hA t ht).2.2.2.1⟩,
     fun t ht ↦ (hA t ht).2.2.2.2⟩
-  · have s1 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s16.u0.s0#0")).take (span% «verify_tables» "s16.u0.s0#0" "s18.u0.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
+  · have s1 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s16.u0.s0#0")).take
+        (span% «verify_tables» "s16.u0.s0#0" "s18.u0.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
       have := forall_slices (vtShA) (fun _ ↦ 15) 6 (by decide)
         (fun t ht ↦ (hA t ht).1)
       simpa [vtShA] using this
-    have s2 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u0.s1#0")).take (span% «verify_tables» "s18.u0.s1#0" "s18.u5.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
+    have s2 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u0.s1#0")).take
+        (span% «verify_tables» "s18.u0.s1#0" "s18.u5.s1#0"), VSH (coreProgram.Rel rd) rd σv s := by
       have := forall_slices (vtPadPos) (fun _ ↦ 10) 5 (by decide)
         (fun t ht ↦ by
           have h := vt_tmplSlice (vtPad_check t (by omega) (by omega)) (hpad t ht).1
           rwa [show (vtPadT (vtPadVal t) t).length = 10 from rfl] at h)
       simpa [vtPadPos] using this
-    have s3 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u5.s1#0")).take (span% «verify_tables» "s18.u5.s1#0" "zeta1"), VSH (coreProgram.Rel rd) rd σv s :=
+    have s3 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s18.u5.s1#0")).take
+        (span% «verify_tables» "s18.u5.s1#0" "zeta1"), VSH (coreProgram.Rel rd) rd σv s :=
       vt_tmplSlice vtPad5_check hpad5.1
-    have s6 := vt_hintSlice (rd := rd) (w := w) (args := args) (pos% «verify_tables» "zeta1") (h := .allocDyn (.n (val% «verify_tables» "zeta1")) (.n (val% «verify_tables» "g_bus_mu")))
+    have s6 := vt_hintSlice (rd := rd) (w := w) (args := args) (pos% «verify_tables» "zeta1")
+        (h := .allocDyn (.n v% "zeta1") (.n v% "g_bus_mu"))
       (by decide +kernel)
     have s7 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "zeta1_done")).take 1, VSH (coreProgram.Rel rd) rd σv s := by
       have h := vt_tmplSlice (P := VSH (coreProgram.Rel rd) rd σv) vtZeta1_check (by
@@ -285,7 +295,8 @@ theorem vtS_p2 (hl : args.length = 16) (hlow : LowDefB 14 rd) (point : List E)
         subst hs
         exact zeta1_ok hl h9 (by omega) hz hz1' hw704)
       exact h
-    have s8 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s21.u0.s1#0")).take (span% «verify_tables» "s21.u0.s1#0" "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s := by
+    have s8 : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "s21.u0.s1#0")).take
+        (span% «verify_tables» "s21.u0.s1#0" "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s := by
       have := forall_slices (vtShC) (fun _ ↦ 4) 6 (by decide) hC
       simpa [vtShC] using this
     have j1 := forall_slice_join (a := pos% «verify_tables» "s16.u0.s0#0") (l1 := 90) (l2 := 50) s1 s2

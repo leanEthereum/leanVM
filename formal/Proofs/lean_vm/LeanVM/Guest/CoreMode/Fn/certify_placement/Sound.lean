@@ -50,6 +50,8 @@ ranks into as many groups, onto (`cp_onto`), which the core route's `cpPerm` fam
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "certify_placement"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Tables
 open LeanVM.Core.Value (gen_pow_ne_zero)
@@ -64,18 +66,20 @@ public section
 exponent tables at `g_squares`: each group's key word nonzero at `group_key[g^gi]`, each rank's
 facts, and each rank's group read from `group_order[g^r]`. -/
 theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd = Lm.read) {C : CallRel}
-    {σ : Core.Val} {kret : List E → Prop} (hpre : Stmt.HoldsList C rd σ cpPre True kret) (ht : B1.ExpTables Lm.read (σ (.n (val% «certify_placement» "g_squares")))) :
-    (∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_key"))) gi K) ∧ (∀ r < 9, CpFacts Lm.read σ r) ∧
-      ∀ r < 9, LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_order"))) r (σ (.n (cpRB r))) := by
+    {σ : Core.Val} {kret : List E → Prop} (hpre : Stmt.HoldsList C rd σ cpPre True kret)
+        (ht : B1.ExpTables Lm.read (σ (.n v% "g_squares"))) :
+    (∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds Lm.read (σ (.n v% "group_key")) gi K) ∧ (∀ r < 9, CpFacts Lm.read σ r) ∧
+      ∀ r < 9, LoadHolds Lm.read (σ (.n v% "group_order")) r (σ (.n (cpRB r))) := by
   subst hrd
   simp only [cpPre, holdsList_append,
-    tb_holdsList_range_flatten 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n (val% «certify_placement» "kappa_base")) i)]) (fun _ ↦ rfl),
+    tb_holdsList_range_flatten 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n v% "kappa_base") i)]) (fun _ ↦ rfl),
     tb_holdsList_range_flatten 9 cpGroup cpGroup_noRet,
     tb_holdsList_range_flatten 8 (fun r ↦ cpRank (r + 1)) (fun _ ↦ rfl),
     tb_holdsList_range_flatten 9 cpCols cpCols_noRet, holds_cpRank, cpRank0,
     Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, true_and] at hpre
   obtain ⟨-, hgroups, l138, c139, rc138, m143, l144, c145, m146, l145, m147, l148, hranks, -⟩ := hpre
-  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * rankStride)) := fun k hk ↦ by
+  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n v% "g_squares")) ((guest_const% RANK_KEYS_AT) + k)
+      (gen ^ (k * rankStride)) := fun k hk ↦ by
     have := ht.2.2.1 k hk
     simpa only [B1.rankKeysAt, B1.rankStride] using this
   refine ⟨fun gi hgi ↦ ?_, fun r hr ↦ ?_, fun r hr ↦ ?_⟩
@@ -110,7 +114,8 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
 
 /-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < RANK_KEY_BOUND`, so an earlier
 key is `g^D` times a later one, `1 ≤ D`. -/
-theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < (guest_const% RANK_KEY_BOUND), k r = gen ^ (e + 1) * k (r + 1)) :
+theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < (guest_const% RANK_KEY_BOUND),
+    k r = gen ^ (e + 1) * k (r + 1)) :
     ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ (guest_const% RANK_KEY_BOUND) * s ∧ k r = gen ^ D * k s := by
   intro r s hrs hs
   induction s with
@@ -144,7 +149,7 @@ theorem cp_distinct {k : ℕ → E} (hnz : ∀ r < 9, k r ≠ 0)
 
 /-- **The ranks' groups are onto**: from distinct keys, each the word of its group's cell. -/
 theorem cp_onto {rd : K → Option E} {σ : Core.Val}
-    (hK : ∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds rd (σ (.n (val% «certify_placement» "group_key"))) gi K) (hf : ∀ r < 9, CpFacts rd σ r) :
+    (hK : ∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds rd (σ (.n v% "group_key")) gi K) (hf : ∀ r < 9, CpFacts rd σ r) :
     ∃ π : ℕ → ℕ, (∀ r < 9, σ (.n (cpRB r)) = gen ^ π r) ∧ ∀ g < 9, ∃ r < 9, π r = g := by
   obtain ⟨π, hπ⟩ := tb_exists_fun_of_forall (n := 9) fun r hr ↦ (hf r hr).1
   obtain ⟨Kf, hKf⟩ := tb_exists_fun_of_forall (n := 9) hK
@@ -166,19 +171,20 @@ theorem cp_onto {rd : K → Option E} {σ : Core.Val}
 
 
 /-- **Rank `1`'s key is nonzero** at every honest instance: the word at its group's cell (`cp_keys`). -/
-theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_placement» "key@2")) := by
+theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n v% "key@2") := by
   intro r hr I hI σ bufs kids hIt
   have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨fn, hfn, hps, hbody⟩ := cpFound
   obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
   rw [hbody, holdsList_append, holdsList_noRet _ cpPre_noRet] at hb
-  have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
-    (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
+  have htab : B1.ExpTables r.img.read (σ (.n v% "g_squares")) :=
+    (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl
+        (.n v% "g_squares")
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
-  have eK : cpRK 1 = val% «certify_placement» "key@2" := rfl
+  have eK : cpRK 1 = v% "key@2" := rfl
   rw [eK, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   obtain ⟨K, hK0, hKl⟩ := hK gi hgi
   rw [LeanVM.Guest.B1.loadHolds_unique hld hKl]
@@ -190,13 +196,15 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "certify_placement"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
 
-/-- **`certify_placement`'s cell `[group_base]·g^k`, `k < 9`, is one of `[group_base]·[v]` over its ranks' groups** (`cpPerm`): the
-ranks' groups are onto (`cp_onto`). -/
+/-- **`certify_placement`'s cell `[group_base]·g^k`, `k < 9`, is one of `[group_base]·[v]` over its ranks' groups**
+(`cpPerm`): the ranks' groups are onto (`cp_onto`). -/
 theorem cpPerm_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.cpPerm fn x = true) : x.Holds σ := by
@@ -212,19 +220,21 @@ theorem cpPerm_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts co
     obtain rfl : fn = fn0 := Option.some.inj (hf.symm.trans hfn)
     obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
     rw [hbody, holdsList_append, holdsList_noRet _ B1.Tables.cpPre_noRet] at hb
-    have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
-      (carryQ_all hr I hI _ σ bufs kids ht fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
+    have htab : B1.ExpTables r.img.read (σ (.n v% "g_squares")) :=
+      (carryQ_all hr I hI _ σ bufs kids ht fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl
+          (.n v% "g_squares")
         (by rw [hps]; rfl)).1
     have hκ : r.κ ≤ 28 := hr.log28
     obtain ⟨hK, hfc, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
     obtain ⟨π, hπ, hon⟩ := cp_onto hK hfc
     obtain ⟨r0, hr0, hπr⟩ := hon k hco
     have hranks : CoreMode.cpRanks = (List.range 9).map B1.Tables.cpRB := by decide
-    refine ⟨⟨[(val% «certify_placement» "group_base", 1), (B1.Tables.cpRB r0, 1)], 0⟩, ?_, ?_⟩
+    refine ⟨⟨[(v% "group_base", 1), (B1.Tables.cpRB r0, 1)], 0⟩, ?_, ?_⟩
     · rw [hranks, List.map_map]
       exact List.mem_map.mpr ⟨r0, List.mem_range.mpr hr0, rfl⟩
     · simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, hπ r0 hr0, hπr,
-        Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, show ofK (1 : Parameters.K) = 1 from map_one (algebraMap Parameters.K Parameters.E)]
+        Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, show ofK (1 : Parameters.K) = 1 from map_one
+            (algebraMap Parameters.K Parameters.E)]
   | .lt _ _, h | .nz _, h | .sub _ _, h | .subR _ _, h | .under _ _, h => simp [CoreMode.cpPerm] at h
 
 end
@@ -233,7 +243,8 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.certify_placement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+    LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

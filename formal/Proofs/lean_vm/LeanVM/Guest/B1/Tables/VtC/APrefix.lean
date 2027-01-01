@@ -32,6 +32,8 @@ values set up the same frames.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -165,7 +167,7 @@ noncomputable def vtEvRestL : List Stmt := (flatIte vtPreB).map fixNe
 theorem vtEvL_split : vtEvL = vtEvA ++ vtEvRestL := by
   rw [vtEvL, vtEvA, vtEvRestL, ← List.map_append, ← flatIte_append, vtPreA, vtPreB, List.take_append_drop]
 
-theorem vtA_chk : chk 16 vtEvA = some (val% «verify_tables» "x@6") := by unfold vtEvA vtPreA; decide +kernel
+theorem vtA_chk : chk 16 vtEvA = some v% "x@6" := by unfold vtEvA vtPreA; decide +kernel
 
 theorem chk_append : ∀ (c : ℕ) (A B : List Stmt), chk c (A ++ B) = (chk c A).bind fun c' ↦ chk c' B
   | _, [], _ => rfl
@@ -175,14 +177,14 @@ theorem chk_append : ∀ (c : ℕ) (A B : List Stmt), chk c (A ++ B) = (chk c A)
     · exact chk_append _ A B
     · rfl
 
-theorem vtRestL_chk : chk (val% «verify_tables» "x@6") vtEvRestL = some (val% «verify_tables» "s73#0[5]" + 1) := by
+theorem vtRestL_chk : chk v% "x@6" vtEvRestL = some (v% "s73#0[5]" + 1) := by
   have := vt_chk
   rw [vtEvL_split, chk_append, vtA_chk, Option.bind_some] at this
   exact this
 
 /-- **The valuation below `x@6` is the prefix's evaluation.** -/
 theorem vtσ_prefix {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 16) {v : V}
-    (hv : v.idx < (val% «verify_tables» "x@6")) : vtσ rd w args v = B1.Val.ofArgs (ev rd w args vtEvA) v := by
+    (hv : v.idx < v% "x@6") : vtσ rd w args v = B1.Val.ofArgs (ev rd w args vtEvA) v := by
   obtain ⟨hA, -, -⟩ := ev_spec rd w vtEvA args (by rw [hl]; exact vtA_chk)
   obtain ⟨-, ⟨m, hm⟩, -⟩ := ev_spec rd w vtEvRestL (ev rd w args vtEvA) (by rw [hA]; exact vtRestL_chk)
   rw [vtσ, vtEvL_split, ev_append, hm, ofArgs_old (by rw [hA]; exact hv)]
@@ -198,16 +200,16 @@ theorem vtA_auxs : ∀ i ∈ auxIdx vtEvA, vtAux i = true := fun i hi ↦ by
 /-- **The prefix's valuations agree** on two memories agreeing where its loads read and two oracles
 agreeing below `x@6`: at every value below `x@6` but the range checks' reads. -/
 theorem vt_prefix_agree {rd1 rd2 : Reader} {w1 w2 : ℕ → E} {args : List E} (hl : args.length = 16)
-    (hw : ∀ i < (val% «verify_tables» "x@6"), w1 i = w2 i)
+    (hw : ∀ i < v% "x@6", w1 i = w2 i)
     (hrd : ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA →
       rd1 ((vtσ rd1 w1 args p).limb 0 * addressOfIndex off) = rd2 ((vtσ rd1 w1 args p).limb 0 * addressOfIndex off))
     {v : V} (hv : v.idx <
-    (val% «verify_tables» "x@6")) (ha : vtAux v.idx = false) : vtσ rd1 w1 args v = vtσ rd2 w2 args v := by
-  have hc : chk args.length vtEvA = some (val% «verify_tables» "x@6") := by rw [hl]; exact vtA_chk
+    v% "x@6") (ha : vtAux v.idx = false) : vtσ rd1 w1 args v = vtσ rd2 w2 args v := by
+  have hc : chk args.length vtEvA = some v% "x@6" := by rw [hl]; exact vtA_chk
   have e1 : ev rd1 w1 args vtEvA = ev rd1 w2 args vtEvA := ev_congr_w rd1 vtEvA args hc hw
   have hag := ev_agree rd1 rd2 w2 vtAux vtEvA args args hc rfl (fun _ _ ↦ rfl) vtA_dead vtA_auxs
     fun d p off hm ↦ by
-      have hp : p.idx < (val% «verify_tables» "x@6") := chk_vals vtEvA hc _ hm p (by simp [Stmt.vals, Atom.vals])
+      have hp : p.idx < v% "x@6" := chk_vals vtEvA hc _ hm p (by simp [Stmt.vals, Atom.vals])
       have := hrd d p off hm
       rwa [vtσ_prefix hl hp, e1] at this
   rw [vtσ_prefix hl hv, vtσ_prefix hl hv, e1]
@@ -235,10 +237,10 @@ end VtHonest
 `vtWb` below `x@6`, when the prefix's loads read inside it. -/
 theorem vt_σS_agree (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) {κ : ℕ}
     (S₀ : KeccakState) (fp : ℕ) {rd : Reader} {w : ℕ → E} (hlow : LowDef κ rd)
-    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < (val% «verify_tables» "x@6"), w i = vtWb H cert fs fp i)
+    (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i)
     (hld : ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA → ∃ i,
       (vtσ rd w (H.args B) p).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL (H.linP B fs S₀ fp) i)
-    {v : V} (hv : v.idx < (val% «verify_tables» "x@6")) (ha : vtAux v.idx = false) :
+    {v : V} (hv : v.idx < v% "x@6") (ha : vtAux v.idx = false) :
     vtσ rd w (H.args B) v = H.σS B cert fs κ S₀ fp v := by
   have hex : ∃ rd, LowDef κ rd ∧ MemL rd (H.linP B fs S₀ fp) := ⟨rd, hlow, hm⟩
   simp only [VtHonest.σS, hex, ↓reduceDIte]
@@ -302,7 +304,7 @@ theorem flatCalls_vals {σ : Val} : ∀ {pre : List Stmt} {c : Call}, c ∈ flat
 
 /-- The prefix's calls name values below `x@6` and no range check's read. -/
 theorem vtA_callVals : vtPreA.all (fun s ↦ !callB s || s.vals.all fun v ↦ decide (v.idx <
-    (val% «verify_tables» "x@6")) && !vtAux v.idx) =
+    v% "x@6") && !vtAux v.idx) =
     true := by unfold vtPreA vtAux; decide +kernel
 
 end

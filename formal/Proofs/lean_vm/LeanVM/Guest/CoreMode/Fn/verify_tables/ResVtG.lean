@@ -26,13 +26,15 @@ import Mathlib.Data.List.GetD
 `vtG_side`: a side's ranks each read a group of the side (the side table) and its key `g^KN`; the
 keys strictly decrease along the ranks (the range-checked differences), so the ranks' groups are
 distinct, and as many as the side's groups: every group is some rank's. `vt_groups`: both sides
-(the push side's ranks from value `vtPushV0`, the count side's from `vtCountV0`), the keys `KN` from the groups' rank keys
-(`vt_grps`, the exponent tables), `kappa_base` from the dims and the tables' heights (`vt_kb`, `vt_pads`); every
+(the push side's ranks from value `vtPushV0`, the count side's from `vtCountV0`), the keys `KN` from the groups' rank
+keys (`vt_grps`, the exponent tables), `kappa_base` from the dims and the tables' heights (`vt_kb`, `vt_pads`); every
 rank's key is nonzero. `vt_groups_at_of`: at every honest instance, from its body and precondition (`VtPQAll`).
 `nzVal_vtKey_of`: the ranks' keys' `NzVal`; `nzVal_vtKb`: the divisors `kb[2 + t]`'s, powers of `g`.
 -/
 
 namespace LeanVM.Guest.EndExec
+
+set_option guest.valFn "verify_tables"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Tables
@@ -45,10 +47,10 @@ public section
 /-- **A side's ranks name each of its groups**, given each group's key `g^KN` (past `g^N_BLOCKS`). -/
 theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → ℕ)
     (hfacts : ∀ r < m, VtRankFacts rd σ v0 s r)
-    (hside : ∀ e < 26, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0))
+    (hside : ∀ e < 26, LoadHolds rd (σ (.n v% "g_squares")) (212 + e) (word (vtGroupSide e) 0))
     (hsideS : ∀ e < 26, vtGroupSide e = s → G0 ≤ e ∧ e < G0 + m) (hs : s < 3)
     (hkey : ∀ e, G0 ≤ e → e < G0 + m → KN e < 2 ^ 62 ∧
-      ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) e key ∧ key * gen ^ (guest_const% N_BLOCKS) = gen ^ KN e) :
+      ∃ key, LoadHolds rd (σ (.n v% "group_key")) e key ∧ key * gen ^ (guest_const% N_BLOCKS) = gen ^ KN e) :
     (∀ r < m, ∃ e, G0 ≤ e ∧ e < G0 + m ∧ σ (.n (vtRv v0 r)) = gen ^ e ∧
       σ (.n (vtRv v0 r + 8)) * gen ^ (guest_const% N_BLOCKS) = gen ^ KN e) ∧
     ∀ g < m, ∃ r < m, σ (.n (vtRv v0 r)) = gen ^ (G0 + g) := by
@@ -125,8 +127,8 @@ include hμ
 /-- **`verify_tables`' groups**: each side's ranks name every group of the side, and every rank's key is
 nonzero. -/
 theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd σ) {lm : ℕ} (hlm : lm ≤ 32)
-    {ds : List E} (hds : ReadsAt rd (σ (.n (val% «verify_tables» "dims_g"))) (gen ^ lm :: ds))
-    (hE : ExpTablesAt rd (σ (.n (val% «verify_tables» "g_squares")))) :
+    {ds : List E} (hds : ReadsAt rd (σ (.n v% "dims_g")) (gen ^ lm :: ds))
+    (hE : ExpTablesAt rd (σ (.n v% "g_squares"))) :
     (∀ g < 10, ∃ r < 10, σ (.n (vtRv vtPushV0 r)) = gen ^ g) ∧
       (∀ g < 6, ∃ r < 6, σ (.n (vtRv vtCountV0 r)) = gen ^ (20 + g)) ∧
       (∀ r < 10, σ (.n (vtRv vtPushV0 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv vtCountV0 r + 8)) ≠ 0) ∧
@@ -135,13 +137,13 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
   obtain ⟨k0, kl⟩ := vt_kb h
   have hpads := vt_pads hμ Lm hrd σ h
   obtain ⟨τ, hτ⟩ := tb_exists_fun_of_forall (α := ℕ) (n := 6)
-    (P := fun t τ ↦ τ < 31 ∧ σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ) (fun t ht ↦ by
+    (P := fun t τ ↦ τ < 31 ∧ σ (.n (v% "kb[2]" + t)) = gen ^ τ) (fun t ht ↦ by
       obtain ⟨τ, n, zs, h1, h2, -⟩ := hpads t ht
       refine ⟨τ, h1, ?_⟩
       have := kl (t + 1) (by omega)
-      rw [show (val% «verify_tables» "kb[1]") + (t + 1) = (val% «verify_tables» "kb[2]") + t by omega] at this
+      rw [show v% "kb[1]" + (t + 1) = v% "kb[2]" + t by omega] at this
       exact loadHolds_unique this h2)
-  have hkb : ∀ i < 8, σ (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0 := by
+  have hkb : ∀ i < 8, σ (.n (v% "kb[0]" + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0 := by
     intro i hi
     match i, hi with
     | 0, _ => simpa using k0
@@ -150,7 +152,7 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
       simpa using this
     | t + 2, hi =>
       have ht : t < 6 := by omega
-      rw [show (val% «verify_tables» "kb[0]") + (t + 2) = (val% «verify_tables» "kb[2]") + t by omega, (hτ t ht).2]
+      rw [show v% "kb[0]" + (t + 2) = v% "kb[2]" + t by omega, (hτ t ht).2]
       simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
       rw [List.getD_eq_getElem _ _ (by simp [vtTauList, nTables]; omega)]
       simp [vtTauList]
@@ -164,8 +166,9 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
   have hκ34 : ∀ k < 16, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hbN k hk)
   -- the groups' keys, past `g^N_BLOCKS`
   have hkeyK : ∀ k < 16, vtKap lm τ (vtB0 k) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 k < 2 ^ 62 ∧
-      ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-        key * gen ^ (guest_const% N_BLOCKS) = gen ^ (vtKap lm τ (vtB0 k) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 k) := by
+      ∃ key, LoadHolds rd (σ (.n v% "group_key")) (vtGi k) key ∧
+        key * gen ^ (guest_const% N_BLOCKS) = gen ^ (vtKap lm τ (vtB0 k) * Tables.rankStride +
+            (guest_const% N_BLOCKS) - vtB0 k) := by
     intro k hk
     obtain ⟨key, rk, sz, sq, hk1, hrk1, hke, -⟩ := vt_grps h k hk
     rw [hkx k hk, loadHolds_mul_gen_pow] at hrk1
@@ -181,7 +184,7 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
     congr 1
     simp only [Tables.rankStride]
     omega
-  have hsideT : ∀ e < 26, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0) :=
+  have hsideT : ∀ e < 26, LoadHolds rd (σ (.n v% "g_squares")) (212 + e) (word (vtGroupSide e) 0) :=
     fun e he ↦ by
       have := hsd e (by simp [sideTabList]; exact he)
       rw [loadHolds_mul_gen_pow] at this
@@ -201,11 +204,13 @@ theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd
       exact vt_rank hμ Lm hrd hr0 hs
   have hS0 : ∀ e < 26, vtGroupSide e = 0 → 0 ≤ e ∧ e < 0 + 10 := by decide
   have hS2 : ∀ e < 26, vtGroupSide e = 2 → 20 ≤ e ∧ e < 20 + 6 := by decide
-  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 e) hP hsideT hS0
+  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 e) hP
+      hsideT hS0
     (by decide) (fun e _ he ↦ by
       have := hkeyK e (by omega)
       simpa [vtGi, show e < 10 by omega] using this)
-  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 10)) * Tables.rankStride + (guest_const% N_BLOCKS) - vtB0 (e - 10)) hC
+  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 10)) * Tables.rankStride + (guest_const% N_BLOCKS) -
+      vtB0 (e - 10)) hC
     hsideT hS2 (by decide) (fun e he1 he2 ↦ by
       have := hkeyK (e - 10) (by omega)
       simpa [vtGi, show ¬(e - 10 < 10) by omega, show e - 10 + 10 = e by omega] using this)
@@ -238,7 +243,11 @@ theorem vt_inst_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts
   exact ⟨hH, hP r hr J hJ σ bufs kids hJt⟩
 
 /-- `verify_tables`' arguments, named. -/
-theorem vt_args (σ : Core.Val) : (List.range 16).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "stream"))] := rfl
+theorem vt_args (σ : Core.Val) : (List.range 16).map (fun k ↦ σ (.n k)) =
+    [σ (.n v% "sp@1"), σ (.n v% "cursor@1"), σ (.n v% "pi_0"), σ (.n v% "pi_1"), σ (.n v% "zeta"),
+      σ (.n v% "g_bus_mu"), σ (.n v% "dims_g"), σ (.n v% "table_rows"), σ (.n v% "g_squares"), σ (.n v% "fp_w"),
+    σ (.n v% "beta"), σ (.n v% "claim_pool"), σ (.n v% "chi"), σ (.n v% "idxc_tab"), σ (.n v% "gkr_leaves"),
+    σ (.n v% "stream")] := rfl
 
 /-- **`verify_tables`' groups at an honest instance**, given its precondition (`VtPQAll`). -/
 theorem vt_groups_at_of (hP : VtPQAll) (hr : r.Ok) {J : Inst}
@@ -267,7 +276,7 @@ theorem nzVal_vtKey_of (hP : VtPQAll) {v : ℕ}
   · exact hc k hk
 
 /-- **`kappa_base`'s table words `kb[2 + t] = g^τ` are nonzero** (`vt_kb`, `vt_pads`). -/
-theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "kb[2]" + t)) := by
+theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n (v% "kb[2]" + t)) := by
   intro r hr J hJ σ bufs kids hJt
   have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hJ hJt
@@ -275,7 +284,7 @@ theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n 
   obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hb
   obtain ⟨τ, -, -, -, hτ, -⟩ := vt_pads (by omega) r.img rfl σ hH t ht
   have hk := (vt_kb hH).2 (t + 1) (by omega)
-  rw [show val% «verify_tables» "kb[1]" + (t + 1) = val% «verify_tables» "kb[2]" + t by omega] at hk
+  rw [show v% "kb[1]" + (t + 1) = v% "kb[2]" + t by omega] at hk
   rw [loadHolds_unique hk hτ]
   exact Value.gen_pow_ne_zero τ
 

@@ -25,6 +25,8 @@ and the values later statements read are the honest ones.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -46,16 +48,16 @@ theorem vtS_complete (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} (
     (hτ : ∀ t < 6, τ t = max (log2Ceil (n t)) (tableLogFloors.getD t 0))
     (hτ31 : ∀ t < 6, τ t < 31) (hτμ : ∀ t < 6, τ t ≤ point.length)
     -- the arguments' buffers
-    (hz : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) point) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length)
-    (hdims : ReadsAt rd (σv (.n (val% «verify_tables» "dims_g"))) (gen ^ lm :: (vtTauList τ).map (gen ^ ·)))
-    (hrows : ∀ t < 6, LoadHolds rd (σv (.n (val% «verify_tables» "table_rows"))) t (eOfNat (n t)))
-    (hE : ExpTablesAt rd (σv (.n (val% «verify_tables» "g_squares"))))
+    (hz : ReadsAt rd (σv (.n v% "zeta")) point) (h9 : σv (.n v% "g_bus_mu") = gen ^ point.length)
+    (hdims : ReadsAt rd (σv (.n v% "dims_g")) (gen ^ lm :: (vtTauList τ).map (gen ^ ·)))
+    (hrows : ∀ t < 6, LoadHolds rd (σv (.n v% "table_rows")) t (eOfNat (n t)))
+    (hE : ExpTablesAt rd (σv (.n v% "g_squares")))
     -- the own buffers
-    (hkeyW : ReadsAt rd (w (val% «verify_tables» "group_key")) (vtGKeyW lm τ))
-    (hszW : ReadsAt rd (w (val% «verify_tables» "group_size")) (vtGSizeW lm τ))
-    (hbaseW : ReadsAt rd (w (val% «verify_tables» "group_base")) (vtGBaseW lm τ))
-    (hordW : ReadsAt rd (w (val% «verify_tables» "group_order")) (vtGOrdW lm τ))
-    (hz1 : ReadsAt rd (w (val% «verify_tables» "zeta1")) (point.map (1 + ·)))
+    (hkeyW : ReadsAt rd (w v% "group_key") (vtGKeyW lm τ))
+    (hszW : ReadsAt rd (w v% "group_size") (vtGSizeW lm τ))
+    (hbaseW : ReadsAt rd (w v% "group_base") (vtGBaseW lm τ))
+    (hordW : ReadsAt rd (w v% "group_order") (vtGOrdW lm τ))
+    (hz1 : ReadsAt rd (w v% "zeta1") (point.map (1 + ·)))
     (hrun : ∀ t < 6, RunTables rd (w (vtShV t + 11)) (w (vtShV t + 15))
       (point.length - τ t) (point.drop (τ t)) ((point.map (1 + ·)).drop (τ t))
       ((gSquaresList.drop (τ t)).take (point.length - τ t)))
@@ -64,28 +66,29 @@ theorem vtS_complete (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} (
     -- the callees' returns
     (hwp : ∀ t < 6, w (vtPadV t) = paddingWeight (point.take (τ t)) (n t) ∧
       w (vtPadV t + 1) = PadLead (τ t) (n t) ∧ w (vtPadV t + 2) = PadRest (τ t) (n t))
-    (hw704 : w (val% «verify_tables» "zeta1_done") = 0) :
+    (hw704 : w v% "zeta1_done" = 0) :
     (∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd σv s) ∧
-      (∀ i < 8, σv (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0) ∧
-      (∀ i < 4, σv (.n ((val% «verify_tables» "group_key") + i)) = w ((val% «verify_tables» "group_key") + i)) ∧
+      (∀ i < 8, σv (.n (v% "kb[0]" + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0) ∧
+      (∀ i < 4, σv (.n (v% "group_key" + i)) = w (v% "group_key" + i)) ∧
       (∀ x < lit% nSideBlocks, σv (.n (vtBoffV x)) =
         gen ^ (stackOffsets ((List.range lit% nSideBlocks).map (vtKap lm τ))).1.getD x 0) ∧
       (∀ x < lit% nCountBlocks, σv (.n (vtBoffV (lit% countBlock0 + x))) =
-        gen ^ (stackOffsets ((List.range lit% nCountBlocks).map fun c ↦ vtKap lm τ (lit% countBlock0 + c))).1.getD x 0) ∧
+        gen ^ (stackOffsets ((List.range lit% nCountBlocks).map fun c ↦ vtKap lm τ (lit% countBlock0 + c))).1.getD x
+            0) ∧
       (∀ t < 6, σv (.n (vtPadV t)) = paddingWeight (point.take (τ t)) (n t)) ∧
       (∀ t < 6, σv (.n (vtShLen t)) = gen ^ (point.length - τ t)) ∧
-      σv (.n (val% «verify_tables» "zeta1")) = w (val% «verify_tables» "zeta1") ∧
+      σv (.n v% "zeta1") = w v% "zeta1" ∧
       (∀ t < 6, σv (.n (vtShV t + 10)) = gen ^ (8 * (point.length - τ t + 1)) ∧
         σv (.n (vtShV t + 14)) = gen ^ (4 * (point.length - τ t + 1))) ∧
       ∀ t < 6, σv (.n (vtEqV t)) = w (vtShV t + 11) ∧ σv (.n (vtGV t)) = w (vtShV t + 15) := by
   have hτ' : ∀ t < 6, τ t < 33 := fun t ht ↦ by have := hτ31 t ht; omega
   obtain ⟨h1, hkb, hal, hP, hC⟩ :=
     vtS_sort hl hlow hlm hτ' hdims hE hkeyW hszW hbaseW hordW
-  have hkbt : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t := by
+  have hkbt : ∀ t < 6, σv (.n (v% "kb[2]" + t)) = gen ^ τ t := by
     intro t ht
     have := hkb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by
-      show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t; omega] at this
+    rw [show v% "kb[0]" + (2 + t) = v% "kb[2]" + t by
+      show v% "kb[0]" + (2 + t) = v% "kb[2]" + t; omega] at this
     rw [this]
     rw [show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
