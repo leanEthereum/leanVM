@@ -123,6 +123,11 @@ theorem keyInput_value (c0 t : E) (st : ℕ → E) {n i x y : ℕ} (hi : i < n) 
 /-- The input layout of block `b`. -/
 def streamLayout (b : ℕ) : KeccakInputLayout := if b = 0 then 7 else .from2 (streamLayoutIndex b)
 
+/-- A later block's layout is one that a state is written in. -/
+theorem streamLayout_lt (b : ℕ) : (KeccakInputLayout.from2 (streamLayoutIndex b)).val < 7 := by
+  simp only [KeccakInputLayout.from2, streamLayoutIndex]
+  omega
+
 /-- **The words of block `b`**: the input's words that hold its bytes, then the padding's. -/
 def streamMsg (c0 t : E) (st : ℕ → E) (n b j : ℕ) : E :=
   if b = 0 then [c0, t, 0, st 0, st 1, st 2, st 3, st 4, 0].getD j 0
@@ -397,7 +402,9 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
   have houts : ((streamOuts states out (streamBlocks n) b).map (Tm.eval ρ)).length =
       keccakOutCount (streamFlags (streamBlocks n) b) := by
     unfold streamOuts streamFlags keccakOutCount
-    split <;> simp
+    split
+    · simp
+    · simp [KeccakOutputLayout.words_asInput (streamLayout_lt (b + 1))]
   have hS := absorbChunks_succ b zeroState (padBytes (keyInputOf ρ c0 t st n))
   rw [← rate_streamMsg hn hb] at hS
   refine (and_iff_right hins).trans ((and_iff_right houts).trans ?_)
@@ -417,7 +424,7 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     refine (keccakWrites_8 rfl).trans ?_
     rw [← hl, ← hB, outputValue_absorb]
   · simp only [streamFlags, streamOuts, StreamWrote, hl, ↓reduceIte, List.map_map]
-    refine (keccakWrites_asInput (o := .from2 (streamLayoutIndex (b + 1))) rfl).trans
+    refine (keccakWrites_asInput (o := .from2 (streamLayoutIndex (b + 1))) (streamLayout_lt _) rfl).trans
       (Fin.forall_iff.trans (forall₂_congr fun c hc ↦ ?_))
     rw [List.getD_map_range _ hc]
     simp only [streamState, streamLayout, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
