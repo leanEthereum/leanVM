@@ -97,7 +97,7 @@ echo "$tiers" | while read -r tier arch features; do
             printf 'autobins = false\nautotests = false\nautobenches = false\nautoexamples = false\n\n'
             printf '[package.metadata.tier]\ntarget-features = "%s"\n\n' "$features"
             printf '[lib]\npath = "../../../%s/src/lib.rs"\ntest = false\ndoctest = false\nbench = false\ndoc = false\n\n' "$src"
-            printf '[lints.rust]\nunexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }\n'
+            printf '[lints.rust]\nunexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)", "cfg(leanvm_sanitize)"] }\n'
             # The crate it copies, which lib.rs links under `leanvm_tier`. rustc shares between crates the instances of
             # generic functions that are `#[inline(never)]`, a sort's among them: the copy calls the crate's, built
             # without the tier's features, and so holds none that a crate outside the tier would call.

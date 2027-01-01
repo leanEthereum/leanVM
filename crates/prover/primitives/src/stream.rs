@@ -117,8 +117,16 @@ impl Drop for Stream {
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
 unsafe fn stream_lines(dst: *mut u8, src: *const u8, bytes: usize) {
-    use core::arch::x86_64::*;
+    // Sanitizers do not see the non-temporal stores, which `core::arch` emits as inline assembly: a sanitized
+    // build (`fuzz/sanitize.sh`) copies plainly.
+    #[cfg(leanvm_sanitize)]
+    // SAFETY: forwarded to the caller's obligation.
     unsafe {
+        std::ptr::copy_nonoverlapping(src, dst, bytes)
+    };
+    #[cfg(not(leanvm_sanitize))]
+    unsafe {
+        use core::arch::x86_64::*;
         let mut off = 0;
         while off < bytes {
             #[cfg(target_feature = "avx512f")]

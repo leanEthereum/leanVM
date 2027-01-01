@@ -9,7 +9,7 @@ publish = false
 [workspace]
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)", "cfg(leanvm_sanitize)"] }
 
 [lints.clippy]
 needless_range_loop = "allow"

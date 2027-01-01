@@ -86,17 +86,18 @@ A finding at or above `LEANVM_FUZZ_MIN_SEVERITY` (`medium` by default) is a cras
 `fuzz/sanitize.sh` (Linux, nightly with `rust-src`) looks for memory errors and data races in the prover's `unsafe`: uninitialized buffers, the executor's pages, streaming copies, SIMD kernels and the thread pool. It builds with `-Zbuild-std` and runs, for `--duration` (1 hour by default), seeded from `--seed`'s corpus (`fuzz-out`):
 
 - `asan`: the campaign built with AddressSanitizer over the decoders, the verifier and soundness targets, the kernels, the `isa` group, the layout and the schemes;
+- `msan`: the campaign built with MemorySanitizer, tracking origins, over the targets that prove (the decoders, the soundness targets, the kernels, the `isa` group, the layout, aggregation at small shapes): a report is a read of memory never written, such as a buffer `uninit_vec` left unfilled;
 - `tsan`: the campaign built with ThreadSanitizer over the targets that dispatch on the pool (its primitives, the pooled kernels, the executor's parallel segments, honest proofs), at 1 to `--tsan-max-threads` threads. TSan models the pool's atomics, so a report is a race to triage;
 - `libfuzzer`: libFuzzer over the cheap decoders and verifier targets, each in turn, with AddressSanitizer and without.
 
 ```bash
-fuzz/sanitize.sh --duration 1h --out fuzz-out/sanitize   # all three, the default --out
+fuzz/sanitize.sh --duration 1h --out fuzz-out/sanitize   # all four, the default --out
 fuzz/sanitize.sh tsan --tsan-max-threads 8 --duration 30m  # one step
 ```
 
-A sanitizer's report kills its worker, which the campaign records as a high finding keyed by the report's summary (`report --out fuzz-out/sanitize/address`); `repro` with the sanitized binary (`target/san-<address|thread>/<host>/fuzz/leanvm-fuzz`) prints the report whole. libFuzzer's crashes are under `fuzz-out/sanitize/libfuzzer-<address|none>/<target>/`. The reports' stacks need `llvm-symbolizer` on `PATH`.
+A sanitizer's report kills its worker, which the campaign records as a high finding keyed by the report's summary (`report --out fuzz-out/sanitize/address`); `repro` with the sanitized binary (`target/san-<address|memory|thread>/<host>/fuzz/leanvm-fuzz`) prints the report whole. libFuzzer's crashes are under `fuzz-out/sanitize/libfuzzer-<address|none>/<target>/`. The reports' stacks need `llvm-symbolizer` on `PATH`.
 
-The sanitizers do not see `primitives::stream`'s non-temporal stores, which `core::arch` emits as inline assembly: AddressSanitizer does not check where they write, ThreadSanitizer does not count them as writes, and MemorySanitizer takes what they write as uninitialized, so it reports every proof and is not run.
+The sanitizers do not see `primitives::stream`'s non-temporal stores, which `core::arch` emits as inline assembly: AddressSanitizer would not check where they write, ThreadSanitizer would not count them as writes, and MemorySanitizer would take what they write as uninitialized. So the sanitized builds set `--cfg leanvm_sanitize`, under which they are plain copies.
 
 ## The bindings' C ABI
 
