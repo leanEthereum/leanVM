@@ -22,7 +22,7 @@ pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4a
   (`02-vm-specification.tex`) and §sec:memchan (`04-leanvm-arithmetization.tex`) at `aca3ea6a`;
   `crates/leanvm_core/src/cpu/mod.rs`, `crates/verifier/src/layout.rs`
   (`MIN_LOG_MEMORY`);
-* at most `2^30` rows per table and `2^30` bytecode instructions: specification §sec:lookup, "Instance
+* at most `2^30` rows per table and `2^30` bytecode instructions: specification §sec:lookup-caps, "Instance
   caps", and §sec:bytecode; `crates/verifier/src/layout.rs` (`MAX_TABLE_LOG`, `MAX_LOG_BYTECODE`);
 
 The verifier rejects an announcement outside these caps before any reduction runs
