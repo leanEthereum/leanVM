@@ -4,7 +4,8 @@
   The statements of the window `x@7 ..< air_acc@6+1` that evaluation alone does not settle, by kind:
   each evaluation's read and limb check, the permutations, and each table's weight division and
   two weight reads; the kernel checks that they and the reads of `fp_w` cover the window, so the
-  honest valuation satisfies the window `VtF` (`vtF_of_vsh`). The data `vtAirD` and `vtFTags` are `VtC/FDataD.lean`'s (`scripts/b1c-vt/genfdata.py`).
+  honest valuation satisfies the window `VtF` (`vtF_of_vsh`). The data `vtAirD` and `vtFTags` are `VtC/FDataD.lean`'s
+  (`scripts/b1c-vt/genfdata.py`).
 -/
 
 module
@@ -74,23 +75,25 @@ by `scripts/b1c-vt/genfdata.py`). `noStoreB p`: no store goes through the pointe
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- Table `t`'s `g^τ`: its `kappa_base` word `kb[2 + t]`. -/
-def vtTauV (t : ℕ) : ℕ := val% «verify_tables» "kb[2]" + t
+def vtTauV (t : ℕ) : ℕ := v% "kb[2]" + t
 
 /-- Table `t`'s weight block's first value. -/
 def vtAirX (t : ℕ) : ℕ := (vtAirD.getD t (0, 0)).2
 
 /-- Table `t`'s weight block. -/
 def vtAirT (t : ℕ) : List Stmt :=
-  [.atom (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (vtAirX t)) (.n (vtTauV t))),
-    .atom (.mul (.n (vtAirX t + 1)) (.n (val% «verify_tables» "zc_cprod")) (.n (vtAirX t))),
+  [.atom (.mul (.n v% "g_zc_n") (.n (vtAirX t)) (.n (vtTauV t))),
+    .atom (.mul (.n (vtAirX t + 1)) (.n v% "zc_cprod") (.n (vtAirX t))),
     .atom (.load (.n (vtAirX t + 2)) (.n (vtAirX t + 1)) 0),
-    .atom (.mul (.n (vtAirX t + 3)) (.n (val% «verify_tables» "zc_peq")) (.n (vtTauV t))),
+    .atom (.mul (.n (vtAirX t + 3)) (.n v% "zc_peq") (.n (vtTauV t))),
     .atom (.load (.n (vtAirX t + 4)) (.n (vtAirX t + 3)) 0)]
 
 theorem vtAirT_check : ∀ t < 6,
@@ -99,12 +102,12 @@ theorem vtAirT_check : ∀ t < 6,
 
 /-- Evaluation `k`'s statements evaluation alone does not settle. -/
 def vtEvRest (k : ℕ) : List Stmt :=
-  [.atom (.load (.n (vtEvB k)) (.n (val% «verify_tables» "cursor@2")) k),
+  [.atom (.load (.n (vtEvB k)) (.n v% "cursor@2") k),
     .atom (.assertInK (.n (vtEvB k + 3)) (.n (vtEvB k + 3)))]
 
 /-- A read of `fp_w`. -/
 def rdFpw : Stmt → Bool
-  | .atom (.load _ (.n p) _) => p == val% «verify_tables» "fp_w"
+  | .atom (.load _ (.n p) _) => p == v% "fp_w"
   | _ => false
 
 /-- A kind of statement to settle: an evaluation's (`0`), a permutation (`1`), the reads of the
@@ -134,13 +137,13 @@ theorem not_mem_vtSL {p : ℕ} (h : noStoreB p = true) (d : V) (off : ℕ) :
   have := List.all_eq_true.mp h _ hm
   simp at this
 
-theorem vtF_noStore : noStoreB (val% «verify_tables» "fp_w") = true ∧
-    noStoreB (val% «verify_tables» "cursor@2") = true ∧
+theorem vtF_noStore : noStoreB v% "fp_w" = true ∧
+    noStoreB v% "cursor@2" = true ∧
     ∀ t < 6, noStoreB (vtAirX t + 1) = true ∧ noStoreB (vtAirX t + 3) = true := by
   decide +kernel
 
 theorem vtF_loadsBelow :
-    loadsBelow [(val% «verify_tables» "fp_w", 16), (val% «verify_tables» "cursor@2", vtNEv)] = true := by
+    loadsBelow [(v% "fp_w", 16), (v% "cursor@2", vtNEv)] = true := by
   decide +kernel
 
 end

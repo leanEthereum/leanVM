@@ -7,22 +7,7 @@ tie glcLsBody gkr_layers__L
 tie glcLsLBody gkr_layers__L_loop0
 tie glcLastBody gkr_last_layers__L
 # VerifySub
-LeanVM/Guest/B1/VerifySub/Bus.lean verify_sub
-LeanVM/Guest/B1/VerifySub/C/Body.lean verify_sub
-LeanVM/Guest/B1/VerifySub/C/Slots.lean verify_sub
-LeanVM/Guest/B1/VerifySub/C/Vals.lean verify_sub
-LeanVM/Guest/B1/VerifySub/CLoads.lean verify_sub
-LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean verify_sub
 LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean@vsPops_honest verify_sub
-LeanVM/Guest/B1/VerifySub/Ctab.lean verify_sub
-LeanVM/Guest/B1/VerifySub/SoundOf.lean verify_sub
-LeanVM/Guest/B1/VerifySub/Front.lean verify_sub
-LeanVM/Guest/B1/VerifySub/Known.lean verify_sub
-LeanVM/Guest/B1/VerifySub/Lam.lean verify_sub
-LeanVM/Guest/B1/VerifySub/Mid.lean verify_sub
-LeanVM/Guest/B1/VerifySub/Proof.lean verify_sub
-LeanVM/Guest/B1/VerifySub/SoundFront.lean verify_sub
-LeanVM/Guest/B1/VerifySub/Tail.lean verify_sub
 LeanVM/Guest/B1/VerifySub/NodePops.lean@cpPop certify_placement
 LeanVM/Guest/B1/VerifySub/NodePops.lean@vtPops verify_tables
 LeanVM/Guest/B1/VerifySub/NodePops.lean@vsPops verify_sub
@@ -151,27 +136,16 @@ LeanVM/Guest/B1/Exact/GPower.lean g_power_of_word
 LeanVM/Guest/B1/Exact/Padding.lean padding_weight__L
 LeanVM/Guest/B1/Exact/RsEqRun.lean rs_eq_run
 LeanVM/Guest/B1/Exact/SharedTables.lean shared_selector_tables
-LeanVM/Guest/B1/Exact/VkExact.lean verify_keccak
 # Place: the level functions' proofs over their families
 LeanVM/Guest/B1/Place/LpProof.lean level_positions__L
 LeanVM/Guest/B1/Place/LqProof.lean level_queries__L
 LeanVM/Guest/B1/Place/LqProofP.lean level_queries__L
 LeanVM/Guest/B1/Place/LrProof.lean level_residual__L
 # Placement
-LeanVM/Guest/B1/Placement/Certify.lean certify_placement
-LeanVM/Guest/B1/Placement/CertifyAt.lean certify_placement
-LeanVM/Guest/B1/Placement/CertifyComplete.lean certify_placement
 # Ring
 LeanVM/Guest/B1/Ring/Loop14Complete.lean ring_switch_target_loop0
 LeanVM/Guest/B1/Ring/TargetComplete.lean ring_switch_target
 # Terminal
-LeanVM/Guest/B1/Terminal/Blocks.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/Claims.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/ClaimsComplete.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/HoldsOf.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/Template.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/TermEval.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/TermFacts.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/EqPrefixIn.lean eq_prefix_run__L
 # Whir: the level functions' templates over their families
 LeanVM/Guest/B1/Whir/HelperT.lean@lpBody level_positions__L
@@ -189,7 +163,6 @@ LeanVM/Guest/B1/Whir/FactsSound.lean@osHead_roots open_stacked__L
 LeanVM/Guest/B1/Whir/FactsSound.lean@open_generic open_stacked__L
 # Merkle
 # B1/Tables: verify_tables' chunks (Vt/Base: core% «verify_tables» c0 ..), its body read by position and flattened (vtPre, vtAt, vtEvL), the generated slice templates checked against the chunks (Vt/*T, VtC/FData, FWin, ZBase, ZSetup, ZTail), the call statements of its body (VtC/ARelIn); its loop's, shared_selector_tables' and padding_weight's bodies
-tie vtChunk verify_tables
 tie vtPre verify_tables
 tie vtAt verify_tables
 tie vtEvL verify_tables
@@ -204,7 +177,6 @@ tie vtPadT verify_tables
 tie vtRank0T verify_tables
 tie vtRankT verify_tables
 tie vtSelT verify_tables
-tie zBlk verify_tables
 tie zRest verify_tables
 tie zTRest verify_tables
 tie imCall verify_tables
@@ -218,45 +190,10 @@ tie pwBody0 padding_weight__L0
 tie pwBody1 padding_weight__L1
 tie pwBody padding_weight__L
 # B1/Tables files about verify_tables' body and its valuations throughout (each header read), for the declarations that name no template
-LeanVM/Guest/B1/Tables/VtC/BMain.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/ZcRun.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/Fresh.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/AsmTotals.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/ZcCert.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/Pi.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/VerifyTables.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/AsmFinal.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/Sels.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/AsmClaims.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/AMain.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/FComplete.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/ZSetup.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/AsmForms.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/Shared.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/ZTail.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/BAll.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/Base.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/SAll.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/Sort.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/SShared.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/Calls.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/Pads.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/SelFw.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/SSortAll.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/BGlue.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/SP2.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/SLoads.lean verify_tables
-LeanVM/Guest/B1/Tables/Vt/SelsAll.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/FData.lean verify_tables
 LeanVM/Guest/B1/Tables/Kids/Shared.lean shared_selector_tables
 LeanVM/Guest/B1/Tables/Kids/BlockSelTab.lean block_selector_tab__L
 # files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: mixed (KeccakGkr's PackComplete*, PackLoop), generic (Sig's Codeword)
-LeanVM/Guest/B1/KeccakGkr/VkChain.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/VkStep.lean verify_keccak
-LeanVM/Guest/B1/KeccakGkr/LayerT.lean keccak_layer__L
-LeanVM/Guest/B1/KeccakGkr/LayerSecA.lean keccak_layer__L
-LeanVM/Guest/B1/KeccakGkr/LayerCLift1.lean keccak_layer__L
-LeanVM/Guest/B1/KeccakGkr/LayerCSpec.lean keccak_layer__L
 LeanVM/Guest/B1/KeccakGkr/PlainCompleteIn.lean keccak_plain_rounds__L
 LeanVM/Guest/CoreMode/Fn/column_selector/CsQ.lean check_opening_terminal
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/MonoDefs.lean child_claim_list_mono
@@ -272,7 +209,6 @@ LeanVM/Guest/CoreMode/Fn/verify_bus_gkr/ResGkrQ.lean@VbgQ verify_bus_gkr
 LeanVM/Guest/CoreMode/Fn/verify_keccak/ResSt.lean@VkQ verify_keccak
 LeanVM/Guest/CoreMode/Fn/verify_sub/Front.lean verify_sub
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVt.lean@VtQ verify_tables
-LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtG.lean verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@VtLQ verify_tables_loop0
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10ArgsV verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@vt_facts verify_tables
@@ -280,7 +216,6 @@ LeanVM/Guest/CoreMode/Fn/verify_tables/EndExecCoreVt.lean@VtExps verify_tables
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono/EndExecCoreMono.lean@ml_inst child_claim_list_mono_last__L
 LeanVM/Guest/CoreMode/Fn/certify_placement/Data.lean certify_placement
 LeanVM/Guest/CoreMode/Fn/certify_placement/Fam.lean certify_placement
-LeanVM/Guest/CoreMode/Fn/certify_placement/Sound.lean certify_placement
 LeanVM/Guest/CoreMode/Fn/check_opening_terminal/Data.lean check_opening_terminal
 LeanVM/Guest/CoreMode/Fn/check_opening_terminal/Sound.lean check_opening_terminal
 LeanVM/Guest/CoreMode/Fn/child_claim_list_mono_last/Data.lean child_claim_list_mono_last__L
@@ -311,10 +246,8 @@ LeanVM/Guest/CoreMode/Fn/verify_keccak/Data.lean verify_keccak
 LeanVM/Guest/CoreMode/Fn/verify_keccak/Fam.lean verify_keccak
 LeanVM/Guest/CoreMode/Fn/verify_keccak/Sound.lean verify_keccak
 LeanVM/Guest/CoreMode/Fn/verify_sub/Fam.lean verify_sub
-LeanVM/Guest/CoreMode/Fn/verify_sub/Sound.lean verify_sub
 LeanVM/Guest/CoreMode/Fn/verify_tables/Data.lean verify_tables
 LeanVM/Guest/CoreMode/Fn/verify_tables/Fam.lean verify_tables
-LeanVM/Guest/CoreMode/Fn/verify_tables/Sound.lean verify_tables
 # lists whose positions are a body's
 align vtPre verify_tables
 align vbgBody verify_bus_gkr

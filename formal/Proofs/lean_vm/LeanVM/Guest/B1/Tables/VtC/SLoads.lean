@@ -30,6 +30,8 @@ group order's (`g^` at most `25`).
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -277,17 +279,18 @@ end
 /-- The buffers statements `0 ..< block_index_mle` load from: `dims_g`, `table_rows`, the exponent table, the
 group buffers. -/
 def vtBufsSIdx : List (ℕ × ℕ) :=
-  [(val% «verify_tables» "dims_g", 7), (val% «verify_tables» "table_rows", 6), (val% «verify_tables» "g_squares", 238),
-    (val% «verify_tables» "group_key", 26), (val% «verify_tables» "group_size", 26),
-    (val% «verify_tables» "group_base", 26), (val% «verify_tables» "group_order", 26)]
+  [(v% "dims_g", 7), (v% "table_rows", 6), (v% "g_squares", 238),
+    (v% "group_key", 26), (v% "group_size", 26),
+    (v% "group_base", 26), (v% "group_order", 26)]
 
 /-- The buffers the pointers' exponents come from: `dims_g` (`g^` at most `32`), the group order
 at the push and the pull side's slots (`g^` at most `25`). -/
 def vtPwsS : List (ℕ × ℕ × List ℕ) :=
-  [(val% «verify_tables» "dims_g", 32, List.range 7),
-    (val% «verify_tables» "group_order", 25, List.range 10 ++ (List.range 6).map (20 + ·))]
+  [(v% "dims_g", 32, List.range 7),
+    (v% "group_order", 25, List.range 10 ++ (List.range 6).map (20 + ·))]
 
-theorem vtS_ptr_check : ptrRun vtBufsSIdx vtPwsS [0, 1, 19] [] ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) = true := by
+theorem vtS_ptr_check : ptrRun vtBufsSIdx vtPwsS [0, 1, 19] []
+    ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) = true := by
   simp only [vtPre_drop]; decide +kernel
 
 theorem pw_of_reads {rd : Reader} {p : E} {ws : List E} (h : ReadsAt rd p ws) {c : ℕ} {j : ℕ}
@@ -303,11 +306,12 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 /-- **Where statements `0 ..< block_index_mle` load**: in `dims_g`, `table_rows`, the exponent table and the
 group buffers, on `dims_g`'s and the group order's honest words. -/
 theorem vtS_loads {bufs : List (E × ℕ)}
-    (hV : ∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), VSH (coreProgram.Rel rd) rd (vtσ rd w args) s)
+    (hV : ∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"),
+        VSH (coreProgram.Rel rd) rd (vtσ rd w args) s)
     (hb : ∀ q ∈ vtBufsSIdx, (vtσ rd w args (.n q.1), q.2) ∈ bufs) {lm : ℕ} (hlm : lm ≤ 32)
     {τ : ℕ → ℕ} (hτ : ∀ t < 6, τ t < 33)
-    (hdims : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "dims_g"))) (gen ^ lm :: (vtTauList τ).map (gen ^ ·)))
-    (hord : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "group_order"))) (vtGOrdW lm τ)) :
+    (hdims : ReadsAt rd (vtσ rd w args (.n v% "dims_g")) (gen ^ lm :: (vtTauList τ).map (gen ^ ·)))
+    (hord : ReadsAt rd (vtσ rd w args (.n v% "group_order")) (vtGOrdW lm τ)) :
     LoadsInBuf (vtσ rd w args) bufs ((vtPre.drop 0).take (pos% «verify_tables» "block_index_mle")) := by
   refine ptrRun_sound hb (fun q hq j hj v hl ↦ ?_) _ [] (by simp) hV vtS_ptr_check
   simp only [vtPwsS, List.mem_cons, List.not_mem_nil, or_false] at hq

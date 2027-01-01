@@ -33,6 +33,8 @@ products and call (`vtShCT`) hold with its tables in place.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -50,12 +52,13 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **`zeta1`'s `plus_one_run`.** -/
 theorem zeta1_ok (hl : args.length = 16) {point : List E}
-    (h9 : vtσ rd w args (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hμ : point.length ≤ 33)
-    (hz : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta"))) point)
-    (hz1 : ReadsAt rd (vtσ rd w args (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·))) (hw : w (val% «verify_tables» "zeta1_done") = 0) :
+    (h9 : vtσ rd w args (.n v% "g_bus_mu") = gen ^ point.length) (hμ : point.length ≤ 33)
+    (hz : ReadsAt rd (vtσ rd w args (.n v% "zeta")) point)
+    (hz1 : ReadsAt rd (vtσ rd w args (.n v% "zeta1")) (point.map (1 + ·))) (hw : w v% "zeta1_done" = 0) :
     VSH (coreProgram.Rel rd) rd (vtσ rd w args)
-      (.dispatch (.n (val% «verify_tables» "g_bus_mu")) plusOneRunNames [.n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "zeta1_done")]) := by
-  have hg := vt_goodS (rd := rd) (w := w) hl (vt_mem_slice (blk := [_]) (vtPre_drop (pos% «verify_tables» "zeta1_done") ▸ vtZeta1_check)
+      (.dispatch (.n v% "g_bus_mu") plusOneRunNames [.n v% "zeta1", .n v% "zeta"] [.n v% "zeta1_done"]) := by
+  have hg := vt_goodS (rd := rd) (w := w) hl (vt_mem_slice (blk := [_])
+      (vtPre_drop (pos% «verify_tables» "zeta1_done") ▸ vtZeta1_check)
     List.mem_cons_self)
   simp only [fixNe, GoodS, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at hg
   rw [vsh_dispatch]
@@ -98,7 +101,7 @@ theorem vt_good_rc {σ : Val} {S : List Atom} {x y t1 t2 k : ℕ}
   rwa [ite_pos' hk] at h
 
 theorem vtShAT_rest : ∀ t < 6, stmtsEqb (((vtAt (vtShA t)).take 15).filter (fun s ↦ !autoB s))
-    [.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n (vtShV t)) (.n (val% «verify_tables» "kb[2]" + t))),
+    [.atom (.mul (.n v% "g_bus_mu") (.n (vtShV t)) (.n (v% "kb[2]" + t))),
       .atom (.rangeCheck (.n (vtShV t + 1)) (.n (vtShV t + 3)) (.n (vtShV t + 4)) (.n (vtShV t + 5))
         (.n (vtShV t + 2)))] = true := by
   decide +kernel
@@ -112,7 +115,7 @@ local notation "σv" => vtσ rd w args
 
 /-- **Table `t`'s run and allocations.** -/
 theorem vtc_shA (hl : args.length = 16) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (ht : t < 6)
-    (hkb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ) (h9 : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ μ) (hμ33 : μ < 33)
+    (hkb : σv (.n (v% "kb[2]" + t)) = gen ^ τ) (h9 : σv (.n v% "g_bus_mu") = gen ^ μ) (hμ33 : μ < 33)
     (hτμ : τ ≤ μ) :
     (∀ s ∈ (vtPre.drop (vtShA t)).take 15, VSH (coreProgram.Rel rd) rd σv s) ∧
       σv (.n (vtShLen t)) = gen ^ (μ - τ) ∧
@@ -124,7 +127,7 @@ theorem vtc_shA (hl : args.length = 16) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (
   have hG : ∀ s ∈ vtShAT t, GoodS rd vtSL w σv (fixNe s) := fun s hs ↦
     vt_goodS hl (vt_mem_slice (n := vtShA t) (by rw [vtPre_drop]; exact vtShAT_check t ht) hs)
   set v := vtShV t with hvdef
-  have g0 := hG (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n v) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShAT, v])
+  have g0 := hG (.atom (.mul (.n v% "g_bus_mu") (.n v) (.n (v% "kb[2]" + t)))) (by simp [vtShAT, v])
   have g1 := hG (.atom (.copy (.n (v + 1)) (.n v))) (by simp [vtShAT, v])
   have g2 := hG (.atom (.const (.n (v + 2)) vtW33)) (by simp [vtShAT, v])
   have g3 := hG (.atom (.rangeCheck (.n (v + 1)) (.n (v + 3)) (.n (v + 4)) (.n (v + 5)) (.n (v + 2))))
@@ -166,22 +169,22 @@ theorem vtc_shA (hl : args.length = 16) (hlow : LowDefB 14 rd) {t μ τ : ℕ} (
 
 /-- **Table `t`'s products and `shared_selector_tables` call.** -/
 theorem vtc_shC (hl : args.length = 16) {t μ τ : ℕ} (ht : t < 6) {point : List E}
-    (hμ : point.length = μ) (hμ33 : μ < 33) (hτμ : τ ≤ μ) (hkb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ)
+    (hμ : point.length = μ) (hμ33 : μ < 33) (hτμ : τ ≤ μ) (hkb : σv (.n (v% "kb[2]" + t)) = gen ^ τ)
     (hlen : σv (.n (vtShLen t)) = gen ^ (μ - τ))
-    (hz : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) point)
-    (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
-    (hsq : ReadsAt rd (σv (.n (val% «verify_tables» "g_squares"))) gSquaresList)
+    (hz : ReadsAt rd (σv (.n v% "zeta")) point)
+    (hz1 : ReadsAt rd (σv (.n v% "zeta1")) (point.map (1 + ·)))
+    (hsq : ReadsAt rd (σv (.n v% "g_squares")) gSquaresList)
     (hrun : RunTables rd (σv (.n (vtEqV t))) (σv (.n (vtGV t))) (μ - τ) (point.drop τ)
       ((point.map (1 + ·)).drop τ) ((gSquaresList.drop τ).take (μ - τ)))
     (hpad : RunPads rd (σv (.n (vtEqV t))) (σv (.n (vtGV t))) (μ - τ) (point.drop τ)) :
     ∀ s ∈ (vtPre.drop (vtShC t)).take 4, VSH (coreProgram.Rel rd) rd σv s := by
   have hG : ∀ s ∈ vtShCT t, GoodS rd vtSL w σv (fixNe s) := fun s hs ↦
     vt_goodS hl (vt_mem_slice (n := vtShC t) (by rw [vtPre_drop]; exact vtShCT_check t ht) hs)
-  have hz0 : (val% «verify_tables» "zeta1") + 2 ≤ vtShZ t := by unfold vtShZ; omega
+  have hz0 : v% "zeta1" + 2 ≤ vtShZ t := by unfold vtShZ; omega
   set z := vtShZ t with hzdef
-  have g0 := hG (.atom (.mul (.n z) (.n (val% «verify_tables» "zeta")) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT, z])
-  have g1 := hG (.atom (.mul (.n (z + 1)) (.n (val% «verify_tables» "zeta1")) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT, z])
-  have g2 := hG (.atom (.mul (.n (z + 2)) (.n (val% «verify_tables» "g_squares")) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT, z])
+  have g0 := hG (.atom (.mul (.n z) (.n v% "zeta") (.n (v% "kb[2]" + t)))) (by simp [vtShCT, z])
+  have g1 := hG (.atom (.mul (.n (z + 1)) (.n v% "zeta1") (.n (v% "kb[2]" + t)))) (by simp [vtShCT, z])
+  have g2 := hG (.atom (.mul (.n (z + 2)) (.n v% "g_squares") (.n (v% "kb[2]" + t)))) (by simp [vtShCT, z])
   replace g0 := vt_good_mul g0 (by omega) (by omega)
   replace g1 := vt_good_mul g1 (by omega) (by omega)
   replace g2 := vt_good_mul g2 (by omega) (by omega)

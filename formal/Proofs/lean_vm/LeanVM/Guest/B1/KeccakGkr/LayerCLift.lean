@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.KeccakGkr.WinTab
 public import LeanVM.Guest.B1.KeccakGkr.Algebra
 public import LeanVM.Guest.Memory.Uniform
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # `keccak_layer`, placed
@@ -27,6 +29,8 @@ import Mathlib.Data.List.GetD
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "keccak_layer__L1"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory
@@ -105,7 +109,7 @@ def layRunAt (cert : FnId → V → ℕ) (first fp : ℕ) : ℕ := fp + cert (la
 
 /-- The cell of the frame at `fp` where `s`'s run starts. -/
 def sRunAt (cert : FnId → V → ℕ) (first fp : ℕ) : ℕ :=
-  fp + cert (layerName first) (.n (layOff first + 808))
+  fp + cert (layerName first) (.n (layOff first + v% "s_run"))
 
 /-- The sizes of the layer's buffers. -/
 def layerSizes (D : LayerData) : List ℕ := [D.y, 33, 11, 25, 7]

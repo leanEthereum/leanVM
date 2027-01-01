@@ -13,6 +13,8 @@ import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.B1.KeccakGkr.VkSpec
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Protocol.Keccak.Rmfe
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The callees' results, the words' lengths
@@ -28,6 +30,8 @@ import LeanVM.Protocol.Keccak.Rmfe
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -122,7 +126,8 @@ theorem ctx_layer (hc : D.Ctx fs cert κ rd A fp fps outs dems) {k : ℕ} (hk : 
     (outs.getD k ([], [])).1 = (D.layer k).rets (ptr (A.curE + D.lcur k))
       (ptr (layRunAt cert (firstOf k) (fps.getD k 0))) ∧
     ∃ rp : ℕ → E, (outs.getD k ([], [])).2 = layerBufs (D.layer k) (firstOf k) (ptr (A.curE + D.lcur k)) rp
-      (layBase fs fps k) ++ [(layRunAt cert (firstOf k) (fps.getD k 0), cellsList ((D.layer k).betaSt (firstOf k)))] := by
+      (layBase fs fps k) ++ [(layRunAt cert (firstOf k) (fps.getD k 0), cellsList ((D.layer k).betaSt (firstOf k)))] :=
+          by
   have ho := ctx_out hc (k := k) (by omega)
   have hl : k < fps.length := by rw [hc.fps_len]; omega
   simp only [kidsA, kids_layer _ _ _ _ _ _ hk, layKid, lastFp_take hl] at ho
@@ -224,7 +229,8 @@ theorem σA_alloc {d n : ℕ} (h : Stmt.atom (.hint (.alloc (.n d) n)) ∈ vkT) 
 
 /-- A callee's return as the oracle names it. -/
 theorem w_ret {i k j : ℕ}
-    (hs : ¬(14 ≤ i ∧ i < 19) ∧ ¬i = 53 ∧ ¬i = 92 ∧ ¬i = 96 ∧ ¬i = step0I ∧ ¬i = 633 ∧ ¬i = vkE + 6)
+    (hs : ¬(14 ≤ i ∧ i < 19) ∧ ¬i = v% "rounds" ∧ ¬i = v% "claims" ∧ ¬i = v% "inst_tree" ∧ ¬i = step0I ∧
+        ¬i = v% "fs0@13~4" ∧ ¬i = vkE + 6)
     (hf : vkRetTab.find? (fun r ↦ r.1 == i) = some (i, k, j)) :
     D.w fs cert fp outs i = (outs.getD k ([], [])).1.getD j 0 := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hs

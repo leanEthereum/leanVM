@@ -29,6 +29,8 @@ words absorbed on `S0`, then one squeeze; the squeeze's output run is a run of i
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -103,9 +105,9 @@ theorem vt_rate_words {σ : Val} {bs : List ℕ} (hl : bs.length ≤ 4) {z : ℕ
 /-- The six words, in their stream order: the memory's three values, the final memory and
 bytecode counts, the bytecode's value. -/
 def vtFreshWords (σ : Val) : List E :=
-  [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")),
-    σ (.n (val% «verify_tables» "x@3")), σ (.n (val% «verify_tables» "x@4")),
-    σ (.n (val% «verify_tables» "x@5")), σ (.n (val% «verify_tables» "x@6"))]
+  [σ (.n v% "x@1"), σ (.n v% "x@2"),
+    σ (.n v% "x@3"), σ (.n v% "x@4"),
+    σ (.n v% "x@5"), σ (.n v% "x@6")]
 
 /-- The carried sponge after them, from the state `S0`. -/
 def vtFreshFs (S0 : KeccakState) (σ : Val) : Fs :=
@@ -116,22 +118,22 @@ naming `S0`: four words a permutation; `ξ` is the squeeze after the last two
 (`fs_grind_squeeze` at `XI_GRIND_BITS = 0`, no nonce), its permutation's output run a run of the
 state after the squeeze. -/
 theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) {S0 : KeccakState}
-    (ht : PtrOf rd (σ (.n (val% «verify_tables» "sp@1"))) S0) :
-    ReadsAt rd (σ (.n (val% «verify_tables» "cursor@1"))) (vtFreshWords σ) ∧
-      σ (.n (val% «verify_tables» "challenge@1")) = (vtFreshFs S0 σ).squeeze.1 ∧
-      RunOf σ (vRun (val% «verify_tables» "nxt[0]@2") 13) (vtFreshFs S0 σ).squeeze.2.state ∧
+    (ht : PtrOf rd (σ (.n v% "sp@1")) S0) :
+    ReadsAt rd (σ (.n v% "cursor@1")) (vtFreshWords σ) ∧
+      σ (.n v% "challenge@1") = (vtFreshFs S0 σ).squeeze.1 ∧
+      RunOf σ (vRun v% "nxt[0]@2" 13) (vtFreshFs S0 σ).squeeze.2.state ∧
       (vtFreshFs S0 σ).squeeze.2.pend = [] := by
-  obtain ⟨_, f0⟩ := h.sliceAt (pos% «verify_tables» "x@1") (fsNextT (.n (val% «verify_tables» "cursor@1")) 0 (val% «verify_tables» "x@1"))
+  obtain ⟨_, f0⟩ := h.sliceAt (pos% «verify_tables» "x@1") (fsNextT (.n v% "cursor@1") 0 v% "x@1")
     (by decide +kernel)
-  obtain ⟨_, f1⟩ := h.sliceAt (pos% «verify_tables» "x@2") (fsNextT (.n (val% «verify_tables» "cursor@1")) 1 (val% «verify_tables» "x@2"))
+  obtain ⟨_, f1⟩ := h.sliceAt (pos% «verify_tables» "x@2") (fsNextT (.n v% "cursor@1") 1 v% "x@2")
     (by decide +kernel)
-  obtain ⟨_, f2⟩ := h.sliceAt (pos% «verify_tables» "x@3") (fsNextT (.n (val% «verify_tables» "cursor@1")) 2 (val% «verify_tables» "x@3"))
+  obtain ⟨_, f2⟩ := h.sliceAt (pos% «verify_tables» "x@3") (fsNextT (.n v% "cursor@1") 2 v% "x@3")
     (by decide +kernel)
-  obtain ⟨_, f3⟩ := h.sliceAt (pos% «verify_tables» "x@4") (fsNextT (.n (val% «verify_tables» "cursor@1")) 3 (val% «verify_tables» "x@4"))
+  obtain ⟨_, f3⟩ := h.sliceAt (pos% «verify_tables» "x@4") (fsNextT (.n v% "cursor@1") 3 v% "x@4")
     (by decide +kernel)
-  obtain ⟨_, f4⟩ := h.sliceAt (pos% «verify_tables» "x@5") (fsNextT (.n (val% «verify_tables» "cursor@1")) 4 (val% «verify_tables» "x@5"))
+  obtain ⟨_, f4⟩ := h.sliceAt (pos% «verify_tables» "x@5") (fsNextT (.n v% "cursor@1") 4 v% "x@5")
     (by decide +kernel)
-  obtain ⟨_, f5⟩ := h.sliceAt (pos% «verify_tables» "x@6") (fsNextT (.n (val% «verify_tables» "cursor@1")) 5 (val% «verify_tables» "x@6"))
+  obtain ⟨_, f5⟩ := h.sliceAt (pos% «verify_tables» "x@6") (fsNextT (.n v% "cursor@1") 5 v% "x@6")
     (by decide +kernel)
   rw [holds_fsNextT] at f0 f1 f2 f3 f4 f5
   obtain ⟨⟨l0, p0⟩, -⟩ := f0
@@ -143,27 +145,29 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) {S0 : KeccakState}
   have hz : σ (.n vtZ) = 0 := (vt_padRun h).2.1
   -- the first permutation, from the pointer's five loads
   obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
-    (stLoadT (.n (val% «verify_tables» "sp@1")) (val% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")) (by decide +kernel)
+    (stLoadT (.n v% "sp@1") v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
+        (by decide +kernel)
   rw [holds_stLoadT] at hl
-  have r1 := vt_rate_words (bs := [(val% «verify_tables» "x@1"), (val% «verify_tables» "x@2"), (val% «verify_tables» "x@3"), (val% «verify_tables» "x@4")])
+  have r1 := vt_rate_words (bs := [v% "x@1", v% "x@2", v% "x@3", v% "x@4"])
     (by simp) hz fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl | rfl <;> assumption
-  have r2 := vt_rate_words (bs := [(val% «verify_tables» "x@5"), (val% «verify_tables» "x@6")])
+  have r2 := vt_rate_words (bs := [v% "x@5", v% "x@6"])
     (by simp) hz fun b hb ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl <;> assumption
-  have k1 := perm_ptr (o := (val% «verify_tables» "nxt[0]@1")) (length_rateIns (by simp)
+  have k1 := perm_ptr (o := v% "nxt[0]@1") (length_rateIns (by simp)
     (by simp [length_vtCells]) _) r1 ht hl.1 (h.sliceAt (pos% «verify_tables» "nxt[0]@1") _ (by decide +kernel))
-  have k2 := perm_next (o := (val% «verify_tables» "nxt[0]@2")) (length_rateIns (by simp)
+  have k2 := perm_next (o := v% "nxt[0]@2") (length_rateIns (by simp)
     (by simp [length_vtCells]) _) r2 k1 (h.sliceAt (pos% «verify_tables» "nxt[0]@2") _ (by decide +kernel))
   obtain ⟨_, hc⟩ := h.sliceAt (pos% «verify_tables» "challenge@1~0")
-    (challengeT (.n (val% «verify_tables» "nxt[0]@2")) (.n ((val% «verify_tables» "nxt[0]@2") + 1)) (val% «verify_tables» "challenge@1~0")) (by decide +kernel)
+    (challengeT (.n v% "nxt[0]@2") (.n (v% "nxt[0]@2" + 1)) v% "challenge@1~0") (by decide +kernel)
   rw [holds_challengeT] at hc
-  have hF : vtFreshFs S0 σ = ⟨(⟨S0, [(val% «verify_tables» "x@1"), (val% «verify_tables» "x@2"), (val% «verify_tables» "x@3"), (val% «verify_tables» "x@4")].map fun b ↦ (σ (.n b), dsObserve)⟩ : Fs).perm,
-      [(val% «verify_tables» "x@5"), (val% «verify_tables» "x@6")].map fun b ↦ (σ (.n b), dsObserve)⟩ := by
-    rw [vtFreshFs, show vtFreshWords σ = [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3")),
-        σ (.n (val% «verify_tables» "x@4"))] ++ [σ (.n (val% «verify_tables» "x@5")), σ (.n (val% «verify_tables» "x@6"))] from rfl,
+  have hF : vtFreshFs S0 σ = ⟨(⟨S0, [v% "x@1", v% "x@2", v% "x@3", v% "x@4"].map fun b ↦ (σ (.n b), dsObserve)⟩ :
+      Fs).perm,
+      [v% "x@5", v% "x@6"].map fun b ↦ (σ (.n b), dsObserve)⟩ := by
+    rw [vtFreshFs, show vtFreshWords σ = [σ (.n v% "x@1"), σ (.n v% "x@2"), σ (.n v% "x@3"),
+        σ (.n v% "x@4")] ++ [σ (.n v% "x@5"), σ (.n v% "x@6")] from rfl,
       fs_absorbAll_append, absorbAll_short ⟨S0, []⟩ _ _ (by simp), vt_absorbAll_full (by simp),
       absorbAll_short _ _ _ (by simp)]
     rfl

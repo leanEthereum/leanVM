@@ -32,6 +32,8 @@ challenge and the rounds' cursor (`ZtOut`).
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -53,12 +55,12 @@ theorem zTail_rest : stmtsEqb (((vtAt vtZtLo).take (vtZtHi - vtZtLo)).filter (fu
 /-- What the tail gives: the returned values, the run's address, the cursor past the evaluations,
 `g^n`, the bytecode value, the challenge and the rounds' cursor. -/
 def ZtOut (σ : Val) : Prop :=
-  σ (.n (val% «verify_tables» "s73#0")) = σ (.n vtPtr) ∧ σ (.n (val% «verify_tables» "s73#0[1]")) = σ (.n
-  (val% «verify_tables» "cursor@2")) * gen ^ vtNEv ∧ σ (.n (val% «verify_tables» "s73#0[2]")) = σ (.n
-  (val% «verify_tables» "g_zc_n")) ∧
-    σ (.n (val% «verify_tables» "s73#0[3]")) = σ (.n (val% «verify_tables» "x@6")) ∧ σ (.n
-    (val% «verify_tables» "s73#0[4]")) = σ (.n (val% «verify_tables» "challenge@2")) ∧ σ (.n
-    (val% «verify_tables» "s73#0[5]")) = σ (.n (val% «verify_tables» "cursor@2"))
+  σ (.n v% "s73#0") = σ (.n vtPtr) ∧ σ (.n v% "s73#0[1]") = σ (.n
+  v% "cursor@2") * gen ^ vtNEv ∧ σ (.n v% "s73#0[2]") = σ (.n
+  v% "g_zc_n") ∧
+    σ (.n v% "s73#0[3]") = σ (.n v% "x@6") ∧ σ (.n
+    v% "s73#0[4]") = σ (.n v% "challenge@2") ∧ σ (.n
+    v% "s73#0[5]") = σ (.n v% "cursor@2")
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
@@ -89,24 +91,24 @@ theorem vtZt_complete (hl : args.length = 16)
     simp only [Option.some.injEq] at hv
     simp [vRun, ← hv]
   refine ⟨vt_blockR hl vtZtLo (vtZtHi - vtZtLo) zTRest zTail_rest fun s hs _ ↦ ?_,
-    cp (pos% «verify_tables» "s73#0") (val% «verify_tables» "s73#0") vtPtr (by decide +kernel), ?_,
-    cp (pos% «verify_tables» "s73#0[2]") (val% «verify_tables» "s73#0[2]") (val% «verify_tables» "g_zc_n")
+    cp (pos% «verify_tables» "s73#0") v% "s73#0" vtPtr (by decide +kernel), ?_,
+    cp (pos% «verify_tables» "s73#0[2]") v% "s73#0[2]" v% "g_zc_n"
     (by decide +kernel),
-    cp (pos% «verify_tables» "s73#0[3]") (val% «verify_tables» "s73#0[3]") (val% «verify_tables» "x@6")
+    cp (pos% «verify_tables» "s73#0[3]") v% "s73#0[3]" v% "x@6"
     (by decide +kernel),
-    cp (pos% «verify_tables» "s73#0[4]") (val% «verify_tables» "s73#0[4]") (val% «verify_tables» "challenge@2")
+    cp (pos% «verify_tables» "s73#0[4]") v% "s73#0[4]" v% "challenge@2"
     (by decide +kernel),
-    cp (pos% «verify_tables» "s73#0[5]") (val% «verify_tables» "s73#0[5]") (val% «verify_tables» "cursor@2")
+    cp (pos% «verify_tables» "s73#0[5]") v% "s73#0[5]" v% "cursor@2"
     (by decide +kernel)⟩
   · simp only [zTRest, List.mem_cons, List.not_mem_nil, or_false] at hs
     obtain rfl | rfl := hs
     · exact kk
     · exact hfa'
-  · rw [cp (pos% «verify_tables» "s73#0[1]") (val% «verify_tables» "s73#0[1]") (val% «verify_tables» "s73#3")
+  · rw [cp (pos% «verify_tables» "s73#0[1]") v% "s73#0[1]" v% "s73#3"
   (by decide +kernel),
-      zM hl (pos% «verify_tables» "s73#3") (val% «verify_tables» "s73#3") (val% «verify_tables» "cursor@2")
-      (val% «verify_tables» "s73#2") (by omega) (by omega) (by decide +kernel),
-      zK hl (pos% «verify_tables» "s73#2") (val% «verify_tables» "s73#2") (word vtGNEv 0) (by decide +kernel), vtWNEv]
+      zM hl (pos% «verify_tables» "s73#3") v% "s73#3" v% "cursor@2"
+      v% "s73#2" (by omega) (by omega) (by decide +kernel),
+      zK hl (pos% «verify_tables» "s73#2") v% "s73#2" (word vtGNEv 0) (by decide +kernel), vtWNEv]
 
 end
 

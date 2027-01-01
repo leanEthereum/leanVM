@@ -171,11 +171,10 @@ def INDEX_MLE_FACTORS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.IN
 
 def N_CLAIMS : Nat := LeanVM.Guest.Placeholders.N_CLAIMS
 
-/-! A bus tuple's coordinates index the 2^N_TUPLE_BITS fingerprint slots, a weight each (doc sec:gp). The stacked bytecode has BYTECODE_COLS encoding columns, stacked along LOG2_BYTECODE_COLS selector bits into ONE multilinear; push and pull share their GKR point, so the columns are opened ONCE. -/
+/-! A bus tuple's coordinates index the 2^N_TUPLE_BITS fingerprint slots, a weight each (doc sec:gp). The bytecode's encoding columns are stacked along LOG2_BYTECODE_COLS selector bits into ONE multilinear; push and pull share their GKR point, so the columns are opened ONCE. -/
 
 def N_TUPLE_BITS : Nat := 4
 def N_TUPLE_SLOTS : Nat := 16
-def BYTECODE_COLS : Nat := LeanVM.Guest.Placeholders.BYTECODE_COLS
 def LOG2_BYTECODE_COLS : Nat := LeanVM.Guest.Placeholders.LOG2_BYTECODE_COLS
 
 /-! ## The six tables -/
@@ -193,14 +192,13 @@ def TABLE_COLS_CAP : Nat := LeanVM.Guest.Placeholders.TABLE_COLS_CAP
 
 /-! ## Keccak, by GKR over its rounds -/
 
-/-! q_keccak holds a step's state every KECCAK_DEPTH rounds but its output, a lane per slot and a word per step; a pack is KECCAK_PACK consecutive steps, embedded in a polynomial of degree under KECCAK_EMBED_BITS whose products have KECCAK_PROD_BITS coefficients. The *_START / *_IDX pairs are index lists: row i is IDX[START[i] .. START[i + 1]]. -/
+/-! q_keccak holds a step's state every KECCAK_DEPTH rounds but its output, a lane per slot and a word per step; a pack is KECCAK_PACK consecutive steps, embedded in a polynomial whose products have KECCAK_PROD_BITS coefficients. The *_START / *_IDX pairs are index lists: row i is IDX[START[i] .. START[i + 1]]. -/
 
 def KECCAK_DEPTH : Nat := LeanVM.Guest.Placeholders.KECCAK_DEPTH
 def KECCAK_SEGMENTS : Nat := LeanVM.Guest.Placeholders.KECCAK_SEGMENTS
 def KECCAK_SEG_LOG : Nat := LeanVM.Guest.Placeholders.KECCAK_SEG_LOG
 def KECCAK_PACK : Nat := LeanVM.Guest.Placeholders.KECCAK_PACK
 def KECCAK_PACK_LOG : Nat := 4
-def KECCAK_EMBED_BITS : Nat := LeanVM.Guest.Placeholders.KECCAK_EMBED_BITS
 def KECCAK_PROD_BITS : Nat := LeanVM.Guest.Placeholders.KECCAK_PROD_BITS
 def KECCAK_POINT_OFFSET : Nat := LeanVM.Guest.Placeholders.KECCAK_POINT_OFFSET
 def KECCAK_PROJ_A : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.KECCAK_PROJ_A

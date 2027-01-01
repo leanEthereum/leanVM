@@ -42,6 +42,8 @@ g^τ_t` (`τ_t < 31`), `g_zc_n = g^n` (`τ_t ≤ n ≤ μ`): `TablesPre` (`vt_in
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 hiding lmax
 open LeanVM.Guest.B1.Tables
@@ -51,10 +53,10 @@ public section
 
 /-- **`verify_tables`' exponents.** -/
 structure VtExps (σ : Core.Val) (μ lm n : ℕ) (τ : ℕ → ℕ) : Prop where
-  mu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ μ
-  lmw : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm
-  tau : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[1]") + 1 + t)) = gen ^ τ t
-  zc : σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n
+  mu : σ (.n v% "g_bus_mu") = gen ^ μ
+  lmw : σ (.n v% "kb[1]") = gen ^ lm
+  tau : ∀ t < 6, σ (.n (v% "kb[1]" + 1 + t)) = gen ^ τ t
+  zc : σ (.n v% "g_zc_n") = gen ^ n
   mu19 : 19 ≤ μ
   mu33 : μ < 33
   lmμ : lm ≤ μ
@@ -80,23 +82,23 @@ theorem vt_exps_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts
   obtain ⟨k0, kl⟩ := vt_kb h
   have hpads := vt_pads hμ r.img rfl σ h
   obtain ⟨τ, hτ⟩ := tb_exists_fun_of_forall (α := ℕ) (n := 6)
-    (P := fun t τ ↦ τ < 31 ∧ σ (.n ((val% «verify_tables» "kb[1]") + 1 + t)) = gen ^ τ) (fun t ht ↦ by
+    (P := fun t τ ↦ τ < 31 ∧ σ (.n (v% "kb[1]" + 1 + t)) = gen ^ τ) (fun t ht ↦ by
       obtain ⟨τ, n, zs, h1, h2, -⟩ := hpads t ht
       refine ⟨τ, h1, ?_⟩
       have := kl (t + 1) (by omega)
-      rw [show (val% «verify_tables» "kb[1]") + 1 + t = (val% «verify_tables» "kb[1]") + (t + 1) by omega]
+      rw [show v% "kb[1]" + 1 + t = v% "kb[1]" + (t + 1) by omega]
       exact LeanVM.Guest.B1.loadHolds_unique this h2)
-  have k1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by
+  have k1 : σ (.n v% "kb[1]") = gen ^ lm := by
     have := LeanVM.Guest.B1.loadHolds_unique (kl 0 (by omega)) (hds 0 (by simp))
     simpa using this
-  have hkb : ∀ i < 8, σ (.n (val% «verify_tables» "kb[0]" + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0 := by
+  have hkb : ∀ i < 8, σ (.n (v% "kb[0]" + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0 := by
     intro i hi
     match i, hi with
     | 0, _ => simpa using k0
     | 1, _ => simpa using k1
     | t + 2, hi =>
       have ht : t < 6 := by omega
-      rw [show val% «verify_tables» "kb[0]" + (t + 2) = (val% «verify_tables» "kb[1]") + 1 + t by omega, (hτ t ht).2]
+      rw [show v% "kb[0]" + (t + 2) = v% "kb[1]" + 1 + t by omega, (hτ t ht).2]
       simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
       rw [List.getD_eq_getElem _ _ (by simp [vtTauList, nTables]; omega)]
       simp [vtTauList]
@@ -120,7 +122,8 @@ theorem vt_addr_eq {σ : Core.Val} {B v e : ℕ} (h : σ (.n v) = gen ^ e) :
 
 /-- `verify_tables`' sides, as numbers. -/
 theorem vtSides_eq : CoreMode.vtSides =
-    [((List.range 10).map (CoreMode.vtRvC vtPushV0), 0, 10), ((List.range 6).map (CoreMode.vtRvC vtCountV0), 20, 26)] := by
+    [((List.range 10).map (CoreMode.vtRvC vtPushV0), 0, 10), ((List.range 6).map (CoreMode.vtRvC vtCountV0), 20,
+        26)] := by
   decide +kernel
 
 /-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance, given its precondition
@@ -250,12 +253,12 @@ theorem vtS_box {σ : Core.Val} {μ lm n : ℕ} {τ : ℕ → ℕ} (hE : VtExps 
 /-- **The slacks' words**, at a valuation whose ghost `GB + j` is `dims_g[j]`'s word. -/
 theorem vtBaseN_sound {σ : Core.Val} {μ lm n : ℕ} {τ : ℕ → ℕ} (hE : VtExps σ μ lm n τ)
     {σ' : Core.Val} (hag : ∀ v : V, v.idx < CoreMode.GB → σ' v = σ v)
-    (hg : ∀ j < 7, σ' (V.n (CoreMode.GB + j)) = σ (V.n ((val% «verify_tables» "kb[1]") + j))) {x : ℕ} {F : VtL} (h : vtBaseN x = some F) :
+    (hg : ∀ j < 7, σ' (V.n (CoreMode.GB + j)) = σ (V.n (v% "kb[1]" + j))) {x : ℕ} {F : VtL} (h : vtBaseN x = some F) :
     VtV σ' (vtS μ lm n τ) (V.n x) F := by
   unfold vtBaseN at h
   dsimp only at h
   -- the word at `x`: its own, or for a ghost `dims_g[j]`'s
-  have hy : ∀ y, (if CoreMode.GB ≤ x ∧ x < CoreMode.GB + 7 then x - CoreMode.GB + (val% «verify_tables» "kb[1]") else x) = y →
+  have hy : ∀ y, (if CoreMode.GB ≤ x ∧ x < CoreMode.GB + 7 then x - CoreMode.GB + v% "kb[1]" else x) = y →
       y < CoreMode.GB → σ' (V.n x) = σ (V.n y) := by
     intro y hy hyG
     by_cases hx : CoreMode.GB ≤ x ∧ x < CoreMode.GB + 7
@@ -266,10 +269,10 @@ theorem vtBaseN_sound {σ : Core.Val} {μ lm n : ℕ} {τ : ℕ → ℕ} (hE : V
       rw [this, ← hy, Nat.add_comm]
     · simp only [hx, ↓reduceIte] at hy
       subst hy; exact hag _ hyG
-  generalize hY : (if CoreMode.GB ≤ x ∧ x < CoreMode.GB + 7 then x - CoreMode.GB + (val% «verify_tables» "kb[1]") else x) = y at h hy
-  have hGmu : val% «verify_tables» "g_bus_mu" < CoreMode.GB := by unfold CoreMode.GB; decide
-  have hGzc : val% «verify_tables» "g_zc_n" < CoreMode.GB := by unfold CoreMode.GB; decide
-  have hGkb : (val% «verify_tables» "kb[1]") + 7 < CoreMode.GB := by unfold CoreMode.GB; decide
+  generalize hY : (if CoreMode.GB ≤ x ∧ x < CoreMode.GB + 7 then x - CoreMode.GB + v% "kb[1]" else x) = y at h hy
+  have hGmu : v% "g_bus_mu" < CoreMode.GB := by unfold CoreMode.GB; decide
+  have hGzc : v% "g_zc_n" < CoreMode.GB := by unfold CoreMode.GB; decide
+  have hGkb : v% "kb[1]" + 7 < CoreMode.GB := by unfold CoreMode.GB; decide
   have h0 := hE.taun 0 (by norm_num); have h1 := hE.taun 1 (by norm_num); have h2 := hE.taun 2 (by norm_num)
   have h3 := hE.taun 3 (by norm_num); have h4 := hE.taun 4 (by norm_num); have h5 := hE.taun 5 (by norm_num)
   have := hE.mu19; have := hE.lmμ; have := hE.nμ
@@ -294,10 +297,10 @@ theorem vtBaseN_sound {σ : Core.Val} {μ lm n : ℕ} {τ : ℕ → ℕ} (hE : V
     rw [hy _ rfl (by omega), hE.lmw, e]
     exact ⟨by positivity, by simp⟩
   · obtain rfl := Option.some.inj h
-    obtain ⟨t, ht, rfl⟩ : ∃ t < 6, y = (val% «verify_tables» "kb[1]") + 1 + t := ⟨y - ((val% «verify_tables» "kb[1]") + 1), by omega, by omega⟩
+    obtain ⟨t, ht, rfl⟩ : ∃ t < 6, y = v% "kb[1]" + 1 + t := ⟨y - (v% "kb[1]" + 1), by omega, by omega⟩
     rw [hy _ rfl (by omega), hE.tau t ht]
     have hev : vtEv (19, (List.range 9).map fun i ↦
-        if i = 0 then (1 : ℤ) else if i = 1 then -1 else if i = (val% «verify_tables» "kb[1]") + 1 + t - (val% «verify_tables» "kb[1]") + 1 then -1 else 0)
+        if i = 0 then (1 : ℤ) else if i = 1 then -1 else if i = v% "kb[1]" + 1 + t - v% "kb[1]" + 1 then -1 else 0)
         (vtS μ lm n τ) =
         (τ t : ℤ) := by
       interval_cases t <;> simp [vtEv, ldot, vtS, List.range_succ]
@@ -668,8 +671,9 @@ private theorem mem_of_subAtomsR : ∀ (ys xs : List Atom), subAtomsR ys xs = tr
 theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «verify_tables»).body :=
   mem_of_subAtomsR _ _ (by decide +kernel)
 
-/-- **`verify_tables`' exponent family at an honest instance**, given its precondition (`VtPQAll`), at a valuation `σ'` agreeing with its own below `GB`
-whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost (`ngB`). -/
+/-- **`verify_tables`' exponent family at an honest instance**, given its precondition (`VtPQAll`), at a valuation `σ'`
+agreeing with its own below `GB` whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost
+(`ngB`). -/
 theorem vtExp_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {σ' : Core.Val} (hag : ∀ v : V, v.idx < CoreMode.GB → σ' v = σ v)
@@ -692,8 +696,8 @@ theorem vtExp_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIn
     exact (Memory.atom_holds_congr a fun v hv ↦ hag v (hng'.1.2 v (topAtoms_uses ha' v hv))).mpr (hall a ha')
   -- ghost `GB + j` is `dims_g[j]`'s word
   obtain ⟨-, hkl⟩ := vt_kb (vt_inst_of hP hr hI ht).1
-  have hg : ∀ j < 7, σ' (V.n (CoreMode.GB + j)) = σ (V.n ((val% «verify_tables» "kb[1]") + j)) := fun j hj ↦ by
-    have hmem : ((⟨[(val% «verify_tables» "dims_g", 1)], j⟩ : CoreMode.CCell), j) ∈ G.gw := by
+  have hg : ∀ j < 7, σ' (V.n (CoreMode.GB + j)) = σ (V.n (v% "kb[1]" + j)) := fun j hj ↦ by
+    have hmem : ((⟨[(v% "dims_g", 1)], j⟩ : CoreMode.CCell), j) ∈ G.gw := by
       rw [hG]; exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
     have e1 := hgw _ _ hmem
     obtain ⟨hK, hrd⟩ := hkl j hj
@@ -701,7 +705,7 @@ theorem vtExp_inst_of (hP : VtPQAll) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIn
     simp only [CoreMode.vw] at e1
     rw [e1]
     simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, CoreMode.vw, pow_one, mul_one,
-      limb_mul_ofK, hag (V.n (val% «verify_tables» "dims_g")) (by unfold CoreMode.GB; norm_num), hrd, Option.getD_some]
+      limb_mul_ofK, hag (V.n v% "dims_g") (by unfold CoreMode.GB; norm_num), hrd, Option.getD_some]
   have hb := vtS_box hE
   have hbase := fun x F (hx : vtBaseN x = some F) ↦ vtBaseN_sound hE hag hg hx
   exact vtExpR_sound hb (fun _ _ hx ↦ vtF_sound hall' hbase hb _ _ _ (CoreMode.vtF_of_formAt CoreMode.vtForms_ok hx))

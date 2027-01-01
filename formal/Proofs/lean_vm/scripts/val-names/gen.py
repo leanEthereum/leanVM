@@ -4,7 +4,8 @@
     python3 -I scripts/val-names/gen.py [--check | --accept] [--dump FILE]
     python3 -I scripts/val-names/gen.py --name F NAME NUMBER [--dump FILE]
 
-Scans the hand-written Lean files for `val% f "name"`, `pos% f "name"` and `span% f "a" "b"` (`Guest/ValRef.lean`), and
+Scans the hand-written Lean files for `val% f "name"` (and its short form `v% "name"`), `pos% f "name"` and
+`span% f "a" "b"` (`Guest/ValRef.lean`), and
 the rule files `scripts/core-mode/fn/*.py` for `val('f', 'name')`, `valf('f', 'name')`, `pos('f', 'name')` (`fnrules`),
 and writes, for each cited function `f`, the numerals of the names cited: `V.«f/name»` a value's number, `S.«f/name»` the
 position of the top-level statement that names it first (`ret`, a body's final `ret`; `NAME+d` the statement `d` past
@@ -42,6 +43,18 @@ SKIP = (os.path.join("LeanVM", "Guest", "Data"), os.path.join("LeanVM", "Guest",
 CITE = re.compile(r'\b(valf|val|pos)%((?:\s+«?[A-Za-z0-9_]+»?)+)\s+"([^"]+)"')
 SPAN = re.compile(r'\bspan%\s+«?([A-Za-z0-9_]+)»?\s+"([^"]+)"\s+"([^"]+)"')
 PYCITE = re.compile(r"\b(valf|val|pos)\(\s*'([A-Za-z0-9_]+)'\s*,\s*(?:'(_[A-Za-z0-9_]+)'\s*,\s*)?'([^']+)'\s*\)")
+FN = re.compile(r'\bset_option\s+guest\.valFn\s+"([^"]*)"|\bv%\s+("[^"]+")')
+
+
+def spelled(text):
+    """`text` with each `v% "name"` spelled `val% f "name"` (`valf%`, a family's), `f` the last `guest.valFn` above."""
+    fn = [""]
+
+    def one(m):
+        if not m.group(2): fn[0] = m.group(1); return m.group(0)
+        fam = re.fullmatch(r'(\w+)__L(_\w+)?', fn[0])
+        return f"valf% {' '.join(g for g in fam.groups() if g)} {m.group(2)}" if fam else f"val% {fn[0]} {m.group(2)}"
+    return FN.sub(one, text)
 
 
 def cited():
@@ -54,6 +67,7 @@ def cited():
                 if f.endswith(".lean"):
                     p = os.path.join(d, f)
                     text = re.sub(r'--[^\n]*', '', re.sub(r'/-.*?-/', '', open(p, encoding="utf-8").read(), flags=re.S))
+                    text = spelled(text)
                     for m in CITE.finditer(text):
                         kind = {"val": "V", "valf": "F", "pos": "S"}[m.group(1)]
                         ids = re.findall(r'«?([A-Za-z0-9_]+)»?', m.group(2))

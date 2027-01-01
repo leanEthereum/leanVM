@@ -30,6 +30,8 @@ at the first `τ` words at `zeta`.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -45,9 +47,9 @@ abbrev vtW30 : E := word 1073741824 0
 `kb[2] + t`) below `g^31`. -/
 def vtPadT (v t : ℕ) : List Stmt :=
   [.atom (.const (.n v) vtW30),
-    .atom (.rangeCheck (.n ((val% «verify_tables» "kb[2]") + t)) (.n (v + 1)) (.n (v + 2)) (.n (v + 3)) (.n v)),
-    .atom (.load (.n (v + 4)) (.n (val% «verify_tables» "table_rows")) t),
-    .dispatch (.n ((val% «verify_tables» "kb[2]") + t)) vtPadNames [.n (v + 4), .n (val% «verify_tables» "zeta")] [.n (v + 5), .n (v + 6), .n (v + 7)],
+    .atom (.rangeCheck (.n (v% "kb[2]" + t)) (.n (v + 1)) (.n (v + 2)) (.n (v + 3)) (.n v)),
+    .atom (.load (.n (v + 4)) (.n v% "table_rows") t),
+    .dispatch (.n (v% "kb[2]" + t)) vtPadNames [.n (v + 4), .n v% "zeta"] [.n (v + 5), .n (v + 6), .n (v + 7)],
     .atom (.const (.n (v + 8)) (word 1 0)), .atom (.assertEq (.n (v + 6)) (.n (v + 8))),
     .atom (.const (.n (v + 9)) (word 0 0)), .atom (.add (.n (v + 10)) (.n (v + 7)) (.n (v + 9))),
     .atom (.hint (.inverse (.n (v + 10)) (.n (v + 11)))),
@@ -56,13 +58,13 @@ def vtPadT (v t : ℕ) : List Stmt :=
 /-- The `KECCAK` table's height statements, values from `v`. -/
 def vtPad5T (v : ℕ) : List Stmt :=
   [.atom (.const (.n v) vtW30),
-    .atom (.rangeCheck (.n (val% «verify_tables» "kb[7]")) (.n (v + 1)) (.n (v + 2)) (.n (v + 3)) (.n v)),
-    .atom (.load (.n (v + 4)) (.n (val% «verify_tables» "table_rows")) 5),
-    .dispatch (.n (val% «verify_tables» "kb[7]")) vtPadNames [.n (v + 4), .n (val% «verify_tables» "zeta")] [.n (v + 5), .n (v + 6), .n (v + 7)],
+    .atom (.rangeCheck (.n v% "kb[7]") (.n (v + 1)) (.n (v + 2)) (.n (v + 3)) (.n v)),
+    .atom (.load (.n (v + 4)) (.n v% "table_rows") 5),
+    .dispatch (.n v% "kb[7]") vtPadNames [.n (v + 4), .n v% "zeta"] [.n (v + 5), .n (v + 6), .n (v + 7)],
     .atom (.const (.n (v + 8)) vtW30), .atom (.const (.n (v + 9)) (word 512 0)),
-    .atom (.mul (.n (val% «verify_tables» "kb[7]")) (.n (v + 10)) (.n (v + 9))),
+    .atom (.mul (.n v% "kb[7]") (.n (v + 10)) (.n (v + 9))),
     .atom (.rangeCheck (.n (v + 10)) (.n (v + 11)) (.n (v + 12)) (.n (v + 13)) (.n (v + 8))),
-    .atom (.const (.n (v + 14)) (word 512 0)), .atom (.add (.n (v + 15)) (.n (val% «verify_tables» "kb[7]")) (.n (v + 14))),
+    .atom (.const (.n (v + 14)) (word 512 0)), .atom (.add (.n (v + 15)) (.n v% "kb[7]") (.n (v + 14))),
     .ite (.n (v + 15)) [] [.atom (.const (.n (v + 16)) (word 1 0)),
       .atom (.assertEq (.n (v + 6)) (.n (v + 16))), .atom (.const (.n (v + 17)) (word 0 0)),
       .atom (.add (.n (v + 18)) (.n (v + 7)) (.n (v + 17))),
@@ -71,7 +73,7 @@ def vtPad5T (v : ℕ) : List Stmt :=
 
 /-- Table `t`'s first statement and first value, `t < 5` (the tables before `KECCAK`). -/
 def vtPadPos (t : ℕ) : ℕ := (pos% «verify_tables» "s18.u0.s1#0") + 10 * t
-@[reducible] def vtPadVal (t : ℕ) : ℕ := (val% «verify_tables» "s18.u0.s1#0") + 13 * t
+@[reducible] def vtPadVal (t : ℕ) : ℕ := v% "s18.u0.s1#0" + 13 * t
 
 theorem vtPad_check : ∀ t < 6, t ≠ 5 →
     stmtsEqb (vtPadT (vtPadVal t) t)
@@ -84,9 +86,9 @@ theorem vtPad5_check :
 
 /-- `kappa_base` in the frame: `kb[0] = 1`, `kb[1 + t] = dims_g[t]`. -/
 theorem vt_kb {rd : Reader} {σ : Val} (h : VtH rd σ) :
-    σ (.n (val% «verify_tables» "kb[0]")) = 1 ∧ ∀ i < 7, LoadHolds rd (σ (.n (val% «verify_tables» "dims_g"))) i (σ (.n ((val% «verify_tables» "kb[1]") + i))) := by
-  have c := h.atomAt 0 (.const (.n (val% «verify_tables» "kb[0]")) (word 1 0)) (by decide +kernel)
-  have hl : ∀ i < 7, Atom.Holds rd σ (.load (.n ((val% «verify_tables» "kb[1]") + i)) (.n (val% «verify_tables» "dims_g")) i) := by
+    σ (.n v% "kb[0]") = 1 ∧ ∀ i < 7, LoadHolds rd (σ (.n v% "dims_g")) i (σ (.n (v% "kb[1]" + i))) := by
+  have c := h.atomAt 0 (.const (.n v% "kb[0]") (word 1 0)) (by decide +kernel)
+  have hl : ∀ i < 7, Atom.Holds rd σ (.load (.n (v% "kb[1]" + i)) (.n v% "dims_g") i) := by
     intro i hi
     exact h.atomAt (1 + i) _ (by revert i; decide +kernel)
   refine ⟨by simpa [Atom.Holds, word_one] using c, fun i hi => ?_⟩
@@ -101,9 +103,9 @@ theorem vtW30_eq : vtW30 = ofK (Parameters.addressOfIndex 30) := by
 
 /-- What table `t`'s height statements give. -/
 def VtPadOk (rd : Reader) (σ : Val) (t : ℕ) : Prop :=
-  ∃ (τ n : ℕ) (zs : List E), τ < 31 ∧ LoadHolds rd (σ (.n (val% «verify_tables» "dims_g"))) (t + 1) (gen ^ τ) ∧
-    LoadHolds rd (σ (.n (val% «verify_tables» "table_rows"))) t (eOfNat n) ∧ n ≤ 2 ^ τ ∧ zs.length = τ ∧
-    ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) zs ∧ σ (.n (vtPadV t)) = paddingWeight zs n ∧
+  ∃ (τ n : ℕ) (zs : List E), τ < 31 ∧ LoadHolds rd (σ (.n v% "dims_g")) (t + 1) (gen ^ τ) ∧
+    LoadHolds rd (σ (.n v% "table_rows")) t (eOfNat n) ∧ n ≤ 2 ^ τ ∧ zs.length = τ ∧
+    ReadsAt rd (σ (.n v% "zeta")) zs ∧ σ (.n (vtPadV t)) = paddingWeight zs n ∧
     τ = max (log2Ceil n) (tableLogFloors.getD t 0)
 
 /-- The dispatch on `τ_g = g^τ` runs arm `τ`. -/
@@ -129,9 +131,9 @@ theorem vt_pad {rd : Reader} (hrd : rd = Lm.read) (σ : Val) (h : VtH rd σ) {t 
   simp only [vtPadT, Stmt.HoldsList, Stmt.Holds, and_true] at hs
   obtain ⟨c1, rc, l5, hd, c9, q, c10, a11, -, n13⟩ := hs
   simp only [Atom.Holds] at c1 l5 c9 q c10 a11 n13
-  have l0 : LoadHolds rd (σ (.n (val% «verify_tables» "dims_g"))) (t + 1) (σ (.n ((val% «verify_tables» "kb[2]") + t))) := by
+  have l0 : LoadHolds rd (σ (.n v% "dims_g")) (t + 1) (σ (.n (v% "kb[2]" + t))) := by
     have := (vt_kb h).2 (t + 1) (by omega)
-    rwa [show (val% «verify_tables» "kb[1]") + (t + 1) = (val% «verify_tables» "kb[2]") + t by omega] at this
+    rwa [show v% "kb[1]" + (t + 1) = v% "kb[2]" + t by omega] at this
   obtain ⟨τ, hτ, hv⟩ := vt_rc hμ Lm hrd (K := 31) (by omega) (by norm_num) (by rw [c1, vtW30_eq]) rc
   have hp := vt_pad_arm hτ hv hd
   simp only [List.map_cons, List.map_nil, PadWeightOut] at hp
@@ -158,7 +160,7 @@ theorem vt_pad5 {rd : Reader} (hrd : rd = Lm.read) (σ : Val) (h : VtH rd σ) :
   simp only [Stmt.HoldsList, Stmt.Holds, and_true] at hs
   obtain ⟨c1, rc, l5, hd, c9, c10, m11, rc11, c15, a16, ⟨-, -, hne⟩⟩ := hs
   simp only [Atom.Holds] at c1 l5 c9 c10 m11 c15 a16
-  have l0 : LoadHolds rd (σ (.n (val% «verify_tables» "dims_g"))) 6 (σ (.n (val% «verify_tables» "kb[7]"))) := (vt_kb h).2 6 (by omega)
+  have l0 : LoadHolds rd (σ (.n v% "dims_g")) 6 (σ (.n v% "kb[7]")) := (vt_kb h).2 6 (by omega)
   obtain ⟨τ, hτ, hv⟩ := vt_rc hμ Lm hrd (K := 31) (by omega) (by norm_num) (by rw [c1, vtW30_eq]) rc
   obtain ⟨d, hd31, hdv⟩ := vt_rc hμ Lm hrd (K := 31) (by omega) (by norm_num) (by rw [c9, vtW30_eq])
     rc11
@@ -176,8 +178,8 @@ theorem vt_pad5 {rd : Reader} (hrd : rd = Lm.read) (σ : Val) (h : VtH rd σ) :
   · rw [← h9]
     have := log2Ceil_le_iff.mpr (show n ≤ 2 ^ 9 by rw [h9]; exact hn)
     omega
-  · have hne' : σ (.n (val% «verify_tables» "s18.u5.s4.e.s1#1")) ≠ 0 := by
-      rw [show σ (.n (val% «verify_tables» "s18.u5.s4.e.s1#1")) = σ (.n (vtPadVal 5 + 15)) from rfl, a16,
+  · have hne' : σ (.n v% "s18.u5.s4.e.s1#1") ≠ 0 := by
+      rw [show σ (.n v% "s18.u5.s4.e.s1#1") = σ (.n (vtPadVal 5 + 15)) from rfl, a16,
         hv, c15]
       intro h0
       have := gen_pow_inj (by omega) (by omega) (e_add_eq_zero_iff.mp h0)

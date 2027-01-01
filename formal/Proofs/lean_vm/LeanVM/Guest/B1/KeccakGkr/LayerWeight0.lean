@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerProof
 import LeanVM.Guest.B1.KeccakGkr.ShiftsT
 import LeanVM.Guest.B1.KeccakGkr.FormT
 public import LeanVM.Guest.B1.KeccakGkr.KFormMath
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
 
 /-!
 # A later claim's weight
@@ -44,13 +46,13 @@ theorem weightOk_zero (o q : ℕ) : WeightOk 0 o q := by
   obtain ⟨hld, hsh, h⟩ := shiftsT_holds h
   obtain ⟨hv, hcp, hn⟩ := formAll_holds hlanes hlen h
   refine ⟨?_, hn⟩
-  have ha : ((List.range 6).map fun t ↦ σ (.n (q + 1696 + 11 * t))) = loc.take 6 := by
+  have ha : ((List.range 6).map fun t ↦ σ (.n (q + val% «keccak_layer__L0» "shifts" + 11 * t))) = loc.take 6 := by
     apply List.ext_getElem (by simp [hlocL'])
     intro t h1 h2
     simp only [List.length_map, List.length_range] at h1
     rw [List.getElem_map, List.getElem_range, List.getElem_take]
     exact loadHolds_unique (hld t h1).1 (hlocR t (by omega))
-  have hb : ((List.range 6).map fun t ↦ σ (.n (q + 1696 + 11 * t + 1))) = locPt.take 6 := by
+  have hb : ((List.range 6).map fun t ↦ σ (.n (q + val% «keccak_layer__L0» "shifts" + 11 * t + 1))) = locPt.take 6 := by
     apply List.ext_getElem (by simp [hlocL])
     intro t h1 h2
     simp only [List.length_map, List.length_range] at h1

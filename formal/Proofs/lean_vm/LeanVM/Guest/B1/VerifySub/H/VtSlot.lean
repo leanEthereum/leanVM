@@ -7,6 +7,8 @@
 
 module
 
+import LeanVM.Facts.LayoutNumbers
+import LeanVM.Guest.LitRef
 public import LeanVM.Guest.B1.VerifySub.H.Slots
 public import LeanVM.Guest.B1.VerifySub.H.TermCtx
 public import LeanVM.Guest.B1.VerifySub.KidsA
@@ -35,11 +37,11 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 theorem vtPushPad_tabs : Tables.vtPushPadData.map (·.2.1) =
     List.replicate 5 0 ++ List.replicate 5 1 ++ List.replicate 3 2 ++ List.replicate 5 3 ++
-      List.replicate 6 4 ++ List.replicate 28 5 := by decide
+      List.replicate 6 4 ++ List.replicate (lit% nKeccakPush) 5 := by decide
 
 theorem vtCountPad_tabs : Tables.vtCountPadData.map (·.2.1) =
     List.replicate 4 0 ++ List.replicate 4 1 ++ List.replicate 2 2 ++ List.replicate 4 3 ++
-      List.replicate 4 4 ++ List.replicate 27 5 := by decide
+      List.replicate 4 4 ++ List.replicate (lit% (nStackedCols - keccakBase)) 5 := by decide
 
 /-- The push side's sizes total the push total. -/
 theorem vtSizesP_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :

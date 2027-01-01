@@ -27,6 +27,8 @@ obligations `vt_obl`, its tree predicate from `VtObl.htree`.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -41,7 +43,8 @@ theorem vtBsW_length (W : VtWords fs) (n : ℕ) : (vtBsW W n).length = lit% (vtN
 
 /-- The prefix's calls are entered and `vtNPre`. -/
 theorem vt_pureKids (σ : Val) (L : Main.Layout) :
-    ((flatCalls vtPreA σ).map (pureKidD σ L)).length = lit% vtNPre ∧ ∀ k ∈ (flatCalls vtPreA σ).map (pureKidD σ L), k.taken = true := by
+    ((flatCalls vtPreA σ).map (pureKidD σ L)).length = lit% vtNPre ∧ ∀ k ∈ (flatCalls vtPreA σ).map (pureKidD σ L),
+        k.taken = true := by
   refine ⟨by rw [List.length_map, flatCalls_length, vtPreA_calls.1], fun k hk ↦ ?_⟩
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hk
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
@@ -70,7 +73,7 @@ theorem vt_tailDem {κ : ℕ} (hfit : Lift.RunsFit fs cert) {H : VtHonest} {B : 
   refine ⟨fun ht ps ↦ ?_, fun _ ps ↦ ?_, trivial⟩
   · have hn0 : 0 < O.D.n := by simpa [VtKidsIn.loopK] using ht
     have hl := CompleteAtDem.ofFBT (verify_tables_loop0_completeAtFBT hfit κ O.D.S0 O.D.cl0 O.D.xs O.hxl hn0 O.hnl
-      (O.D.rb fp) O.D.bcur (O.D.bk fp) (O.D.bp fp) (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp))
+      (O.D.rb fp) O.D.bcur (O.D.bk fp) (O.D.bp fp) (vtRunAt cert v% "nxt[0]@2" fp))
     refine CompleteAtDem.mono_bound (fun q ↦ ?_) (by simp only [hb]; exact O.hloopB hn0)
     obtain ⟨n, Lown, rets, Lout, Ldem, hn, ho, hw, hd, hr⟩ := hl q
     exact ⟨n, Lown, rets, Lout, Ldem, hn, by simpa [VtKidsIn.loopK] using ho, hw, hd,

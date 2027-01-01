@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCN
 import LeanVM.Guest.B1.KeccakGkr.WinTab
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The layout in memory
@@ -21,6 +23,8 @@ On the layout (`Ctx`), with the callees' words in memory: the caller's words (`c
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -73,15 +77,15 @@ theorem ct_b96 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   memL_entry hc.bufs (by rw [bufA_eq]; simp)
 
 theorem ct_r67 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 67))) (cellsList (D.layer 0).S) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n v% "seg_run"))) (cellsList (D.layer 0).S) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 theorem ct_r612 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 612))) (cellsList D.S4) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n v% "gamma_run"))) (cellsList D.S4) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 theorem ct_rL (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 680 15)))) (cellsList D.sF.perm) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n (slP v% "slice" 15)))) (cellsList D.sF.perm) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 /-! ## The callees -/
@@ -115,15 +119,15 @@ theorem layer_lin_mem (hc : D.Ctx fs cert κ rd A fp fps outs dems)
 
 /-! ## The bases and the runs' addresses -/
 
-theorem ct_σ53 : D.σA fs cert rd A fp outs (.n 53) = ptr (vkB53 fs fp) := by
+theorem ct_σ53 : D.σA fs cert rd A fp outs (.n v% "rounds") = ptr (vkB53 fs fp) := by
   rw [σA_allocDyn (n := 52) (by simp [vkT, vkHeadT, vkRoundsT])]
   simp [w]
 
-theorem ct_σ92 : D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) := by
+theorem ct_σ92 : D.σA fs cert rd A fp outs (.n v% "claims") = ptr (D.b92 fs fp) := by
   rw [σA_alloc (n := 286) (by simp [vkT, vkFirstT])]
   simp [w]
 
-theorem ct_σ96 : D.σA fs cert rd A fp outs (.n 96) = ptr (D.b96 fs fp) := by
+theorem ct_σ96 : D.σA fs cert rd A fp outs (.n v% "inst_tree") = ptr (D.b96 fs fp) := by
   rw [σA_alloc (n := 30) (by simp [vkT, vkFirstT])]
   simp [w]
 

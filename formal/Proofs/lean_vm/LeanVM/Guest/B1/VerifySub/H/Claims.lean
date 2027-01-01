@@ -8,6 +8,7 @@
 
 module
 
+import LeanVM.Facts.LayoutNumbers
 import LeanVM.Guest.B1.VerifySub.H.Vt
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
 public import LeanVM.Guest.B1.Tables.Vt.AsmForms
@@ -86,11 +87,11 @@ theorem flatMap_rows {Y : Type} (F : Table → ℕ → List E → List Y) (G : T
 /-- Evaluation `k`'s table, by the tables' widths. -/
 def vsEvTab (k : ℕ) : ℕ :=
   (List.replicate 15 0 ++ List.replicate 15 1 ++ List.replicate 8 2 ++ List.replicate 13 3 ++
-    List.replicate 14 4 ++ List.replicate lit% vtKeccakWidth 5).getD k 0
+    List.replicate 14 4 ++ List.replicate lit% nKeccakCols 5).getD k 0
 
 theorem vsEvTab_blocks : (List.range lit% Tables.nColEvals).map vsEvTab =
     List.replicate 15 0 ++ List.replicate 15 1 ++ List.replicate 8 2 ++ List.replicate 13 3 ++
-      List.replicate 14 4 ++ List.replicate lit% vtKeccakWidth 5 := by decide +kernel
+      List.replicate 14 4 ++ List.replicate lit% nKeccakCols 5 := by decide +kernel
 
 theorem tables_widths_list : tables.map (·.width) = vtWd := by decide +kernel
 

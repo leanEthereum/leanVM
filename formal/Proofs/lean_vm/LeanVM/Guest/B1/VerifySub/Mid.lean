@@ -6,6 +6,7 @@
 
 module
 
+import LeanVM.Guest.LitRef
 public import LeanVM.Guest.B1.VerifySub.Template
 public import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.Bits.GPower
@@ -28,6 +29,8 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -64,17 +67,17 @@ theorem gen_pow_eq_iff {a b : ℕ} (ha : a < 2 ^ 40) (hb : b < 2 ^ 40) (h : gen 
 
 /-! ## The sizes -/
 
-/-- **The sizes**: the rate exponent (word `7` at `103`, `rate_sel = 114`) and the memory's log-size
-(word `0` at `27`, `g^logMem = 120`), `dims_g` (`119`), `kb` in the frame (`132 .. 139`) and
-`kappa_base` (`131`). -/
+/-- **The sizes**: the rate exponent (word `7` at `x@8`, `rate_sel = 114`) and the memory's log-size
+(word `0` at `x@1`, `g^logMem` at `g_log_mem`), `dims_g`, `kb` in the frame (`kb[0]` to `kb[7]`) and
+`kappa_base`. -/
 theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd))
     (h : Stmt.HoldsList C rd σ vsSizesT next kret) :
-    ∃ lir logMem : ℕ, 1 ≤ lir ∧ lir ≤ 4 ∧ σ (.n (val% «verify_sub» "x@8")) = eOfNat lir ∧ σ (.n (val% «verify_sub» "rate_sel")) = gen ^ (lir - 1) ∧
-      1 ≤ logMem ∧ logMem ≤ 30 ∧ σ (.n (val% «verify_sub» "x@1")) = eOfNat logMem ∧ σ (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem ∧
-      ∃ ds : List E, ds.length = Tables.nTables ∧ ReadsAt rd (σ (.n (val% «verify_sub» "dims_g"))) (gen ^ logMem :: ds) ∧
-        ReadsAt rd (σ (.n (val% «verify_sub» "kappa_base"))) (1 :: gen ^ logMem :: ds) ∧
-        (∀ s < Tables.nTables + 2, σ (.n ((val% «verify_sub» "kb[0]") + s)) = (1 :: gen ^ logMem :: ds).getD s 0) ∧ next := by
+    ∃ lir logMem : ℕ, 1 ≤ lir ∧ lir ≤ 4 ∧ σ (.n v% "x@8") = eOfNat lir ∧ σ (.n v% "rate_sel") = gen ^ (lir - 1) ∧
+      1 ≤ logMem ∧ logMem ≤ 30 ∧ σ (.n v% "x@1") = eOfNat logMem ∧ σ (.n v% "g_log_mem") = gen ^ logMem ∧
+      ∃ ds : List E, ds.length = Tables.nTables ∧ ReadsAt rd (σ (.n v% "dims_g")) (gen ^ logMem :: ds) ∧
+        ReadsAt rd (σ (.n v% "kappa_base")) (1 :: gen ^ logMem :: ds) ∧
+        (∀ s < Tables.nTables + 2, σ (.n (v% "kb[0]" + s)) = (1 :: gen ^ logMem :: ds).getD s 0) ∧ next := by
   rw [vsSizesT, show (List.range Tables.nTables) = [0, 1, 2, 3, 4, 5] from rfl,
     show (List.range (Tables.nTables + 2)) = [0, 1, 2, 3, 4, 5, 6, 7] from rfl] at h
   simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append, Stmt.HoldsList,
@@ -101,10 +104,11 @@ theorem vsSizesT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : 
     rw [hr50, h57, e56, show (2 : ℕ) = 2 ^ 1 from rfl, word_two_pow (by norm_num),
       ← pow_add] at m50
     exact gen_pow_eq_iff (by omega) (by omega) m50
-  have h62 : σ (.n (val% «verify_sub» "kb[0]")) = 1 := by rw [e62, word_one]
-  have h63 : σ (.n (val% «verify_sub» "kb[1]")) = gen ^ m := by rw [cp63, hr50]
+  have h62 : σ (.n v% "kb[0]") = 1 := by rw [e62, word_one]
+  have h63 : σ (.n v% "kb[1]") = gen ^ m := by rw [cp63, hr50]
   refine ⟨n, m, by omega, by omega, h39, by rw [h44, hne]; rfl, by omega, by omega, h15, hr50,
-    [σ (.n (val% «verify_sub» "kb[2]")), σ (.n (val% «verify_sub» "kb[3]")), σ (.n (val% «verify_sub» "kb[4]")), σ (.n (val% «verify_sub» "kb[5]")), σ (.n (val% «verify_sub» "kb[6]")), σ (.n (val% «verify_sub» "kb[7]"))], rfl, ?_, ?_,
+    [σ (.n v% "kb[2]"), σ (.n v% "kb[3]"), σ (.n v% "kb[4]"), σ (.n v% "kb[5]"), σ (.n v% "kb[6]"), σ (.n v% "kb[7]")],
+        rfl, ?_, ?_,
     fun s hs ↦ ?_, hn⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
@@ -169,24 +173,24 @@ theorem pushKappa_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) 
 
 /-- One push block: `g_squares[kb[src]·g^adj] = g^(2^(κ + adj))` read at `g_squares·kb[src]`,
 offset `adj`. -/
-theorem push_read (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares")))) {kb q a : V} {k adj : ℕ} (hk : k + adj < 34)
-    (hkb : σ kb = gen ^ k) (ha : σ a = σ (.n (val% «verify_sub» "g_squares")) * σ kb) (hq : LoadHolds rd (σ a) adj (σ q)) :
+theorem push_read (hexp : ExpTables rd (σ (.n v% "g_squares"))) {kb q a : V} {k adj : ℕ} (hk : k + adj < 34)
+    (hkb : σ kb = gen ^ k) (ha : σ a = σ (.n v% "g_squares") * σ kb) (hq : LoadHolds rd (σ a) adj (σ q)) :
     σ q = gen ^ 2 ^ (k + adj) := by
   rw [ha, hkb, loadHolds_mul_gen_pow] at hq
   exact loadHolds_unique hq (hexp.1 _ hk)
 
-theorem push_block (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares")))) {logMem : ℕ} {hs : List ℕ}
+theorem push_block (hexp : ExpTables rd (σ (.n v% "g_squares"))) {logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkbv : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
+    (hkbv : ∀ s < 8, σ (.n (v% "kb[0]" + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     {b : ℕ} (hb : b < nPush) {q a : V}
-    (ha : σ a = σ (.n (val% «verify_sub» "g_squares")) * σ (.n (132 + Tables.blockKappaSrc.getD b 0)))
+    (ha : σ a = σ (.n v% "g_squares") * σ (.n (v% "kb[0]" + Tables.blockKappaSrc.getD b 0)))
     (hq : LoadHolds rd (σ a) (Tables.blockKappaAdj b) (σ q)) :
     σ q = gen ^ 2 ^ pushKappa logMem hs b :=
   push_read hexp (pushKappa_lt hh hm hb) (hkbv _ (blockKappaSrc_lt b hb)) ha hq
 
-theorem push_loop (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares")))) {logMem : ℕ} {hs : List ℕ}
+theorem push_loop (hexp : ExpTables rd (σ (.n v% "g_squares"))) {logMem : ℕ} {hs : List ℕ}
     (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkbv : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0)) :
+    (hkbv : ∀ s < 8, σ (.n (v% "kb[0]" + s)) = gen ^ (([0, logMem] ++ hs).getD s 0)) :
     ∀ n < nPush, ∀ {nx : Prop},
       Stmt.HoldsList C rd σ ((List.range (n + 1)).flatMap vsPushStep) nx kret →
       σ (.n (vsPV n)) = gen ^ ((List.range (n + 1)).map fun b ↦ 2 ^ pushKappa logMem hs b).sum ∧ nx := by
@@ -199,7 +203,7 @@ theorem push_loop (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares")
       ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, vsLd, vsMul] at h
     obtain ⟨m, l, hn⟩ := h
     refine ⟨?_, hn⟩
-    rw [show vsPV 0 = 141 from rfl, push_block hexp hh hm hkbv (b := 0) (by have := nPush_eq; omega) m l]
+    rw [show vsPV 0 = v% "push_acc[0]" from rfl, push_block hexp hh hm hkbv (b := 0) (by have := nPush_eq; omega) m l]
     simp
   | succ n ih =>
     intro hn nx h
@@ -229,24 +233,24 @@ theorem push_sum_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (
   have := nPush_eq
   omega
 
-theorem vsPV_last : vsPV (nPush - 1) + 1 = 307 := by decide
+theorem vsPV_last : vsPV (nPush - 1) + 1 = v% "g_bus_mu" := by decide
 
-/-- **The push total**: the bus depth (`307`) is `g^(log2Ceil Σ)` over the push blocks'
+/-- **The push total**: the bus depth (`g_bus_mu`) is `g^(log2Ceil Σ)` over the push blocks'
 `Σ 2^κ_b`. -/
 theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
-    (hC : CallRel.Le C (coreProgram.Rel rd)) (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares"))))
+    (hC : CallRel.Le C (coreProgram.Rel rd)) (hexp : ExpTables rd (σ (.n v% "g_squares")))
     {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
-    (hkbv : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
+    (hkbv : ∀ s < 8, σ (.n (v% "kb[0]" + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     (h : Stmt.HoldsList C rd σ vsPushT next kret) :
-    σ (.n (val% «verify_sub» "g_bus_mu")) = gen ^ log2Ceil (pushTotal logMem hs) ∧ log2Ceil (pushTotal logMem hs) < 34 ∧
+    σ (.n v% "g_bus_mu") = gen ^ log2Ceil (pushTotal logMem hs) ∧ log2Ceil (pushTotal logMem hs) < 34 ∧
       next := by
   unfold vsPushT at h
   rw [holdsList_append, nPush_eq] at h
-  obtain ⟨hp, h⟩ := push_loop hexp hh hm hkbv 55 (by rw [nPush_eq]; norm_num) h
+  obtain ⟨hp, h⟩ := push_loop hexp hh hm hkbv (lit% (nPush - 1)) (by rw [nPush_eq]; norm_num) h
   simp only [Stmt.HoldsList, Stmt.Holds, vsCall, vsAlloc, List.map_cons, List.map_nil, Atom.Holds,
     true_and] at h
   obtain ⟨hc, hn⟩ := h
-  replace hp : σ (.n (vsPV 55)) = gen ^ pushTotal logMem hs := by rw [pushTotal, nPush_eq]; exact hp
+  replace hp : σ (.n (vsPV lit% (nPush - 1))) = gen ^ pushTotal logMem hs := by rw [pushTotal, nPush_eq]; exact hp
   have hr := (log2_holds.1 hκ hκ6 L _ _ (hrd ▸ hexp) rd hrd _).1 (hC _ _ _ hc)
   rw [hp, meaningLog2CeilExp_pow (by norm_num) (by have := push_sum_lt hh hm; omega)] at hr
   simp only [List.cons.injEq, and_true, Nat.zero_max] at hr

@@ -29,6 +29,8 @@ those (`VsReadsIn`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -37,13 +39,15 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The pointers read through, each an oracle's word, and how many words each is read at. -/
 def vsReadPtrs : List (ℕ × ℕ) :=
-  [(25, 11), (26, 6), (119, 7), (131, 8), (392, 4), (441, 30), (355, 13), (519, 34), (574, 13),
-    (838, 16), (839, 64), (6, lit% Tables.nClaims), (561, lit% Tables.nColEvals), (308, 19)]
+  [(25, 11), (26, 6), (v% "dims_g", 7), (v% "kappa_base", 8), (v% "bc_point", 4), (v% "fp_tree", 30), (v% "fs0@1", 13),
+    (v% "idx_tab", 34), (v% "sp", 13),
+    (v% "map_challenges", 16), (v% "c_table", 64), (6, lit% Tables.nClaims),
+        (v% "col_eval_words", lit% Tables.nColEvals), (v% "zeta", 19)]
 
 /-- A load's class: through an oracle's pointer, into the deferred claim's cells, a push block's
 square. -/
 def VsLoadOk (q : V × ℕ) : Prop :=
-  (∃ r ∈ vsReadPtrs, q.1 = .n r.1 ∧ q.2 < r.2) ∨ (q.1 = .n (val% «verify_sub» "defer_out") ∧ q.2 < 24) ∨
+  (∃ r ∈ vsReadPtrs, q.1 = .n r.1 ∧ q.2 < r.2) ∨ (q.1 = .n v% "defer_out" ∧ q.2 < 24) ∨
     (∃ b < nPush, q.1 = .n (vsPushP b) ∧ q.2 = Tables.blockKappaAdj b)
 
 instance (q : V × ℕ) : Decidable (VsLoadOk q) := by unfold VsLoadOk; infer_instance
@@ -57,7 +61,8 @@ cells, the push blocks' squares. -/
 structure VsReadsIn (w : ℕ → E) (args : List E) (hsW : List E) (R : ℕ → Prop) : Prop where
   buf : ∀ r ∈ vsReadPtrs, ∃ x, w r.1 = ptr x ∧ ∀ k < r.2, R (x + k)
   out : ∃ x, args.getD 5 0 = ptr x ∧ ∀ k < 24, R (x + k)
-  push : ∀ b < nPush, ∃ i, (args.getD 4 0 * (1 :: w 120 :: hsW).getD (Tables.blockKappaSrc.getD b 0) 0).limb 0 *
+  push : ∀ b < nPush, ∃ i, (args.getD 4 0 * (1 :: w v% "g_log_mem" :: hsW).getD (Tables.blockKappaSrc.getD b 0) 0).limb
+      0 *
     addressOfIndex (Tables.blockKappaAdj b) = addressOfIndex i ∧ R i
 
 section

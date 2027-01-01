@@ -24,10 +24,9 @@ Position `k < 47` (`PPos`): the coefficient read into `a` (`cursor[k]`); with a 
 the permutation of the waiting scalars (`kc`: its eight rate values, the first of the five
 capacity values it reads and the first of its thirteen outputs), the first one after the five loads
 of the state's cells `8..12` through the sponge's pointer (`ld`, `stLoadT`); the coefficient
-packed (`fs_pack` from `fb`), the reader `Σ_{i ∈ idx} μ_i` (a chain of additions from `rb`,
-`readerT`), the product `r = reader·a` and the running projection `acc = accPrev + r`
-(`prodPosT`). `prodPos_facts` reads the facts off a position; `spChain_sound` follows the sponge
-through the positions (its capacity values and its waiting cells, `SpOk`).
+packed (`fs_pack` from `fb`), the product `r = reader·a` by its reader (the value `muB + rd`) and the running
+projection `acc = accPrev + r` (`prodPosT`). `prodPositions` computes them. `prodPos_facts` reads the facts off a
+position; `spChain_sound` follows the sponge through the positions (its capacity values and its waiting cells, `SpOk`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -40,35 +39,32 @@ open LeanVM.Protocol.KeccakGkr
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-/-- One position of the product's section: its value numbers. -/
+/-- One position of the product's section: its value numbers, its reader's from the instance weights'. -/
 structure PPos where
   a : ℕ
   ld : Option ℕ
   kc : Option (List ℕ × ℕ × ℕ)
   fb : ℕ
-  idx : List ℕ
-  rb : ℕ
+  rd : ℕ
   r : ℕ
   accPrev : Option ℕ
   acc : ℕ
   deriving Inhabited
 
-/-- The additions after the first: `nv = prev + μ_j`. -/
-def readerChainT (muB : ℕ) : List ℕ → ℕ → ℕ → List Stmt
-  | [], _, _ => []
-  | j :: rest, prev, nv => .atom (.add (.n nv) (.n prev) (.n (muB + j))) :: readerChainT muB rest nv (nv + 1)
-
-/-- The reader's additions from `rb`. -/
-def readerT (muB : ℕ) : List ℕ → ℕ → List Stmt
-  | i0 :: i1 :: rest, rb => .atom (.add (.n rb) (.n (muB + i0)) (.n (muB + i1))) ::
-      readerChainT muB rest rb (rb + 1)
-  | _, _ => []
-
-/-- The reader's value. -/
-def readerOut (muB : ℕ) (idx : List ℕ) (rb : ℕ) : ℕ :=
-  match idx with
-  | [i] => muB + i
-  | _ => rb + idx.length - 2
+/-- **The positions of the readers `rds`** from the value `a`, the cells `pend` waiting, the running sum at `acc`. A
+full queue (eight cells) is permuted first, on the five capacity values from `cb`, which the first permutation loads,
+into the thirteen values of its run. -/
+def prodPositions : List ℕ → ℕ → List ℕ → Option ℕ → Option ℕ → List PPos
+  | [], _, _, _, _ => []
+  | rd :: rds, a, pend, cb, acc =>
+    let full := pend.length == 8
+    let ld := if full && cb.isNone then some (a + 1) else none
+    let o := if ld.isSome then a + 6 else a + 1
+    let fb := if full then o + 13 else a + 1
+    let sum := if acc.isSome then fb + 9 else fb + 8
+    ⟨a, ld, if full then some (pend, cb.getD (a + 1), o) else none, fb, rd, fb + 8, acc, sum⟩ ::
+      prodPositions rds (sum + 1) ((if full then [] else pend) ++ [fb + 5, fb + 7])
+        (if full then some (o + 8) else cb) (some sum)
 
 /-- Position `k`, the sponge's pointer `fs`. -/
 def prodPosT (fs cur : V) (muB k : ℕ) (p : PPos) : List Stmt :=
@@ -79,8 +75,7 @@ def prodPosT (fs cur : V) (muB k : ℕ) (p : PPos) : List Stmt :=
     (match p.kc with
       | some (ins, cb, o) => [permA (ins.map .n ++ vRun cb 5) (vRun o 13)]
       | none => []) ⧺
-    fsPackT (.n p.a) p.fb dsObserve ⧺ readerT muB p.idx p.rb ⧺
-    [.atom (.mul (.n p.r) (.n (readerOut muB p.idx p.rb)) (.n p.a))] ⧺
+    fsPackT (.n p.a) p.fb dsObserve ⧺ [.atom (.mul (.n p.r) (.n (muB + p.rd)) (.n p.a))] ⧺
     (match p.accPrev with
       | some q => [.atom (.add (.n p.acc) (.n q) (.n p.r))]
       | none => [])
@@ -92,47 +87,6 @@ def prodTFrom (fs cur : V) (muB : ℕ) : ℕ → List PPos → List Stmt
 
 /-- The section: the positions of a table. -/
 def prodT (fs cur : V) (muB : ℕ) (tab : List PPos) : List Stmt := prodTFrom fs cur muB 0 tab
-
-/-! ## The reader -/
-
-/-- The reader's chain of additions, from `prev`: the last value is `prev` plus the indices'
-weights. -/
-theorem readerChain_val {muB : ℕ} : ∀ (rest : List ℕ) (prev nv : ℕ),
-    (∀ a, Stmt.atom a ∈ readerChainT muB rest prev nv → a.Holds rd σ) → rest ≠ [] →
-    σ (.n (nv + rest.length - 1)) = σ (.n prev) + (rest.map fun j ↦ σ (.n (muB + j))).sum
-  | [], _, _, _, h => absurd rfl h
-  | [j], prev, nv, H, _ => by
-    have h0 := H (.add (.n nv) (.n prev) (.n (muB + j))) (by simp [readerChainT])
-    simp only [Atom.Holds] at h0
-    simpa using h0
-  | j :: j' :: rest, prev, nv, H, _ => by
-    have h0 := H (.add (.n nv) (.n prev) (.n (muB + j))) (by simp [readerChainT])
-    simp only [Atom.Holds] at h0
-    have ih := readerChain_val (j' :: rest) nv (nv + 1)
-      (fun a ha ↦ H a (by rw [readerChainT]; exact List.mem_cons_of_mem _ ha)) (by simp)
-    simp only [List.length_cons, List.map_cons, List.sum_cons] at ih ⊢
-    rw [show nv + (rest.length + 1 + 1) - 1 = nv + 1 + (rest.length + 1) - 1 by omega, ih, h0]
-    ring
-
-/-- **The reader's value**: the sum of the weights of its indices. -/
-theorem reader_val {muB rb : ℕ} {idx : List ℕ}
-    (H : ∀ a, Stmt.atom a ∈ readerT muB idx rb → a.Holds rd σ) (hne : idx ≠ []) :
-    σ (.n (readerOut muB idx rb)) = (idx.map fun i ↦ σ (.n (muB + i))).sum := by
-  match idx, hne with
-  | [i], _ => simp [readerOut]
-  | i0 :: i1 :: rest, _ =>
-    have h0 := H (.add (.n rb) (.n (muB + i0)) (.n (muB + i1))) (by simp [readerT])
-    simp only [Atom.Holds] at h0
-    have hro : readerOut muB (i0 :: i1 :: rest) rb = rb + rest.length := by
-      simp only [readerOut, List.length_cons]; omega
-    rw [hro]
-    rcases rest with _ | ⟨j, rest⟩
-    · simp [h0]
-    · have := readerChain_val (muB := muB) (j :: rest) rb (rb + 1)
-        (fun a ha ↦ H a (by rw [readerT]; exact List.mem_cons_of_mem _ ha)) (by simp)
-      simp only [List.length_cons, List.map_cons, List.sum_cons] at this ⊢
-      rw [show rb + (rest.length + 1) = rb + 1 + (rest.length + 1) - 1 by omega, this, h0]
-      ring
 
 /-! ## One position -/
 
@@ -149,26 +103,18 @@ theorem prodPos_facts {fs cur : V} {muB k : ℕ} {p : PPos}
     (∀ ins cb o, p.kc = some (ins, cb, o) →
       (Atom.keccak (ins.map .n ++ vRun cb 5) (vRun o 13) fsFlags).Holds rd σ) ∧
     FsPackOk σ (.n p.a) p.fb dsObserve ∧
-    (∀ a, Stmt.atom a ∈ readerT muB p.idx p.rb → a.Holds rd σ) ∧
-    σ (.n p.r) = σ (.n (readerOut muB p.idx p.rb)) * σ (.n p.a) ∧
+    σ (.n p.r) = σ (.n (muB + p.rd)) * σ (.n p.a) ∧
     (∀ q, p.accPrev = some q → σ (.n p.acc) = σ (.n q) + σ (.n p.r)) := by
-  have hm : ∀ a, (Stmt.atom a ∈ fsPackT (.n p.a) p.fb dsObserve ∨
-      Stmt.atom a ∈ readerT muB p.idx p.rb) → Stmt.atom a ∈ prodPosT fs cur muB k p := by
-    intro a ha
-    simp only [prodPosT, List.mem_append]
-    rcases ha with ha | ha
-    · exact Or.inl (Or.inl (Or.inl (Or.inr ha)))
-    · exact Or.inl (Or.inl (Or.inr ha))
-  refine ⟨?_, ?_, ?_, ?_, fun a ha ↦ H a (hm a (Or.inr ha)), ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact H (.load (.n p.a) cur k) (by simp [prodPosT])
   · exact fun b hb j hj ↦ H (.load (.n (b + j)) fs (8 + j))
       (by interval_cases j <;> simp [prodPosT, hb, stLoadT])
   · intro ins cb o hk
     exact H _ (by simp [prodPosT, hk, permA])
   · have := (holdsList_atoms (C := fun _ _ _ ↦ True) (allAtoms_fsPackT (.n p.a) p.fb dsObserve) True
-      (fun _ ↦ False)).2 ⟨fun a ha ↦ H a (hm a (Or.inl ha)), trivial⟩
+      (fun _ ↦ False)).2 ⟨fun a ha ↦ H a (by simp [prodPosT, ha]), trivial⟩
     exact ((holds_fsPackT (C := fun _ _ _ ↦ True) _ _ _ _ _).1 this).1
-  · exact H (.mul (.n p.r) (.n (readerOut muB p.idx p.rb)) (.n p.a)) (by simp [prodPosT])
+  · exact H (.mul (.n p.r) (.n (muB + p.rd)) (.n p.a)) (by simp [prodPosT])
   · intro q hq
     exact H (.add (.n p.acc) (.n q) (.n p.r)) (by simp [prodPosT, hq])
 
@@ -369,12 +315,11 @@ def ov (σ : Val) : Option ℕ → E
 /-- The projection's reader of bit `b`: the indices of the masks with bit `b`. -/
 def projIdx (b : ℕ) : List ℕ := (List.range 16).filter fun i ↦ (projectLit.getD i 0).testBit b
 
-/-- The running sum's checks from position `k`: each reader is `R`'s (the indices of its
-values above `muB`), the first sum is the first product. -/
-def accOk (R : ℕ → List ℕ) : Option ℕ → ℕ → List PPos → Bool
+/-- The running sum's checks from position `k`: each reader is `R`'s, the first sum is the first product. -/
+def accOk (R : ℕ → ℕ) : Option ℕ → ℕ → List PPos → Bool
   | _, _, [] => true
-  | prev, k, p :: ps => p.accPrev == prev && p.idx == R k && p.idx != [] &&
-      (prev.isSome || p.acc == p.r) && accOk R (some p.acc) (k + 1) ps
+  | prev, k, p :: ps => p.accPrev == prev && p.rd == R k && (prev.isSome || p.acc == p.r) &&
+      accOk R (some p.acc) (k + 1) ps
 
 /-- The last running sum. -/
 def accLast : Option ℕ → List PPos → Option ℕ
@@ -382,22 +327,21 @@ def accLast : Option ℕ → List PPos → Option ℕ
   | _, p :: ps => accLast (some p.acc) ps
 
 /-- **The running sum**: the readers times the coefficients. -/
-theorem accOk_sound {fs cur : V} {muB : ℕ} {R : ℕ → List ℕ} : ∀ (ps : List PPos) (prev : Option ℕ)
+theorem accOk_sound {fs cur : V} {muB : ℕ} {R : ℕ → ℕ} : ∀ (ps : List PPos) (prev : Option ℕ)
     (k : ℕ), accOk R prev k ps = true →
     (∀ a, Stmt.atom a ∈ prodTFrom fs cur muB k ps → a.Holds rd σ) →
     ov σ (accLast prev ps) = ov σ prev + ((List.range ps.length).map fun j ↦
-      ((R (k + j)).map fun i ↦ σ (.n (muB + i))).sum * σ (.n (ps.getD j default).a)).sum
+      σ (.n (muB + R (k + j))) * σ (.n (ps.getD j default).a)).sum
   | [], prev, _, _, _ => by simp [accLast]
   | p :: ps, prev, k, hok, H => by
     obtain ⟨H0, H1⟩ := prodTFrom_cons_mem H
-    obtain ⟨-, -, -, -, hrd, hr, hacc⟩ := prodPos_facts H0
-    simp only [accOk, Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, Bool.or_eq_true,
+    obtain ⟨-, -, -, -, hr, hacc⟩ := prodPos_facts H0
+    simp only [accOk, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true,
       Option.isSome_iff_ne_none] at hok
-    obtain ⟨⟨⟨⟨hprev, hidx⟩, hne⟩, hfirst⟩, hrest⟩ := hok
+    obtain ⟨⟨⟨hprev, hrd⟩, hfirst⟩, hrest⟩ := hok
     have ih := accOk_sound ps (some p.acc) (k + 1) hrest H1
-    have hv : σ (.n p.acc) = ov σ prev +
-        ((R k).map fun i ↦ σ (.n (muB + i))).sum * σ (.n p.a) := by
-      rw [← hidx, ← reader_val hrd hne, ← hr]
+    have hv : σ (.n p.acc) = ov σ prev + σ (.n (muB + R k)) * σ (.n p.a) := by
+      rw [← hrd, ← hr]
       rcases prev with _ | q
       · have : p.acc = p.r := by simpa using hfirst
         simp [ov, this]
