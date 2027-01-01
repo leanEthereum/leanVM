@@ -186,7 +186,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
     · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gc _ (by simp [challengeT]))
     · exact holds_of_pure rfl (gc _ (by simp [challengeT]))
   -- the challenge's value
-  have v15 : σ (.n (c + 14)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1 := by
+  have v14 : σ (.n (c + 14)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1 := by
     have p1 : FsPackOk σ (.n (b + 1)) (b + 1 + 1) dsObserve := (fsNextT_facts (rd := rd) (σ := σ) H1').2
     have p2 : FsPackOk σ (.n (b + 10)) (b + 10 + 1) dsObserve := (fsNextT_facts (rd := rd) (σ := σ) H2').2
     obtain ⟨q1, -, -⟩ := sq2_run (b := b) (z := z) (c := c) p1 p2 hz hcap hk (challengeT_facts HC)
@@ -218,7 +218,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
         fun x hx ↦ hg (.atom x) (by simp only [packRoundT, List.mem_append]; exact Or.inr hx)
       simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact VerifySub.holds_store s4 (gt _ (by simp)) (by rw [v15]; exact lch)
+      · exact VerifySub.holds_store s4 (gt _ (by simp)) (by rw [v14]; exact lch)
       · exact holds_of_pure rfl (gt _ (by simp))
       · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gt _ (by simp))
       · exact holds_of_pure rfl (gt _ (by simp))
@@ -226,7 +226,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
       · exact holds_of_pure rfl (gt _ (by simp))
       · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gt _ (by simp))
       · exact holds_of_pure rfl (gt _ (by simp))
-  refine ⟨H, v15, ?_⟩
+  refine ⟨H, v14, ?_⟩
   obtain ⟨-, -, -, -, F⟩ := packRound_run H
   obtain ⟨-, f2, f3, -⟩ := F hz T hcap
   have er : σ (.n b) = r := loadHolds_unique (H (.load (.n b) pp q) (by simp [packRoundT])) lr

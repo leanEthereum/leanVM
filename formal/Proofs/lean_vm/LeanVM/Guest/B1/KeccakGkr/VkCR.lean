@@ -268,20 +268,20 @@ theorem vk_runs_apart
     (hne : r + 12 ≤ r' ∨ r' + 12 ≤ r) :
     cert fn_idx% «verify_keccak» (.n r) + 12 ≤ cert fn_idx% «verify_keccak» (.n r') ∨
       cert fn_idx% «verify_keccak» (.n r') + 12 ≤ cert fn_idx% «verify_keccak» (.n r) := by
-  rw [vRun_13] at hm hm'
+  rw [vRun_12] at hm hm'
   by_contra hc
   rcases le_total (cert fn_idx% «verify_keccak» (.n r)) (cert fn_idx% «verify_keccak» (.n r')) with h | h
   · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm) (mem_blockAtoms hm')
       (cert fn_idx% «verify_keccak» (.n r') - cert fn_idx% «verify_keccak» (.n r)) (by simp; omega) 0
       (by simp) (by omega)
-    rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
+    rw [vRun12_get _ _ (by omega), vRun12_get _ _ (by omega)] at e
     have := congrArg V.idx e
     simp only at this
     omega
   · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm') (mem_blockAtoms hm)
       (cert fn_idx% «verify_keccak» (.n r) - cert fn_idx% «verify_keccak» (.n r')) (by simp; omega) 0
       (by simp) (by omega)
-    rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
+    rw [vRun12_get _ _ (by omega), vRun12_get _ _ (by omega)] at e
     have := congrArg V.idx e
     simp only at this
     omega
