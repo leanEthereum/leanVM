@@ -31,7 +31,7 @@ after another from pc
 `0` (`consecutive`, decided once per program), `assemble_fetch` gives the instruction at every pc
 of every function, by a proof that evaluates nothing but the one instruction asked for.
 
-A `KECCAK`'s thirteen read words are at the offsets `keccakIns` (`o0..o8`, then the run from `o9`)
+A `KECCAK`'s twelve read words are at the offsets `keccakIns` (`o0..o8`, then the run from `o9`)
 and the words of its output run at `out + k`, `k` below
 `keccakOutCount`; `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's addresses
 into these offsets.
@@ -45,16 +45,16 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Instructions -/
 
-/-- The frame offset of read word `c < 13` of `OffsetInstruction.keccak o0 … o8 o9 _`: `o0, …, o8`, then
-`o9 + k` (`k < 4`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
+/-- The frame offset of read word `c < 12` of `OffsetInstruction.keccak o0 … o8 o9 _`: `o0, …, o8`, then
+`o9 + k` (`k < 3`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
 def keccakInOff (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c : ℕ) : ℕ :=
   if c = 0 then o0 else if c = 1 then o1 else if c = 2 then o2 else if c = 3 then o3
   else if c = 4 then o4 else if c = 5 then o5 else if c = 6 then o6 else if c = 7 then o7
   else if c = 8 then o8 else o9 + (c - 9)
 
-/-- The frame offsets of the thirteen words a `KECCAK` reads, in order. -/
+/-- The frame offsets of the twelve words a `KECCAK` reads, in order. -/
 def keccakIns (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 : ℕ) : List ℕ :=
-  (List.range 13).map (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9)
+  (List.range 12).map (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9)
 
 /-- Whether an instruction is a `JUMP`, the one that may not fall through. -/
 def OffsetInstruction.isJump : OffsetInstruction → Bool
@@ -87,7 +87,7 @@ def consecutive : ℕ → List CompiledFunction → ℕ → Bool
 
 /-- `KECCAK`'s read offsets in offset form: read word `c` of the instruction
 `toLeanIsaInstruction` gives is at the frame offset `keccakInOff … c`. -/
-theorem keccakInputCellOffset_gpow (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 : ℕ) (c : Fin 13) :
+theorem keccakInputCellOffset_gpow (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 : ℕ) (c : Fin 12) :
     keccakInputCellOffset
         #v[addressOfIndex o0, addressOfIndex o1, addressOfIndex o2, addressOfIndex o3, addressOfIndex o4,
           addressOfIndex o5, addressOfIndex o6, addressOfIndex o7, addressOfIndex o8]
@@ -103,10 +103,10 @@ theorem keccakOutOffset_gpow (out k : ℕ) : g ^ k * addressOfIndex out = addres
 
 theorem keccakIns_eq (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 : ℕ) :
     keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 =
-      [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o9 + 1, o9 + 2, o9 + 3] := by
+      [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o9 + 1, o9 + 2] := by
   simp [keccakIns, keccakInOff, List.range_succ]
 
-theorem keccakIns_getD (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 : ℕ) {c : ℕ} (hc : c < 13) :
+theorem keccakIns_getD (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 : ℕ) {c : ℕ} (hc : c < 12) :
     (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9).getD c 0 =
       keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c := by
   simp [keccakIns, hc]
