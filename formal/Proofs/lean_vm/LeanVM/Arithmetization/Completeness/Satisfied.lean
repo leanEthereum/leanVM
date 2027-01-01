@@ -138,7 +138,7 @@ theorem skelWitness_sends (prog : LeanIsaProgram) (input : PublicInput) {κ : �
   refine List.Perm.append_left _ ?_
   have h := fun op ↦ opRows_sends img (skelRows img S) op
     (skelWitness prog input img S hκ hrows).data hR n
-  exact (h .xor).append ((h .mulNative).append ((h .setConstant).append ((h .deref).append
+  exact (h .xor).append ((h .gfmul).append ((h .set).append ((h .deref).append
     ((h .jump).append ((h .keccak).append (List.Perm.refl _))))))
 
 /-- **The six tables hold the rows of `R` regrouped by opcode**: on every channel their messages
@@ -582,7 +582,7 @@ theorem skelWitness_counts_nonzero (prog : LeanIsaProgram) (input : PublicInput)
   have hop : ∃ op, t₀.component = opComponent op ∧ t₀.table = opRows img (skelRows img S) op := by
     simp only [skelTables, List.take, List.mem_cons, List.not_mem_nil, or_false] at ht₀
     rcases ht₀ with rfl | rfl | rfl | rfl | rfl | rfl
-    exacts [⟨.xor, rfl, rfl⟩, ⟨.mulNative, rfl, rfl⟩, ⟨.setConstant, rfl, rfl⟩,
+    exacts [⟨.xor, rfl, rfl⟩, ⟨.gfmul, rfl, rfl⟩, ⟨.set, rfl, rfl⟩,
       ⟨.deref, rfl, rfl⟩, ⟨.jump, rfl, rfl⟩, ⟨.keccak, rfl, rfl⟩]
   obtain ⟨op, hc, htab⟩ := hop
   have hmem := mem_interactions_sends _ hi

@@ -12,7 +12,7 @@ satisfying the statement; `constraintSoundness` extracts from that witness a tra
 execution on the witness's image, and its step count is the run's, `1` (runs are deterministic and
 halt in the final state, `run_steps_unique`).
 
-**The hypotheses of Lemma 6.3 are load-bearing.** A zero count is closed under multiplication by
+**The hypotheses of Lemma `lem:invcnt` are load-bearing.** A zero count is closed under multiplication by
 `g` (`zero_closed`), and so are the `2^64 - 1` powers of `g` (`powers_closed`): neither the nonzero
 count product nor the read bound can be dropped from the lookup argument. Soundness puts no
 condition on the program: the machine halts in the final state, so a `JUMP` in the last slot,
@@ -94,14 +94,14 @@ theorem bad_roundtrip :
   obtain rfl := eq_of_heq himg
   exact run_steps_unique hv.2 badTrace_valid.2
 
-/-! ## Lemma 6.3 needs its hypotheses -/
+/-! ## Lemma `lem:invcnt` needs its hypotheses -/
 
 /-- A zero count is closed under multiplication by `g`: the nonzero count product is
 load-bearing. -/
 theorem zero_closed : (([0] : List K).map (g * ·)).Perm [0] := by
   simp
 
-/-- Without the nonzero hypothesis, Lemma 6.3 fails. -/
+/-- Without the nonzero hypothesis, Lemma `lem:invcnt` fails. -/
 example : ¬ ∀ P : List K, (P.map (g * ·)).Perm P → P.length < 2 ^ 64 - 1 → P = [] :=
   fun h ↦ List.cons_ne_nil _ _ (h [0] zero_closed (by decide))
 
@@ -122,7 +122,7 @@ theorem powers_closed :
   conv_rhs => rw [List.range_succ_eq_map, List.map_cons, List.map_map]
   exact List.perm_append_singleton _ _
 
-/-- Without the read bound, Lemma 6.3 fails. -/
+/-- Without the read bound, Lemma `lem:invcnt` fails. -/
 example : ¬ ∀ P : List K, (∀ c ∈ P, c ≠ 0) → (P.map (g * ·)).Perm P → P = [] := fun h ↦ by
   have := h _ (fun c hc ↦ by
     obtain ⟨i, -, rfl⟩ := List.mem_map.mp hc

@@ -58,8 +58,8 @@ const MODULE: usize = 16384;
 pub fn lean_op(op: &Op) -> String {
     match *op {
         Op::Xor { a, b, c } => format!("LeanIsaInstruction.xor (a {a}) (a {b}) (a {c})"),
-        Op::Mul { a, b, c } => format!("LeanIsaInstruction.mulNative (a {a}) (a {b}) (a {c})"),
-        Op::Set { o, k } => format!("LeanIsaInstruction.setConstant (a {o}) (k {} {} {})", k.c0, k.c1, k.c2),
+        Op::Mul { a, b, c } => format!("LeanIsaInstruction.gfmul (a {a}) (a {b}) (a {c})"),
+        Op::Set { o, k } => format!("LeanIsaInstruction.set (a {o}) (k {} {} {})", k.c0, k.c1, k.c2),
         Op::Deref { o1, o2, o3 } => format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3})"),
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak { o, out, flags } => {

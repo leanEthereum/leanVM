@@ -22,11 +22,11 @@ The two columns both parties know, at leanVM revision
 * **The index column** holds the address `g ^ i` at cell `i`. It is the geometric table of
   `ToCompPoly/BitProductTable.lean` at the generator, so its extension is a product of one
   factor per coordinate, `∏_k (1 + ζ_k (1 + g^(2^k)))` in characteristic two
-  (specification §6.5, `doc/leanvm/body/06-bus-interactions.tex`).
+  (specification §sec:idxcol, `doc/leanvm/body/05-proving.tex`).
 * **The bytecode column** is the program as one table on `logSize + 4` variables: the
   instruction index in the low `logSize` coordinates, the slot in the high four, low bit first.
-  The layout follows specification §8.1
-  (`doc/leanvm/body/08-end-to-end-protocol.tex`) and
+  The layout follows specification §sec:e2e-bc
+  (`doc/leanvm/body/06-end-to-end-protocol.tex`) and
   `crates/lean_vm_core/src/leaf.rs`; the Rust verifier evaluates the same table at
   `(zeta, alpha)` (`crates/verifier/src/bus.rs`, with `bytecode.rs`; the
   prover-side `bytecode_claim`, `leaf.rs` at `a386121f`, is removed at `127510d1`). The
@@ -61,7 +61,7 @@ theorem idxColumn_eval {κ : ℕ} (z : Vector E κ) :
     eval₂Mle (idxColumn κ).values (algebraMap K E) z = idxColumnEval z :=
   eval₂Mle_powersTable (algebraMap K E) g κ z
 
-/-- The evaluator as the specification writes it in characteristic two (§6.5):
+/-- The evaluator as the specification writes it in characteristic two (§sec:idxcol):
 `∏_k (1 + ζ_k (1 + g^(2^k)))`. -/
 theorem idxColumnEval_eq {κ : ℕ} (z : Vector E κ) :
     idxColumnEval z = ∏ k : Fin κ, (1 + z[k] * (1 + algebraMap K E (g ^ (2 ^ k.val)))) := by

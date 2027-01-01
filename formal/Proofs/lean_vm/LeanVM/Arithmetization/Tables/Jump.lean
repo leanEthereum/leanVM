@@ -24,8 +24,8 @@ import LeanVM.Parameters.Field
 At Clean pin `b41c196b`. The columns are
 `crates/lean_vm_core/src/tables.rs` (`mod jump`, in that order), the two identities
 `tables.rs` (`JumpTable::constraint`, weighted `pows[0]` and `pows[1]`), the flushes
-`tables.rs` (`JumpTable::flushes`), matching specification §7.5
-(`doc/leanvm/body/07-instruction-tables.tex`).
+`tables.rs` (`JumpTable::flushes`), matching specification §sec:tab-jump
+(`doc/leanvm/body/04-leanvm-arithmetization.tex`).
 
 **The row** `JumpRow` is the column list: `pc, fp`; the operands `o_c, o_d, o_f`; the condition
 `v_cond`, the destination `v_pc` and the frame `v_fp`, each a single `K` limb; the memory counts
@@ -123,7 +123,7 @@ structure JumpRow (F : Type) where
 
 /-! ## The residuals -/
 
-/-- The two residuals force the indicator: `b = [c ≠ 0]` (specification §7.5). -/
+/-- The two residuals force the indicator: `b = [c ≠ 0]` (specification §sec:tab-jump). -/
 theorem flags_sound {c w b : K} (h1 : b + c * w = 0) (h2 : c * (b + 1) = 0) :
     b = if c = 0 then 0 else 1 := by
   split_ifs with hc
@@ -195,7 +195,7 @@ private theorem jump_entry (a b c : K) :
 
 /-! ## The table -/
 
-/-- The `JUMP` table (specification §7.5; `tables.rs`): the witnesses `w`, `b`, the two
+/-- The `JUMP` table (specification §sec:tab-jump; `tables.rs`): the witnesses `w`, `b`, the two
 residual constraints, the state pull and the push of the derived successor, the bytecode read
 of `(JMP, o_c, o_d, o_f, 0, 0, 0, 0)`, and the three single-limb reads. Returns the pushed
 successor. -/

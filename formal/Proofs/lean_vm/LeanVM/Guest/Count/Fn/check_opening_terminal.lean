@@ -27,7 +27,7 @@ noncomputable def kCsW (op : Opcode) : ℕ :=
   B1.lmax ((List.range 32).map fun κ => kuSB op (B1.Tables.lName B1.columnSelectorS κ))
 
 /-- The column selectors' certificates at every opcode, in one decision: the opcodes share the selectors' names. -/
-theorem cs_okW_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all (fun op =>
+theorem cs_okW_all : [Opcode.xor, .gfmul, .set, .deref, .jump, .keccak].all (fun op =>
     (List.range 32).all fun κ => kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) =
       true := by
   decide +kernel

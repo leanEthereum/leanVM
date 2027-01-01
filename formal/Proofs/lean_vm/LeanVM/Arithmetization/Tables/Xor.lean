@@ -23,9 +23,9 @@ import LeanVM.Parameters.Field
 At Clean pin `b41c196b`. The columns
 are `crates/lean_vm_core/src/tables.rs` (`mod arith`, in that order), the flushes
 `tables.rs` (`Arith::flushes` with `is_xor`), the result coordinates `tables.rs`
-(`arith_result`, the lane-wise sum), all matching specification §7.1
-(`doc/leanvm/body/07-instruction-tables.tex`). There is no constraint: the bus balance is
-the assertion `[o_C] = [o_A] + [o_B]` (§5, "M3").
+(`arith_result`, the lane-wise sum), all matching specification §sec:tab-xor
+(`doc/leanvm/body/04-leanvm-arithmetization.tex`). There is no constraint: the bus balance is
+the assertion `[o_C] = [o_A] + [o_B]` (§sec:arith, "M3").
 
 **The row** `XorRow` is the column list: `pc, fp`; the operands `o_A, o_B, o_C`; the two read
 words `v_A, v_B` as three limbs each; the memory counts `r_A, r_B, r_C`; the bytecode count
@@ -189,7 +189,7 @@ private theorem xor_entry (a b c : K) :
 
 /-! ## The table -/
 
-/-- The `XOR` table (specification §7.1; `tables.rs`): state step, bytecode read of
+/-- The `XOR` table (specification §sec:tab-xor; `tables.rs`): state step, bytecode read of
 `(XOR, o_A, o_B, o_C, 0, 0, 0, 0)`, the two operand reads, and the result read carrying the
 limb-wise sum. Returns the pushed successor `(g·pc, fp)`. -/
 def xorTable : GeneralFormalCircuit K XorRow Registers where

@@ -19,7 +19,7 @@ public import Mathlib.Data.Set.Card
 /-!
 # The commitment's OOD binding
 
-`readOod μ` (`crates/verifier/src/lib.rs`, `read_ood`; Annex B, the Commit step) draws
+`readOod μ` (`crates/verifier/src/lib.rs`, `read_ood`; Annex C, the Commit step) draws
 `z₀ ∈ E^μ`, reads `y₀` and returns the claim `(eq(z₀, ·), y₀)` (`oodClaim`), which joins the
 stacked opening's claims last. The members of the commitment's list, at most `L₀`, have pairwise
 distinct multilinears at `z₀` except with probability at most `C(L₀, 2)·μ/|E|` (Schwartz-Zippel),

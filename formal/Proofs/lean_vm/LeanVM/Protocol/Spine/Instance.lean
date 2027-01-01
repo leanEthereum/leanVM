@@ -17,11 +17,11 @@ public import CompPoly.Multivariate.Basic
 
 An `M3Instance` is everything the verifier reads about an arithmetization: the tables with their
 log-heights and widths; per table, the bus flushes, each a side and sixteen coordinate
-polynomials with the domain separator first (§5.1); a bound `d` on their total degree (leanVM's
+polynomials with the domain separator first (§sec:m3); a bound `d` on their total degree (leanVM's
 is 2); the count
-columns whose cells must be nonzero (§6.2); the boundary blocks, tuples the verifier's side of
+columns whose cells must be nonzero (§sec:lookup); the boundary blocks, tuples the verifier's side of
 the bus provides or consumes, with constant, publicly known, statement-given or committed
-coordinates (§5.4; leanISA's public input is read by two such tuples, `sec:memchan`); the
+coordinates (§sec:leafstack; leanISA's public input is read by two such tuples, `sec:memchan`); the
 layout of every column inside the one committed stack `q`; the columns that are not committed but
 derived from the stack (`derived`: for leanISA, the `KECCAK` table's output lanes, Keccak-f[1600]
 of its input lanes, which no opening reads; their claims are the Keccak reduction's); and, where
@@ -37,13 +37,13 @@ bus's leaf stacks, and the claim counts (`busClaims`, `tableClaims`) are how man
 claims the phases pool.
 
 A *constraint*, a polynomial in a row's columns that must vanish on every executed row, has no
-clause of its own (§6, `sec:constraints`): the table pushes its constraints' values and pulls as
+clause of its own (§sec:omc, `sec:constraints`): the table pushes its constraints' values and pulls as
 many zeros under a separator no other flush carries, so balance makes every constraint vanish on
 every executed row.
 
 Each table also has a row count `rows j ≤ 2 ^ τ j`, the announced one: its rows `x < rows j`
 are the *executed* rows, the others *padding* rows, which an honest prover fills with the
-public row `padRow j` (§8.3). `M3Holds I input q` is the relation: the tuples the executed rows
+public row `padRow j` (§sec:e2e-pad). `M3Holds I input q` is the relation: the tuples the executed rows
 and the boundary push and pull are one multiset (a
 permutation, counted in the integers: in characteristic two a tuple pushed twice and never
 pulled would sum to zero), executed count cells are nonzero, the Keccak predicate holds of its
@@ -97,8 +97,8 @@ def Layout.readWith {μ : ℕ} {ι : Type} {κ : ι → ℕ}
 /-- How a point of a column of height `2 ^ κ c` lifts to a point of the stack of height `2 ^ μ`
 (for an aligned block at selector bits `sel`, `extend c z = (z, sel)`; for a strided slot, the
 slot's bits below the point), with the one law that reading the column through the lift and
-evaluating it equals evaluating the stack at the lifted point (§4.1, the stacking identity, and
-§5.4, equation (2)). It is a reading law, not a stacking law: it does not say the columns are
+evaluating it equals evaluating the stack at the lifted point (§sec:stacking, the stacking identity, and
+§sec:leafstack, equation (2)). It is a reading law, not a stacking law: it does not say the columns are
 disjoint slices of `q`. The weaker law "a cube point of the column lifts to a cube point of the
 stack" would not do: `z ↦ (z, z)` sends the cube to the cube and `q̃(z, z)` is no column's
 extension. -/
@@ -131,7 +131,7 @@ def Coord.committed? {S : Shape} {κ : ℕ} : Coord S κ → Option S.ColumnId
   | .committed c _ => some c
   | _ => none
 
-/-- A boundary block (§5.4): `2 ^ κ` tuples on one side of the bus, coordinate by coordinate. -/
+/-- A boundary block (§sec:leafstack): `2 ^ κ` tuples on one side of the bus, coordinate by coordinate. -/
 structure BoundaryBlock (S : Shape) where
   /-- Log-height of the block. -/
   κ : ℕ
@@ -182,11 +182,11 @@ structure M3Instance extends Shape where
   /-- The count columns of each table. -/
   counts : (j : Fin ntab) → List (Fin (width j))
   /-- The row count of each table: its rows `x < rows j` are the *executed* rows, the others
-  *padding* rows (§5.1, §8.3): the announced row counts. -/
+  *padding* rows (§sec:m3, §sec:e2e-pad): the announced row counts. -/
   rows : Fin ntab → ℕ
   /-- A table's rows fit in its height. -/
   rows_le : ∀ j, rows j ≤ 2 ^ τ j
-  /-- The public row an honest prover fills a padding row of each table with (§8.3). -/
+  /-- The public row an honest prover fills a padding row of each table with (§sec:e2e-pad). -/
   padRow : (j : Fin ntab) → Fin (width j) → K
   /-- The boundary blocks. -/
   boundary : List (BoundaryBlock toShape)
@@ -251,7 +251,7 @@ theorem executed_eq (j : Fin I.ntab) :
   filter_finRange_lt (I.rows_le j)
 
 /-- The tuples of one side flushed by the tables: every table, every flush of that side, every
-executed row. A padding row flushes nothing (§8.3, Proposition `prop:pad`). -/
+executed row. A padding row flushes nothing (§sec:e2e-pad, Proposition `prop:pad`). -/
 def flushTuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
   (List.finRange I.ntab).flatMap fun j ↦
     ((I.flushes j).filter fun f ↦ decide (f.1 = s)).flatMap fun f ↦
@@ -333,18 +333,18 @@ namespace M3Instance
 
 variable (I : M3Instance)
 
-/-- The pushed tuples are one multiset with the pulled tuples (the bus, §5.2), counted in `ℕ`. -/
+/-- The pushed tuples are one multiset with the pulled tuples (the bus, §sec:gp), counted in `ℕ`. -/
 def Balanced (input : I.Stmt) (q : Column I.μ) : Prop :=
   (I.tuples input q .push).Perm (I.tuples input q .pull)
 
-/-- Every executed cell of every count column is nonzero (the count product `R_c ≠ 0`, §6.2). -/
+/-- Every executed cell of every count column is nonzero (the count product `R_c ≠ 0`, §sec:lookup). -/
 def CountsNonzero (q : Column I.μ) : Prop :=
   ∀ j, ∀ i ∈ I.counts j, ∀ x : Fin (2 ^ I.τ j), x.val < I.rows j →
     (I.column q ⟨j, i⟩).values.get x ≠ 0
 
 /-- Every padding row agrees with its table's public padding row where the bus reads it: its
 committed cells and its count cells are the padding row's, and each of its flushes' tuples is the
-padding row's (§8.3). A derived cell need not be (the `KECCAK` index is `g^x` there); what an
+padding row's (§sec:e2e-pad). A derived cell need not be (the `KECCAK` index is `g^x` there); what an
 honest prover commits, and what completeness, not soundness, needs. -/
 def PaddingHonest (q : Column I.μ) : Prop :=
   ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val →

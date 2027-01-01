@@ -245,7 +245,7 @@ private def fixedColumnAnswer {n : ℕ} (q : Column n) (z : Vector E n) : E :=
 #guard fixedColumnAnswer (idxColumn 2) #v[0, 1] = ofK (g ^ 2)
 #guard fixedColumnAnswer (idxColumn 2) #v[y, y ^ 2] = idxColumnEval #v[y, y ^ 2]
 
--- The specification's characteristic-two form (§6.5) at `κ = 2`, written out: coordinate `k`
+-- The specification's characteristic-two form (§sec:idxcol) at `κ = 2`, written out: coordinate `k`
 -- carries `g ^ (2 ^ k)`.
 #guard fixedColumnAnswer (idxColumn 2) #v[y, y ^ 2] =
   (1 + y * (1 + ofK g)) * (1 + y ^ 2 * (1 + ofK (g ^ 2)))
@@ -263,13 +263,13 @@ example (z : Vector E 2) : eval₂Mle (idxColumn 2).values (algebraMap K E) z =
 def fixedColumnProgram : LeanIsaProgram where
   logSize := 1
   logSize_le := by decide
-  instructions i := if i.val = 0 then .xor 1 1 1 else .mulNative 1 1 1
+  instructions i := if i.val = 0 then .xor 1 1 1 else .gfmul 1 1 1
 
 -- The cell of instruction `i` and slot 3 holds the opcode; slot 15 is spare.
 #guard (bytecodeColumn fixedColumnProgram).values[
     cubeIndex (k := 1) (m := 4) (0 : Fin 2) (3 : Fin 16)] = Opcode.xor.busCode
 #guard (bytecodeColumn fixedColumnProgram).values[
-    cubeIndex (k := 1) (m := 4) (1 : Fin 2) (3 : Fin 16)] = Opcode.mulNative.busCode
+    cubeIndex (k := 1) (m := 4) (1 : Fin 2) (3 : Fin 16)] = Opcode.gfmul.busCode
 #guard (List.finRange 2).all fun i ↦
   (bytecodeColumn fixedColumnProgram).values[cubeIndex (k := 1) (m := 4) i (15 : Fin 16)] = 0
 
@@ -280,17 +280,17 @@ example : eval₂Mle (bytecodeColumn fixedColumnProgram).values (algebraMap K E)
 
 -- Instruction bit 1 selects the second instruction; slot 3 has bits (1,1,0,0).
 #guard fixedColumnAnswer (bytecodeColumn fixedColumnProgram)
-    ((#v[1] : Vector E 1) ++ (#v[1, 1, 0, 0] : Vector E 4)) = ofK Opcode.mulNative.busCode
+    ((#v[1] : Vector E 1) ++ (#v[1, 1, 0, 0] : Vector E 4)) = ofK Opcode.gfmul.busCode
 -- Reversing the slot bits selects spare slot 12 and must not return the opcode.
 #guard fixedColumnAnswer (bytecodeColumn fixedColumnProgram)
     ((#v[1] : Vector E 1) ++ (#v[0, 0, 1, 1] : Vector E 4)) = 0
 #guard fixedColumnAnswer (bytecodeColumn fixedColumnProgram)
-    ((#v[1] : Vector E 1) ++ (#v[0, 0, 1, 1] : Vector E 4)) ≠ ofK Opcode.mulNative.busCode
+    ((#v[1] : Vector E 1) ++ (#v[0, 0, 1, 1] : Vector E 4)) ≠ ofK Opcode.gfmul.busCode
 
 -- The same cube point written with the index and the slot: instruction 1, slot 3.
 #guard fixedColumnAnswer (bytecodeColumn fixedColumnProgram)
     ((boolVec (1 : Fin (2 ^ 1)) : Vector E 1) ++ (boolVec (m := 4) (3 : Fin 16) : Vector E 4)) =
-  ofK Opcode.mulNative.busCode
+  ofK Opcode.gfmul.busCode
 
 -- The native evaluator agrees with the oracle at a point outside `K` and off the cube.
 #guard fixedColumnAnswer (bytecodeColumn fixedColumnProgram)
@@ -334,8 +334,8 @@ def sixteen : LeanIsaProgram where
   logSize_le := by decide
   instructions := ![
     .xor (K.ofBits 1) (K.ofBits 2) (K.ofBits 3),
-    .mulNative (K.ofBits 4) (K.ofBits 5) (K.ofBits 6),
-    .setConstant (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9) 0),
+    .gfmul (K.ofBits 4) (K.ofBits 5) (K.ofBits 6),
+    .set (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9) 0),
     .deref (K.ofBits 11) (K.ofBits 12) (K.ofBits 13),
     .jump (K.ofBits 14) (K.ofBits 15) (K.ofBits 16),
     .keccak #v[K.ofBits 17, K.ofBits 18, K.ofBits 19, K.ofBits 20, K.ofBits 21,
@@ -343,9 +343,9 @@ def sixteen : LeanIsaProgram where
       (K.ofBits 26) (K.ofBits 27) flagsA,
     .deref (K.ofBits 28) (K.ofBits 29) (K.ofBits 30),
     .deref (K.ofBits 31) (K.ofBits 32) (K.ofBits 33),
-    .mulNative (K.ofBits 34) (K.ofBits 35) (K.ofBits 36),
-    .mulNative (K.ofBits 38) (K.ofBits 39) (K.ofBits 40),
-    .setConstant (K.ofBits 41) (E.ofLimbs (K.ofBits 42) (K.ofBits 43) 0),
+    .gfmul (K.ofBits 34) (K.ofBits 35) (K.ofBits 36),
+    .gfmul (K.ofBits 38) (K.ofBits 39) (K.ofBits 40),
+    .set (K.ofBits 41) (E.ofLimbs (K.ofBits 42) (K.ofBits 43) 0),
     .jump (K.ofBits 44) (K.ofBits 45) (K.ofBits 46),
     .keccak #v[K.ofBits 47, K.ofBits 48, K.ofBits 49, K.ofBits 50, K.ofBits 51,
       K.ofBits 52, K.ofBits 53, K.ofBits 54, K.ofBits 55]
@@ -359,9 +359,9 @@ def zeroSlot : List K := List.replicate 16 0
 
 /-- Slot 3, the opcodes, one per instruction. -/
 def opcodeSlot : List K :=
-  [Opcode.xor.busCode, Opcode.mulNative.busCode, Opcode.setConstant.busCode, Opcode.deref.busCode,
+  [Opcode.xor.busCode, Opcode.gfmul.busCode, Opcode.set.busCode, Opcode.deref.busCode,
     Opcode.jump.busCode, Opcode.keccak.busCode, Opcode.deref.busCode, Opcode.deref.busCode,
-    Opcode.mulNative.busCode, Opcode.mulNative.busCode, Opcode.setConstant.busCode,
+    Opcode.gfmul.busCode, Opcode.gfmul.busCode, Opcode.set.busCode,
     Opcode.jump.busCode, Opcode.keccak.busCode, Opcode.xor.busCode, Opcode.xor.busCode,
     Opcode.jump.busCode]
 
@@ -371,19 +371,19 @@ def slot4 : List K :=
     K.ofBits 31, K.ofBits 34, K.ofBits 38, K.ofBits 41, K.ofBits 44, K.ofBits 47, K.ofBits 58,
     K.ofBits 61, K.ofBits 65]
 
-/-- Slot 5, the second operand: `SET_CONSTANT`'s first limb. -/
+/-- Slot 5, the second operand: `SET`'s first limb. -/
 def slot5 : List K :=
   [K.ofBits 2, K.ofBits 5, K.ofBits 8, K.ofBits 12, K.ofBits 15, K.ofBits 18, K.ofBits 29,
     K.ofBits 32, K.ofBits 35, K.ofBits 39, K.ofBits 42, K.ofBits 45, K.ofBits 48, K.ofBits 59,
     K.ofBits 62, K.ofBits 66]
 
-/-- Slot 6, the third operand: `SET_CONSTANT`'s second limb. -/
+/-- Slot 6, the third operand: `SET`'s second limb. -/
 def slot6 : List K :=
   [K.ofBits 3, K.ofBits 6, K.ofBits 9, K.ofBits 13, K.ofBits 16, K.ofBits 19, K.ofBits 30,
     K.ofBits 33, K.ofBits 36, K.ofBits 40, K.ofBits 43, K.ofBits 46, K.ofBits 49, K.ofBits 60,
     K.ofBits 63, K.ofBits 67]
 
-/-- Slot 7: `KECCAK`'s `o_3`, zero for the rest (`SET_CONSTANT`'s third limb, zero here). -/
+/-- Slot 7: `KECCAK`'s `o_3`, zero for the rest (`SET`'s third limb, zero here). -/
 def slot7 : List K := [0, 0, 0, 0, 0, K.ofBits 20, 0, 0, 0, 0, 0, 0, K.ofBits 50, 0, 0, 0]
 
 /-- Slot 8: `KECCAK`'s `o_4`. -/

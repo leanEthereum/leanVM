@@ -44,7 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # module's imports cost more than a range
 MODB = 360
 # (Lean opcode, family letter, index in `Opcode`'s order)
-OPS = [('xor', 'X', 0), ('mulNative', 'M', 1), ('setConstant', 'S', 2), ('deref', 'D', 3),
+OPS = [('xor', 'X', 0), ('gfmul', 'M', 1), ('set', 'S', 2), ('deref', 'D', 3),
        ('jump', 'J', 4), ('keccak', 'K', 5)]
 
 
@@ -99,7 +99,7 @@ class G:
         self.jt_sets = int(re.search(r'def f0 : CompiledFunction :=\s*data% CompiledFunction\.mk "[^"]*" 0 (\d+) ',
                                      bc).group(1))
         self.jt_base = self.fsz[1]
-        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*LeanIsaInstruction\.setConstant \(a (\d+)\) ',
+        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*LeanIsaInstruction\.set \(a (\d+)\) ',
                           open(os.path.join(lv, '..', '..', 'Spec', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'

@@ -7,7 +7,7 @@ public import Spec.Verifier.Whir
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. A commitment is a Merkle root (`Commitment`). An opening proof is leanVM's WHIR opening
-(`Verifier/Whir.lean`, Annex B) of the claim, with six differences:
+(`Verifier/Whir.lean`, Annex C) of the claim, with six differences:
 
 * level `0` is at the unique-decoding radius: no out-of-domain sample follows the root, and the
   claim is opened alone;

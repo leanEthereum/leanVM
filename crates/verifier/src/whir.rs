@@ -238,7 +238,7 @@ impl Subspace {
     }
 }
 
-/// `X_c(x) = prod_{i: c_i = 1} What_i(x)` for every `c < count`, from `What_i(x)` (Annex D's novel basis).
+/// `X_c(x) = prod_{i: c_i = 1} What_i(x)` for every `c < count`, from `What_i(x)` (Annex B's novel basis).
 fn novel_basis(what: &[K], count: usize) -> Vec<K> {
     let mut basis = vec![K::ONE];
     for &value in what {
@@ -277,7 +277,7 @@ fn fold_row(mut values: Vec<E>, alphas: &[E]) -> E {
 }
 
 /// The level's batched query claims, as one weight at `point`, of `message_log` coordinates: each query's novel-basis
-/// column weight (Annex D, `lem:colweight`), `prod_k (1 + p_k (1 + What_k(x_q)))`, scaled by its power of the level's
+/// column weight (Annex B, `lem:colweight`), `prod_k (1 + p_k (1 + What_k(x_q)))`, scaled by its power of the level's
 /// batching challenge.
 fn induced_weight(message_log: usize, queries: &[u64], query_weights: &[E], point: &[E]) -> E {
     let subspace = Subspace::new(message_log);

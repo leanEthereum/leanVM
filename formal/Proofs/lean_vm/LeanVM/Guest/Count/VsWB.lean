@@ -50,7 +50,7 @@ theorem kuSKFast_eq : kuSKFast = kuSK := by
 set_option maxRecDepth 100000 in
 /-- `verify_tables`' closed form at the lookups by index, every opcode in one decision: the opcodes' forms share
 their callees' bounds. -/
-theorem vtWForm_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all
+theorem vtWForm_all : [Opcode.xor, .gfmul, .set, .deref, .jump, .keccak].all
     (fun op => Nat.beq (vtWForm (ωArmFast op) (kuSBFast op) (kuSKFast op)) (kcVtW op)) = true := by
   decide +kernel
 
@@ -62,7 +62,7 @@ theorem vtWB_eq (op : Opcode) : B1.VerifySub.vtWB vsWords op = kcVtW op := by
   exact Nat.eq_of_beq_eq_true (List.all_eq_true.mp vtWForm_all op (by cases op <;> simp))
 
 /-- The terminal's closed form at the lookups by index equals `kcTermW` for every opcode. -/
-private theorem termWForm_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all
+private theorem termWForm_all : [Opcode.xor, .gfmul, .set, .deref, .jump, .keccak].all
     (fun op => Nat.beq (termWForm (ωArmFast op) (kuSBFast op) fsFast (krVrswA op))
       (kcTermW op)) = true := by
   decide +kernel
