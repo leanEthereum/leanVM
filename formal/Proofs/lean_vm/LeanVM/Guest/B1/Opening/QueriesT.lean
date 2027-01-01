@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Core.Value.KeccakSponge
+public import LeanVM.Guest.Value.KeccakChain
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.Level0Lanes
 public import LeanVM.Guest.ExpTables
@@ -160,24 +160,18 @@ def oqXorT (s : Oq) (pk : ℕ → ℕ) (h pr kL k c : ℕ) : List Stmt :=
 def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
   if oqTwo s k c then oqBs kL k + c + 1 else oqBs kL k + c
 
-/-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
-the next block's layout, the last block the digest's two cells. -/
-def oqBlockFlags (s : Oq) (k : ℕ) : KeccakFlags :=
-  ⟨Keccak.cellLayout (Keccak.inLayout k),
-    if k + 1 = s.B then 8 else .asInput (Keccak.cellLayout (Keccak.inLayout (k + 1)))⟩
-
 /-- Block `k` of the leaf hash: block `0` reads the leaf's first nine words over the zero capacity
 (the run's cells `1` to `4`), a later block the previous output's cells plus its own. -/
 def oqBlockT (s : Oq) (pk : ℕ → ℕ) (h pr kL k : ℕ) : List Stmt :=
   if k = 0 then
     [.atom (.keccak (((List.range 9).map fun c ↦ V.n (halfWord s.B pk h 0 c)) ++
         [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
-      ((List.range (oqOutN s 0)).map fun c ↦ .n (oqOut s kL 0 c)) (oqBlockFlags s 0))]
+      ((List.range (oqOutN s 0)).map fun c ↦ .n (oqOut s kL 0 c)) (absorbFlags 8 s.B 0))]
   else
     ((List.range 9).map (oqXorT s pk h pr kL k)).flatten ⧺
       [.atom (.keccak (((List.range 9).map fun c ↦ V.n (oqIn s kL k c)) ++
           ((List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))))
-        ((List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)) (oqBlockFlags s k))]
+        ((List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)) (absorbFlags 8 s.B k))]
 
 /-- The leaf hash of the cells at `pk`, the shared ones' halves from `h`. -/
 def oqLeafT (s : Oq) (pk : ℕ → ℕ) (h pr kL : ℕ) : List Stmt :=

@@ -65,9 +65,9 @@ theorem lean_pcs_shake_tail_completeAt (κ : ℕ) {s : ℕ} (hs : s < leanPcsTai
     (ht : TailTops cells (tailJ s) (tailOdd s) pad) (h9 : s = 9 → WordHolds 8 (pad * y⁻¹))
     (hmem : ∀ rd, MemL rd Lin → RecState rd (gen ^ stE) S ∧ ReadsAt rd (gen ^ blkE) cells) :
     CompleteAtFBT Deployed.fs cert κ (stailFns.getD s 0) (fun _ ↦ Lin) [gen ^ stE, gen ^ blkE, pad]
-      (fun _ ↦ Returns [cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 0,
-        cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 1,
-        cellN (tailState S cells (tailJ s) (tailOdd s) pad) false 2])
+      (fun _ ↦ Returns [cellN (tailState S cells (tailJ s) (tailOdd s) pad) 0,
+        cellN (tailState S cells (tailJ s) (tailOdd s) pad) 1,
+        cellN (tailState S cells (tailJ s) (tailOdd s) pad) 2])
       exT (tailWords stailFns) :=
   CompleteAtDTB.toFBTE (tail_exact hs) (fun rd hL ↦ ⟨state8_of_recState (hmem rd hL).1, h9⟩)
     (completeAt_of_rel_pureBat stail_pure (stail_mem hs) (fun rd hL ↦
@@ -324,8 +324,8 @@ theorem lean_pcs_shake_completeAt {p s : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) 
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
     CompleteAtFBT Deployed.fs cert 16 fn_idx% «lean_pcs_shake» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, pad]
-      (fun _ ↦ Returns [cellN (hashState cells p s pad) false 0,
-        cellN (hashState cells p s pad) false 1, cellN (hashState cells p s pad) false 2])
+      (fun _ ↦ Returns [cellN (hashState cells p s pad) 0,
+        cellN (hashState cells p s pad) 1, cellN (hashState cells p s pad) 2])
       exT (Deployed.fs fn_idx% «lean_pcs_shake» + (absorbB p + tailWords stailFns)) := by
   have hl2 : (cells.drop (pairCells * p)).length = tailOff (tailOdd s) + tailJ s + 1 := by
     rw [List.length_drop, hl]; omega
@@ -343,9 +343,9 @@ theorem lean_pcs_shake_completeAt {p s : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) 
     have := absorbChain_rec (q := p) hz (by omega)
     rwa [← pow_add] at this
   obtain ⟨y, t1, t2, h1, h2, h3⟩ := range_of_lowDef hlow (Nat.le_of_lt_succ hs) (by decide)
-  set d0 := cellN (hashState cells p s pad) false 0
-  set d1 := cellN (hashState cells p s pad) false 1
-  set d2 := cellN (hashState cells p s pad) false 2
+  set d0 := cellN (hashState cells p s pad) 0
+  set d1 := cellN (hashState cells p s pad) 1
+  set d2 := cellN (hashState cells p s pad) 2
   set ρ := hashVal (gen ^ msgE) (gen ^ p) (gen ^ s) pad (gen ^ (c + keccakState * p))
     (gen ^ (msgE + pairCells * p)) y t1 t2 d0 d1 d2 with hρ
   have hsat : Cmd.SatList rd ρ (shRef fn_idx% «lean_pcs_absorb» stailFns coreR).body := by
@@ -384,8 +384,8 @@ theorem lean_pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protoco
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
     CompleteAtFBT Deployed.fs cert 16 fn_idx% «lean_pcs_shake» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, byteCell data.length 0x1F]
-      (fun _ ↦ Returns [cellN (spongeState 0x1F data) false 0,
-        cellN (spongeState 0x1F data) false 1, cellN (spongeState 0x1F data) false 2])
+      (fun _ ↦ Returns [cellN (spongeState 0x1F data) 0,
+        cellN (spongeState 0x1F data) 1, cellN (spongeState 0x1F data) 2])
       exT (Deployed.fs fn_idx% «lean_pcs_shake» + (absorbB p + tailWords stailFns)) := by
   have h := lean_pcs_shake_completeAt (cert := cert) (pad := byteCell data.length 0x1F) hp hok.1 hl
     (fun c hm ↦ htop c (List.mem_of_mem_take hm))
@@ -404,9 +404,9 @@ theorem lean_pcs_shake_sponge_byte_completeAt {cells : List E}
     (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
     CompleteAtFBT Deployed.fs cert 16 fn_idx% «lean_pcs_shake» (fun _ ↦ Lin)
       [gen ^ msgE, gen ^ p, gen ^ s, byteCell data.length v + byteCell (data.length + 1) 0x1F]
-      (fun _ ↦ Returns [cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 0,
-        cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 1,
-        cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 2])
+      (fun _ ↦ Returns [cellN (spongeState 0x1F (data ++ [v.toUInt8])) 0,
+        cellN (spongeState 0x1F (data ++ [v.toUInt8])) 1,
+        cellN (spongeState 0x1F (data ++ [v.toUInt8])) 2])
       exT (Deployed.fs fn_idx% «lean_pcs_shake» + (absorbB p + tailWords stailFns)) := by
   have hpad : (byteCell data.length v + byteCell (data.length + 1) 0x1F).limb 2 = 0 := by
     rw [limb_add, limb2_byteCell, limb2_byteCell, add_zero]
@@ -429,8 +429,8 @@ theorem lean_pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Co
     (hdata : HoldsBytes cells data) (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
     PlacedAt cert fn_idx% «lean_pcs_shake» Lin
       [VerifySub.ptr msgE, gen ^ p, gen ^ s, byteCell data.length 0x1F]
-      (Returns [cellN (spongeState 0x1F data) false 0, cellN (spongeState 0x1F data) false 1,
-        cellN (spongeState 0x1F data) false 2])
+      (Returns [cellN (spongeState 0x1F data) 0, cellN (spongeState 0x1F data) 1,
+        cellN (spongeState 0x1F data) 2])
       (.leaf fn_idx% «lean_pcs_shake» [(1, p)]) [] := by
   obtain ⟨v, hv, hle⟩ := shake_words_le (p := p) (lt_of_le_of_lt hp (by decide))
   rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]

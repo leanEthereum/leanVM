@@ -160,7 +160,7 @@ def W (k c : ℕ) : E :=
 /-- The leaf hash's state before block `k`, as the cells block `k - 1` writes (`leafOutCell`). -/
 def leafO : ℕ → Fin 13 → E
   | 0, _ => 0
-  | k + 1, c => leafOutCell (oqBlockFlags d.s k) (keccakF1600 (stateOfCells (fun c' ↦
+  | k + 1, c => leafOutCell (absorbFlags 8 d.s.B k) (keccakF1600 (stateOfCells (fun c' ↦
       if k = 0 then (if c'.val < 9 then d.W 0 c'.val else 0)
       else if c'.val < 9 then leafO k c' + d.W k c'.val else leafO k c')
       (inLayout k))) c.val
