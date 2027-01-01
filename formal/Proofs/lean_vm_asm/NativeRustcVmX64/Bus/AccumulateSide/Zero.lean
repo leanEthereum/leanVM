@@ -13,7 +13,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Transcript NativeVm.Model NativeR
 
 private abbrev capDec : Sym := .bin .sub .W64 (.load 2 80 8) (.lit 1)
 private abbrev capTest : SBool :=
-  (SBool.cmp .ult .W64 capDec (.lit 51)).not.and (SBool.cmp .eq .W64 capDec (.lit 51)).not
+  (SBool.cmp .ult .W64 capDec (.lit 49)).not.and (SBool.cmp .eq .W64 capDec (.lit 49)).not
 private abbrev capRcx : Sym :=
   .ite (SBool.cmp .ult .W64 (Lw 56) (.load 2 80 8)).not (.load 2 80 8) (Lw 56)
 
@@ -62,12 +62,12 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     rw [bvNat (by omega : bl.length < 2 ^ 64), bvNat (by omega : bl.length - 1 < 2 ^ 64)]
     rfl
   have hguard : capTest.eval e = false := by
-    change (!(CmpOp.apply .ult .W64 (capDec.eval e) 51#64) &&
-      !(CmpOp.apply .eq .W64 (capDec.eval e) 51#64)) = false
+    change (!(CmpOp.apply .ult .W64 (capDec.eval e) 49#64) &&
+      !(CmpOp.apply .eq .W64 (capDec.eval e) 49#64)) = false
     rw [hdec]
-    by_cases hlt : bl.length - 1 < 51
+    by_cases hlt : bl.length - 1 < 49
     · simp [CmpOp.apply, low_W64, BitVec.ult, bvNat (show bl.length - 1 < 2 ^ 64 by omega), hlt]
-    · rw [show bl.length - 1 = 51 by omega]; decide
+    · rw [show bl.length - 1 = 49 by omega]; decide
   have hstep : exec b11 slS = some (after b11 slS, .cond capTest ".LAccumulateSide_8") :=
     run_b11.trans (by rw [after_eq run_b11])
   refine St.run h (rest := [args, side]) (ret := 0) (vs := fun _ ↦ 0)

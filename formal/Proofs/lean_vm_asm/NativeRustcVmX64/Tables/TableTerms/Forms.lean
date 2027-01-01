@@ -55,7 +55,7 @@ theorem forms_row (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < f
 
 
 omit [Labels] in
-/-- The selected form starts at byte `21672 * j` of its row's three forms. -/
+/-- The selected form starts at byte `20008 * j` of its row's three forms. -/
 theorem formAddr (m0 : MachineData) (i j : Nat) :
     fR m0 i + BitVec.ofNat 64 (lit% formBufBytes * j) = off (fA m0) (formBufBytes * (3 * i + j)) := by
   unfold fR off

@@ -144,7 +144,7 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (Q : Reader → FnId → Val → Prop)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
-    (hfit : cert L (.n 17) + 13 ≤ fs L)
+    (hfit : cert L (.n 15) + 12 ≤ fs L)
     {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E} (S0 : KeccakState) (p0 : E)
     (hw : ∀ t < n - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {sqz queries tabs : E} {Lin : Layout} (fp : ℕ)
@@ -159,7 +159,7 @@ theorem os_sq_loopE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {
     (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 2, ∃ i,
       (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex t =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
-    (hrow0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
+    (hrow0 : ∀ o, 8 ≤ o → o < 12 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     {Rd : ℕ → Prop} (hreg : ∀ t < n - 1, QwRegs lv.depth [w (1 + t),
         queries * (gen ^ (1 + t)) ^ sqPer lv, tabs] Rd) (hRd : ∀ i, Rd i → RegionL Lin i)
@@ -212,7 +212,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     (hb : fn.body = sqLoopBody lv L) (hlp : coreProgram.loop L = true) (hit : SqIterC lv)
     (Q : Reader → FnId → Val → Prop)
     (hdec : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv))
-    (hfit : cert L (.n 17) + 13 ≤ fs L)
+    (hfit : cert L (.n 15) + 12 ≤ fs L)
     {n : ℕ} (hn1 : 1 ≤ n) (hn : n < ordG) {w : ℕ → E} (S0 : KeccakState) (p0 : E)
     (hw : ∀ t < n - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {sqz tabs : E} {eq : ℕ} {Lk : Layout} (b : ℕ)
@@ -226,7 +226,7 @@ theorem os_sq_groupE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     (hrow : ∀ j, 1 ≤ j → j < n → ∀ t < 2, ∃ i,
       (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex t =
         Parameters.addressOfIndex i ∧ RegionL Lk i)
-    (hrow0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
+    (hrow0 : ∀ o, 8 ≤ o → o < 12 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lk i)
     {Rd : ℕ → Prop} (hRd : ∀ i, Rd i → RegionL Lk i)
     (hrp : ∀ j < n, ∀ t < sqPer lv, Rd (eq + lv.posOff + j * sqPer lv + t))

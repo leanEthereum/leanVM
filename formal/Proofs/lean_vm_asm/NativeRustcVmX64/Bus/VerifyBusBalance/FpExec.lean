@@ -22,7 +22,7 @@ open NativeRustcVm.Bus (busBytecodeValueOff busScratchOff)
 
 /-- The body, with the point's address loaded from the frame's spill. -/
 def fpPointS : SState :=
-  init [7080] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 0, 2368)])
+  init [6984] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 0, 2368)])
 
 /-- The seed `g` of an index evaluation, at frame offset `416`. -/
 abbrev seedWords : List (Nat × Sym) := [(416, .lit 2), (424, .lit 0), (432, .lit 0)]
