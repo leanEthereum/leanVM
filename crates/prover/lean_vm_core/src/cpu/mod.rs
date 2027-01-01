@@ -423,21 +423,15 @@ mod tests {
     }
 
     use isa::KeccakFlags;
-    use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_OUTPUT_LAYOUTS, word_run};
+    use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_O9, KECCAK_OUTPUT_LAYOUTS, word_run};
 
-    /// A `KECCAK` in input layout `input` and output layout `output`.
-    fn keccak(o: [u32; 9], o9: u32, out: u32, input: usize, output: usize) -> Op {
+    /// A `KECCAK` in input layout `input` and output layout `output`, its words 0 to 8 the cells from `o0`.
+    fn keccak(o0: u32, o9: u32, out: u32, input: usize, output: usize) -> Op {
         Op::Keccak {
-            o,
-            o9,
+            o: std::array::from_fn(|i| if i < KECCAK_O9 { o0 + i as u32 } else { o9 }),
             out,
             flags: KeccakFlags { input, output },
         }
-    }
-
-    /// Nine consecutive cells from `at`.
-    fn run_of(at: u32) -> [u32; 9] {
-        std::array::from_fn(|c| at + c as u32)
     }
 
     /// `prog` padded to `size` slots, its last the sentinel, in a frame of `frame` cells.
@@ -472,14 +466,14 @@ mod tests {
                 set(o, word_of(bytes))
             })
             .collect();
-        prog.push(keccak(run_of(2), 20, 30, 0, 1));
+        prog.push(keccak(2, 20, 30, 0, 1));
         prog.extend((0..9).map(|c| Op::Xor {
             a: 30 + c,
             b: 11 + c,
             c: 50 + c,
         }));
-        prog.push(keccak(run_of(50), 39, 60, 1, 8));
-        prog.push(keccak(run_of(2), 39, 62, 0, 0));
+        prog.push(keccak(50, 39, 60, 1, 8));
+        prog.push(keccak(2, 39, 62, 0, 0));
         (padded_program(prog, 64, 200), msg)
     }
 
@@ -572,7 +566,7 @@ mod tests {
             let state: [u64; 25] = std::array::from_fn(|_| rng.random());
             let words = isa::keccak_writes(r, &state);
             prog.extend(words.zip(at..).map(|(word, o)| set(o, F192::from_limbs(word))));
-            prog.push(keccak(run_of(at), at + 9, at + 15, r, 9));
+            prog.push(keccak(at, at + 9, at + 15, r, 9));
         }
         let program = padded_program(prog, 128, 200);
         let (exec, blocks) = run(&program, pi);
@@ -603,8 +597,8 @@ mod tests {
         let mut prog: Vec<Op> = (2..15).map(|c| set(c, F192::ZERO)).collect();
         for r in 0..KECCAK_INPUT_LAYOUTS.len() {
             let at = 40 * r as u32 + 20;
-            prog.push(keccak(run_of(2), 11, at, 0, r));
-            prog.push(keccak(run_of(at), at + 9, at + 20, r, 9));
+            prog.push(keccak(2, 11, at, 0, r));
+            prog.push(keccak(at, at + 9, at + 20, r, 9));
         }
         let program = padded_program(prog, 64, 400);
         let (exec, blocks) = run(&program, pi);
@@ -627,7 +621,7 @@ mod tests {
     fn a_byte_past_a_read_word_is_refused_in_every_input_layout() {
         let pi = [w(7), w(11)];
         // Row `r` reads the unwritten, zero cells at `20 r + 20`.
-        let row = |r| keccak(run_of(20 * r + 20), 20 * r + 29, 20 * r + 35, r as usize, 9);
+        let row = |r| keccak(20 * r + 20, 20 * r + 29, 20 * r + 35, r as usize, 9);
         let program = padded_program((0..KECCAK_INPUT_LAYOUTS.len() as u32).map(row).collect(), 64, 200);
         let (mut exec, blocks) = run(&program, pi);
         exec.unconstrained_reads.clear();
@@ -652,7 +646,7 @@ mod tests {
         // Row `r` reads the zero words at 2..15 and writes at `20 r + 20`.
         let mut prog: Vec<Op> = (2..15).map(|c| set(c, F192::ZERO)).collect();
         for r in 0..KECCAK_OUTPUT_LAYOUTS.len() {
-            prog.push(keccak(run_of(2), 11, 20 * r as u32 + 20, 0, r));
+            prog.push(keccak(2, 11, 20 * r as u32 + 20, 0, r));
         }
         let program = padded_program(prog, 64, 400);
         let (exec, blocks) = run(&program, pi);

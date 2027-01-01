@@ -1,46 +1,11 @@
-//! `KECCAK` on memory words, shared by both executors: the state the words a row reads give, and the words it writes.
+//! `KECCAK` on memory words: the state the words a row reads give, and the words it writes.
 
-use crate::{KECCAK_O9, KECCAK_WORDS, KeccakFlags, Op};
+use crate::KECCAK_WORDS;
 use verifier::keccak::STATE_LANES;
 use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_OUTPUT_LAYOUTS};
 
 /// A memory word as its three limbs, low first.
 pub type Limbs = [u64; 3];
-
-/// A `KECCAK` instruction: its eleven offsets, `o_0` to `o_9` then `o_out`, and its flags.
-#[derive(Clone, Copy, Debug)]
-pub struct KeccakOp {
-    pub offsets: [u32; KECCAK_O9 + 2],
-    pub flags: KeccakFlags,
-}
-
-impl KeccakOp {
-    /// # Panics
-    ///
-    /// If `op` is no `KECCAK`.
-    pub fn of(op: &Op) -> Self {
-        let Op::Keccak { o, o9, out, flags } = *op else {
-            // Without `op`: formatting it takes its address, which keeps every instruction the executor runs in memory.
-            unreachable!("not a KECCAK")
-        };
-        let mut offsets = [out; KECCAK_O9 + 2];
-        offsets[..KECCAK_O9].copy_from_slice(&o);
-        offsets[KECCAK_O9] = o9;
-        Self { offsets, flags }
-    }
-
-    /// The word `c` that a row at frame `fp` reads is cell `fp + offset + step`: its `(offset, step)`.
-    pub fn cell_parts(&self, c: usize) -> (u32, u32) {
-        match c.checked_sub(KECCAK_O9) {
-            None => (self.offsets[c], 0),
-            Some(k) => (self.offsets[KECCAK_O9], k as u32),
-        }
-    }
-
-    pub fn out(&self) -> u32 {
-        self.offsets[KECCAK_O9 + 1]
-    }
-}
 
 /// A state's bytes, then the eight that its last word, of 24, spans past them.
 const STATE_BYTES: usize = 8 * STATE_LANES + 8;

@@ -29,7 +29,7 @@ pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
 const _: () = assert!(1 << SLOT_LOG == verifier::layout::QKECCAK_SLOTS + verifier::layout::QKECCAK_SPARE);
 /// Slots of a step the committed states occupy, one per lane of each: the ones from here to
 /// `2^SLOT_LOG` carry no state, and the KECCAK table's own columns ride them
-/// (`verifier::keccak::whole_slot`).
+/// (`verifier::keccak::INPUT_RUNS`).
 pub const SLOTS: usize = MIN_SHAPE.slots();
 const _: () = assert!(SLOTS == verifier::layout::QKECCAK_SLOTS);
 /// The fewest steps the reduction is sized for, one of its blocks.
@@ -43,9 +43,6 @@ pub(crate) fn n_steps_log(n: usize) -> usize {
 const fn shape(n_steps: usize) -> Shape {
     Shape::new(n_steps, KECCAK_DEPTH)
 }
-
-/// Words one `KECCAK` row flushes: thirteen read, then thirteen written or, past what it writes, cancelled.
-pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
 /// What the reduction needs beside the committed column.
 ///
