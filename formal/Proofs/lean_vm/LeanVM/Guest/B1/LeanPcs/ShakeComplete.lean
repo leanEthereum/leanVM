@@ -42,7 +42,7 @@ theorem keccakHolds_pairOdd {f : KeccakFlags} (hr : f.input = 1) (ho : f.output 
     KeccakHolds f (pairOdd l r) outs := by
   refine (keccakHolds_cells (odd := true) hr).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
-  · rw [stateOfCells_pairOdd (I := cellsOf (pairOdd l r)) fun _ ↦ rfl]
+  · rw [stateOfCells_pairOdd]
     exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
 
 /-- **A node's `KECCAK` holds, the right child beside its sibling**: on the cells `pairEven`, and outputs
