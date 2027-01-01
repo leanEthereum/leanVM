@@ -113,7 +113,7 @@ type Side<'a, 'b> = (&'a [BusBlock], &'b BusLayout, Vec<E>, &'b [E], E);
 
 /// A table's share of one bus tree, a form of degree 2 over its columns: `Σ selector · (beta + Σ_slot weights[slot] ·
 /// coordinate_slot)` over its blocks, each a selector and the block's coordinates. It stays a list of the layout's
-/// forms: nothing is merged.
+/// forms: nothing is merged. The Lean transcription merges the blocks into one form (`blockForm`), of the same value.
 #[derive(Clone, Default)]
 pub struct TreeForm<'a> {
     blocks: Vec<(E, &'a [Form])>,
