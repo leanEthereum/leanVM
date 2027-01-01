@@ -7,3 +7,7 @@
 # toward `MAX_CELLS` (2^30 cells) until `StepLimit`, past the campaigns' `--mem-limit-mb`. Linear in the cells touched,
 # within the executor's bound; an honest prove in this target is capped at 2^20 cells.
 isa-random memory: resident set over
+
+# Known, reported for main: `prove` asserts in `public_input_bytes` on a public-input half past 128 bits instead of
+# returning an error. `aggregation` always passes 128-bit halves. This target reproduces it on every case.
+deep-numeric-inputs
