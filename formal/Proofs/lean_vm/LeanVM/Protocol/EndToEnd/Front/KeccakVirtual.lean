@@ -154,18 +154,19 @@ theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin lit%
     ((leanIsaInstance prog s).column (toI prog s q) (derivedCol k)).values.getD x 0 =
       virtCell prog s q k.val x := by
   have hv : IsVirtual (derivedCol k) := ⟨rfl, by simp only [derivedCol]; omega⟩
-  rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
-    (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
   have hc : (derivedCol k).2.val = k.val := by simp only [derivedCol]; omega
   unfold virtCell
   split_ifs with hko
   · have hd : derivedCol k = outCol ⟨k.val, hko⟩ :=
       Sigma.ext rfl (heq_of_eq (Fin.ext hc))
-    simp only [hd]
+    rw [hd, Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
+      (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
     refine (column_outCol prog s (toI prog s q) ⟨k.val, hko⟩ ⟨x, hx⟩).trans ?_
     rw [segment_state]
     exact (KeccakGkr.outWord_eq _ (show k.val < keccakOutputWords from hko)).symm
-  · refine (column_input prog s (toI prog s q) (derivedCol k) hv (by omega) ⟨x, hx⟩).trans ?_
+  · rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
+      (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
+    refine (column_input prog s (toI prog s q) (derivedCol k) hv (by omega) ⟨x, hx⟩).trans ?_
     rw [hc]
     exact congrArg K.ofLane (wordOf_congr _ fun win hwin ↦ congrArg K.lane
       (word_eq_qkOf prog s q win.slot (inputWindows_lt _ (by omega) win hwin) ⟨x, hx⟩))
