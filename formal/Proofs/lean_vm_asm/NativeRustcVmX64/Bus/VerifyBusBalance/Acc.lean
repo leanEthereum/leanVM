@@ -31,8 +31,8 @@ theorem busLayout_tables_size (fw : Array Nat) (B : Array BusBlockW) :
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {F : Array (Array FormW)}
     (h : FormsAt d a F) (hs : Same d d' a formsBytes) : FormsAt d' a F := by
-  have hf : formBufBytes = 21672 := rfl
-  have hb : formsBytes = 390096 := busPointOff_eq
+  have hf := formBufBytes_eq
+  have hb := formsBytes_eq
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
@@ -51,7 +51,7 @@ theorem length_blocks (bl : List NativeRustcVm.Data.Block) :
       NativeRustcVm.length_wordBytes]) bl
 
 theorem formsBytes_le : formsBytes ≤ busBytes := by
-  have hf : formsBytes = 390096 := busPointOff_eq
+  have hf := formsBytes_eq
   rw [hf, busBytes_eq]
   decide
 
@@ -140,7 +140,7 @@ private theorem bus_scratch_toNat (h : VerifyBusBalancePre a s0 L pub m0) :
   have hN := (pre_bus h).2.1
   rw [busBytes_eq] at hN
   rw [busScratchOff_eq]
-  change (reg m0 .rcx).toNat + 415000 ≤ 2 ^ 64 at hN
+  change (reg m0 .rcx).toNat + lit% busBytes ≤ 2 ^ 64 at hN
   omega
 
 private theorem accRead_ok (h : VerifyBusBalancePre a s0 L pub m0) {d : MachineData} {p : BitVec 64}
@@ -232,7 +232,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L pub m0)
     (hpc : st.pc = Labels.label NativeRustcVmX64.Vm.AccumulateSide.entryLabel ∧ retOf st.data = next)
     {side : Nat} (hside : side < 3) {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
-    {o ol : Nat} (ho8 : 88 ≤ o) (ho : o + 32 ≤ 7024) (hol8 : 88 ≤ ol) (hol : ol + 920 ≤ 7024)
+    {o ol : Nat} (ho8 : 88 ≤ o) (ho : o + 32 ≤ 7024) (hol8 : 88 ≤ ol) (hol : ol + lit% busLayoutBytes ≤ 7024)
     {SL : BusLayoutW} (hSL : BusLayoutWAt st.data.dmem (loc m0 ol) SL)
     (hSLs : SL.tables.size = (sideBlocks side).length)
     {F : Array (Array FormW)} (hF : FormsAt st.data.dmem (reg m0 .rcx) F)
@@ -330,7 +330,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L pub m0)
       accLocalIn h fr (by omega) ho |>.1, loc_ro h (by omega), ?_, ?_, ?_, ?_⟩
     · rw [x1, x2]
       have : formsBytes ≤ busScratchOff := by
-        have hf : formsBytes = 390096 := busPointOff_eq
+        have hf := formsBytes_eq
         rw [hf, busScratchOff_eq]
         decide
       exact .inl (by rw [hbn']; omega)

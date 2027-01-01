@@ -154,7 +154,7 @@ theorem placementAt_transfer {d d' : Mem 64} {a b : BitVec 64} {n o : Nat} {p : 
 
 /-- **A side's layout moved** with its 920 bytes. -/
 theorem busLayoutWAt_transfer {d d' : Mem 64} {a b : BitVec 64} {BL : BusLayoutW}
-    (htr : ∀ i < 920, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
+    (htr : ∀ i < lit% busLayoutBytes, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
       d'.get? (b + BitVec.ofNat 64 i) = some x)
     (h : BusLayoutWAt d a BL) : BusLayoutWAt d' b BL := by
   obtain ⟨hdl, hd, ⟨hfs, hfl, hfi⟩, ⟨hts, htl, hti⟩⟩ := h
@@ -178,7 +178,7 @@ theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.
     BusLayoutWAt d (fa m0 904)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := by
   have hnf : nf m0 ≤ 4 := hpre.2.1
-  have hbl : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hbl : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [busLayout_depth]; exact pre_depth_lt hpre
   · rw [busLayout_depth]; exact hp.depth

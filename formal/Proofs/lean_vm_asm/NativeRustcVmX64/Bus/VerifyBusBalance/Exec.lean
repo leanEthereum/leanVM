@@ -10,6 +10,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.EqKernel.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
+import NativeRustcVm.Bus.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance
 public meta import NativeRustcVmX64.Sumcheck.Common
 
@@ -25,6 +26,7 @@ namespace NativeRustcVmX64.Bus.VerifyBusBalance
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyBusBalance
 open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Bus
+open NativeRustcVm.Bus (busLayoutBytes)
 
 @[expose] public section
 
@@ -149,7 +151,7 @@ public theorem exit_b5 : exec b5 copyS = some (after b5 copyS, .call NativeRustc
   run_b5.trans (by rw [after_eq run_b5])
 public theorem ok_b5 : Mid 80 (after b5 copyS) ∧ W0 80 88 (after b5 copyS) ∧
     (after b5 copyS).reg .rdi = some (.ptr 0 5184) ∧ (after b5 copyS).reg .rsi = some (.ptr 0 2296) ∧
-    (after b5 copyS).reg .rdx = some (.lit 920) ∧ Keeps cs (after b5 copyS) := by decide +kernel
+    (after b5 copyS).reg .rdx = some (.lit lit% busLayoutBytes) ∧ Keeps cs (after b5 copyS) := by decide +kernel
 
 public theorem exit_b6 : exec b6 (fS 88) = some (after b6 (fS 88), .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
   run_b6.trans (by rw [after_eq run_b6])
@@ -168,7 +170,7 @@ public theorem exit_b8 : exec b8 copyS = some (after b8 copyS, .call NativeRustc
 public theorem ok_b8 : Mid 80 (after b8 copyS) ∧ W0 80 240 (after b8 copyS) ∧
     Wrote 0 [(88, .reg .r13), (232, .reg .r12), (104, .reg .rbx)] (after b8 copyS) ∧
     (after b8 copyS).reg .rdi = some (.ptr 0 6104) ∧ (after b8 copyS).reg .rsi = some (.ptr 0 2296) ∧
-    (after b8 copyS).reg .rdx = some (.lit 920) ∧ Keeps cs (after b8 copyS) := by decide +kernel
+    (after b8 copyS).reg .rdx = some (.lit lit% busLayoutBytes) ∧ Keeps cs (after b8 copyS) := by decide +kernel
 
 public theorem exit_b9 : exec b9 (fS 88) =
     some (after b9 (fS 88), .call NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) :=

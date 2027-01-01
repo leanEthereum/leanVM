@@ -205,8 +205,8 @@ theorem auxAt_iff_midAgree (q : Column (verifierLayout prog s).stackLog) {pt : L
   simp only [Option.mem_def, Option.some.injEq, forall_eq', hm, KeccakRegion.HoldsOn]
   exact ⟨fun h w hw ↦ (key ⟨w, hw⟩).mp (h ⟨w, hw⟩), fun h w ↦ (key w).mpr (h w.val w.isLt)⟩
 
-/-- **The doom the table phase leaves is the Keccak phase's precondition**: no candidate satisfies the
-claims with the instance's Keccak predicate at the point, the virtual claims at the point's low
+/-- **The doom the table phase leaves is the Keccak phase's precondition**: no candidate satisfies
+the claims with the instance's Keccak predicate at the point, the virtual claims at the point's low
 coordinates. -/
 theorem keccakPre_of {claims : List Verifier.ColumnClaim} {pt : List E}
     (hpt : (leanIsaInstance prog s).τmax ≤ pt.length) (hv : VirtAt s claims pt) {h : List Ev}
@@ -242,8 +242,8 @@ theorem retOK_keccakPhase_columns (layout : Verifier.Layout) (claims : List Veri
 
 open Classical in
 /-- **The Keccak phase's specification** on the instance's reading: from `KeccakPre` to
-`KeccakOut`, by `KeccakGkr.keccakPhaseSpec` (lead `L₀·164/|E|`: the batch's challenge,
-`L₀·163/|E|`, and the segment challenge; the evaluation points `L₀·92/|E|` (`h92`), every other
+`KeccakOut`, by `KeccakGkr.keccakPhaseSpec` (lead `L₀·nVirtualCols/|E|`: the batch's challenge
+and the segment challenge; the evaluation points `L₀·92/|E|` (`h92`), every other
 group at most `L₀·3/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} (hT : T ≤ εmax)
@@ -252,7 +252,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, 
     (h2 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 + (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 ≤ εmax)
     (claims : List Verifier.ColumnClaim) :
     Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s C claims)
-      (KeccakOut prog s C) εmax ((L₀ : ℝ≥0∞) * KeccakGkr.errE 164) T :=
+      (KeccakOut prog s C) εmax ((L₀ : ℝ≥0∞) * KeccakGkr.errE lit% nVirtualCols) T :=
   haveI := finite_column (verifierLayout prog s).stackLog
   have hP : s.τ 5 - 4 + 4 = s.τ 5 := by
     have := s.minSteps_le

@@ -1,7 +1,7 @@
 //! The constants baked into the guest.
 
 use super::MAX_RECURSIONS;
-use super::cells::{node_cells, pack_16_bytes};
+use super::cells::{bytes_word, node_cells};
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
@@ -465,12 +465,12 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     let claims: Vec<ClaimDescriptor> = (pool.iter())
         .map(|site| match *site {
             ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), source),
-            // A table column's claim is at its table's chi[..tau].
-            ClaimSite::TableColumn { column, table } if !keccak_virtual(column) => {
-                (POINT_BUF_RHO, compact_col(column), (2 + table, 0))
-            }
             // An output or input word: the Keccak reduction takes its claim.
-            ClaimSite::TableColumn { table, .. } => (POINT_BUF_KECCAK_OUT, qkeccak, (2 + table, 0)),
+            ClaimSite::TableColumn { column, table } if keccak_virtual(column) => {
+                (POINT_BUF_KECCAK_OUT, qkeccak, (2 + table, 0))
+            }
+            // A table column's claim is at its table's chi[..tau].
+            ClaimSite::TableColumn { column, table } => (POINT_BUF_RHO, compact_col(column), (2 + table, 0)),
         })
         .map(|(buffer, column, source)| ClaimDescriptor { buffer, column, source })
         .collect();
@@ -1047,8 +1047,8 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     // `h40`'s tags, padded to 32 bytes, two cells.
     for (name, tag) in [("CLAIM", lean_pcs::CLAIM_TAG), ("STATEMENT", lean_pcs::STATEMENT_TAG)] {
         let tag32 = lean_pcs::tag32(tag);
-        ph.set(&format!("LEAN_PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
-        ph.set(&format!("LEAN_PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
+        ph.set(&format!("LEAN_PCS_{name}_TAG_0"), bytes_word(&tag32[..16]));
+        ph.set(&format!("LEAN_PCS_{name}_TAG_1"), bytes_word(&tag32[16..]));
     }
     // The guest reads the claim at the byte offsets of a 40-byte root and 24-byte elements. It puts SHAKE256's padding
     // byte 0x1F in a claim's last cell, at byte 2 + 8 (n % 2): a claim never ends on a cell. It adds a statement's
@@ -1087,7 +1087,7 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ph.set(&format!("{name}_FRAME0"), first);
         ph.set(&format!("{name}_FRAME"), rest);
     }
-    // Each address type where a hash's cell 1 holds it, byte 13: its high limb's bit 40.
+    // Each address type where a hash's word 1 holds it, byte 13: its middle limb's bit 40.
     let type_cell = |t: u8| F192::new(0, u64::from(t) << 40, 0);
     ph.set("LX_LEAF_TYPE", type_cell(lx::ADRS_WOTS_PK));
     ph.set("LX_NODE_TYPE", type_cell(lx::ADRS_TREE));

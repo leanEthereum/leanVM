@@ -279,10 +279,6 @@ theorem keccakWritten_eq (layout : KeccakOutputLayout) (s : KeccakState) :
   refine List.map_congr_left fun r _ ↦ ?_
   rw [← bytesNum_stateBytes, rangeWordD_eq]
 
-/-- An output layout writes at most thirteen words. -/
-theorem length_ranges_le (layout : KeccakOutputLayout) : layout.ranges.length ≤ 13 := by
-  revert layout; decide
-
 end
 
 end LeanVM.Extraction.AS.Direct

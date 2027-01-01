@@ -27,9 +27,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.B1.Sig
 open LeanVM.Protocol.Verifier
 open LeanVM.Ram.Lang (PrimitiveOperation)
 
--- a value's number, before its bytes are cut, goes up to `2^384`
-set_option exponentiation.threshold 512
-
 @[expose] public section
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
@@ -40,7 +37,7 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 theorem value_le (w : E) (tl : List UInt8) :
     wordNat.c0.price w + Auto.LeanVM.Ram.Decoder.digest20Onto.c0.price (wordNat w) tl ≤ 2100 := by
   have e1 := wordNat_le w
-  have e2 := digest20Onto_le ((wordNat_lt w).trans (by norm_num)) tl
+  have e2 := digest20Onto_le (lt_six_limbs (wordNat_lt w)) tl
   omega
 
 /-- The names the reader reads off `main_loop4`'s frame, their indices in range. -/
@@ -273,7 +270,8 @@ theorem layerArgsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
 theorem length_layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
     (layerArgsR T d L fo l).length = 4 := rfl
 
-/-- **Layer `l`'s `sp_layer` frame**: its call's four words, its return's word, the frame's lookup. -/
+/-- **Layer `l`'s `sp_layer` frame**: its call's four words, its return's word, the frame's lookup.
+-/
 theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
     (fo : Option K) {l : ℕ} (hl : l < 3) : layerFrR.c0.price T d L fo l ≤ 15 * cW + 147000 := by
   have e0 := layerArgsR_le h hT fo hl
@@ -286,14 +284,14 @@ theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
 
 /-- A chain's value's number is below `2^384`. -/
 theorem slChainNumR_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (i : ℕ) :
-    slChainNumR T d L fol i < 2 ^ 384 := by
+    slChainNumR T d L fol i < 2 ^ (64 * 6) := by
   unfold slChainNumR
   split_ifs
   · exact cutNat_lt (streamCut_le i) _ _
-  · exact (wordNat_lt _).trans (by norm_num)
+  · exact lt_six_limbs (wordNat_lt _)
 
-/-- **Chain `i`'s value's number**: its digit, then two of the key's stream's words and their number,
-or its start's. -/
+/-- **Chain `i`'s value's number**: its digit, then two of the key's stream's words and their
+number, or its start's. -/
 theorem slChainNumR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) {i : ℕ} (hi : i < 40) :
     slChainNumR.c0.price T d L fol i ≤ 3 * cW + 12500 := by

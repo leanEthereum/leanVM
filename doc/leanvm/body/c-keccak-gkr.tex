@@ -148,7 +148,7 @@ We claim both halves at the given point with the same position weights $\kpw$: h
 \[
   \kinw{v}(\kperm)=\sum_{(\sigma,f,n,t)\in\mathcal R'_v}\ \sum_{z<n}Q_{f+z}(\kperm,\sigma)\,x^{t+z}.
 \]
-Its runs, input lane $\ell$ being slot $\ell$ and a chunk having those of an output chunk (\S\ref{keccak:statement}):
+Slot $\ell<25$ holds input lane $\ell$, so a chunk has the runs of the same chunk of the output (\S\ref{keccak:statement}). With $h_j$ as in \S\ref{sec:tab-keccak}:
 \begin{center}
 \small
 \begin{tabular}{@{}lll@{}}
@@ -157,7 +157,7 @@ $v$ & word & runs\\
 \hline
 $k<23$ & flag $k$ & $(52,k,1,0)$\\
 $23+i$, $i<34$ & the chunk $\kib{2+4i}{\min(6+4i,136)}$ & one per lane it meets\\
-$57+j$, $j<4$ & the head $\kib{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$ & $(h_j/8,0,16,0)$\\
+$57+j$, $j<4$ & the head $\kib{h_j}{h_j+2}$ & $(h_j/8,0,16,0)$\\
 $61+\ell$, $\ell<25$ & $\kin{\ell}$ & $(\ell,0,64,0)$\\
 $86+k$, $k<14$ & $\pc$, $\fp$, $F$, $o_0$ to $o_9$, $o_{\mathit{out}}$ & $(50+k,0,64,0)$\\
 \hline

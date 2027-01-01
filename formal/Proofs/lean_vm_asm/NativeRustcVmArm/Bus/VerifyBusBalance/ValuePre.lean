@@ -14,8 +14,8 @@ public section
 
 abbrev memoryLow (L : LayoutW) (pt : Array EW) := pt.extract 0 L.logMemory
 abbrev bytecodeLow (L : LayoutW) (pt : Array EW) := pt.extract 0 L.logBytecode
-abbrev busPointBuf (m0 : MachineData) := off m0.regs.X3.toBitVec 391688
-abbrev busPointValue (m0 : MachineData) := off m0.regs.X3.toBitVec 393304
+abbrev busPointBuf (m0 : MachineData) := off m0.regs.X3.toBitVec lit% busBytecodePointOff
+abbrev busPointValue (m0 : MachineData) := off m0.regs.X3.toBitVec lit% busBytecodeValueOff
 
 /-- Read-only frame values needed by the claims, the bytecode point, and three sides. -/
 structure ClaimInputs (m0 : MachineData) (L : LayoutW) (sp w pt tv : Array EW) (beta : EW)
@@ -65,7 +65,7 @@ structure AtValue [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW
 `b45` spills and `b53` empties the form through. -/
 @[expose] def Spilled (m0 : MachineData) (d : Mem 64) : Prop :=
   ∀ j < 15, NativeRustcVm.WordAt d (loc m0 (80 + 8 * j))
-    (UInt64.ofBitVec (off m0.regs.X3.toBitVec (21672 * (j + 3))))
+    (UInt64.ofBitVec (off m0.regs.X3.toBitVec (lit% formBufBytes * (j + 3))))
 
 theorem Spilled.of_keep {m0 : MachineData} {d d' : Mem 64} (h : Spilled m0 d)
     (hk : KeepIv [(80, 200)] m0 d d') : Spilled m0 d' := fun j hj ↦
@@ -95,9 +95,9 @@ structure AtFinal [Labels] (a : NativeRustcVm.Region) (s0 : TState) (L : LayoutW
   x20 : m.regs.getXReg .X20 = m0.regs.X1
   x22 : (m.regs.getXReg .X22).toNat = pt.size
   x23 : (m.regs.getXReg .X23).toBitVec = loc m0 3552
-  x24 : (m.regs.getXReg .X24).toBitVec = off m0.regs.X3.toBitVec 390096
+  x24 : (m.regs.getXReg .X24).toBitVec = off m0.regs.X3.toBitVec lit% busPointOff
   x26 : (m.regs.getXReg .X26).toBitVec = loc m0 5064
-  x29 : (m.regs.getXReg .X29).toBitVec = off m0.regs.X3.toBitVec 43344
+  x29 : (m.regs.getXReg .X29).toBitVec = off m0.regs.X3.toBitVec lit% (2 * formBufBytes)
   spill : Spilled m0 m.dmem
 
 end

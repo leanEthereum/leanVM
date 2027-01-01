@@ -1,6 +1,6 @@
 //! Hint streams and the raw signatures' witnesses.
 
-use super::cells::{bytes_word, count, low_limb, pack_16_bytes};
+use super::cells::{bytes_word, count};
 use super::error::AggregateError;
 use super::statement::{lean_sphincs_claim_hint, lean_xmss_claim_hint};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
@@ -93,10 +93,10 @@ pub(super) fn digit_hints(codeword: &[u8], group: usize, base: usize) -> Vec<F19
     codeword.chunks(group).map(|digits| count(index(digits))).collect()
 }
 
-/// A randomizer as the guest hints it: its first 16 bytes a cell, its last four a low limb, where the message digest's
-/// input holds them.
+/// A randomizer as the guest hints it, where the message digest's input holds it: a word of its first 16 bytes, then
+/// one of its last four.
 pub(super) fn randomizer_cells(r: &[u8; lx::N]) -> [F192; 2] {
-    [pack_16_bytes(r), low_limb(&r[16..])]
+    [bytes_word(&r[..16]), bytes_word(&r[16..])]
 }
 const _: () = assert!(lx::N == 20 && lean_sphincs::internals::N == 20 && lx::RANDOMIZER_LEN == lx::N);
 
@@ -106,27 +106,27 @@ pub(super) fn value_words(values: &[[u8; lx::N]]) -> Vec<F192> {
     values.iter().map(|value| bytes_word(value)).collect()
 }
 
-/// `BE32(v)` where an address's `w3` sits in a hash's word 2: its bits 32 to 64.
+/// `BE32(v)` where an address's `w3` sits in a hash's word 2: bytes 4 to 7 of its low limb.
 pub(super) fn index_word(v: u64) -> F192 {
-    let b = (v as u32).to_be_bytes().map(u64::from);
-    F192::new(b[0] << 32 | b[1] << 40 | b[2] << 48 | b[3] << 56, 0, 0)
+    let [a, b, c, d] = (v as u32).to_be_bytes();
+    bytes_word(&[0, 0, 0, 0, a, b, c, d])
 }
 
-/// `BE32(v)` where a hash's word 1 holds a tree's last four bytes: bits 8 to 40 of its high limb, as a low limb.
+/// `BE32(v)` where a hash's word 1 holds a tree's last four bytes, bytes 1 to 4 of its middle limb, as a low limb.
 fn tree_word(v: u64) -> F192 {
-    let b = (v as u32).to_be_bytes().map(u64::from);
-    F192::new(b[0] << 8 | b[1] << 16 | b[2] << 24 | b[3] << 32, 0, 0)
+    let [a, b, c, d] = (v as u32).to_be_bytes();
+    bytes_word(&[0, a, b, c, d])
 }
 
-/// A key's stream as the guest holds it, the values of the input `P | ADRSc | values`: a value one word
-/// ([`bytes_word`]), but a value a block boundary of the input falls inside two words, its bytes in the earlier block
-/// then the rest. Block 0 reads the first five words after the address, each later block its words in the
-/// input layout whose word 0 holds its first word's bytes (`stream_hash` in the guest).
+/// A key's stream as the guest holds it: the values that its hash's input `P | ADRSc | values` holds after the prefix,
+/// one word each ([`bytes_word`]). A value that a boundary of the input's blocks falls inside is two words: its bytes
+/// in the earlier block, then the rest. Block 0 reads the first five words, and each later block its words in the input
+/// layout whose word 0 holds as many bytes as the block's first (`stream_hash` in the guest).
 pub(super) fn key_stream(values: &[[u8; lx::N]]) -> Vec<F192> {
     let mut words = Vec::new();
     for (i, value) in values.iter().enumerate() {
-        let start = PREFIX_LEN + lx::N * i;
-        let (first, rest) = value.split_at(lx::N.min(keccak256::RATE - start % keccak256::RATE));
+        let room = keccak256::RATE - (PREFIX_LEN + lx::N * i) % keccak256::RATE;
+        let (first, rest) = value.split_at(room.min(lx::N));
         words.push(bytes_word(first));
         if !rest.is_empty() {
             words.push(bytes_word(rest));
@@ -233,7 +233,7 @@ pub(super) fn lean_sphincs_hints_at(
     let d = message_digest(r, seed, pk_root(pk), message);
     let (l0, l1, top) = (idx % 32, (idx >> 5) % 32, idx >> 10);
     let junk = vec![
-        low_limb(&d[27..31]),
+        bytes_word(&d[27..31]),
         count(d[31].into()),
         count((d[21] & 63).into()),
         count((d[22] >> 1).into()),
@@ -243,12 +243,12 @@ pub(super) fn lean_sphincs_hints_at(
     let mut windows = vec![count(l0 as usize), count(l1 as usize)];
     for (lo, n) in SP_TOP_WINDOWS {
         let v = top & (((1 << n) - 1) << lo);
-        let kp = (v as u32).to_be_bytes().map(u64::from);
+        let kp = (v as u32).to_be_bytes();
         index.extend([
             tree_word(v << 5),
             tree_word(v),
-            F192::new(kp[1] << 56, 0, 0),
-            F192::new(kp[2] | kp[3] << 8, 0, 0),
+            bytes_word(&[0, 0, 0, 0, 0, 0, 0, kp[1]]),
+            bytes_word(&kp[2..]),
         ]);
         windows.push(count((v >> lo) as usize));
     }
@@ -274,7 +274,7 @@ pub(super) fn lean_sphincs_hints_at(
     }
     let counters = layers
         .iter()
-        .map(|layer_sig| low_limb(&layer_sig.counter().to_be_bytes()));
+        .map(|layer_sig| bytes_word(&layer_sig.counter().to_be_bytes()));
     let mut hints: SubHints = vec![
         ("sp_claim", lean_sphincs_claim_hint(&(*pk, *message))),
         ("sp_rand", randomizer_cells(r).to_vec()),

@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Layout.Common
 public import NativeRustcVmArm.Arrays.Common
 public import NativeRustcVmArm.Layout.InsertionSort.Exec
 public import Bridge.NativeRustcVmArm.Code.Vm.StackOffsets
+import NativeVm.Math.Layout
 public meta import Bridge.NativeRustcVmArm.Code.Vm.StackOffsets
 public meta import NativeRustcVmArm.Layout.Common
 public meta import NativeRustcVmArm.Arrays.Common
@@ -28,6 +29,7 @@ namespace NativeRustcVmArm.Layout.StackOffsets
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.StackOffsets
 open NativeRustcVmArm.Arrays (calleeRegs inSlots keepsAll restores savedRegs)
 open NativeRustcVmArm.Layout.InsertionSort (idx)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -46,7 +48,7 @@ def exitS : SState := init [(848, true)] (.ptr 0 0)
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(784, .X29), (792, .X30), (800, .X24), (808, .X23), (816, .X22), (824, .X21),
+  [(lit% (8 * stackedCount), .X29), (792, .X30), (800, .X24), (808, .X23), (816, .X22), (824, .X21),
     (832, .X20), (840, .X19)]
 
 /-- The registers the body keeps. -/
