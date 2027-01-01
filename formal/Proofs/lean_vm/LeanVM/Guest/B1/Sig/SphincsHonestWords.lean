@@ -203,7 +203,7 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) : SphName → E
   | .roots k => (Prover.keyStream (shRoots pk m σ)).getD k 0
   | .fsec ch => valueWord (shSec σ ch)
   | .fsib ch k => valueWord (shFsib σ ch k)
-  | .fq ch k => Prover.indexWord (shS pk m σ ch / 2 ^ 5 * 2 ^ 5 / 2 ^ k)
+  | .fq ch k => Prover.addressWord k ((ch * 2 ^ 10 + shS pk m σ ch / 2 ^ 5 * 2 ^ 5) / 2 ^ k)
   | .fcur ch z => valueWord (shFors pk m σ ch z)
   | .acc q s => shAcc pk m σ q s
   | .rst j => streamState (shKeyInput pk m σ) (j / 12 + 1) (j % 12)

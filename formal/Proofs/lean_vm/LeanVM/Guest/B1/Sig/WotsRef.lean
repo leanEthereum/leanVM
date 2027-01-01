@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Sig.Names
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # The hashes over values, from their source
@@ -100,6 +101,33 @@ def adrsW (w2 w3 : ℕ) : ℕ :=
   w2 * 2 ^ 24 + w3 / 2 ^ 24 % 256 * 2 ^ 32 + w3 / 2 ^ 16 % 256 * 2 ^ 40 + w3 / 2 ^ 8 % 256 * 2 ^ 48 +
     w3 % 256 * 2 ^ 56
 
+/-- **Window `w`'s part of the address words `(z, i >> z)`** of node `z` of a path (`lx_part`, `sp_top_part`), at the
+window's value `b`, of `n` windows `c` bits apart: its bits of `i >> z`, and `z` in the top window's. -/
+def windowPart (n c w b z : ℕ) : ℕ := adrsW (if w + 1 = n then z else 0) (b * 2 ^ (c * w) / 2 ^ z)
+
+/-- **A constant plus words**, left to right, as the guest's builder folds it: a zero constant adds nothing. -/
+def constPlus (c : ℕ) : List (Tm X) → Tm X
+  | [] => cn c
+  | t :: ts => ts.foldl .add (if c = 0 then t else .add (cn c) t)
+
+theorem eval_constPlus (ρ : X → E) (c : ℕ) (ts : List (Tm X)) :
+    (constPlus c ts).eval ρ = wordN c + (ts.map (Tm.eval ρ)).sum := by
+  have hf : ∀ (ts : List (Tm X)) (a : Tm X), (ts.foldl .add a).eval ρ = a.eval ρ + (ts.map (Tm.eval ρ)).sum := by
+    intro ts
+    induction ts with
+    | nil => simp
+    | cons t ts ih =>
+      intro a
+      rw [List.foldl_cons, ih, List.map_cons, List.sum_cons, ← add_assoc]
+      rfl
+  cases ts with
+  | nil => simp [constPlus, Tm.eval]
+  | cons t ts =>
+    rw [constPlus, hf, List.map_cons, List.sum_cons, ← add_assoc]
+    split_ifs with h
+    · rw [h, show wordN 0 = 0 from rfl, zero_add]
+    · rfl
+
 /-- **Chain `i` from digit `d` to its end** (`wots_chain`, `steps` steps): step `j` hashes the value
 `val (j - d)` under the address words `(i, j)` and writes the next one, `val 0` the hinted start; the
 last writes the end into the key's stream `st`. No row at `d = steps`. -/
@@ -153,7 +181,7 @@ def streamX (st states : ℕ → Tm X) (n b j : ℕ) : Tm X :=
 `2` to `6`; each but the last writes its state in the next one's layout, the last its value. -/
 def streamFlags (B b : ℕ) : KeccakFlags :=
   ⟨if b = 0 then 7 else .from2 (streamLayoutIndex b),
-    if b + 1 = B then 8 else .asInput (.from2 (streamLayoutIndex (b + 1)))⟩
+    if b + 1 = B then 8 else .asInput ⟨2 + streamLayoutIndex (b + 1), by omega⟩⟩
 
 /-- The words that block `b` of a stream's `B` writes: its state, or the last one's value `out`. -/
 def streamOuts (states : ℕ → Tm X) (out : Tm X) (B b : ℕ) : List (Tm X) :=

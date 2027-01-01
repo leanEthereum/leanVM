@@ -30,8 +30,8 @@ commands on named words (`LeanVM.Guest.Ref.Lang`).
 * The index's parts `hx` and windows `wins` are hinted; a layer's hashes' word 1 (`spTc`) and its key
   pair's (`spTk`) are sums of them. Each arm of a window's dispatch pins its parts.
 * FORS tree `ch` (`spForsTree`): its leaf index's two halves dispatched in turn. The low arm hashes
-  the leaf over the hinted secret and nodes `1` to `5`, their address words the arm's constant plus
-  the hinted `fq[z]`; the high arm pins `fq`, hashes nodes `6` to `10` and writes the root into the
+  the leaf over the hinted secret and nodes `1` to `5`, their address words the hinted `fq[z]` plus
+  the arm's constant; the high arm pins `fq`, hashes nodes `6` to `10` and writes the root into the
   FORS key's stream. Each arm folds its bits into a digest cell's accumulator.
 * The FORS key's three blocks (`spForsKey`, `stream_hash`) write the word the bottom layer signs.
 * The hypertree: per layer the call of `sp_layer` (`spLayerArgs`), then its path: a lower layer's
@@ -171,21 +171,30 @@ words `t` and `a` (`th_node`'s order). -/
 def spNode (t a : Tm SphName) (bit : ℕ) (x s : Tm SphName) (outs : List (Tm SphName)) (cut : ℕ) : Cmd SphName :=
   if bit = 0 then thNode spC0 t a x s outs cut else thNode spC0 t a s x outs cut
 
+/-- **The high half's part** of the address words of node `z` of tree `ch`, at its value `hb`: all but the low half's
+bits (`sp_fors_part`). -/
+def spForsPart (ch hb z : ℕ) : ℕ := adrsW z ((ch * 2 ^ spHeight + hb * 2 ^ spHalf) / 2 ^ z)
+
+/-- Node `z`'s address words in the low arm `b`: `fq[z]` plus the arm's constant, `b`'s bits, which adds nothing at
+zero. -/
+def spForsAddr (ch b z : ℕ) : Tm SphName :=
+  if adrsW 0 (b / 2 ^ z) = 0 then sv (.fq ch z) else .add (sv (.fq ch z)) (cn (adrsW 0 (b / 2 ^ z)))
+
 /-- **`sp_fors_low`**: tree `ch`'s leaf over its hinted secret and its nodes `1` to `5`, ordered by
-the bits of `b`, the leaf index's low half; node `z`'s address words the arm's constant plus `fq[z]`. -/
+the bits of `b`, the leaf index's low half. -/
 def spForsLow (ch b : ℕ) : List (Cmd SphName) :=
   unroll 0 (spHalf + 1) fun z =>
-    let a : Tm SphName := .add (sv (.fq ch z)) (cn (adrsW z (ch * 2 ^ (spHeight - z) + b / 2 ^ z)))
-    if z = 0 then [thValue spC0 spTf a (sv (.fsec ch)) [sv (.fcur ch 0)] 0]
-    else [spNode spTf a (b / 2 ^ (z - 1) % 2) (sv (.fcur ch (z - 1))) (sv (.fsib ch (z - 1))) [sv (.fcur ch z)] 0]
+    if z = 0 then [thValue spC0 spTf (spForsAddr ch b z) (sv (.fsec ch)) [sv (.fcur ch 0)] 0]
+    else [spNode spTf (spForsAddr ch b z) (b / 2 ^ (z - 1) % 2) (sv (.fcur ch (z - 1))) (sv (.fsib ch (z - 1)))
+      [sv (.fcur ch z)] 0]
 
-/-- **`sp_fors_high`**: the pins `fq[z] = adrs_words(0, hb 2^(5 - z))`, then nodes `6` to `10`
+/-- **`sp_fors_high`**: the pins `fq[z] = sp_fors_part(ch, hb, z)`, then nodes `6` to `10`
 ordered by the bits of `hb`, the leaf index's high half; the top node writes the root, value `ch` of
 the FORS key's stream. -/
 def spForsHigh (ch hb : ℕ) : List (Cmd SphName) :=
-  unroll 0 (spHalf + 1) (fun z => [.eq (sv (.fq ch z)) (cn (adrsW 0 (hb * 2 ^ (spHalf - z))))]) ++
+  unroll 0 (spHalf + 1) (fun z => [.eq (sv (.fq ch z)) (cn (spForsPart ch hb z))]) ++
   unroll (spHalf + 1) (spHeight + 1) fun z =>
-    [spNode spTf (cn (adrsW z (ch * 2 ^ (spHeight - z) + hb / 2 ^ (z - spHalf)))) (hb / 2 ^ (z - 1 - spHalf) % 2)
+    [spNode spTf (cn (spForsPart ch hb z)) (hb / 2 ^ (z - 1 - spHalf) % 2)
       (sv (.fcur ch (z - 1))) (sv (.fsib ch (z - 1)))
       (if z = spHeight then streamCells (fun k => sv (.roots k)) ch else [sv (.fcur ch z)])
       (if z = spHeight then streamCut ch else 0)]
@@ -267,24 +276,30 @@ def spLowArm (l b : ℕ) : List (Cmd SphName) :=
 def spTopLo (w : ℕ) : ℕ := 7 * w
 def spTopN (w : ℕ) : ℕ := 7 - w / 2
 
+/-- Window `w`'s part of node `z`'s address words at its value `b` (`sp_top_part`). -/
+abbrev spTopPart (w b z : ℕ) : ℕ := windowPart 3 7 w b z
+
+/-- Node `z`'s address words in arm `b` of window `w`: the arm's constant, window `w`'s part, plus the `q` cells of the
+windows above. -/
+def spTopAddr (w b z : ℕ) : Tm SphName :=
+  constPlus (spTopPart w b z) ((List.range' (w + 1) (2 - w)).map fun u => sv (.q ((u - 1) * 7 + z - 1)))
+
 /-- The top layer's window `w`, arm `b`: node `z = lo + r + 1`, ordered by bit `r` of `b`, its
-address words the arm's constant plus the `q` cells of the windows above; the top node writes the
+address words `spTopAddr`; the top node writes the
 key's root. -/
 def spTopWindow (w b : ℕ) : List (Cmd SphName) :=
   let n := spTopN w
   let lo := spTopLo w
   unroll 0 n (fun r =>
     let z := lo + r + 1
-    let a : Tm SphName := (List.range' (w + 1) (2 - w)).foldl
-      (fun acc u => .add acc (sv (.q ((u - 1) * 7 + z - 1)))) (cn (adrsW z (b / 2 ^ (r + 1))))
-    [spNode (spTl 2) a (b / 2 ^ r % 2) (spCur 2 (z - 1)) (sv (.sib 2 (z - 1)))
+    [spNode (spTl 2) (spTopAddr w b z) (b / 2 ^ r % 2) (spCur 2 (z - 1)) (sv (.sib 2 (z - 1)))
       [if z = 20 then spRoot else spCur 2 z] 0]) ++
   [.eq (sv (.hx (2 + 4 * w))) (kn (spBeTree (b * 2 ^ (lo + 5)))),
     .eq (sv (.hx (3 + 4 * w))) (kn (spBeTree (b * 2 ^ lo))),
     .eq (sv (.hx (4 + 4 * w))) (kn (b * 2 ^ lo / 2 ^ 16 % 256 * 2 ^ 56)),
     .eq (sv (.hx (5 + 4 * w))) (kn (b * 2 ^ lo / 2 ^ 8 % 256 + b * 2 ^ lo % 256 * 2 ^ 8))] ++
   (if w = 0 then [] else
-    unroll 1 (lo + 1) fun z => [.eq (sv (.q ((w - 1) * 7 + z - 1))) (cn (adrsW 0 (b * 2 ^ (lo - z))))])
+    unroll 1 (lo + 1) fun z => [.eq (sv (.q ((w - 1) * 7 + z - 1))) (cn (spTopPart w b z))])
 
 /-- Arm `b` of the top layer's window `w`: its rows and pins, its bits in digest cell `1`. -/
 def spTopArm (w b : ℕ) : List (Cmd SphName) :=
