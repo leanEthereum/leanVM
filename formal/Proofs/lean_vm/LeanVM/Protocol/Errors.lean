@@ -29,7 +29,7 @@ open scoped ENNReal
 
 /-- The cost of the verifier's program, at most, on every statement and proof, in quarters of a
 query: `LeanVM.Protocol.Verifier.leanVmCost`, evaluated (`leanVmCost_eq`). -/
-def verifierCost : ℕ := 55191
+def verifierCost : ℕ := 55187
 
 /-- The verifier's oracle queries, at most, on every statement and proof, to Keccak-256 and Keccak-f
 together: the IV's hash, the seed's permutation, and the program's cost (the sponge's permutations,
