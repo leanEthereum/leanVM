@@ -725,7 +725,7 @@ theorem layer_sound {first : ℕ} (hfirst : first < 2)
   obtain ⟨⟨msgs, hmL', hmR', hlocR, hvR, hpeR, hcR, hz⟩, hb⟩ := hb
   have e10 : lrC (o + v% "round") (q + val% «keccak_layer__L0» "round_run[0]") (11 - 1) = q + val% «keccak_layer__L0»
       "round_run[10]" := by simp [lrC, lrA]
-  rw [e10, show q + val% «keccak_layer__L0» "round_run[10]" + 23 = q + val% «keccak_layer__L0» "local_value" by omega]
+  rw [e10, show q + val% «keccak_layer__L0» "round_run[10]" + 22 = q + val% «keccak_layer__L0» "local_value" by omega]
       at hvR
   rw [e10, show q + val% «keccak_layer__L0» "round_run[10]" + 8 = q + val% «keccak_layer__L0» "round_cap[10]" by omega]
       at hcR
