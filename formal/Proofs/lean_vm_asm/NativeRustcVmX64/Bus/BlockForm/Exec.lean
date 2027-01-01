@@ -34,16 +34,16 @@ def initForm : List Directive := b0.drop 17
 
 def proS : SState := init [120, 24] [(.rsp, .ptr 0 112), (.rcx, .ptr 1 0)]
 def initFormS : SState := init [120, lit% formBufBytes] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)]
-def tupS : SState := init [120, 2384] [(.rsp, .ptr 0 8)] [((NativeRustcVmX64.itemLabel .tuples), 1)] [(.reg .rdi, 149)]
+def tupS : SState := init [120, 2288] [(.rsp, .ptr 0 8)] [((NativeRustcVmX64.itemLabel .tuples), 1)] [(.reg .rdi, 143)]
 def midS : SState := init [120] [(.rsp, .ptr 0 8)]
 def wS : SState := init [120, 24] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
 
 /-- A span word of `TUPLES`, at the tuple RDI. -/
-def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 148
+def spanWord (o : Nat) : Sym := slotLoad [] 1 o 16 8 (.reg .rdi) 0 142
 
 /-- `b0`'s exit condition: past `TUPLES`. -/
 def c0 : SBool :=
-  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 148)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 148)).not
+  (SBool.cmp .ult .W64 (.reg .rdi) (.lit 142)).not.and (SBool.cmp .eq .W64 (.reg .rdi) (.lit 142)).not
 
 end
 

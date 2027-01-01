@@ -61,9 +61,9 @@ theorem ok_b0 :
     ProOk 48 0 slots S = true ∧
     (∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 48) ∧
     S.reg .rdi = some (.reg .rdi) ∧ S.reg .rsi = some (.reg .rsi) ∧
-    S.reg .rdx = some (slicePtrS pointLenS 30 26608) ∧
+    S.reg .rdx = some (slicePtrS pointLenS 30 26128) ∧
     S.reg .rcx = some (.ite (.not (.cmp .ult .W64 pointLenS (.lit 31))) (.lit 0) pointLenS) ∧
-    S.reg .r8 = some (slicePtrS valuesLenS lit% widthCap 27336) ∧ S.reg .r9 =
+    S.reg .r8 = some (slicePtrS valuesLenS lit% widthCap 26856) ∧ S.reg .r9 =
       some (sliceLenS valuesLenS lit% widthCap) ∧
     (∀ i < 8, findWrite 0 (8 + i) S.mem = some (.reg .rcx, i)) ∧
     (∀ i < 8, findWrite 0 (16 + i) S.mem = some (.reg .r8, i)) := by

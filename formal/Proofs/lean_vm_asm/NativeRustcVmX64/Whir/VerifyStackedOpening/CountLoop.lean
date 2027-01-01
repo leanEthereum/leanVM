@@ -6,8 +6,8 @@ public import NativeRustcVmX64.Whir.VerifyStackedOpening.Count
 # `verify_stacked_opening`: the counting loop (x86-64)
 
 From the head `NativeRustcVmX64.Vm.VerifyStackedOpening.label_7` (`b9`, `Head j`): `b9` reads claim `2j`'s column; at most
-`261`, `b10` its `present` bit and claim `2j + 1`'s column, else `NativeRustcVmX64.Vm.VerifyStackedOpening.label_9` (`b13`)
-a zero bit and that column; at most `261`, `NativeRustcVmX64.Vm.VerifyStackedOpening.label_5` (`b7`) claim `2j + 1`'s bit,
+`257`, `b10` its `present` bit and claim `2j + 1`'s column, else `NativeRustcVmX64.Vm.VerifyStackedOpening.label_9` (`b13`)
+a zero bit and that column; at most `257`, `NativeRustcVmX64.Vm.VerifyStackedOpening.label_5` (`b7`) claim `2j + 1`'s bit,
 else `NativeRustcVmX64.Vm.VerifyStackedOpening.label_10` (`b14`, after `b11`) a zero bit: `NativeRustcVmX64.Vm.VerifyStackedOpening.label_6`
 (`b8`, `Mid j`, `pair_mid`). `b8` adds both and goes on to the head or, after the last pair, to
 `NativeRustcVmX64.Vm.VerifyStackedOpening.label_11` (`b15`, `AtB15`) (`mid_step`); `count_loop`.
@@ -45,7 +45,7 @@ theorem Head.m_cnt {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st
       by show reg st .rsi = _
          rw [hh.rsi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl, trivial⟩
 
-/-- The loop's blocks from their literal state with a column at most `261` in R9. -/
+/-- The loop's blocks from their literal state with a column at most `257` in R9. -/
 theorem Head.m_cntB {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st)
     (h9 : (reg st .r9).toNat ≤ lit% (columnCountW - 1)) {ret : BitVec 64} : Match (cntEnv m0 st j ret) cntBS st :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hh.cb.ok.fr.rsp_eval, trivial⟩ trivial

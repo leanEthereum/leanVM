@@ -140,14 +140,14 @@ private theorem filled_step [Labels] {m : MachineData} (hst : StackOk m F) {d d'
     obtain ⟨w, hw, b, sz, hr, u, hul, huh, he⟩ := written_off hwf hw
     obtain ⟨hr0, hlo, hhi⟩ := hmem w hw
     rw [hr0] at hr
-    change some (fb m, 2152) = some (b, sz) at hr
+    change some (fb m, 2120) = some (b, sz) at hr
     cases hr
     have hN := frame_noWrap hst (F := F) le_rfl
-    have hu := off_inj (N := 2152) hN (by omega) (by omega) he
+    have hu := off_inj (N := 2120) hN (by omega) (by omega) he
     omega
   · obtain ⟨c', rfl⟩ : ∃ c', c = a + c' := ⟨c - a, by omega⟩
     have hwr := Arrays.wordAt_of_write hm (r := 0) (o := 16 + 8 * (a + c')) rfl
-      (by change 16 + 8 * (a + c') + 8 ≤ 2152; omega) (hwrite c' (by omega))
+      (by change 16 + 8 * (a + c') + 8 ≤ 2120; omega) (hwrite c' (by omega))
     change WordAt d'.dmem (off (fb m) (16 + 8 * (a + c'))) (w m (a + c'))
     rw [tail_value _ (by omega)]
     rw [show (Sym.reg .rax).eval (frameEnv m d F [] (fun _ ↦ 0) 0) = reg d .rax from rfl, hax,
@@ -165,14 +165,14 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
   have hwf : (frameEnv m st.data F [] (fun _ ↦ 0) 0).WF := fr_wf0 hb hst le_rfl
   have hm : Match (frameEnv m st.data F [] (fun _ ↦ 0) 0) (loopS j') st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, hcx, trivial⟩ trivial trivial trivial
-  -- `b2`: seven columns
+  -- `b2`: three columns
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) (loop_exec j').1 hwf nofun hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hmid, hmem, hwrite, hcx1, hkeep⟩ := loop_facts j'
   have hb1 := hb.of_block0 hst le_rfl hm1 hmid slots_le
   have hbx1 := (keeps_reg hm1 hkeep (r := .rbx) (by simp)).trans hbx
   have hax1 := (keeps_reg hm1 hkeep (r := .rax) (by simp)).trans hax
-  have hf1 : Filled m st1.data (71 + 8 * j + 7) :=
+  have hf1 : Filled m st1.data (71 + 8 * j + 3) :=
     filled_step hst hwf hm1 (by omega) (by omega) hax hmem hwrite hf
   simp only [PcOk, SBool.eval] at hpc1
   by_cases hn : j + 1 = 24
@@ -181,7 +181,7 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
     exact .done _ ⟨hpc1, hb1, hbx1, fun c hc ↦ hf1 c (by omega)⟩
   simp only [show j'.val = j from rfl, decide_eq_false hn, Bool.false_eq_true, ite_false,
     Nat.add_assoc, b2_next] at hpc1
-  -- `b3`: the eighth
+  -- `b3`: the other five
   have hwf1 : (frameEnv m st1.data F [] (fun _ ↦ 0) 0).WF := fr_wf0 hb1 hst le_rfl
   have hm1' : Match (frameEnv m st1.data F [] (fun _ ↦ 0) 0) (loopS j') st1.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb1.fr.rsp_eval, hm1.regs .rcx _ hcx1, trivial⟩ trivial trivial trivial
@@ -189,7 +189,7 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
     fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hmid2, hmem2, hwrite2, hcx2, hkeep2⟩ := tail_facts j' (by change j + 1 < 24; omega)
   simp only [PcOk, hp.label NativeRustcVmX64.Vm.ColumnKappas.label_1_at] at hpc2
-  have hf2 : Filled m st2.data (71 + 8 * j + 7 + 1) :=
+  have hf2 : Filled m st2.data (71 + 8 * j + 3 + 5) :=
     filled_step hst hwf1 hm2 (by omega) (by omega) hax1 hmem2 hwrite2 hf1
   exact loop hp hst (j := j + 1) (by omega) hpc2 (hb1.of_block0 hst le_rfl hm2 hmid2 slots_le)
     (hm2.regs .rcx _ hcx2) ((keeps_reg hm2 hkeep2 (r := .rax) (by simp)).trans hax1)
@@ -207,7 +207,7 @@ private theorem start (hp : Placed code k)
       ⟨m, Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel⟩ := by
   have ⟨hst, _, _, hrh, hoh, _, _, hg⟩ := h
   rw [nTables_eq_six] at hrh hoh
-  have hNW : NativeRustcVm.NoWrap (fb m) 2152 := frame_noWrap hst le_rfl
+  have hNW : NativeRustcVm.NoWrap (fb m) 2120 := frame_noWrap hst le_rfl
   have hSP := off_fb_toNat hst (F := F) le_rfl (j := 584) (by decide)
   let E0 := frameEnv m m F [(gotAddr "memset", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b0Offset + b0.length)).toBitVec
@@ -230,7 +230,7 @@ private theorem start (hp : Placed code k)
   have hb0 : bdy m 0 st0.data := Bd.entry_frame hst le_rfl hwf0 hm0' hpro slots_le slots_cs hw0
   have edi0 : reg st0.data .rdi = off (fb m) 584 :=
     (hm0'.regs .rdi _ hdi0).trans (eval_ptr0 584)
-  have edx0 : (reg st0.data .rdx).toNat = 1528 := by
+  have edx0 : (reg st0.data .rdx).toNat = 1496 := by
     show (st0.data.regs.get64 .rdx).toNat = _
     rw [hm0'.regs .rdx _ hdx0]; rfl
   have hz : MemsetPre st0.data := by
@@ -241,8 +241,8 @@ private theorem start (hp : Placed code k)
         rw [hb0.rsp0, stackBelow_toNat (n := F) hst.1, hSP]; omega)⟩
   refine call_then hpc0 hms hz fun st1 hpc1 hrsp1 ⟨_, _, hso1, hsv1⟩ ↦ ?_
   rw [edi0, edx0] at hso1
-  have hmiss : ∀ j, 2112 ≤ j → j < 2152 →
-      ¬ NativeRustcVm.InRange (off (fb m) 584) 1528 (off (fb m) j) := by
+  have hmiss : ∀ j, 2080 ≤ j → j < 2120 →
+      ¬ NativeRustcVm.InRange (off (fb m) 584) 1496 (off (fb m) j) := by
     intro j h1 h2 hR
     rw [inRange_off_iff (by omega) (by decide)] at hR
     omega
@@ -250,9 +250,9 @@ private theorem start (hp : Placed code k)
     (fun _ hR ↦ .inr (inRange_of_off (frame_noWrap hst le_rfl |>.mono (by decide)) (by decide) hR))
     (fun p hp i hi ↦ hmiss _ (by have := slots_ge p hp; omega) (by
       have h := slots_le p hp
-      change p.1 + 8 ≤ 2144 at h
+      change p.1 + 8 ≤ 2112 at h
       omega))
-    (fun j hj ↦ hmiss _ (by change 2112 ≤ 2144 + j; omega) (by change 2144 + j < 2152; omega))
+    (fun j hj ↦ hmiss _ (by change 2080 ≤ 2112 + j; omega) (by change 2112 + j < 2120; omega))
   have hbx1 := (hsv1.1 .rbx rfl).trans (hm0'.regs .rbx _ hbx0)
   have h141 := (hsv1.1 .r14 rfl).trans (hm0'.regs .r14 _ h140)
   have h121 := (hsv1.1 .r12 rfl).trans (hm0'.regs .r12 _ h120)
@@ -268,7 +268,7 @@ private theorem start (hp : Placed code k)
   have hb2 := hb1.of_block_frame hst le_rfl hwf1 hm2 hmid2 slots_le hw2
   have hf2 : Filled m st2.data 71 := by
     intro c hc
-    have hw := Arrays.wordAt_of_write hm2 (r := 0) rfl (by change 16 + 8 * c + 8 ≤ 2152; omega) (hc2 c hc)
+    have hw := Arrays.wordAt_of_write hm2 (r := 0) rfl (by change 16 + 8 * c + 8 ≤ 2120; omega) (hc2 c hc)
     rw [fill_value h hb1 h121 h151 _ (srcOf_le _), ← kapF_eq] at hw
     exact hw
   simp only [PcOk] at hpc2
@@ -285,7 +285,7 @@ private theorem finish (hp : Placed code k)
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
       ColumnKappasPost m s.data) st3 := by
   obtain ⟨hst, hro, hoo, -, -, -, -, hg⟩ := h
-  have hNW : NativeRustcVm.NoWrap (fb m) 2152 := frame_noWrap hst le_rfl
+  have hNW : NativeRustcVm.NoWrap (fb m) 2120 := frame_noWrap hst le_rfl
   let E3 := frameEnv m st3.data F [(gotAddr "memcpy", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   have hmcM : "memcpy" ∈ (["memcpy", "memset"] : List Label) := by simp
@@ -332,26 +332,26 @@ private theorem finish (hp : Placed code k)
       hNW.sub (by decide), ?_, ?_⟩
     · have hfb := stackBelow_toNat (n := F) hst.1
       have h8 := off_fb_toNat (F := F) hst le_rfl (j := 16) (by decide)
-      exact Transcript.Apart.sub (show NativeRustcVm.Apart (out m) kappasBytes (fb m) 2152 from hoo)
+      exact Transcript.Apart.sub (show NativeRustcVm.Apart (out m) kappasBytes (fb m) 2120 from hoo)
         (by rw [h8, hfb]; omega) (by rw [h8, hfb]; omega)
     · rw [hb4.rsp0]
       exact Transcript.Apart.sub (b' := fb m) (N' := 8)
-        (show NativeRustcVm.Apart (out m) kappasBytes (fb m) 2152 from hoo)
+        (show NativeRustcVm.Apart (out m) kappasBytes (fb m) 2120 from hoo)
         (Nat.le_refl _) (by omega)
   refine call_then hpc4 hmc hpre4 fun st5 hpc5 hrsp5 ⟨_, hc5, hso5, hsv5⟩ ↦ ?_
   rw [edi4, esi4, edx4] at hc5
   rw [edi4, edx4] at hso5
   have hW := filled_copy hf4 hc5
   have hout : ∀ q, NativeRustcVm.InRange (out m) kappasBytes q →
-      ¬ NativeRustcVm.InRange (fb m) 2152 q := fun q hq hq' ↦
+      ¬ NativeRustcVm.InRange (fb m) 2120 q := fun q hq hq' ↦
     not_inRange_of_apart hoo hro.2 hNW hq hq'
   have hb5 : bdy m 8 st5.data := hb4.call hsv5 hrsp5 hso5 (fun q hq ↦ .inl hq)
     (fun p hp i hi hq ↦ hout _ hq (fb_in (F := F) hst le_rfl (by
       have h := slots_le p hp
-      change p.1 + 8 ≤ 2144 at h
-      change p.1 + i < 2152
+      change p.1 + 8 ≤ 2112 at h
+      change p.1 + i < 2120
       omega)))
-    (fun j hj hq ↦ hout _ hq (fb_in (F := F) hst le_rfl (by change 2144 + j < 2152; omega)))
+    (fun j hj hq ↦ hout _ hq (fb_in (F := F) hst le_rfl (by change 2112 + j < 2120; omega)))
   have hpc5' : st5.pc = Host.addrOf (k + b5Offset) := hpc5.trans (congrArg Host.addrOf (by rw [Nat.add_assoc, b4_next]))
   exact hb5.done hst le_rfl (infix_of b5_in_code (by simp [b5]) hp) run_b5 hpc5'
     (match_ofMachine ⟨rfl, trivial⟩ ⟨hb5.fr.rsp_eval, trivial⟩ trivial trivial trivial)

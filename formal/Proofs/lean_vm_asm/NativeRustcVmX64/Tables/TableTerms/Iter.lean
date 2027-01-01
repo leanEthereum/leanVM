@@ -23,7 +23,7 @@ public section
 theorem TableEvalAt.of_same' {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Array EW}
     (hx : TableEvalAt d p x) (hs : Same d d' p lit% tableEvalBytes) : TableEvalAt d' p x :=
   ⟨BufEWAt.of_same hx.1 hs (by decide),
-    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 4592) (by decide)) (by decide)⟩
+    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 4496) (by decide)) (by decide)⟩
 
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} {forms : Array (Array FormW)}
   {m0 : MachineData}
@@ -65,7 +65,7 @@ theorem callee_stack (h : TableTermsPre a s heights forms m0) {d : MachineData}
 
 /-- A byte from entry `i`'s byte `728` is not one of its first `728`. -/
 theorem not_e728 (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6)
-    (hj : j < 4592) :
+    (hj : j < 4496) :
     ¬ NativeRustcVm.InRange (evi m0 i) 728 (evi m0 i + BitVec.ofNat 64 728 + BitVec.ofNat 64 j) := by
   rw [NativeRustcVm.addr_add_add]
   have := NativeRustcVm.not_inRange_sub (a := evi m0 i) (o := 0) (m := 728) (evi_noWrap h hi)
@@ -114,7 +114,7 @@ theorem It.step (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
     inRange_mono h' (by omega)
   refine ⟨ts_keep h hi hk hs hW' H.ts, ?_, evs_keep h hi hs (fun q hq ↦ (hW' q hq).imp_right .inl)
     (by rw [H.osz]) H.evs, H.osz⟩
-  refine BufEWAt.of_same H.vals (n := 4592) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
+  refine BufEWAt.of_same H.vals (n := 4496) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
   rcases hW _ hq with hq | hq
   · have hin : NativeRustcVm.InRange (evi m0 i) lit% tableEvalBytes
         (evi m0 i + BitVec.ofNat 64 728 + BitVec.ofNat 64 j) := by
