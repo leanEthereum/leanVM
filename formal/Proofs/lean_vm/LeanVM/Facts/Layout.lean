@@ -115,7 +115,8 @@ private def colSrc : List ℕ :=
 
 /-- The stacked columns' entries of `colSrc`, `9` (out of range) past it. -/
 private theorem stackSrc :
-    (List.range lit% keccakBase ++ (List.range lit% (nStackedCols - keccakBase)).map (· + lit% keccakCommittedAt)).map (colSrc.getD · 9) =
+    (List.range lit% keccakBase ++
+        (List.range lit% (nStackedCols - keccakBase)).map (· + lit% keccakCommittedAt)).map (colSrc.getD · 9) =
       [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
         List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate (lit% (nStackedCols - keccakBase)) 8 := by
   decide +kernel

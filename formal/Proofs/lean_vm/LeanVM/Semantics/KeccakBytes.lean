@@ -19,10 +19,10 @@ import Mathlib.Tactic.FinCases
 
 `byteOf w k` is byte `k` of `w`, little endian (`wordBytes`). Two words are equal when their eight
 bytes are (`eq_of_bytes`), and the bytes of `^^^`, `&&&`, of a shift by whole bytes and of
-`littleEndianLane` are those of the operands (`byteOf_xor`, …, `byteOf_littleEndianLane`). A word that holds a run of bytes
-(`wordOfBytes`) is read limb by limb (`limb_wordOfBytes`) or byte by byte (`getD_toBytes_wordOfBytes`). The
-`KECCAK` row's words (`Spec/Verifier/Layout.lean`) are byte windows, so their identities
-reduce to identities of bytes.
+`littleEndianLane` are those of the operands (`byteOf_xor`, …, `byteOf_littleEndianLane`). A word that
+holds a run of bytes (`wordOfBytes`) is read limb by limb (`limb_wordOfBytes`) or byte by byte
+(`getD_toBytes_wordOfBytes`). The `KECCAK` row's words (`Spec/Verifier/Layout.lean`) are runs of bytes,
+so their identities reduce to identities of bytes.
 -/
 
 namespace LeanVM.Semantics
