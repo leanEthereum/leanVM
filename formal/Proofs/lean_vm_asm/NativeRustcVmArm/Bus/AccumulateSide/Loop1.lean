@@ -16,7 +16,7 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableCountBound [Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ 52 := by
+theorem tableCountBound [Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ lit% maxBlocks := by
   have ht := h.sl.tables.1
   rw [h.sl_size] at ht
   exact ht

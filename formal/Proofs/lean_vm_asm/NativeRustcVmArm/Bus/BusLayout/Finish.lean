@@ -24,7 +24,7 @@ public section
 /-- The layout under construction, its words moved. -/
 theorem part_move {d d' : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} {j : Nat} (h : Part d L bl m0 j) (hj : j ≤ nf m0 + bl.length)
-    (hn : nf m0 + bl.length ≤ 56) (hbl : bl.length ≤ 52)
+    (hn : nf m0 + bl.length ≤ 56) (hbl : bl.length ≤ lit% maxBlocks)
     (hk : ∀ {o : Nat} {w : UInt64}, o + 8 ≤ 912 ∨ 920 ≤ o → o + 8 ≤ 1824 →
       WordAt d (fa m0 o) w → WordAt d' (fa m0 o) w) : Part d' L bl m0 j :=
   ⟨hk (by omega) (by omega) h.depth, hk (by omega) (by omega) h.tlen,
@@ -44,7 +44,7 @@ theorem finish (hp : Placed code k)
   have hF : 1904 ≤ busLayoutStack := by decide
   have hF' : 1904 ≤ m0.regs.SP.toNat := by omega
   have hn := pre_n hpre
-  have hbl : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hbl : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   have hO : InOk m0 m0.regs.X0.toBitVec optBusLayoutBytes busLayoutStack :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hOB : optBusLayoutBytes = 928 := by decide

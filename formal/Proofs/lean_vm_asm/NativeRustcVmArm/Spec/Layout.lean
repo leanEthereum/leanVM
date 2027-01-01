@@ -20,6 +20,7 @@ public import NativeRustcVmArm.Spec.Arrays
 public import NativeRustcVmArm.Spec.Transcript
 public import NativeRustcVmArm.Rodata
 public import NativeRustcVm.Layout.Values
+import NativeVm.Math.Layout
 
 /-!
 # The contracts of `layout.rs`'s and `stack.rs`'s functions and `whir.rs`'s `ladder` on AArch64
@@ -69,6 +70,7 @@ namespace NativeRustcVmArm
 open NativeRustcArm NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open LeanVM.Parameters
 open NativeRustcVm (wordsOf ewOf EWsAt EWAt WordsAt WordAt)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -93,7 +95,7 @@ def stackPointStack : Nat := 16 + selectorPointStack
 def insertionSortStack : Nat := 0
 /-- The stack `stack_offsets` uses: 64 bytes of saved registers and 784 bytes of locals
 (`memset`, `insertion_sort` and `bit_length` use none). -/
-def stackOffsetsStack : Nat := 64 + 784 + insertionSortStack + bitLengthStack
+def stackOffsetsStack : Nat := 64 + lit% (8 * stackedCount) + insertionSortStack + bitLengthStack
 /-- The stack `column_kappas` uses: 64 bytes of saved registers and its 2096-byte result
 (`memset` and `memcpy` use none). -/
 def columnKappasStack : Nat := 64 + lit% kappasBytes
@@ -242,7 +244,7 @@ def InsertionSortPost (m m' : MachineData) : Prop :=
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := m.regs.X0.toBitVec; let n := 8 * m.regs.X1.toNat
   let o := m.regs.X2.toBitVec; let k := 8 * m.regs.X3.toNat
-  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ 98 ∧ Readable m a n ∧
+  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ lit% stackedCount ∧ Readable m a n ∧
     OffStack m a n stackOffsetsStack ∧ Readable m o k ∧ OffStack m o k stackOffsetsStack ∧
     Apart a n o k
 

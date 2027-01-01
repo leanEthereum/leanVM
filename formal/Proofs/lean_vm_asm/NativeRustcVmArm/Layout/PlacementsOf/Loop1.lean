@@ -70,12 +70,12 @@ structure I1 (m0 : MachineData) (c j : Nat) (st : MachineData) : Prop where
   x20 : st.regs.X20 = m0.regs.X1
   x22 : st.regs.X22 = m0.regs.X2
   x24 : st.regs.X24.toBitVec = rodataAddr .keccakVirtual
-  x25 : st.regs.X25.toBitVec = fb m0 + BitVec.ofNat 64 784
+  x25 : st.regs.X25.toBitVec = fb m0 + BitVec.ofNat 64 lit% (8 * stackedCount)
   x23 : st.regs.X23.toBitVec = fb m0
   cols : ∀ q (h : q < (below c).length),
     WordAt st.dmem (fb m0 + BitVec.ofNat 64 (8 * q)) ((below c)[q]).toUInt64
   sizes : ∀ q (h : q < (below c).length),
-    WordAt st.dmem (fb m0 + BitVec.ofNat 64 (784 + 8 * q)) (κ m0 (below c)[q]).toUInt64
+    WordAt st.dmem (fb m0 + BitVec.ofNat 64 (lit% (8 * stackedCount) + 8 * q)) (κ m0 (below c)[q]).toUInt64
   x19 : st.regs.X19 = m0.regs.X0
 
 theorem I1.mono {m0 st st' : MachineData} {c j : Nat} (h : I1 m0 c j st) (hb : Bd m0 st')
@@ -129,7 +129,7 @@ theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat}
       st := by
   have hb := hI.body
   set n := (below c).length with hn
-  have hnlt : n < 98 := by
+  have hnlt : n < lit% stackedCount := by
     have hnext := below_length_le (c := c + 1) (by omega)
     rw [below_succ, hblk, ite_eq_left rfl, List.length_append, List.length_singleton] at hnext
     omega
@@ -138,9 +138,9 @@ theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat}
   have hko := Layout.offStack_sub (o := 8 * c) (j := 8) hF.ko hF.kr.2
     (by unfold kappasBytes columnCountW; omega) (by omega)
   have f1 := frame_readable hF hb (o := 8 * n) (n := 8) (by omega)
-  have f2 := frame_readable hF hb (o := 784 + 8 * n) (n := 8) (by omega)
+  have f2 := frame_readable hF hb (o := lit% (8 * stackedCount) + 8 * n) (n := 8) (by omega)
   let env := Env.ofMachine st.data [(kk m0 + BitVec.ofNat 64 (8 * c), 8),
-    (fb m0 + BitVec.ofNat 64 (8 * n), 8), (fb m0 + BitVec.ofNat 64 (784 + 8 * n), 8)]
+    (fb m0 + BitVec.ofNat 64 (8 * n), 8), (fb m0 + BitVec.ofNat 64 (lit% (8 * stackedCount) + 8 * n), 8)]
   have hwf : env.WF := Env.wf_of ⟨⟨hk.1, hk.2⟩, ⟨f1.1, f1.2⟩, ⟨f2.1, f2.2⟩, trivial⟩
     (List.Pairwise.cons (by
         intro e he
@@ -178,14 +178,14 @@ theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat}
       simp only [env, Env.ofMachine_regs, Env.base_ofMachine_eq, List.getElem?_cons_succ,
         List.getElem?_cons_zero, Option.map_some, Option.getD_some, Layout.ofInt_zero,
         BitVec.add_zero, h22]
-      rw [show (st.data.regs.getXReg .X25).toBitVec = fb m0 + BitVec.ofNat 64 784 from hI.x25,
+      rw [show (st.data.regs.getXReg .X25).toBitVec = fb m0 + BitVec.ofNat 64 lit% (8 * stackedCount) from hI.x25,
         addr_add_add], trivial⟩
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨k7, w7, f7a, f7b⟩ := Arrays.after_eq run_b6 ▸ b6_facts
   have hregion : ∀ (r off n : Nat) (b : BitVec 64) (sz : Nat), ((r = 1 ∨ r = 2) ∧ off + n ≤ 8) →
       env.regions[r]? = some (b, sz) → off + n ≤ sz ∧
         ((b = fb m0 + BitVec.ofNat 64 (8 * (below c).length) ∧ sz = 8) ∨
-          (b = fb m0 + BitVec.ofNat 64 (784 + 8 * (below c).length) ∧ sz = 8)) := by
+          (b = fb m0 + BitVec.ofNat 64 (lit% (8 * stackedCount) + 8 * (below c).length) ∧ sz = 8)) := by
     intro r off n' b sz ⟨hr, hle⟩ hb'
     rcases hr with rfl | rfl <;>
       simp only [env, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero,
@@ -198,14 +198,15 @@ theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat}
     rcases (hregion _ _ _ b sz (w7 w hw') hb').2 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · obtain ⟨a1, a2⟩ := frame_low hF (by omega) hin; exact ⟨.inr a1, a2⟩
     · obtain ⟨a1, a2⟩ := frame_low hF (by omega) hin; exact ⟨.inr a1, a2⟩
-  have keep : ∀ {o : Nat} {v : UInt64}, (o + 8 ≤ 8 * n ∨ (784 ≤ o ∧ o + 8 ≤ 784 + 8 * n)) →
+  have keep : ∀ {o : Nat} {v : UInt64}, (o + 8 ≤ 8 * n ∨ (lit% (8 * stackedCount) ≤ o ∧
+    o + 8 ≤ lit% (8 * stackedCount) + 8 * n)) →
       WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 o) v →
       WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 o) v := fun ho h ↦
     keep_frame hF hm1 hwf rfl (by omega) (fun w hw b sz hb' ↦ by
       obtain ⟨hle, hc'⟩ := hregion _ _ _ b sz (w7 w hw) hb'
       rcases hc' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · exact ⟨hle, 8 * n, rfl, by omega, by omega⟩
-      · exact ⟨hle, 784 + 8 * n, rfl, by omega, by omega⟩) h
+      · exact ⟨hle, lit% (8 * stackedCount) + 8 * n, rfl, by omega, by omega⟩) h
   have new1 : WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 (8 * n)) c.toUInt64 := by
     have := Layout.Match.wordAt_write hm1 (r := 1) (o := 0) rfl (by omega) f7a
     rw [addr_add_zero] at this
@@ -214,7 +215,7 @@ theorem append (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat}
     show c.toUInt64.toNat = (st.data.regs.getXReg .X8).toNat
     rw [show (st.data.regs.getXReg .X8).toNat = c from hI.x8]
     simp; omega
-  have new2 : WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 (784 + 8 * n)) (κ m0 c).toUInt64 := by
+  have new2 : WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 (lit% (8 * stackedCount) + 8 * n)) (κ m0 c).toUInt64 := by
     have := Layout.Match.wordAt_write hm1 (r := 2) (o := 0) rfl (by omega) f7b
     rw [addr_add_zero] at this
     convert this using 1
@@ -307,7 +308,7 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
     (hr3 .X20 rfl) (hr3 .X22 rfl) (hr3 .X24 rfl) (hr3 .X25 rfl) (hr3 .X23 rfl) (hr3 .X19 rfl)
   simp only [PcOk] at hpc5
   sym_simp at hpc5
-  have hn : (below c).length < 98 := below_length_lt hc hblk
+  have hn : (below c).length < lit% stackedCount := below_length_lt hc hblk
   have e22 : (Env.ofMachine st1.data []).regs .X21 = BitVec.ofNat 64 (below c).length :=
     BitVec.eq_of_toNat_eq (by
       show st1.data.regs.X21.toNat = _

@@ -27,7 +27,7 @@ theorem formScratchTerms [Labels] (h : Pre L rows bl Fm SL m0) {f : FormW}
     (hf : f.size ≤ formCap) : InOk m0 (off m0.regs.X2.toBitVec 8) (termBytes * f.size) N := by
   have hw : 8 + termBytes * f.size ≤ formBufBytes := by
     change 8 + 32 * f.size ≤ lit% formBufBytes
-    change f.size ≤ 677 at hf
+    change f.size ≤ lit% formCap at hf
     omega
   exact InOk.sub ((h.outputOk (m0.regs.X2.toBitVec, formBufBytes) (by simp [written])).1)
     hw (by change 8 < formBufBytes; decide)
@@ -107,10 +107,10 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hlen : (Sym.load 2 0 8).eval env = f.size.toUInt64.toBitVec := by
     rw [load_rk (m := m) (b := b) (n := 8) rfl, NativeRustcVm.addr_add_zero,
       NativeRustcVm.wordOf_of_wordAt hg.len]
-  have hcap : f.size ≤ 677 := hg.len_le
+  have hcap : f.size ≤ lit% formCap := hg.len_le
   have hlenNat : f.size.toUInt64.toNat = f.size :=
     UInt64.toNat_ofNat_of_lt' (by change f.size < 2 ^ 64; omega)
-  have hcond : (SBool.cmp .ult .W64 (.load 2 0 8) (.lit 678)).eval env = true := by
+  have hcond : (SBool.cmp .ult .W64 (.load 2 0 8) (.lit lit% (formCap + 1))).eval env = true := by
     rw [cmp_ult_lit env hlen (by decide), hlenNat, decide_eq_true_eq]
     omega
   have htab (c : Nat) (hc : c < 4) : (tableLookup c).eval env = (tableWord o c).toBitVec := by

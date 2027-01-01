@@ -106,7 +106,7 @@ the entries before it `o`. -/
 structure It (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   ts : TStateAt d.dmem (tA m0) a s'
-  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 728) 191 xs.toList
+  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 728) lit% widthCap xs.toList
   evs : ∀ j (h : j < o.size), TableEvalAt d.dmem (evi m0 j) o[j]
   osz : o.size = i
 

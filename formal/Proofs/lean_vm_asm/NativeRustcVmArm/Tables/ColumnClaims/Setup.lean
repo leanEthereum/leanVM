@@ -18,7 +18,7 @@ set_option Elab.async false
 @[expose] public section
 
 abbrev valueCount (i : Nat) : Sym := .load 1 (lit% tableEvalBytes * i + 728) 8
-abbrev validCount (i : Nat) : SBool := .cmp .ult .W64 (valueCount i) (.lit 192)
+abbrev validCount (i : Nat) : SBool := .cmp .ult .W64 (valueCount i) (.lit lit% (widthCap + 1))
 abbrev countAddr (i : Nat) : Sym :=
   .ite (validCount i) (.ptr 1 ((lit% tableEvalBytes * i + 736 : Nat) : Int)) (.lit 8)
 abbrev triple (v : Sym) : Sym := .bin .add .W64 v (.un (.shift .LSL 1) .W64 v)

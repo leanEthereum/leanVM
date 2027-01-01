@@ -15,7 +15,7 @@ open NativeRustcVm.Transcript NativeRustcVmX64.KeccakGkr NativeVm.Model
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Layout (Same)
 open LeanVM.Protocol.Verifier (opKeccak)
-open NativeRustcVm.Tables (tableEvalsBytes)
+open NativeRustcVm.Tables (tableEvalsBytes widthCap)
 
 @[expose] public section
 
@@ -75,7 +75,7 @@ theorem frame_same (hS : StackOk m keccakPhaseStack)
 variable [Labels]
 
 private theorem read_origin {inst values : Array EW} (he : (evalRegion m).Ok m.dmem)
-    (hi : inst.size ≤ 30) (hv : values.size ≤ 191) {r : Region}
+    (hi : inst.size ≤ 30) (hv : values.size ≤ lit% widthCap) {r : Region}
     (hr : r ∈ [a, ewsRegion (off (reg m .rdx) 26608) inst.size,
       ewsRegion (off (reg m .rdx) 27336) values.size] ++ keccakTables) :
     ∃ p ∈ [a, evalRegion m] ++ keccakTables, fits r p := by
@@ -96,7 +96,7 @@ theorem call_areas {inst values : Array EW} (hS : StackOk m keccakPhaseStack)
       ((writes m ++ [a, evalRegion m] ++ keccakTables).map fun r ↦ (r.addr, r.size)) ["memcpy", "memset"])
     (hk : Kept m.dmem d.dmem) (hsp : rspOf d = stackBelow m 48)
     (hSame : NativeRustcVm.SameOutside m.dmem d.dmem ((frameR m).Holds))
-    (hi : inst.size ≤ 30) (hv : values.size ≤ 191) :
+    (hi : inst.size ≤ 30) (hv : values.size ≤ lit% widthCap) :
     let rs := [a, ewsRegion (off (reg m .rdx) 26608) inst.size,
       ewsRegion (off (reg m .rdx) 27336) values.size] ++ keccakTables ++ [argsRegion d 2]
     ArgsOk d 2 ∧ Areas d verifyKeccakStack (writes m) rs ∧

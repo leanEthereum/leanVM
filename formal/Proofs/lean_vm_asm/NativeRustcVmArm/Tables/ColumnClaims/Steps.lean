@@ -38,14 +38,14 @@ private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
     (countAddr i).eval env = e + BitVec.ofNat 64 (lit% tableEvalBytes * i + 736) ∧
       (countBytes i).eval env = BitVec.ofNat 64 (24 * (valsOf ev i).size) := by
   let env := Env.ofMachine m [(fb, 80), (e, lit% tableEvalsBytes)]
-  have hv : (valsOf ev i).size ≤ 191 := vals_le hev hi
+  have hv : (valsOf ev i).size ≤ lit% widthCap := vals_le hev hi
   have hw := count_at hev hi
   rw [tableEvalBytes_eq, show valuesOff = 728 from rfl] at hw
   have wv : (valueCount i).eval env = (valsOf ev i).size.toUInt64.toBitVec := by
     rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt hw]
   have nv : ((valsOf ev i).size.toUInt64).toBitVec.toNat = (valsOf ev i).size :=
     toNat_toUInt64 (by omega)
-  have cv : CmpOp.ult.apply .W64 (valsOf ev i).size.toUInt64.toBitVec (BitVec.ofNat 64 192) = true := by
+  have cv : CmpOp.ult.apply .W64 (valsOf ev i).size.toUInt64.toBitVec (BitVec.ofNat 64 lit% (widthCap + 1)) = true := by
     rw [cmp_ult_lit _ _ (by decide), toNat_toUInt64 (by omega), decide_eq_true (by omega)]
   refine ⟨?_, ?_⟩
   · rw [eval_ite_ult, wv, cv]
@@ -149,7 +149,7 @@ private theorem take_count {m : MachineData} {st : MachineState} {S : SState} {e
       Eventually (step1 Host.exe) Q ⟨st.data, Host.addrOf (k + ja)⟩) :
     Eventually (step1 Host.exe) Q st := by
   obtain ⟨ha, hn⟩ := count_eval (fb := base m0 80) hev hi
-  have hv : (valsOf ev i).size ≤ 191 := vals_le hev hi
+  have hv : (valsOf ev i).size ≤ lit% widthCap := vals_le hev hi
   have hc : (emptyTable i).eval (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)]) =
       decide ((valsOf ev i).size = 0) := by
     simp only [SBool.eval, hn, CmpOp.apply, low_W64, Bus.beq_toNat, BitVec.toNat_ofNat]

@@ -100,10 +100,10 @@ theorem blocks_bytes_length (l : List NativeRustcVm.Data.Block) :
 
 /-! ## The sides' blocks -/
 
-theorem side0_len : (sideBlocks 0).length = 52 := by decide +kernel
-theorem side1_len : (sideBlocks 1).length = 52 := by decide +kernel
+theorem side0_len : (sideBlocks 0).length = lit% maxBlocks := by decide +kernel
+theorem side1_len : (sideBlocks 1).length = lit% maxBlocks := by decide +kernel
 theorem side2_len : (sideBlocks 2).length = 45 := by decide +kernel
-theorem maxBlocks_eq : maxBlocks = 52 := by decide +kernel
+theorem maxBlocks_eq : maxBlocks = lit% maxBlocks := by decide +kernel
 
 theorem side0_own : ∀ x ∈ sideBlocks 0, x.owner < nTables := by decide +kernel
 theorem side1_own : ∀ x ∈ sideBlocks 1, x.owner < nTables := by decide +kernel
@@ -157,7 +157,7 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L pub m0)
     {side : Nat} {it : NativeRustcVm.Data.Item}
     (hit : it.bytes = (sideBlocks side).flatMap NativeRustcVm.Data.Block.bytes)
     (hitgot : it ∈ [.pushBlocks, .pullBlocks, .countBlocks])
-    (hl1 : (sideBlocks side).length = 45 ∨ (sideBlocks side).length = 52)
+    (hl1 : (sideBlocks side).length = 45 ∨ (sideBlocks side).length = lit% maxBlocks)
     (hl2 : (sideBlocks side).length ≤ maxBlocks)
     (hown : ∀ x ∈ sideBlocks side, x.owner < nTables)
     {rows : Array Nat} (hrows : busBlocks L.tableLogHeights rows = (L.push, L.pull, L.count))

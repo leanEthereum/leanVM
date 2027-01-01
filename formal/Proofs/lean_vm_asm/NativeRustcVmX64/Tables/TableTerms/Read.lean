@@ -127,10 +127,10 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
   have hd1 : st1.data.dmem = d.dmem := hm1'.dmem_eq hwf1 hmem1
   have hww : wordOf d.dmem (tab + 8#64) = tablesWords.getD (4 * i + 1) 0 :=
     tw_get h H.bd hi (o := 1) (by decide)
-  have hwidth : (SBool.cmp .ult .W64 (.load 1 8 8) (.lit 192)).eval (E m0 d [(tab, 32)] 0) = true := by
-    change CmpOp.apply .ult .W64 ((E m0 d [(tab, 32)] 0).load 1 8 8) 192#64 = true
+  have hwidth : (SBool.cmp .ult .W64 (.load 1 8 8) (.lit lit% (widthCap + 1))).eval (E m0 d [(tab, 32)] 0) = true := by
+    change CmpOp.apply .ult .W64 ((E m0 d [(tab, 32)] 0).load 1 8 8) (BitVec.ofNat 64 lit% (widthCap + 1)) = true
     rw [ult_lit _ (by decide), load_eq_wordOf]
-    change decide ((wordOf d.dmem (tab + 8#64)).toBitVec.toNat < 192) = true
+    change decide ((wordOf d.dmem (tab + 8#64)).toBitVec.toNat < lit% (widthCap + 1)) = true
     rw [UInt64.toNat_toBitVec, hww, tw_width hi]
     exact decide_eq_true (by omega)
   have ebp : reg st1.data .rbp = BitVec.ofNat 64 (tb i).width := by
@@ -141,7 +141,7 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     apply BitVec.eq_of_toNat_eq
     change (wordOf d.dmem (tab + 8#64)).toBitVec.toNat = _
     rw [hww, UInt64.toNat_toBitVec, tw_width hi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  change st1.pc = if !(SBool.cmp .ult .W64 (.load 1 8 8) (.lit 192)).eval _ then
+  change st1.pc = if !(SBool.cmp .ult .W64 (.load 1 8 8) (.lit lit% (widthCap + 1))).eval _ then
     Labels.label label_6 else Host.addrOf (k + b1Offset + b1.length) at hpc1
   rw [hwidth] at hpc1
   have hb1 := (blockB h H.bd hwf1 hm1' (by decide +kernel : MidOk 272 8 slots S1 = true)

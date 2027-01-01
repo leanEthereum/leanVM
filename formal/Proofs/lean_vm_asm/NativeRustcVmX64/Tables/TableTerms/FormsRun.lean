@@ -80,7 +80,7 @@ theorem formArgs {d : MachineData} {ret : BitVec 64} {i j : Nat} (hj : j < 2) {f
   · simp only [formLen, eval_ite, hclip, Bool.false_eq_true, ↓reduceIte, hw, UInt64.toNat_toBitVec,
       UInt64.toNat_ofNat']
     have hf := hF.len_le
-    change f.size ≤ 677 at hf
+    change f.size ≤ lit% formCap at hf
     exact Nat.mod_eq_of_lt (by omega)
   · simp only [formPtr, eval_ite, hclip, Bool.false_eq_true, ↓reduceIte, eval_add, hp]
     exact formTerms_eq m0 i j hj
@@ -95,16 +95,16 @@ theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW} {lfb
   have hw := formLoad (r := 1) (j := 2) (rest := [(fR m0 i, lit% (3 * formBufBytes))]) (ret := ret) rfl hF
   have hclip := formClip_false hF.len_le hw
   have hf := hF.len_le
-  change f.size ≤ 677 at hf
+  change f.size ≤ lit% formCap at hf
   refine ⟨?_, ?_⟩
   · simp only [formLen, eval_ite, hclip, Bool.false_eq_true, ↓reduceIte, hw, UInt64.toNat_toBitVec,
       UInt64.toNat_ofNat']
     exact Nat.mod_eq_of_lt (by omega)
-  · have hlt : (SBool.cmp .ult .W64 (.load 1 lit% (2 * formBufBytes) 8) (.lit 678)).eval
+  · have hlt : (SBool.cmp .ult .W64 (.load 1 lit% (2 * formBufBytes) 8) (.lit lit% (formCap + 1))).eval
         (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret) = true := by
       rw [eval_ult, show (lit% (2 * formBufBytes) : Nat) = lit% formBufBytes * 2 from rfl, hw, UInt64.toNat_toBitVec,
         UInt64.toNat_ofNat']
-      change decide (f.size % 2 ^ 64 < 678) = true
+      change decide (f.size % 2 ^ 64 < lit% (formCap + 1)) = true
       rw [Nat.mod_eq_of_lt (by omega)]
       exact decide_eq_true (by omega)
     simp only [formPtr2, eval_ite, hlt, ↓reduceIte, hp]

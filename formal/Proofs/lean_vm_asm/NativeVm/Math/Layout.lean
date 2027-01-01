@@ -186,7 +186,10 @@ theorem columnCount_eq : columnCount = lit% columnCount := by decide +kernel
 /-- The block columns, in order. -/
 def blockList : List Nat := (List.range lit% columnCount).filter isBlockF
 
-theorem blockList_length : blockList.length = 98 := by decide +kernel
+/-- `STACKED_COLUMN_COUNT`. -/
+abbrev stackedCount : Nat := lit% blockList.length
+
+theorem blockList_length : blockList.length = lit% stackedCount := by decide +kernel
 
 theorem blockList_pairwise : blockList.Pairwise (· < ·) := List.pairwise_lt_range.filter _
 

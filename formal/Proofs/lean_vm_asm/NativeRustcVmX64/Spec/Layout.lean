@@ -19,6 +19,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.PushClaim.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ReadAnnouncedSizes.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ReadOod.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets.Names
+import NativeVm.Math.Layout
 
 /-!
 # The contracts of `layout.rs`'s and `stack.rs`'s functions and `whir.rs`'s `ladder` on x86-64
@@ -76,6 +77,7 @@ namespace NativeRustcVmX64
 open NativeRustcX64 NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open LeanVM.Parameters
 open NativeRustcVm (wordsOf ewOf EWsAt EWAt WordsAt WordAt)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -227,7 +229,7 @@ apart. -/
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := reg m .rdi; let n := 8 * (reg m .rsi).toNat
   let o := reg m .rdx; let k := 8 * (reg m .rcx).toNat
-  StackOk m stackOffsetsStack ∧ (reg m .rsi).toNat ≤ 98 ∧ Readable m a n ∧
+  StackOk m stackOffsetsStack ∧ (reg m .rsi).toNat ≤ lit% stackedCount ∧ Readable m a n ∧
     OffStack m a n stackOffsetsStack ∧ Readable m o k ∧ OffStack m o k stackOffsetsStack ∧
     Apart a n o k ∧ GotAt m stackOffsetsStack [(a, n), (o, k)] ["memset"]
 

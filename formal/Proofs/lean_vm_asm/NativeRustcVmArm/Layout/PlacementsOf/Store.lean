@@ -107,9 +107,9 @@ theorem stored {m0 st st' : MachineData} (hF : Facts m0) {c : Nat} (hc : c < lit
   · rw [show st'.regs.X21 = st.regs.X21 from e .X21 (by simp)]; exact hI.x21
   · refine NativeRustcVm.Layout.WordAt.of_same (hI.sizes q hq) (n := 8)
       (fun j hj ↦ hs _ fun hin ↦ ?_) (Nat.le_refl _)
-    have hqlt : q < 98 := by rw [← blockList_length]; exact hq
+    have hqlt : q < lit% stackedCount := by rw [← blockList_length]; exact hq
     have hin2 := Arrays.inRange_add (NativeRustcVm.NoWrap.sub (fb_noWrap hF)
-      (o := 784 + 8 * q) (m := 8) (by omega)) hj
+      (o := lit% (8 * stackedCount) + 8 * q) (m := 8) (by omega)) hj
     obtain ⟨a1, -⟩ := frame_low hF (by omega) hin2
     exact not_both hF.po hnw (Arrays.stack_noWrap hF.stack) (pl_in hF hc hin) a1
 

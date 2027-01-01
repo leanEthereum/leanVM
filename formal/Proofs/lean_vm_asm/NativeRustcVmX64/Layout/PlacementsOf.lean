@@ -58,7 +58,8 @@ theorem pl_keep {d d' : Mem 64} {X : BitVec 64 → Prop} (hs : NativeRustcVm.Sam
 /-- **`b35` to `b39`**: the lanes `(placed + 2^shift - 1) >> shift`, the result stored, the
 epilogue. -/
 theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b35Offset)) (hI : I4 m0 98 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b35Offset))
+      (hI : I4 m0 lit% stackedCount st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       PlacementsOfPost m0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL

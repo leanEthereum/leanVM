@@ -157,7 +157,7 @@ theorem FormBufAt.push {d d' : Mem 64} {b : BitVec 64} {f : FormW} {x : TermW}
     (hnew : TermWAt d' (b + BitVec.ofNat 64 (8 + 32 * f.size)) x) :
     FormBufAt d' b (f.push x) := by
   have hN' : NoWrap b lit% formBufBytes := hN
-  have hn' : f.size < 677 := hn
+  have hn' : f.size < lit% formCap := hn
   refine ⟨by rw [Array.size_push]; exact hn, by rw [Array.size_push]; exact hlen, fun j hj ↦ ?_⟩
   rw [Array.size_push] at hj
   rw [term_addr]

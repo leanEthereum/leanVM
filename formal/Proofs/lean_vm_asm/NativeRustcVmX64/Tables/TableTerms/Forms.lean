@@ -73,7 +73,8 @@ theorem formLoad {d : MachineData} {i j r : Nat} {rest : List (BitVec 64 × Nat)
   change (wordOf d.dmem _).toBitVec = _
   rw [NativeRustcVm.wordOf_of_wordAt hF.len]
 
-@[expose] def formClip (r j : Nat) : SBool := .not (.cmp .ult .W64 (.load r (lit% formBufBytes * j) 8) (.lit 678))
+@[expose] def formClip (r j : Nat) : SBool := .not (.cmp .ult .W64 (.load r (lit% formBufBytes * j) 8)
+  (.lit lit% (formCap + 1)))
 
 /-- Form `j`'s length, `fallback` past rustc's clip. -/
 @[expose] def formLen (r j : Nat) (fallback : Sym) : Sym :=
@@ -85,7 +86,8 @@ theorem formLoad {d : MachineData} {i j r : Nat} {rest : List (BitVec 64 × Nat)
     (.lit (2 ^ 64 - (lit% (2 * formBufBytes) - lit% formBufBytes * j))))
 
 /-- The third form's terms, at RBX. -/
-@[expose] def formPtr2 : Sym := .ite (.cmp .ult .W64 (.load 1 lit% (2 * formBufBytes) 8) (.lit 678)) (.reg .rbx)
+@[expose] def formPtr2 : Sym := .ite (.cmp .ult .W64 (.load 1 lit% (2 * formBufBytes) 8) (.lit lit% (formCap + 1)))
+  (.reg .rbx)
   (.lit 8)
 
 theorem formClip_false {env : Env} {r j : Nat} {f : FormW} (hf : f.size ≤ formCap)
@@ -93,8 +95,8 @@ theorem formClip_false {env : Env} {r j : Nat} {f : FormW} (hf : f.size ≤ form
     (formClip r j).eval env = false := by
   unfold formClip
   rw [eval_not, eval_ult, hw, UInt64.toNat_toBitVec, UInt64.toNat_ofNat']
-  change (!decide (f.size % 2 ^ 64 < 678)) = false
-  have hf' : f.size < 678 := by change f.size ≤ 677 at hf; omega
+  change (!decide (f.size % 2 ^ 64 < lit% (formCap + 1))) = false
+  have hf' : f.size < lit% (formCap + 1) := by change f.size ≤ lit% formCap at hf; omega
   rw [Nat.mod_eq_of_lt (by omega), decide_eq_true hf']
   rfl
 
@@ -130,7 +132,7 @@ theorem eval_call (h : TableTermsPre a s heights forms m0)
   have hc : 272 + evaluateStack ≤ N := by rw [N_eq]; decide
   have hf := hF.len_le
   have hsub : formBufBytes * (3 * i + j) + 8 + termBytes * f.size ≤ formsBytes := by
-    change f.size ≤ 677 at hf
+    change f.size ≤ lit% formCap at hf
     rw [formsBytes_eq, formBufBytes_eq,
       show termBytes = 32 by decide +kernel]
     omega

@@ -15,7 +15,7 @@ namespace NativeRustcVmArm.Tables.TableTerms
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TableTerms
 open NativeRustcVmArm.Ring
 open NativeRustcVmArm.Bus (after)
-open NativeRustcVm.Layout (formBufBytes)
+open NativeRustcVm.Layout (formBufBytes formCap)
 open NativeRustcVm.Tables (tableEvalBytes)
 
 @[expose] public section
@@ -34,9 +34,9 @@ terms (region 1's byte `o + 8`, `d` for an empty slice), its count, the evaluati
 abbrev evalArgs (S : SState) (o : Nat) (d : Sym) : Prop :=
   S.sp = .ptr 0 0 ∧
     S.reg .X0 = some (.ptr 0 152) ∧
-    S.reg .X1 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit 678))
+    S.reg .X1 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit lit% (formCap + 1)))
       (.bin .add .W64 (.reg .X21) (.lit (o + 8))) d) ∧
-    S.reg .X2 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit 678)) (.load 1 o 8) (.lit 0)) ∧
+    S.reg .X2 = some (.ite (.cmp .ult .W64 (.load 1 o 8) (.lit lit% (formCap + 1))) (.load 1 o 8) (.lit 0)) ∧
     S.reg .X3 = some (.bin .add .W64 (.reg .X27) (.lit 736)) ∧ S.reg .X4 = some (.reg .X28)
 
 end

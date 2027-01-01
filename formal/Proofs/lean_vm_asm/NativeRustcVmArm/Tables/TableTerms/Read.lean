@@ -88,9 +88,9 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (wordOf m.dmem (T + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 8)).toBitVec :=
     (rv hm1' r28).trans (ld1 _ _ _)
   have hc1 : SBool.eval (E1 m0 m (T + BitVec.ofNat 64 (32 * i)) 32)
-      (.not (.cmp .ult .W64 (.load 1 8 8) (.lit 192))) = false := by
+      (.not (.cmp .ult .W64 (.load 1 8 8) (.lit lit% (widthCap + 1)))) = false := by
     show (!(CmpOp.ult.apply .W64 ((Sym.load 1 8 8).eval (E1 m0 m (T + BitVec.ofNat 64 (32 * i)) 32))
-      (BitVec.ofNat 64 192))) = false
+      (BitVec.ofNat 64 lit% (widthCap + 1)))) = false
     rw [ld1, cmp_ult_lit _ _ (by norm_num), hwd, decide_eq_true (by omega)]
     rfl
   simp only [PcOk, hc1, Bool.false_eq_true, ↓reduceIte] at hpc1
@@ -228,7 +228,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       rw [e28, UInt64.ofBitVec_toBitVec, show (wordOf m.dmem (T + BitVec.ofNat 64 (32 * i) +
         BitVec.ofNat 64 8)).toNat = (tb i).width from hwd, Array.length_toList, hxs,
         toNat_toUInt64 (by omega)]
-    have vals : BufEWAt st4.data.dmem (evi m0 i + BitVec.ofNat 64 728) 191 xs.toList := by
+    have vals : BufEWAt st4.data.dmem (evi m0 i + BitVec.ofNat 64 728) lit% widthCap xs.toList := by
       rw [hd4]
       refine ⟨by rw [Array.length_toList, hxs]; exact hwl, hlenv ▸ hlen3, ?_⟩
       rw [show evi m0 i + BitVec.ofNat 64 728 + 8#64 = evi m0 i + BitVec.ofNat 64 736 from

@@ -47,7 +47,7 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
       change e.load 1 8 8 = stackArg m0 1 + BitVec.ofInt 64 0
       simpa only [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] using hslarg, trivial⟩)
   have hlo := h.blen
-  have hhi : bl.length ≤ 52 := h.sl_size ▸ h.tb.1
+  have hhi : bl.length ≤ lit% maxBlocks := h.sl_size ▸ h.tb.1
   have hc : e.load 2 80 8 = BitVec.ofNat 64 bl.length := by
     rw [← h.sl_size]
     exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := lit% busLayoutBytes) (by simp [off, side])

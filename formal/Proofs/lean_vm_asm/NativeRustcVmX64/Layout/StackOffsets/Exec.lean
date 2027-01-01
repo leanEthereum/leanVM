@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.BitLength.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.InsertionSortOfStackOffsets.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets.Names
+import NativeVm.Math.Layout
 public meta import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets
 public meta import NativeRustcVmX64.Layout.BuildFrame
 
@@ -30,6 +31,7 @@ namespace NativeRustcVmX64.Layout.StackOffsets
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Layout.BuildFrame (Keeps SubOk)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -54,7 +56,7 @@ def ordOneS : SState := init [8] (aliases := [(idx .r13 .rdx, (0, 0))])
 def oneS (p i : Reg64) : SState :=
   init [856, 8] [(.rsp, .ptr 0 8)] (aliases := [(idx p i, (1, 0))])
 /-- `order[j]` at byte `16 + RSI` of the frame, RSI below `784`. -/
-def ordS : SState := init [856] [(.rsp, .ptr 0 8)] (bounds := [(.reg .rsi, 784)])
+def ordS : SState := init [856] [(.rsp, .ptr 0 8)] (bounds := [(.reg .rsi, lit% (8 * stackedCount))])
 
 /-- The callee-saved registers. -/
 def cs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
@@ -111,7 +113,7 @@ public theorem exit_b2 : exec b2 (after b0 entryS) =
 public theorem ok_b2 : ProOk 848 0 slots (after b2 (after b0 entryS)) = true ∧
     (after b2 (after b0 entryS)).reg .rdi = some (.ptr 0 16) ∧
     (after b2 (after b0 entryS)).reg .rsi = some (.lit 0) ∧
-    (after b2 (after b0 entryS)).reg .rdx = some (.lit 784) ∧
+    (after b2 (after b0 entryS)).reg .rdx = some (.lit lit% (8 * stackedCount)) ∧
     (after b2 (after b0 entryS)).reg .rbx = some (.reg .rcx) ∧
     (after b2 (after b0 entryS)).reg .r12 = some (.reg .rdi) ∧
     (after b2 (after b0 entryS)).reg .r13 = some (.ptr 0 16) ∧
