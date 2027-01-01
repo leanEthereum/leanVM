@@ -149,14 +149,14 @@ def AggTP (C : CallRel) (rd : Reader) (ncg dst : E) (p : AggPins) (N : KeccakSta
     LoadHolds rd p.ch 1 0 ∧ p.c1 = 1 + ncg ∧ p.o1 = 1 ∧ IsInK p.c1 ∧
     (p.c1 ≠ 0 → C fn_idx% «aggregate_claims_loop1» [p.o1, ncg, p.ch, p.fr, p.cr, p.lsq, p.lam] []) ∧
     p.be = p.ch * (ncg * ncg) ∧ LoadHolds rd p.be 1 p.run ∧ IsInK p.pN ∧
-    (∀ k < 13, ∀ w : E, rd (p.pN.limb 0 * addressOfIndex k) = some w → w = (cellsList N).getD k 0) ∧
+    (∀ k < 12, ∀ w : E, rd (p.pN.limb 0 * addressOfIndex k) = some w → w = (cellsList N).getD k 0) ∧
     C fn_idx% «batch_sumcheck__L23» [p.pN, p.msgs, p.run, p.pt] [p.tf, p.fin] ∧
     PtV rd p.pt p.pt1 (AggWP C rd ncg dst p rets) 0 23
 
 /-- **`aggregate_claims`' condition, its values pinned**, its calls in `C`. -/
 def AggW (C : CallRel) (rd : Reader) (ncg cpi cf cc dst : E) (p : AggPins) (rets : List E) : Prop :=
   reads0 (seedWords.take 8) (seedWords.drop 8) <| p.az = p9 (ncg * gen) ∧ IsInK p.sa ∧
-  (∀ k < 13, ∀ w : E, rd (p.sa.limb 0 * addressOfIndex k) = some w → w = (cellsList seedState).getD k 0) ∧
+  (∀ k < 12, ∀ w : E, rd (p.sa.limb 0 * addressOfIndex k) = some w → w = (cellsList seedState).getD k 0) ∧
   LoadHolds rd p.ab 0 p.sa ∧ LoadHolds rd p.ab 1 ncg ∧ LoadHolds rd p.ab 2 (word 0 1) ∧
     LoadHolds rd p.ab 3 0 ∧ LoadHolds rd p.ab 4 (word 0 1) ∧ LoadHolds rd p.ab 5 0 ∧
     LoadHolds rd p.ab 6 (word 0 1) ∧ LoadHolds rd p.ab 7 0 ∧ LoadHolds rd p.ab 8 (word 0 1) ∧
@@ -427,8 +427,8 @@ theorem aggRow_pend (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc
 
 /-- The seed's words are as layout `0` says. -/
 theorem seedWords_cells0 : (∀ w ∈ seedWords.take 8, w.limb 2 = 0) ∧
-    (∀ w ∈ seedWords.drop 8, w.limb 2 = 0) ∧ ((seedWords.drop 8).getD 0 0).limb 1 = 0 := by
-  simp [seedWords, word, limb_zero, K.ofBits_zero]
+    CapHolds (seedWords.drop 8) := by
+  simp [CapHolds, seedWords, word, limb_zero, K.ofBits_zero]
 
 /-- **`aggregate_claims`' pinned condition, completely**: on `m ≥ 1` children of an accepting
 batching and a memory holding the honest words (`AggMem`), at the honest pins. -/

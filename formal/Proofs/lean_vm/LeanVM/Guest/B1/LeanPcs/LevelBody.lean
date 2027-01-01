@@ -212,20 +212,20 @@ def levelMidA : List Stmt :=
     [.n LevelV.p1, .n LevelV.cur1, .n LevelV.claim1]] ⧺
   fsNextT (.n LevelV.cur1) 0 LevelV.x0 ⧺ fsNextCellT (.n LevelV.cur1) 1 LevelV.x1 ⧺
   stLoadT (.n LevelV.p1) LevelV.cap1 ⧺ padRunT LevelV.pad ⧺
-  [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 5) (vRun LevelV.sz 13)] ⧺
+  [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 4) (vRun LevelV.sz 12)] ⧺
   challengeT (.n LevelV.sz) (.n (LevelV.sz + 1)) LevelV.zChal ⧺
-  [addrT LevelV.q1 (vRun LevelV.sz 13),
+  [addrT LevelV.q1 (vRun LevelV.sz 12),
     .dispatch (.n LevelV.musel) oodArms [.n LevelV.q1, .n LevelV.zFirst, .n LevelV.ood]
       [.n LevelV.p2]] ⧺
   fsNextT (.n LevelV.cur1) 2 LevelV.y0 ⧺ fsNonceT (.n LevelV.cur1) 3 LevelV.nn ⧺
   stLoadT (.n LevelV.p2) LevelV.cap2 ⧺
-  [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 5) (vRun LevelV.sq 13)] ⧺
+  [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 4) (vRun LevelV.sq 12)] ⧺
   challengeLanesT (.n LevelV.sq) (.n (LevelV.sq + 1)) LevelV.lanes
 
 /-- The squeezes and the positions, after the inline grind: the query permutation's pointer, the
 squeezes' count, the stored one times `g^2`, and the positions' dispatch. -/
 def levelMidB : List Stmt :=
-  [addrT LevelV.q2 (vRun LevelV.sq 13), .atom (.const (.n LevelV.sqzTwo) (word 4 0)),
+  [addrT LevelV.q2 (vRun LevelV.sq 12), .atom (.const (.n LevelV.sqzTwo) (word 4 0)),
     .atom (.mul (.n LevelV.sqzG) (.n LevelV.stored) (.n LevelV.sqzTwo)),
     .dispatch (.n LevelV.pair) positionsArms
       [.n LevelV.word0, .n LevelV.q2, .n LevelV.queries, .n LevelV.tabs, .n LevelV.sqzG]
@@ -240,7 +240,7 @@ def levelMid : List Stmt :=
 then the record's last cells and the next record's start. -/
 def levelTail (tree : FnId) : List Stmt :=
   stLoadT (.n LevelV.p3) LevelV.cap3 ⧺
-  [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 5) (vRun LevelV.sl 13)] ⧺
+  [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 4) (vRun LevelV.sl 12)] ⧺
   challengeT (.n LevelV.sl) (.n (LevelV.sl + 1)) LevelV.lamChal ⧺
   [.atom (.const (.n LevelV.one) (word 1 0)),
     .call fn_idx% «is_zero» [.n LevelV.lam] [.n LevelV.lamZero],
@@ -260,7 +260,7 @@ def levelTail (tree : FnId) : List Stmt :=
     .atom (.mul (.n LevelV.scale) (.n LevelV.lamSq) (.n LevelV.lamPow)),
     .atom (.load (.n LevelV.scale) (.n LevelV.lv) lvScale),
     .atom (.load (.n LevelV.ood) (.n LevelV.lv) lvOod),
-    addrT LevelV.q3 (vRun LevelV.sl 13),
+    addrT LevelV.q3 (vRun LevelV.sl 12),
     .atom (.load (.n LevelV.q3) (.n LevelV.lv) (leanPcsLv + lvFs)),
     .atom (.const (.n LevelV.gFour) (word 16 0)),
     .atom (.mul (.n LevelV.curNext) (.n LevelV.cur1) (.n LevelV.gFour)),

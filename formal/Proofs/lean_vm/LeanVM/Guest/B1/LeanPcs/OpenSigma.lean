@@ -124,7 +124,7 @@ structure Rec (D : OpenDat) (crec : List E) : Prop where
   seedTop0 : (crec.getD 6 0).limb 2 = 0
   seedTop1 : (crec.getD 7 0).limb 2 = 0
   seedTop2 : (crec.getD 8 0).limb 2 = 0
-  sponge : permOf [crec.getD 6 0, crec.getD 7 0, crec.getD 8 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
+  sponge : permOf [crec.getD 6 0, crec.getD 7 0, crec.getD 8 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
     D.H0.S
   claim : D.H0.claim = crec.getD 5 0
   rootLo : (rootScalars D.H0.root).1 =
@@ -643,7 +643,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     rw [List.nil_append, List.mem_singleton] at hq
     subst hq
     rw [openPre_runs]
-    exact ⟨(oSp, 13), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
+    exact ⟨(oSp, 12), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
       by rw [← hfs]; exact h2⟩
   · rw [openPre_calls, h0]
     refine callsMatch_of_map ?_ rfl

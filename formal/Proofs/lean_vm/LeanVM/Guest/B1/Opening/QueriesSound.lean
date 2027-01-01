@@ -147,7 +147,7 @@ theorem oqWalk_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq}
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
     (hprev : LoadHolds rd (σ link) lo (σ prev))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 3, σ (.n (pr + 1 + i)) = 0)
     (hT : SplitTabs rd (σ tabs)) {queries : E} {slot : ℕ} (hslot : slot < n)
     (hrecs : QueryRecsOk rd queries n (s.pd + cd) cd)
     (hquery : σ query = queries * gen ^ slot) {f : E} (hf : LoadHolds rd (σ query) qFold f)
@@ -284,7 +284,7 @@ theorem oqPath1_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : Oq}
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : BlockOk rd σ (oqWalkT sh query link prev tie tabs cap flags ld lo d0 pr A pad))
     (hprev : LoadHolds rd (σ link) lo (σ prev))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 3, σ (.n (pr + 1 + i)) = 0)
     (hT : SplitTabs rd (σ tabs)) {queries zeros eqw : E} {slot : ℕ} (hslot : slot < n)
     (hrecs : QueryRecsOk rd queries n (sh.pd + cd) cd)
     (hquery : σ query = queries * gen ^ slot)

@@ -87,14 +87,14 @@ def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots")
 /-- The constants the commitment's block holds after the tree root and the count: the zero cell,
 `0x1F`, two zero cells, the rate's last bit, then the zero capacity. -/
 def commitTail : List (ℕ × ℕ) :=
-  [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0), (0, 0)]
+  [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0)]
 
 /-- A `KECCAK` in layout `1`, writing its state, that reads `r0, r1, r2, n` then `commitTail`
 and writes `o0, o1, o2` first. -/
 def commitOk (atoms : List Atom) (r0 r1 r2 n o0 o1 o2 : V) : Bool :=
   atoms.any fun
     | .keccak ins outs f =>
-      decide (ins.take 4 = [r0, r1, r2, n]) && decide (ins.length = 13) && decide (outs.take 3 = [o0, o1, o2]) &&
+      decide (ins.take 4 = [r0, r1, r2, n]) && decide (ins.length = 12) && decide (outs.take 3 = [o0, o1, o2]) &&
       decide (f = LeanPcs.shFlagsL) &&
       ((ins.drop 4).zip commitTail).all fun p => atoms.any (isConstAt p.1 p.2.1 p.2.2)
     | _ => false
@@ -124,7 +124,7 @@ theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨⟨⟨⟨h4, hlen⟩, ho⟩, rfl⟩, htail⟩ := h
     have htl : (ins.drop 4).map σ = commitTail.map fun c => word c.1 c.2 := by
-      have hl : (ins.drop 4).length = 9 := by rw [List.length_drop, hlen]
+      have hl : (ins.drop 4).length = 8 := by rw [List.length_drop, hlen]
       refine List.ext_getElem (by rw [List.length_map, List.length_map, hl]; rfl) fun i h1 h2 => ?_
       rw [List.length_map] at h1 h2
       have hm : ((ins.drop 4)[i], commitTail[i]) ∈ (ins.drop 4).zip commitTail :=
@@ -141,7 +141,7 @@ theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0
     obtain ⟨-, -, hK⟩ := hH
     have hw := hK.out_cells (odd := true) rfl
     rw [hins, stateOfCells_countCells] at hw
-    have hc : ∀ j : Fin 13, (([o0, o1, o2] ++ outs.drop 3).map σ).getD j 0 =
+    have hc : ∀ j : Fin 12, (([o0, o1, o2] ++ outs.drop 3).map σ).getD j 0 =
         cellsOfState (keccakF1600 (countBlock t r)) true j := fun j => by
       rw [← ho, List.take_append_drop, hw.cell_all (odd := true) rfl j]
     rw [digestCells1_count t hr, ← hc 0, ← hc 1, ← hc 2]

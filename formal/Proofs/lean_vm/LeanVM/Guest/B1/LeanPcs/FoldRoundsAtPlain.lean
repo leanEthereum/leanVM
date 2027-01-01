@@ -54,7 +54,7 @@ theorem plainLoopA_chk :
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- An iteration's call of `plain_round`: on the sponge's run at `a` and the round's two words at
-`cur`, returning its run at `fp + cert plain_round (.n 31)`, with no demand. -/
+`cur`, returning its run at `fp + cert plain_round (.n 29)`, with no demand. -/
 noncomputable def plainKid (cert : FnId → V → ℕ) (a cur : ℕ) (S : KeccakState) (claim : E)
     (r : E × E × E) : KidO :=
   ⟨fn_idx% «plain_round», true, fun _ ↦ [ptr a, ptr cur, claim],
@@ -93,7 +93,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   have hWl : W.length = 2 * rest.length := length_foldWords 0 rest
   obtain ⟨hF, hNL, hD, hA, hAd, hLd, hC⟩ := plainLoopA_chk
   set tk := decide (rest ≠ []) with htk
-  set c31 := cert fn_idx% «plain_round» (.n 31) with hc31
+  set c31 := cert fn_idx% «plain_round» (.n 29) with hc31
   have hlast : tk = false → rest.length = 0 := fun h ↦ by simpa [htk] using h
   have hL := loop_stepDemO (fs := fs) (cert := cert) hf hl κ
     (fun _ ↦ foldLoopLin 0 chE curE alE sqE k a (r :: rest) S claim (sq.1 :: t.1))
