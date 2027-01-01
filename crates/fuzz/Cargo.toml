@@ -39,7 +39,7 @@ kernels = ["dep:sha3"]
 # Honest inputs past the other groups' caps: leanPCS at every size, recursion trees, the largest layouts, large programs.
 liveness = ["dep:lean_vm"]
 # Deep liveness hunts, one region of the prover per submodule.
-deep = ["liveness", "isa", "aggregation"]
+deep = ["liveness", "isa", "aggregation", "fiat_shamir_prover/fuzzing"]
 # leanXMSS, leanSPHINCS and leanVRF: keys at small parameters sign and verify, byte forms round-trip.
 schemes = ["dep:sha3", "dep:lean_vrf"]
 # The public API from several threads at once, over many calls in one process, and around `setup` and the memory
