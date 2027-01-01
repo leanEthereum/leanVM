@@ -316,8 +316,8 @@ def dvOut (S : KeccakState) : List E :=
 /-- **The commitment's `KECCAK` holds** on its cells, the tree root `t` and the count `r`. -/
 theorem keccakHolds_count (r : ℕ) (t : LeanPcs.Digest320) :
     KeccakHolds LeanPcs.shFlagsL (countCells t r) (dvOut (keccakF1600 (countBlock t r))) := by
-  refine (keccakHolds_cells (odd := true) rfl).mpr ⟨⟨fun c h9 h10 ↦ ?_, rfl⟩, ?_⟩
-  · fin_cases c <;> first | rfl | exact absurd rfl h9 | exact absurd rfl h10
+  refine (keccakHolds_cells (odd := true) rfl).mpr ⟨⟨fun c _ _ ↦ ?_, rfl⟩, ?_⟩
+  · fin_cases c <;> rfl
   · rw [stateOfCells_countCells]
     generalize keccakF1600 (countBlock t r) = O
     exact (keccakWrites_1 rfl).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩

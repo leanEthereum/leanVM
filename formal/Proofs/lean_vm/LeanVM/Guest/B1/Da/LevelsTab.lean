@@ -184,7 +184,7 @@ theorem lvl_cells {c0 : ℕ} (h : ∀ a ∈ lvlPure c0, a.Holds rd σ) {l r : Le
 theorem lvl_input {c0 : ℕ} {l r : LeanPcs.Digest320} (hc : (lvlIns c0).map σ = capPairCells l r) :
     ∃ input, keccakInput shFlagsL.input (cellsOf ((lvlIns c0).map σ)) = some input := by
   rw [hc]
-  exact ⟨_, (keccakInput_cells (odd := true)).mpr ⟨⟨fun c h9 h10 => by fin_cases c <;> first | rfl | exact absurd rfl h9 | exact absurd rfl h10, rfl⟩, rfl⟩⟩
+  exact ⟨_, (keccakInput_cells (odd := true)).mpr ⟨⟨fun c _ _ => by fin_cases c <;> rfl, rfl⟩, rfl⟩⟩
 
 /-- **The `KECCAK` over the two children's block writes their node.** -/
 theorem lvl_out {c0 : ℕ} (h : (lvlKec c0).Holds rd σ) {l r : LeanPcs.Digest320}

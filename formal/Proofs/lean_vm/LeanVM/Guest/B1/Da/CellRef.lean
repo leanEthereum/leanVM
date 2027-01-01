@@ -194,10 +194,8 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
   -- the honest chain, its output the state's cells in layout `1`
   have hch : ChainR [] (syms ++ cellPad) lit% cellBlocks 1
       (List.ofFn (cellsOfState (cellState syms) true)) := by
-    refine ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp)
-      ((keccakWrites_asInput (o := 1) (by decide) (absorbFlags_last _ (by decide))).mpr fun c => ?_)
-    rw [getD_ofFn12, show (1 : KeccakInputLayout) = cellLayout true from rfl, stateWord_cells]
-    rfl
+    exact ChainR.of_writes (by decide) InitR.nil htop (fun h => absurd h (by decide)) (by simp)
+      ((keccakWrites_cells (odd := true) (absorbFlags_last _ (by decide))).mpr (getD_ofFn12 _))
   obtain ⟨f, g, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := []) (tk := fun j => .v (.state j))
     (sp := fun j => .v (.half j)) (out := cellOuts) cellMsg_vars hch
   let ρ : CellName → E := fun
