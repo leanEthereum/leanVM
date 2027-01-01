@@ -123,20 +123,26 @@ unsafe impl Send for Pool {}
 /// Idempotent warm-up: spawn the workers, run one empty dispatch and wait until every worker has started,
 /// so the pool (and, on macOS, its lazily allocated mutex) exists before any timed work.
 /// Without this the pool initializes inside whichever kernel dispatches first.
-pub fn init() {
+///
+/// # Errors
+/// If the operating system refuses a worker thread, with its reason. The pool then never starts: every later call
+/// fails the same way, and a dispatch on more than one thread panics.
+pub fn init() -> Result<(), String> {
     static INIT: Once = Once::new();
+    let pool = start()?;
     INIT.call_once(|| {
-        let pool = pool();
         for_each(num_threads(), |_| {});
         // The dispatch does not wait for workers that never joined it, so wait here for each to set its handle.
         while pool.workers[1..].iter().any(|w| w.handle.get().is_none()) {
             std::thread::yield_now();
         }
     });
+    Ok(())
 }
 
-fn pool() -> &'static Pool {
-    static POOL: OnceLock<&'static Pool> = OnceLock::new();
+/// The pool, started once, or why it could not start.
+fn start() -> Result<&'static Pool, String> {
+    static POOL: OnceLock<Result<&'static Pool, String>> = OnceLock::new();
     POOL.get_or_init(|| {
         let topo = topology();
         let n = topo.total().max(1);
@@ -160,18 +166,16 @@ fn pool() -> &'static Pool {
         for id in 1..n {
             // Ids past the performance count are the efficiency workers.
             let qos = if id < topo.perf { Qos::Interactive } else { Qos::Utility };
+            // Without every worker the pool cannot run. The ones already spawned wait for a dispatch that never
+            // comes, and the failure stays, so that no later call spawns more.
             std::thread::Builder::new()
                 .name(format!("parallel-{id}"))
                 .spawn(move || worker_main(pool_ref, id, qos))
-                .unwrap_or_else(|e| {
-                    // Without every worker the pool cannot run, and a panic would leave the spawned ones parked on
-                    // a pool that never starts, failing every later setup: stop the process instead.
-                    eprintln!("parallel: cannot spawn pool worker {id}: {e}");
-                    std::process::abort()
-                });
+                .map_err(|e| format!("cannot spawn the thread pool's worker {id} of {n}: {e}"))?;
         }
-        pool_ref
+        Ok(pool_ref)
     })
+    .clone()
 }
 
 fn worker_main(pool: &'static Pool, id: usize, qos: Qos) {
@@ -313,6 +317,7 @@ impl Drop for InTask {
 /// If called from inside a pool task: that would deadlock on the dispatch lock, so
 /// it panics rather than silently serializing. Fan out over the outermost
 /// independent unit and keep the levels below it sequential.
+/// Also if the pool cannot start ([`init`] returns why).
 pub fn for_each_chunk<F: Fn(usize, usize) + Sync>(n_tasks: usize, f: F) {
     assert!(!IN_TASK.get(), "nested parallel dispatch from inside a pool task");
     // The caller runs tasks too, inline or as worker 0, so nesting panics on every path.
@@ -326,7 +331,7 @@ pub fn for_each_chunk<F: Fn(usize, usize) + Sync>(n_tasks: usize, f: F) {
         return;
     }
 
-    let pool = pool();
+    let pool = start().unwrap_or_else(|e| panic!("{e}"));
     let guard = pool.dispatch.lock().unwrap();
 
     // SAFETY: erase the borrow to `'static` so it fits in `Job`. `AwaitWorkers` waits for every joined

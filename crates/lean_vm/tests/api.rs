@@ -6,7 +6,7 @@ const MSG_2: lean_xmss::Message = [2; lean_xmss::MESSAGE_LEN];
 
 #[test]
 fn public_api_end_to_end() {
-    setup(0);
+    setup(0).unwrap();
     set_low_memory(false);
 
     // 1. Eight leanXMSS signatures over three messages, three of the first, four of the second, one of the third,
@@ -191,7 +191,7 @@ fn public_api_end_to_end() {
 #[test]
 fn public_api_lean_pcs() {
     use lean_vm::lean_pcs::{Commitment, Committed, E, LeanPcsClaim, commit, open, statement};
-    setup(0);
+    setup(0).unwrap();
     let opening_proof = |seed: u64| -> (LeanPcsClaim, Vec<u8>) {
         let words: Vec<u64> = (0..1u64 << 16).map(|i| i + seed).collect();
         let committed: Committed = commit(words);

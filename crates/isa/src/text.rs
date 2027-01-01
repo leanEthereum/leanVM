@@ -305,7 +305,7 @@ impl CompiledProgram {
 
 impl Program {
     /// The program a text in the line format of this module describes, with its stacked bytecode, or why it is none:
-    /// a malformed line, or a program the verifier refuses ([`Program::new`]).
+    /// a malformed line, or no program ([`Program::new`]).
     #[doc(hidden)]
     pub fn __from_text(text: &str) -> Result<Self, String> {
         let (mut size, mut main_frame) = (None, None);
@@ -368,7 +368,7 @@ impl Program {
             src_lines,
             src_files,
         })
-        .map_err(|e| format!("the verifier refuses the program: {e:?}"))
+        .map_err(|e| e.to_string())
     }
 }
 

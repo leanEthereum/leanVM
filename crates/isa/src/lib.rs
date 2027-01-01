@@ -18,7 +18,7 @@ mod text;
 pub use disassemble::disassemble;
 pub use keccak::{Limbs, keccak_input, keccak_writes, state_words};
 pub use pretty::{pretty_f64, pretty_integer};
-pub use program::{Program, g_pow};
+pub use program::{Program, ProgramError, g_pow};
 pub use stats::Stats;
 use std::collections::HashMap;
 pub use verifier::layout::{KECCAK_O9, KECCAK_WORDS, KeccakFlags};

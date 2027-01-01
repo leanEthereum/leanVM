@@ -9,6 +9,8 @@ use pyo3::pybacked::PyBackedBytes;
 use pyo3::types::{PyBytes, PyInt, PyType};
 use pyo3::wrap_pyfunction;
 
+lean_pq::__cpu_baseline_check!();
+
 create_exception!(py_lean_pq, LeanPqError, PyException);
 
 fn api_error(error: lean_pq::Error) -> PyErr {
@@ -654,7 +656,8 @@ fn pep440_version(version: &str) -> String {
     format!("{release}{stage}{number}")
 }
 
-#[pymodule]
+// `leanpcs_commit` copies a caller's buffer while the GIL is held: keep the GIL on a free-threaded Python.
+#[pymodule(gil_used = true)]
 fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("__version__", pep440_version(env!("CARGO_PKG_VERSION")))?;
     module.add("PROTOCOL_VERSION", lean_pq::PROTOCOL_VERSION)?;

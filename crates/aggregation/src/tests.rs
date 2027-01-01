@@ -45,7 +45,7 @@ fn aggregate(
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
 ) -> Result<Node, AggregateError> {
-    TieredProver::init();
+    TieredProver::init().unwrap();
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
     super::aggregate(children, raw_lean_xmss, raw_lean_sphincs, vec![], blobs, output, rate)
         .map(|(claims, proof, _)| (claims, proof))
@@ -1765,7 +1765,7 @@ fn a_repeated_position_is_opened_again() {
 #[test]
 fn no_query_is_opened_twice() {
     // At rate 3 and this leaf's stack size, level 0 samples an odd number of queries.
-    TieredProver::init();
+    TieredProver::init().unwrap();
     let signers = get_signers(SMALL_LEAF_SIZE);
     let (claims, proof, _) =
         super::aggregate(&[], signers, vec![], vec![], None, OutputClaims::All, 3).expect("a leaf");
@@ -2034,7 +2034,7 @@ fn a_forged_nonce_is_refused_at_its_grind() {
 /// A node takes a child proved at any rate: the guest dispatches each opening level on the child's rate.
 #[test]
 fn a_child_at_every_rate_aggregates() {
-    TieredProver::init();
+    TieredProver::init().unwrap();
     let signers = get_signers(SMALL_LEAF_SIZE);
     for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
         let leaf = super::aggregate(&[], signers.clone(), vec![], vec![], None, OutputClaims::All, rate);
@@ -2199,7 +2199,7 @@ fn size_budget_weighs_each_input() {
         };
         let (blobs, output) = (matrix.as_ref(), OutputClaims::Only(&request));
         let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
-        TieredProver::init();
+        TieredProver::init().unwrap();
         match super::aggregate(children, raw_xmss, raw_sphincs, raw_lean_pcs, blobs, output, rate) {
             Err(AggregateError::InvalidInput("the node exceeds the size budget")) => true,
             Err(AggregateError::InvalidInput("a requested claim is not covered by the inputs")) => false,
@@ -2356,7 +2356,7 @@ fn bytecode_values_are_the_bytecode_evaluation() {
         limbs.map(|(c0, c1)| F192::new(c0, c1, 0)).collect(),
         DeferredBytecodeClaim::leaf().bytecode_point,
     ];
-    TieredProver::init();
+    TieredProver::init().unwrap();
     for (sums, point) in bytecode_sums(&points).iter().zip(&points) {
         let scalars: Vec<_> = point.iter().map(to_scalar).collect();
         let value = from_scalar(unified_guest().bytecode().evaluate(&scalars).unwrap());
@@ -2463,7 +2463,7 @@ fn aggregate_lists(
     raw_lean_pcs: Vec<(LeanPcsClaim, Vec<u8>)>,
     output: OutputClaims,
 ) -> Result<Node, AggregateError> {
-    TieredProver::init();
+    TieredProver::init().unwrap();
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
     super::aggregate(
         children,

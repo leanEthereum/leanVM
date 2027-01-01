@@ -3,7 +3,8 @@
 # (wheels, addons, archives, libraries) must run on any machine of their target, so they pin a
 # portable baseline instead: AVX2 and PCLMULQDQ enable the x86_64 carry-less multiplication
 # kernels and are present on every AVX2-capable CPU; Windows aarch64 enables AES (PMULL), and the
-# other aarch64 targets keep their defaults.
+# other aarch64 targets keep their defaults. Each library checks the x86_64 features when it loads
+# (`lean_pq::__cpu_baseline_check!`, in rust/src/cpu.rs), outside macOS, and says on stderr when the CPU does not report them.
 # On this baseline, scripts/tier-rustc (RUSTC_WRAPPER) adds the prover's CPU tiers, picked at run time.
 #
 # How the root's `target-cpu=native` is overridden. Cargo reads this file and the root's for every

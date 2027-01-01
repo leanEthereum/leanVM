@@ -9,7 +9,7 @@
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
-use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint};
+use isa::{CompiledProgram, KeccakFlags, Op, Program, ProgramError, RHint};
 use verifier::E;
 use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_OUTPUT_LAYOUTS};
 
@@ -19,7 +19,7 @@ use keccak_model::{Rng, Word, input_sizes, output_sizes, state_bytes, words};
 
 /// The proofs, the three leaves', the node's and the second-level node's, then why the prover refuses a forged child.
 fn proofs() -> ([Vec<u8>; 5], Option<AggregateError>) {
-    P::init();
+    P::init().unwrap();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
         aggregation::aggregate(children, xmss, sphincs, vec![], blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
     };
@@ -88,7 +88,7 @@ fn every_tier_gives_identical_proofs() {
 fn every_tier_gives_identical_lean_pcs_opening_proofs() {
     for n in [16, 20] {
         let opening_proof = || {
-            P::init();
+            P::init().unwrap();
             let words = (0..1u64 << n).map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15)).collect();
             let point: Vec<E> = (0..n).map(|i| E::new(i, i + 1, i + 2)).collect();
             lean_pcs::open(lean_pcs::commit(words), &point)
@@ -111,7 +111,7 @@ fn prove(
     witness: &[(String, Vec<Vec<E>>)],
     log_inv_rate: usize,
 ) -> Result<Vec<u8>, String> {
-    P::init();
+    P::init().unwrap();
     P::prove(program, witness, public_input, log_inv_rate).map(|(proof, _)| proof)
 }
 
@@ -148,7 +148,7 @@ fn program(
     mut prog: Vec<Op>,
     hints: impl IntoIterator<Item = (u32, Vec<RHint>)>,
     main_frame: u32,
-) -> Result<Program, verifier::VerifierError> {
+) -> Result<Program, ProgramError> {
     let pad = Op::Set {
         o: main_frame - 2,
         k: E::new(1, 0, 0),
