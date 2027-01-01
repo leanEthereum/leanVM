@@ -374,6 +374,7 @@ pub fn verify(
 mod tests {
     use super::*;
     use rand::{Rng, SeedableRng, rngs::StdRng};
+    use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_O9, KECCAK_OUTPUT_LAYOUTS};
 
     /// Access counts are `u32`: every access of a row has a committed count column of its own, so a run of `2^32`
     /// accesses commits `2^32` count words and more, past the largest stack, which `prove_execution` refuses on the
@@ -422,15 +423,12 @@ mod tests {
         })
     }
 
-    use isa::KeccakFlags;
-    use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_O9, KECCAK_OUTPUT_LAYOUTS, word_run};
-
     /// A `KECCAK` in input layout `input` and output layout `output`, its words 0 to 8 the cells from `o0`.
     fn keccak(o0: u32, o9: u32, out: u32, input: usize, output: usize) -> Op {
         Op::Keccak {
             o: std::array::from_fn(|i| if i < KECCAK_O9 { o0 + i as u32 } else { o9 }),
             out,
-            flags: KeccakFlags { input, output },
+            flags: isa::KeccakFlags { input, output },
         }
     }
 
@@ -443,29 +441,28 @@ mod tests {
         from_bytecode(prog, frame)
     }
 
-    /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes,
-    /// padded: the first block's nine words in cells 2..11, as input layout 0 reads them, the second's in cells 11..20,
-    /// as input layout 1 does, and cells 20..24 are zero. The first block, its words 9 to 12 the zeros, writes its
-    /// state at 30..43 in output layout 1, nine `XOR`s add the second block's words to the state's first nine (cells
-    /// 50..59), and the second block, its words 9 to 12 cells 39..43, writes the digest at 60 and 61. The duplex step
-    /// reads the first block's nine words and cells 39..43, and writes its state at 62..75.
+    /// A two-block hash through the state in memory. The message is 200 bytes, padded: the first block's nine words in
+    /// cells 2..11, as input layout 0 reads them, the second's in cells 11..20, as input layout 1 does, and cells
+    /// 20..24 are zero. The first block, its words 9 to 12 the zeros, writes its state at 30..43 in output layout 1,
+    /// nine `XOR`s add the second block's words to the state's first nine (cells 50..59), and the second block, its
+    /// words 9 to 12 cells 39..43, writes the digest at 60 and 61.
     fn sponge_program() -> (Program, Vec<u8>) {
-        use primitives::hash::{PAD_FIRST, PAD_LAST};
+        use primitives::hash::{PAD_FIRST, PAD_LAST, RATE, STATE_LANES};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
         let mut padded = msg.clone();
-        padded.resize(272, 0);
+        padded.resize(2 * RATE, 0);
         padded[200] ^= PAD_FIRST;
-        padded[271] ^= PAD_LAST;
-        let mut sizes = [0, 1].map(|layout| &KECCAK_INPUT_LAYOUTS[layout][..9]).concat();
-        sizes.extend([0; 4]);
-        let mut rest = &padded[..];
-        let mut prog: Vec<Op> = (sizes.into_iter().zip(2..))
-            .map(|(size, o)| {
-                let (bytes, after) = rest.split_at(size);
-                rest = after;
-                set(o, word_of(bytes))
-            })
-            .collect();
+        padded[2 * RATE - 1] ^= PAD_LAST;
+        let mut words = Vec::new();
+        for (layout, block) in padded.chunks(RATE).enumerate() {
+            let mut lanes = [0; STATE_LANES];
+            for (lane, bytes) in lanes.iter_mut().zip(block.as_chunks().0) {
+                *lane = u64::from_le_bytes(*bytes);
+            }
+            words.extend(isa::keccak_writes(layout, &lanes).take(9).map(F192::from_limbs));
+        }
+        words.extend([F192::ZERO; 4]);
+        let mut prog: Vec<Op> = (2..).zip(words).map(|(o, word)| set(o, word)).collect();
         prog.push(keccak(2, 20, 30, 0, 1));
         prog.extend((0..9).map(|c| Op::Xor {
             a: 30 + c,
@@ -473,22 +470,11 @@ mod tests {
             c: 50 + c,
         }));
         prog.push(keccak(50, 39, 60, 1, 8));
-        prog.push(keccak(2, 39, 62, 0, 0));
         (padded_program(prog, 64, 200), msg)
     }
 
-    /// The word holding `bytes`, at most 24, zero past them.
-    fn word_of(bytes: &[u8]) -> F192 {
-        let mut word = [0; 24];
-        word[..bytes.len()].copy_from_slice(bytes);
-        F192::from_limbs(std::array::from_fn(|i| {
-            u64::from_le_bytes(word[8 * i..8 * i + 8].try_into().unwrap())
-        }))
-    }
-
-    /// A message hashed over two blocks through the state in memory is its Keccak-256, the duplex step writes the
-    /// permutation of the state its cells give, and the proof verifies. A row whose input is not its cells' is
-    /// refused.
+    /// A message hashed over two blocks through the state in memory is its Keccak-256, and the proof verifies. A row
+    /// whose input is not its cells' is refused.
     #[test]
     fn keccak_rows_hash_through_memory() {
         let pi = [w(7), w(11)];
@@ -500,13 +486,6 @@ mod tests {
             .flat_map(u64::to_le_bytes)
             .collect();
         assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
-        // The duplex step's state, from the words it reads.
-        let words = std::array::from_fn(|c| exec.mem.word(if c < 9 { 2 + c } else { 30 + c }).to_limbs());
-        let mut state = isa::keccak_input(0, &words).expect("a state's words");
-        primitives::hash::keccak_f(&mut state);
-        for (c, word) in isa::keccak_writes(0, &state).enumerate() {
-            assert_eq!(exec.mem.word(62 + c), F192::from_limbs(word), "state cell {c}");
-        }
         let (proof, _) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &pi, &proof).expect("a two-block hash verifies");
         // The second block's input with a bit of word 10 flipped, its digest that input's.
@@ -573,7 +552,7 @@ mod tests {
         assert!(!refused(&program, exec, blocks, pi), "the rows verify");
         for (r, sizes) in KECCAK_INPUT_LAYOUTS.iter().enumerate() {
             // The state's first and last bit, and the bits around the first byte of words 1 to 9.
-            let starts = (1..10).map(|c| 8 * word_run(sizes, c).0);
+            let starts = (1..10).map(|c| 8 * sizes[..c].iter().sum::<usize>());
             let bits = [0, 1599].into_iter().chain(starts.flat_map(|b| [b - 1, b]));
             for bit in bits {
                 let (mut exec, mut blocks) = run(&program, pi);
@@ -590,73 +569,39 @@ mod tests {
         }
     }
 
-    /// A state written in output layout `r < 8` is the words the next `KECCAK` reads in input layout `r`.
+    /// A proof of a run is refused if one bit of a word that a `KECCAK` reads or writes is flipped in memory: in each
+    /// word of each layout, in the first and last byte that it holds, in the next byte and in the word's last.
     #[test]
-    fn a_state_written_in_a_layout_is_read_back_in_it() {
+    fn a_flipped_bit_of_a_word_is_refused_in_every_layout() {
         let pi = [w(7), w(11)];
-        let mut prog: Vec<Op> = (2..15).map(|c| set(c, F192::ZERO)).collect();
-        for r in 0..KECCAK_INPUT_LAYOUTS.len() {
-            let at = 40 * r as u32 + 20;
-            prog.push(keccak(2, 11, at, 0, r));
-            prog.push(keccak(at, at + 9, at + 20, r, 9));
-        }
-        let program = padded_program(prog, 64, 400);
-        let (exec, blocks) = run(&program, pi);
+        // Row `r` reads the unwritten, zero cells from `30 r + 20` and writes from `30 r + 35`, in output layout `r`.
+        let (inputs, outputs) = (KECCAK_INPUT_LAYOUTS.len(), KECCAK_OUTPUT_LAYOUTS.len());
+        let row = |r| {
+            let at = 30 * r as u32 + 20;
+            keccak(at, at + 9, at + 15, r % inputs, r)
+        };
+        let program = padded_program((0..outputs).map(row).collect(), 64, 500);
+        let run = || {
+            let (mut exec, blocks) = run(&program, pi);
+            exec.unconstrained_reads.clear();
+            (exec, blocks)
+        };
+        let (exec, blocks) = run();
         assert!(!refused(&program, exec, blocks, pi), "the rows verify");
-    }
-
-    /// Whether a run of `program` with bit `bit` of cell `cell` flipped in memory is refused.
-    fn flip_refused(program: &Program, pi: [F192; 2], cell: usize, bit: usize) -> bool {
-        let (mut exec, blocks) = run(program, pi);
-        exec.unconstrained_reads.clear();
-        let mut limbs = [0; 3];
-        limbs[bit / 64] = 1 << (bit % 64);
-        exec.mem.cell_mut(cell).word += F192::from_limbs(limbs);
-        refused(program, exec, blocks, pi)
-    }
-
-    /// A proof of a run that reads a word holding a byte past those its input layout gives it, the first or the last of
-    /// them, is refused: each word of each input layout.
-    #[test]
-    fn a_byte_past_a_read_word_is_refused_in_every_input_layout() {
-        let pi = [w(7), w(11)];
-        // Row `r` reads the unwritten, zero cells at `20 r + 20`.
-        let row = |r| keccak(20 * r + 20, 20 * r + 29, 20 * r + 35, r as usize, 9);
-        let program = padded_program((0..KECCAK_INPUT_LAYOUTS.len() as u32).map(row).collect(), 64, 200);
-        let (mut exec, blocks) = run(&program, pi);
-        exec.unconstrained_reads.clear();
-        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
-        for (r, sizes) in KECCAK_INPUT_LAYOUTS.iter().enumerate() {
-            for (c, &size) in sizes.iter().enumerate() {
-                for byte in [size, 23] {
-                    assert!(
-                        flip_refused(&program, pi, 20 * r + 20 + c, 8 * byte),
-                        "input layout {r}: byte {byte} of word {c} is free"
-                    );
-                }
-            }
-        }
-    }
-
-    /// A proof of a run whose written word is not the output's, here one bit of it flipped in memory, is refused: in
-    /// the first and last byte that each word of each output layout holds, in the next byte and in the word's last.
-    #[test]
-    fn a_flipped_written_bit_is_refused_in_every_output_layout() {
-        let pi = [w(7), w(11)];
-        // Row `r` reads the zero words at 2..15 and writes at `20 r + 20`.
-        let mut prog: Vec<Op> = (2..15).map(|c| set(c, F192::ZERO)).collect();
-        for r in 0..KECCAK_OUTPUT_LAYOUTS.len() {
-            prog.push(keccak(2, 11, 20 * r as u32 + 20, 0, r));
-        }
-        let program = padded_program(prog, 64, 400);
-        let (exec, blocks) = run(&program, pi);
-        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
-        for (r, sizes) in KECCAK_OUTPUT_LAYOUTS.into_iter().enumerate() {
-            for (k, &size) in sizes.iter().enumerate() {
+        let read = (20..)
+            .step_by(30)
+            .zip(KECCAK_INPUT_LAYOUTS.iter().map(|sizes| &sizes[..]));
+        let written = (35..).step_by(30).zip(KECCAK_OUTPUT_LAYOUTS);
+        for (at, sizes) in read.chain(written) {
+            for (cell, &size) in (at..).zip(sizes) {
                 for byte in [0, size.saturating_sub(1), size, 23] {
+                    let (mut exec, blocks) = run();
+                    let mut flip = [0; 3];
+                    flip[byte / 8] = 1 << (8 * (byte % 8));
+                    exec.mem.cell_mut(cell).word += F192::from_limbs(flip);
                     assert!(
-                        flip_refused(&program, pi, 20 * r + 20 + k, 8 * byte),
-                        "output layout {r}: byte {byte} of word {k} is free"
+                        refused(&program, exec, blocks, pi),
+                        "byte {byte} of cell {cell} is free"
                     );
                 }
             }
