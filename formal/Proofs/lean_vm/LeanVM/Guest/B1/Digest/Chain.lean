@@ -344,9 +344,7 @@ theorem ChainR.of_writes {init P : List E} {B : ℕ} {last : KeccakOutputLayout}
         rw [ite_eq_left rfl]
         exact hw
       · rw [ite_eq_right he]
-        refine (keccakWrites_asInput (cellLayout_lt _) (o := cellLayout (inLayout (k + 1))) (by
-          simp only [absorbFlags, he, ↓reduceIte])).mpr fun c => ?_
-        rw [stateWord_cells, getD_ofFn12]
+        exact (keccakWrites_cells (by simp only [absorbFlags, he, ↓reduceIte])).mpr (getD_ofFn12 _)
 
 /-- **The honest padded chain**: continuing the state after the whole blocks `pre`, its digest's two cells. -/
 theorem ChainR.honest_digest {init : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
@@ -369,13 +367,11 @@ theorem ChainR.of_stateFrom {init cells : List E} {S0 : KeccakState} {B : ℕ} (
     (h8 : (B - 1) % 2 = 0 → WordHolds 8 (cells.getD (17 * (B - 1) / 2 + 8) 0)) :
     ChainR init cells B 0 (stateCells (absorbChunks B S0 (cellsBytes cells))) := by
   refine ChainR.of_writes hB h0 (fun i => ?_) h8 (length_stateCells _)
-    ((keccakWrites_asInput (o := 0) (by decide) (absorbFlags_last _ hB)).mpr fun c => ?_)
+    ((keccakWrites_cells (odd := false) (absorbFlags_last _ hB)).mpr (getD_ofFn12 _))
   · rw [List.getD_eq_getElem?_getD]
     cases hx : cells[i]? with
     | none => exact limb_zero 2
     | some a => exact hc a (List.mem_of_getElem? hx)
-  · rw [show (0 : KeccakInputLayout) = cellLayout false from rfl, stateWord_cells]
-    exact getD_ofFn12 _ c
 
 /-- **The honest chain of whole blocks without padding**: it writes the state after `pre` and its
 words' bytes. -/

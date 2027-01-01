@@ -139,10 +139,7 @@ theorem CapAt.eq_capOf {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h 
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [h.1]; exact hj),
       Option.getD_some] at this
 
-/-- The cells of a state that a block is added to hold at most sixteen bytes: their top limbs are zero. -/
-theorem cellsOfState_limb2 (S : KeccakState) (odd : Bool) {c : Fin 12} (hc : c.val < 9) :
-    (cellsOfState S odd c).limb 2 = 0 := by
-  cases odd <;> interval_cases h : c.val <;> obtain rfl := Fin.ext (b := ⟨_, by omega⟩) h <;> rfl
+export LeanVM.Core.Value.Keccak (cellsOfState_limb2)
 
 /-- A state's words `8..11` are as layout `0` says. -/
 theorem capHolds_capOf (S : KeccakState) : CapHolds (capOf S) := ⟨rfl, rfl, rfl⟩

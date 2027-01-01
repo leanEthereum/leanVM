@@ -137,9 +137,9 @@ theorem armsPinOk_of_atomsAll : ∀ (as : List (List Stmt)), Stmt.armsAtomsAll (
 end
 end
 
-/-- A `KECCAK` in a layout of `16`-byte cells reading `u`. -/
+/-- A `KECCAK` in a layout of `16`-byte cells reading `u` as one of its words `0` to `8`, of at most `16` bytes. -/
 def readsCell (u : V) : Atom → Bool
-  | .keccak ins _ (.mk 0 _) | .keccak ins _ (.mk 1 _) => ins.any fun v ↦ decide (v = u)
+  | .keccak ins _ (.mk 0 _) | .keccak ins _ (.mk 1 _) => (ins.take 9).any fun v ↦ decide (v = u)
   | _ => false
 
 /-- An atom of `run` is a `KECCAK` in a layout of `16`-byte cells reading `u`, or a copy of `u` made in `run`. -/
@@ -180,10 +180,10 @@ def pinsConj : Atom → List Stmt → Bool
       decide (a'' = a) && decide (b'' = b) && decide (t' = t)
   | _, _ => false
 
-/-- A `KECCAK` that writes `16`-byte cells whose output run holds `o`. -/
+/-- A `KECCAK` writing `o` as one of a state's words `0` to `8` in a layout of `16`-byte cells, or as a digest's. -/
 def outCell (o : V) : Atom → Bool
-  | .keccak _ outs (.mk _ 0) | .keccak _ outs (.mk _ 1) | .keccak _ outs (.mk _ 8) =>
-    outs.any fun w ↦ decide (w = o)
+  | .keccak _ outs (.mk _ 0) | .keccak _ outs (.mk _ 1) | .keccak _ outs (.mk _ 7) =>
+    (outs.take 9).any fun w ↦ decide (w = o)
   | _ => false
 
 /-- An atom of `run` sets `c = w`. -/
@@ -319,17 +319,18 @@ theorem lane_pin {v l : E} (hl : IsInK l) (hz : ((v + l) * word 1 0 1).limb 2 = 
   rw [word_y_inv, add_ofK_mul_y_inv, ofLimbs_limb2] at hz
   rw [k_add_eq_zero_iff.mp hz]
 
-/-- A cell a holding `KECCAK` reads in a layout of `16`-byte cells has a zero top limb. -/
+/-- One of the words `0` to `8` that a holding `KECCAK` reads in a layout of `16`-byte cells has a zero top limb. -/
 theorem readsCell_top {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsCell u b = true)
     (hb : b.Holds rd σ) : (σ u).limb 2 = 0 := by
   have key : ∀ {ins outs : List V} {f : KeccakFlags} (odd : Bool), f.input = Keccak.cellLayout odd →
-      (Atom.keccak ins outs f).Holds rd σ → (ins.any fun v ↦ decide (v = u)) = true → (σ u).limb 2 = 0 := by
+      (Atom.keccak ins outs f).Holds rd σ → ((ins.take 9).any fun v ↦ decide (v = u)) = true → (σ u).limb 2 = 0 := by
     rintro ins outs f odd hf ⟨hlen, -, hk⟩ hr
     simp only [List.any_eq_true, decide_eq_true_eq] at hr
     obtain ⟨v, hv, rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
-    have ht := ((keccakHolds_cells hf).mp hk).1.1 ⟨i, by omega⟩
-    simpa [cellsOf, List.getD_eq_getElem?_getD, hi] using ht
+    have hi9 : i < 9 := by simp at hi; omega
+    have ht := ((keccakHolds_cells hf).mp hk).1.1 ⟨i, by omega⟩ (by dsimp only; omega) (by dsimp only; omega)
+    simpa [cellsOf, List.getD_eq_getElem?_getD, show i < ins.length by omega] using ht
   unfold readsCell at hr
   split at hr
   · exact key false rfl hb hr
@@ -351,28 +352,31 @@ theorem keccakReads_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr :
       exact readsCell_top hr' (hh b' hb')
     | _ => simp at hr
 
-/-- A cell a holding `KECCAK` writes in a layout of `16`-byte cells has a zero top limb. -/
+/-- One of the words `0` to `8` of a state that a holding `KECCAK` writes in a layout of `16`-byte cells, or of a
+digest, has a zero top limb. -/
 theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o b = true) (hb : b.Holds rd σ) :
     (σ o).limb 2 = 0 := by
   have key : ∀ {ins outs : List V} {f : KeccakFlags}, (∀ (O : KeccakState) (os : List E),
-      KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0) →
-      (Atom.keccak ins outs f).Holds rd σ → (outs.any fun w ↦ decide (w = o)) = true → (σ o).limb 2 = 0 := by
+      KeccakWrites f O os → ∀ i < keccakOutCount f, i < 9 → (os.getD i 0).limb 2 = 0) →
+      (Atom.keccak ins outs f).Holds rd σ → ((outs.take 9).any fun w ↦ decide (w = o)) = true →
+      (σ o).limb 2 = 0 := by
     rintro ins outs f hf ⟨-, hlen, input, -, hw⟩ hr
     simp only [List.any_eq_true, decide_eq_true_eq] at hr
     obtain ⟨w, hw', rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw'
-    simpa [List.getD_eq_getElem?_getD, hi] using hf _ _ hw i (hlen ▸ hi)
-  have state : ∀ {f : KeccakFlags} (odd : Bool), f.output = .asInput (Keccak.cellLayout odd) →
-      ∀ (O : KeccakState) (os : List E), KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0 := by
-    intro f odd hf O os h i hi
-    rw [keccakOutCount, hf, KeccakOutputLayout.words_asInput] at hi
-    rw [h.cell_all hf ⟨i, hi⟩]
-    rfl
+    rw [List.length_take, Nat.lt_min] at hi
+    simpa [List.getD_eq_getElem?_getD, hi.2] using hf _ _ hw i (hlen ▸ hi.2) hi.1
+  have state : ∀ {f : KeccakFlags} (odd : Bool), f.output = Keccak.cellOutput odd →
+      ∀ (O : KeccakState) (os : List E), KeccakWrites f O os → ∀ i < keccakOutCount f, i < 9 →
+        (os.getD i 0).limb 2 = 0 := by
+    intro f odd hf O os h i _ hi
+    rw [h.cell_all hf ⟨i, by omega⟩]
+    exact Keccak.cellsOfState_limb2 O odd hi
   unfold outCell at hr
   split at hr
   · exact key (state false rfl) hb hr
   · exact key (state true rfl) hb hr
-  · refine key (fun O os h i hi ↦ ?_) hb hr
+  · refine key (fun O os h i hi _ ↦ ?_) hb hr
     match i, hi with
     | 0, _ => rw [h.digest_fst (.inl rfl)]; rfl
     | 1, _ => rw [h.digest_snd (.inl rfl)]; rfl
@@ -397,7 +401,7 @@ private theorem some_of_beq {o : Option V} {u : V} (h : o.any (V.beq u) = true) 
 /-- The word a holding `KECCAK` reads in its layout's word of `8` bytes holds `8`. -/
 theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsHalf u b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ u) := by
-  have key : ∀ {ins outs : List V} {l : KeccakInputLayout} {w : KeccakOutputLayout} (c : Fin 13), l.size c = 8 →
+  have key : ∀ {ins outs : List V} {l : KeccakInputLayout} {w : KeccakOutputLayout} (c : Fin 12), l.size c = 8 →
       (Atom.keccak ins outs (.mk l w)).Holds rd σ → ins[c.val]? = some u → WordHolds 8 (σ u) := by
     rintro ins outs l w c hs ⟨-, -, input, hin, -⟩ hu
     have := (keccakInput_eq_some_iff.mp hin).1 c
@@ -412,12 +416,12 @@ theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsH
 /-- The word a holding `KECCAK` writes in its layout's word of `8` bytes holds `8`. -/
 theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf o b = true) (hb : b.Holds rd σ) :
     WordHolds 8 (σ o) := by
-  have key : ∀ {ins outs : List V} {r : KeccakInputLayout} {l : KeccakInputLayout} (c : Fin 13), l.size c = 8 →
+  have key : ∀ {ins outs : List V} {r : KeccakInputLayout} {l : Fin 7} (c : Fin 12), KeccakInputLayout.size l.castSucc c = 8 →
       (Atom.keccak ins outs (.mk r (.asInput l))).Holds rd σ → outs[c.val]? = some o → WordHolds 8 (σ o) := by
     rintro ins outs r l c hs ⟨-, -, input, -, h⟩ ho
     have hc := h c (by rw [length_keccakWritten, KeccakOutputLayout.words_asInput]; exact c.isLt)
     rw [getD_keccakWritten_asInput] at hc
-    have : σ o = stateWord l (keccakF1600 input) c := by
+    have : σ o = stateWord l.castSucc (keccakF1600 input) c := by
       simpa [List.getD_eq_getElem?_getD, ho] using hc
     rw [this, ← hs]
     exact wordHolds_wordOfBytes _ _ _

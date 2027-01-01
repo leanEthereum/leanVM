@@ -328,6 +328,11 @@ theorem cellsOfState_zero (odd : Bool) (c : Fin 12) :
   rw [limb_zero]
   cases odd <;> fin_cases c <;> fin_cases i <;> rfl
 
+/-- The cells of a state that a block is added to hold at most sixteen bytes: their top limbs are zero. -/
+theorem cellsOfState_limb2 (S : KeccakState) (odd : Bool) {c : Fin 12} (hc : c.val < 9) :
+    (cellsOfState S odd c).limb 2 = 0 := by
+  cases odd <;> fin_cases c <;> first | rfl | exact absurd hc (by decide)
+
 /-! ## A `KECCAK`'s input -/
 
 /-- Every one of a `KECCAK`'s twelve read words has a zero limb `2`, but words `9` and `10`, which hold three lanes. -/
