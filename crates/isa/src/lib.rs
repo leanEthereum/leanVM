@@ -21,7 +21,7 @@ pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use stats::Stats;
 use std::collections::HashMap;
-pub use verifier::layout::{KECCAK_O9, KECCAK_WORDS};
+pub use verifier::layout::{KECCAK_O9, KECCAK_WORDS, KeccakFlags};
 use verifier::{E, K};
 
 /// Frame-relative offset operand.
@@ -118,26 +118,6 @@ pub enum Op {
         out: u32,
         flags: KeccakFlags,
     },
-}
-
-/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAGS`): its input layout, a row of
-/// `verifier::layout::KECCAK_INPUT_LAYOUTS`, and its output layout, a row of `KECCAK_OUTPUT_LAYOUTS`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct KeccakFlags {
-    pub input: usize,
-    pub output: usize,
-}
-
-impl KeccakFlags {
-    /// The bytecode word, or `None` for a number that is no layout.
-    pub fn word(&self) -> Option<u64> {
-        verifier::layout::keccak_flag_word(self.input, self.output)
-    }
-
-    /// The flags a flag word names, or `None` for a word the verifier refuses.
-    pub fn of_word(word: u64) -> Option<Self> {
-        verifier::layout::keccak_layouts(word).map(|(input, output)| Self { input, output })
-    }
 }
 
 /// Where a computed-advice bit buffer lives. Frame cells are ordinary memory, so

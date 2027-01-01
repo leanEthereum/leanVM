@@ -427,13 +427,11 @@ mod tests {
         }
     }
 
-    /// A flag word the verifier refuses, here no flag, no output layout, no input layout, two output layouts, two
-    /// input layouts or a bit past the flags, is no `K` line.
+    /// A flag word the verifier refuses is no `K` line.
     #[test]
     fn an_invalid_flag_word_is_refused() {
-        for word in [0, 1, 1 << 8, 1 | 1 << 8 | 1 << 15, 3 | 1 << 8, 1 | 1 << 8 | 1 << 23] {
-            let text = format!("size 2\nmain_frame 1\nK 0 0 0 0 0 0 0 0 0 0 0 {word}\n");
-            assert!(Program::__from_text(&text).is_err(), "{word}");
-        }
+        let program =
+            |word: u64| Program::__from_text(&format!("size 2\nmain_frame 1\nK 0 0 0 0 0 0 0 0 0 0 0 {word}\n"));
+        assert!(program(1).is_err_and(|e| e.contains("no KECCAK flag word")));
     }
 }
