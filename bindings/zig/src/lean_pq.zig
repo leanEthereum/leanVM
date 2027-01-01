@@ -393,8 +393,9 @@ pub const LeanpcsCommitted = struct {
     }
 };
 
-/// Returns `error.InvalidOpeningProof` when `opening_proof` does not prove `claim`, or `claim` is malformed.
-/// Needs no `setup` and works in a forked process.
+/// Returns `error.InvalidOpeningProof` when `opening_proof` does not prove `claim`, or `claim` is malformed,
+/// and also when the library cannot start the thread that verifies (`lastError` then starts with
+/// "cannot start a thread"). Needs no `setup` and works in a forked process.
 pub fn leanpcsVerify(claim: []const u8, opening_proof: []const u8) Error!void {
     const status = c.lpq_leanpcs_verify(bytesPtr(claim), claim.len, bytesPtr(opening_proof), opening_proof.len);
     checkAbi();
@@ -553,7 +554,9 @@ pub const Aggregate = struct {
     /// Verifies that a proof from `Aggregate.toBytes` proves exactly `xmss_claims`,
     /// `sphincs_claims` and `leanpcs_statements`, with `da_commitment` (`null` for none). The lists
     /// may come in any order; a repeat counts once. Fails with `error.NativeFailure` for malformed
-    /// bytes, any other set or another DA commitment.
+    /// bytes, any other set or another DA commitment, and also when the library cannot start the
+    /// thread that verifies (`lastError` then starts with "cannot start a thread") or in a process
+    /// forked while its parent was building the aggregation guest.
     pub fn fromBytes(
         data: []const u8,
         xmss_claims: []const Claim,
