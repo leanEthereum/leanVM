@@ -39,13 +39,13 @@ theorem ChainR.honest_cells {init : List E} {pre : List UInt8} {n : ℕ} (hpre :
     ChainR init (padCells cells (16 * cells.length)) (16 * cells.length / rate + 1) 8
       (digestCells (keccak256 (pre ++ cellsBytes cells))) := by
   have := ChainR.honest_digest hpre h0 (cells := cells) (len := 16 * cells.length) hc le_rfl
-    (getD_cellsBytes_of_le le_rfl) (wordHolds_padCells 0x01 cells)
+    (getD_cellsBytes_of_le le_rfl) (wordHolds_padCells cells)
   rwa [List.take_of_length_le (show (cellsBytes cells).length ≤ 16 * cells.length by simp)] at this
 
 /-! ## Frames -/
 
-/-- **A frame's hash, honest**: the `CLAIM_CELLS · G` cells of the claims in the slots from `blk` in `nb` whole blocks from the
-state after `pre`, the record after `st` holding the state after them. -/
+/-- **A frame's hash, honest**: the `CLAIM_CELLS · G` cells of the claims in the slots from `blk` in `nb` whole blocks
+from the state after `pre`, the record after `st` holding the state after them. -/
 theorem frameChain_honest {G nb : ℕ} (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
     {st blk : E} {init cells : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
     (h0 : InitR init (absorbChunks n zeroState pre)) (hl : cells.length = claimCells * G)
@@ -78,8 +78,8 @@ theorem lastChain_honest {k : ℕ} {init cells : List E} {pre : List UInt8} {n :
   rw [hl, ← hd] at this
   exact this
 
-/-- **`claim_list_last`, honest**: the `CLAIM_CELLS · k` cells of the claims in the slots from `blk`, hashed from the state after
-`pre`, give the digest of `pre` and their bytes. -/
+/-- **`claim_list_last`, honest**: the `CLAIM_CELLS · k` cells of the claims in the slots from `blk`, hashed from the
+state after `pre`, give the digest of `pre` and their bytes. -/
 theorem claimLast_honest {k : ℕ} {st blk : E} {init cells : List E} {pre : List UInt8} {n : ℕ}
     (hpre : pre.length = rate * n) (hst : RecAt rd st init) (h0 : InitR init (absorbChunks n zeroState pre))
     (hl : cells.length = claimCells * k) (hr : SlotsAt rd blk cells) (hc : ∀ c ∈ cells, c.limb 2 = 0)

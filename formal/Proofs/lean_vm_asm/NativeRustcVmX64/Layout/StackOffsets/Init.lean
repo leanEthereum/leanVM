@@ -23,6 +23,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt)
 open NativeRustcVm.Layout.StackOffsets (Ords)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -86,7 +87,7 @@ theorem addM8 {x : BitVec 64} (h : 8 ≤ x.toNat) :
 theorem shiftCount3 : shiftCount .W64 (BitVec.ofNat 64 3) = 3 := rfl
 
 /-- `x >> 3 + 1` of `x = 8 n - 8`. -/
-theorem shr_add (x : BitVec 64) (n : Nat) (hm : x.toNat = 8 * n - 8) (h1 : 1 ≤ n) (hn : n ≤ 98) :
+theorem shr_add (x : BitVec 64) (n : Nat) (hm : x.toNat = 8 * n - 8) (h1 : 1 ≤ n) (hn : n ≤ lit% stackedCount) :
     (BinOp.apply .add .W64 (BinOp.apply .shr .W64 x (BitVec.ofNat 64 3))
       (BitVec.ofNat 64 1)).toNat = n := by
   simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add]
@@ -109,19 +110,19 @@ theorem e8n_eval {n : Nat} (h : (env.regs .r15).toNat = n) :
   omega
 
 theorem eM8_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 98) : (eM8.eval env).toNat = 8 * n - 8 := by
+    (hn : n ≤ lit% stackedCount) : (eM8.eval env).toNat = 8 * n - 8 := by
   have hr : (env.regs .rbp).toNat = 8 * n := by rw [h, lit_toNat (by omega)]
   show (BinOp.apply .add .W64 (env.regs .rbp) (BitVec.ofNat 64 18446744073709551608)).toNat = _
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [addM8 (by omega), hr]
 
 theorem eN_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 98) : (eN.eval env).toNat = n := by
+    (hn : n ≤ lit% stackedCount) : (eN.eval env).toNat = n := by
   rw [eN_def]
   exact shr_add _ n (eM8_eval h h1 hn) h1 hn
 
 theorem rax4_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 1 ≤ n)
-    (hn : n ≤ 98) :
+    (hn : n ≤ lit% stackedCount) :
     ((Sym.bin .and .W32 (.un .trunc .W32 eN) (.lit 7)).eval env).toNat = n % 8 := by
   have he := eN_eval h h1 hn
   show (BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (eN.eval env)) (BitVec.ofNat 64 7)).toNat = _
@@ -131,7 +132,7 @@ theorem rax4_eval {n : Nat} (h : env.regs .rbp = BitVec.ofNat 64 (8 * n)) (h1 : 
     show 7 % 2 ^ 32 = 7 from rfl]
   exact and7 ⟨n, by omega⟩
 
-theorem rdx7_eval {n : Nat} (h : (env.regs .rdx).toNat = n) (hn : n ≤ 98) :
+theorem rdx7_eval {n : Nat} (h : (env.regs .rdx).toNat = n) (hn : n ≤ lit% stackedCount) :
     ((Sym.bin .and .W64 (.reg .rdx) (.lit 18446744073709551608)).eval env).toNat =
       n / 8 * 8 := by
   show (BinOp.apply .and .W64 (env.regs .rdx) (BitVec.ofNat 64 18446744073709551608)).toNat = _
@@ -172,7 +173,7 @@ theorem ob_add (m0 : MachineData) (x : Nat) :
 
 /-- **`c` words written** into the order array from word `j`. -/
 theorem ords_write {j c : Nat} {d d' : Mem 64} (hst : StackOk m0 864) (h : Ords (ob m0) j d)
-    (hle : 8 * (j + c) ≤ 784)
+    (hle : 8 * (j + c) ≤ lit% (8 * stackedCount))
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (ob m0 + BitVec.ofNat 64 (8 * j))
       (8 * c)))
     (hw : ∀ i < c, WordAt d' (ob m0 + BitVec.ofNat 64 (8 * j) + BitVec.ofNat 64 (8 * i))
@@ -258,28 +259,28 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     have hb2 : B m0 0 st2.data :=
       Bd.entry_frame hst (by decide) hwf0 hm2 hpro slots_le slots_cs (by decide +kernel)
     have hrdi : reg st2.data .rdi = ob m0 := (hm2.regs .rdi _ hx7).trans (eval_ptr0 16)
-    have hrdx : (reg st2.data .rdx).toNat = 784 := by
+    have hrdx : (reg st2.data .rdx).toNat = lit% (8 * stackedCount) := by
       show (st2.data.regs.get64 .rdx).toNat = _
       rw [hm2.regs .rdx _ hx2]; rfl
     have hrsp2 : rspOf st2.data = stackBelow m0 848 := hb2.rsp0
     have hpre2 : MemsetPre st2.data := by
       unfold MemsetPre
       rw [hrdi, hrdx]
-      have hok := ord_ok (o := 0) (l := 784) hst hb2 (by decide)
+      have hok := ord_ok (o := 0) (l := lit% (8 * stackedCount)) hst hb2 (by decide)
       rw [show 16 + 0 = 16 from rfl, ← ob_eq] at hok
       refine ⟨hb2.stackOk hst (by decide), hok.1, hok.2, ?_⟩
-      · show (ob m0).toNat + 784 ≤ (rspOf st2.data).toNat ∨
+      · show (ob m0).toNat + lit% (8 * stackedCount) ≤ (rspOf st2.data).toNat ∨
           (rspOf st2.data).toNat + 8 ≤ (ob m0).toNat
         rw [hrsp2, hfb, hob]; omega
     refine call_then hpc2 hms hpre2 fun st3 hpc3 hrsp3 hpost ↦ ?_
     obtain ⟨-, -, hso3, hsv3⟩ := hpost
     rw [hrdi, hrdx] at hso3
     have hR : ∀ j, 800 ≤ j → j < 856 →
-        ¬ NativeRustcVm.InRange (ob m0) 784 (off (stackBelow m0 848) j) := fun j h1 h2 h ↦ by
+        ¬ NativeRustcVm.InRange (ob m0) lit% (8 * stackedCount) (off (stackBelow m0 848) j) := fun j h1 h2 h ↦ by
       rw [ob_eq, inRange_off_iff (by omega) (by omega)] at h
       omega
     have hb3 : B m0 8 st3.data := hb2.call hsv3 hrsp3 hso3
-      (fun q h ↦ Or.inr (off_in_stack hst (o := 16) (l := 784) (by decide) h))
+      (fun q h ↦ Or.inr (off_in_stack hst (o := 16) (l := lit% (8 * stackedCount)) (by decide) h))
       (fun p hp i hi ↦ hR _ (by have := slots_ge p hp; omega) (by have := slots_le p hp; omega))
       (fun j hj ↦ hR _ (by omega) (by omega))
     refine .done _ (Or.inr ⟨by rw [hpc3]; rfl, hc, hb3, ?_, ?_⟩)

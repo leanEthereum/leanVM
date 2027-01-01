@@ -17,6 +17,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.StackOffsets
 open NativeRustcVmArm.Arrays (regs_eq_of)
 open NativeRustcVm (WordAt)
 open NativeRustcVm.Layout.StackOffsets (Ords)
+open NativeVm.Math.Layout (stackedCount)
 
 public section
 
@@ -117,7 +118,8 @@ theorem l12 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) {st : 
 
 /-- **A turn of the single loop** `b11`: word `j` written. -/
 theorem step11 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848)
-    (hn : n m0 ≤ 98) {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset))
+    (hn : n m0 ≤ lit% stackedCount) {j : Nat} {st : MachineState} (hpc : st.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset))
     (hI : Inv11 m0 j st.data) :
     Eventually (step1 Host.exe) (fun s ↦ At12 k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset) ∧ Inv11 m0 (j + 1) s.data)) st := by
@@ -174,7 +176,8 @@ theorem step11 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848)
 
 /-- **The single loop**, to `b12`. -/
 theorem loop11 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848)
-    (hn : n m0 ≤ 98) {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset))
+    (hn : n m0 ≤ lit% stackedCount) {j : Nat} {st : MachineState} (hpc : st.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset))
     (hI : Inv11 m0 j st.data) : Eventually (step1 Host.exe) (At12 k m0) st := by
   refine Sym.loop (fun r s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b11Offset) ∧ ∃ j, n m0 - j = r ∧ Inv11 m0 j s.data)
     (fun r s ⟨hpc, j, hr, hI⟩ ↦ ?_) ⟨hpc, j, rfl, hI⟩
@@ -184,7 +187,7 @@ theorem loop11 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848)
   · exact Or.inr ⟨n m0 - (j + 1), by have := hI'.lt; omega, hpc', j + 1, rfl, hI'⟩
 
 /-- `b10`: the single loop's end address. -/
-theorem l10 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ 98)
+theorem l10 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ lit% stackedCount)
     {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b10Offset)) (hI : Init m0 j st.data)
     (hj : j < n m0) (h8 : st.data.regs.X8.toNat = j)
     (h9 : st.data.regs.X9.toBitVec = ob m0 + BitVec.ofNat 64 (8 * j)) :
@@ -207,7 +210,8 @@ theorem l10 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : 
 
 /-- **A turn of the quadruple loop** `b8`: words `4q` to `4q + 3` written. -/
 theorem step8 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848)
-    (hn : n m0 ≤ 98) {q : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b8Offset))
+    (hn : n m0 ≤ lit% stackedCount) {q : Nat} {st : MachineState} (hpc : st.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b8Offset))
     (hI : Inv8 m0 q st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b9Offset) ∧
         Init m0 (n m0 / 4 * 4) s.data ∧ s.data.regs.X8.toNat = n m0 / 4 * 4 ∧
@@ -288,7 +292,7 @@ theorem step8 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848)
       exact (add_lit (c := 4) h12 (by omega)).trans (by omega)
 
 /-- `b9`: the rest one by one, or the sort. -/
-theorem l9 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ 98)
+theorem l9 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ lit% stackedCount)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b9Offset)) (hI : Init m0 (n m0 / 4 * 4) st.data)
     (h8 : st.data.regs.X8.toNat = n m0 / 4 * 4)
     (h9 : st.data.regs.X9.toBitVec = ob m0 + BitVec.ofNat 64 (8 * (n m0 / 4 * 4)))
@@ -310,7 +314,7 @@ theorem l9 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n
         · rw [show st'.data.regs.X9 = st.data.regs.X9 from he .X9 (by simp)]; exact h9
 
 /-- **The quadruple loop**, to `b9`. -/
-theorem loop8 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ 98)
+theorem loop8 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ lit% stackedCount)
     {q : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b8Offset)) (hI : Inv8 m0 q st.data) :
     Eventually (step1 Host.exe) (At12 k m0) st := by
   refine Eventually.bind (Sym.loop (Q := fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b9Offset) ∧
@@ -326,7 +330,7 @@ theorem loop8 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn 
   · exact Or.inr ⟨n m0 - 4 * (q + 1), by have := hI.lt; omega, hpc', q + 1, rfl, hI'⟩
 
 /-- `b7`: the quadruple loop's set-up. -/
-theorem l7 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ 98)
+theorem l7 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ lit% stackedCount)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b7Offset)) (hI : Init m0 0 st.data)
     (h4 : 3 < n m0) (h8 : st.data.regs.X8.toNat = 8 * n m0 - 8)
     (h11 : st.data.regs.X11.toBitVec = ob m0) : Eventually (step1 Host.exe) (At12 k m0) st :=
@@ -370,7 +374,7 @@ theorem l7 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n
         rfl
 
 /-- `b5`: below four blocks, the single loop from `0`. -/
-theorem l5 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ 98)
+theorem l5 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ lit% stackedCount)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b5Offset)) (hI : Init m0 0 st.data)
     (h0 : 0 < n m0) : Eventually (step1 Host.exe) (At12 k m0) st :=
   run_regs hS (infix_of b5_in_code (by simp [b5]) hp) run_b5 (after_eq run_b5 ▸ b5_keeps)
@@ -387,7 +391,7 @@ theorem l5 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n
         exact hI.fr.sp
 
 /-- `b4`: four blocks or more? -/
-theorem l4 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ 98)
+theorem l4 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) (hn : n m0 ≤ lit% stackedCount)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b4Offset)) (hI : Init m0 0 st.data)
     (h0 : 0 < n m0) : Eventually (step1 Host.exe) (At12 k m0) st :=
   run_regs hS (infix_of b4_in_code (by simp [b4]) hp) run_b4 (after_eq run_b4 ▸ b4_keeps)
@@ -437,7 +441,8 @@ theorem l6 (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848) {st : M
 
 /-- **`b3`-`b12`**: from `memset`'s return, the order array written, at the sort's call. -/
 theorem init_spec (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 848)
-    (hn : n m0 ≤ 98) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b3Offset))
+    (hn : n m0 ≤ lit% stackedCount) {st : MachineState} (hpc : st.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b3Offset))
     (hfr : Fr m0 st.data) (hR : Regs m0 st.data) : Eventually (step1 Host.exe) (At13 k m0) st :=
   run_regs hS (infix_of b3_in_code (by simp [b3]) hp) run_b3 (after_eq run_b3 ▸ b3_keeps)
     hpc hfr fun st' hm hpc' hfr' hd ↦ by

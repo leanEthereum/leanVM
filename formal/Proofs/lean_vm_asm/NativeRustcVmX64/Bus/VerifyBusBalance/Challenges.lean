@@ -198,7 +198,7 @@ private theorem sub3 {l : List Reg64} (hl : Reg64.rbp ∈ l ∧ Reg64.r14 ∈ l 
 
 public section
 
-/-- **Challenge sampling and GKR** (`b9`–`b19`) before the scalar reads at `b20`: the slot
+/-- **Challenge sampling and GKR** (`b9` to `b19`) before the scalar reads at `b20`: the slot
 point's four coordinates, its kernel as the weights, `beta`, then the GKR walk. -/
 theorem challenges_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)

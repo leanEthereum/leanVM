@@ -16,7 +16,7 @@ variable [Host] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   {bl : List NativeRustcVm.Data.Block} {Fm : Array (Array FormW)} {SL : BusLayoutW} {k : Nat}
 
 omit [Host] in
-theorem tableCountBound [Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ 52 := by
+theorem tableCountBound [Labels] (h : Pre L rows bl Fm SL m0) : bl.length ≤ lit% maxBlocks := by
   have ht := h.sl.tables.1
   rw [h.sl_size] at ht
   exact ht
@@ -79,7 +79,7 @@ theorem tableCheck (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     change bl.length % 18446744073709551616 - 1 = bl.length - 1
     omega
   let kept := frameworkSlots.filter (fun p ↦ p.1 != .reg .X20)
-  refine St.run (A := 0) (rs := rs) (sz := [368, 920]) h.stack rfl
+  refine St.run (A := 0) (rs := rs) (sz := [368, lit% busLayoutBytes]) h.stack rfl
     (b22_in_code.trans hp.1 (by simp [b22])) run_b22 hst.fr hh hwf hm rfl (by decide)
     (D' := (.load 0 160 8, 29) :: kept) (E := [(.reg .X12, 33), (.reg .X20, 7)])
     (by decide) (by decide) ?_ ?_

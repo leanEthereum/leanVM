@@ -2,6 +2,7 @@ module
 
 public import Elf.Arm.Sym
 public import Bridge.NativeRustcVmArm.Code.Vm.TableColumnClaims
+import NativeRustcVm.Tables.Rep
 public meta import Bridge.NativeRustcVmArm.Code.Vm.TableColumnClaims
 
 /-!
@@ -13,13 +14,14 @@ Region 0 is the 80-byte frame. Setup reads the evaluations in region 1. Each sca
 namespace NativeRustcVmArm.Tables.ColumnClaims
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TableColumnClaims
+open NativeRustcVm.Tables (tableEvalsBytes)
 
 @[expose] public section
 
 /-- The frame below SP and the evaluations at X0. -/
-def entryS : SState := init [(80, true), (31920, false)] (.ptr 0 80) [(.X0, .ptr 1 0)]
+def entryS : SState := init [(80, true), (lit% tableEvalsBytes, false)] (.ptr 0 80) [(.X0, .ptr 1 0)]
 /-- In the frame, the evaluations at X20. -/
-def setS : SState := init [(80, true), (31920, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def setS : SState := init [(80, true), (lit% tableEvalsBytes, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 /-- In the frame. -/
 def sF : SState := init [(80, true)] (.ptr 0 0)
 /-- The address operand of `ldrb w8, [x25, r]`. -/

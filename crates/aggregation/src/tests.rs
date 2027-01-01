@@ -442,8 +442,8 @@ fn forge_stream_byte(stream: &'static str, entry: usize, i: usize, b: usize) -> 
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers(1);
-    // A value's word, its top limb's bits: its byte 16's lowest, its byte 19's, and the first past its 20 bytes.
-    let (top, top24, tail) = (F192::new(0, 0, 1), F192::new(0, 0, 1 << 24), F192::new(0, 0, 1 << 32));
+    // Bits of a value's word: its byte 16's lowest, its byte 19's, and the first past its 20 bytes.
+    let [top, top24, tail] = [128, 152, 160].map(bit);
     let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F192::new(1 << 9, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_claim", 0)[12] += F192::new(0, 1 << 63, 0)),
@@ -557,8 +557,8 @@ fn forged_lean_xmss_hints_are_rejected() {
     // A chain at its last digit is its own end, its start unread; the guest walks the others.
     let walked = (0..V).find(|&i| usize::from(x[i]) < CHAIN_LEN - 1).unwrap();
     let unwalked = (0..V).find(|&i| usize::from(x[i]) == CHAIN_LEN - 1).unwrap();
-    // A value's word, its top limb's bits: its byte 16's lowest, its byte 19's, and the first past its 20 bytes.
-    let (top, top24, tail) = (F192::new(0, 0, 1), F192::new(0, 0, 1 << 24), F192::new(0, 0, 1 << 32));
+    // Bits of a value's word: its byte 16's lowest, its byte 19's, and the first past its 20 bytes.
+    let [top, top24, tail] = [128, 152, 160].map(bit);
     let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += F192::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),

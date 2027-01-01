@@ -17,7 +17,7 @@ import LeanVM.Protocol.LeanVM
 import LeanVM.Prover.EndChild
 import LeanVM.Protocol.KnowledgeSoundness
 import LeanVM.Protocol.LeanVMSound
-import LeanVM.Protocol.ErrorBounds
+import LeanVM.Protocol.Errors
 import LeanVM.Protocol.LeanVMSoundAS
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.ToCompPoly.PowerBatching

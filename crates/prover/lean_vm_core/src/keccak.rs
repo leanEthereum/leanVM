@@ -44,9 +44,6 @@ const fn shape(n_steps: usize) -> Shape {
     Shape::new(n_steps, KECCAK_DEPTH)
 }
 
-/// Words one `KECCAK` row flushes: thirteen read, then thirteen written or, past what it writes, cancelled.
-pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
-
 /// What the reduction needs beside the committed column.
 ///
 /// Its witness, every round's state of every step, is rebuilt from the column's input states.

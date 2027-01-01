@@ -61,17 +61,15 @@ def busScratchOff : Nat := busBytecodeValueOff + 24
 /-- `BusW`'s bytes. -/
 def busBytes : Nat := busScratchOff + formBufBytes
 
-theorem gkrStateBytes_eq : gkrStateBytes = 1592 := rfl
-theorem busLayoutBytes_eq : busLayoutBytes = 920 := rfl
-theorem busPointOff_eq : busPointOff = 390096 := by decide +kernel
-theorem busTotalsOff_eq : busTotalsOff = 391616 := by rw [busTotalsOff, busPointOff_eq]; rfl
-theorem busBytecodePointOff_eq : busBytecodePointOff = 391688 := by
-  rw [busBytecodePointOff, busTotalsOff_eq]
-theorem busBytecodeValueOff_eq : busBytecodeValueOff = 393304 := by
-  rw [busBytecodeValueOff, busBytecodePointOff_eq]
-  decide
-theorem busScratchOff_eq : busScratchOff = 393328 := by rw [busScratchOff, busBytecodeValueOff_eq]
-theorem busBytes_eq : busBytes = 415000 := by rw [busBytes, busScratchOff_eq]; decide
+theorem gkrStateBytes_eq : gkrStateBytes = lit% gkrStateBytes := by decide +kernel
+theorem busLayoutBytes_eq : busLayoutBytes = lit% busLayoutBytes := by decide +kernel
+theorem formsBytes_eq : formsBytes = lit% formsBytes := by decide +kernel
+theorem busPointOff_eq : busPointOff = lit% busPointOff := by decide +kernel
+theorem busTotalsOff_eq : busTotalsOff = lit% busTotalsOff := by decide +kernel
+theorem busBytecodePointOff_eq : busBytecodePointOff = lit% busBytecodePointOff := by decide +kernel
+theorem busBytecodeValueOff_eq : busBytecodeValueOff = lit% busBytecodeValueOff := by decide +kernel
+theorem busScratchOff_eq : busScratchOff = lit% busScratchOff := by decide +kernel
+theorem busBytes_eq : busBytes = lit% busBytes := by decide +kernel
 
 /-! ## Placements and a side's layout -/
 

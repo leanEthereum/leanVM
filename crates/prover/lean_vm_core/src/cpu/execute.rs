@@ -1370,10 +1370,9 @@ pub(super) fn walk<M: Machine>(
                 }
             }
             Op::Keccak { o, out, flags } => {
-                use crate::keccak::ROW_CELLS;
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A word not written keeps count 0.
-                let mut r = [0; ROW_CELLS];
+                let mut r = [0; verifier::layout::KECCAK_COUNTS];
                 let mut reads = [[0; 3]; isa::KECCAK_WORDS];
                 let mut cells = [0u32; isa::KECCAK_WORDS];
                 for (c, cell) in cells.iter_mut().enumerate() {

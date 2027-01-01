@@ -128,8 +128,9 @@ end LeanVM.Ram.Price.Dec
 
 The decoder's input (the program, then the execution, `Ram/Lang/Flat/Read.lean`'s
 `readDecoderInput`) read off an honest encoding in place: the memory `913` a number
-(`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number and `8000` a `KECCAK` instruction
-of the program (`readDecoderInputC_le`, the program's read `readProgram_price`).
+(`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number
+and `8000` a `KECCAK` instruction of the program (`readDecoderInputC_le`, the program's read
+`readProgram_price`).
 -/
 
 namespace LeanVM.Ram.Price.Dec

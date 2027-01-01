@@ -390,7 +390,10 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
     let keccak = Op::Keccak {
         o: [3; 10],
         out: 20,
-        flags: KeccakFlags { input: 0, output: 15 },
+        flags: KeccakFlags {
+            input: 0,
+            output: KECCAK_OUTPUT_LAYOUTS.len(),
+        },
     };
     assert!(program(vec![keccak], [], 32).is_err());
 }

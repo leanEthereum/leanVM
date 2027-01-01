@@ -18,7 +18,7 @@ namespace NativeRustcVmX64.Top.Leanvm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.LeanvmVerify NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeVm NativeVm.Model NativeRustcVm.Transcript
-open NativeRustcVm.Top (workAreaBytes entryRegions ApartFrom Checks)
+open NativeRustcVm.Top (workAreaBytes workAreaBytes_eq entryRegions ApartFrom Checks)
 open NativeVm.Transcript (wd)
 open NativeVm.Entry (CountsOk AreasOk)
 open NativeRustcVmX64.Layout.BuildFrame (Keeps keeps_reg)

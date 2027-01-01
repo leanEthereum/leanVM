@@ -73,11 +73,11 @@ theorem claimPad_eq (b : Bytes) :
 /-- **The words a claim's hashes return**, for the claim's bytes `b`: the first three cells of
 SHAKE256's state of `b`, then the first three of its state of the padded tag and `b`. -/
 def claimHashWords (b : Bytes) : List E :=
-  [cellN (spongeState 0x1F b) false 0, cellN (spongeState 0x1F b) false 1,
-    cellN (spongeState 0x1F b) false 2,
-    cellN (spongeState 0x1F (tag32 claimTag ++ b)) false 0,
-    cellN (spongeState 0x1F (tag32 claimTag ++ b)) false 1,
-    cellN (spongeState 0x1F (tag32 claimTag ++ b)) false 2]
+  [cellN (spongeState 0x1F b) 0, cellN (spongeState 0x1F b) 1,
+    cellN (spongeState 0x1F b) 2,
+    cellN (spongeState 0x1F (tag32 claimTag ++ b)) 0,
+    cellN (spongeState 0x1F (tag32 claimTag ++ b)) 1,
+    cellN (spongeState 0x1F (tag32 claimTag ++ b)) 2]
 
 /-- The honest words are a claim's hashes. -/
 theorem meaningClaimHashes_words (b : Bytes) : MeaningClaimHashes b (claimHashWords b) :=
