@@ -118,11 +118,11 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
   rw [vsOodT] at h
   simp only [holdsList_append] at h
   -- the root's halves' permutation and the point's first coordinate
-  have z0 := Tables.permLimbs_of (by simp [rateIns]) h
+  have z0 := Tables.permLimbs_of (by simp [rateIns]) (by simp) h
   obtain ⟨p0, h⟩ := Tables.permHolds_of (by simp [rateIns]) h
   set s0 := vsOodFs S σ
   have hr0 : RunOf σ (vRun v% "ood_run" 12) s0.perm :=
-    Tables.perm_next_of (b := v% "reads_run[1]") (vs_rootRate hz7 h1 h2 (fun v hv ↦ z0 v (List.mem_append_left _ hv)) S)
+    Tables.perm_next_of (b := v% "reads_run[1]") (vs_rootRate hz7 h1 h2 z0 S)
       ht p0
   have zr1 : (σ (.n v% "x@9")).limb 2 = 0 := by rw [← h1.2.1]; exact z0 _ (by simp [rateIns])
   have zr2 : (σ (.n v% "x@10")).limb 2 = 0 := by rw [← h2.2.1]; exact z0 _ (by simp [rateIns])
@@ -134,7 +134,7 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
   -- the value, the loads, the value's permutation and the slot point's first challenge
   obtain ⟨⟨l365, hpk⟩, h⟩ := (holds_fsNextT _ _ _ _ _).1 h
   obtain ⟨hsl, h⟩ := (holds_stLoadT _ _ _ _).1 h
-  have z1 := Tables.permLimbs_of (by simp [rateIns]) h
+  have z1 := Tables.permLimbs_of (by simp [rateIns]) (by simp) h
   obtain ⟨p1, h⟩ := Tables.permHolds_of (by simp [rateIns]) h
   obtain ⟨hc1, hn⟩ := (holds_challengeT _ _ _ _ _).1 h
   -- the point
@@ -216,18 +216,18 @@ theorem squeezeN_succ' : ∀ (n : ℕ) (s : Fs), s.squeezeN (n + 1) =
     rw [Fs.squeezeN, squeezeN_succ' n s.squeeze.2]
     simp [Fs.squeezeN]
 
-theorem vsFpPrev_succ (n : ℕ) : vsFpPrev (n + 1) + 8 = v% "slot_run[1]" + 16 * n + 8 := by
+theorem vsFpPrev_succ (n : ℕ) : vsFpPrev (n + 1) + 8 = v% "slot_run[1]" + 15 * n + 8 := by
   simp only [vsFpPrev, Nat.add_one_ne_zero, ↓reduceIte]; omega
 
-/-- **The slot point's squeezes**: after `n` of them from the state `N` whose cells `8 .. 12` the
+/-- **The slot point's squeezes**: after `n` of them from the state `N` whose cells `8 .. 11` the
 run `slot_run[0]` holds, the next squeeze reads the state of the `n`, squeeze `i` is stored at
 `bc_point[i + 1]`. -/
 theorem fpw_loop (hz : PadRunOk σ 7) {N : KeccakState}
     (hc : (vRun v% "slot_cap[0]" 4).map σ = capOf N) : ∀ (n : ℕ) {nx : Prop},
     Stmt.HoldsList C rd σ ((List.range n).flatMap vsFpwBlk) nx kret →
       (vRun (vsFpPrev n + 8) 4).map σ = capOf ((⟨N, []⟩ : Fs).squeezeN n).2.state ∧
-        (∀ i < n, LoadHolds rd (σ (.n v% "bc_point")) (i + 1) (σ (.n (v% "slot_ch[1]" + 16 * i)))) ∧
-        (∀ i < n, σ (.n (v% "slot_ch[1]" + 16 * i)) = ((⟨N, []⟩ : Fs).squeezeN n).1.getD i 0) ∧ nx := by
+        (∀ i < n, LoadHolds rd (σ (.n v% "bc_point")) (i + 1) (σ (.n (v% "slot_ch[1]" + 15 * i)))) ∧
+        (∀ i < n, σ (.n (v% "slot_ch[1]" + 15 * i)) = ((⟨N, []⟩ : Fs).squeezeN n).1.getD i 0) ∧ nx := by
   intro n
   induction n with
   | zero => exact fun h ↦ ⟨hc, fun i hi ↦ absurd hi (by omega), fun i hi ↦ absurd hi (by omega), h⟩
@@ -242,7 +242,7 @@ theorem fpw_loop (hz : PadRunOk σ 7) {N : KeccakState}
     set T := ((⟨N, []⟩ : Fs).squeezeN n).2 with hT
     have hTp : T = ⟨T.state, []⟩ := by
       rw [← (vs_squeezeN_pend n ⟨N, []⟩ rfl : T.pend = [])]
-    have hr : RunOf σ (vRun (v% "slot_run[1]" + 16 * n) 12) (⟨T.state, []⟩ : Fs).perm :=
+    have hr : RunOf σ (vRun (v% "slot_run[1]" + 15 * n) 12) (⟨T.state, []⟩ : Fs).perm :=
       permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map hz, hcn]) hp
     have hsq : (⟨N, []⟩ : Fs).squeezeN (n + 1) =
         (((⟨N, []⟩ : Fs).squeezeN n).1 ++ [challengeOf (⟨T.state, []⟩ : Fs).perm],
@@ -250,10 +250,10 @@ theorem fpw_loop (hz : PadRunOk σ 7) {N : KeccakState}
       rw [squeezeN_succ', ← hT, hTp]
       rfl
     have hlen : ((⟨N, []⟩ : Fs).squeezeN n).1.length = n := vs_squeezeN_length n _
-    have hcv : σ (.n (v% "slot_ch[1]" + 16 * n)) = challengeOf (⟨T.state, []⟩ : Fs).perm := by
-      rw [show v% "slot_run[1][1]" + 16 * n = v% "slot_run[1]" + 16 * n + 1 by ring] at hch
+    have hcv : σ (.n (v% "slot_ch[1]" + 15 * n)) = challengeOf (⟨T.state, []⟩ : Fs).perm := by
+      rw [show v% "slot_run[1][1]" + 15 * n = v% "slot_run[1]" + 15 * n + 1 by ring] at hch
       have := Tables.runOf_challenge hr hch
-      rwa [show v% "slot_ch[1]~0" + 16 * n + 2 = v% "slot_ch[1]" + 16 * n by ring] at this
+      rwa [show v% "slot_ch[1]~0" + 15 * n + 2 = v% "slot_ch[1]" + 15 * n by ring] at this
     refine ⟨?_, fun i hi ↦ ?_, fun i hi ↦ ?_, hn⟩
     · rw [hsq, vsFpPrev_succ, ← Tables.vRun_drop8, hr.cap_eq (by simp)]
     · rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
@@ -297,7 +297,7 @@ theorem vsFpwT_holds (hz : PadRunOk σ 7) {s1 : Fs}
         have h4 := hk
         simp only [hslots, List.length_cons, vs_squeezeN_length] at h4
         omega
-      have e : (((⟨N, []⟩ : Fs).squeezeN (busBits - 1)).1).getD i 0 = σ (.n (v% "slot_ch[1]" + 16 * i)) :=
+      have e : (((⟨N, []⟩ : Fs).squeezeN (busBits - 1)).1).getD i 0 = σ (.n (v% "slot_ch[1]" + 15 * i)) :=
         (hv i hi).symm
       simp only [hslots]
       rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, e]

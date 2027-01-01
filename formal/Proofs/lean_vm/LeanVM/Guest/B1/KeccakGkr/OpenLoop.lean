@@ -30,7 +30,7 @@ import LeanVM.Guest.B1.Tables.Perms
 `verify_keccak_loop0(xt, pack_g, rounds, z_pack, last_point, point)`: at `xt = g^j` the
 record `rounds·g^(5j)` holds a pointer to the carried state, the cursor, the claim, `eq_pack` and
 `eq_inst` (`OPEN_SLOTS = 5` words); the round reads `c₀`, `c₂` at the cursor, permutes them with
-the five words loaded through the pointer, stores the challenge `c` at `z_pack·g^j`, and writes
+the four words loaded through the pointer, stores the challenge `c` at `z_pack·g^j`, and writes
 the next record: the address of the permutation's run, the cursor `·g^2`, the claim
 `c₀ + c·(claim + (1 + c)·c₂)`, `eq_pack·(1 + c + last_point[j])`, `eq_inst·(1 + c + point[j])`.
 `openLoop_sound`: from `xt = 1` to `pack_g = g^m`, the rounds are `plainRun` of the stream words,
@@ -137,7 +137,7 @@ theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13
       RunOf σ (vRun 38 12)
         (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.state ∧
       (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.pend = [] := by
-  have htop := permV_cells (ins := openRate ++ vRun 30 4) (by simp [openRate, rateIns]) hk
+  have htop := Tables.rate_limb2 (rate := openRate) (by simp [openRate, rateIns]) (by simp) hk
   have c12 := fsNext_scalar p12 (htop (.n 18) (by simp [openRate, rateIns]))
   have c21 := fsNext_scalar (b := 21) p21 (htop (.n 27) (by simp [openRate, rateIns]))
   have habs : ((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve =

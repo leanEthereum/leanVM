@@ -58,7 +58,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- Slot challenge `i`'s value: the out-of-domain value's permutation's challenge, then the three
 squeezes'. -/
-def vsBcpV (i : ℕ) : ℕ := if i = 0 then v% "slot_ch[0]" else v% "slot_ch[1]" + 16 * (i - 1)
+def vsBcpV (i : ℕ) : ℕ := if i = 0 then v% "slot_ch[0]" else v% "slot_ch[1]" + 15 * (i - 1)
 
 /-- The slot point's challenges' values. -/
 def vsBcpL (σ : Val) : List E := (List.range busBits).map fun i ↦ σ (.n (vsBcpV i))
@@ -166,8 +166,8 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   /-- The stream's first eleven words: the eight sizes, the root's two halves, the out-of-domain
   value; the row counts in `table_rows`. -/
   ws : List E
-  hws : ∀ k < 11, LoadHolds rd (w 25) k (ws.getD k 0)
-  hrows : ∀ i < 6, LoadHolds rd (w 26) i (ws.getD (i + 1) 0)
+  hws : ∀ k < 11, LoadHolds rd (w v% "stream") k (ws.getD k 0)
+  hrows : ∀ i < 6, LoadHolds rd (w v% "table_rows") i (ws.getD (i + 1) 0)
   /-- The digests' halves and the root's halves are `KECCAK` cells. -/
   hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0
   hroot : (ws.getD 8 0).limb 2 = 0 ∧ (ws.getD 9 0).limb 2 = 0
@@ -478,10 +478,10 @@ theorem vsSPpk_holds (hl : args.length = 6) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ 
   exact ⟨ofK_isInK _, ofK_isInK _⟩
 
 /-- The words the permutations read that no earlier atom computes: the digests' halves, the announced
-words' and the out-of-domain value's packed cells, the root's halves, the two loaded states' cells. -/
+words' and the out-of-domain value's packed cells, the root's halves, the first and last of the two loaded states' cells. -/
 def vsKecBase : List ℕ :=
   List.range 4 ++ (List.range 9).map (vsPkX · + 4) ++ [vsWv 8, vsWv 9] ++
-    (List.range 5).map (v% "value_cap" + ·) ++ (List.range 5).map (v% "map_cap" + ·)
+    [v% "value_cap", v% "value_cap" + 3, v% "map_cap", v% "map_cap" + 3]
 
 /-- The ninth words the permutations read that no earlier permutation writes: the padding run's zero, the
 first cells of the two loaded states. -/
@@ -523,7 +523,7 @@ theorem vs_st2At : ∀ j < 4, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
 /-- **The words the permutations read first are cells** on the honest valuation, from the digests' halves, the
 root's halves and the loaded states' cells. -/
 theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0)
-    (h8 : ∃ v, LoadHolds rd (w 25) 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd (w 25) 9 v ∧ v.limb 2 = 0)
+    (h8 : ∃ v, LoadHolds rd (w v% "stream") 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd (w v% "stream") 9 v ∧ v.limb 2 = 0)
     (hst1 : ∃ T, PtrAt rd (w v% "fs0@1") T) (hst2 : ∃ T, PtrAt rd (w v% "sp") T) : VsKecOk ς := by
   obtain ⟨T1, hT1⟩ := hst1
   obtain ⟨T2, hT2⟩ := hst2
@@ -532,9 +532,6 @@ theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).lim
     have hk2 : 2 ≤ vsPkX k := by unfold vsPkX vsRB; split_ifs <;> omega
     have := (fsPack_cells_limb2 h2 (vs_goodL (rd := rd) (w := w) hl h1)).1
     rwa [show vsPkX k - 1 + 5 = vsPkX k + 4 by omega] at this
-  have hcap : ∀ (T : KeccakState), ∀ j < 4, ((capOf T).getD j 0).limb 2 = 0 := fun T j hj ↦ by
-    rw [List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
-    exact capOf_limb2 T _ (List.getElem_mem _)
   have hst : ∀ {p b n j : ℕ} {T : KeccakState}, j < 4 → PtrAt rd (w p) T →
       p ∈ vsWVars → stmtsEqb [vsLd (b + j) p (8 + j)] ((vsCPre.drop n).take 1) = true →
       Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → ς (.n (b + j)) = (capOf T).getD j 0 := by
@@ -558,13 +555,15 @@ theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).lim
     · exact congrArg (E.limb · 1) (h1 0 (by omega))
     · exact congrArg (E.limb · 1) (h2 0 (by omega))
   simp only [vsKecBase, List.mem_append, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at hv
-  rcases hv with (((hv | ⟨k, hk, rfl⟩) | rfl | rfl) | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩
+  rcases hv with ((hv | ⟨k, hk, rfl⟩) | rfl | rfl) | rfl | rfl | rfl | rfl
   · exact ha v hv
   · exact hpk k hk
   · exact hr 8 (Or.inl rfl)
   · exact hr 9 (Or.inr rfl)
-  · exact (congrArg (E.limb · 2) (h1 j hj)).trans (hcap _ j hj)
-  · exact (congrArg (E.limb · 2) (h2 j hj)).trans (hcap _ j hj)
+  · exact congrArg (E.limb · 2) (h1 0 (by omega))
+  · exact congrArg (E.limb · 2) (h1 3 (by omega))
+  · exact congrArg (E.limb · 2) (h2 0 (by omega))
+  · exact congrArg (E.limb · 2) (h2 3 (by omega))
 
 /-- **The words the permutations read first are cells** on the honest valuation of `VsSecData`. -/
 theorem vs_base (D : VsSecData rd w args) : VsKecOk ς :=

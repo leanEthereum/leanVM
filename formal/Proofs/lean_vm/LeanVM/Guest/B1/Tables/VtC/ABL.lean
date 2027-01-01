@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 `BufWin`: a pointer starting a run of words inside a buffer. `vtF_loadsInBuf`: the window's loads
 (`x@7 ..< vtLastAt`) read `fp_w`, the evaluations at the cursor, the table sumcheck's sponge pointer's
-cells `8 .. 12`, and the running products and the equality prefix at each table's height.
+cells `8 .. 11`, and the running products and the equality prefix at each table's height.
 
 `vtAB_loads`: on a memory holding `verify_tables`' words (`VtMem`), at the oracle's valuation, every load
 reads the caller's buffers, the frame runs, the own buffers or the returned runs: statements `0 ..< block_index_mle`

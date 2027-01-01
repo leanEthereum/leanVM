@@ -90,7 +90,7 @@ theorem slSec_perm {g : ℕ} (hg : g < 16) : permA (slCells v% "slice" g ++ slCa
   exact ⟨_, ⟨g, hg, rfl⟩, List.mem_append_right _ (List.mem_singleton.mpr rfl)⟩
 
 theorem slIns_length (b g : ℕ) : (slCells b g ++ slCap b g).length = 12 := by
-  have : (slCap b g).length = 5 := by unfold slCap; split <;> simp
+  have : (slCap b g).length = 4 := by unfold slCap; split <;> simp
   simp [slCells, this, List.range_succ]
 
 /-- **The slices, completely**, on stores `S` none of the section's reads is. -/

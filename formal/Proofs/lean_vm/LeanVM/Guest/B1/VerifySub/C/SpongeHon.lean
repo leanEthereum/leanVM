@@ -49,7 +49,7 @@ theorem vs_spongeIn {bytecode : List K} {iv : Digest256} {c : Child}
   have wr : ∀ {j k n : ℕ}, j < 14 → k < (vsRetVarsV.getD j []).length → (vsRetVarsV.getD j []).getD k 0 = n →
       vsWo 0 bs ra outs n = (outs.getD j ([], [])).1.getD k 0 :=
     fun hj hk hn ↦ vsWo_ret (rd := rd) hl _ _ _ _ hj hk hn
-  have h25 : vsWo 0 bs ra outs 25 = ptr (bs.getD 1 0) := vsWo_alloc _ _ _ _ (i := 1) (a := 25) (by norm_num) rfl
+  have h25 : vsWo 0 bs ra outs v% "stream" = ptr (bs.getD 1 0) := vsWo_alloc _ _ _ _ (i := 1) (a := v% "stream") (by norm_num) rfl
   have hSl := S.stream_length
   have hO : S.xsO.length = 1 := by rw [S.ood_inv.1]; rfl
   have hW : (Coverage.childStream bytecode iv c).length ≤

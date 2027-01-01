@@ -129,7 +129,7 @@ theorem sq3_run {a z c b : ℕ} {cap : List V} {S : KeccakState}
       ⟨S, [(σ (.n a), dsObserve), (σ (.n (a + 9)), dsObserve), (σ (.n (a + 18)), dsObserve)]⟩ := by
     rw [absorbAll_short _ _ _ (by simp)]
     rfl
-  have hcl := permV_cells (by simp [rate3, rateIns, hc.length]) hk
+  have hcl := Tables.rate_limb2 (by simp [rate3, rateIns]) hc.length hk
   have e1 := fsPackT_cells p1 (hcl _ (by simp [rate3, rateIns]))
   have e2 := fsPackT_cells p2 (hcl _ (by simp [rate3, rateIns]))
   have e3 := fsPackT_cells p3 (hcl _ (by simp [rate3, rateIns]))

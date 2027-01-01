@@ -45,7 +45,7 @@ open LeanVM.Guest.B1.Fwd
 
 variable {rd : Reader} {w : ℕ → E} {σ : Val}
 
-/-- The loads of the opening that read memory: the five through the layers' pointer, the last
+/-- The loads of the opening that read memory: the four through the layers' pointer, the last
 claim's value and point pointer, the last record's first three words. -/
 def openRd : List Atom :=
   [.load (.n v% "gamma_cap") (.n v% "layers_fs") 8, .load (.n lit% (v% "gamma_cap" + 1)) (.n v% "layers_fs") 9,
@@ -100,7 +100,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
   have gx : ∀ a, Stmt.atom a ∈ vkOpenT → Good rd vkSt w σ a := fun a ha ↦
     hg _ ha (by simpa using List.all_eq_true.mp kP _ ha)
   have nst : ∀ a ∈ openRd, a ∉ vkSt := not_mem_of_noneIn kR
-  -- the five loads through the layers' pointer and `gamma`'s permutation
+  -- the four loads through the layers' pointer and `gamma`'s permutation
   have hld : ∀ j < 4, σ (.n (v% "gamma_cap" + j)) = (capOf S2).getD j 0 := by
     intro j hj
     exact load_val (gx (.load (.n (v% "gamma_cap" + j)) (.n v% "layers_fs") (8 + j)) (by

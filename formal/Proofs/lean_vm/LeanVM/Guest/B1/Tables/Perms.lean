@@ -14,9 +14,9 @@ import LeanVM.Guest.B1.Common.Run
 /-!
 # Output runs
 
-`vRun_drop8`: the cells `8 .. 12` of a run from `b`; `runOf_challenge`: a run's first two cells
-give its state's challenge (`challenge_from_state`); `perm_next`: a permutation reading a run's cells `8 .. 12` writes a run of the
-sponge's next state; `perm_ptr`: the same from five words loaded through a pointer.
+`vRun_drop8`: the cells `8 .. 11` of a run from `b`; `runOf_challenge`: a run's first two cells
+give its state's challenge (`challenge_from_state`); `perm_next`: a permutation reading a run's cells `8 .. 11` writes a run of the
+sponge's next state; `perm_ptr`: the same from four words loaded through a pointer.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -27,7 +27,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The five cells from `8` of an output run. -/
+/-- The four cells from `8` of an output run. -/
 theorem vRun_drop8 (b : ℕ) : (vRun b 12).drop 8 = vRun (b + 8) 4 := by
   apply List.ext_getElem (by simp)
   intro i h1 h2
@@ -44,7 +44,7 @@ theorem runOf_challenge {σ : Val} {b c : ℕ} {S : KeccakState} (h : RunOf σ (
   challengeT_value hc (runOf_cells01 h).1 (runOf_cells01 h).2
 
 /-- What a sponge permutation's atom (`permA ins (vRun o 12)`) gives: its output run holds the
-cells of `permOf` of the thirteen words it reads. -/
+cells of `permOf` of the twelve words it reads. -/
 def PermHolds (σ : Val) (ins : List V) (o : ℕ) : Prop :=
   ∀ c : Fin 12, σ ((vRun o 12)[c.val]'(by simp)) = cellsOfState (permOf (ins.map σ)) false c
 
@@ -58,14 +58,14 @@ theorem permHolds_of {rd : Reader} {σ : Val} {C : CallRel} {ins : List V} {o : 
   exact ⟨hk.2, hn⟩
 
 /-- **A permutation continuing an output run**: on the rate of the scalars `pend` waiting and the
-cells `8 .. 12` of a run of `S`, its output run is a run of the sponge's next state. -/
+cells `8 .. 11` of a run of `S`, its output run is a run of the sponge's next state. -/
 theorem perm_next_of {σ : Val} {rate : List V} {o b : ℕ} {S : KeccakState} {pend : List (E × ℕ)}
     (hrate : rate.map σ = rateOf pend) (hS : RunOf σ (vRun b 12) S)
     (hk : PermHolds σ (rate ++ vRun (b + 8) 4) o) : RunOf σ (vRun o 12) (⟨S, pend⟩ : Fs).perm := by
   refine permA_carried (by simp) ?_ hk
   rw [List.map_append, hrate, ← vRun_drop8, hS.cap_eq (by simp)]
 
-/-- **A permutation from a pointer**: on the rate of the scalars `pend` waiting and the five words
+/-- **A permutation from a pointer**: on the rate of the scalars `pend` waiting and the four words
 loaded through a pointer naming `S`, its output run is a run of the sponge's next state. -/
 theorem perm_ptr_of {rd : Reader} {σ : Val} {rate : List V} {o c : ℕ} {p : V} {S : KeccakState}
     {pend : List (E × ℕ)} (hrate : rate.map σ = rateOf pend) (hp : PtrOf rd (σ p) S)
@@ -74,17 +74,20 @@ theorem perm_ptr_of {rd : Reader} {σ : Val} {rate : List V} {o c : ℕ} {p : V}
   refine permA_carried (by simp) ?_ hk
   rw [List.map_append, hrate, stLoadT_capOf hl hp]
 
-/-- **The words a sponge permutation's atom reads are `KECCAK` cells**: their top limbs are zero. -/
-theorem permLimbs_of {rd : Reader} {σ : Val} {C : CallRel} {ins : List V} {o : ℕ}
-    (hi : ins.length = 12) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ [permA ins (vRun o 12)] next kret) :
-    ∀ v ∈ ins, (σ v).limb 2 = 0 := by
-  simp only [permA, Stmt.HoldsList, Stmt.Holds] at h
-  obtain ⟨hk, -⟩ := h
-  rw [holds_keccak_fs hi (by simp)] at hk
+/-- **The rate words that a permutation reads are `KECCAK` cells**: their top limbs are zero. -/
+theorem rate_limb2 {rd : Reader} {σ : Val} {rate cap : List V} {o : ℕ} (hr : rate.length = 8) (hc : cap.length = 4)
+    (hk : (Atom.keccak (rate ++ cap) (vRun o 12) fsFlags).Holds rd σ) : ∀ v ∈ rate, (σ v).limb 2 = 0 := by
+  rw [holds_keccak_fs (by simp [hr, hc]) (by simp)] at hk
   intro v hv
-  obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hv
-  exact hk.1.1 ⟨i, by omega⟩
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+  have h := hk.1.1 ⟨i, by omega⟩ (show i ≠ 9 by omega) (show i ≠ 10 by omega)
+  rwa [cellsOf, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_append_left hi] at h
+
+/-- `rate_limb2` from a block holding the atom. -/
+theorem permLimbs_of {rd : Reader} {σ : Val} {C : CallRel} {rate cap : List V} {o : ℕ} (hr : rate.length = 8)
+    (hc : cap.length = 4) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ [permA (rate ++ cap) (vRun o 12)] next kret) : ∀ v ∈ rate, (σ v).limb 2 = 0 :=
+  rate_limb2 hr hc h.1
 
 /-- `perm_next_of` from a block holding the atom, the rate's words given its cells' zero top
 limbs. -/
@@ -94,8 +97,8 @@ theorem perm_next {rd : Reader} {σ : Val} {C : CallRel} {rate : List V} {o b : 
     (hS : RunOf σ (vRun b 12) S) (hk : ∃ kret, Stmt.HoldsList C rd σ [permA (rate ++ vRun (b + 8) 4)
       (vRun o 12)] True kret) : RunOf σ (vRun o 12) (⟨S, pend⟩ : Fs).perm := by
   obtain ⟨_, hk⟩ := hk
-  have hz := permLimbs_of (by simp [hr]) hk
-  exact perm_next_of (hrate fun v hv ↦ hz v (List.mem_append_left _ hv)) hS
+  have hz := permLimbs_of hr (by simp) hk
+  exact perm_next_of (hrate hz) hS
     (permHolds_of (by simp [hr]) hk).1
 
 /-- `perm_ptr_of` from a block holding the atom, the rate's words given its cells' zero top
@@ -107,8 +110,8 @@ theorem perm_ptr {rd : Reader} {σ : Val} {C : CallRel} {rate : List V} {o c : �
     (hk : ∃ kret, Stmt.HoldsList C rd σ [permA (rate ++ vRun c 4) (vRun o 12)] True kret) :
     RunOf σ (vRun o 12) (⟨S, pend⟩ : Fs).perm := by
   obtain ⟨_, hk⟩ := hk
-  have hz := permLimbs_of (by simp [hr]) hk
-  exact perm_ptr_of (hrate fun v hv ↦ hz v (List.mem_append_left _ hv)) hp hl
+  have hz := permLimbs_of hr (by simp) hk
+  exact perm_ptr_of (hrate hz) hp hl
     (permHolds_of (by simp [hr]) hk).1
 
 end

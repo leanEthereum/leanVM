@@ -26,7 +26,7 @@ import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 The specializations `keccak_layer__L{first}` compile to one statement list up to
 the head (`first = 1` copies the waiting word's two cells), the product's table (`prodTab first`,
-whose first permutation follows the five loads of the state's cells through `fs0`), the squeeze of
+whose first permutation follows the four loads of the state's cells through `fs0`), the squeeze of
 `s`'s challenge (`sqT first`: at `first = 1` a full queue's permutation, at `first = 0` three scalars waiting)
 and the first layer's weight section. From the squeeze of `s` on the values are at one of two offsets:
 `o = layOff first` up to the first local round's loads, `q = locOff first` from its run on. Sections:
@@ -127,7 +127,7 @@ def accL (first : ℕ) : ℕ :=
 first. -/
 def pend0 (first : ℕ) : List (V × V) := if first = 1 then [(.n 11, .n 12)] else []
 
-/-- The first value of the five loads through `fs0` before the product's first permutation. -/
+/-- The first value of the four loads through `fs0` before the product's first permutation. -/
 def ldV (first : ℕ) : ℕ :=
   if first = 1 then lit% ((prodTab1.findSome? (·.ld)).getD 0) else lit% ((prodTab0.findSome? (·.ld)).getD 0)
 
@@ -139,7 +139,7 @@ kernel_lit compiled prodEnd1 : List V × List (V × V) :=
 kernel_lit compiled prodEnd0 : List V × List (V × V) :=
   (spChain (vRun (ldV 0) 4, pend0 0) prodTab0).getD ([], [])
 
-/-- The capacity values the product leaves: the cells `8..12` of its last permutation's run. -/
+/-- The capacity values the product leaves: the cells `8..11` of its last permutation's run. -/
 def capF (first : ℕ) : List V := if first = 1 then prodEnd1.1 else prodEnd0.1
 
 /-- The waiting cells the product leaves. -/

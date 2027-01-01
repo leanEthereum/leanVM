@@ -23,7 +23,7 @@ The parameters are the values `0 .. 10`: the pointer `fs0`, the cursor, `tau_g`,
 
 * `vkHeadT`: `pack_g`, `y_g`, the bits of `y` (pinned boolean), `step_g` (`step_g@2`) and
   `rem_g` (`rem_g@3`) (`assert step_g⁸·rem_g = y_g`); the opening's `rounds`; the segment
-  squeezed (its run from `seg_run`, one permutation from the five words loaded through `fs0`, a `0`-bit grind) and
+  squeezed (its run from `seg_run`, one permutation from the four words loaded through `fs0`, a `0`-bit grind) and
   stored at `rho·g^τ`; the committed outputs' value read (`committed`, its two cells left waiting);
 * `vkFirstT`: the first claim's record (`claims`): `KC_KAPPA`, `KC_POINT`, the instance
   weights (`eqtreeT`, `copyWordsT`), `KC_LANES = weights`, the segment weights (`seg_w[0]`, `seg_w[1]`), the
@@ -31,11 +31,11 @@ The parameters are the values `0 .. 10`: the pointer `fs0`, the cursor, `tau_g`,
 * twelve steps: the claim's segment weights (`eqfLevel0T`, the first claim's from `vkFirstT`), its
   `ι` term (`flipsT`, `iotaSegT`), and `keccak_layer` (`stepTailT`), the first on the address of
   the segment's run (`stepT0`, `stepT`);
-* `vkOpenT`: the `0`-bit grind and `gamma` (from the five words loaded through the last
+* `vkOpenT`: the `0`-bit grind and `gamma` (from the four words loaded through the last
   layer's pointer), the batch, `keccak_plain_rounds` over the pack, `eq(rho, z)` on the pack's
   coordinates, the opening's first record and its loop (`verify_keccak_loop0`),
   `keccak_plain_rounds` over the slot;
-* `slicesT`: the 64 slices, a permutation per four, the first from the five words loaded through
+* `slicesT`: the 64 slices, a permutation per four, the first from the four words loaded through
   the slot rounds' pointer;
 * `vkFinT`: the slot's equality weights (`eqfT`), the inputs' lane weights, the shifts of the
   slices (`foldT`), `μ(z)`, `keccak_form` (`formAll`), the byte prefixes of the slices
@@ -291,7 +291,7 @@ def vkRoundsT : List Stmt :=
     .atom (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1")),
     .atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4")))]
 
-/-- The point `rho·g^4` (`point`) and the segment `point·pack_g` (`segment`), the five loads through
+/-- The point `rho·g^4` (`point`) and the segment `point·pack_g` (`segment`), the four loads through
 `fs0` (from `seg_cap`), the padding run at `pad[0]`, the permutation squeezing the segment coordinate (its run
 from `seg_run`), stored; the committed outputs' value read (`committed`, its two cells `committed_cell`). -/
 def vkSegT : List Stmt :=
@@ -362,7 +362,7 @@ def eqLowT (b : ℕ) : List Stmt :=
       .atom (.add (.n (c + 4)) (.n (c + 2)) (.n (c + 3))),
       .atom (.mul (.n (c + 5)) (.n (if j = 0 then b + 4 else c - 1)) (.n (c + 4)))]).flatten
 
-/-- **The opening up to the slices**: the five loads through the last layer's pointer (`layers_fs`), the
+/-- **The opening up to the slices**: the four loads through the last layer's pointer (`layers_fs`), the
 `0`-bit grind's permutation and `gamma`, the batch `last + gamma·(committed + gamma·in_value)`,
 the address of `gamma`'s run (`fs0@13~4`), `keccak_plain_rounds` over the pack (from `fs0@13`), `eq(rho, z)`
 (`pack_eq`), the last claim's point (`last_point`), the first record, the loop over the pack coordinates
@@ -400,18 +400,18 @@ def vkOpenT : List Stmt :=
     .call fn_idx% «keccak_plain_rounds__L6» [.n v% "opened_fs", .n v% "sp@2~4", .n v% "opened_value", .n v% "slot_z"]
       [.n v% "slot_fs", .n v% "slot_cursor", .n v% "final_claim"]]
 
-/-- Group `g` of four slices' first value from `b`: group `0` holds the five loads through the
+/-- Group `g` of four slices' first value from `b`: group `0` holds the four loads through the
 pointer too. -/
-def slG (b g : ℕ) : ℕ := if g = 0 then b else b + 54 + 49 * (g - 1)
+def slG (b g : ℕ) : ℕ := if g = 0 then b else b + 52 + 48 * (g - 1)
 
 /-- Read `z` of the slices from `b`: nine values each (`fsNextT`). -/
 def slB (b z : ℕ) : ℕ := slG b (z / 4) + 9 * (z % 4)
 
 /-- The run of the permutation after group `g` of four slices. -/
-def slP (b g : ℕ) : ℕ := if g = 0 then b + 41 else slG b g + 36
+def slP (b g : ℕ) : ℕ := if g = 0 then b + 40 else slG b g + 36
 
-/-- The capacity group `g`'s permutation reads: the five loaded words, then the run before's cells
-`8..12`. -/
+/-- The capacity group `g`'s permutation reads: the four loaded words, then the run before's cells
+`8..11`. -/
 def slCap (b g : ℕ) : List V := if g = 0 then vRun (b + 36) 4 else vRun (slP b (g - 1) + 8) 4
 
 /-- The rate cells of group `g`'s four reads. -/
@@ -419,7 +419,7 @@ def slCells (b g : ℕ) : List V :=
   ((List.range 4).map fun j ↦ [V.n (slB b (4 * g + j) + 6), .n (slB b (4 * g + j) + 8)]).flatten
 
 /-- **The 64 slices**: read at the cursor and stored at `dst`, each group of four permuted (a full
-queue) on the capacity before it, the first group's from the five words loaded through `ptr`. -/
+queue) on the capacity before it, the first group's from the four words loaded through `ptr`. -/
 def slicesT (cur dst ptr : V) (b : ℕ) : List Stmt :=
   ((List.range 16).map fun g ↦
     ((List.range 4).map fun j ↦
@@ -642,7 +642,7 @@ def vkFinTail : List Stmt :=
   [.atom (.assertEq (.n (vkE + 5)) (.n v% "final_claim")), addrT (vkE + 6) (vRun (slP v% "slice" 15) 12),
     .atom (.copy (.n (vkE + 7)) (.n (vkE + 6))), .atom (.const (.n (vkE + 8)) (word 27 0)),
     .atom (.mul (.n (vkE + 9)) (.n v% "slot_cursor") (.n (vkE + 8))), .atom (.copy (.n (vkE + 10)) (.n (vkE + 9))),
-    .atom (.copy (.n (vkE + 11)) (.n (slP v% "slice" 15 + 15))),
+    .atom (.copy (.n (vkE + 11)) (.n (slP v% "slice" 15 + 14))),
     .ret [.n (vkE + 7), .n (vkE + 10), .n (vkE + 11)]]
 
 /-- **The final check.** -/

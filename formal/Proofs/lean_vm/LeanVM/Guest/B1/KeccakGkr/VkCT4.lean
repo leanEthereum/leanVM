@@ -110,7 +110,7 @@ theorem ct_claim12 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
 layout.** -/
 theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (h11 : D.σA fs cert rd A fp outs (.n v% "pack_g") = gen ^ (D.τ - 4))
-    (hpad : PadRunOk (D.σA fs cert rd A fp outs) 62)
+    (hpad : PadRunOk (D.σA fs cert rd A fp outs) v% "pad[0]")
     (h169 : D.σA fs cert rd A fp outs (.n v% "seg_w[0]") = 1 + challengeOf D.s0.perm) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (D.σA fs cert rd A fp outs) (vkOpenT ⧺ slSec ⧺ slChT ⧺ vkFinT) False
       (fun r ↦ r = D.rets cert A.curE fp) := by

@@ -252,8 +252,8 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hzeta : ReadsAt rd (σ (.n v% "zeta")) r.2.1
   h525 : σ (.n v% "cursor@1") = σ (.n v% "fs0@2~6") * gen ^ xsG.length
   hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
-    ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", 26, 4, v% "fp_w", v% "beta", 6,
-        v% "chi", v% "idx_tab", v% "gkr_leaves", 25].map fun i ↦ σ (.n i))
+    ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", v% "table_rows", 4, v% "fp_w", v% "beta", 6,
+        v% "chi", v% "idx_tab", v% "gkr_leaves", v% "stream"].map fun i ↦ σ (.n i))
   -- the tables
   xsT : List E
   bus : BusResult
@@ -284,7 +284,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hkcc : C fn_idx% «keccak_claims» ([v% "r_word", v% "out_weights", v% "word_weights"].map fun i ↦ σ (.n i))
     ([v% "out_claim", v% "in_claim"].map fun i ↦ σ (.n i))
   hvkc : C fn_idx% «verify_keccak» ([v% "fs0@3", v% "cursor@2", v% "tau_keccak_g", v% "rho", v% "word_weights",
-      v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", 25].map
+      v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", v% "stream"].map
     fun i ↦ σ (.n i)) ([v% "sp", v% "cursor@3", v% "map_first"].map fun i ↦ σ (.n i))
 
 /-- **`verify_sub`'s front.** -/

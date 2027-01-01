@@ -39,7 +39,7 @@ specification's check of the honest run). It also gives what follows: the evalua
 
 By kind (`vtF_cover`): what evaluation settles (`vsh_auto`); a read of `fp_w` (`vt_bufLoad`); an
 evaluation's read at the cursor (`vtF_ev`); a permutation (`vtF_perm`, by evaluation); a read of
-the table sumcheck's sponge pointer's cells `8 .. 12` (`vtF_cap`); a table's weight block
+the table sumcheck's sponge pointer's cells `8 .. 11` (`vtF_cap`); a table's weight block
 (`vtF_air`: `g^n = g^(n-τ)·g^τ` with `g^τ` the `kappa_base` frame variable `kb[2 + t]`,
 `cprod[n-τ]`, `peq[τ]`). `vtF_window`: all of them.
 -/
@@ -211,7 +211,7 @@ theorem vtF_stateCap0 (hl : args.length = 16) {Sp : KeccakState}
   stLoadT_capOf (p := .n vtSp) (b := vtCap0) (fun i hi ↦
     (vtB_readM hl (vtCap_mem i hi) (not_mem_vtSL vtF_spNoStore _ _) (hsp i hi)).2) hsp.ptrOf
 
-/-- A permutation's state cells are the last five of the one's before. -/
+/-- A permutation's state cells are the last four of the one's before. -/
 theorem vtStateIn_succ (j : ℕ) : vtStateIn (j + 1) = (vRun (vtPermData.getD j (0, 0)).2 12).drop 8 := by
   rw [vRun_drop8]; rfl
 
@@ -239,7 +239,7 @@ theorem vtF_perm (hl : args.length = 16) {Sp : KeccakState}
     (by simp) (vtF_rateTop hl hj) hS
 
 /-- **The reads of the table sumcheck's sponge pointer hold** when the memory holds a state's cells
-`8 .. 12` there. -/
+`8 .. 11` there. -/
 theorem vtF_cap (hl : args.length = 16) {Sp : KeccakState}
     (hsp : PtrAt rd (vtσ rd w args (.n vtSp)) Sp) :
     ∀ s ∈ vtCapT, VSH (coreProgram.Rel rd) rd (vtσ rd w args) s := by
@@ -266,7 +266,7 @@ theorem rdFpw_load {s : Stmt} (h : rdFpw s = true) :
   · cases h
 
 /-- **The honest window**: on a memory holding the evaluations `evs` at the cursor, `fp_w`'s first
-16 words, the table sumcheck's sponge pointer's cells `8 .. 12` (a state's), the tables' `g^τ` in
+16 words, the table sumcheck's sponge pointer's cells `8 .. 11` (a state's), the tables' `g^τ` in
 `kappa_base`'s frame variables, `n ≥ τ` with `g^n`, and the challenges' products `cp` and the
 equality prefix `pe` up to `n`, every statement of `x@7 ..< air_acc@6+1` holds. -/
 theorem vtF_window (hl : args.length = 16) {evs : List E} (hevl : vtNEv ≤ evs.length)

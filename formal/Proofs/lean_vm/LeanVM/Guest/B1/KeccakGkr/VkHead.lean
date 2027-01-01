@@ -22,7 +22,7 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 With the table's height `τ` (`tau_g = g^τ`), `pack_g = g^(τ - 4)` and `y_g = g^(τ - 3)`; the
 hinted bits of `y = τ - 3`, pinned boolean, give `step_g = g^(y / 8)` and `rem_g = g^(y % 8)`,
-which `assert step_g⁸·rem_g = y_g` ties back to `y`. Then the segment's squeeze from the five
+which `assert step_g⁸·rem_g = y_g` ties back to `y`. Then the segment's squeeze from the four
 words loaded through the pointer and the committed outputs' value.
 -/
 
@@ -140,7 +140,7 @@ theorem vkRounds_holds {next : Prop} {kret : List E → Prop}
   simp only [vkRoundsT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   exact h.2.2.2.2.2.2
 
-/-- **The segment** and the committed outputs' value, from a pointer naming `S`: the five words
+/-- **The segment** and the committed outputs' value, from a pointer naming `S`: the four words
 loaded through it (`seg_cap`), the padding run at `pad[0]`, the permutation (its run from `seg_run`), the segment
 coordinate its challenge (`seg_r`), stored at `rho·g^4·pack_g` (`segment`); the value `committed` read at the
 cursor, packed from `committed~0`. -/

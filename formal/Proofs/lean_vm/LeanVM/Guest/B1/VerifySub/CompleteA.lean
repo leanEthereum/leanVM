@@ -56,7 +56,7 @@ def vsRunsAt (cert : FnId → V → ℕ) (fp : ℕ) : ℕ × ℕ × ℕ :=
   (fp + cert fn_idx% «verify_sub» (.n v% "ood_run"), fp + cert fn_idx% «verify_sub» (.n v% "beta_run"),
     fp + cert fn_idx% «verify_sub» (.n v% "lambda_run"))
 
-/-- **The certificate places `verify_sub`'s three runs of thirteen cells apart.** -/
+/-- **The certificate places `verify_sub`'s three runs of twelve cells apart.** -/
 def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
   (cert fn_idx% «verify_sub» (.n v% "ood_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "beta_run") ∨
       cert fn_idx% «verify_sub» (.n v% "beta_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "ood_run")) ∧
@@ -80,15 +80,15 @@ private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} 
 
 /-- The three runs, by their positions in the body. -/
 private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n v% "fs0@1~1")
-    (.n v% "ood_run" :: (List.range 12).map fun i ↦ .n (v% "ood_run[1]" + i)))]
+    (.n v% "ood_run" :: (List.range 11).map fun i ↦ .n (v% "ood_run[1]" + i)))]
     ((vsCPre.drop (pos% «verify_sub» "fs0@1~1")).take 1) = true := by decide +kernel
 
 private theorem vs_run505 : stmtsEqb [.atom (.frameAddr (.n v% "fs0@2~4")
-    (.n v% "beta_run" :: (List.range 12).map fun i ↦ .n (v% "beta_run[1]" + i)))]
+    (.n v% "beta_run" :: (List.range 11).map fun i ↦ .n (v% "beta_run[1]" + i)))]
     ((vsCPre.drop (pos% «verify_sub» "fs0@2~4")).take 1) = true := by decide +kernel
 
 private theorem vs_run1363 :
-    stmtsEqb [.atom (.frameAddr (.n v% "sumcheck_target~1") (.n v% "lambda_run" :: (List.range 12).map fun i ↦
+    stmtsEqb [.atom (.frameAddr (.n v% "sumcheck_target~1") (.n v% "lambda_run" :: (List.range 11).map fun i ↦
         .n (v% "lambda_run[1]" + i)))]
       ((vsCPre.drop (pos% «verify_sub» "sumcheck_target~1")).take 1) = true := by decide +kernel
 

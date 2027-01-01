@@ -68,10 +68,10 @@ def residC (first : ℕ) : List Atom :=
     .assertEq (.n (accL first + 3)) (.n (accL first + 4))]
 
 /-- The `KECCAK` cells the sections' permutations start from: each position's first packed cell,
-the state's cells loaded through `sp`, and at the first layer the waiting word's cells `p0`, `p1`. -/
+the state's first and last cells loaded through `sp`, and at the first layer the waiting word's cells `p0`, `p1`. -/
 def secABase (first : ℕ) : List ℕ :=
   (prodTab first).map (·.fb + 5) ++
-    ((prodTab first).filterMap (·.ld)).flatMap (fun b ↦ (List.range 5).map (b + ·)) ++
+    ((prodTab first).filterMap (·.ld)).flatMap (fun b ↦ [b, b + 3]) ++
     (if first = 1 then [v% "p0", v% "p1"] else [])
 
 /-- The sponge's first loaded capacity cells, a state's lane `16`: eight bytes. -/
@@ -151,8 +151,8 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
   have hbase : ∀ v ∈ secABase first, (σ (.n v)).limb 2 = 0 := by
     intro v hv
     simp only [secABase, List.mem_append, List.mem_map, List.mem_flatMap, List.mem_filterMap,
-      List.mem_range] at hv
-    rcases hv with (⟨p, hp, rfl⟩ | ⟨b, ⟨p, hp, hpb⟩, j, hj, rfl⟩) | hv
+      List.mem_cons, List.not_mem_nil, or_false] at hv
+    rcases hv with (⟨p, hp, rfl⟩ | ⟨b, ⟨p, hp, hpb⟩, hv⟩) | hv
     · obtain ⟨k', hk'⟩ := prodTFrom_pos_mem (fs := .n v% "sp@1")
         (cur := .n v% "cursor@1") (muB := muB first)
         (prodTab first) 0 p hp
@@ -160,8 +160,9 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
         hg1 s (List.mem_append_right _ (hk' s (by simp [prodPosT, hs])))
       have hx : p.a < p.fb := by simpa using List.all_eq_true.mp hfb p hp
       exact (fsPack_cells_limb2 hx hpk).1
-    · rw [hld p hp b hpb j hj]
-      exact capOf_limb2 T _ (List.getElem_mem (by simp [capOf]; omega))
+    · rcases hv with rfl | rfl
+      · exact congrArg (E.limb · 2) (hld p hp _ hpb 0 (by omega))
+      · exact congrArg (E.limb · 2) (hld p hp _ hpb 3 (by omega))
     · split at hv
       · rename_i h1
         subst h1

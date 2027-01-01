@@ -76,8 +76,8 @@ theorem slCells_mem {b g j : ℕ} (hj : j < 4) : V.n (slB b (4 * g + j) + 6) ∈
   exact ⟨_, ⟨j, hj, rfl⟩, List.mem_cons_self⟩
 
 /-- **The slices**: read at the cursor, stored, and absorbed four to a permutation, the first on
-the five words loaded through the pointer `ptr` naming `S`, each later one on the run before's cells
-`8..12`; the last run holds the state after the last full queue. -/
+the four words loaded through the pointer `ptr` naming `S`, each later one on the run before's cells
+`8..11`; the last run holds the state after the last full queue. -/
 theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf rd (σ ptr) S)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (slicesT cur dst ptr b) next kret) :
@@ -119,10 +119,8 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
         and_true] at hgg
       exact ⟨R, fun h0 ↦ absurd h0 (by omega), hgg⟩
   have T : ∀ g < 16, ∀ j < 4, (σ (.n (slB b (4 * g + j) + 6))).limb 2 = 0 := fun g hg j hj ↦
-    permV_cells (ins := slCells b g ++ slCap b g)
-      (by have : (slCap b g).length = 5 := by unfold slCap; split <;> simp
-          simp [slCells, this, List.range_succ]) (G g hg).2.2 _
-      (List.mem_append_left _ (slCells_mem hj))
+    Tables.rate_limb2 (by simp [slCells, List.range_succ]) (by unfold slCap; split <;> simp) (G g hg).2.2 _
+      (slCells_mem hj)
   set f : ℕ → E := fun z ↦ σ (.n (slB b z)) with hf'
   have hw : ∀ g, slWords σ b g = (List.range 4).map fun j ↦ f (4 * g + j) := fun g ↦ rfl
   -- the invariant: after group `g`, its four words wait on a state whose capacity group `g`'s

@@ -27,8 +27,8 @@ On a valuation satisfying the equations of the body (`GoodS`, the honest valuati
 
 * `vkBits_complete`: the bits of `y = τ - 3` hinted, `y` in the exponent (`y_g`,
   `step_g = g^(y/8)`, `rem_g = g^(y%8)`) is computed and the section holds (its pins, its check);
-* `vkHead_complete`: from a pointer whose memory holds `capOf S0` at `8..12`, the segment's
-  squeeze is the permutation of the five loaded words (its run from `seg_run` holds `(⟨S0, []⟩).perm`, its
+* `vkHead_complete`: from a pointer whose memory holds `capOf S0` at `8..11`, the segment's
+  squeeze is the permutation of the four loaded words (its run from `seg_run` holds `(⟨S0, []⟩).perm`, its
   challenge at `seg_r`),
   the committed word is read at the cursor, and the head holds once the segment's store does.
 -/
@@ -147,7 +147,7 @@ theorem head_notSt {d : V} {p off : ℕ} (hp : p = 0 ∨ p = 1) : Atom.load d (.
 
 theorem vkHeadRest_noPin : (vkRoundsT ++ vkSegT).all (fun s ↦ !pinB s) = true := by decide +kernel
 
-/-- **`verify_keccak`'s head, completely**, from the pointer `fs0` whose words `8..12` are
+/-- **`verify_keccak`'s head, completely**, from the pointer `fs0` whose words `8..11` are
 `capOf S0` and the committed word at the cursor. -/
 theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkSt w σ s)
     {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h2 : σ (.n v% "tau_g") = gen ^ τ)
@@ -185,10 +185,10 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
   have h56 : σ (.n v% "segment") = σ (.n v% "rho") * gen ^ τ := by
     rw [m56, m55, c54, h11, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by norm_num), mul_assoc,
       ← pow_add, show 4 + (τ - 4) = τ by omega]
-  -- the five loads through `fs0`
-  have hld : ∀ j < 4, σ (.n (57 + j)) = (capOf S0).getD j 0 := by
+  -- the four loads through `fs0`
+  have hld : ∀ j < 4, σ (.n (v% "seg_cap" + j)) = (capOf S0).getD j 0 := by
     intro j hj
-    exact load_val (gx (.load (.n (57 + j)) (.n v% "fs0") (8 + j)) (by
+    exact load_val (gx (.load (.n (v% "seg_cap" + j)) (.n v% "fs0") (8 + j)) (by
       simp only [vkSegT, stLoadT, List.mem_append, List.mem_cons]
       interval_cases j <;> simp)) (head_notSt (Or.inl rfl)) (hfs j hj)
   have hcap : CapV σ (vRun v% "seg_cap" 4) S0 := by
@@ -201,11 +201,10 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
     refine ⟨gx (.const (.n v% "pad[0]") _) (by simp [vkSegT, padRunT]),
         gx (.const (.n v% "pad[1]") _) (by simp [vkSegT, padRunT]),
       gx (.const (.n v% "pad[2]") _) (by simp [vkSegT, padRunT]),
-          gx (.const (.n v% "pad[3]") _) (by simp [vkSegT, padRunT]),
-      gx (.const (.n v% "pad[4]") _) (by simp [vkSegT, padRunT])⟩
+          gx (.const (.n v% "pad[3]") _) (by simp [vkSegT, padRunT])⟩
   -- the segment's squeeze
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S0, []⟩ : Fs).pend :=
-    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := v% "pad[1]") (by simp) hpad.2.1 rfl
   have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 4) (outs := vRun v% "seg_run" 12)
     (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) (permV_cells0 (s := ⟨S0, []⟩) hr hcap)
   have hrun := permV (s := ⟨S0, []⟩) hr hcap hk

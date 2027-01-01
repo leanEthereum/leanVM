@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 # `verify_tables`, placed with demands
 
 `verify_tables` is flat (`vt_flat`), no loop, its body `vtPre ⧺ [ret vtRets]` (`vt_body`). It keeps two
-runs of thirteen cells in its frame (`vt_addrs`): the table sumcheck's first state at
+runs of twelve cells in its frame (`vt_addrs`): the table sumcheck's first state at
 `s47.i0:fs_store.s1#0` (cells from the certificate's cell of `nxt[0]@2`), the rounds loop's first record's
 state; and the state it returns, at `vtPtr` (from `vtLastOut`). `vtLret`, `vtLfr`: those runs at a frame
 pointer; they fit the frame (`Lift.RunsFit`) and lie apart when the certificate places them so
@@ -86,7 +86,7 @@ theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n v% "s47.i0:fs_store.s1
 /-- A run's first cell, `verify_tables` framed at `fp`: the certificate's cell of `.n r`. -/
 def vtRunAt (cert : FnId → V → ℕ) (r fp : ℕ) : ℕ := fp + cert fn_idx% «verify_tables» (.n r)
 
-/-- **The certificate places `verify_tables`' two runs of thirteen cells apart.** -/
+/-- **The certificate places `verify_tables`' two runs of twelve cells apart.** -/
 def VtRunsApart (cert : FnId → V → ℕ) : Prop :=
   cert fn_idx% «verify_tables» (.n v% "nxt[0]@2") + 12 ≤
       cert fn_idx% «verify_tables» (.n vtLastOut) ∨
@@ -107,10 +107,10 @@ private theorem vt_mem_pos {s : Stmt} {n : ℕ} (h : stmtsEqb [s] ((vtPre.drop n
   exact List.mem_of_mem_drop (List.mem_of_mem_take this)
 
 private theorem vt_runZcState : stmtsEqb [.atom (.frameAddr (.n v% "s47.i0:fs_store.s1#0") (.n
-    v% "nxt[0]@2" :: (List.range 12).map fun i ↦ .n (v% "nxt[1]@2" + i)))]
+    v% "nxt[0]@2" :: (List.range 11).map fun i ↦ .n (v% "nxt[1]@2" + i)))]
     ((vtPre.drop (pos% «verify_tables» "s47.i0:fs_store.s1#0")).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
-private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n vtPtr) (.n vtLastOut :: (List.range 12).map fun i ↦ .n
+private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n vtPtr) (.n vtLastOut :: (List.range 11).map fun i ↦ .n
     (v% "nxt[1]@53" + i)))]
     ((vtPre.drop vtPtrAt).take 1) = true := by rw [vtPre_drop]; decide +kernel
 

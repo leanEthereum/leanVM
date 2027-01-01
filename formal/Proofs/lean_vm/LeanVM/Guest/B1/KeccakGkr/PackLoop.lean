@@ -32,7 +32,7 @@ import LeanVM.Guest.B1.Tables.Perms
 «keccak_layer__L0_loop0»`: the same body but for the self-call's name, `pack8T`). At `x = g^j` it
 reads the record `rounds·x` (`RoundRec`: a pointer to the carried state, a cursor and a claim), the
 eight coordinates `prev_point[8j ..]` (`prev_point·x⁸`), runs eight equality-mode rounds (`eqRound`,
-a round each `packRoundT`: its permutation on the five words loaded through the pointer, then on
+a round each `packRoundT`: its permutation on the four words loaded through the pointer, then on
 the run before), stores their challenges at `point[8j ..]` and writes the record `rounds·x·g`, its
 pointer the last run's address (`PackStep`). `for x1 in mul_range(1, rem_g)` (`fn%
 «keccak_layer__L1_loop1»`, `fn% «keccak_layer__L0_loop1»`, `packRemT`, parameters `[x1, rem_g,
@@ -156,7 +156,7 @@ theorem sq2_run {b z c d : ℕ} {cap : List V} {S : KeccakState}
       ⟨S, [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)]⟩ := by
     rw [absorbAll_short _ _ _ (by simp)]
     rfl
-  have hcl := permV_cells (by simp [rate2, rateIns, hc.length]) hk
+  have hcl := Tables.rate_limb2 (by simp [rate2, rateIns]) hc.length hk
   have e1 := fsPackT_cells p1 (hcl _ (by simp [rate2, rateIns]))
   have e2 := fsPackT_cells p2 (hcl _ (by simp [rate2, rateIns]))
   simp only [Prod.ext_iff] at e1 e2

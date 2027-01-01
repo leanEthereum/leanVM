@@ -25,7 +25,7 @@ claims but the `KECCAK` virtual columns', the slots from `Tables.virtAt` up to `
 `vsKept`): claim `j`'s value is read where `verify_tables` left it (`vsClaimAt`: `claim_pool` for
 the bus's, `col_eval_words` for the tables'), and the target accumulates
 `λ^(i+1)·value`; then `λ^(vsBatched + 1)` times the out-of-domain value. `vsLamT_holds`: from the
-state `S` whose cells `8 .. 12` are at `lambda_cap`, `λ` is the squeeze of `S`, its permutation's run is a
+state `S` whose cells `8 .. 11` are at `lambda_cap`, `λ` is the squeeze of `S`, its permutation's run is a
 run of the state after it, and the target is `dot (powers λ (vsBatched + 2))` of the ring switch's
 target, the kept claims' values and the out-of-domain value.
 -/
@@ -133,7 +133,7 @@ theorem lam_chain {lam : E} {W : ℕ → E}
 
 set_option linter.constructorNameAsVariable false in
 /-- **The batching challenge and the target**: `λ` the squeeze of the state `S` whose cells
-`8 .. 12` are at `lambda_cap`, its permutation's run a run of the state after it, and the target
+`8 .. 11` are at `lambda_cap`, its permutation's run a run of the state after it, and the target
 `dot (powers λ (vsBatched + 2))` of the ring switch's target, the claims kept (not a `KECCAK` virtual
 column's) and the out-of-domain value `v` (`x@11`). -/
 theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun v% "lambda_cap" 4).map σ = capOf S)

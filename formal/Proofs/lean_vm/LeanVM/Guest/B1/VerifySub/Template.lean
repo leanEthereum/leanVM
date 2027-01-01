@@ -116,7 +116,7 @@ stream, `table_rows`. -/
 def vsHeadT : List Stmt :=
   [vsAlloc v% "claim_pool" Tables.nClaims] ⧺ padRunT 7 ⧺
   [permA (.n v% "iv_0" :: .n v% "iv_1" :: .n v% "pi_0" :: .n v% "pi_1" :: List.replicate 6 (.n v% "zero") ++ vRun
-      (v% "zero" + 1) 3) (vRun 12 12),
+      (v% "zero" + 1) 2) (vRun 11 12),
     vsAlloc v% "stream" 4096, .atom (.hint (.witness "stream" (.heap (.n v% "stream") 0 4096))),
         vsAlloc v% "table_rows" Tables.nTables]
 
@@ -135,7 +135,7 @@ def vsRateOf (i : ℕ) : List V :=
 /-- The eight announced words, a permutation after the first four (the next four wait for the
 root's). -/
 def vsReadsT : List Stmt :=
-  (List.range 4).flatMap vsRead ⧺ [permA (vsRateOf 0 ++ vRun 20 4) (vRun v% "reads_run[0]" 12)] ⧺
+  (List.range 4).flatMap vsRead ⧺ [permA (vsRateOf 0 ++ vRun 19 4) (vRun v% "reads_run[0]" 12)] ⧺
     (List.range 4).flatMap (fun k ↦ vsRead (4 + k))
 
 /-- The rate and the memory's log as `g`-powers, `dims_g`, `kb` in the frame and
@@ -222,13 +222,13 @@ def vsDepthT : List Stmt :=
 
 /-- The output run a slot challenge's squeeze continues: the out-of-domain value's, then the
 previous squeeze's. -/
-def vsFpPrev (i : ℕ) : ℕ := if i = 0 then v% "slot_run[0]" else lit% (v% "slot_run[1]" - 16) + 16 * i
+def vsFpPrev (i : ℕ) : ℕ := if i = 0 then v% "slot_run[0]" else lit% (v% "slot_run[1]" - 15) + 15 * i
 
 /-- One slot challenge's squeeze, challenge and store. -/
 def vsFpwBlk (i : ℕ) : List Stmt :=
-  [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 4) (vRun (v% "slot_run[1]" + 16 * i) 12)] ⧺
-    challengeT (.n (v% "slot_run[1]" + 16 * i)) (.n (v% "slot_run[1][1]" + 16 * i)) (v% "slot_ch[1]~0" + 16 * i) ⧺
-    [vsLd (v% "slot_ch[1]" + 16 * i) v% "bc_point" (i + 1)]
+  [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 4) (vRun (v% "slot_run[1]" + 15 * i) 12)] ⧺
+    challengeT (.n (v% "slot_run[1]" + 15 * i)) (.n (v% "slot_run[1][1]" + 15 * i)) (v% "slot_ch[1]~0" + 15 * i) ⧺
+    [vsLd (v% "slot_ch[1]" + 15 * i) v% "bc_point" (i + 1)]
 
 /-- The slot point `bc_point`: its first challenge drawn by the out-of-domain value's
 permutation, the other three squeezed, each stored; the slot weights `eq(bc_point, ·)`, an
@@ -274,7 +274,7 @@ def vsCallsT : List Stmt :=
     vsCall fn_idx% «verify_tables» [v% "fs0@2", v% "cursor@1", v% "pi_0", v% "pi_1", v% "zeta", v% "g_bus_mu",
         v% "dims_g", v% "table_rows", v% "g_squares", v% "fp_w", v% "beta", v% "claim_pool", v% "chi",
         v% "idx_tab", v% "gkr_leaves",
-      25] [v% "fs0@3", v% "cursor@2", v% "g_zc_n", v% "bc_value", v% "r_word", v% "col_eval_words"],
+      v% "stream"] [v% "fs0@3", v% "cursor@2", v% "g_zc_n", v% "bc_value", v% "r_word", v% "col_eval_words"],
     vsLd v% "tau_keccak_g" v% "dims_g" 6, vsAlloc v% "z_vals" 39, vsAlloc v% "slices" 64, vsAlloc v% "rho" 35,
         vsConst v% "s63#0" (word 1 0),
     vsAdd v% "s63#1" v% "s63#0" v% "tau_keccak_g", vsConst v% "s63#2" (word 1 0),
@@ -286,18 +286,18 @@ def vsCallsT : List Stmt :=
         v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", v% "stream"] [v% "sp", v% "cursor@3", v% "map_first"]]
 
 /-- The value of the ring map's challenge `i`. -/
-def vsCh (i : ℕ) : ℕ := if i = 0 then v% "map_ch[0]" else lit% (v% "map_ch[1]" - 17) + 17 * i
+def vsCh (i : ℕ) : ℕ := if i = 0 then v% "map_ch[0]" else lit% (v% "map_ch[1]" - 16) + 16 * i
 
-/-- The output run the ring map's squeeze `i` continues: the five words loaded through the Keccak
+/-- The output run the ring map's squeeze `i` continues: the four words loaded through the Keccak
 reduction's pointer, then the previous squeeze's. -/
 def vsMapPrev (i : ℕ) : ℕ := if i = 0 then v% "map_cap" else
-    lit% (v% "map_run[1]" + 8 - 17) + 17 * i
+    lit% (v% "map_run[1]" + 8 - 16) + 16 * i
 
 /-- The block of the ring map's squeeze `i`: the permutation, its challenge copied. -/
 def vsMapSqz (i : ℕ) : List Stmt :=
-  [permA (vsZeroRate ++ vRun (vsMapPrev i) 4) (vRun (v% "map_run[1]" + 17 * i) 12)] ⧺
-    challengeT (.n (v% "map_run[1]" + 17 * i)) (.n (v% "map_run[1][1]" + 17 * i)) (v% "map_ch[1]~0" + 17 * i) ⧺
-    [vsCopy (v% "map_ch[1]" + 17 * i) (v% "map_ch[1]~2" + 17 * i)]
+  [permA (vsZeroRate ++ vRun (vsMapPrev i) 4) (vRun (v% "map_run[1]" + 16 * i) 12)] ⧺
+    challengeT (.n (v% "map_run[1]" + 16 * i)) (.n (v% "map_run[1][1]" + 16 * i)) (v% "map_ch[1]~0" + 16 * i) ⧺
+    [vsCopy (v% "map_ch[1]" + 16 * i) (v% "map_ch[1]~2" + 16 * i)]
 
 /-- The ring map's sixteen challenges: the first the Keccak reduction's, copied; the state its
 pointer names loaded, fifteen squeezed, each copied; then stored in `map_challenges`. -/

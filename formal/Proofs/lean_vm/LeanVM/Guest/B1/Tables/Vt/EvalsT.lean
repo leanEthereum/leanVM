@@ -26,7 +26,7 @@ import LeanVM.Guest.Data.Consts
 `vtEvalData[k]`: evaluation `k`'s first statement and its value; it is `fs_next` at the cursor
 `cursor@2` (offset `k`, the words `col_eval_words` names), copied into `col_evals`.
 `vtPermData[j]`: the permutation before evaluation `4(j + 1)`, its statement and its output run's
-first value; its state cells `8 .. 12` are the previous one's outputs, the first's the five reads of
+first value; its state cells `8 .. 11` are the previous one's outputs, the first's the four reads of
 the table sumcheck's sponge pointer `vtSp` (`vtCapT`). `vtLastT`: the permutation after the
 evaluations past the last fourth; its challenge is the public input's, and `vtPtrT` takes the address
 of its output run. Every
@@ -104,7 +104,7 @@ def vtPermData : List (ℕ × ℕ) :=
 /-- The table sumcheck's sponge pointer, which the first permutation reads. -/
 abbrev vtSp : ℕ := 2274
 
-/-- The position of the first of its five reads. -/
+/-- The position of the first of its four reads. -/
 abbrev vtCapAt : ℕ := 2358
 
 /-- The first value read through it: cell `8` of its state. -/
@@ -143,10 +143,10 @@ abbrev vtNPerm : ℕ := (vtNEv - 1) / 4
 /-- The evaluations past the last fourth, which the last permutation takes: one to four. -/
 abbrev vtNLast : ℕ := vtNEv - 4 * vtNPerm
 
-/-- The five reads of the table sumcheck's sponge pointer: its state's cells `8 .. 12`. -/
+/-- The four reads of the table sumcheck's sponge pointer: its state's cells `8 .. 11`. -/
 def vtCapT : List Stmt := stLoadT (.n vtSp) vtCap0
 
-/-- The state cells `8 .. 12` permutation `j` reads: the previous one's outputs, the first's the
+/-- The state cells `8 .. 11` permutation `j` reads: the previous one's outputs, the first's the
 pointer's reads. -/
 def vtStateIn (j : ℕ) : List V :=
   vRun (if j = 0 then vtCap0 else (vtPermData.getD (j - 1) (0, 0)).2 + 8) 5

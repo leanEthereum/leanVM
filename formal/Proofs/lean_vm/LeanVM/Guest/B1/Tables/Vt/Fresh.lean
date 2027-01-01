@@ -23,7 +23,7 @@ The framework decomposition reads, in block order, the memory block's three valu
 the final memory and bytecode counts (pull side), each `fs_next` into the rate; a permutation takes
 the first four. The bytecode's value follows, and the batching challenge `ξ` is the squeeze after
 the last two (`challenge_from_state`).
-`vt_fresh`: from the pointer `fs0` naming `S0` (its state's cells `8 .. 12` loaded), the six
+`vt_fresh`: from the pointer `fs0` naming `S0` (its state's cells `8 .. 11` loaded), the six
 words absorbed on `S0`, then one squeeze; the squeeze's output run is a run of its state.
 -/
 
@@ -143,7 +143,7 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) {S0 : KeccakState}
   obtain ⟨⟨l4, p4⟩, -⟩ := f4
   obtain ⟨⟨l5, p5⟩, -⟩ := f5
   have hz : σ (.n vtZ) = 0 := (vt_padRun h).2.1
-  -- the first permutation, from the pointer's five loads
+  -- the first permutation, from the pointer's four loads
   obtain ⟨_, hl⟩ := h.sliceAt (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
     (stLoadT (.n v% "sp@1") v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0")
         (by decide +kernel)

@@ -319,7 +319,7 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
     hlow := hlow
     ws := vsStreamW (Coverage.childStream bytecode iv c)
     hws := fun k hk ↦ by
-      rw [vsWo_alloc _ _ _ _ (i := 1) (a := 25) (by norm_num) rfl]; exact vs_rdg hS (by omega)
+      rw [vsWo_alloc _ _ _ _ (i := 1) (a := v% "stream") (by norm_num) rfl]; exact vs_rdg hS (by omega)
     hrows := fun i hi ↦ by
       have hr := ob (i := 2) (n := v% "table_rows") (by norm_num) rfl
       rw [Ow.rows] at hr
@@ -454,7 +454,7 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
   have wr : ∀ {j k n : ℕ}, j < 14 → k < (vsRetVarsV.getD j []).length → (vsRetVarsV.getD j []).getD k 0 = n →
       vsσ rd (vsWo kw bs ra outs) args (.n n) = (outs.getD j ([], [])).1.getD k 0 := fun hj hk hn ↦ by
     subst hn; exact vs_oracle_ret kw bs ra outs hl hj hk
-  have h25 : vsWo kw bs ra outs 25 = ptr (bs.getD 1 0) := vsWo_alloc _ _ _ _ (i := 1) (a := 25) (by norm_num) rfl
+  have h25 : vsWo kw bs ra outs v% "stream" = ptr (bs.getD 1 0) := vsWo_alloc _ _ _ _ (i := 1) (a := v% "stream") (by norm_num) rfl
   have hws : ∀ k < 8, vsσ rd (vsWo kw bs ra outs) args (.n (vsWv k)) =
       (sizeWords S.logMem S.rowsN S.rate).getD k 0 := fun k hk ↦ by
     rw [vs_ws hl (by omega), Digest.rdAt_of_load (D.hws k (by omega)), hdW, Ow.stream, S.streamW_getD hk]
@@ -476,7 +476,7 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
       simp [S.hrowsL]
     logMem := by
       have := hws 0 (by norm_num)
-      rw [show vsWv 0 = 27 from rfl] at this
+      rw [show vsWv 0 = v% "x@1" from rfl] at this
       rw [this]; rfl
     push := by
       have hp := vs_pushProd (rd := rd) (w := vsWo kw bs ra outs) hl (lit% (nPush - 1)) (by rw [nPush_eq]; norm_num)

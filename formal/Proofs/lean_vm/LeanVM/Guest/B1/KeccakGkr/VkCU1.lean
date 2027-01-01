@@ -122,7 +122,7 @@ theorem u_head (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n v% "step_g@2") = gen ^ ((D.τ - 3) / krStep) ∧
     D.σA fs cert rd A fp outs (.n v% "rem_g@3") = gen ^ ((D.τ - 3) % krStep) ∧
     D.σA fs cert rd A fp outs (.n v% "segment") = D.σA fs cert rd A fp outs (.n v% "rho") * gen ^ D.τ ∧
-    PadRunOk (D.σA fs cert rd A fp outs) 62 ∧ D.σA fs cert rd A fp outs (.n v% "committed") = D.committed ∧
+    PadRunOk (D.σA fs cert rd A fp outs) v% "pad[0]" ∧ D.σA fs cert rd A fp outs (.n v% "committed") = D.committed ∧
     FsPackOk (D.σA fs cert rd A fp outs) (.n v% "committed") v% "committed~0" dsObserve ∧
     (D.σA fs cert rd A fp outs (.n v% "committed_cell[0]"), D.σA fs cert rd A fp outs (.n v% "committed_cell[1]")) =
       Keccak.scalarCells D.committed dsObserve := by
