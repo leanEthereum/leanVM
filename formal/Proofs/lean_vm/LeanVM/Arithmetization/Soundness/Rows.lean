@@ -28,7 +28,7 @@ component as the typed row `rowInput`. Whatever its cells, each opcode table's r
 channel by channel, the messages of a record `RowRec` (`RowRec.sends`): the state pull `(pc, fp)`
 and push `next`, the bytecode pull and push of the thirteen coordinates `e` at `pc`, per memory
 read a pull of `(addr, count, v)` and a push of `(addr, g·count, v)`, and per gated read
-`(flag, addr, count, v)` (`KECCAK`'s twenty-six reads, the fourteen it always makes at flag `1`) a pull of
+`(flag, addr, count, v)` (`KECCAK`'s twenty-four reads, the thirteen it always makes at flag `1`) a pull of
 `(addr, count, v)` and a push of `(addr, gatedCount flag count, v)`. A gated read at flag `1` is a
 read (`RowRec.real`); at flag `0` a cancelled pair (`RowRec.skips`). A memory pull of multiplicity
 `1` is a read the row makes, and under the row's assumptions and a bytecode entry that is an
@@ -123,7 +123,7 @@ theorem RowRec.chanOf_memPush (x : RowRec) :
   rw [RowRec.sends, chanOf_append, chanOf, chanOf, sendsOf_memPush, gatedSends_memPush]
 
 /-- A component's row in the environment `env` has the shape of an opcode-table row: channel by
-channel it sends a record's messages, with at most twenty-six memory reads, plain or gated; a
+channel it sends a record's messages, with at most twenty-four memory reads, plain or gated; a
 memory pull of multiplicity `1` is a read the row makes; under its assumptions, with a bytecode
 entry that is an instruction's, its gates are `0` or `1`; and under its assumptions, constraints
 and pull guarantees
@@ -132,7 +132,7 @@ its pushed state over the image the data names, to the fall-through unless it is
 bytecode coordinates name the opcode `op`, the table's. -/
 def OpRow (c : Component K) (env : Environment K) : Prop :=
   ∃ x : RowRec, (∀ n, chanOf n (rowSends c env) = chanOf n x.sends) ∧
-    x.reads.length + x.gated.length ≤ 26 ∧
+    x.reads.length + x.gated.length ≤ 24 ∧
     (∀ i ∈ c.rowOperations.interactions.map (AbstractInteraction.eval env),
       i.channel.name = MemPull.name → i.mult = 1 →
         i.msg ∈ x.real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2) ∧
@@ -160,7 +160,7 @@ theorem guarded_of_sends {c : Component K} {env : Environment K} {x : RowRec}
 /-- A row with no gated read is an opcode-table row where it is a step. -/
 theorem opRow_of_assumptions {c : Component K} {env : Environment K}
     (h : ∃ x : RowRec, rowSends c env = x.sends ∧ x.gated = [] ∧
-      x.reads.length ≤ 26 ∧
+      x.reads.length ≤ 24 ∧
       (c.CircuitAssumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
         ∃ ins, x.e = busEntry ins ∧
           execute (imageOf env.data).2 x.src ins = some x.next ∧
@@ -318,10 +318,10 @@ theorem RowRec.mem_real_of_mults {x : RowRec} {t : (String × Array K) × K} (ht
     · exact absurd (show MemPush.name = MemPull.name from hn) (by decide)
 
 /-- The record of a `KECCAK` row: the state step, the bytecode read of its thirteen coordinates,
-and its twenty-six reads as gated reads. -/
+and its twenty-four reads as gated reads. -/
 def keccakRecOf (r : KeccakRow K) : RowRec :=
   ⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, r.entry, [],
-    (List.finRange 26).map (keccakGatedRead r)⟩
+    (List.finRange 24).map (keccakGatedRead r)⟩
 
 /-- A `KECCAK` memory pull of multiplicity `1` is a read the row makes. -/
 theorem keccak_guarded_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
