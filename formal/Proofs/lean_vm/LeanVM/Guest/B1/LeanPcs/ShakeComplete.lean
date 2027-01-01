@@ -43,7 +43,7 @@ theorem keccakHolds_pairCells1 {f : KeccakFlags} (hr : f.input = 1) (ho : f.outp
   refine (keccakHolds_cells (odd := true) hr).mpr ⟨⟨fun c _ _ ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · rw [stateOfCells_pairCells1]
-    exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
+    exact (keccakWrites_asInput (by decide) ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
 
 /-- **A node's `KECCAK` holds, the right child beside its sibling**: on the cells `pairCells0`, and outputs
 that are the cells of the block's permutation. -/
@@ -54,7 +54,7 @@ theorem keccakHolds_pairCells0 {f : KeccakFlags} (hr : f.input = 0) (ho : f.outp
   refine (keccakHolds_cells (odd := false) hr).mpr ⟨⟨fun c _ _ ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · rw [stateOfCells_pairCells0 (I := cellsOf (pairCells0 l r)) fun _ ↦ rfl]
-    exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
+    exact (keccakWrites_asInput (by decide) ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
 
 /-! ## The honest frame -/
 

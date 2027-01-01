@@ -132,10 +132,10 @@ theorem foldRun_zero_cons {r : E × E × E} {rest : List (E × E × E)} {S : Kec
 
 /-- Where the run a `plain_round` call returns lies, from the frame pointers up to its own. -/
 def clNext (cert : FnId → V → ℕ) (ps : List ℕ) : ℕ :=
-  ps.getLastD 0 + cert fn_idx% «plain_round» (.n 31)
+  ps.getLastD 0 + cert fn_idx% «plain_round» (.n 29)
 
 theorem clNext_concat (cert : FnId → V → ℕ) (ps : List ℕ) (p : ℕ) :
-    clNext cert (ps ++ [p]) = p + cert fn_idx% «plain_round» (.n 31) := by
+    clNext cert (ps ++ [p]) = p + cert fn_idx% «plain_round» (.n 29) := by
   rw [clNext, List.getLastD_concat]
 
 /-- **A closing round as a callee**: `plain_round` on the sponge's run at `sp ps`, a function of the
@@ -198,7 +198,7 @@ theorem kidsOBound_clKids {M : KidO} (hM : M.taken = true) (Bm : ℕ) :
     show fs fn_idx% «plain_round» + (rest.length * fs fn_idx% «plain_round» + Bm) = _
     omega
 
-/-- **Every callee is complete, placed**, a round's run at `fp + cert plain_round (.n 31)`, by a
+/-- **Every callee is complete, placed**, a round's run at `fp + cert plain_round (.n 29)`, by a
 tree exact at every node, where the last callee is so within `Bm` words. -/
 theorem clKids_dem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {M : KidO} {Bm : ℕ}
     (hM : M.taken = true → ∀ ps os ds, CompleteAtDem fs cert κ M.f
@@ -285,7 +285,7 @@ theorem clKids_run {fm : FnId} {fold tail : List E} {msgE tlE : ℕ} :
         o1.2 ++ takenOuts (clAt cert (clMsgKid fm fold tail msgE tlE) (clNext cert) rest
           (clSq S r).2.state (clClaim S r claim) (curE + 2) (pre ++ [p]) (po ++ [o1]) (pd ++ [[]])
           fps outs dems) outs := rfl
-    have hrun1 : (p + cert fn_idx% «plain_round» (.n 31), cellsList (clSq S r).2.state) ∈ o1.2 := by
+    have hrun1 : (p + cert fn_idx% «plain_round» (.n 29), cellsList (clSq S r).2.state) ∈ o1.2 := by
       rw [hL1]
       exact List.mem_singleton_self _
     refine ⟨fun i hi ↦ ?_, fun i hi ↦ ?_, fun _ ↦ ?_, i4, fun rd hS hW hM hT hTO ↦ ?_,
