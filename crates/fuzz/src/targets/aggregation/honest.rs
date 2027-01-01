@@ -12,6 +12,11 @@ const BUDGET: usize = 800_000;
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let f = fixtures(ctx)?;
     let inputs = draw(src, f, ctx);
+    // A node past the budget is refused before any costly work.
+    if inputs.weight() <= BUDGET && !inputs.fits_memory() {
+        ctx.note("past the memory limit");
+        return Ok(());
+    }
     check(src, ctx, &inputs)
 }
 

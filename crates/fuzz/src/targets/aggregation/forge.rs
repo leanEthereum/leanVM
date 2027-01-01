@@ -29,6 +29,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     for _ in 0..src.size(2) {
         inputs.children.push(f.children[src.below(f.children.len())].clone());
     }
+    if !inputs.fits_memory() {
+        ctx.note("past the memory limit");
+        return Ok(());
+    }
     let read = Read::of(&inputs);
     let mut rng = src.rng();
     let edit = Rc::new(RefCell::new(None));

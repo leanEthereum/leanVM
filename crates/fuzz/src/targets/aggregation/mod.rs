@@ -69,15 +69,19 @@ impl Inputs {
 
     /// `formal/`'s `nodeWeight`, as `aggregate` documents it.
     pub fn weight(&self) -> usize {
-        let child_claims: usize = (self.children.iter())
-            .map(|(c, _)| c.lean_xmss.len() + c.lean_sphincs.len() + c.lean_pcs.len())
-            .sum();
-        8200 * self.children.len()
-            + 800 * self.blobs.len()
-            + 16 * self.xmss.len()
-            + 100 * self.sphincs.len()
-            + 12500 * self.lean_pcs.len()
-            + child_claims
+        crate::node_weight(
+            &self.children,
+            self.blobs.len(),
+            self.xmss.len(),
+            self.sphincs.len(),
+            self.lean_pcs.len(),
+        )
+    }
+
+    /// Whether the node fits the worker's memory limit ([`crate::node_peak_bytes`]).
+    pub fn fits_memory(&self) -> bool {
+        let vars = self.lean_pcs.iter().map(|(c, _)| c.n());
+        crate::fits_memory(crate::node_peak_bytes(self.weight(), self.blobs.len(), vars, self.rate))
     }
 
     /// The claims of `OutputClaims::All`: every list's sorted union, the DA root of the blobs or the first child's.

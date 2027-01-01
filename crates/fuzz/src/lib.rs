@@ -126,6 +126,43 @@ pub struct CaseResult {
     pub usage: resources::Usage,
 }
 
+/// The variable that passes the supervisor's `--mem-limit-mb` to its workers.
+pub const MEM_LIMIT_ENV: &str = "LEANVM_FUZZ_MEM_LIMIT_MB";
+
+/// Whether a case estimated to peak at `bytes` fits the worker's memory limit, with room for the rest of the process:
+/// a target whose draw does not fit skips it, so a kill for memory is a blowup and not a draw too large. Always true
+/// without a limit, as in `repro`.
+pub fn fits_memory(bytes: usize) -> bool {
+    static LIMIT: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    let limit = LIMIT.get_or_init(|| std::env::var(MEM_LIMIT_ENV).ok()?.parse::<usize>().ok());
+    limit.is_none_or(|mb| bytes <= (mb << 20) / 4 * 3)
+}
+
+/// `formal/`'s `nodeWeight` of a node over `children` and these counts of raw inputs.
+pub fn node_weight(
+    children: &[(aggregation::AggregateClaims, aggregation::AggregateProof)],
+    blobs: usize,
+    xmss: usize,
+    sphincs: usize,
+    openings: usize,
+) -> usize {
+    let child_claims: usize = (children.iter())
+        .map(|(c, _)| c.lean_xmss.len() + c.lean_sphincs.len() + c.lean_pcs.len())
+        .sum();
+    8200 * children.len() + 800 * blobs + 16 * xmss + 100 * sphincs + 12500 * openings + child_claims
+}
+
+/// An upper estimate of a case's peak bytes around one `aggregate` call: a node of `weight` with `blobs` blobs at
+/// `rate`, and the commitments of its leanPCS openings of `vars` variables, fitted to measured peaks.
+pub fn node_peak_bytes(weight: usize, blobs: usize, vars: impl IntoIterator<Item = usize>, rate: usize) -> usize {
+    const PER_WEIGHT: [usize; 4] = [30 << 10, 45 << 10, 65 << 10, 95 << 10];
+    let rate = rate.clamp(1, PER_WEIGHT.len());
+    let commits: usize = (vars.into_iter())
+        .map(|v| ((1usize << v) - (1 << lean_pcs::MIN_VARIABLES)) * 2400)
+        .sum();
+    (512 << 20) + weight * PER_WEIGHT[rate - 1] + ((blobs * (60 << 20)) << (rate - 1)) + commits
+}
+
 /// The most a cheap case may hold at once: past it, an input made a kernel or a decoder allocate without bound.
 const CHEAP_PEAK_BYTES: usize = 1 << 32;
 

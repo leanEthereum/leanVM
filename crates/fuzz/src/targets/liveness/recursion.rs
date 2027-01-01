@@ -7,6 +7,7 @@ use super::{again, on_time};
 use crate::honest::same_everywhere;
 use crate::pick::other_tier;
 use crate::{Ctx, Finding, Outcome, Rng, Source};
+use crate::{node_peak_bytes, node_weight};
 use aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims};
 use std::collections::BTreeMap;
@@ -63,6 +64,18 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             let mut plan = if g.chance(1, 4) { leaf(&mut g) } else { Plan::default() };
             plan.rate = g.range(aggregation::MIN_LOG_INV_RATE, aggregation::MAX_LOG_INV_RATE);
             description.push(format!("height {height}, {fan} children, {plan:?}"));
+            let weight = node_weight(
+                &children,
+                plan.blobs.len(),
+                plan.xmss.len(),
+                plan.sphincs.len(),
+                plan.openings.len(),
+            );
+            // Its openings are of the fewest variables: no commitment to count.
+            if !crate::fits_memory(node_peak_bytes(weight, plan.blobs.len(), [], plan.rate)) {
+                ctx.note("past the memory limit");
+                return Ok(());
+            }
             ctx.note(format!("fan-in {}", fan.next_power_of_two()));
             next.push(prove(&children, &plan, &description)?);
             root = Some((children, plan));

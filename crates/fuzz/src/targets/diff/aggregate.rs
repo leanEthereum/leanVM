@@ -99,6 +99,10 @@ fn fresh(src: &mut Source, ctx: &Ctx) -> Outcome {
         only: None,
         rate: src.range(aggregation::MIN_LOG_INV_RATE, aggregation::MAX_LOG_INV_RATE),
     };
+    if !inputs.fits_memory() {
+        ctx.note("past the memory limit");
+        return Ok(());
+    }
     let context = format!("fresh node: {}", inputs.describe());
     let Ok(Ok((claims, proof))) = catch(|| inputs.aggregate()) else {
         ctx.note("fresh node refused");

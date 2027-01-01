@@ -114,7 +114,11 @@ fn rss_mb(pid: u32) -> Option<u64> {
 fn crash_key(stderr: &str, status: &str) -> String {
     let lines: Vec<&str> = stderr.lines().collect();
     // `fuzz/sanitize.sh`'s builds: the report ends with `SUMMARY: AddressSanitizer: <kind> <frame>`.
-    if let Some(l) = lines.iter().rev().find(|l| l.starts_with("SUMMARY: ") && l.contains("Sanitizer")) {
+    if let Some(l) = lines
+        .iter()
+        .rev()
+        .find(|l| l.starts_with("SUMMARY: ") && l.contains("Sanitizer"))
+    {
         let summary = l.trim_start_matches("SUMMARY: ");
         return format!("sanitizer: {}", fuzz::findings::normalize(summary));
     }
@@ -214,6 +218,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 .env("LEANVM_NUM_THREADS", threads.to_string())
                 .env("LEANVM_TIER", &tier)
                 .env("RUST_BACKTRACE", "1")
+                .envs(args.mem_limit_mb.map(|mb| (fuzz::MEM_LIMIT_ENV, mb.to_string())))
                 .stdout(Stdio::piped())
                 .stderr(stderr)
                 .spawn()

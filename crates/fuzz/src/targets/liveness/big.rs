@@ -9,6 +9,7 @@ use crate::pick::other_tier;
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use dispatch::TieredProver;
 use isa::{KECCAK_WORDS, KeccakFlags, Op, Stats};
+use lean_vm_core::cpu::layout_of;
 use primitives::field::F192;
 use std::time::Instant;
 use verifier::layout::KECCAK_INPUT_LAYOUTS;
@@ -78,10 +79,17 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             detail(""),
         ));
     }
-    let (mem, cycles) = (exec.mem.len(), exec.cycles);
+    let (mem, cycles, rows) = (exec.mem.len(), exec.cycles, exec.rows());
     drop(exec);
     ctx.note(format!("memory 2^{}", mem.trailing_zeros()));
     ctx.note(format!("cycles 2^{}", cycles.next_power_of_two().trailing_zeros()));
+    // The prover's peak, per word of the stack at the rate, fitted to measured peaks.
+    let log_bytecode = prog.prog.len().next_power_of_two().trailing_zeros() as usize;
+    let mu = layout_of(log_bytecode, mem.trailing_zeros() as usize, rows).shape.mu;
+    if !crate::fits_memory((256 << 20) + ((20usize << rate) << mu)) {
+        ctx.note("past the memory limit");
+        return Ok(());
+    }
 
     let start = Instant::now();
     let (proof, stats) = match catch(|| honest::prove(&prog, &Vec::new(), public_input, rate)) {
