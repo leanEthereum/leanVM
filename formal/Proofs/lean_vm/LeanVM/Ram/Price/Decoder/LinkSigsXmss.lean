@@ -12,10 +12,10 @@ import LeanVM.Ram.Price.Decoder.LinkSplit
 # Compiled prices: a raw leanXMSS check off its frame
 
 `xmssCheckR` (`Guest/DecodeR/Xmss.lean`) reads `main_loop3`'s words off its frame (`xw_le`), the
-digest's number, `80` chains' values off the key's stream or the hinted starts
-(`xChainNumR_le`, a digit off the digest's number, `xDigitR_le`) and `32` siblings', each value's
-`20` bytes off its word's number (`wordNat_le`) or its two words' (`cutNat_le`, `digest20Onto_le`), the
-key's and the message's bytes and the randomizer's: **`xmssCheck_le`**.
+digest's number, `80` chains' values off the key's stream or the hinted starts (`xChainNumR_le`, a
+digit off the digest's number, `xDigitR_le`) and `32` siblings', each value's `20` bytes off its
+word's number (`wordNat_le`) or its two words' (`cutNat_le`, `digest20Onto_le`), the key's and the
+message's bytes and the randomizer's: **`xmssCheck_le`**.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -219,7 +219,8 @@ theorem cutNat_lt {cut : ℕ} (hc : cut ≤ 20) (a b : E) : cutNat cut a b < 2 ^
   unfold cutNat
   split_ifs <;> omega
 
-/-- **A cut value's number** (`cutNat`): one word's number, or two words', the first cut, the second shifted. -/
+/-- **A cut value's number** (`cutNat`): one word's number, or two words', the first cut, the second
+shifted. -/
 theorem cutNat_le {cut : ℕ} (hc : cut ≤ 20) (a b : E) : cutNat.c0.price cut a b ≤ 1000 := by
   have n1 := wordNat_le a
   have n2 := wordNat_le b
@@ -287,8 +288,8 @@ theorem xChainNumR_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Optio
   · exact cutNat_lt (Guest.B1.Sig.streamCut_le i) _ _
   · exact (wordNat_lt _).trans (by norm_num)
 
-/-- **Chain `i`'s value's number**: its digit, then two of the stream's words and their number, or its
-start's. -/
+/-- **Chain `i`'s value's number**: its digit, then two of the stream's words and their number, or
+its start's. -/
 theorem xChainNumR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
     (fo : Option K) {D i : ℕ} (hD : D < 2 ^ 192) (hi : i < 80) :
     xChainNumR.c0.price T d L fo D i ≤ 2 * cW + 8500 := by

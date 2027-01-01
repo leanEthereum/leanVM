@@ -134,22 +134,23 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
   · refine (congrArg (Common.QueryCostAtMost · hashBlocks _) h).mpr
       ((isWeightBound_verifier c.program c.input _).mono ?_)
     unfold verifierPermCalls completenessPermCalls
-    exact Nat.mul_le_mul_right _ (by norm_num [verifierQueries, completenessQueries])
+    exact Nat.mul_le_mul_right _ (by norm_num [completenessQueries])
   · exact (congrArg (Common.QueryCostAtMost · hashBlocks _) h).mpr (isWeightBound_romHonest hw.1 _)
 
 /-- The honest prover then the verifier make at most `completenessQueries` oracle calls. -/
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 25)) := by
   have hV : ∀ proof, IsTotalQueryBound
-      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13799 := by
+      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) verifierQueries := by
     intro proof
     have h := isTotalQueryBound_leanVm (bytecodeWords c.program) (publicInputDigest c.input) proof
     rwa [leanVmQueryBound_eq, ← verifier_eq] at h
   rcases proveThenVerify_cases c with h | ⟨w, s, -, h⟩
-  · exact (congrArg (IsTotalQueryBound · _) h).mpr ((hV _).mono (by norm_num [completenessQueries, verifierQueries]))
+  · exact (congrArg (IsTotalQueryBound · _) h).mpr
+      ((hV _).mono (by norm_num [completenessQueries, verifierQueries, verifierCost]))
   · exact (congrArg (IsTotalQueryBound · _) h).mpr
       ((isTotalQueryBound_bind (isTotalQueryBound_romHonestComp _ _ _ _) hV).mono
-        (by norm_num [completenessQueries, verifierQueries]))
+        (by norm_num [completenessQueries, verifierQueries, verifierCost]))
 
 /-! ## The experiment with the two calls -/
 
@@ -218,9 +219,9 @@ theorem completenessErrors_le (Q : ℕ) :
         rpmError (Q + completenessPermCalls (2 ^ 25)) ≤
       completenessBoundVcv Q := by
   have hq : completenessQueries (2 ^ 25) ≤ 2 ^ 52 := by
-    norm_num [completenessQueries, verifierQueries]
+    norm_num [completenessQueries, verifierQueries, verifierCost]
   have hp : completenessPermCalls (2 ^ 25) ≤ 2 ^ 82 := by
-    norm_num [completenessPermCalls, completenessQueries, verifierQueries]
+    norm_num [completenessPermCalls, completenessQueries, verifierQueries, verifierCost]
   have hq' : ((Q + completenessQueries (2 ^ 25) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 52 := by
     exact_mod_cast Nat.add_le_add_left hq Q
   have hp' : ((Q + completenessPermCalls (2 ^ 25) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by

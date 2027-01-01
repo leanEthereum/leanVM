@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Lang.Encoding
 import LeanVM.Facts.Layout
+import LeanVM.Facts.LayoutNumbers
 public import LeanVM.Arithmetization.Bytecode
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 import all LeanVM.Protocol.Extraction.Fast.Lookup
@@ -60,111 +61,74 @@ theorem decideIsInK (x : E) {inst : Decidable (IsInK x)} :
 
 open LeanVM.Semantics LeanVM.Arithmetization
 
-/-- An input layout's flag, as a number. -/
-def inputFlagNat (l : KeccakInputLayout) : ℕ := 1 <<< l.val
+/-- The `i < n` whose flag, `2 ^ i`, is `b`. -/
+def flagIndex? : (n : ℕ) → ℕ → Option (Fin n)
+  | 0, _ => none
+  | n + 1, b =>
+    if b = 2 ^ n then some ⟨n, n.lt_succ_self⟩
+    else match flagIndex? n b with
+      | some i => some ⟨i.val, i.isLt.trans n.lt_succ_self⟩
+      | none => none
 
-/-- An output layout's flag, as a number. -/
-def outputFlagNat (m : KeccakOutputLayout) : ℕ := 256 <<< m.val
+theorem flagIndex?_iff : ∀ {n b : ℕ} {i : Fin n}, flagIndex? n b = some i ↔ b = 2 ^ i.val
+  | 0, _, i => i.elim0
+  | n + 1, b, i => by
+    have ih (j : Fin n) := flagIndex?_iff (b := b) (i := j)
+    rw [flagIndex?]
+    split_ifs with h
+    · subst h
+      rw [Option.some.injEq, Nat.pow_right_inj (by norm_num), Fin.ext_iff]
+    · by_cases hi : i.val < n
+      · rw [← ih ⟨i.val, hi⟩]
+        cases flagIndex? n b <;> simp [Fin.ext_iff]
+      · have hn : i.val = n := by omega
+        rw [hn]
+        refine ⟨fun e ↦ ?_, fun e ↦ absurd e h⟩
+        cases he : flagIndex? n b with
+        | none => simp [he] at e
+        | some j =>
+          simp only [he, Option.some.injEq, Fin.ext_iff] at e
+          omega
 
-/-- The number of a `KECCAK` flag word (`keccakFlagWord`). -/
-def flagsNat (f : KeccakFlags) : ℕ := inputFlagNat f.input + outputFlagNat f.output
-
-theorem inputFlagNat_lt (l : KeccakInputLayout) : inputFlagNat l < 2 ^ 8 := by revert l; decide
-
-theorem outputFlagNat_lt (m : KeccakOutputLayout) : outputFlagNat m < 2 ^ 23 := by revert m; decide
-
-theorem flagsNat_lt (f : KeccakFlags) : flagsNat f < 2 ^ 24 := by
-  have := inputFlagNat_lt f.input
-  have := outputFlagNat_lt f.output
-  unfold flagsNat
-  omega
-
-/-- `KECCAK`'s flag word, its flags as literals. -/
-theorem keccakFlagWord_eq_flagsNat (f : KeccakFlags) :
-    keccakFlagWord f = K.ofBits (flagsNat f) := by
-  rw [keccakFlagWord, flagsNat, inputFlagNat, outputFlagNat, Nat.one_shiftLeft, Nat.shiftLeft_eq, Nat.pow_add]
-
-/-- The input layout of the flag `b`. -/
-def inputOfFlagC (b : ℕ) : Option KeccakInputLayout :=
-  if b = 1 then some 0 else if b = 2 then some 1 else if b = 4 then some 2
-  else if b = 8 then some 3 else if b = 16 then some 4 else if b = 32 then some 5
-  else if b = 64 then some 6 else if b = 128 then some 7 else none
-
-/-- The output layout of the flag `256 · b`, `b < 256`: one of the input layouts. -/
-def stateOfFlagC (b : ℕ) : Option KeccakOutputLayout :=
-  if b = 1 then some 0 else if b = 2 then some 1 else if b = 4 then some 2
-  else if b = 8 then some 3 else if b = 16 then some 4 else if b = 32 then some 5
-  else if b = 64 then some 6 else if b = 128 then some 7 else none
-
-/-- The output layout of the flag `256 · b`, `256 ≤ b`. -/
-def valueOfFlagC (b : ℕ) : Option KeccakOutputLayout :=
-  if b = 256 then some 8 else if b = 512 then some 9 else if b = 1024 then some 10
-  else if b = 2048 then some 11 else if b = 4096 then some 12 else if b = 8192 then some 13
-  else if b = 16384 then some 14 else none
-
-/-- The output layout of the flag `256 · b`. -/
-def outputOfFlagC (b : ℕ) : Option KeccakOutputLayout := if b < 256 then stateOfFlagC b else valueOfFlagC b
-
-theorem inputOfFlagC_iff {b : ℕ} {l : KeccakInputLayout} :
-    inputOfFlagC b = some l ↔ b = inputFlagNat l := by
-  constructor
-  · intro h
-    unfold inputOfFlagC at h
-    split_ifs at h <;> cases h <;> assumption
-  · rintro rfl
-    revert l; decide
-
-theorem outputOfFlagC_iff {b : ℕ} {m : KeccakOutputLayout} :
-    outputOfFlagC b = some m ↔ 256 * b = outputFlagNat m := by
-  constructor
-  · intro h
-    unfold outputOfFlagC at h
-    split at h
-    · unfold stateOfFlagC at h
-      split_ifs at h <;> cases h <;> subst b <;> rfl
-    · unfold valueOfFlagC at h
-      split_ifs at h <;> cases h <;> subst b <;> rfl
-  · intro h
-    have key : ∀ m, outputOfFlagC (outputFlagNat m / 256) = some m := by decide
-    rw [← key m, ← h, Nat.mul_div_cancel_left _ (by norm_num)]
-
-/-- `keccakFlags?` written out: the word's low byte is an input layout's flag, and the rest a write
-mode's. -/
+/-- `keccakFlags?` written out: the word's low byte is an input layout's flag, and the rest an
+output layout's. -/
 def keccakFlagsC (w : K) : Option KeccakFlags :=
-  match inputOfFlagC (w.lane.toNat % 256), outputOfFlagC (w.lane.toNat / 256) with
+  match flagIndex? 8 (w.lane.toNat % 256), flagIndex? 15 (w.lane.toNat / 256) with
   | some input, some output => some ⟨input, output⟩
   | _, _ => none
 
+/-- A flag word's number: its two flags. -/
+theorem keccakFlagWord_lt (f : KeccakFlags) : 2 ^ f.input.val + 2 ^ (8 + f.output.val) < 2 ^ 24 := by
+  have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show f.input.val ≤ 7 by omega)
+  have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show 8 + f.output.val ≤ 22 by omega)
+  omega
+
 theorem keccakFlagsC_iff {w : K} {f : KeccakFlags} :
-    keccakFlagsC w = some f ↔ w.lane.toNat = flagsNat f := by
+    keccakFlagsC w = some f ↔ w.lane.toNat = 2 ^ f.input.val + 2 ^ (8 + f.output.val) := by
   obtain ⟨input, output⟩ := f
-  have h8 := inputFlagNat_lt input
-  have hw : 256 ∣ outputFlagNat output := by
-    rw [outputFlagNat, Nat.shiftLeft_eq]
-    exact Nat.dvd_mul_right ..
+  have h8 : 2 ^ input.val < 2 ^ 8 := Nat.pow_lt_pow_right (by norm_num) input.isLt
   have h : keccakFlagsC w = some ⟨input, output⟩ ↔
-      inputOfFlagC (w.lane.toNat % 256) = some input ∧
-        outputOfFlagC (w.lane.toNat / 256) = some output := by
+      flagIndex? 8 (w.lane.toNat % 256) = some input ∧
+        flagIndex? 15 (w.lane.toNat / 256) = some output := by
     unfold keccakFlagsC
-    cases inputOfFlagC (w.lane.toNat % 256) <;> cases outputOfFlagC (w.lane.toNat / 256) <;> simp
-  rw [h, inputOfFlagC_iff, outputOfFlagC_iff]
-  change _ ↔ _ = inputFlagNat input + outputFlagNat output
+    cases flagIndex? 8 (w.lane.toNat % 256) <;> cases flagIndex? 15 (w.lane.toNat / 256) <;> simp
+  rw [h, flagIndex?_iff, flagIndex?_iff, Nat.pow_add]
   omega
 
 theorem keccakFlagsWritten (w : K) : keccakFlags? w = keccakFlagsC w := by
   refine Option.ext fun f ↦ ?_
-  rw [keccakFlags?_eq_some_iff, keccakFlagsC_iff, keccakFlagWord_eq_flagsNat]
+  rw [keccakFlags?_eq_some_iff, keccakFlagsC_iff, keccakFlagWord]
   constructor
   · rintro rfl
-    exact UInt64.toNat_ofNat_of_lt' ((flagsNat_lt f).trans (by norm_num))
+    exact UInt64.toNat_ofNat_of_lt' ((keccakFlagWord_lt f).trans (by norm_num))
   · intro h
     show w = K.ofLane (UInt64.ofNat _)
     rw [← h, UInt64.ofNat_toNat]
 
 /-! ### The bytes of a `KECCAK`'s words, without the tables -/
 
-/-- `KeccakInputLayout.range`, by arithmetic on the row `l` of the table: from `l = 3` on, word `0` holds `4 l - 10`
-bytes. -/
+/-- `KeccakInputLayout.range`, by arithmetic on the row `l` of the table: from `l = 3` on, word `0`
+holds `4 l - 10` bytes. -/
 def rangeC (l : KeccakInputLayout) (c : ℕ) : ℕ × ℕ :=
   if 9 ≤ c then (min (16 * c - 8) 200, min (16 * c + 8) 200)
   else if l.val = 0 then (16 * c, min (16 * c + 16) 136)
@@ -183,8 +147,8 @@ theorem range_eq_rangeC (l : KeccakInputLayout) (c : ℕ) : l.range c = rangeC l
     rw [KeccakInputLayout.range, wordRun, List.take_of_length_le (by omega), List.take_of_length_le (by omega), hl.2,
       rangeC, ite_eq_left (by omega), min_eq_right (by omega), min_eq_right (by omega)]
 
-/-- `KeccakOutputLayout.ranges`, by arithmetic on the row `w` of the table: the state in input layout `w < 8`, and from
-`w = 10` on twenty bytes cut at byte `4 w - 38`. -/
+/-- `KeccakOutputLayout.ranges`, by arithmetic on the row `w` of the table: the state in input
+layout `w < 8`, and from `w = 10` on twenty bytes cut at byte `4 w - 38`. -/
 def rangesC (w : KeccakOutputLayout) : List (ℕ × ℕ) :=
   if h : w.val < 8 then (List.range 13).map (rangeC ⟨w.val, h⟩)
   else if w.val = 8 then [(0, 16), (16, 32)]
@@ -203,7 +167,7 @@ theorem tablesLength : LeanVM.Protocol.Verifier.tables.length = 6 := by decide +
 literals. -/
 
 open LeanVM.Protocol.Verifier in
-theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, 191] := by decide +kernel
+theorem tableWidthsLit : tableWidths = [15, 15, 8, 13, 14, lit% nKeccakCols] := by decide +kernel
 
 open LeanVM.Protocol.Verifier in
 theorem globalColumnBasesLit : globalColumnBases = [6, 21, 36, 44, 57, 71] := by
@@ -214,7 +178,7 @@ theorem columnKappasLit (logMemory logBytecode : ℕ) (tableLogHeights : List �
     columnKappas logMemory logBytecode tableLogHeights =
       [logMemory, logMemory, logMemory, logMemory, logBytecode,
           tableLogHeights.getD opKeccak 0 + qkeccakSlotBits] ++
-        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (191, 5)].flatMap fun p ↦
+        [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (lit% nKeccakCols, 5)].flatMap fun p ↦
           List.replicate p.1 (tableLogHeights.getD p.2 0) := by
   have e : tables.flatMap (fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap

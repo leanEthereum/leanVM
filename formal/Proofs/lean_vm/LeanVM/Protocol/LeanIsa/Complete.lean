@@ -26,19 +26,19 @@ gives `w`'s opcode tables within their widths, its two blocks, its public input 
 
 The stack agrees with the witness (`agrees_stackOf`): its committed columns are the witness's cells
 (`column_stackOf`); its input lanes are the slots `0 … 24` of the honest `QKECCAK`, which are the
-witness's input lanes (`word_stackOf`, `keccakWitness_getElem`), and the columns riding its spare
-slots `50 … 63` are the witness's cells of them (`column_spare`); its derived columns are the
-witness's because its `KECCAK` table is valid (`SatisfiedBy.keccak_valid`): the output words the
-permutation of the input lanes (`outCol_stackOf`, `outWord_of_satisfiedBy`), the run words those
-of the input lanes and `F` (`inwCol_stackOf`, `inWord_of_satisfiedBy`). Past a
-table's rows the stack holds the padding row (`padRow_stackOf`): zero committed cells, spare
-columns, input lanes and run words, output words Keccak-f[1600] of the zero state
-(`padOut_stackOf`), so its padding is honest (`paddingHonest_stackOf`). Then the bus and count
-clauses follow from the equivalences of `LeanIsa/Relation.lean`: the witness's Clean constraints
-make each constraint push its constraint pull, so the constraint pairs cancel; the verifier's two
-reads are on the witness's memory channel as on the instance's bus; and the Keccak region clause
-from how the honest `QKECCAK` is built: its slots
-`25 … 49` are the first twelve rounds of its slots `0 … 24`, step by step (`keccakHolds_stackOf`).
+witness's input lanes (`word_stackOf`, `keccakWitness_getElem`), and its whole-slot columns are the
+witness's cells of them (`wholeSlot_stackOf`); its output and run words are the witness's because
+its `KECCAK` table is valid (`SatisfiedBy.keccak_valid`): the output words the permutation of the
+input lanes (`outCol_stackOf`, `outWord_of_satisfiedBy`), the run words those of the input lanes and
+`F` (`inwCol_stackOf`, `inWord_of_satisfiedBy`). Past a table's rows the stack holds the padding row
+(`padRow_stackOf`): zero committed cells, whole-slot columns and run words, output words
+Keccak-f[1600] of the zero state (`padOut_stackOf`), so its padding is honest
+(`paddingHonest_stackOf`). Then the bus and count clauses follow from the equivalences of
+`LeanIsa/Relation.lean`: the witness's Clean constraints make each constraint push its constraint
+pull, so the constraint pairs cancel; the verifier's two reads are on the witness's memory channel
+as on the instance's bus; and the Keccak region clause from how the honest `QKECCAK` is built: its
+slots `25 … 49` are the first twelve rounds of its slots `0 … 24`, step by step
+(`keccakHolds_stackOf`).
 
 A witness's rows may carry cells past their component's width, which no constraint reads and
 the stack drops: the read-back is cell for cell within the width.
@@ -94,14 +94,14 @@ theorem word_stackOf (slot : ℕ) (hslot : slot < 64) (x : Fin (2 ^ s.τ 5)) :
     (column_stackOf prog s w keccakCol not_isVirtual_keccakCol _)
 
 /-- The witness's `QKECCAK` at word `x` of slot `slot`: an input lane, a lane after twelve
-rounds, or the row's cell of a spare column. -/
+rounds, or the row's cell of a column of the head. -/
 theorem keccakWitness_getElem (slot : ℕ) (hslot : slot < 64) (x : ℕ) (hx : x < 2 ^ s.τ 5)
     (h : x + 2 ^ s.τ 5 * slot < 2 ^ (s.τ 5 + 6)) :
     (keccakWitness prog s w)[x + 2 ^ s.τ 5 * slot]'h =
-      if h : slot < 25 then inLaneOf prog s w x ⟨slot, h⟩
+      if h : slot < 25 then inLaneOf prog w x ⟨slot, h⟩
       else if h' : slot < 50 then
-        stateLanes (keccakSegment 0 (laneState (inLaneOf prog s w x))) ⟨slot - 25, by omega⟩
-      else cellOf (tableAt w 5) x (spareColumn (slot - 50)) := by
+        stateLanes (keccakSegment 0 (laneState (inLaneOf prog w x))) ⟨slot - 25, by omega⟩
+      else cellOf (tableAt w 5) x (lit% keccakHeadAt + (slot - 50)) := by
   have hp : 0 < 2 ^ s.τ 5 := Nat.two_pow_pos _
   have hd : (x + 2 ^ s.τ 5 * slot) / 2 ^ s.τ 5 = slot := by
     rw [Nat.add_mul_div_left _ _ hp, Nat.div_eq_of_lt hx, Nat.zero_add]
@@ -118,14 +118,14 @@ theorem keccakHolds_stackOf :
   intro x
   have hin : (fun l : Fin 25 ↦ (keccakRegion prog s).word
       ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (stackOf prog s w)) (0 + l)
-        x) = inLaneOf prog s w x := by
+        x) = inLaneOf prog w x := by
     funext l
     rw [Nat.zero_add]
     refine (word_stackOf prog s w l (by omega) x).trans ?_
     rw [keccakWitness_getElem prog s w l (by omega) _ x.isLt, dite_eq_left l.isLt]
   have hmid : (fun l : Fin 25 ↦ (keccakRegion prog s).word
       ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (stackOf prog s w)) (25 + l)
-        x) = stateLanes (keccakSegment 0 (laneState (inLaneOf prog s w x))) := by
+        x) = stateLanes (keccakSegment 0 (laneState (inLaneOf prog w x))) := by
     funext l
     refine (word_stackOf prog s w (25 + l) (by omega) x).trans ?_
     rw [keccakWitness_getElem prog s w (25 + l) (by omega) _ x.isLt,
@@ -147,7 +147,7 @@ input lanes. -/
 theorem state_stackOf (x : Fin (2 ^ s.τ 5)) :
     (keccakRegion prog s).state
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (stackOf prog s w)) 0 x =
-      laneState (inLaneOf prog s w x) := by
+      laneState (inLaneOf prog w x) := by
   simp only [KeccakRegion.state]
   congr 1
   funext l
@@ -159,17 +159,35 @@ theorem state_stackOf (x : Fin (2 ^ s.τ 5)) :
 input lanes. -/
 theorem outCol_stackOf (o : Fin lit% keccakOutputWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (outCol o)).values.get x =
-      (outWordsOf (keccakF1600 (laneState (inLaneOf prog s w x))))[o] := by
+      (outWordsOf (keccakF1600 (laneState (inLaneOf prog w x))))[o] := by
   rw [column_outCol_of_aux prog s _ (aux_stackOf prog s w), state_stackOf]
 
-/-- Run word `v` of the stack of a witness at step `x`: the word of the row's input lanes and its `F`
-(the `KECCAK` table's column `keccakFlagAt`). -/
+/-- Run word `v` of the stack of a witness at step `x`: the word of the row's input lanes and its
+`F` (the `KECCAK` table's column `keccakFlagAt`). -/
 theorem inwCol_stackOf (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (inwCol v)).values.get x =
-      (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
+      (inWordsOf (laneState (inLaneOf prog w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
   rw [column_inwCol, state_stackOf, word_stackOf prog s w _ (by decide) x,
     keccakWitness_getElem prog s w _ (by decide) _ x.isLt]
   rfl
+
+/-- **A whole-slot column of the stack of a witness is the table's**: cell `x` of a `KECCAK` input
+lane or column of the head is the row's cell, zero past the rows. -/
+theorem wholeSlot_stackOf (c : Col) (h : IsVirtual c) (hc : lit% keccakIn ≤ c.2.val)
+    (x : Fin (2 ^ s.τ 5)) :
+    ((leanIsaInstance prog s).column (stackOf prog s w) c).values.get
+        (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h).symm) x) =
+      cellOf (tableAt w 5) x c.2 := by
+  have hv := h.2
+  have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
+  have hs : Verifier.qkeccakSlots = 50 := by decide
+  have hslot := wholeSlot_lt (v := c.2.val - lit% keccakOutputWords)
+    (by have : Verifier.keccakInputWords = lit% Verifier.keccakInputWords := by decide
+        omega)
+  refine (column_wholeSlot prog s _ c h hc x).trans ((word_stackOf prog s w _ hslot x).trans ?_)
+  rw [keccakWitness_getElem prog s w _ hslot _ x.isLt]
+  simp only [Verifier.wholeSlot, hr, hs, inLaneOf]
+  split_ifs <;> first | omega | (congr 1; omega)
 
 /-! ## Rows of the two blocks -/
 
@@ -233,17 +251,12 @@ private theorem cellOf_eq (t : Air.Flat.Table K) {x : ℕ} (hx : x < t.table.len
   rw [cellOf, List.getElem?_eq_getElem hx]
   rfl
 
-/-- The input lanes of an executed `KECCAK` row of a witness are its cells from `keccakIn`. -/
-private theorem inLaneOf_executed (x : ℕ) (hx : x < s.rows 5) (l : Fin 25) :
-    inLaneOf prog s w x l = cellOf (tableAt w 5) x (lit% keccakIn + l) := by
-  simp [inLaneOf, hx]
-
 /-- The row of an executed `KECCAK` row of a witness: its lanes are the row's input lanes. -/
-private theorem lanes_executed (x : ℕ) (hx : x < s.rows 5) (hx' : x < (keccakRows w).length) :
-    (keccakRowAt w (keccakRows w)[x]).lanes = laneState (inLaneOf prog s w x) := by
+private theorem lanes_executed (x : ℕ) (hx : x < (keccakRows w).length) :
+    (keccakRowAt w (keccakRows w)[x]).lanes = laneState (inLaneOf prog w x) := by
   unfold KeccakRow.lanes laneState
   refine congrArg Vector.ofFn (funext fun l ↦ congrArg K.lane ?_)
-  rw [keccakRowAt_lin, inLaneOf_executed x hx, cellOf_eq _ hx']
+  rw [keccakRowAt_lin, inLaneOf, cellOf_eq _ hx]
 
 section Valid
 
@@ -254,11 +267,11 @@ include h hs
 word of Keccak-f[1600] of its input lanes. -/
 theorem outWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (o : Fin lit% keccakOutputWords) :
     cellOf (tableAt w 5) x o =
-      (outWordsOf (keccakF1600 (laneState (inLaneOf prog s w x))))[o] := by
+      (outWordsOf (keccakF1600 (laneState (inLaneOf prog w x))))[o] := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   have hx' : x < (keccakRows w).length := hx
   have hv := (h.keccak_valid x hx').1 o
-  rw [keccakRowAt_out, lanes_executed x hx hx'] at hv
+  rw [keccakRowAt_out, lanes_executed x hx'] at hv
   rw [cellOf_eq _ hx', hv, outputWordK, outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits,
     UInt64.ofNat_toNat]
 
@@ -266,19 +279,19 @@ theorem outWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (o : Fin lit% kecca
 word of its input lanes and its `F`. -/
 theorem inWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (v : Fin lit% keccakRunWords) :
     cellOf (tableAt w 5) x (lit% keccakOutputWords + v) =
-      (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
+      (inWordsOf (laneState (inLaneOf prog w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   have hx' : x < (keccakRows w).length := hx
   have hv := (h.keccak_valid x hx').2 v
-  rw [keccakRowAt_inw, keccakRowAt_fword, lanes_executed x hx hx'] at hv
+  rw [keccakRowAt_inw, keccakRowAt_fword, lanes_executed x hx'] at hv
   rw [cellOf_eq _ hx', hv, cellOf_eq _ hx', runWordK, inWordsOf,
     Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits, UInt64.ofNat_toNat]
 
 end Valid
 
 /-- Within its width, an opcode table of a witness satisfying the constraint system is the
-stack's executed rows: a committed column its cells, a `KECCAK` input lane or spare column
-`QKECCAK`'s slots, a `KECCAK` derived column its output words and input words. -/
+stack's executed rows: a committed column its cells, a whole-slot column `QKECCAK`'s slot, and a
+`KECCAK` output or run word the word it derives. -/
 private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
     (hp : 0 < (imageOf w.data).1) (j : Fin 6) (x : Fin ((witnessSizes w hp).rows j))
     (i : Fin (opcodeComponent j).width) :
@@ -296,40 +309,11 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
     exact Vector.getElem_ofFn _
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : (opcodeComponent 5).width = lit% Verifier.nKeccakCols := width_keccak
-  have hx : x.val < 2 ^ (witnessSizes w hp).τ 5 :=
-    lt_of_lt_of_le x.isLt ((witnessSizes w hp).rows_le 5)
-  rcases hv.cases with hd | hl | hsp
-  · have hrun : i.val < lit% keccakIn := hd.2
-    by_cases hout : i.val < lit% keccakOutputWords
-    · obtain ⟨o, hio⟩ : ∃ o : Fin lit% keccakOutputWords, i = ⟨o.val, by have := o.isLt; rw [hw]; omega⟩ :=
-        ⟨⟨i.val, hout⟩, rfl⟩
-      rw [hio]
-      refine Eq.trans ?_ (outCol_stackOf prog _ w o _).symm
-      exact outWord_of_satisfiedBy h hs x x.isLt o
-    obtain ⟨v, hiv⟩ : ∃ v : Fin lit% keccakRunWords,
-        i = ⟨lit% keccakOutputWords + v.val, by have := v.isLt; rw [hw]; omega⟩ :=
-      ⟨⟨i.val - lit% keccakOutputWords, by omega⟩, Fin.ext (by simp only; omega)⟩
-    rw [hiv]
-    refine Eq.trans ?_ (inwCol_stackOf prog _ w v _).symm
-    exact inWord_of_satisfiedBy h hs x x.isLt v
-  · have hl1 : lit% keccakIn ≤ i.val := hl.2.1
-    have hl2 : i.val < lit% keccakHeadAt := hl.2.2
-    obtain ⟨l, hil⟩ : ∃ l : Fin 25, i = ⟨lit% keccakIn + l.val, by have := l.isLt; rw [hw]; omega⟩ :=
-      ⟨⟨i.val - lit% keccakIn, by omega⟩, Fin.ext (by simp only; omega)⟩
-    rw [hil]
-    refine Eq.trans ?_ (column_inCol prog _ _ l _).symm
-    refine Eq.trans ?_ (word_stackOf prog _ w l (by omega) _).symm
-    refine Eq.trans ?_ (keccakWitness_getElem prog _ w l (by omega) x.val hx _).symm
-    rw [dite_eq_left l.isLt]
-    exact (inLaneOf_executed x x.isLt l).symm
-  · obtain ⟨h50, hcol⟩ := qSlot_spare hsp
-    refine Eq.trans ?_ (column_spare prog _ _ _ hsp
-      (Fin.castLE ((witnessSizes w hp).rows_le 5) x)).symm
-    refine Eq.trans ?_ (word_stackOf prog _ w _ (qSlot _).isLt _).symm
-    refine Eq.trans ?_ (keccakWitness_getElem prog _ w _ (qSlot _).isLt x.val hx _).symm
-    rw [dite_eq_right (by omega), dite_eq_right (by omega), hcol]
-    rfl
+  by_cases hd : i.val < lit% keccakIn
+  · obtain ⟨o, rfl⟩ | ⟨v, rfl⟩ := word_cases hd
+    · exact (outWord_of_satisfiedBy h hs x x.isLt o).trans (outCol_stackOf prog _ w o _).symm
+    · exact (inWord_of_satisfiedBy h hs x x.isLt v).trans (inwCol_stackOf prog _ w v _).symm
+  · exact (wholeSlot_stackOf prog _ w ⟨opIdx 5, i⟩ hv (Nat.le_of_not_lt hd) _).symm
 
 /-- The memory block of a witness satisfying the constraint system is the stack's. -/
 private theorem memRows_stackOf {input : PublicInput} (h : SatisfiedBy prog input w)
@@ -422,7 +406,7 @@ private theorem image_words {input : PublicInput} (h : SatisfiedBy prog input w)
 /-! ## Honest padding
 
 Past a table's rows the stack of a witness holds the padding row (`padRow_stackOf`): zero committed
-cells, input lanes, spare columns and run words, and the output words of Keccak-f[1600] of the
+cells, whole-slot columns and run words, and the output words of Keccak-f[1600] of the
 zero state. -/
 
 /-- The padding row is zero off the output words. -/
@@ -440,45 +424,23 @@ include hp
 /-- Past its rows, the stack's `KECCAK` input lanes are zero. -/
 private theorem padLanes_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5))
     (hx : (witnessSizes w hp).rows 5 ≤ x.val) :
-    inLaneOf prog (witnessSizes w hp) w x = fun _ ↦ 0 := by
-  funext l
-  simp [inLaneOf, Nat.not_lt.mpr hx]
+    inLaneOf prog w x = fun _ ↦ 0 := by
+  exact funext fun l ↦ cellOf_of_le hx _
 
-/-- **A padding cell of a committed column, an input lane or a spare column** of the stack of a
-witness is zero: past its table's rows a witness has no cell, and its input lanes are zero. -/
+/-- **A padding cell of a committed or whole-slot column** of the stack of a witness is zero: past
+its table's rows a witness has no cell. -/
 private theorem padCell_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
     (hx : (witnessSizes w hp).rows j ≤ x.val) (i : Fin (width (opIdx j)))
     (hd : ¬ IsWord ⟨opIdx j, i⟩) :
     (leanIsaInstance prog (witnessSizes w hp)).row (stackOf prog (witnessSizes w hp) w)
       (opIdx j) x i = 0 := by
-  have hrows : (opTable w j).table.length ≤ x.val := hx
-  have hnone : (opTable w j).table[x.val]? = none := List.getElem?_eq_none hrows
   by_cases hv : IsVirtual ⟨opIdx j, i⟩
   · have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
     subst hj
-    have hw : width (opIdx 5) = lit% Verifier.nKeccakCols := width_keccak
-    rcases hv.cases with hd' | hl | hsp
-    · exact absurd hd' hd
-    · have hl1 : lit% keccakIn ≤ i.val := hl.2.1
-      have hl2 : i.val < lit% keccakHeadAt := hl.2.2
-      obtain ⟨l, hil⟩ : ∃ l : Fin 25, i = ⟨lit% keccakIn + l.val, by have := l.isLt; rw [hw]; omega⟩ :=
-        ⟨⟨i.val - lit% keccakIn, by omega⟩, Fin.ext (by simp only; omega)⟩
-      rw [hil]
-      refine (column_inCol prog _ _ l x).trans ?_
-      refine (word_stackOf prog _ w l (by omega) x).trans ?_
-      rw [keccakWitness_getElem prog _ w l (by omega) _ x.isLt, dite_eq_left l.isLt]
-      simp [inLaneOf, Nat.not_lt.mpr hx]
-    · obtain ⟨h50, hcol⟩ := qSlot_spare hsp
-      refine (column_spare prog _ _ _ hsp x).trans ?_
-      refine (word_stackOf prog _ w _ (qSlot _).isLt x).trans ?_
-      rw [keccakWitness_getElem prog _ w _ (qSlot _).isLt _ x.isLt, dite_eq_right (by omega),
-        dite_eq_right (by omega), hcol]
-      have hnone' : (tableAt w 5).table[x.val]? = none := hnone
-      simp [cellOf, hnone']
+    exact (wholeSlot_stackOf prog _ w ⟨opIdx 5, i⟩ hv
+      (Nat.le_of_not_lt fun h ↦ hd ⟨rfl, h⟩) x).trans (cellOf_of_le hx _)
   · refine (column_stackOf prog _ w ⟨opIdx j, i⟩ hv x).trans ?_
-    refine (Vector.getElem_ofFn _).trans ?_
-    have hnone' : (tableAt w ⟨j, by omega⟩).table[x.val]? = none := hnone
-    simp [cellOf, hnone']
+    exact (Vector.getElem_ofFn _).trans (cellOf_of_le (t := tableAt w ⟨j, by omega⟩) hx _)
 
 /-- Past its rows, the stack's `KECCAK` output words are the padding row's: those of
 Keccak-f[1600] of the zero state, the input lanes being zero. -/
@@ -502,9 +464,7 @@ private theorem padInw_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5))
     (hx : (witnessSizes w hp).rows 5 ≤ x.val) (v : Fin lit% keccakRunWords) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
       (inwCol v)).values.get x = 0 := by
-  have hnone : (tableAt w 5).table[x.val]? = none := List.getElem?_eq_none hx
-  have hc : ∀ i, cellOf (tableAt w 5) x i = 0 := fun i ↦ by simp [cellOf, hnone]
-  rw [inwCol_stackOf, padLanes_stackOf hp x hx, hc, inWordsOf, Fin.getElem_fin,
+  rw [inwCol_stackOf, padLanes_stackOf hp x hx, cellOf_of_le (t := tableAt w 5) hx, inWordsOf, Fin.getElem_fin,
     Vector.getElem_ofFn, Verifier.runWords]
   have hz : (fun s ↦ if s = Verifier.flagSlot then (0 : K).lane
       else Keccak.lane (laneState fun _ : Fin 25 ↦ (0 : K)) s) = fun _ ↦ 0 := by
@@ -531,20 +491,12 @@ theorem padRow_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
       hd ⟨congrArg opIdx h.1, show i.val < lit% keccakIn by omega⟩]
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hd.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : width (opIdx 5) = lit% Verifier.nKeccakCols := width_keccak
-  have hrun : i.val < lit% keccakIn := hd.2
-  by_cases hout : i.val < lit% keccakOutputWords
-  · obtain ⟨o, hio⟩ : ∃ o : Fin lit% keccakOutputWords, i = ⟨o.val, by
-        have := o.isLt; show o.val < width (opIdx 5); rw [hw]; omega⟩ :=
-      ⟨⟨i.val, hout⟩, rfl⟩
-    rw [hio]
-    exact padOut_stackOf hp x hx o
-  · obtain ⟨v, hiv⟩ : ∃ v : Fin lit% keccakRunWords, i = ⟨lit% keccakOutputWords + v.val, by
-        have := v.isLt; show lit% keccakOutputWords + v.val < width (opIdx 5); rw [hw]; omega⟩ :=
-      ⟨⟨i.val - lit% keccakOutputWords, by omega⟩, Fin.ext (by simp only; omega)⟩
-    rw [hiv]
-    refine (padInw_stackOf hp x hx v).trans ?_
-    exact (padRow_of_not_out 5 _ fun h ↦ by simp only at h; omega).symm
+  obtain ⟨o, rfl⟩ | ⟨v, rfl⟩ := word_cases hd.2
+  · exact padOut_stackOf hp x hx o
+  · refine (padInw_stackOf hp x hx v).trans (padRow_of_not_out 5 _ fun h ↦ ?_).symm
+    have := h.2
+    simp only [inwCol] at this
+    omega
 
 /-- **The padding is honest.** On the stack of any witness, at the sizes it carries, every padding
 row is its table's public padding row. -/

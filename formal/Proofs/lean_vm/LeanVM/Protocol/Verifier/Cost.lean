@@ -8,6 +8,7 @@
 
 module
 
+public import LeanVM.Protocol.Errors
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Verifier
@@ -15,6 +16,7 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Verifier.KeccakPack
 import LeanVM.ToMathlib.List
 import LeanVM.Facts.Layout
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # The query cost of the leanVM verifier
@@ -32,9 +34,9 @@ memory and table log-heights at most `30`, a bytecode of at most `2^30` tuples, 
 
 * the sizes (`readAnnouncedSizes`): `8` reads;
 * the stack's root (`commitStack`): one commitment, `2`;
-* the bus (`verifyBusBalance`): the slot point's `4` challenges and `β`, the GKR walk over
-  the push side's depth, at most `36` (`4 + 52` blocks of at most `2^30` rows), `gkrCost 36 0 =
-  gkrBound`, the framework's reads and the bytecode's value;
+* the bus (`verifyBusBalance`): the slot point's `4` challenges and `β`, the GKR walk over the push
+  side's depth, at most `36` (four blocks and the tables', `nTablePushes`, of at most `2^30` rows),
+  `gkrCost 36 0 = gkrBound`, the framework's reads and the bytecode's value;
 * the table sumcheck (`tablePhase`): `ξ`, at most `30` rounds, the tables' columns read once;
 * `KECCAK`'s claims' batch (`keccakClaims`), one challenge, and
   its reduction (`verifyKeccak`) at a point of at most `27` coordinates on a table of at most `2^30`
@@ -178,7 +180,7 @@ def leanVmCost : ℕ :=
     (4 + whirBound)
 
 /-- The cost, evaluated. -/
-theorem leanVmCost_eq : leanVmCost = 55191 := by decide +kernel
+theorem leanVmCost_eq : leanVmCost = verifierCost := by decide +kernel
 
 /-! ## Sumcheck rounds -/
 
@@ -346,9 +348,9 @@ theorem busBlocks_push_logRows (hs rows : List ℕ) :
   obtain ⟨⟨t, h, n⟩, hmem, c, -, rfl⟩ := hb
   exact (List.of_mem_zip (List.of_mem_zip hmem).2).1
 
-/-- The tables flush `52` pushes. -/
+/-- The push side's blocks, one a tuple the tables push. -/
 theorem busBlocks_push_length (hs rows : List ℕ) (h : hs.length = 6) (hr : rows.length = 6) :
-    (busBlocks hs rows).1.length = 52 := by
+    (busBlocks hs rows).1.length = lit% nTablePushes := by
   match hs, rows, h, hr with
   | [_, _, _, _, _, _], [_, _, _, _, _, _], _, _ => rfl
 
@@ -826,8 +828,8 @@ end Whir
 /-! ## Every admissible ladder -/
 
 /-- Over every ladder `Parameters.Whir.ladder` returns, the commitments have height at most
-`costHeight` and rows of at most `64` words, the query positions at most `64` bits, and the WHIR levels cost at most
-`whirBound`; decided over the admissible pairs. -/
+`costHeight` and rows of at most `64` words, the query positions at most `64` bits, and the WHIR
+levels cost at most `whirBound`; decided over the admissible pairs. -/
 theorem ladder_cost (μ logInvRate : ℕ) (levels : List Whir.Level)
     (h : Whir.ladder μ logInvRate = some levels) :
     whirHeightsLE costHeight μ levels = true ∧ stackHeightLE costHeight μ levels = true ∧
@@ -929,12 +931,12 @@ theorem verifierComp_leanVm (bytecode : List K) (publicInput : Digest256) (π : 
 program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
-/-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 13799 := by decide +kernel
+theorem leanVmQueryBound_eq : leanVmQueryBound = verifierQueries := by
+  rw [leanVmQueryBound, leanVmCost_eq, verifierQueries]
 
-/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13799` queries** to the random
-oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
-at the leanVM program and seed. -/
+/-- **The compiled leanVM verifier makes at most `leanVmQueryBound` queries** to the random oracles
+on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound` at the leanVM
+program and seed. -/
 theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :
     IsTotalQueryBound
       (verifierComp (leanVmSeed bytecode publicInput) (leanVmVerifierProgram bytecode

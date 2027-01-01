@@ -273,7 +273,8 @@ theorem layerArgsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
 theorem length_layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
     (layerArgsR T d L fo l).length = 4 := rfl
 
-/-- **Layer `l`'s `sp_layer` frame**: its call's four words, its return's word, the frame's lookup. -/
+/-- **Layer `l`'s `sp_layer` frame**: its call's four words, its return's word, the frame's lookup.
+-/
 theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
     (fo : Option K) {l : ℕ} (hl : l < 3) : layerFrR.c0.price T d L fo l ≤ 15 * cW + 147000 := by
   have e0 := layerArgsR_le h hT fo hl
@@ -292,8 +293,8 @@ theorem slChainNumR_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Opt
   · exact cutNat_lt (streamCut_le i) _ _
   · exact (wordNat_lt _).trans (by norm_num)
 
-/-- **Chain `i`'s value's number**: its digit, then two of the key's stream's words and their number,
-or its start's. -/
+/-- **Chain `i`'s value's number**: its digit, then two of the key's stream's words and their
+number, or its start's. -/
 theorem slChainNumR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) {i : ℕ} (hi : i < 40) :
     slChainNumR.c0.price T d L fol i ≤ 3 * cW + 12500 := by

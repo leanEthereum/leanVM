@@ -536,7 +536,7 @@ theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
       (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s).toList (by simp)
     rw [Vector.length_toList] at h
     exact h.trans (by norm_num)
-  · have hl := length_ranges_le flags.output
+  · have hl := flags.output.length_ranges.trans_le flags.output.words_le
     have hn : packState (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s) <
         2 ^ (64 * 25) := packState_lt _
     exact (keccakOutD_price_le hB hd hκ mem r.fp oout hn _ 0 (by omega)

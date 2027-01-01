@@ -105,14 +105,6 @@ theorem inputWordWindows_whole {v : ℕ} (hv : keccakRunWords ≤ v) :
 theorem wordOf_whole (slot : ℕ) (f : ℕ → UInt64) : wordOf [⟨slot, 0, 64, 0⟩] f = f slot := by
   simp [wordOf]
 
-/-- A whole-slot input word's slot is one of `q_keccak`'s. -/
-theorem wholeSlot_lt {v : ℕ} (hv : v < keccakInputWords) : wholeSlot v < 64 := by
-  have : keccakRunWords = lit% keccakRunWords ∧ keccakInputWords = lit% keccakInputWords ∧
-      qkeccakSlots = 50 := by decide
-  unfold wholeSlot
-  split_ifs
-  all_goals omega
-
 /-! ## `q_keccak` on a candidate -/
 
 section Reading
