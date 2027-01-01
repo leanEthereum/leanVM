@@ -93,7 +93,7 @@ example : whirCost costHeight 32 ((Whir.ladder 32 1).getD []) = whirBound := by
 example : stackHeightLE (costHeight - 1) 32 ((Whir.ladder 32 4).getD []) = false := by
   decide +kernel
 
-/-- The bus depth bound: `54` blocks of `2^30` rows. -/
+/-- The bus depth bound: `52` blocks of `2^30` rows. -/
 example : gkrCost 36 0 = gkrBound := by decide
 
 /-- The seed has `1` hash, the IV's. -/
