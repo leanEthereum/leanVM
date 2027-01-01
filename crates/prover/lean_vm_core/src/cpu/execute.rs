@@ -1134,7 +1134,6 @@ pub(super) fn walk<M: Machine>(
                         m.put(at(fp, *dst)?, F192::from(primitives::field::g_pow(mu as usize)))?;
                     }
                     RHint::BitDecompose { value, bits, nbits } => {
-                        assert!(*nbits <= 192, "a machine word has 192 bits");
                         let v = m.get(at(fp, *value)?);
                         let bb = bits_base(m, fp, *bits, *nbits, "decompose pointer").map_err(fail)?;
                         for j in 0..*nbits {
@@ -1161,9 +1160,6 @@ pub(super) fn walk<M: Machine>(
                         width,
                         count,
                     } => {
-                        // In `u64`, where the sum cannot wrap back below the word's bits.
-                        let end = u64::from(*start) + u64::from(*width) * u64::from(*count);
-                        assert!(end <= 192, "a machine word has 192 bits");
                         let v = m.get(at(fp, *value)?);
                         let bb =
                             bits_base(m, fp, *dest, offset.saturating_add(*count), "windows pointer").map_err(fail)?;
@@ -1207,7 +1203,6 @@ pub(super) fn walk<M: Machine>(
                         }
                     }
                     RHint::FieldLimbs { value, base, len } => {
-                        assert!((1..=3).contains(len), "an F192 value has three K limbs");
                         let v = m.get(at(fp, *value)?);
                         let limbs = v.to_limbs();
                         let base = run(fp, *base, *len)?;

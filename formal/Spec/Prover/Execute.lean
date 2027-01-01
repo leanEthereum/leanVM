@@ -41,12 +41,10 @@ they differ:
   as `g^(-c)` brings in range, and runs on; on such a program the two differ even where the
   instruction is reached;
 * a stream given twice is a fault there, and here the last one counts;
-* a hint asking other than one to three limbs (`fieldLimbs`), or more bits than a word holds in
-  `bitDecompose` or `windowsExp`, makes it panic; `log2Ceil`, `bitDecomposeExp` and
-  `digitDecomposeExp` have no such check, and in a release build (no overflow checks) their
-  shifts wrap there for counts past `127`; between `65` and `128` the two can differ: its count
-  of `boundedDlog`'s giant steps wraps for `nbits` from `81`, `2^(nbits - 81)` of them where this
-  takes `2^(nbits - 17)`, and `digitDecomposeExp`'s mask wraps to `0` at `digitBits = 128`;
+* a hint asking other than one to three limbs (`fieldLimbs`), more bits than a word holds
+  (`bitDecompose`, `windowsExp`), a window of more than `64` bits (`windowsExp`), more than `64`
+  bits (`log2Ceil`, `bitDecomposeExp`, `digitDecomposeExp`) or digits of `128` bits or more
+  (`digitDecomposeExp`) is refused there when the program loads;
 * hints at a `pc` outside the program are dropped here, where it panics, and two lists at one
   `pc`, which it cannot represent, keep the last here;
 * a program of `2^30` instructions makes its table of powers fail;
