@@ -70,7 +70,7 @@ def chkA (c : Nat) : Atom → Option Nat
       else if oldB c x && oldB c y && isN c t1 && isN (c + 1) t2 && isN (c + 2) k then some (c + 3)
       else none
   | .keccak ins outs _ =>
-      if ins.length == 13 && decide (outs.length ≤ 13) && ins.all (oldB c) && runB c outs then
+      if ins.length == 12 && decide (outs.length ≤ 12) && ins.all (oldB c) && runB c outs then
         some (c + outs.length)
       else none
   | .frameAddr p run => if isN c p && run.all (oldB (c + 1)) then some (c + 1) else none
@@ -193,7 +193,7 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .assertNe x i p => σ i = (σ x)⁻¹ ∧ σ p = σ x * σ i
   | .rangeCheck x y t1 t2 k => σ t1 = rdAt rd (σ x) 0 ∧ σ t2 = rdAt rd (σ y) 0 ∧
       (if k.idx < y.idx then σ y = σ k * (σ x)⁻¹ else σ k = σ x * σ y)
-  | .keccak ins outs f => ins.length = 13 ∧ outs.length ≤ 13 ∧
+  | .keccak ins outs f => ins.length = 12 ∧ outs.length ≤ 12 ∧
       ∀ j (hj : j < outs.length), σ outs[j] = kecOut (ins.map σ) f (w outs[j].idx) j
   | .frameAddr p _ => σ p = w p.idx
   | .touch t p => σ t = rdAt rd (σ p) 0
