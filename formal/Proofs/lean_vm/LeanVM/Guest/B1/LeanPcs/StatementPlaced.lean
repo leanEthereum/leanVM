@@ -187,9 +187,9 @@ noncomputable def snKids (hashes : List Bytes) (hlE c : ℕ) : List Kid :=
       [gen ^ c, gen ^ (statementWhole hashes.length / 2), gen ^ statementSel hashes.length,
         statementPad hashes.length],
       [(c, statementCells hashes)],
-      Returns [cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 0,
-        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 1,
-        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 2]⟩]
+      Returns [cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 0,
+        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 1,
+        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 2]⟩]
 
 /-- **`lean_pcs_statement` is complete, placed**, by a tree that pops nothing and is exact: for `k`
 hashes of `40` bytes, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, their lanes at `g^hlE` and the statement's
@@ -216,9 +216,9 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
     simp only [statementWhole, leanPcsMaxBlockPairs]; omega
   rw [← hashLanes_words] at hhl
   rw [slotCells_eq] at hslot
-  set d0 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 0
-  set d1 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 1
-  set d2 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 2
+  set d0 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 0
+  set d1 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 1
+  set d2 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 2
   have key := completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) (find% «lean_pcs_statement»)
     sn_not_loop 16 Lin [gen ^ hlE, gen ^ slotE, gen ^ (k - 1)] [] (pre := snSel (k - 1)) (vs := [])
     hflat haddrs [leanPcsStmtMsg] (fun _ ↦ [statementCells hashes])
@@ -360,7 +360,7 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
   have hsat := snRef_sat (rd := rd) fn_idx% «lean_pcs_pack» fn_idx% «lean_pcs_shake»
     (fun rd ↦ coreProgram.Rel rd fn_idx% «lean_pcs_pack»)
     (fun rd ↦ coreProgram.Rel rd fn_idx% «lean_pcs_shake») (last := last) h1 h16 hr htag hr' hpack hite
-    hkRel (limb2_cellN _ _ _) hsl
+    hkRel (limb2_cellN _ _) hsl
   obtain ⟨hp', -, hh⟩ := Map.checkC_bwd_at (m := snMap) (pos := []) (kret := fun r ↦ r = [])
     sn_linked rfl hsat rfl (sn_callsOk rd)
   have hdo : ∀ s ∈ snSel (k - 1), DispOk σ s := dispOk_of hnd

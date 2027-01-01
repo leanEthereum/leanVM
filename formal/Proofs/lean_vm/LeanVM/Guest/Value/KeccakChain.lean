@@ -12,6 +12,7 @@ public import LeanVM.Core.Value.KeccakSponge
 public import LeanVM.Core.Value.KeccakDuplex
 import LeanVM.Core.Value.Tower
 import LeanVM.ToMathlib.List
+import Mathlib.Data.List.GetD
 
 /-!
 # `KECCAK` atoms as sponge steps
@@ -25,9 +26,10 @@ with its rate cells a sponge's waiting scalars and its cells `8..12` a state's, 
 with the digest's two (`KeccakWrites.first`, `KeccakWrites.second`).
 
 A chain of them over message cells `P`, block `k` from the middle of cell `17k/2` if it is odd, reads the words
-`chainWord`: the cells, but the two halves of each cell an even block shares with the odd one after it. It absorbs the
-cells' bytes (`chain_writes`), whatever the prover puts in the halves: each is read as a word of eight bytes, and
-they sum to the cell; and those cells' top limbs are zero (`chain_tops`). In any layout the relation is `keccakHolds_block` (`Core/Vc.lean`).
+`chainWord`: the cells, but the two halves of each cell an even block shares with the odd one after it (`KeccakChain`).
+It absorbs the cells' bytes (`KeccakChain.writes`, `KeccakChain.digest` over padded cells), whatever the prover puts in
+the halves: each is read as a word of eight bytes, and they sum to the cell; and those cells' top limbs are zero
+(`KeccakChain.tops`). In any layout the relation is `keccakHolds_block` (`Core/Vc.lean`).
 -/
 
 namespace LeanVM.Core
@@ -123,7 +125,8 @@ theorem chainWord_eq {P : List E} {L H : ℕ → E} {B k c : ℕ} (hk : k < B)
     by_cases hc : c = 8
     · subst hc
       by_cases hB : k + 1 < B
-      · rw [ite_eq_left ⟨rfl, hB⟩, ite_eq_left rfl, (hs _ (by omega)).1, show 17 * (k / 2) + 8 = 17 * k / 2 + 8 by omega]
+      · rw [ite_eq_left ⟨rfl, hB⟩, ite_eq_left rfl, (hs _ (by omega)).1,
+          show 17 * (k / 2) + 8 = 17 * k / 2 + 8 by omega]
       · rw [ite_eq_right (fun h ↦ hB h.2), ite_eq_left rfl]
         exact (hl h (by omega)).eq_lowHalf
     · rw [ite_eq_right (fun h ↦ hc h.1), ite_eq_right hc]
@@ -133,110 +136,151 @@ theorem chainWord_eq {P : List E} {L H : ℕ → E} {B k c : ℕ} (hk : k < B)
     · rw [ite_eq_left hc, ite_eq_left hc, (hs _ (by omega)).2, show 17 * (k / 2) + 8 = 17 * k / 2 + 0 by omega]
     · rw [ite_eq_right hc, ite_eq_right hc]
 
-/-- **A chain of `KECCAK`s absorbs its message cells**: when block `k < B` reads the words of the state it continues, `S0`
-or the state the block before wrote, plus its words of `P`, the halves of each shared cell summing to it, block `k` writes
-of the state after the first `k + 1` blocks of the cells' bytes. -/
-theorem chain_writes {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
-    (hr : ∀ k < B, (fl k).input = cellLayout (inLayout k))
-    (hw : ∀ k, k + 1 < B → (fl k).output = .asInput (cellLayout (inLayout (k + 1))))
-    (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
-    (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0 ∨
-      L j = lowHalf (P.getD (17 * j + 8) 0) ∧ H j = highHalf (P.getD (17 * j + 8) 0))
-    (hi : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =
-      (if k = 0 then cellsOfState S0 false c else (os (k - 1)).getD c 0) + if c.val < 9 then chainWord P L H B k c else 0) :
-    ∀ k < B, KeccakWrites (fl k) (absorbChunks (k + 1) S0 (cellsBytes P)) (os k) := by
-  -- The states the blocks write, whatever they read.
-  let O : ℕ → KeccakState := fun k ↦ keccakF1600 (stateOfCells (cellsOf (is k)) (inLayout k))
-  have hO : ∀ k < B, KeccakWrites (fl k) (O k) (os k) := fun k hk ↦ (hK k hk).out_plain (hr k hk)
-  have hprev : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c = cellsOfState (chainPrev S0 O k) (inLayout k) c +
-      if c.val < 9 then chainWord P L H B k c else 0 := by
-    intro k hk c
-    rw [hi k hk c]
-    congr 1
-    cases k with
-    | zero => rfl
-    | succ k => exact (hO k (by omega)).cell_all (hw k hk) c
-  -- So each block's words are as its layout says, a half word eight bytes.
-  have hold : ∀ k < B, (cellLayout (inLayout k)).Holds fun c ↦ chainWord P L H B k c := fun k hk ↦
-    (stateOfWords_block (S := chainPrev S0 O k) (blk := fun c ↦ chainWord P L H B k c) fun c ↦ by
-      rw [hprev k hk, stateWord_cells]; rfl).1.mp ((keccakHolds_words (hr k hk)).mp (hK k hk)).1
-  have low : ∀ k < B, k % 2 = 0 → WordHolds 8 (chainWord P L H B k 8) := fun k hk h ↦ by
-    have := hold k hk 8
-    rwa [show inLayout k = false by simp [inLayout, h], show (cellLayout false).size (8 : Fin 9).val = 8 from by decide]
-      at this
-  have hs' : ∀ j, 2 * j + 1 < B →
-      L j = lowHalf (P.getD (17 * j + 8) 0) ∧ H j = highHalf (P.getD (17 * j + 8) 0) := by
-    intro j hj
-    rcases hs j hj with h | h
-    · have hL := low (2 * j) (by omega) (by omega)
-      have hH := hold (2 * j + 1) hj 0
-      rw [show inLayout (2 * j + 1) = true by simp [inLayout],
-        show (cellLayout true).size (0 : Fin 9).val = 8 from by decide] at hH
-      simp only [chainWord, show 2 * j % 2 = 0 by omega, zero_ne_one, false_and, ↓reduceIte, true_and, hj,
-        show 2 * j / 2 = j by omega] at hL
-      simp only [chainWord, show (2 * j + 1) % 2 = 1 by omega, Fin.val_zero, true_and, ↓reduceIte,
-        show (2 * j + 1) / 2 = j by omega] at hH
-      exact ⟨((split_cell hL hH).mp h).1, ((split_cell hL hH).mp h).2.1⟩
-    · exact h
-  have hchain : ∀ k < B, O k = absorbBlock (chainPrev S0 O k) (blockBytes (inLayout k) (P.drop (17 * k / 2))) :=
-    fun k hk ↦ keccak_block fun c ↦ by
-      rw [hprev k hk, chainWord_eq hk hs' fun h hB ↦ by
-        have := low k hk h
-        rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega)] at this]
-  intro k hk
-  have := chain_absorb hchain (k + 1) hk
-  rw [chainPrev, ite_eq_right (Nat.succ_ne_zero k), Nat.add_sub_cancel] at this
-  exact this ▸ hO k hk
+/-- Block `k`'s flags among `B`: it reads in the layout of its parity and writes its state in the next block's, the last
+block in the output layout `last`. -/
+def absorbFlags (last : KeccakOutputLayout) (B k : ℕ) : KeccakFlags :=
+  ⟨cellLayout (inLayout k), if k + 1 = B then last else .asInput (cellLayout (inLayout (k + 1)))⟩
 
-/-- **A chain's message cells have zero top limbs**: each block's `KECCAK` asks a zero top limb of the words it reads,
-the state's plus the message's, and a shared cell is the sum of two halves, each a word of eight bytes. -/
-theorem chain_tops {P : List E} {B : ℕ} {L H : ℕ → E} {S0 : KeccakState} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
-    (hr : ∀ k < B, (fl k).input = cellLayout (inLayout k))
-    (hw : ∀ k, k + 1 < B → (fl k).output = .asInput (cellLayout (inLayout (k + 1))))
-    (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
-    (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0)
-    (hi : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =
-      (if k = 0 then cellsOfState S0 false c else (os (k - 1)).getD c 0) + if c.val < 9 then chainWord P L H B k c else 0)
-    {i : ℕ} (hiB : 2 * i < 17 * B) : (P.getD i 0).limb 2 = 0 := by
-  -- The state's word before a block has zero limbs where the block's word must.
-  have hprev : ∀ k < B, ∀ c : Fin 13, ∃ S : KeccakState,
-      (if k = 0 then cellsOfState S0 false c else (os (k - 1)).getD c 0) = cellsOfState S (inLayout k) c := by
-    intro k hk c
-    split
-    · subst_vars
-      exact ⟨S0, rfl⟩
-    · refine ⟨_, ((hK (k - 1) (by omega)).out_plain (hr _ (by omega))).cell_all ?_ c⟩
-      rw [hw _ (by omega), show k - 1 + 1 = k by omega]
-  have hread : ∀ k < B, (∀ c < 9, (chainWord P L H B k c).limb 2 = 0) ∧
-      (k % 2 = 1 → (chainWord P L H B k 0).limb 1 = 0) := by
-    intro k hk
-    obtain ⟨ht, hl⟩ := ((keccakHolds_cells (hr k hk)).mp (hK k hk)).1
-    refine ⟨fun c hc ↦ ?_, fun ho ↦ ?_⟩
-    · have := ht ⟨c, by omega⟩
-      obtain ⟨S, hS⟩ := hprev k hk ⟨c, by omega⟩
-      rw [hi k hk, hS, ite_eq_left hc, limb_add] at this
-      rwa [show (cellsOfState S (inLayout k) ⟨c, by omega⟩).limb 2 = 0 from rfl, zero_add] at this
-    · have hin : inLayout k = true := by simp [inLayout, ho]
-      obtain ⟨S, hS⟩ := hprev k hk 0
-      rw [hin] at hl hS
-      rw [show halfCell true = 0 from rfl, hi k hk, hS, ite_eq_left (by decide), limb_add] at hl
-      rwa [show (cellsOfState S true 0).limb 1 = 0 from rfl, zero_add] at hl
-  obtain ⟨j, r, hr17, rfl⟩ : ∃ j r, r < 17 ∧ i = 17 * j + r := ⟨i / 17, i % 17, by omega, by omega⟩
-  rcases (by omega : r < 8 ∨ r = 8 ∨ 8 < r) with h8 | rfl | h8
-  · have := (hread (2 * j) (by omega)).1 r (by omega)
-    rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega), show 17 * (2 * j) / 2 = 17 * j by omega] at this
-  · by_cases hB : 2 * j + 1 < B
-    · have hLo := (hread (2 * j) (by omega)).1 8 (by omega)
-      have hHi := (hread (2 * j + 1) hB).2 (by omega)
-      rw [chainWord, ite_eq_right (by omega), ite_eq_left (by omega), show 2 * j / 2 = j by omega] at hLo
-      rw [chainWord, ite_eq_left (by omega), show (2 * j + 1) / 2 = j by omega] at hHi
-      rw [← hs j hB, limb_add, hLo, zero_add, mul_comm, Value.eq_ofLimbs (H j), Value.ofLimbs_mul_y,
-        Value.ofLimbs_limb2, hHi]
-    · have := (hread (2 * j) (by omega)).1 8 (by omega)
-      rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega), show 17 * (2 * j) / 2 = 17 * j by omega] at this
-  · have := (hread (2 * j + 1) (by omega)).1 (r - 8) (by omega)
+/-- The last block's output layout. -/
+theorem absorbFlags_last (last : KeccakOutputLayout) {B : ℕ} (hB : 0 < B) :
+    (absorbFlags last B (B - 1)).output = last :=
+  ite_eq_left (by omega)
+
+/-- **A chain of `B` `KECCAK`s over the cells `P`**, from the state `S0`, reading the words `is` and writing `os`, the
+last block in the output layout `last`: block `k` reads its words of `P` (`chainWord`) added to those of the state it
+continues, `S0` or the one the block before wrote; the halves of each cell that two blocks share sum to it. -/
+structure KeccakChain (P : List E) (L H : ℕ → E) (B : ℕ) (S0 : KeccakState) (last : KeccakOutputLayout)
+    (is os : ℕ → List E) : Prop where
+  holds : ∀ k < B, KeccakHolds (absorbFlags last B k) (is k) (os k)
+  halves : ∀ j, 2 * j + 1 < B → L j + y * H j = P.getD (17 * j + 8) 0
+  reads : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =
+    (if k = 0 then cellsOfState S0 false c else (os (k - 1)).getD c 0) + if c.val < 9 then chainWord P L H B k c else 0
+
+namespace KeccakChain
+
+variable {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState} {last : KeccakOutputLayout}
+  {is os : ℕ → List E}
+
+/-- The output state of block `k`, which reads the words `is k`. -/
+def outState (is : ℕ → List E) (k : ℕ) : KeccakState := keccakF1600 (stateOfCells (cellsOf (is k)) (inLayout k))
+
+theorem writes_outState (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) :
+    KeccakWrites (absorbFlags last B k) (outState is k) (os k) := (h.holds k hk).out_plain rfl
+
+/-- Block `k` reads the cells of the state it continues, its words of `P` added to the first nine. -/
+theorem reads_state (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) (c : Fin 13) :
+    cellsOf (is k) c = cellsOfState (chainPrev S0 (outState is) k) (inLayout k) c +
+      if c.val < 9 then chainWord P L H B k c else 0 := by
+  rw [h.reads k hk c]
+  congr 1
+  cases k with
+  | zero => rfl
+  | succ k => exact (h.writes_outState (by omega)).cell_all (ite_eq_right (by omega)) c
+
+/-- **A block's nine words of `P` are as its layout says**: the `KECCAK` checks their sums with a state's words, which
+are. -/
+theorem word_holds (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) :
+    (cellLayout (inLayout k)).Holds fun c ↦ chainWord P L H B k c :=
+  (stateOfWords_block (S := chainPrev S0 (outState is) k) (blk := fun c ↦ chainWord P L H B k c) fun c ↦ by
+    rw [h.reads_state hk, stateWord_cells]; rfl).1.mp ((keccakHolds_words rfl).mp (h.holds k hk)).1
+
+/-- Word `8` of an even block holds eight bytes. -/
+theorem word8_holds (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) (h2 : k % 2 = 0) :
+    WordHolds 8 (chainWord P L H B k 8) := by
+  have := h.word_holds hk 8
+  rwa [show inLayout k = false by simp [inLayout, h2], show (cellLayout false).size (8 : Fin 9).val = 8 from by decide]
+    at this
+
+/-- **The halves of a shared cell are its own**, and its top limb is zero. -/
+theorem halves_eq (h : KeccakChain P L H B S0 last is os) {j : ℕ} (hj : 2 * j + 1 < B) :
+    L j = lowHalf (P.getD (17 * j + 8) 0) ∧ H j = highHalf (P.getD (17 * j + 8) 0) ∧
+      (P.getD (17 * j + 8) 0).limb 2 = 0 := by
+  have hL := h.word8_holds (k := 2 * j) (by omega) (by omega)
+  have hH := h.word_holds hj 0
+  rw [show inLayout (2 * j + 1) = true by simp [inLayout],
+    show (cellLayout true).size (0 : Fin 9).val = 8 from by decide] at hH
+  simp only [chainWord, show 2 * j % 2 = 0 by omega, zero_ne_one, false_and, ↓reduceIte, true_and, hj,
+    show 2 * j / 2 = j by omega] at hL
+  simp only [chainWord, show (2 * j + 1) % 2 = 1 by omega, Fin.val_zero, true_and, ↓reduceIte,
+    show (2 * j + 1) / 2 = j by omega] at hH
+  exact (split_cell hL hH).mp (h.halves j hj)
+
+/-- Each block absorbs its bytes of the cells into the state it continues. -/
+theorem outState_eq (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) :
+    outState is k =
+      absorbBlock (chainPrev S0 (outState is) k) (blockBytes (inLayout k) (P.drop (17 * k / 2))) :=
+  keccak_block fun c ↦ by
+    rw [h.reads_state hk, chainWord_eq hk (fun j hj ↦ ⟨(h.halves_eq hj).1, (h.halves_eq hj).2.1⟩) fun h2 hB ↦ by
+      have := h.word8_holds hk h2
+      rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega)] at this]
+
+/-- **A chain absorbs its cells**: block `k` writes of the state after the first `k + 1` blocks of their bytes. -/
+theorem writes (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) :
+    KeccakWrites (absorbFlags last B k) (absorbChunks (k + 1) S0 (cellsBytes P)) (os k) := by
+  have := chain_absorb (fun k hk ↦ h.outState_eq hk) (k + 1) hk
+  rw [chainPrev, ite_eq_right (Nat.succ_ne_zero k), Nat.add_sub_cancel] at this
+  exact this ▸ h.writes_outState hk
+
+/-- **A chain over padded cells is Keccak-256**: after the whole blocks `pre`, the two words its last block writes are
+those of the digest of `pre` and the message, the first `len` bytes of the cells `cs`. -/
+theorem digest {cs : List E} {len n : ℕ} {pre : List UInt8}
+    (h : KeccakChain (padCells cs len) L H B (absorbChunks n zeroState pre) 8 is os) (hB : len / rate + 1 = B)
+    (hpre : pre.length = rate * n) (hlen : len ≤ 16 * cs.length) (hz : ∀ j, len ≤ j → (cellsBytes cs).getD j 0 = 0) :
+    ((os (B - 1)).getD 0 0, (os (B - 1)).getD 1 0) =
+      digestHalves (keccak256 (pre ++ (cellsBytes cs).take len)) := by
+  subst hB
+  have hw : (absorbFlags 8 (len / rate + 1) (len / rate)).output = 8 := absorbFlags_last 8 (Nat.succ_pos _)
+  rw [Nat.add_sub_cancel]
+  have hW := h.writes_outState (Nat.lt_succ_self _)
+  rw [hW.first (.inl hw), hW.second (.inl hw), (final_chain hpre hlen hz fun k hk ↦ h.outState_eq hk).2]
+
+/-- **The cells a chain reads have zero top limbs**: a cell of one block is a word of it, which holds at most sixteen
+bytes, and a shared cell is the sum of two halves. -/
+theorem tops (h : KeccakChain P L H B S0 last is os) {i : ℕ} (hi : 2 * i < 17 * B) : (P.getD i 0).limb 2 = 0 := by
+  have word_top : ∀ k < B, ∀ c < 9, (chainWord P L H B k c).limb 2 = 0 := fun k hk c hc ↦ by
+    have hs : ∀ odd : Bool, ∀ c : Fin 9, (cellLayout odd).size c = 8 ∨ (cellLayout odd).size c = 16 := by decide
+    have := h.word_holds hk ⟨c, hc⟩
+    rcases hs (inLayout k) ⟨c, hc⟩ with e | e <;> rw [e] at this
+    · exact (wordHolds_eight_iff.mp this).1
+    · exact wordHolds_sixteen_iff.mp this
+  obtain ⟨j, r, hr, rfl⟩ : ∃ j r, r < 17 ∧ i = 17 * j + r := ⟨i / 17, i % 17, by omega, by omega⟩
+  by_cases hs : r = 8 ∧ 2 * j + 1 < B
+  · rw [hs.1]
+    exact (h.halves_eq hs.2).2.2
+  rcases Nat.lt_or_ge 8 r with h8 | h8
+  · have := word_top (2 * j + 1) (by omega) (r - 8) (by omega)
     rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega),
       show 17 * (2 * j + 1) / 2 + (r - 8) = 17 * j + r by omega] at this
+  · have := word_top (2 * j) (by omega) r (by omega)
+    rwa [chainWord, ite_eq_right (by omega), ite_eq_right (by omega), show 17 * (2 * j) / 2 = 17 * j by omega] at this
+
+end KeccakChain
+
+/-! ## The padded cells -/
+
+/-- An entry of a list with one entry modified. -/
+theorem getD_modify' {α : Type} (l : List α) (f : α → α) (j i : ℕ) (d : α) (hi : i < l.length) :
+    (l.modify j f).getD i d = if j = i then f (l.getD i d) else l.getD i d := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_modify, List.getElem?_eq_getElem hi,
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
+  split <;> rfl
+
+/-- **Cell `i` of the padded cells**: the cell, plus the padding bytes it holds. -/
+theorem padCellsWith_getD (sfx : ℕ) (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead len) :
+    (padCellsWith sfx cells len).getD i 0 = cells.getD i 0 + (if i = len / 16 then byteCell len sfx else 0) +
+      (if i = (rate * (len / rate + 1) - 1) / 16 then byteCell (rate * (len / rate + 1) - 1) 0x80 else 0) := by
+  have hlen : i < (cells ++ List.replicate (padRead len - cells.length) 0).length := by
+    rw [List.length_append, List.length_replicate]; omega
+  have hbase : (cells ++ List.replicate (padRead len - cells.length) 0).getD i 0 = cells.getD i 0 := by
+    rcases Nat.lt_or_ge i cells.length with h | h
+    · rw [List.getD_append _ _ _ _ h]
+    · rw [List.getD_append_right _ _ _ _ h, List.getD_eq_getElem?_getD, List.getElem?_replicate,
+        List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
+      split <;> rfl
+  unfold padCellsWith xorByte
+  rw [getD_modify' _ _ _ _ _ (by rwa [List.length_modify]), getD_modify' _ _ _ _ _ hlen, hbase]
+  simp only [eq_comm (a := i)]
+  split_ifs <;> simp only [add_zero]
 
 end
 
