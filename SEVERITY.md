@@ -14,7 +14,7 @@ CI (the GitHub workflows, the release process and the repository settings) is ou
 
 A forgery is an accepted proof of a claim that is false, or whose witness (a signature, a leanPCS opening proof, the blobs) the adversary does not know. For example, a signature by an honest key of a message that key never signed.
 
-The precise definition is knowledge soundness: `AggregateKnowledgeSoundness`, in [`formal/Security/AggregateSoundness.lean`](formal/Security/AggregateSoundness.lean).
+Its formal counterpart, for classical adversaries, is knowledge soundness: `AggregateKnowledgeSoundness`, in [`formal/Security/AggregateSoundness.lean`](formal/Security/AggregateSoundness.lean).
 
 ## Critical
 
