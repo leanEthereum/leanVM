@@ -80,7 +80,7 @@ theorem loopPre_mem {fn : Fn} {s : Stmt} (h : s ∈ loopPre fn) : s ∈ fn.body 
 /-- A `KECCAK` with its equations holds where its input exists and it writes its output run. -/
 theorem keccak_of_good {S : List Atom} {w : ℕ → E} {σ : Val} {ins outs : List V} {f : KeccakFlags}
     {input : KeccakState} (g : Good rd S w σ (.keccak ins outs f))
-    (hi : keccakInput f.read (cellsOf (ins.map σ)) = some input) (ho : outs.length = keccakOutCount f) :
+    (hi : keccakInput f.input (cellsOf (ins.map σ)) = some input) (ho : outs.length = keccakOutCount f) :
     Atom.Holds rd σ (.keccak ins outs f) :=
   holds_of_good g ⟨Option.isSome_of_eq_some hi, ho⟩
 

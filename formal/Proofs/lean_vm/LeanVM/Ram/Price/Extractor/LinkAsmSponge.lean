@@ -437,11 +437,11 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
     LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
-  | keccak om ocap oout flags =>
-    have := op_shl_fin (c := 1) (by norm_num) (by norm_num) flags.read
-    have := op_shl_fin (c := 256) (by norm_num) (by norm_num) flags.write
-    have := op_le_word (o := .add) (a := readFlagNat flags.read) (b := writeFlagNat flags.write)
-      ((readFlagNat_lt _).trans (by norm_num)) ((writeFlagNat_lt _).trans (by norm_num))
+  | keccak om o9 oout flags =>
+    have := op_shl_fin (c := 1) (by norm_num) (by norm_num) flags.input
+    have := op_shl_fin (c := 256) (by norm_num) (by norm_num) flags.output
+    have := op_le_word (o := .add) (a := inputFlagNat flags.input) (b := outputFlagNat flags.output)
+      ((inputFlagNat_lt _).trans (by norm_num)) ((outputFlagNat_lt _).trans (by norm_num))
     have := op_le_word (o := .bitwiseAnd)
       ((LeanVM.Ram.Extractor.flagsNat_lt flags).trans (by norm_num))
       (b := 18446744073709551615) (by norm_num)

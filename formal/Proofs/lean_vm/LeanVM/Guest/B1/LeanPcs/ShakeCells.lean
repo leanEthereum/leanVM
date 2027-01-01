@@ -20,8 +20,8 @@ import Mathlib.Tactic.IntervalCases
 A node of leanPCS's Merkle tree is SHAKE256-320 of its children's `80` bytes, one permutation of
 `pairBlock` (`shake256_320_pair`). `shake_levels` (`LeanVM/Guest/Program/`) lays the block out in
 the cells of a `KECCAK` that reads no state, the padding as data: a child on the left as it lies,
-in the odd layout (`pairOdd`), a child on the right after its sibling's cells, in the even layout
-(`pairEven`). `keccak_pair`: such a `KECCAK`, writing its state in the odd layout, leaves the
+in layout `1` (`pairOdd`), a child on the right after its sibling's cells, in layout `0`
+(`pairEven`). `keccak_pair`: such a `KECCAK`, writing its state in layout `1`, leaves the
 node's digest in its first three cells.
 -/
 
@@ -49,13 +49,13 @@ theorem digestSib_sibOfCells {s0 s1 s2 : E} (h0 : s0.limb 2 = 0) (h1 : IsInK s1)
 
 /-! ## The block of a node -/
 
-/-- The thirteen cells of a node's block, the node's left child `l` as it lies in the odd layout,
+/-- The thirteen cells of a node's block, the node's left child `l` as it lies in layout `1`,
 then the right child `r`'s cells as a hinted sibling's, the padding and the zero capacity. -/
 def pairOdd (l r : Digest320) : List E :=
   [(digestOdd l).getD 0 0, (digestOdd l).getD 1 0, (digestOdd l).getD 2 0, (digestSib r).getD 0 0,
     (digestSib r).getD 2 0, (digestSib r).getD 1 0 + padHi, 0, 0, closeHi, 0, 0, 0, 0]
 
-/-- The thirteen cells of a node's block in the even layout, the left child `l`'s cells as a
+/-- The thirteen cells of a node's block in layout `0`, the left child `l`'s cells as a
 hinted sibling's, the right child `r`'s first lane beside `l`'s last, the padding and the zero
 capacity. -/
 def pairEven (l r : Digest320) : List E :=
@@ -87,7 +87,7 @@ private theorem laneLimb_even (i : ℕ) :
   simp only [Keccak.laneLimb, Keccak.laneLimbIdx, Bool.false_eq_true, false_and, false_or, ite_false]
   split_ifs <;> simp <;> omega
 
-/-- **The cells `pairOdd` hold `pairBlock`**, in the odd layout. -/
+/-- **The cells `pairOdd` hold `pairBlock`**, in layout `1`. -/
 theorem stateOfCells_pairOdd {I : Fin 13 → E} {l r : Digest320}
     (hI : ∀ c : Fin 13, I c = (pairOdd l r).getD c 0) : stateOfCells I true = pairBlock l r := by
   refine Vector.ext fun i hi ↦ ?_
@@ -96,7 +96,7 @@ theorem stateOfCells_pairOdd {I : Fin 13 → E} {l r : Digest320}
     simp [hI, pairOdd, digestOdd, digestSib, padHi, closeHi, pairBlock, laneCellIdx,
         limb_add, limb_zero]
 
-/-- **The cells `pairEven` hold `pairBlock`**, in the even layout. -/
+/-- **The cells `pairEven` hold `pairBlock`**, in layout `0`. -/
 theorem stateOfCells_pairEven {I : Fin 13 → E} {l r : Digest320}
     (hI : ∀ c : Fin 13, I c = (pairEven l r).getD c 0) : stateOfCells I false = pairBlock l r := by
   refine Vector.ext fun i hi ↦ ?_
@@ -110,9 +110,9 @@ section Keccak
 variable {f : KeccakFlags} {ins outs : List E} {l r : Digest320} {odd : Bool}
 
 /-- **A node's `KECCAK`**: on the cells of the node's block in its layout (`stateOfCells_pairOdd`,
-`stateOfCells_pairEven`) and writing its state in the odd layout, it leaves the node's digest in
+`stateOfCells_pairEven`) and writing its state in layout `1`, it leaves the node's digest in
 its first three cells. -/
-theorem keccak_pair (h : KeccakHolds f ins outs) (hr : f.read = cellLayout odd) (ho : f.write = .state .odd)
+theorem keccak_pair (h : KeccakHolds f ins outs) (hr : f.input = cellLayout odd) (ho : f.output = 1)
     (hI : stateOfCells (cellsOf ins) odd = pairBlock l r) :
     (∀ j < 3, outs.getD j 0 = (digestOdd (nodeOf l r)).getD j 0) ∧
       ∀ j < 13, (outs.getD j 0).limb 2 = 0 := by

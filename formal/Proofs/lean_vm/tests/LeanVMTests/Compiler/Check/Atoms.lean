@@ -58,7 +58,7 @@ example : takes (.assertNe (v 0) (v 1) (v 20)) [.op [] (.mul 10 12 30), .op [] (
 
 /-! `KECCAK` -/
 
-def fl : KeccakFlags := ⟨.even, .state .even⟩
+def fl : KeccakFlags := ⟨0, 0⟩
 
 def ins : List V := (List.range 13).map v
 
@@ -81,7 +81,7 @@ example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16
 
 /-- The flags differ. -/
 example : takes (.keccak ins (outs 20) fl)
-    [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 ⟨.odd, .state .even⟩)] = false := by decide +kernel
+    [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 ⟨1, 0⟩)] = false := by decide +kernel
 
 /-- The run passes the end of the frame. -/
 example : takes (.keccak ins (outs 45) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 55 fl)] = false := by

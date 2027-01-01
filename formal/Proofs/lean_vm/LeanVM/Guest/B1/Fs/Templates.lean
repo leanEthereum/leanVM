@@ -300,7 +300,7 @@ theorem stLoadT_capOf {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p 
 state's five (cells `8..12`), and the thirteen of its output run `outs`. -/
 def permA (ins outs : List V) : Stmt := .atom (.keccak ins outs fsFlags)
 
-/-- The values `outs` hold the cells of the state `S` in the even layout (a permutation's output
+/-- The values `outs` hold the cells of the state `S` in layout `0` (a permutation's output
 run). -/
 def RunOf (σ : Val) (outs : List V) (S : KeccakState) : Prop :=
   ∀ k (hk : k < 13), σ (outs.getD k default) = cellsOfState S false ⟨k, hk⟩
@@ -489,7 +489,7 @@ theorem grindOk_iff {s : Fs} {bits : ℕ} (n : E) :
 
 /-! ## The forms `vc` writes -/
 
-/-- A state's thirteen cells in the even layout, as `vc` writes a permutation's output run. -/
+/-- A state's thirteen cells in layout `0`, as `vc` writes a permutation's output run. -/
 def cellsList (S : KeccakState) : List E :=
   [cellsOfState S false 0, cellsOfState S false 1, cellsOfState S false 2, cellsOfState S false 3,
     cellsOfState S false 4, cellsOfState S false 5, cellsOfState S false 6, cellsOfState S false 7,

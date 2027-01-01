@@ -20,8 +20,8 @@ pub(super) fn low_limb(bytes: &[u8]) -> F192 {
     F192::new(u64::from_le_bytes(limb), 0, 0)
 }
 
-/// At most 24 bytes as the word that holds them, little-endian, eight bytes a limb, zero past them: how a `KECCAK` reads
-/// a message word of that many bytes. A 20-byte hash value is one such word.
+/// At most 24 bytes as the word that holds them, little-endian, eight bytes a limb, zero past them: how a `KECCAK`
+/// reads a word of that many bytes. A 20-byte hash value is one such word.
 pub(super) fn bytes_word(bytes: &[u8]) -> F192 {
     let mut limbs = [0; 24];
     limbs[..bytes.len()].copy_from_slice(bytes);
@@ -37,7 +37,7 @@ pub(super) fn leaf_cells(leaf: &[verifier::K]) -> Vec<F192> {
         .collect()
 }
 
-/// A SHAKE256-320 digest as the guest holds it, its five words in the odd layout: `(d0, 0) (d1, d2) (d3, d4)`.
+/// A SHAKE256-320 digest as the guest holds it, as input layout 1 reads its five words: `(d0, 0) (d1, d2) (d3, d4)`.
 pub(super) fn node_cells([d0, d1, d2, d3, d4]: [u64; 5]) -> [F192; 3] {
     [F192::new(d0, 0, 0), F192::new(d1, d2, 0), F192::new(d3, d4, 0)]
 }

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.Names
 /-!
 # The hashes over values, from their source
 
-Every addressed hash `Th(P, A, x)` of both schemes is one `KECCAK` in the `head` layout (`thRow`):
+Every addressed hash `Th(P, A, x)` of both schemes is one `KECCAK` in input layout `2` (`thRow`):
 word `0` is `P`'s first sixteen bytes, word `1` `P`'s last four and the address's first fourteen,
 word `2` the address's last eight, words `3` to `5` the hash's values and the padding after them,
 word `7` the block's last fourteen bytes, the closing byte. `thValue` and `thNode` are the guest's
@@ -58,10 +58,10 @@ abbrev yT : Tm X := .const (word 0 1)
 /-- `y^2` (`Y_SQ`), as a term. -/
 abbrev y2T : Tm X := .const (word 0 0 1)
 
-/-- The closing byte `0x80` in the even layout's word `8` (`CLOSE`). -/
+/-- The closing byte `0x80` in layout `0`'s word `8` (`CLOSE`). -/
 abbrev kClose : Tm X := kn (2 ^ 63)
 
-/-- The closing byte `0x80` in the `head` layout's word `7` (`CLOSE_HEAD`), byte `13` of it. -/
+/-- The closing byte `0x80` in word `7` of input layout `2` (`CLOSE_HEAD`), byte `13` of it. -/
 abbrev kCloseHead : Tm X := cn (2 ^ 111)
 
 /-- The four zero words of the compiler's zero run: a fresh block's capacity. -/
@@ -69,12 +69,12 @@ def zeroRun : List (Tm X) := [kn 0, kn 0, kn 0, kn 0]
 
 /-! ## An addressed hash's row -/
 
-/-- The packed layout whose word `0` holds `s` bytes, `s` one of `2`, `6`, `10`, `14`, `18`. -/
+/-- The `p` with `packOffset p = s`, `s` one of `2`, `6`, `10`, `14`, `18`. -/
 def packAt (s : ℕ) : Fin 5 := ⟨(s - 2) / 4 % 5, Nat.mod_lt _ (by decide)⟩
 
 /-- An addressed hash's flags: it reads a first block and writes its value, cut at `cut` when
 `cut > 0`. -/
-def thFlags (cut : ℕ) : KeccakFlags := ⟨.head, if cut = 0 then .value else .cut (packAt cut)⟩
+def thFlags (cut : ℕ) : KeccakFlags := ⟨2, if cut = 0 then 9 else .from10 (packAt cut)⟩
 
 /-- An addressed hash's row: the header's words `c0`, `t`, `a`, the words `x`, `y`, `z`, a zero word,
 the closing byte, an empty word, a zero capacity. -/
@@ -107,26 +107,26 @@ def wotsChain (c0 tc : Tm X) (val st : ℕ → Tm X) (i d steps : ℕ) : List (C
 
 /-! ## A key's stream -/
 
-/-- The packed layout that block `b ≥ 1` of a stream is read in (`stream_layout`): its word `0` holds
-the rest of the value that the block before cut. -/
+/-- Block `b ≥ 1` of a stream is read in input layout `3 + streamPack b` (`stream_layout`): its word `0` holds the rest
+of the value that the block before cut. -/
 def streamPack (b : ℕ) : Fin 5 := ⟨b % 5, Nat.mod_lt _ (by decide)⟩
 
 /-- `stream_first(b)`: the stream's word that block `b ≥ 1` reads as its word `0`. -/
 def streamFirst (b : ℕ) : ℕ := (136 * b - 42) / 20 + b
 
-/-- `packed_words`: the words that a block in a packed layout holds bytes in. -/
-def packedWords (p : Fin 5) : ℕ := (136 - packOffset p + 19) / 20 + 1
+/-- `block_words`: the words that a block in input layout `3 + p` holds bytes in. -/
+def blockWords (p : Fin 5) : ℕ := (136 - packOffset p + 19) / 20 + 1
 
 /-- `stream_holds(n, b, j)`: whether word `j` of block `b ≥ 1` is a word of the stream of `n`
 values. -/
 def streamHolds (n b j : ℕ) : Bool :=
-  j < packedWords (streamPack b) && streamFirst b + j < streamWords n
+  j < blockWords (streamPack b) && streamFirst b + j < streamWords n
 
 /-- `stream_padding(n, b, j)`: what the padding adds to word `j` of block `b ≥ 1`, zero before the last
 block. -/
 def streamPadding (n b j : ℕ) : ℕ :=
   let s := packOffset (streamPack b)
-  let last := packedWords (streamPack b) - 1
+  let last := blockWords (streamPack b) - 1
   if b + 1 = streamBlocks n then
     (if j = ((42 + 20 * n) % 136 - s) / 20 + 1 then 1 else 0)
       + (if j = last then 2 ^ (8 * (136 - 1 - s - 20 * (last - 1)) + 7) else 0)
@@ -139,11 +139,11 @@ def streamX (st states : ℕ → Tm X) (n b j : ℕ) : Tm X :=
   else if streamPadding n b j ≠ 0 then .add (states (13 * (b - 1) + j)) (cn (streamPadding n b j))
   else states (13 * (b - 1) + j)
 
-/-- The flags of block `b` of a stream's `B`: the first is read in `head`, each later one in its packed
-layout; each but the last writes its state in the next one's layout, the last its value. -/
+/-- The flags of block `b` of a stream's `B`: the first is read in input layout `2`, each later one in one of
+`3` to `7`; each but the last writes its state in the next one's layout, the last its value. -/
 def streamFlags (B b : ℕ) : KeccakFlags :=
-  ⟨if b = 0 then .head else .packed (streamPack b),
-    if b + 1 = B then .value else .state (.packed (streamPack (b + 1)))⟩
+  ⟨if b = 0 then 2 else .from3 (streamPack b),
+    if b + 1 = B then 9 else .asInput (.from3 (streamPack (b + 1)))⟩
 
 /-- The words that block `b` of a stream's `B` writes: its state, or the last one's value `out`. -/
 def streamOuts (states : ℕ → Tm X) (out : Tm X) (B b : ℕ) : List (Tm X) :=
@@ -168,7 +168,7 @@ def streamHash (c0 t : Tm X) (st states : ℕ → Tm X) (out : Tm X) (n : ℕ) :
 `spare` unused: each is read as `y^2 v`, a word of `20` bytes, so a `v` in `K` is below `2^32`. -/
 def rangeRow (vs : List (Tm X)) (spare : Tm X) : Cmd X :=
   .keccak ([kn 0] ++ vs.map (Tm.mul y2T) ++ List.replicate (8 - vs.length) (kn 0) ++ zeroRun) [spare]
-    ⟨.packed 0, .value⟩
+    ⟨3, 9⟩
 
 end
 end LeanVM.Guest.B1.Sig

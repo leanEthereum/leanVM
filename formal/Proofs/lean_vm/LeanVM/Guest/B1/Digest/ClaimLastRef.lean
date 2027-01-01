@@ -59,12 +59,12 @@ def clRef (k : ℕ) : Func ClName where
   params := [.st, .blk]
   body := if k = 0 then
       recLoads .rc (.v .st) 0 ++ absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] .two
+          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 8
     else
       unroll 0 (claimCells * k) (fun i => [.load (.v (.cell i)) (.v .blk) (slotAt i)]) ++ recLoads .rc (.v .st) 0 ++
         absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
           (appR (clMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k))
-          [.v (.out 0), .v (.out 1)] .two
+          [.v (.out 0), .v (.out 1)] 8
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- **`claim_list_last(state, slots, k)`'s meaning**: the state `init` of the record `state`, and the
@@ -73,7 +73,7 @@ padding block alone). -/
 def ClaimLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, blk], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ cells : List E,
       cells.length = claimCells * k ∧ SlotsAt rd blk cells ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) .two [d0, d1]
+      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8 [d0, d1]
   | _, _ => False
 
 variable {rd : Reader}

@@ -119,8 +119,8 @@ before it wrote (zero at first) plus its words of the padded cells (`chainWord`)
 share summing to it or being its own, the last block's two words are the digest of the message's `len` bytes. -/
 theorem chain_digest {cs : List E} {len B : ℕ} {L H : ℕ → E} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
     (hB : len / rate + 1 = B) (hlen : len ≤ 16 * cs.length) (hz : ∀ j, len ≤ j → (cellsBytes cs).getD j 0 = 0)
-    (hr : ∀ k < B, (fl k).read = cellLayout (Keccak.inLayout k))
-    (hw : ∀ k < B, (fl k).write = if k + 1 = B then .two else .state (cellLayout (Keccak.inLayout (k + 1))))
+    (hr : ∀ k < B, (fl k).input = cellLayout (Keccak.inLayout k))
+    (hw : ∀ k < B, (fl k).output = if k + 1 = B then 8 else .asInput (cellLayout (Keccak.inLayout (k + 1))))
     (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
     (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = (padCells cs len).getD (17 * j + 8) 0 ∨
       L j = lowHalf ((padCells cs len).getD (17 * j + 8) 0) ∧ H j = highHalf ((padCells cs len).getD (17 * j + 8) 0))
@@ -131,7 +131,7 @@ theorem chain_digest {cs : List E} {len B : ℕ} {L H : ℕ → E} {fl : ℕ →
   have hW := chain_writes (P := padCells cs len) (S0 := zeroState) hr
     (fun k hk ↦ by rw [hw k (by omega), ite_eq_right (by omega)]) hK hs
     (fun k hk c ↦ by rw [hi k hk c, Value.Keccak.cellsOfState_zero]) (B - 1) (by omega)
-  have hwr : (fl (B - 1)).write = .two := by rw [hw _ (by omega), ite_eq_left (by omega)]
+  have hwr : (fl (B - 1)).output = 8 := by rw [hw _ (by omega), ite_eq_left (by omega)]
   have hdig : digestOf (absorbChunks (B - 1 + 1) zeroState (cellsBytes (padCells cs len))) =
       keccak256 ((cellsBytes cs).take len) := by
     rw [← absorbChunks_take, show B - 1 + 1 = len / rate + 1 by rw [hB]; omega, padCells_bytes cs len hlen hz,

@@ -90,34 +90,16 @@ def option {α : Type} (f : Expr → R α) (e : Expr) : R (Option α) := do
   | (``Option.some, #[_, a]) => return some (← f a)
   | _ => bad "an Option" e
 
-/-- An index below `5`, of a packed layout or a cut. -/
-def fin5 (e : Expr) : R (Fin 5) := do
+/-- A layout, by its number. -/
+def layout {n : ℕ} (e : Expr) : R (Fin n) := do
   let k ← match ← app e with
     | (``Fin.mk, #[_, k, _]) => nat k
     | _ => nat e
-  if h : k < 5 then return ⟨k, h⟩ else bad "an index below 5" e
-
-/-- A layout, read or written, by its name, which is not unfolded: it is defined as a row's number. -/
-def keccakLayout (e : Expr) : R LeanVM.Semantics.KeccakLayout := do
-  match e.consumeMData.getAppFnArgs with
-  | (``LeanVM.Semantics.KeccakLayout.even, #[]) => return .even
-  | (``LeanVM.Semantics.KeccakLayout.odd, #[]) => return .odd
-  | (``LeanVM.Semantics.KeccakLayout.head, #[]) => return .head
-  | (``LeanVM.Semantics.KeccakLayout.packed, #[p]) => return .packed (← fin5 p)
-  | _ => bad "a layout of KECCAK" e
-
-/-- A write mode, by its name, as a layout. -/
-def keccakWrite (e : Expr) : R LeanVM.Semantics.KeccakWrite := do
-  match e.consumeMData.getAppFnArgs with
-  | (``LeanVM.Semantics.KeccakWrite.state, #[l]) => return .state (← keccakLayout l)
-  | (``LeanVM.Semantics.KeccakWrite.two, #[]) => return .two
-  | (``LeanVM.Semantics.KeccakWrite.value, #[]) => return .value
-  | (``LeanVM.Semantics.KeccakWrite.cut, #[p]) => return .cut (← fin5 p)
-  | _ => bad "a write mode of KECCAK" e
+  if h : k < n then return ⟨k, h⟩ else bad "a layout of KECCAK" e
 
 def keccakFlags (e : Expr) : R LeanVM.Semantics.KeccakFlags := do
   match ← app e with
-  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← keccakLayout r, ← keccakWrite w⟩
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← layout r, ← layout w⟩
   | _ => bad "KECCAK flags" e
 
 def dest (e : Expr) : R Dest := do

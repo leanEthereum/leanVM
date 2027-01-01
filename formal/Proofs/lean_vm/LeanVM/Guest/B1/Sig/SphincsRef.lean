@@ -24,7 +24,7 @@ commands on named words (`LeanVM.Guest.Ref.Lang`).
   (`assert_in_k`); two `range_row`s bound the 32-bit ones; the digest's other bits no window reads are
   range checked (`spJunkRanges`).
 * `claim_cells` builds the claim's five cells, stored at `signer`, the digest input's cells and the
-  root's word (`spRoot`) from `h` and `rnd[1]`; `H_msg` is one `two` row over `R ‖ claim ‖ frame`
+  root's word (`spRoot`) from `h` and `rnd[1]`; `H_msg` is one row over `R ‖ claim ‖ frame`
   (`spDigCmd`).
 * The index's parts `hx` and windows `wins` are hinted; a layer's hashes' word 1 (`spTc`) and its key
   pair's (`spTk`) are sums of them. Each arm of a window's dispatch pins its parts.
@@ -129,11 +129,11 @@ def spJunkRanges : List (Cmd SphName) :=
 def spStores : List (Cmd SphName) :=
   unroll 0 5 (fun k => [.load (spRawTms.getD k (kn 0)) (sv .signer) k])
 
-/-- **`H_msg`'s row**: the even layout over `R[0..16]`, the digest input's cells, the frame's
+/-- **`H_msg`'s row**: layout `0` over `R[0..16]`, the digest input's cells, the frame's
 cells and `CLOSE`; its two output cells. -/
 def spDigCmd : Cmd SphName :=
   .keccak ([sv (.rnd 0), spDg1, spDg2, spDg3, cn spFrame, spDg5, spDg6, spDg7, kClose] ++ zeroRun)
-    [sv (.d 0), sv (.d 1)] ⟨.even, .two⟩
+    [sv (.d 0), sv (.d 1)] ⟨0, 8⟩
 
 /-! ## The index's windows -/
 

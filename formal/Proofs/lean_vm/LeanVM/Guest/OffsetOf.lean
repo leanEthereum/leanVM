@@ -9,7 +9,7 @@ public meta import Lean.Compiler.NoncomputableAttr
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Spec/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
 the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1 k2)`
-becomes `.set o k0 k1 k2`, a `KECCAK`'s `messageOperands o₀ … o₈` its offsets,
+becomes `.set o k0 k1 k2`, a `KECCAK`'s `keccakOperands o₀ … o₈` its offsets,
 and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
 `Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
@@ -49,7 +49,7 @@ def toOffset (e : Expr) : Except String Expr := do
     return off `set #[← operand xs[0]!, ks[0]!, ks[1]!, ks[2]!]
   if n == isa ++ `keccak then
     let xs ← argsOf n 4 e
-    let om ← argsOf `LeanVM.Guest.Data.messageOperands 9 xs[0]!
+    let om ← argsOf `LeanVM.Guest.Data.keccakOperands 9 xs[0]!
     return off `keccak (om ++ #[← operand xs[1]!, ← operand xs[2]!, xs[3]!])
   throw s!"not an instruction of the guest's code: {e}"
 

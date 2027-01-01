@@ -22,7 +22,7 @@ the kernel compares with the computed condition (`kernel_rfl`), in these pieces:
 
 * `PermFrom rd fs0 rate st k`: the permutation of the rate words `rate` from the source `st`
   (`none`: the five words loaded through `fs0`; `some S`: the state `S`), its thirteen words
-  as the even layout says (`readsEven`), `k` of its state;
+  as layout `0` says (`readsEven`), `k` of its state;
 * `scalarRate xs ls t`: the rate words of the scalars `xs` packed by `fs_pack` on the hinted top
   limbs `ls`, zeros past them;
 * `StartOf rd fs0 st k`: the same source as a sponge, `k` of the state it continues
@@ -39,7 +39,7 @@ open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
-/-- The rate words `rate` and the five words `cap` a permutation reads are as the even layout says, then `k`: the
+/-- The rate words `rate` and the five words `cap` a permutation reads are as layout `0` says, then `k`: the
 chain of conditions `vc` writes for them, each top limb zero, then `cap`'s first limb `1` (`rate` without the words
 `vc` knows to be zero). -/
 def readsEven (rate cap : List E) (k : Prop) : Prop :=

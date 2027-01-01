@@ -169,8 +169,8 @@ example : ds [([5, 5], 7)] [5, 5] 3 1 [set selfFp 1] (.halt [] 12 33) = some tru
 example : ds [([5, 5], 7)] [5, 5] 3 1 [] (.halt [] 12 33) = some false := by decide +kernel
 
 /-! `KECCAK`: the inputs in order, the outputs consecutive, the flags. -/
-def fl : KeccakFlags := ⟨.even, .state .even⟩
-def fl' : KeccakFlags := ⟨.odd, .state .even⟩
+def fl : KeccakFlags := ⟨0, 0⟩
+def fl' : KeccakFlags := ⟨1, 0⟩
 noncomputable def kc := fun (m o : Nat) (f : KeccakFlags) =>
   ck 9 0 0 [.atom (.keccak ((List.range 13).map fun k => .n (40 + k)) ((List.range (keccakOutCount fl)).map fun k =>
     .n (70 + k)) fl), .ret []]

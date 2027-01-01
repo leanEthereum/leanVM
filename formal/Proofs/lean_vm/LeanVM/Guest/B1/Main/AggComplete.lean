@@ -425,7 +425,7 @@ theorem aggRow_pend (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc
         simp [l25Blk])]
     rfl
 
-/-- The seed's words are as the even layout says. -/
+/-- The seed's words are as layout `0` says. -/
 theorem seedWords_even : (∀ w ∈ seedWords.take 8, w.limb 2 = 0) ∧
     (∀ w ∈ seedWords.drop 8, w.limb 2 = 0) ∧ ((seedWords.drop 8).getD 0 0).limb 1 = 0 := by
   simp [seedWords, word, limb_zero, K.ofBits_zero]

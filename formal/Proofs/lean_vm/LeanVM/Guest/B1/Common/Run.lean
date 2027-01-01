@@ -108,18 +108,18 @@ theorem capOf_ofCap_capOf (S : KeccakState) : capOf (ofCap (capOf S)) = capOf S 
   kernel_rfl
 
 /-- The flags of the guest's Fiat-Shamir permutation (`keccak(..., state=sp)`, `fs_perm`): the state read and
-written in the even layout. -/
-abbrev fsFlags : KeccakFlags := .mk .even (.state .even)
+written in layout `0`. -/
+abbrev fsFlags : KeccakFlags := .mk 0 0
 
 /-- **The Fiat-Shamir permutation's relation**: the thirteen words it reads have a zero top limb
 (`KECCAK` cells), the ninth holds eight bytes (the state's lane `16`), and its output run holds the thirteen cells, in
-the even layout, of `permOf` of the words. -/
+layout `0`, of `permOf` of the words. -/
 theorem keccakHolds_fs {ins outs : List E} :
     KeccakHolds fsFlags ins outs ↔
       ((∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧ (ins.getD 8 0).limb 1 = 0) ∧
       ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
-  rw [keccakHolds_cells (odd := false) rfl, keccakWrites_state (o := .even) rfl]
-  simp only [show KeccakLayout.even = Value.Keccak.cellLayout false from rfl, Value.Keccak.stateWord_cells]
+  rw [keccakHolds_cells (odd := false) rfl, keccakWrites_asInput (o := 0) rfl]
+  simp only [show (0 : KeccakInputLayout) = Value.Keccak.cellLayout false from rfl, Value.Keccak.stateWord_cells]
   rfl
 
 /-- **`fs_perm`'s atom holds** exactly when its thirteen input values have a zero top limb, the ninth's limb `1` is zero
@@ -402,7 +402,7 @@ theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
   | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
       pendCells, Keccak.scalarCells]
 
-/-- The thirteen words of a permutation are as the even layout says: their top limbs are zero and the ninth holds
+/-- The thirteen words of a permutation are as layout `0` says: their top limbs are zero and the ninth holds
 eight bytes. -/
 def EvenCells (ws : List E) : Prop := (∀ w ∈ ws, w.limb 2 = 0) ∧ (ws.getD 8 0).limb 1 = 0
 

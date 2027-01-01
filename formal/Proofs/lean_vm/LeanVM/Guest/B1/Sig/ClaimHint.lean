@@ -432,7 +432,7 @@ def rangeWords (xs : List E) : List E :=
 
 /-- What `range_row` writes: the value of one permutation, unused. -/
 def rangeOut (xs : List E) : E :=
-  valueWord (outputValue (absorbBlock zeroState ((KeccakLayout.packed 0).rate fun c ↦ (rangeWords xs).getD c 0)))
+  valueWord (outputValue (absorbBlock zeroState ((3 : KeccakInputLayout).rate fun c ↦ (rangeWords xs).getD c 0)))
 
 /-- **A `range_row`**: it holds exactly when each word times `y^2` holds twenty bytes, and it writes
 `rangeOut`. -/
@@ -446,7 +446,7 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
       rangeWords xs ++ [0, 0, 0, 0] := by
     simp only [rangeWords, zeroRun, List.map_append, List.map_map, List.map_replicate, hxs, List.length_map]
     rfl
-  have hcells : ∀ c : Fin 13, cellsOf (rangeWords xs ++ [0, 0, 0, 0]) c = stateWord (.packed 0) zeroState c +
+  have hcells : ∀ c : Fin 13, cellsOf (rangeWords xs ++ [0, 0, 0, 0]) c = stateWord 3 zeroState c +
       if h : c.val < 9 then (fun c : Fin 9 ↦ (rangeWords xs).getD c 0) ⟨c.val, h⟩ else 0 := fun c ↦ by
     rw [stateWord_zero, zero_add, cellsOf]
     split_ifs with h
@@ -455,7 +455,7 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
       obtain ⟨c, hc⟩ := c
       simp only at h
       interval_cases c <;> first | omega | rfl
-  have hhold : ((KeccakLayout.packed 0).Holds fun c ↦ (rangeWords xs).getD c 0) ↔
+  have hhold : ((3 : KeccakInputLayout).Holds fun c ↦ (rangeWords xs).getD c 0) ↔
       ∀ v ∈ vs, WordHolds 20 (word 0 0 1 * v.eval ρ) := by
     have hget : ∀ i < vs.length, (rangeWords xs).getD (1 + i) 0 = word 0 0 1 * xs.getD i 0 := fun i hi ↦ by
       rw [rangeWords, List.append_assoc, List.getD_append_right _ _ _ _ (by simp),
@@ -465,7 +465,7 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
       rw [rangeWords, List.append_assoc, List.getD_append_right _ _ _ _ (by simp),
         List.getD_append_right _ _ _ _ (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_replicate]
       split <;> rfl
-    have hsize : ∀ i < 6, (KeccakLayout.packed 0).size (1 + i) = 20 := by decide
+    have hsize : ∀ i < 6, (3 : KeccakInputLayout).size (1 + i) = 20 := by decide
     constructor
     · intro h v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
@@ -475,7 +475,7 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
     · intro h c
       obtain ⟨c, hc⟩ := c
       rcases c with _ | i
-      · exact (by decide +kernel : WordHolds ((KeccakLayout.packed 0).size 0) (word 0 0))
+      · exact (by decide +kernel : WordHolds ((3 : KeccakInputLayout).size 0) (word 0 0))
       · simp only [Nat.add_comm i 1]
         by_cases hi : i < vs.length
         · rw [hget i hi, hsize i (by omega)]
@@ -484,10 +484,10 @@ theorem rangeRow_iff {rd : Reader} {ρ : X → E} {vs : List (Tm X)} {spare : Tm
           exact wordHolds_zero _
   refine (and_iff_right (by rw [hins, List.length_append, hr]; rfl)).trans ((and_iff_right rfl).trans ?_)
   rw [hins]
-  refine (keccakHolds_block (f := ⟨.packed 0, .value⟩) (S := zeroState)
+  refine (keccakHolds_block (f := ⟨3, 9⟩) (S := zeroState)
     (blk := fun c ↦ (rangeWords xs).getD c 0) hcells).trans ?_
   rw [hhold]
-  exact and_congr_right fun _ ↦ keccakWrites_value rfl
+  exact and_congr_right fun _ ↦ keccakWrites_9 rfl
 
 /-- **A word of `K` is below `2^32`** exactly when `y^2` times it holds twenty bytes. -/
 theorem holds_y2_mul_iff {n : ℕ} (hn : n < 2 ^ 64) : WordHolds 20 (word 0 0 1 * word n 0) ↔ n < 2 ^ 32 := by

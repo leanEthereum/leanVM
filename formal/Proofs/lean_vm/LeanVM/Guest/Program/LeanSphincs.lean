@@ -107,7 +107,7 @@ guest_fn spLayer (c0 t signed ctr : Word) : Word := do
   let one ← val (1 : Ex)
   let close ← val (CLOSE_HEAD : Ex)
   let enc ← B.stackBuf 1
-  keccak_row [c0, t + SP_ENC_TYPE, 0, signed, ctr + X32, 0, 0, close] enc (head := 1) (value := 1)
+  keccak_row [c0, t + SP_ENC_TYPE, 0, signed, ctr + X32, 0, 0, close] enc (input := 2) (output := 9)
   let stream ← B.stackBuf (streamWords SP_V)
   hint_witness stream "sp_stream"
   let digits ← B.stackBuf SP_V
@@ -215,7 +215,7 @@ inline_fn verifyLeanSphincs (signer tabs : Word) : Unit := do
   let c0 ← claimCells signer h rnd[1] dg root SP_FRAME0 1
   -- H_msg's 32 bytes, the output's first two cells.
   let d ← B.stackBuf 2
-  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] d (two := 1)
+  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] d (output := 8)
   -- The padding's two bytes in a hash of values: the word 1 after them, and the block's last byte.
   let one ← val (1 : Ex)
   let close ← val (CLOSE_HEAD : Ex)

@@ -55,7 +55,7 @@ def tailOff (odd : Bool) : ℕ := if odd then 8 else 0
 def tailBlocks (odd : Bool) : ℕ := if odd then 2 else 1
 
 /-- The padding's last byte, `0x80` at byte `135` of a block: in its cell `8`, the high limb in
-the odd layout. -/
+layout `1`. -/
 def endWord (odd : Bool) : E := if odd then word 0 (2 ^ 63) else word (2 ^ 63) 0
 
 /-- **The cells a tail absorbs**, to the end of its last block: the message's, up to the last block's cell `j`, `pad`
@@ -132,14 +132,14 @@ def lastWord (j : ℕ) (odd : Bool) (c : ℕ) : Tm TlName :=
   if c = 8 then .add v (.const (endWord odd)) else v
 
 /-- **The whole block before the last**: its message cells and the record read, the cell it shares with the last block
-split into its halves, one `KECCAK` writing its state in the odd layout. -/
+split into its halves, one `KECCAK` writing its state in layout `1`. -/
 def wholeBlock : List (Cmd TlName) :=
   [.load (.v (.m 8)) (.v .blk) 8,
       .eq (.v (.m 8)) (.add (.v (.half 0)) (.mul (.const (word 0 1)) (.v (.half 1))))] ++
     unroll 0 8 (fun i => [.load (.v (.s i)) (.v .st) i, .load (.v (.m i)) (.v .blk) i]) ++
     unroll 8 13 (fun i => [.load (.v (.s i)) (.v .st) i]) ++
     [.keccak ((List.range 13).map wholeWord) ((List.range 13).map fun c => .v (.prev c))
-      (absorbFlags (.state .even) 2 0)]
+      (absorbFlags 0 2 0)]
 
 /-- `lean_pcs_last_block`'s reads after a whole block: the message's cells after the shared one, up to `j`. -/
 def oddLoads (j : ℕ) : List (Cmd TlName) := unroll 1 (j + 1) fun i => [.load (.v (.m (8 + i))) (.v .blk) (8 + i)]
@@ -153,7 +153,7 @@ def evenLoads (j : ℕ) : List (Cmd TlName) :=
 /-- The last block's `KECCAK`. -/
 def lastKeccak (j : ℕ) (odd : Bool) : Cmd TlName :=
   .keccak ((List.range 13).map (lastWord j odd)) ((List.range 13).map fun c => .v (.out c))
-    (absorbFlags (.state .even) (tailBlocks odd) (tailBlocks odd - 1))
+    (absorbFlags 0 (tailBlocks odd) (tailBlocks odd - 1))
 
 /-- **`lean_pcs_shake_tail(st, blk, pad, sel)`** at `sel = j + 9 odd`. -/
 def stailRef (j : ℕ) (odd : Bool) : Func TlName where
@@ -179,9 +179,9 @@ private theorem stail_body_iff (ρ : TlName → E) {j : ℕ} (hj : j ≤ 8) (odd
         (∀ i < tailOff odd + j + 1, LoadHolds rd (ρ .blk) i (ρ (.m i))) ∧
         (odd = true → ρ (.half 0) + y * ρ (.half 1) = ρ (.m 8) ∧
           KeccakWords (((List.range 13).map wholeWord).map (Tm.eval ρ)) ((List.range 13).map fun c => ρ (.prev c))
-            (absorbFlags (.state .even) 2 0)) ∧
+            (absorbFlags 0 2 0)) ∧
         KeccakWords (((List.range 13).map (lastWord j odd)).map (Tm.eval ρ)) ((List.range 13).map fun c => ρ (.out c))
-          (absorbFlags (.state .even) (tailBlocks odd) (tailBlocks odd - 1)) := by
+          (absorbFlags 0 (tailBlocks odd) (tailBlocks odd - 1)) := by
   cases odd with
   | false =>
     simp only [stailRef, evenLoads, lastKeccak, Bool.false_eq_true, ↓reduceIte, Cmd.satList_append, Cmd.satList_unroll,
@@ -324,7 +324,7 @@ theorem tailBlocks_pos (odd : Bool) : 0 < tailBlocks odd := by cases odd <;> dec
 
 /-- **What a tail's chain asks of its cells.** -/
 theorem tailTops_of_chain {S : KeccakState} {cells : List E} {j : ℕ} {odd : Bool} {pad : E} {out : List E}
-    (h : ChainR (stateCells S) (tailCells cells j odd pad) (tailBlocks odd) (.state .even) out) :
+    (h : ChainR (stateCells S) (tailCells cells j odd pad) (tailBlocks odd) 0 out) :
     TailTops cells j odd pad := by
   refine ⟨fun i => ?_, ?_⟩
   · by_cases hi : i < tailOff odd + 9
@@ -348,7 +348,7 @@ theorem stailRef_sem {j : ℕ} (hj : j ≤ 8) (odd : Bool) {st blk pad : E} {S :
     let cells := (List.range (tailOff odd + j + 1)).map fun i => ρ (.m i)
     have hm' : ∀ i < tailOff odd + j + 1, ρ (.m i) = cells.getD i 0 := fun i hi =>
       (List.getD_map_range (fun i => ρ (.m i)) hi).symm
-    have hch : ChainR (stateCells S) (tailCells cells j odd (ρ .pad)) (tailBlocks odd) (.state .even)
+    have hch : ChainR (stateCells S) (tailCells cells j odd (ρ .pad)) (tailBlocks odd) 0
         ((List.range 13).map fun c => ρ (.out c)) := by
       refine ⟨fun _ => (List.range 13).map fun c => ρ (.prev c), fun _ => ρ (.half 0),
         fun _ => ρ (.half 1) + halfPad j (ρ .pad), fun i hi => ?_, fun k hk => ?_⟩
@@ -377,7 +377,7 @@ theorem stailRef_sem {j : ℕ} (hj : j ≤ 8) (odd : Bool) {st blk pad : E} {S :
         rwa [List.getD_map_range _ hc, ← cellN_fin] at this
       simp only [stailRef, List.map_cons, List.map_nil, Tm.eval, ho 0 (by decide), ho 1 (by decide), ho 2 (by decide)]
   · rintro ⟨cells, hlen, hrd, htop, rfl⟩
-    have hch : ChainR (stateCells S) (tailCells cells j odd pad) (tailBlocks odd) (.state .even)
+    have hch : ChainR (stateCells S) (tailCells cells j odd pad) (tailBlocks odd) 0
         (stateCells (tailState S cells j odd pad)) := by
       refine ChainR.of_stateFrom (InitR.stateCells S) (fun c hc => ?_) hB fun h2 => ?_
       · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hc

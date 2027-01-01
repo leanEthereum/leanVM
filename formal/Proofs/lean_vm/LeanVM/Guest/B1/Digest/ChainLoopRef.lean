@@ -73,7 +73,7 @@ def lpFrame (G nb : ℕ) : List (Cmd LpName) :=
   unroll 0 (claimCells * G) (fun i => [.load (.v (.cell i)) (lpBlk G) (slotAt i)]) ++
     recLoads .rc lpSt 0 ++
     absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-      (lpMsg (claimCells * G)) nb (recTms .out) (.state .even) ++
+      (lpMsg (claimCells * G)) nb (recTms .out) 0 ++
     recLoads .out lpSt keccakState
 
 /-- The next counter, `x · g`. -/
@@ -91,7 +91,7 @@ def lpRef (G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop)
 state `init`, the state they end on in the record after `st`. -/
 def FrameChainM (G nb : ℕ) (rd : Reader) (st blk : E) (init : List E) : Prop :=
   ∃ cells : List E, cells.length = claimCells * G ∧ SlotsAt rd blk cells ∧
-    ∃ out, ChainR init cells nb (.state .even) out ∧ RecAt rd (st * gen ^ keccakState) out
+    ∃ out, ChainR init cells nb 0 out ∧ RecAt rd (st * gen ^ keccakState) out
 
 /-- **Frame `x` of a claim-list loop**: the record `chain · x^KECCAK_STATE`'s state `init`, and the
 frame's hash continuing it. -/

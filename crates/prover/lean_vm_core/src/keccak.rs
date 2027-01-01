@@ -11,9 +11,8 @@
 //!
 //! ## The mapping
 //!
-//! The VM's `KECCAK` is Keccak-f\[1600\] of a state whose rate nine message words give in a layout
-//! (`verifier::layout::RateLayout`) and whose capacity four more cells give. The committed input is the state the row
-//! permutes, and the output is the permutation's.
+//! The VM's `KECCAK` is Keccak-f\[1600\] of the state whose bytes the thirteen words it reads hold, in its input layout
+//! (`verifier::layout::KECCAK_INPUT_LAYOUTS`). The committed input is that state, and the output is the permutation's.
 
 use fiat_shamir_prover::ProverState;
 use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
@@ -45,8 +44,7 @@ const fn shape(n_steps: usize) -> Shape {
     Shape::new(n_steps, KECCAK_DEPTH)
 }
 
-/// Words one `KECCAK` row flushes: nine message words and four capacity cells read, then thirteen written or, past
-/// what it writes, cancelled.
+/// Words one `KECCAK` row flushes: thirteen read, then thirteen written or, past what it writes, cancelled.
 pub(crate) const ROW_CELLS: usize = verifier::layout::KECCAK_COUNTS;
 
 /// What the reduction needs beside the committed column.
@@ -115,12 +113,11 @@ mod tests {
             .collect()
     }
 
-    /// A padded message laid out in cells of 16 bytes hashes to its Keccak-256: block `k` reads nine words in the
-    /// layout of its parity, each block added to the previous output. The cell an even block ends in and the odd block
-    /// after it starts in is split: the even block reads its low limb as a word, the odd one its high limb.
+    /// A padded message laid out in cells of 16 bytes hashes to its Keccak-256: block `k` is read in the input layout
+    /// `k mod 2`, each block added to the previous output. The cell an even block ends in and the odd block after it
+    /// starts in is split: the even block reads its low limb as a word, the odd one its high limb.
     #[test]
     fn blocks_absorb_a_message() {
-        use isa::RateLayout::{Even, Odd};
         use primitives::hash::{PAD_FIRST, PAD_LAST, RATE, permutations};
         for n in [0, 1, 64, 127, 135, 136, 137, 200, 271, 272, 300, 543, 1000] {
             let msg: Vec<u8> = (0..n).map(|i| (i * 7 + 3) as u8).collect();
@@ -138,13 +135,13 @@ mod tests {
                 // An even block starts at cell `17 k / 2`; an odd one in the high limb of the cell half a cell before.
                 let at = 17 * k / 2;
                 let whole = |c: usize| [cells[at + c][0], cells[at + c][1], 0];
-                let reads: [isa::Limbs; isa::STATE_CELLS] = std::array::from_fn(|c| match (k % 2, c) {
+                let reads: [isa::Limbs; isa::KECCAK_WORDS] = std::array::from_fn(|c| match (k % 2, c) {
                     (_, 9..) => [0; 3],
                     (0, 8) => [cells[at + 8][0], 0, 0],
                     (1, 0) => [cells[at][1], 0, 0],
                     (_, c) => whole(c),
                 });
-                let lanes = isa::keccak_input(if k % 2 == 1 { Odd } else { Even }, &reads).expect("a block");
+                let lanes = isa::keccak_input(k % 2, &reads).expect("a block");
                 for (lane, block) in state.iter_mut().zip(lanes) {
                     *lane ^= block;
                 }

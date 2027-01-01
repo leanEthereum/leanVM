@@ -11,7 +11,7 @@
 //! S <o> <c0> <c1> <c2>                        KECCAK (its flag word, `KeccakFlags::word`, last)
 //! D <o1> <o2> <o3>
 //! J <oc> <od> <of>
-//! K <o0> <o1> <o2> <o3> <o4> <o5> <o6> <o7> <o8> <cap> <out> <flags>
+//! K <o0> <o1> <o2> <o3> <o4> <o5> <o6> <o7> <o8> <o9> <out> <flags>
 //! H <pc> <kind> <fields>                      one line a hint, in pc order
 //! P <k> <file>                                source file `k` (`src_files`), numbered from 1, before the `L` lines
 //! L <pc> <line> [<k>]                         the source line from `pc` on, in file `k` when given (`src_lines`): at pc
@@ -21,7 +21,7 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use crate::{BitsDest, CompiledProgram, KeccakFlags, Op, Program, RATE_CELLS, RHint};
+use crate::{BitsDest, CompiledProgram, KECCAK_O9, KeccakFlags, Op, Program, RHint};
 use verifier::{E, K};
 
 fn bits_dest(dest: BitsDest) -> String {
@@ -141,13 +141,13 @@ impl<'a> Fields<'a> {
                 of: self.num()?,
             },
             "K" => {
-                let mut m = [0; RATE_CELLS];
-                for offset in &mut m {
+                let mut o = [0; KECCAK_O9];
+                for offset in &mut o {
                     *offset = self.num()?;
                 }
                 Op::Keccak {
-                    m,
-                    cap: self.num()?,
+                    o,
+                    o9: self.num()?,
                     out: self.num()?,
                     flags: {
                         let word = self.num()?;
@@ -274,15 +274,10 @@ impl CompiledProgram {
                 Op::Set { o, k } => writeln!(out, "S {o} {} {} {}", k.c0, k.c1, k.c2),
                 Op::Deref { o1, o2, o3 } => writeln!(out, "D {o1} {o2} {o3}"),
                 Op::Jump { oc, od, of } => writeln!(out, "J {oc} {od} {of}"),
-                Op::Keccak {
-                    m,
-                    cap,
-                    out: dst,
-                    flags,
-                } => {
-                    let m = m.map(|offset| offset.to_string()).join(" ");
+                Op::Keccak { o, o9, out: dst, flags } => {
+                    let o = o.map(|offset| offset.to_string()).join(" ");
                     let word = flags.word().expect("a KECCAK's flags encode a word");
-                    writeln!(out, "K {m} {cap} {dst} {word}")
+                    writeln!(out, "K {o} {o9} {dst} {word}")
                 }
             }
             .unwrap();
@@ -407,13 +402,7 @@ mod tests {
         let Op::Keccak { flags, .. } = program.prog[6] else {
             unreachable!()
         };
-        assert_eq!(
-            flags,
-            KeccakFlags {
-                read: crate::RateLayout::Head,
-                write: crate::WriteMode::Cut(18)
-            }
-        );
+        assert_eq!(flags, KeccakFlags { input: 2, output: 14 });
     }
 
     /// A line of any kind with a field past its own is refused, not read without it. A `print`'s label is the rest
@@ -438,8 +427,8 @@ mod tests {
         }
     }
 
-    /// A flag word the verifier refuses, here no flag, no write mode, no read layout, two write modes, two read layouts
-    /// or a bit past the flags, is no `K` line.
+    /// A flag word the verifier refuses, here no flag, no output layout, no input layout, two output layouts, two
+    /// input layouts or a bit past the flags, is no `K` line.
     #[test]
     fn an_invalid_flag_word_is_refused() {
         for word in [0, 1, 1 << 8, 1 | 1 << 8 | 1 << 15, 3 | 1 << 8, 1 | 1 << 8 | 1 << 23] {

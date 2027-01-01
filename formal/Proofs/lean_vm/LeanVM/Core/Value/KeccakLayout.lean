@@ -1,7 +1,7 @@
 /-
   LeanVM.Core.Value.KeccakLayout
 
-  The bytes of `16`-byte cells, the lanes of the thirteen cells of a state in the even and the odd layout, and one
+  The bytes of `16`-byte cells, the lanes of the thirteen cells of a state in layout `0` and `1`, and one
   `KECCAK` in either as the absorption of a block of message cells XORed into a previous output.
 -/
 
@@ -23,8 +23,8 @@ import Mathlib.Tactic.IntervalCases
 # The cells of a Keccak state
 
 A cell is a word that holds sixteen bytes, its limb `0` then its limb `1` (`cellBytes`; the Rust's `pack_16_bytes`),
-its limb `2` zero: the words of the layouts even and odd (`cellLayout`) but one, a half word of eight bytes, word `8` of
-the even layout and word `0` of the odd one. Lane `l` of a state is limb `laneLimbIdx odd l` of cell
+its limb `2` zero: the words of layouts `0` and `1` (`cellLayout`) but one, a half word of eight bytes, word `8` of
+layout `0` and word `0` of the odd one. Lane `l` of a state is limb `laneLimbIdx odd l` of cell
 `laneCellIdx odd l` (`stateOfCells`, `cellsOfState`, `cellLanes`).
 
 The guest reads block `k` of a message from its cell `17k/2` in the layout of `k`'s parity: a block of `136` bytes is
@@ -142,7 +142,7 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
 /-! ## Lanes in the two layouts -/
 
 /-- The layout of `16`-byte cells, even or odd. -/
-def cellLayout (odd : Bool) : KeccakLayout := if odd then .odd else .even
+def cellLayout (odd : Bool) : KeccakInputLayout := if odd then 1 else 0
 
 /-- The cell holding lane `l` in the layout `odd`. -/
 def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) / 2 else l / 2
@@ -219,8 +219,8 @@ theorem lane_add (a b : K) : K.lane (a + b) = K.lane a ^^^ K.lane b := rfl
 
 @[simp] theorem ofLane_zero : K.ofLane 0 = 0 := rfl
 
-/-- The bytes of a block held by the nine cells from its first, in the layout `odd`: in the odd
-layout the block starts at the first cell's limb `1`. -/
+/-- The bytes of a block held by the nine cells from its first, in the layout `odd`: in layout
+`1` the block starts at the first cell's limb `1`. -/
 def blockBytes (odd : Bool) (blk : List E) : List UInt8 :=
   if odd then (cellsBytes blk).drop 8 else cellsBytes blk
 
@@ -366,12 +366,12 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
   have hc := c.isLt
   simp only [stateWord, wordOfBytes, E.ofBytes, cellsOfState, cellLanes]
   by_cases h9 : 9 ≤ c.val
-  · simp only [KeccakLayout.range_capacity _ _ hc h9, h9, ↓reduceIte, true_or]
+  · simp only [KeccakInputLayout.range_last _ _ hc h9, h9, ↓reduceIte, true_or]
     rw [z _ _ 2 (by omega), e _ _ 0 (2 * c.val - 1) (by omega) (by omega) (by omega),
       e _ _ 1 (2 * c.val - 1) (by omega) (by omega) (by omega), show 2 * c.val - 1 + 1 = 2 * c.val by omega]
     rfl
   cases odd
-  · simp only [h9, cellLayout, KeccakLayout.range_even _ (Nat.lt_of_not_le h9), Bool.false_eq_true, ↓reduceIte,
+  · simp only [h9, cellLayout, KeccakInputLayout.range_0 _ (Nat.lt_of_not_le h9), Bool.false_eq_true, ↓reduceIte,
       false_and, or_self]
     rw [z _ _ 2 (by omega), e _ _ 0 (2 * c.val) (by omega) (by omega) (by omega)]
     by_cases h8 : c.val = 8
@@ -379,7 +379,7 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
       rfl
     · rw [e _ _ 1 (2 * c.val) (by omega) (by omega) (by omega), ite_eq_right h8]
       rfl
-  · simp only [h9, cellLayout, KeccakLayout.range_odd _ (Nat.lt_of_not_le h9), ↓reduceIte, true_and, false_or]
+  · simp only [h9, cellLayout, KeccakInputLayout.range_1 _ (Nat.lt_of_not_le h9), ↓reduceIte, true_and, false_or]
     rw [z _ _ 2 (by omega)]
     by_cases h1 : 1 ≤ c.val
     · rw [e _ _ 0 (2 * c.val - 1) (by omega) (by omega) (by omega), ite_eq_left h1,
@@ -392,7 +392,7 @@ theorem stateWord_cells (odd : Bool) (S : KeccakState) (c : Fin 13) :
 theorem wordOfBytes_cell (S : KeccakState) {c : ℕ} (hc : c < 8) :
     wordOfBytes (stateBytes S) (16 * c) (16 * c + 16) = cellsOfState S false ⟨c, by omega⟩ := by
   rw [← stateWord_cells, stateWord]
-  simp only [cellLayout, Bool.false_eq_true, ↓reduceIte, KeccakLayout.range_even c (by omega),
+  simp only [cellLayout, Bool.false_eq_true, ↓reduceIte, KeccakInputLayout.range_0 c (by omega),
     show min (16 * c + 16) 136 = 16 * c + 16 by omega]
 
 /-- The half word of a layout of cells: word `8` of the even one, word `0` of the odd one. -/

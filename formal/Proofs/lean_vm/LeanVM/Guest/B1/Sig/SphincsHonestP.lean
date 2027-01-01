@@ -259,7 +259,7 @@ theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
       simp [shInput, Sphincs.OverPermutation.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
         HashSig.frame, Sphincs.contextString]
     rw [← xorRate_take, show rate = 136 from rfl, hblk]
-    refine (keccakWrites_two rfl).mpr (Prod.mk.inj ?_)
+    refine (keccakWrites_8 rfl).mpr (Prod.mk.inj ?_)
     rw [← digestHalves_digestOf]
     exact congrArg digestHalves (keccak256_one _ hd)
 

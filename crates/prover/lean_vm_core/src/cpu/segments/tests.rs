@@ -89,13 +89,10 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     body.extend((0..4).map(|k| deref(8 + k, 24 + k)));
     if keccak {
         body.push(Op::Keccak {
-            m: [1, 2, 3, 4, 8, 9, 10, 11, 5],
-            cap: 8,
+            o: [1, 2, 3, 4, 8, 9, 10, 11, 5],
+            o9: 8,
             out: 50,
-            flags: KeccakFlags {
-                read: isa::RateLayout::Even,
-                write: isa::WriteMode::Two,
-            },
+            flags: KeccakFlags { input: 0, output: 8 },
         });
     }
     // To the extra path if cell 34 is nonzero, in this frame, whose address is cell 35.

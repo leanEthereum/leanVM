@@ -69,8 +69,8 @@ example : prog.fetch 0 = none := prog.fetch_zero
 /-- The nine message offsets of a `KECCAK`. -/
 def msg : Vector K 9 := .ofFn fun c ↦ addressOfIndex c.val
 
-/-- A block in the even layout, writing two words. -/
-def flagsA : KeccakFlags := ⟨.even, .two⟩
+/-- A block in layout `0`, writing two words. -/
+def flagsA : KeccakFlags := ⟨0, 8⟩
 
 /-- A `KECCAK` with fixed capacity and output offsets. -/
 def kc (om : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
@@ -79,11 +79,11 @@ def kc (om : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
 #guard ∀ c : Fin 9, kc msg flagsA ≠ kc (msg.set c (addressOfIndex 17)) flagsA
-#guard kc msg flagsA ≠ kc msg ⟨.odd, .two⟩
-#guard kc msg flagsA ≠ kc msg ⟨.even, .value⟩
-#guard kc msg ⟨.packed 0, .two⟩ ≠ kc msg ⟨.packed 1, .two⟩
-#guard kc msg ⟨.head, .state .even⟩ ≠ kc msg ⟨.head, .state .odd⟩
-#guard kc msg ⟨.head, .state (.packed 0)⟩ ≠ kc msg ⟨.head, .cut 0⟩
+#guard kc msg flagsA ≠ kc msg ⟨1, 8⟩
+#guard kc msg flagsA ≠ kc msg ⟨0, 9⟩
+#guard kc msg ⟨3, 8⟩ ≠ kc msg ⟨4, 8⟩
+#guard kc msg ⟨2, 0⟩ ≠ kc msg ⟨2, 1⟩
+#guard kc msg ⟨2, 3⟩ ≠ kc msg ⟨2, 10⟩
 #guard kc msg flagsA ≠ .keccak msg (addressOfIndex 10) (addressOfIndex 13) flagsA
 #guard kc msg flagsA ≠ .keccak msg (addressOfIndex 9) (addressOfIndex 14) flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) ≠ LeanIsaInstruction.deref 1 g

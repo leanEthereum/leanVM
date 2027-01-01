@@ -241,7 +241,7 @@ theorem frame_core (hm : MemOk rd) {G nb : ℕ} (hB : 16 * (claimCells * G) = ra
     (hs0 : slot0 = entries * gen ^ O) {gaps cells : List E} (hl : cells.length = claimCells * G)
     (hcl : ∀ j < G, MonoClaimAt rd slot0 mark gaps j cells)
     (hcS : LoadHolds rd rec (monoRec + keccakState) (slotW slot0 gaps G * gen ^ (slotCells * G)))
-    {out : List E} (hch : ChainR init cells nb (.state .even) out)
+    {out : List E} (hch : ChainR init cells nb 0 out)
     (ht : RecAt rd (rec * gen ^ monoRec) out) :
     ∃ (os : List ℕ) (O' : ℕ), os.length = G ∧ MonoWalk O os O' ∧
       MonoAt rd entries mark os cells ∧ RecOk rd (rec * gen ^ monoRec) entries O' ∧

@@ -164,7 +164,7 @@ theorem frame_honest {G nb S B : ℕ} {cells : List E} (hB : 16 * (claimCells * 
     (hout : RecState rd p (absorbChunks (B + nb) zeroState (cellsBytes (cells.take (claimCells * (S + G))))))
     (hx : claimCells * (S + G) ≤ cells.length) (hcs : ∀ x ∈ cells, x.limb 2 = 0) :
     ∃ out, ChainR (stateCells (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))))
-      ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * S + i) 0) nb (.state .even) out ∧
+      ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * S + i) 0) nb 0 out ∧
       RecAt rd p out := by
   have hx' : claimCells * S + claimCells * G ≤ cells.length := by rw [Nat.mul_add] at hx; exact hx
   rw [map_getD_slice hx']

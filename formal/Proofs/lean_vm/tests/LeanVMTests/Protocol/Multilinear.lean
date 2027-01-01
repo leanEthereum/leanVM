@@ -318,13 +318,13 @@ example (w : Vector E 4) : eval₂Mle (bytecodeColumn singletonColumnProgram).va
 
 /-! ### Sixteen instructions against the Rust encoder -/
 
-/-- The flags of the first `KECCAK`: a block in the odd layout writing its state whole in the odd
-layout, flag word `2^1 + 2^9 = 514`. -/
-def flagsA : KeccakFlags := ⟨.odd, .state .odd⟩
+/-- The flags of the first `KECCAK`: a block in layout `1` writing its state whole in layout
+`1`, flag word `2^1 + 2^9 = 514`. -/
+def flagsA : KeccakFlags := ⟨1, 1⟩
 
 /-- The flags of the second: a signature hash's first block, writing a value cut at byte `14`, flag
 word `2^2 + 2^(18 + 3) = 2097156`. -/
-def flagsB : KeccakFlags := ⟨.head, .cut 3⟩
+def flagsB : KeccakFlags := ⟨2, 13⟩
 
 /-- Sixteen instructions of the six kinds, with distinct operands among `K.ofBits 1` to
 `K.ofBits 67` in order of appearance (`K.ofBits 10`, `37` and `64` unused), three `DEREF`s

@@ -441,31 +441,30 @@ def selectedLimbC (limbs : List (ℕ × List (ℕ × ℕ))) : FormC :=
 def flushesKeccakC : FlushesC :=
   let c := fun name ↦ keccakHeadAt + columnIndexByName keccakHead name
   let fp := c "fp"
-  -- word `k` of the rows `modes`, pairs of the words' sizes and a flag's bit
-  let word := fun (lanesAt runsAt : ℕ) runs (modes : List (List ℕ × ℕ)) (k : ℕ) ↦
-    (List.range 3).map fun i ↦ selectedLimbC (modes.map fun (sizes, bit) ↦
+  -- word `k < 9` over `layouts`, pairs of the words' sizes and a flag's bit
+  let word := fun (lanesAt runsAt : ℕ) runs (layouts : List (List ℕ × ℕ)) (k : ℕ) ↦
+    (List.range 3).map fun i ↦ selectedLimbC (layouts.map fun (sizes, bit) ↦
       (keccakInw + bit, limbColumns lanesAt runsAt runs (wordRun sizes k) i))
-  let capacity := fun (lanesAt k : ℕ) ↦
+  let lastWord := fun (lanesAt k : ℕ) ↦
     [FormC.col (lanesAt + 17 + 2 * k), FormC.col (lanesAt + 18 + 2 * k), FormC.const .zero]
   let f : FlushesC := {}
   let f := f.stateStep (c "pc") fp
   let f := f.bytecode (c "pc") (keccakCnt + keccakCounts) opKeccak
-    ((List.range keccakMessageWords).map (fun k ↦ FormC.col (c "o_0" + k)) ++
-      [FormC.col (c "o_cap"), FormC.col (c "o_out"), FormC.col (c "F")])
-  let f := (List.range keccakMessageWords).foldl (fun f k ↦
+    ((List.range 9).map (fun k ↦ FormC.col (c "o_0" + k)) ++
+      [FormC.col (c "o_9"), FormC.col (c "o_out"), FormC.col (c "F")])
+  let f := (List.range 9).foldl (fun f k ↦
     f.memory (FormC.prod fp (c "o_0" + k)) (keccakCnt + k)
-      (word keccakIn (keccakInw + keccakFlagCount) inputRuns keccakReads.zipIdx k)) f
-  let f := (List.range keccakCapacityWords).foldl (fun f k ↦
-    f.memory (FormC.prod fp (c "o_cap") k) (keccakCnt + keccakMessageWords + k)
-      (capacity keccakIn k)) f
-  (List.range keccakStateWords).foldl (fun f k ↦
-    let modes := (keccakWrites.zipIdx keccakLayouts.length).filter (k < ·.1.length)
+      (word keccakIn (keccakInw + keccakFlagCount) inputRuns keccakInputLayouts.zipIdx k)) f
+  let f := (List.range 4).foldl (fun f k ↦
+    f.memory (FormC.prod fp (c "o_9") k) (keccakCnt + 9 + k) (lastWord keccakIn k)) f
+  (List.range 13).foldl (fun f k ↦
+    let layouts := (keccakOutputLayouts.zipIdx keccakInputLayouts.length).filter (k < ·.1.length)
     let address := FormC.prod fp (c "o_out") k
-    let count := keccakCnt + keccakStateWords + k
-    let values := if k < keccakMessageWords then word keccakOut (keccakOut + 25) outputRuns modes k
-      else capacity keccakOut (k - keccakMessageWords)
+    let count := keccakCnt + 13 + k
+    let values := if k < 9 then word keccakOut (keccakOut + 25) outputRuns layouts k
+      else lastWord keccakOut (k - 9)
     if k = 0 then f.memory address count values
-    else f.memoryIfAny (modes.map (keccakInw + ·.2)) address count values) f
+    else f.memoryIfAny (layouts.map (keccakInw + ·.2)) address count values) f
 
 /-- The tables' flushes, symbolically, in opcode order. -/
 def flushesC : Fin 6 → FlushesC

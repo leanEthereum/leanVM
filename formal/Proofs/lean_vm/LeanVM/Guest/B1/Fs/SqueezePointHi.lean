@@ -28,7 +28,7 @@ per_index spf_holds (k : 24, 6 + spfDeployed.length) : ∀ (rd : Reader) (args r
   rw [rel_iff_fnSem (coreProgram_find?_nth (n := spfName k) (j := idx% «squeeze_point_from__L{k}»)
     (f := Fn.«squeeze_point_from__L{k}».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_even] <;>
+    vc [word_zero, word_one, word_y_sq, limb_zero, -keccakWrites_0] <;>
     first | exact spf_iff k (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 end

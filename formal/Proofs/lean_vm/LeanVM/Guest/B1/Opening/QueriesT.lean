@@ -164,7 +164,7 @@ def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
 the next block's layout, the last block the digest's two cells. -/
 def oqBlockFlags (s : Oq) (k : ℕ) : KeccakFlags :=
   ⟨Keccak.cellLayout (Keccak.inLayout k),
-    if k + 1 = s.B then .two else .state (Keccak.cellLayout (Keccak.inLayout (k + 1)))⟩
+    if k + 1 = s.B then 8 else .asInput (Keccak.cellLayout (Keccak.inLayout (k + 1)))⟩
 
 /-- Block `k` of the leaf hash: block `0` reads the leaf's first nine words over the zero capacity
 (the run's cells `1` to `4`), a later block the previous output's cells plus its own. -/
@@ -251,8 +251,8 @@ def oqArmC (s : Oq) (A : ℕ) (pad : Bool) (i a r : ℕ) : ℕ :=
   if a = 0 then oqWk s A pad i + r else oqWk s A pad i + 7 + 6 * (a - 1) + r
 
 /-- One level `l` of an arm: the node hashed with its sibling on the side the bit names
-(`keccak(node, sib)` at bit `0`, `keccak(sib, node)` at `1`) into the node above, one block in the
-even layout writing the digest's two cells: the zero/padding run at `pr` gives the padding `0x01` (its cell `0`), the
+(`keccak(node, sib)` at bit `0`, `keccak(sib, node)` at `1`) into the node above, one block in layout
+`0` writing the digest's two cells: the zero/padding run at `pr` gives the padding `0x01` (its cell `0`), the
 zeros after it (its cell `1`) and the zero capacity (its cells `1` to `4`), the `0x80` constant at `c` cell `8`. -/
 def oqStepT (A d0 pr l c : ℕ) (bit : Bool) : List Stmt :=
   let n := oqNode A d0 l
@@ -261,7 +261,7 @@ def oqStepT (A d0 pr l c : ℕ) (bit : Bool) : List Stmt :=
     .atom (.keccak ((if bit then [V.n sb, .n (sb + 1), .n n, .n (n + 1)]
         else [V.n n, .n (n + 1), .n sb, .n (sb + 1)]) ++
       [V.n pr, .n (pr + 1), .n (pr + 1), .n (pr + 1), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
-      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] (.mk .even .two))]
+      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] (.mk 0 8))]
 
 /-- Arm `a` of window `i` (`walk_window`): its six levels, the order bits `a`'s, then the node
 reached copied into the dispatch's result. The run's cells are numbered from `A`, the values after

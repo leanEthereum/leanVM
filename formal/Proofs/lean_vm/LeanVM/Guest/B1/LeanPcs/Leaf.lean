@@ -125,7 +125,7 @@ theorem mem_leafHashT_half {j : ℕ} (hj : 2 * j + 1 < B) {s : Stmt}
 block, an odd one, and ends it: that block writes the frame's thirteen values from `lfOut m B kL (B - 1) 0`. -/
 theorem leafHash_chainR (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 < m) (hm' : m + 2 ≤ 17 * B / 2)
     (hA : ∀ a, Stmt.atom a ∈ leafHashT m B pr kL → a.Holds rd σ) :
-    Digest.ChainR [] (leafMsg m B σ) B (.state .odd)
+    Digest.ChainR [] (leafMsg m B σ) B 1
       ((List.range 13).map fun c ↦ σ (.n (lfOut m B kL (B - 1) c))) := by
   obtain ⟨P, hP⟩ : ∃ P, P = leafMsg m B σ := ⟨_, rfl⟩
   rw [← hP]
@@ -231,7 +231,7 @@ theorem leafHash_chainR (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 
     rw [hout, ← hins]
     exact ⟨by rw [List.length_map]; exact hK.1, by rw [List.length_map]; exact hK.2.1, hK.2.2⟩
 
-/-- **A leaf's hash**: its last state's thirteen cells hold the state after the padded row, in the odd layout, and the
+/-- **A leaf's hash**: its last state's thirteen cells hold the state after the padded row, in layout `1`, and the
 row's cells have zero top limbs. -/
 theorem leafHash_sound (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 < m) (hm' : m + 2 ≤ 17 * B / 2)
     (hA : ∀ a, Stmt.atom a ∈ leafHashT m B pr kL → a.Holds rd σ) :
@@ -250,7 +250,7 @@ end Hash
 /-! ## The leaf's node behind its address -/
 
 /-- **A state's node behind the address of its cells**: where the thirteen values from `o` hold a
-state's cells in the odd layout, their run's address reads the state's digest as a node. -/
+state's cells in layout `1`, their run's address reads the state's digest as a node. -/
 theorem nodeIf_of_frameAddr {p : V} {o : ℕ} {S : KeccakState}
     (hF : (Atom.frameAddr p ((List.range 13).map fun c ↦ V.n (o + c))).Holds rd σ)
     (hS : ∀ c : Fin 13, σ (.n (o + c)) = cellsOfState S true c) :
@@ -263,7 +263,7 @@ theorem nodeIf_of_frameAddr {p : V} {o : ℕ} {S : KeccakState}
     digestOdd_digest320Of S ⟨k, by omega⟩ hk3]
   exact List.getD_eq_getElem _ _ hk
 
-/-- A state's digest read off its first three cells in the odd layout. -/
+/-- A state's digest read off its first three cells in layout `1`. -/
 theorem nodeOfCells_state {o : ℕ} {S : KeccakState}
     (hS : ∀ c : Fin 13, σ (.n (o + c)) = cellsOfState S true c) :
     nodeOfCells (σ (.n o)) (σ (.n (o + 1))) (σ (.n (o + 2))) = digest320Of S := by
@@ -309,7 +309,7 @@ private theorem leafRow_zero (σ : Val) : leafRow 0 σ = l0Row 0 2 σ := by
   rw [l0Row, ← h, List.take_of_length_le (by rw [h, length_l0Limbs]; decide)]
 
 /-- **`lean_pcs_leaf0`'s hash**: the last state's cells hold the state after the hinted cells and
-the padding, in the odd layout, and the hinted cells' top limbs are zero. -/
+the padding, in layout `1`, and the hinted cells' top limbs are zero. -/
 theorem leanPcsLeaf0H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0H → a.Holds rd σ) :
     (∀ c : Fin 13, σ (.n (val% «lean_pcs_leaf0» "digest" + c)) =
       cellsOfState (absorbChunks 4 zeroState (cellsBytes
@@ -384,7 +384,7 @@ theorem leanPcsLeaf1A_atoms : AllAtoms leanPcsLeaf1A :=
   allAtoms_append leanPcsLeaf1R_atoms (leafEnd_atoms _ _)
 
 /-- **`lean_pcs_leaf1`'s hash**: the last state's cells hold the state after the hinted cells and
-the padding, in the odd layout, and the hinted cells' top limbs are zero. -/
+the padding, in layout `1`, and the hinted cells' top limbs are zero. -/
 theorem leanPcsLeaf1H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf1H → a.Holds rd σ) :
     (∀ c : Fin 13, σ (.n (val% «lean_pcs_leaf1» "digest" + c)) =
       cellsOfState (absorbChunks 6 zeroState (cellsBytes

@@ -395,7 +395,7 @@ theorem keccak_opRow_gates (env : Environment K)
 
 /-- A `KECCAK` row's bytecode coordinates are its instruction's entry. -/
 theorem keccakRecOf_e (r : KeccakRow K) (f : KeccakFlags) (hf : r.fword = keccakFlagWord f) :
-    (keccakRecOf r).e = busEntry (.keccak r.om r.ocap r.oout f) :=
+    (keccakRecOf r).e = busEntry (.keccak r.om r.o9 r.oout f) :=
   KeccakRow.entry_eq hf
 
 /-- A `KECCAK` row steps to the fall-through under its words, its constraints and its pull
@@ -414,7 +414,7 @@ theorem keccak_opRow_step (env : Environment K)
   obtain ⟨f, hf, hb⟩ := keccak_row_bound env ha hc hg
   have hv : KeccakRowValid ((opcodeComponent keccakTable).rowInput env) := ha
   generalize (opcodeComponent keccakTable).rowInput env = r at hf hb hv ⊢
-  exact ⟨.keccak r.om r.ocap r.oout f, keccakRecOf_e r f hf, executeWith_keccak_of_row hb,
+  exact ⟨.keccak r.om r.o9 r.oout f, keccakRecOf_e r f hf, executeWith_keccak_of_row hb,
     fun _ ↦ rfl⟩
 
 /-- **A `KECCAK` row has the shape and, under the guarantees, steps**: it moves to the

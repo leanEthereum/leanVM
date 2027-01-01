@@ -182,7 +182,7 @@ theorem lvl_cells {c0 : ℕ} (h : ∀ a ∈ lvlPure c0, a.Holds rd σ) {l r : Le
 
 /-- The input of the loop's `KECCAK` exists. -/
 theorem lvl_input {c0 : ℕ} {l r : LeanPcs.Digest320} (hc : (lvlIns c0).map σ = capPairCells l r) :
-    ∃ input, keccakInput shFlagsL.read (cellsOf ((lvlIns c0).map σ)) = some input := by
+    ∃ input, keccakInput shFlagsL.input (cellsOf ((lvlIns c0).map σ)) = some input := by
   rw [hc]
   exact ⟨_, (keccakInput_cells (odd := true)).mpr ⟨⟨fun c => by fin_cases c <;> rfl, rfl⟩, rfl⟩⟩
 

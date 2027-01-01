@@ -317,7 +317,7 @@ def digest : List UInt8 := digestBytes (keccak256 stream)
 end KeccakWords
 
 open KeccakWords in
-/-- `keccak_row` on byte words, each hash one `KECCAK`. `Th1` reads the `head` layout (the header in three words of 16, 18 and 8 bytes, a 20-byte value one word, the padding's `0x01` and `0x80` constant words) and writes one word (`value`). `Th2` reads `Th1` as a value and writes its own cut at byte 14 (`cut`), the two words a stream takes of a value across its blocks. The stream's first block reads `head` and writes its state in the next block's layout (`state`, `out_packed`); the second reads `packed` at byte 6, each word the stream's added to the state's, the capacity in place, and writes the digest's two cells (`two`). Published: `H(stream)`. -/
+/-- `keccak_row` on byte words, each hash one `KECCAK`. `Th1` is in input layout 2 (the header in three words of 16, 18 and 8 bytes, a 20-byte value one word, the padding's `0x01` and `0x80` constant words) and output layout 9, one word. `Th2` reads `Th1` as a value and writes its own cut at byte 14 (output layout 13), the two words a stream takes of a value across its blocks. The stream's first block, in input layout 2, writes its state in the next block's layout, 4, whose first word holds 6 bytes; the second reads it, each word the stream's added to the state's, the capacity in place, and writes the digest's two cells (output layout 8). Published: `H(stream)`. -/
 def keccakWords : TestProgram where
   name := "keccak_words"
   publicInput := [natWord (le digest 0 16), natWord (le digest 16 32)]
@@ -327,26 +327,26 @@ def keccakWords : TestProgram where
     let h2 := le header 34 42
     let xw := le x 0 20
     let yw := le y 0 20
-    -- the closing 0x80, byte 135 of a block: byte 13 of `head`'s word 7, byte 9 of word 7 packed at 6
+    -- the closing 0x80, byte 135 of a block: byte 13 of word 7 in input layout 2, byte 9 of word 7 in input layout 4
     let closeHead : Nat := 0x80 * 2 ^ (8 * 13)
-    let closePacked : Nat := 0x80 * 2 ^ (8 * 9)
+    let closeLater : Nat := 0x80 * 2 ^ (8 * 9)
     let t1 ← B.stackBuf 1
-    keccak_row [h0, h1, h2, xw, 1, 0, 0, closeHead] t1 (head := 1) (value := 1)
+    keccak_row [h0, h1, h2, xw, 1, 0, 0, closeHead] t1 (input := 2) (output := 9)
     let t2 ← B.stackBuf 2
-    keccak_row [h0, h1, h2, t1[0], yw, 1, 0, closeHead] t2 (head := 1) (cut := 14)
+    keccak_row [h0, h1, h2, t1[0], yw, 1, 0, closeHead] t2 (input := 2) (output := 13)
     let c0 := le consts 0 20
     let c1 := le consts 20 40
     let c2 := le consts 40 60
     let c3 := le consts 60 80
     let st ← B.stackBuf 13
-    keccak_row [h0, h1, h2, c0, c1, c2, c3, t2[0]] st (head := 1) (state := 1) (out_packed := 6)
+    keccak_row [h0, h1, h2, c0, c1, c2, c3, t2[0]] st (input := 2) (output := 4)
     let out ← B.stackBuf 2
-    keccak_row [st[0] + t2[1], st[1] + t1[0], st[2] + yw, st[3] + 1, st[4], st[5], st[6], st[7] + closePacked, st[8]] out (cap := st[9:13]) (packed := 6) (two := 1)
+    keccak_row [st[0] + t2[1], st[1] + t1[0], st[2] + yw, st[3] + 1, st[4], st[5], st[6], st[7] + closeLater, st[8]] out (cap := st[9:13]) (input := 4) (output := 8)
     publish out[0] out[1]])]
 
 /-! ## A stream of values over six blocks
 
-The bytes of `keccak_stream`: the header, then 38 values of 20 bytes, 802 bytes in six blocks. Block `b ≥ 1` starts `(2 + 4b) mod 20` bytes into a value, so the five later blocks read the five packed layouts, and the five values across two blocks are cut at 14, 10, 6, 2 and 18 bytes. -/
+The bytes of `keccak_stream`: the header, then 38 values of 20 bytes, 802 bytes in six blocks. Block `b ≥ 1` starts `(2 + 4b) mod 20` bytes into a value, so the five later blocks are in input layouts 3 to 7, and the five values across two blocks are cut at 14, 10, 6, 2 and 18 bytes. -/
 
 namespace KeccakStream
 
@@ -377,15 +377,15 @@ def consts : List UInt8 :=
   ((known ++ List.replicate (blocks * 136 - known.length) 0).modify known.length (· ^^^ padFirst)).modify
     (blocks * 136 - 1) (· ^^^ padLast)
 
-/-- The layout block `b` is read in: `head`, then packed at `(2 + 4b) mod 20`. -/
-def layout (b : Nat) : LeanVM.Semantics.KeccakLayout :=
-  if b = 0 then .head else .packed (Fin.ofNat 5 ((2 + 4 * b) % 20 / 4))
+/-- The input layout of block `b`: `2`, then that whose first word holds `(2 + 4b) mod 20` bytes. -/
+def layout (b : Nat) : LeanVM.Semantics.KeccakInputLayout :=
+  if b = 0 then 2 else Fin.ofNat 8 (3 + (2 + 4 * b) % 20 / 4)
 
 end KeccakStream
 
 open KeccakWords (header le) in
 open KeccakStream in
-/-- A stream hash as a signature's key compression runs it, the rows built by the builder (`B.keccakRow`). Each value across two blocks is a hash cut where its first block ends (`cut`), its two words read by the two blocks. Block 0 reads `head` and each later block the packed layout its offset gives, every word the stream's (a constant, or a cut value's part) added to the state's, which the block before wrote in that layout (`state`, `out_packed`); the last block writes the digest's two cells (`two`). Published: `H(stream)`. -/
+/-- A stream hash as a signature's key compression runs it, the rows built by the builder (`B.keccakRow`). Each value across two blocks is a hash cut where its first block ends, its two words read by the two blocks. Each block is read in its input layout (`layout`), every word the stream's (a constant, or a cut value's part) added to the state's, which the block before wrote in that layout; the last block writes the digest's two cells. Published: `H(stream)`. -/
 def keccakStream : TestProgram where
   name := "keccak_stream"
   publicInput := [natWord (le digest 0 16), natWord (le digest 16 32)]
@@ -400,7 +400,7 @@ def keccakStream : TestProgram where
       if across j then
         let x := le (seed j) 0 20
         let parts ← B.stackBuf 2
-        keccak_row [h0, h1, h2, x, 1, 0, 0, closeHead] parts (head := 1) (cut := 136 - start j % 136)
+        keccak_row [h0, h1, h2, x, 1, 0, 0, closeHead] parts (input := 2) (output := 10 + (136 - start j % 136) / 4)
         cuts := cuts ++ [(j, parts)]
     let mut st : List V := []
     for b in [0:blocks] do
@@ -419,8 +419,7 @@ def keccakStream : TestProgram where
       let last := b + 1 == blocks
       let dst ← B.stackBuf (if last then 2 else 13)
       B.keccakRow (.words ws) dst
-        { head := b == 0, packed := if b = 0 then 0 else (2 + 4 * b) % 20, state := !last, two := last,
-          outPacked := if last then 0 else (2 + 4 * (b + 1)) % 20 }
+        (input := layout b) (output := if last then 8 else layout (b + 1))
         (cap := if b = 0 then none else some (.frame (st.drop 9)))
       st := dst
     publish st[0] st[1]])]

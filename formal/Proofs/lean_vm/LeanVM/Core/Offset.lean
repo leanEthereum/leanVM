@@ -31,25 +31,14 @@ inductive OffsetInstruction
   | deref (o1 o2 o3 : ℕ)
   /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
   | jump (oc od of : ℕ)
-  /-- `KECCAK`: its nine message words `fp[o0], …, fp[o8]` and its four capacity cells `fp[cap + k]`
-  (`k < 4`) are read, and the output words from `fp[out]` on are written, as `flags` say
-  (`executeWith`). -/
-  | keccak (o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ) (flags : KeccakFlags)
+  /-- `KECCAK`: the thirteen words `fp[o0], …, fp[o8]` and `fp[o9 + k]` (`k < 4`) are read, and the
+  words from `fp[out]` on are written, in the layouts `flags` name (`executeWith`). -/
+  | keccak (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ) (flags : KeccakFlags)
   deriving DecidableEq
 
-/-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
-`KeccakFlags`, by the names of the tables' rows: `(.mk .head .value)`, `(.mk (.packed 1) (.state (.packed 2)))`. -/
-def keccakFlagsTerm (f : KeccakFlags) : String :=
-  let layout : ℕ → String
-    | 0 => ".even"
-    | 1 => ".odd"
-    | 2 => ".head"
-    | l => s!"(.packed {l - 3})"
-  let write := match f.write.val with
-    | 8 => ".two"
-    | 9 => ".value"
-    | w => if w < 8 then s!"(.state {layout w})" else s!"(.cut {w - 10})"
-  s!"(.mk {layout f.read.val} {write})"
+/-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is `KeccakFlags`, the numbers of
+its layouts: `(.mk 2 9)`. -/
+def keccakFlagsTerm (f : KeccakFlags) : String := s!"(.mk {f.input.val} {f.output.val})"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
 def OffsetInstruction.padding : OffsetInstruction := .set 0 0 0 0
@@ -65,11 +54,11 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .set o k0 k1 k2 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1 k2)
   | .deref o1 o2 o3 => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3)
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
-  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out flags =>
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out flags =>
       .keccak
         #v[addressOfIndex o0, addressOfIndex o1, addressOfIndex o2, addressOfIndex o3, addressOfIndex o4,
           addressOfIndex o5, addressOfIndex o6, addressOfIndex o7, addressOfIndex o8]
-        (addressOfIndex cap) (addressOfIndex out) flags
+        (addressOfIndex o9) (addressOfIndex out) flags
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :

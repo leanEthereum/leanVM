@@ -19,7 +19,7 @@ import Mathlib.Tactic.Ring
 /-!
 # leanXMSS's digest row
 
-`xDigCmd` is one `KECCAK` in the even layout over a zero capacity, writing its value. Its nine cells
+`xDigCmd` is one `KECCAK` in layout `0` over a zero capacity, writing its value. Its nine cells
 are the digest input `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `124` bytes, then `0x01`, zeros and
 `0x80` (the padding): `R`'s first sixteen bytes `rnd[0]`, `R`'s last four, `P`, the root and
 `FRAME`'s first four bytes in the cells `claim_cells` builds (`Hint.Words.gdg_eq`), `FRAME`'s other
@@ -189,10 +189,10 @@ theorem digest_row (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg.b
     · exact (congrArg (E.limb · 2) e6).trans rfl
     · exact (congrArg (E.limb · 2) ((congrArg (gdg7 _) c.tail_eval).trans e7)).trans rfl
     · exact (by decide +kernel : (word (2 ^ 63) 0).limb 2 = 0)
-  have hrow := evenRow_iff (w := .value) (outs := [ρ .dig])
+  have hrow := evenRow_iff (w := 9) (outs := [ρ .dig])
     (cells := ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
       List (Tm XName)).map (Tm.eval ρ)) rfl
-  rw [show (_ : List E).getD 8 0 = word (2 ^ 63) 0 from rfl, ht, c.digest_cells hm, keccakWrites_value rfl, ← hh] at hrow
+  rw [show (_ : List E).getD 8 0 = word (2 ^ 63) 0 from rfl, ht, c.digest_cells hm, keccakWrites_9 rfl, ← hh] at hrow
   exact ⟨fun h ↦ hrow.mp h.2.2, fun h ↦ ⟨rfl, rfl, hrow.mpr h⟩⟩
 
 end XmssWords

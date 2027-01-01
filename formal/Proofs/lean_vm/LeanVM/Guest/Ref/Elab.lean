@@ -44,29 +44,15 @@ partial def decNat (e : Expr) : MetaM Nat := do
     | (``OfNat.ofNat, #[_, n, _]) => decNat n
     | _ => throwError "decNat: {e}"
 
-/-- A split `p < 5`. -/
-private def decFin5 (e : Expr) : MetaM (Fin 5) := do
-  let n ← decNat e
-  if h : n < 5 then return ⟨n, h⟩ else throwError "decFin5: {e}"
+/-- A layout, by its number. -/
+private def decFin {n : Nat} (e : Expr) : MetaM (Fin n) := do
+  let i ← decNat e
+  if h : i < n then return ⟨i, h⟩ else throwError "decFin: {e}"
 
-/-- A `KECCAK`'s flags, from `KeccakFlags.mk` of a read layout and a write mode (or a definition naming them). -/
+/-- A `KECCAK`'s flags, from `KeccakFlags.mk` of an input layout and an output layout (or a definition naming them). -/
 private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := do
-  let read (e : Expr) : MetaM LeanVM.Semantics.KeccakLayout := do
-    match e.getAppFnArgs with
-    | (``LeanVM.Semantics.KeccakLayout.even, _) => return .even
-    | (``LeanVM.Semantics.KeccakLayout.odd, _) => return .odd
-    | (``LeanVM.Semantics.KeccakLayout.head, _) => return .head
-    | (``LeanVM.Semantics.KeccakLayout.packed, #[p]) => return .packed (← decFin5 p)
-    | _ => throwError "decFlags: {e}"
-  let write (e : Expr) : MetaM LeanVM.Semantics.KeccakWrite := do
-    match e.getAppFnArgs with
-    | (``LeanVM.Semantics.KeccakWrite.state, #[o]) => return .state (← read o)
-    | (``LeanVM.Semantics.KeccakWrite.two, _) => return .two
-    | (``LeanVM.Semantics.KeccakWrite.value, _) => return .value
-    | (``LeanVM.Semantics.KeccakWrite.cut, #[p]) => return .cut (← decFin5 p)
-    | _ => throwError "decFlags: {e}"
   match e.getAppFnArgs with
-  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← read r, ← write w⟩
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← decFin r, ← decFin w⟩
   | _ => match e with
     | .const n _ =>
         let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "decFlags: {n}"
@@ -140,20 +126,9 @@ def eE (w : E) : Expr :=
   mkApp3 (mkConst ``word) (mkNatLit (w.limb 0).toBitVec.toNat) (mkNatLit (w.limb 1).toBitVec.toNat)
     (mkNatLit (w.limb 2).toBitVec.toNat)
 
-/-- The term of a `KECCAK`'s flags: `KeccakFlags.mk` of its read layout and its write mode. -/
+/-- The term of a `KECCAK`'s flags: `KeccakFlags.mk` of its input layout and its output layout. -/
 def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
-  let split (n : Name) (p : Nat) : Expr := mkApp (mkConst n) (toExpr (Fin.ofNat 5 p))
-  let layout (l : Nat) : Expr := match l with
-    | 0 => mkConst ``LeanVM.Semantics.KeccakLayout.even
-    | 1 => mkConst ``LeanVM.Semantics.KeccakLayout.odd
-    | 2 => mkConst ``LeanVM.Semantics.KeccakLayout.head
-    | l => split ``LeanVM.Semantics.KeccakLayout.packed (l - 3)
-  let write : Expr := match f.write with
-    | 8 => mkConst ``LeanVM.Semantics.KeccakWrite.two
-    | 9 => mkConst ``LeanVM.Semantics.KeccakWrite.value
-    | w => if w.val < 8 then mkApp (mkConst ``LeanVM.Semantics.KeccakWrite.state) (layout w.val)
-        else split ``LeanVM.Semantics.KeccakWrite.cut (w.val - 10)
-  mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) (layout f.read.val) write
+  mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) (toExpr f.input) (toExpr f.output)
 
 /-- The term of a term over names. -/
 def tmE {X : Type} [ToExpr X] : Tm X → Expr

@@ -205,12 +205,12 @@ theorem rangeWordD_eq (bytes : List UInt8) (r : ℕ × ℕ) :
 
 /-- The number of the bytes that the words `cs` hold in a layout, one word after the other: `none`
 if a word is not zero beyond the bytes it holds. -/
-def packWordsD (read : KeccakLayout) (cells : Fin 13 → E) : List (Fin 13) → Option ℕ
+def packWordsD (layout : KeccakInputLayout) (cells : Fin 13 → E) : List (Fin 13) → Option ℕ
   | [] => some 0
   | c :: cs =>
-    match packWordsD read cells cs with
+    match packWordsD layout cells cs with
     | some n =>
-      let r := read.range c.val
+      let r := layout.range c.val
       let w := 2 ^ (8 * (r.2 - r.1))
       let x := wordNumD (cells c)
       if x < w then some (x + w * n) else none
@@ -218,9 +218,9 @@ def packWordsD (read : KeccakLayout) (cells : Fin 13 → E) : List (Fin 13) → 
 
 /-- **`keccakInput`, off the words' number**: the words `cs`, every one, packed (`packWordsD`),
 then the number's lanes. -/
-def keccakInputD (read : KeccakLayout) (cells : Fin 13 → E) (cs : List (Fin 13)) :
+def keccakInputD (layout : KeccakInputLayout) (cells : Fin 13 → E) (cs : List (Fin 13)) :
     Option KeccakState :=
-  match packWordsD read cells cs with
+  match packWordsD layout cells cs with
   | some n => some (unpackState n)
   | none => none
 
@@ -231,25 +231,25 @@ theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
   split <;> rfl
 
 /-- A word holds at most its `24` bytes. -/
-theorem range_len_le (l : KeccakLayout) (c : Fin 13) : (l.range c).2 - (l.range c).1 ≤ 24 := by
+theorem range_len_le (l : KeccakInputLayout) (c : Fin 13) : (l.range c).2 - (l.range c).1 ≤ 24 := by
   have := l.range_le c c.isLt
   omega
 
 /-- **The words, packed**: the number of the bytes they hold, if each is zero beyond them. -/
-theorem packWordsD_eq (read : KeccakLayout) (cells : Fin 13 → E) : ∀ cs : List (Fin 13),
-    packWordsD read cells cs =
+theorem packWordsD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) : ∀ cs : List (Fin 13),
+    packWordsD layout cells cs =
       if cs.all fun c ↦
-          ((cells c).toBytes.drop ((read.range c).2 - (read.range c).1)).all (· == 0) then
+          ((cells c).toBytes.drop ((layout.range c).2 - (layout.range c).1)).all (· == 0) then
         some (bytesNum (cs.flatMap fun c ↦
-          (cells c).toBytes.take ((read.range c).2 - (read.range c).1)))
+          (cells c).toBytes.take ((layout.range c).2 - (layout.range c).1)))
       else none
   | [] => rfl
   | c :: cs => by
-    have hn := range_len_le read c
+    have hn := range_len_le layout c
     have hl : (cells c).toBytes.length = 24 := rfl
-    rw [packWordsD, packWordsD_eq read cells cs, List.all_cons, List.flatMap_cons]
+    rw [packWordsD, packWordsD_eq layout cells cs, List.all_cons, List.flatMap_cons]
     dsimp only
-    generalize (read.range c).2 - (read.range c).1 = n at *
+    generalize (layout.range c).2 - (layout.range c).1 = n at *
     have hc : ((cells c).toBytes.drop n).all (· == 0) = true ↔
         wordNumD (cells c) < 2 ^ (8 * n) := by
       rw [bytesNum_eq_zero, bytesNum_drop, bytesNum_toBytes, Nat.shiftRight_eq_div_pow,
@@ -264,8 +264,8 @@ theorem packWordsD_eq (read : KeccakLayout) (cells : Fin 13 → E) : ∀ cs : Li
         ↓reduceIte]
 
 /-- **`keccakInputD` is `keccakInput`.** -/
-theorem keccakInputD_eq (read : KeccakLayout) (cells : Fin 13 → E) :
-    keccakInputD read cells (List.finRange 13) = keccakInput read cells := by
+theorem keccakInputD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) :
+    keccakInputD layout cells (List.finRange 13) = keccakInput layout cells := by
   simp only [keccakInputD, packWordsD_eq, List.all_eq_true (l := List.finRange 13),
     List.mem_finRange, true_implies, keccakInput, Option.bind_eq_bind, guard_bind, Option.pure_def,
     unpackState, littleEndianLane_eq_laneOf]
@@ -274,14 +274,14 @@ theorem keccakInputD_eq (read : KeccakLayout) (cells : Fin 13 → E) :
 /-! ## The output -/
 
 /-- Word `k` written of the output `s` holds the bytes `ranges[k]` of its number. -/
-theorem keccakWritten_eq (write : KeccakWrite) (s : KeccakState) :
-    keccakWritten write s = write.ranges.map (rangeWordD (packState s)) := by
+theorem keccakWritten_eq (layout : KeccakOutputLayout) (s : KeccakState) :
+    keccakWritten layout s = layout.ranges.map (rangeWordD (packState s)) := by
   refine List.map_congr_left fun r _ ↦ ?_
   rw [← bytesNum_stateBytes, rangeWordD_eq]
 
-/-- A write mode writes at most thirteen words. -/
-theorem length_ranges_le (write : KeccakWrite) : write.ranges.length ≤ 13 := by
-  revert write; decide
+/-- An output layout writes at most thirteen words. -/
+theorem length_ranges_le (layout : KeccakOutputLayout) : layout.ranges.length ≤ 13 := by
+  revert layout; decide
 
 end
 

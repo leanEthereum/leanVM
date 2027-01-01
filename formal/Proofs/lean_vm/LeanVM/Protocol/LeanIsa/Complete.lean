@@ -163,7 +163,7 @@ theorem outCol_stackOf (o : Fin lit% keccakOutputWords) (x : Fin (2 ^ s.τ 5)) :
   rw [column_outCol_of_aux prog s _ (aux_stackOf prog s w), state_stackOf]
 
 /-- Run word `v` of the stack of a witness at step `x`: the word of the row's input lanes and its `F`
-(the `KECCAK` table's column `152`). -/
+(the `KECCAK` table's column `keccakFlagAt`). -/
 theorem inwCol_stackOf (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (inwCol v)).values.get x =
       (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
@@ -233,7 +233,7 @@ private theorem cellOf_eq (t : Air.Flat.Table K) {x : ℕ} (hx : x < t.table.len
   rw [cellOf, List.getElem?_eq_getElem hx]
   rfl
 
-/-- The input lanes of an executed `KECCAK` row of a witness are its cells `125 … 149`. -/
+/-- The input lanes of an executed `KECCAK` row of a witness are its cells from `keccakIn`. -/
 private theorem inLaneOf_executed (x : ℕ) (hx : x < s.rows 5) (l : Fin 25) :
     inLaneOf prog s w x l = cellOf (tableAt w 5) x (lit% keccakIn + l) := by
   simp [inLaneOf, hx]

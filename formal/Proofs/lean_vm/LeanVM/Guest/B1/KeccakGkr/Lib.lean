@@ -167,7 +167,7 @@ theorem permV {rate cap : List V} {o : ℕ} {s : Fs} (hr : rate.map σ = rateOf 
   exact permA_carried (S := s.state) (pend := s.pend) (by simp) (by rw [List.map_append, hr, hc])
     hk.2
 
-/-- The words a permutation of the sponge `s` reads are as the even layout says. -/
+/-- The words a permutation of the sponge `s` reads are as layout `0` says. -/
 theorem permV_even {rate cap : List V} {s : Fs} (hr : rate.map σ = rateOf s.pend) (hc : CapV σ cap s.state) :
     EvenCells ((rate ++ cap).map σ) := by
   rw [List.map_append, hr, hc]

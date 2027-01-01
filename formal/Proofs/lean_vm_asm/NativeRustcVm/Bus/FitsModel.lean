@@ -20,7 +20,7 @@ open NativeVm.Model LeanVM.Protocol.Verifier
 /-- Table `o`'s form of side `s`. -/
 def slot (F : Array (Array FormW)) (o s : Nat) : FormW := (F.getD o #[]).getD s #[]
 
-/-- A side's forms fit their `FormBuf`s (at most `148` terms): each block's form, and every form
+/-- A side's forms fit their `FormBuf`s (at most `formCapW` terms): each block's form, and every form
 after the side. -/
 def SideFits (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW) (SL : BusLayoutW)
     (fps w : Array EW) (beta : EW) (point : Array EW) (tree : EW) : Prop :=

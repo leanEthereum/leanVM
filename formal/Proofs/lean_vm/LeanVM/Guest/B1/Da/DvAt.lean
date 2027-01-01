@@ -307,7 +307,7 @@ noncomputable def dvKids (r L : ℕ) (syms : ℕ → ℕ → List E) (z : E) (bb
     fun _ => ⟨daLevelsName L, true, [gen ^ bb], [(bb, rootsCells r L syms)],
       Returns (digestOdd (daTree r L syms))⟩]
 
-/-- The thirteen cells of the state `S` in the odd layout, as `da_verify`'s last `KECCAK` writes
+/-- The thirteen cells of the state `S` in layout `1`, as `da_verify`'s last `KECCAK` writes
 it. -/
 def dvOut (S : KeccakState) : List E :=
   [stateCell S 0, stateCell S 1, stateCell S 2, stateCell S 3, stateCell S 4, stateCell S 5, stateCell S 6,
@@ -320,7 +320,7 @@ theorem keccakHolds_count (r : ℕ) (t : LeanPcs.Digest320) :
   · fin_cases c <;> rfl
   · rw [stateOfCells_countCells]
     generalize keccakF1600 (countBlock t r) = O
-    exact (keccakWrites_odd rfl).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact (keccakWrites_1 rfl).mpr ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `da_verify`'s valuation, its count table at `g^tb`, its roots' tree's root `t`, the state `S` its
 last `KECCAK` writes. -/

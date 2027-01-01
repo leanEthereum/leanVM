@@ -196,7 +196,7 @@ theorem nodeOfCells_eq {v0 v1 v2 : E} {d : Digest320} (h : [v0, v1, v2] = digest
 theorem digestOdd_inj {d d' : Digest320} (h : digestOdd d = digestOdd d') : d = d' := by
   rw [← nodeOfCells_digestOdd d, h, nodeOfCells_digestOdd]
 
-/-- The three words loaded at a hinted sibling's cells `0`, `2` and `1` are its even layout. -/
+/-- The three words loaded at a hinted sibling's cells `0`, `2` and `1` are its layout `0`. -/
 theorem sibCells {run : E} {n : ℕ} {s : Digest320}
     (h : ReadsIf rd (run * gen ^ n) (digestSib s)) {s0 s1 s2 : E} (h0 : LoadHolds rd run n s0)
     (h1 : LoadHolds rd run (n + 2) s1) (h2 : LoadHolds rd run (n + 1) s2) :

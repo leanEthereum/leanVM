@@ -1,8 +1,5 @@
 //! The KECCAK row model built from the instruction's description, on bytes, shared by the verifier's layout tests, the
-//! instruction set's and `bench/tests/identical_proofs.rs`. Of the implementation it takes only the names of the layouts
-//! and of the write modes, which the including module has in scope.
-
-use super::{RateLayout, WriteMode};
+//! instruction set's and `bench/tests/identical_proofs.rs`. It takes nothing of the implementation.
 
 /// A xorshift generator, the verifier having no dependencies.
 pub struct Rng(pub u64);
@@ -42,46 +39,38 @@ pub fn word_of(bytes: &[u8]) -> Word {
     [le(&b[..8]), le(&b[8..16]), le(&b[16..])]
 }
 
-/// The rate's bytes each of the nine words holds in `layout`, `[a, b)`.
-pub fn ranges(layout: RateLayout) -> [(usize, usize); 9] {
-    match layout {
-        RateLayout::Even => std::array::from_fn(|c| (16 * c, (16 * c + 16).min(136))),
-        RateLayout::Odd => std::array::from_fn(|c| ((16 * c).saturating_sub(8), 16 * c + 8)),
-        #[rustfmt::skip]
-        RateLayout::Head => [
-            (0, 16), (16, 34), (34, 42), (42, 62), (62, 82), (82, 102), (102, 122), (122, 136), (0, 0),
-        ],
-        RateLayout::Packed(s) => {
-            let mut ranges = [(0, 0); 9];
-            ranges[0] = (0, s);
-            let mut at = s;
-            for range in &mut ranges[1..] {
-                if at < 136 {
-                    *range = (at, (at + 20).min(136));
-                    at += 20;
-                }
-            }
-            ranges
-        }
+/// The bytes each of the thirteen words holds in input layout `i`. In layouts 3 to 7 the first holds `4 i - 10`, and
+/// the next eight twenty each up to byte 136.
+pub fn input_sizes(i: usize) -> Vec<usize> {
+    let mut sizes = match i {
+        0 => vec![16, 16, 16, 16, 16, 16, 16, 16, 8],
+        1 => vec![8, 16, 16, 16, 16, 16, 16, 16, 16],
+        2 => vec![16, 18, 8, 20, 20, 20, 20, 14, 0],
+        _ => vec![4 * i - 10],
+    };
+    while sizes.len() < 9 {
+        sizes.push((136 - sizes.iter().sum::<usize>()).min(20));
+    }
+    sizes.extend([16; 4]);
+    sizes
+}
+
+/// The bytes each word written holds in output layout `j`. Layouts 10 to 14 cut twenty bytes at byte `4 j - 38`.
+pub fn output_sizes(j: usize) -> Vec<usize> {
+    match j {
+        0..8 => input_sizes(j),
+        8 => vec![16, 16],
+        9 => vec![20],
+        _ => vec![4 * j - 38, 58 - 4 * j],
     }
 }
 
-/// The nine message words holding the rate of `state` in `layout`.
-pub fn message_words(layout: RateLayout, state: &[u8; 200]) -> [Word; 9] {
-    ranges(layout).map(|(a, b)| word_of(&state[a..b]))
-}
-
-/// The four capacity cells of `state`: lanes 17 to 24, two to a cell.
-pub fn capacity_cells(state: &[u8; 200]) -> [Word; 4] {
-    std::array::from_fn(|k| word_of(&state[136 + 16 * k..152 + 16 * k]))
-}
-
-/// The words a row writes under `write` from `out` on, of the output `h`.
-pub fn writes(write: WriteMode, h: &[u8; 200]) -> Vec<Word> {
-    match write {
-        WriteMode::State(layout) => message_words(layout, h).into_iter().chain(capacity_cells(h)).collect(),
-        WriteMode::Two => vec![word_of(&h[..16]), word_of(&h[16..32])],
-        WriteMode::Value => vec![word_of(&h[..20])],
-        WriteMode::Cut(t) => vec![word_of(&h[..t]), word_of(&h[t..20])],
-    }
+/// The words holding the first bytes of `state`, laid end to end, as many each as `sizes` gives.
+pub fn words(sizes: &[usize], state: &[u8; 200]) -> Vec<Word> {
+    let mut at = 0;
+    let word = |&size: &usize| {
+        at += size;
+        word_of(&state[at - size..at])
+    };
+    sizes.iter().map(word).collect()
 }

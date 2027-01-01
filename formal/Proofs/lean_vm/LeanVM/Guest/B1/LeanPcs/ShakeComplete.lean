@@ -36,25 +36,25 @@ variable {rd : Reader}
 
 /-- **A node's `KECCAK` holds, the left child as it lies**: on the cells `pairOdd`, and outputs that are
 the cells of the block's permutation. -/
-theorem keccakHolds_pairOdd {f : KeccakFlags} (hr : f.read = .odd) (ho : f.write = .state .odd)
+theorem keccakHolds_pairOdd {f : KeccakFlags} (hr : f.input = 1) (ho : f.output = 1)
     {l r : Digest320} {outs : List E}
     (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
     KeccakHolds f (pairOdd l r) outs := by
   refine (keccakHolds_cells (odd := true) hr).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · rw [stateOfCells_pairOdd (I := cellsOf (pairOdd l r)) fun _ ↦ rfl]
-    exact (keccakWrites_state ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
+    exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
 
 /-- **A node's `KECCAK` holds, the right child beside its sibling**: on the cells `pairEven`, and outputs
 that are the cells of the block's permutation. -/
-theorem keccakHolds_pairEven {f : KeccakFlags} (hr : f.read = .even) (ho : f.write = .state .odd)
+theorem keccakHolds_pairEven {f : KeccakFlags} (hr : f.input = 0) (ho : f.output = 1)
     {l r : Digest320} {outs : List E}
     (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
     KeccakHolds f (pairEven l r) outs := by
   refine (keccakHolds_cells (odd := false) hr).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
   · rw [stateOfCells_pairEven (I := cellsOf (pairEven l r)) fun _ ↦ rfl]
-    exact (keccakWrites_state ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
+    exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
 
 /-! ## The honest frame -/
 

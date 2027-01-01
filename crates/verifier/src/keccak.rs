@@ -27,14 +27,10 @@ pub const BITS: usize = 64 * STATE_LANES;
 pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index.
 pub const LANE_BITS: usize = 5;
-/// The bytes of the rate, lanes 0 to 16.
-pub const RATE_BYTES: usize = 136;
-/// A value's bytes: one memory word holds them, in its three limbs.
-pub const VALUE_BYTES: usize = 20;
 
-/// The state's runs of bytes `[a, b)` that are words: the rate from byte 2 on, four bytes a run, the last one two (a
-/// value of a signature hash starts at a byte that is 2 modulo 4), then two bytes from each of `heads`.
-/// Of two runs from one byte, the longer is first: the layout's `limb_columns` relies on it.
+/// The state's runs of bytes `[a, b)` that are words: bytes 2 to 135, four a run, the last one two (a word of 20 bytes
+/// of an input layout starts at a byte that is 2 modulo 4), then two bytes from each of `heads`. Of two runs from one
+/// byte, the longer is first: the layout's `limb_columns` relies on it.
 const fn byte_runs<const H: usize, const N: usize>(heads: [usize; H]) -> [(usize, usize); N] {
     assert!(N == 34 + H);
     let mut runs = [(0, 0); N];
@@ -42,7 +38,7 @@ const fn byte_runs<const H: usize, const N: usize>(heads: [usize; H]) -> [(usize
     while k < runs.len() {
         runs[k] = match k {
             0..33 => (4 * k + 2, 4 * k + 6),
-            33 => (134, RATE_BYTES),
+            33 => (134, 136),
             _ => (heads[k - 34], heads[k - 34] + 2),
         };
         k += 1;
@@ -50,10 +46,11 @@ const fn byte_runs<const H: usize, const N: usize>(heads: [usize; H]) -> [(usize
     runs
 }
 
-/// The runs of the input's bytes that are input words. The heads start the last limb of a packed layout's first word, or
-/// of the head layout's second.
+/// The runs of the input's bytes that are input words. The heads start the last limb of word 0 of input layouts 3 to 7,
+/// or of word 1 of input layout 2.
 pub const INPUT_RUNS: [(usize, usize); 38] = byte_runs([0, 8, 16, 32]);
-/// The runs of the output's bytes that are output words: the input's ([`INPUT_RUNS`]), then a value's last two bytes.
+/// The runs of the output's bytes that are output words: the input's ([`INPUT_RUNS`]), then the last two of
+/// the 20 bytes that output layouts 9 to 14 write.
 pub const OUTPUT_RUNS: [(usize, usize); 39] = byte_runs([0, 8, 16, 32, 18]);
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit

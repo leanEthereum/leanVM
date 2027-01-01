@@ -41,7 +41,7 @@ theorem RecAt.unique {rd : Reader} {p : E} {ws ws' : List E} (h : RecAt rd p ws)
     ws = ws' :=
   readsAt_unique h.2 h'.2 (h.1.trans h'.1.symm)
 
-/-- **The record at `p` holds the state `S`**: its cells in the even layout. -/
+/-- **The record at `p` holds the state `S`**: its cells in layout `0`. -/
 def RecState (rd : Reader) (p : E) (S : KeccakState) : Prop := RecAt rd p (stateCells S)
 
 /-- Thirteen words holding the state `S` are its cells. -/

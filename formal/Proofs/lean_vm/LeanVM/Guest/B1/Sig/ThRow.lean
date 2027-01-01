@@ -18,7 +18,7 @@ import Mathlib.Tactic.SplitIfs
 /-!
 # An addressed hash, one row
 
-Every addressed hash of both schemes is one `KECCAK` in the `head` layout (`thRow`), over the words
+Every addressed hash of both schemes is one `KECCAK` in input layout `2` (`thRow`), over the words
 `c0`, `t`, `a` of the prefix `P ‖ A`, `42` bytes (`thPre`), then three words of twenty bytes and the
 block's last bytes. It holds exactly when each word holds its bytes and the output is the word of the
 value that one permutation gives of the padded block, cut in two when the row cuts it (`cutWords`):
@@ -132,18 +132,18 @@ def ThHolds (c0 t a : E) : Prop := WordHolds 16 c0 ∧ WordHolds 18 t ∧ WordHo
 
 theorem packOffset_packAt (p : Fin 5) : packAt (packOffset p) = p := by revert p; decide
 
-/-- **A row that writes its value**, whole or cut at a packed layout's offset, writes `cutWords`. -/
+/-- **A row that writes its value**, whole or cut at a `packOffset`, writes `cutWords`. -/
 theorem keccakWrites_cutWords {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) {O : KeccakState}
     {outs : List E} (ho : outs.length = if cut = 0 then 1 else 2) :
     KeccakWrites (thFlags cut) O outs ↔ outs = cutWords cut (outputValue O) := by
   rcases hc with rfl | ⟨p, rfl⟩
   · obtain ⟨o, rfl⟩ := List.length_eq_one_iff.mp ho
-    refine (keccakWrites_value rfl).trans ?_
+    refine (keccakWrites_9 rfl).trans ?_
     simp [cutWords]
   · have h0 : packOffset p ≠ 0 := by simp [packOffset]
     rw [ite_eq_right h0] at ho
     obtain ⟨o0, o1, rfl⟩ := List.length_eq_two.mp ho
-    refine (keccakWrites_cut (p := p) (by rw [thFlags, ite_eq_right h0, packOffset_packAt])).trans ?_
+    refine (keccakWrites_from10 (p := p) (by rw [thFlags, ite_eq_right h0, packOffset_packAt])).trans ?_
     simp [cutWords, h0]
 
 /-! ## The rows -/
@@ -180,7 +180,7 @@ theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : out
     simp only [List.length_map, ho, keccakOutCount, thFlags]
     split_ifs <;> simp
   refine (and_iff_right rfl).trans ((and_iff_right hcount).trans ?_)
-  refine (keccakHolds_head rfl).trans ?_
+  refine (keccakHolds_2 rfl).trans ?_
   rw [← hend, thPre] at hblock
   simp only [List.append_assoc, wordValue, Tm.eval] at hblock ⊢
   rw [hblock, keccakWrites_cutWords hc (by simpa using ho)]

@@ -10,7 +10,7 @@ from vtanchor import CUR, EQP
 from vtconst import const
 N_EV = const('N_COL_EVALS')  # the evaluations read
 N_PERM = (N_EV - 1) // 4  # a permutation before each fourth evaluation but the first
-KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] \(\.mk \.even \(\.state \.even\)\)\)$')
+KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] \(\.mk 0 0\)\)$')
 ZEROS = {int(m.group(1)) for s in IR.values()  # the constants zero
          for m in [re.match(r'\.atom \(\.const \(\.n (\d+)\) \(word 0 0\)\)$', s)] if m}
 

@@ -283,7 +283,7 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_POINT_OFFSET", &F192::from(keccak::POINT_OFFSET)),
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
-        ("KECCAK_STATE", &isa::STATE_CELLS),
+        ("KECCAK_STATE", &isa::KECCAK_WORDS),
         ("KECCAK_OUT_WORDS", &keccak::OUTPUT_WORDS),
         ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
         ("KECCAK_N_FLAGS", &verifier::layout::KECCAK_FLAGS),

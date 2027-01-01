@@ -159,8 +159,7 @@ inductive Atom where
   | rangeCheck (x y t1 t2 k : V)
   /-- `assert_in_k(a, b)`: a `JUMP` on the zero cell, to `a`, with frame `b`. -/
   | assertInK (a b : V)
-  /-- `KECCAK`, one instruction: the thirteen values `ins` it reads (the nine message words, then the four
-  capacity cells, `LeanVM.Core.keccakIns`), the values `outs` of its output run (word `out + k`, `keccakOutCount flags`
+  /-- `KECCAK`, one instruction: the thirteen values `ins` it reads (`LeanVM.Core.keccakIns`), the values `outs` of its output run (word `out + k`, `keccakOutCount flags`
   of them) and the flags (`Atom.Holds`: `KeccakHolds`). An atom with `ins` not thirteen long or `outs` not
   `keccakOutCount flags` long holds of no valuation. -/
   | keccak (ins outs : List V) (flags : KeccakFlags)
@@ -367,19 +366,19 @@ def LoadHolds (rd : K → Option E) (p : E) (off : Nat) (d : E) : Prop :=
 end, which `Atom.keccak`'s semantics excludes), as `readCells` gives them. -/
 def cellsOf (ws : List E) (c : Fin 13) : E := ws.getD c.val 0
 
-/-- The number of words of a `KECCAK`'s output run: those its write mode writes. -/
-def keccakOutCount (f : KeccakFlags) : Nat := f.write.words
+/-- The number of words of a `KECCAK`'s output run: those its output layout writes. -/
+def keccakOutCount (f : KeccakFlags) : Nat := f.output.words
 
 /-- **What a `KECCAK` writes**, on the words `outs` of its output run, of its output `output`: the words
 `keccakWritten` gives, as `executeWith` checks them. -/
 def KeccakWrites (f : KeccakFlags) (output : KeccakState) (outs : List E) : Prop :=
-  ∀ k : Fin 13, k.val < (keccakWritten f.write output).length →
-    outs.getD k.val 0 = (keccakWritten f.write output).getD k.val 0
+  ∀ k : Fin 13, k.val < (keccakWritten f.output output).length →
+    outs.getD k.val 0 = (keccakWritten f.output output).getD k.val 0
 
 /-- **A `KECCAK`**, on the words of its values: the input its read words form (`keccakInput`)
 exists, and its output words hold Keccak-f[1600] of it (`KeccakWrites`). -/
 def KeccakHolds (f : KeccakFlags) (ins outs : List E) : Prop :=
-  ∃ input, keccakInput f.read (cellsOf ins) = some input ∧ KeccakWrites f (keccakF1600 input) outs
+  ∃ input, keccakInput f.input (cellsOf ins) = some input ∧ KeccakWrites f (keccakF1600 input) outs
 
 /-- The relation of an atom. -/
 def Atom.Holds (rd : Reader) (σ : Val) : Atom → Prop

@@ -216,8 +216,8 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
 /-! ### The cells -/
 
 /-- Cell `c`'s offset (`keccakInputCellOffset`): an operand, or a power of `g` times one. -/
-theorem cellOffset_price_le (om : Vector K 9) (ocap : K) (c : Fin 13) :
-    keccakInputCellOffset.c0.price om ocap c ≤ 3600 := by
+theorem cellOffset_price_le (om : Vector K 9) (o9 : K) (c : Fin 13) :
+    keccakInputCellOffset.c0.price om o9 c ≤ 3600 := by
   have hc := c.isLt
   have h1 := powSq_price_le g 4 (c.val - 9) (by omega) (by omega)
   have := op_g_le
@@ -253,22 +253,22 @@ theorem readCellsD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 /-! ### The words' ranges -/
 
 /-- The bytes a word holds in a layout. -/
-theorem range_price_le (l : KeccakLayout) {c : ℕ} (hc : c < 13) : rangeC.c0.price l c ≤ 1200 := by
+theorem range_price_le (l : KeccakInputLayout) {c : ℕ} (hc : c < 13) : rangeC.c0.price l c ≤ 1200 := by
   have hl := l.isLt
   rw [rangeC.c0.price_eq]
   bound_ops
   split_ifs <;> kit_omega [run_atoms]
 
 /-- The ranges of the words written: bytes of the state, at most `24` a word. -/
-theorem ranges_bounds (write : KeccakWrite) :
-    ∀ r ∈ write.ranges, r.1 ≤ 200 ∧ r.2 ≤ 200 ∧ r.2 - r.1 ≤ 24 := by
-  revert write; decide
+theorem ranges_bounds (layout : KeccakOutputLayout) :
+    ∀ r ∈ layout.ranges, r.1 ≤ 200 ∧ r.2 ≤ 200 ∧ r.2 - r.1 ≤ 24 := by
+  revert layout; decide
 
 /-- The words written, listed. -/
-theorem ranges_price_le (write : KeccakWrite) : rangesC.c0.price write ≤ 30000 := by
-  have hw := write.isLt
+theorem ranges_price_le (layout : KeccakOutputLayout) : rangesC.c0.price layout ≤ 30000 := by
+  have hw := layout.isLt
   have h13 := rangeLoop_le 13 [] (by norm_num)
-  have key (l : KeccakLayout) := map_le (rangeC l) (fun c ↦ rangesC.c0.lam0.price l c + capture 1) (c := 1300)
+  have key (l : KeccakInputLayout) := map_le (rangeC l) (fun c ↦ rangesC.c0.lam0.price l c + capture 1) (c := 1300)
     (List.range 13) fun c hc ↦ add_capture_le (by
       have := range_price_le l (List.mem_range.mp hc)
       rw [rangesC.c0.lam0.price_eq]
@@ -277,7 +277,7 @@ theorem ranges_price_le (write : KeccakWrite) : rangesC.c0.price write ≤ 30000
   rw [rangesC.c0.price_eq]
   bound_ops
   split_ifs with h
-  · have := key ⟨write.val, h⟩
+  · have := key ⟨layout.val, h⟩
     kit_omega [run_atoms]
   all_goals kit_omega [run_atoms]
 
@@ -316,9 +316,9 @@ theorem wordNumD_price_le (x : E) : wordNumD.c0.price x ≤ 300 := by
   kit_omega [run_atoms]
 
 /-- The packed words are the number of as many bytes as the words hold. -/
-theorem packWordsD_lt {read : KeccakLayout} {cells : Fin 13 → E} {cs : List (Fin 13)} {n : ℕ}
-    (h : packWordsD read cells cs = some n) :
-    n < 2 ^ (8 * (cs.map fun c : Fin 13 ↦ (read.range c).2 - (read.range c).1).sum) := by
+theorem packWordsD_lt {layout : KeccakInputLayout} {cells : Fin 13 → E} {cs : List (Fin 13)} {n : ℕ}
+    (h : packWordsD layout cells cs = some n) :
+    n < 2 ^ (8 * (cs.map fun c : Fin 13 ↦ (layout.range c).2 - (layout.range c).1).sum) := by
   rw [packWordsD_eq] at h
   split at h
   · cases h
@@ -328,41 +328,41 @@ theorem packWordsD_lt {read : KeccakLayout} {cells : Fin 13 → E} {cs : List (F
     exact List.sum_le_sum fun c _ ↦ List.length_take_le _ _
   · cases h
 
-theorem sum_range_len_le (read : KeccakLayout) : ∀ cs : List (Fin 13),
-    (cs.map fun c : Fin 13 ↦ (read.range c).2 - (read.range c).1).sum ≤ 24 * cs.length
+theorem sum_range_len_le (layout : KeccakInputLayout) : ∀ cs : List (Fin 13),
+    (cs.map fun c : Fin 13 ↦ (layout.range c).2 - (layout.range c).1).sum ≤ 24 * cs.length
   | [] => le_rfl
   | c :: cs => by
-    have := range_len_le read c
-    have := sum_range_len_le read cs
+    have := range_len_le layout c
+    have := sum_range_len_le layout cs
     simp only [List.map_cons, List.sum_cons, List.length_cons]
     omega
 
-theorem sum_range_len (read : KeccakLayout) :
-    ((List.finRange 13).map fun c : Fin 13 ↦ (read.range c).2 - (read.range c).1).sum = 200 := by
-  have h13 : read.sizes.take 13 = read.sizes := List.take_of_length_le (by revert read; decide)
-  exact (congrArg List.sum (read.sizes_eq.symm.trans h13.symm)).trans read.sum_sizes.2
+theorem sum_range_len (layout : KeccakInputLayout) :
+    ((List.finRange 13).map fun c : Fin 13 ↦ (layout.range c).2 - (layout.range c).1).sum = 200 := by
+  have h13 : layout.sizes.take 13 = layout.sizes := List.take_of_length_le (by revert layout; decide)
+  exact (congrArg List.sum (layout.sizes_eq.symm.trans h13.symm)).trans layout.sum_sizes.2
 
 /-- **The words, packed**, at most thirteen: each read twice at a price of at most `P`, its range,
 its number and its place in the number. -/
-theorem packWordsD_price_le (read : KeccakLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
+theorem packWordsD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
     {P : ℕ} (hp : ∀ c, pcells c ≤ P) : ∀ cs : List (Fin 13), cs.length ≤ 13 →
-      packWordsD.c0.price read cells pcells cs ≤ cs.length * (P + 3000) + 100
+      packWordsD.c0.price layout cells pcells cs ≤ cs.length * (P + 3000) + 100
   | [], _ => by
     rw [packWordsD.c0.price_eq]
     simp only [List.length_nil]
     kit_omega [run_atoms]
   | c :: cs, hl => by
     simp only [List.length_cons] at hl
-    have ih := packWordsD_price_le read cells hp cs (by omega)
+    have ih := packWordsD_price_le layout cells hp cs (by omega)
     have := hp c
-    have := range_price_le read c.isLt
+    have := range_price_le layout c.isLt
     have := wordNumD_price_le (cells c)
-    have hlen := range_len_le read c
-    have hr : (read.range c).1 < 2 ^ 64 ∧ (read.range c).2 < 2 ^ 64 := by
-      have := read.range_le c c.isLt
+    have hlen := range_len_le layout c
+    have hr : (layout.range c).1 < 2 ^ 64 ∧ (layout.range c).2 < 2 ^ 64 := by
+      have := layout.range_le c c.isLt
       omega
     have hx := wordNumD_lt (cells c)
-    generalize hw : (read.range c).2 - (read.range c).1 = k at *
+    generalize hw : (layout.range c).2 - (layout.range c).1 = k at *
     have hw4 : 2 ^ (8 * k) < 2 ^ (64 * 4) := Nat.pow_lt_pow_right (by norm_num) (by omega)
     have := op_le_word (o := .truncatedSubtract) hr.2 hr.1
     have := op_le_word (o := .multiply) (a := 8) (b := k) (by norm_num) (by omega)
@@ -373,12 +373,12 @@ theorem packWordsD_price_le (read : KeccakLayout) (cells : Fin 13 → E) {pcells
     rw [packWordsD.c0.price_eq]
     rw [List.length_cons, Nat.succ_mul]
     simp only [Nat.lt_add_one, ↓reduceIte, hw]
-    rcases hn : packWordsD read cells cs with _ | n
+    rcases hn : packWordsD layout cells cs with _ | n
     · dsimp only
       simp only [fetch, put, A] at *
       kit_omega [run_atoms]
     have hnlt : n < 2 ^ (64 * 36) := (packWordsD_lt hn).trans_le
-      (Nat.pow_le_pow_right (by norm_num) (by have := sum_range_len_le read cs; omega))
+      (Nat.pow_le_pow_right (by norm_num) (by have := sum_range_len_le layout cs; omega))
     have hm : 2 ^ (8 * k) * n < 2 ^ (64 * 39) := by
       have h192 : 2 ^ (8 * k) ≤ 2 ^ 192 := Nat.pow_le_pow_right (by norm_num) (by omega)
       calc 2 ^ (8 * k) * n < 2 ^ 192 * 2 ^ (64 * 36) :=
@@ -399,13 +399,13 @@ theorem packWordsD_price_le (read : KeccakLayout) (cells : Fin 13 → E) {pcells
     split_ifs <;> kit_omega [run_atoms]
 
 /-- **A `KECCAK`'s input**: its words packed, then the number's lanes. -/
-theorem keccakInputD_price_le (read : KeccakLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
+theorem keccakInputD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
     {P : ℕ} (hp : ∀ c, pcells c ≤ P) :
-    keccakInputD.c0.price read cells pcells (List.finRange 13) ≤ 13 * P + 54000 := by
-  have := packWordsD_price_le read cells hp (List.finRange 13) (by simp)
+    keccakInputD.c0.price layout cells pcells (List.finRange 13) ≤ 13 * P + 54000 := by
+  have := packWordsD_price_le layout cells hp (List.finRange 13) (by simp)
   simp only [List.length_finRange] at this
   rw [keccakInputD.c0.price_eq]
-  rcases hn : packWordsD read cells (List.finRange 13) with _ | n
+  rcases hn : packWordsD layout cells (List.finRange 13) with _ | n
   · dsimp only
     kit_omega [run_atoms]
   · have hlt := packWordsD_lt hn
@@ -505,28 +505,28 @@ theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 
 /-- A `KECCAK` step: its words read, its input, Keccak-f, the words written checked. -/
 theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
-    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (om : Vector K 9) (ocap oout : K)
+    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (om : Vector K 9) (o9 oout : K)
     (flags : KeccakFlags) (cells : Fin 13 → E) (s : KeccakState) :
-    readCellsD.c0.price d κ mem r.fp (keccakInputCellOffset om ocap)
-          (fun c ↦ execDC.lam0.price om ocap c + capture 2) KConsts.std.cells ≤ 250000 ∧
-      keccakInputD.c0.price flags.read cells (fun a ↦ execDC.lam1.price cells a + capture 1)
+    readCellsD.c0.price d κ mem r.fp (keccakInputCellOffset om o9)
+          (fun c ↦ execDC.lam0.price om o9 c + capture 2) KConsts.std.cells ≤ 250000 ∧
+      keccakInputD.c0.price flags.input cells (fun a ↦ execDC.lam1.price cells a + capture 1)
           KConsts.std.cells ≤ 56000 ∧
       keccakFDC.price KConsts.std.pi KConsts.std.rho KConsts.std.rc s ≤ 1929174 ∧
       packLanes.c0.price (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s).toList ≤
           6400 ∧
-      rangesC.c0.price flags.write ≤ 30000 ∧
+      rangesC.c0.price flags.output ≤ 30000 ∧
       keccakOutD.c0.price d κ mem r.fp oout
           (packState (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s)) 0
-          flags.write.ranges ≤ 92000 := by
-  refine ⟨?_, ?_, ?_, ?_, ranges_price_le flags.write, ?_⟩
-  · have h := readCellsD_price_le hB hd hκ mem r.fp (keccakInputCellOffset om ocap)
-      (poffset := fun c ↦ execDC.lam0.price om ocap c + capture 2) (P := 3900)
+          flags.output.ranges ≤ 92000 := by
+  refine ⟨?_, ?_, ?_, ?_, ranges_price_le flags.output, ?_⟩
+  · have h := readCellsD_price_le hB hd hκ mem r.fp (keccakInputCellOffset om o9)
+      (poffset := fun c ↦ execDC.lam0.price om o9 c + capture 2) (P := 3900)
       (fun c ↦ by
-        have := cellOffset_price_le om ocap c
+        have := cellOffset_price_le om o9 c
         simp only [execDC.lam0.price_eq]; kit_omega [run_atoms]) (List.finRange 13)
     simp only [List.length_finRange] at h
     exact h.trans (by norm_num)
-  · have h := keccakInputD_price_le flags.read cells
+  · have h := keccakInputD_price_le flags.input cells
       (pcells := fun a ↦ execDC.lam1.price cells a + capture 1) (P := 100) fun a ↦ by
         simp only [execDC.lam1.price_eq]; kit_omega [run_atoms]
     exact h.trans (by norm_num)
@@ -536,11 +536,11 @@ theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
       (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s).toList (by simp)
     rw [Vector.length_toList] at h
     exact h.trans (by norm_num)
-  · have hl := length_ranges_le flags.write
+  · have hl := length_ranges_le flags.output
     have hn : packState (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s) <
         2 ^ (64 * 25) := packState_lt _
     exact (keccakOutD_price_le hB hd hκ mem r.fp oout hn _ 0 (by omega)
-      (ranges_bounds flags.write)).trans (by omega)
+      (ranges_bounds flags.output)).trans (by omega)
 
 /-- An instruction's execution, `KECCAK` the dearest: Keccak-f and its cells. -/
 theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
@@ -570,20 +570,20 @@ theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
     have := hR (r.fp * oc); have := hR (r.fp * od); have := hR (r.fp * of); have := op_g_le
     dsimp only
     cases_opts <;> (try split_ifs) <;> kit_omega [run_atoms]
-  | keccak om ocap oout flags =>
+  | keccak om o9 oout flags =>
     have := op_g_le
     have : call 8 = 117 := rfl
     have : arrToList 25 = 829 := rfl
     dsimp only
     cases_opts
-    · obtain ⟨h1, -⟩ := execKeccak_parts_le hB hd hκ mem r om ocap oout flags (fun _ ↦ 0) 0
+    · obtain ⟨h1, -⟩ := execKeccak_parts_le hB hd hκ mem r om o9 oout flags (fun _ ↦ 0) 0
       kit_omega [run_atoms]
     · rename_i cells
-      obtain ⟨h1, h2, -⟩ := execKeccak_parts_le hB hd hκ mem r om ocap oout flags cells 0
+      obtain ⟨h1, h2, -⟩ := execKeccak_parts_le hB hd hκ mem r om o9 oout flags cells 0
       kit_omega [run_atoms]
     · rename_i cells s
       obtain ⟨h1, h2, h3, h4, h5, h6⟩ :=
-        execKeccak_parts_le hB hd hκ mem r om ocap oout flags cells s
+        execKeccak_parts_le hB hd hκ mem r om o9 oout flags cells s
       split_ifs <;> kit_omega [run_atoms]
 
 /-- A step: the instruction's index from table `tagCode`, its execution. -/
