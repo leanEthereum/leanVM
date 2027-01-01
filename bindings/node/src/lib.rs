@@ -189,7 +189,7 @@ impl XmssSecretKey {
         self.inner.to_bytes().to_vec().into()
     }
 
-    /// The key's cache, without any secret: its range, then the lowest level of its tree it stores.
+    /// The key's cache, without any secret: its ERC-8519 header and range, then the lowest level of its tree it stores.
     #[napi]
     pub fn cache_to_bytes(&self) -> Buffer {
         self.inner.cache_to_bytes().into()
@@ -261,7 +261,7 @@ impl VrfKey {
         self.inner.root().to_vec().into()
     }
 
-    /// Encodes the key's cache: its range and cached layer, no secret.
+    /// Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret.
     #[napi]
     pub fn cache_to_bytes(&self) -> Buffer {
         self.inner.cache_to_bytes().into()

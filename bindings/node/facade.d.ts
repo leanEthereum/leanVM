@@ -90,8 +90,8 @@ export declare class XmssSecretKey {
   /** SECRET KEY MATERIAL: the 32-byte seed. */
   toBytes(): Buffer
   /**
-   * The key's cache, without any secret: its range, then the lowest level of its tree it stores
-   * (80 MiB for the full key).
+   * The key's cache, without any secret: its ERC-8519 header and range, then the lowest level of
+   * its tree it stores (10 MiB for the full key).
    */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
@@ -146,7 +146,7 @@ export declare class VrfKey {
   static fromCacheBytes(seed: Buffer, root: Buffer, cache: Buffer): Promise<VrfKey>
   /** The 40-byte root of the key's tree. */
   root(): Buffer
-  /** Encodes the key's cache: its range and cached layer, no secret. */
+  /** Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret. */
   cacheToBytes(): Buffer
   /**
    * The 1320-byte proof of `slot`: its 40-byte secret, then its leaf's 32 40-byte siblings. Throws outside the

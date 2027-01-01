@@ -97,7 +97,7 @@ impl LeanXmssSignature {
     }
 }
 
-/// A key that signs: its seed, `SK.prf`, its public key and its tree from level 10 up. Dropping it wipes the seed and
+/// A key that signs: its seed, `SK.prf`, its public key and its tree from level 13 up. Dropping it wipes the seed and
 /// `SK.prf` (best effort).
 #[cfg(feature = "std")]
 pub struct LeanXmssExpandedSecretKey {
@@ -133,6 +133,10 @@ pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPubl
     let pk = sk.public_key;
     (sk, pk)
 }
+
+/// The version of the XMSS cache's format.
+#[cfg(feature = "std")]
+const CACHE_VERSION: u8 = 1;
 
 /// `0..=2^b - 1`, or `None` if `b > 32`.
 #[cfg(feature = "std")]
@@ -196,26 +200,28 @@ impl LeanXmssExpandedSecretKey {
         Self::new(key_seed, b, None)
     }
 
-    /// The key's leaf indices and one level of its tree, which hold no secret.
+    /// The key's XMSS cache, in ERC-8519's format: the version `1`, the level `13`, the first and the last leaf
+    /// index (4 little-endian bytes each), then the nodes of that level. It holds no secret.
     pub fn cache_to_bytes(&self) -> Vec<u8> {
         let leaves = self.leaf_indices();
-        let mut out = [leaves.start().to_le_bytes(), leaves.end().to_le_bytes()].concat();
-        out.extend(self.tree.cached().as_flattened());
-        out
+        let header = [CACHE_VERSION, CACHED_LEVEL as u8];
+        let ends = [leaves.start().to_le_bytes(), leaves.end().to_le_bytes()];
+        [&header[..], ends.as_flattened(), self.tree.cached().as_flattened()].concat()
     }
 
     /// Loads a key from its seed, its public key and the bytes of [`Self::cache_to_bytes`]. `None` if they don't
-    /// match.
+    /// match, or if the cache is not of version `1` and level `13`.
     ///
     /// `public_key` must come from a trusted place, not from next to the cache: nothing ties its root to the seed, so
     /// a forged root and cache could make the key reuse a one-time key.
     pub fn from_cache_bytes(key_seed: &SecretKey, public_key: &LeanXmssPublicKey, bytes: &[u8]) -> Option<Self> {
-        let (first, rest) = bytes.split_first_chunk()?;
+        let (&header, rest) = bytes.split_first_chunk()?;
+        let (first, rest) = rest.split_first_chunk()?;
         let (last, cached) = rest.split_first_chunk()?;
         let leaves = LeafIndex::from_le_bytes(*first)..=LeafIndex::from_le_bytes(*last);
         // The last leaf index is `2^b - 1`: `b` one bits.
         let b = leaves.end().count_ones();
-        if pruned_leaves(b) != Some(leaves) {
+        if header != [CACHE_VERSION, CACHED_LEVEL as u8] || pruned_leaves(b) != Some(leaves) {
             return None;
         }
         Self::new(key_seed, b, Some((public_key, cached))).filter(|sk| sk.public_key == *public_key)
@@ -244,12 +250,34 @@ mod tests {
     #[cfg(feature = "std")]
     use crate::wots::tests::randomizer_of_sum;
 
-    /// A made-up level of the tree at [`CACHED_LEVEL`], node `j` holding `j`.
+    /// The level of the made-up nodes that the known answer's root is over.
+    #[cfg(feature = "std")]
+    const MADE_UP_LEVEL: usize = 10;
+
+    /// A made-up level of the tree at [`MADE_UP_LEVEL`], node `j` holding `j`.
     #[cfg(feature = "std")]
     fn made_up_level() -> Vec<Digest> {
-        (0..1u32 << (LOG_LIFETIME - CACHED_LEVEL))
+        (0..1u32 << (LOG_LIFETIME - MADE_UP_LEVEL))
             .map(|j| core::array::from_fn(|k| j.to_le_bytes().get(k).copied().unwrap_or(0)))
             .collect()
+    }
+
+    /// The levels [`MADE_UP_LEVEL`] to [`CACHED_LEVEL`] of the full tree over `made_up`, its nodes at
+    /// [`MADE_UP_LEVEL`].
+    #[cfg(feature = "std")]
+    fn levels_over(pp: &PublicParam, seed: &SecretKey, made_up: Vec<Digest>) -> Vec<Vec<Digest>> {
+        levels(pp, seed, 0, MADE_UP_LEVEL, CACHED_LEVEL, made_up)
+    }
+
+    /// `signature` with its path's nodes at levels [`MADE_UP_LEVEL`] to `CACHED_LEVEL - 1` taken from `levels`
+    /// ([`levels_over`]): a key loaded from made-up nodes signs with the seed's nodes there.
+    #[cfg(feature = "std")]
+    fn with_made_up_path(mut signature: LeanXmssSignature, levels: &[Vec<Digest>]) -> LeanXmssSignature {
+        for level in MADE_UP_LEVEL..CACHED_LEVEL {
+            let sibling = above(signature.leaf_index, level) ^ 1;
+            signature.path[level] = levels[level - MADE_UP_LEVEL][sibling as usize];
+        }
+        signature
     }
 
     fn unhex(hex: &str) -> Vec<u8> {
@@ -319,7 +347,7 @@ mod tests {
     /// The full key's known answer: the signature verifies, and the public parameter and the one-time signature are
     /// the seed's.
     ///
-    /// The fixture's root is over a made-up level of the tree at [`CACHED_LEVEL`] ([`write_known_answers`]), so
+    /// The fixture's root is over a made-up level of the tree at [`MADE_UP_LEVEL`] ([`write_known_answers`]), so
     /// no test hashes all `2^32` one-time keys; below that level it is the seed's.
     #[cfg(feature = "std")]
     #[test]
@@ -333,8 +361,9 @@ mod tests {
     }
 
     /// The full key over a made-up level of its tree (node `j` holding `j`, except the node on the known answer's
-    /// path). At the known answer's leaf index its signature is the known answer's below
-    /// that level, where the path's nodes are the seed's, and verifies under the root of the made-up level.
+    /// path), loaded from its XMSS cache, has the known answer's public key and gives that cache back. It signs the
+    /// known answer at its leaf index, with its path's nodes at levels [`MADE_UP_LEVEL`] to `CACHED_LEVEL - 1` made up
+    /// ([`with_made_up_path`]).
     #[cfg(feature = "std")]
     #[test]
     fn full_tree_over_a_made_up_level() {
@@ -350,13 +379,28 @@ mod tests {
             &signature.chain_values,
         )
         .unwrap();
-        level[above(e, CACHED_LEVEL) as usize] = tree_fold(pp, e, leaf, &signature.path[..CACHED_LEVEL]);
-        let cached = Some((&pk, level.as_flattened()));
-        let sk = LeanXmssExpandedSecretKey::new(&key_seed, LOG_LIFETIME as u32, cached).unwrap();
-        let signed = sign(&sk, &message, e);
-        assert!(verify(&sk.public_key, &message, &signed));
-        let below = SIG_SIZE - (LOG_LIFETIME - CACHED_LEVEL) * N;
-        assert_eq!(signed.to_bytes()[..below], signature.to_bytes()[..below]);
+        level[above(e, MADE_UP_LEVEL) as usize] = tree_fold(pp, e, leaf, &signature.path[..MADE_UP_LEVEL]);
+        let levels = levels_over(pp, &key_seed, level);
+        // The full range's cache: version 1, level 13, the leaf indices 0 and `2^32 - 1`, then `2^19` nodes.
+        let header = [1, 13, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff];
+        let cache = [&header[..], levels[CACHED_LEVEL - MADE_UP_LEVEL].as_flattened()].concat();
+        assert_eq!(cache.len(), 10_485_770);
+        let sk = LeanXmssExpandedSecretKey::from_cache_bytes(&key_seed, &pk, &cache).unwrap();
+        assert_eq!(sk.cache_to_bytes(), cache);
+        assert_eq!(with_made_up_path(sign(&sk, &message, e), &levels), signature);
+    }
+
+    /// Node 0 at [`CACHED_LEVEL`] of the full key of ERC-8519's builder (its leanXMSS seed, ERC-8517's) begins as the
+    /// ERC's cache of level 13 does after its header.
+    #[cfg(feature = "std")]
+    #[test]
+    fn erc_8519_full_key_first_node() {
+        let seed: SecretKey = unhex("52789e0af71ff8a311bb238c676102c07041405c3459462593751183b1914791")
+            .try_into()
+            .unwrap();
+        let (pp, _) = key_values(&seed, &(0..=LeafIndex::MAX));
+        let node = subtree(&pp, &seed, LOG_LIFETIME as u32, 0)[CACHED_LEVEL][0];
+        assert_eq!(node[..6], unhex("6a11ced2ab94")[..]);
     }
 
     /// `verify` rejects every case of `known_answer_rejects.hex`, each line a name, then a public key, a message and
@@ -393,7 +437,7 @@ mod tests {
     }
 
     /// Writes the known-answer files: the full key of the known answer's seed, over a made-up level of
-    /// its tree at [`CACHED_LEVEL`] (node `j` holding `j`, but for the node above the known answer's leaf index,
+    /// its tree at [`MADE_UP_LEVEL`] (node `j` holding `j`, but for the node above the known answer's leaf index,
     /// the seed's), its signature at [`KNOWN_LEAF_INDEX`], and the reject cases. Run once with `--ignored`.
     #[cfg(feature = "std")]
     #[test]
@@ -405,8 +449,11 @@ mod tests {
         let (pp, sk_prf) = key_values(&seed, &(0..=LeafIndex::MAX));
         let mut level = made_up_level();
         let b = LOG_LIFETIME as u32;
-        level[above(e, CACHED_LEVEL) as usize] = subtree(&pp, &seed, b, e)[CACHED_LEVEL][0];
-        let tree = Tree::load(&pp, &seed, b, level.as_flattened()).unwrap();
+        let j = above(e, MADE_UP_LEVEL);
+        level[j as usize] =
+            subtree(&pp, &seed, b, e)[MADE_UP_LEVEL][j as usize % (1 << (CACHED_LEVEL - MADE_UP_LEVEL))];
+        let levels = levels_over(&pp, &seed, level);
+        let tree = Tree::load(&pp, &seed, b, levels[CACHED_LEVEL - MADE_UP_LEVEL].as_flattened()).unwrap();
         let pk = LeanXmssPublicKey {
             merkle_root: tree.root(),
             public_param: pp,
@@ -417,7 +464,7 @@ mod tests {
             public_key: pk,
             tree,
         };
-        let signature = sign(&sk, &message, e);
+        let signature = with_made_up_path(sign(&sk, &message, e), &levels);
         assert!(verify(&pk, &message, &signature));
         let hex = |bytes: &[u8]| {
             bytes.iter().fold(String::new(), |mut s, b| {

@@ -119,7 +119,7 @@ impl PublicKey {
 /// A leanXMSS secret key.
 ///
 /// - Building it is slow ([`Self::generate`]): build it once and keep its cache.
-/// - It keeps the upper levels of its tree: about 160 MiB for the full key.
+/// - It keeps the upper levels of its tree: about 20 MiB for the full key.
 /// - The key holds no record of used leaf indices: the caller must keep one.
 ///
 /// Dropping it wipes its seed, best effort.
@@ -191,8 +191,8 @@ impl SecretKey {
         self.seed
     }
 
-    /// Encodes the key's cache: its range, then the lowest level of its tree it stores, 80 MiB
-    /// for the full key.
+    /// Encodes the key's cache: ERC-8519's header, its range, then the lowest level of its tree it
+    /// stores, 10 MiB for the full key.
     ///
     /// The bytes hold no secret. [`Self::from_cache_bytes`] loads them in place of building
     /// the tree again.

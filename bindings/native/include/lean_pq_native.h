@@ -94,8 +94,9 @@ int32_t lpq_xmss_secret_key_from_seed_pruned(const uint8_t *seed, size_t seed_le
 /* The key's 32-byte seed alone, whatever its b. */
 int32_t lpq_xmss_secret_key_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 /*
- * A key's cache, without any secret: its range, then the lowest level of its tree it stores. And a key,
- * pruned or not, loaded from its seed, its 40-byte public key and those bytes in place of building the tree.
+ * A key's cache, without any secret: its ERC-8519 header and range, then the lowest level of its tree it
+ * stores. And a key, pruned or not, loaded from its seed, its 40-byte public key and those bytes in place of
+ * building the tree.
  * Loading checks the cache against the public key, and fails for any bytes that are not this key's cache.
  * The public key must be authentic, never a copy stored beside the cache: nothing ties its root to the seed,
  * and a forged root and cache make the key sign again at a one-time key it already used.
@@ -248,7 +249,7 @@ int32_t lpq_vrf_key_from_seed(const uint8_t *seed, size_t seed_len, lpq_vrf_key 
 int32_t lpq_vrf_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t first, uint32_t last, lpq_vrf_key **out);
 /* Rebuilds a key from its seed and a cache from lpq_vrf_key_cache_to_bytes. Fails if the cache does not lead to root. */
 int32_t lpq_vrf_key_from_cache_bytes(const uint8_t *seed, size_t seed_len, const uint8_t *root, size_t root_len, const uint8_t *cache, size_t cache_len, lpq_vrf_key **out);
-/* Encodes the key's cache: its range and cached layer, no secret. */
+/* Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret. */
 int32_t lpq_vrf_key_cache_to_bytes(lpq_vrf_key *key, lpq_buffer *out);
 int32_t lpq_vrf_key_root(lpq_vrf_key *key, lpq_buffer *out);
 /* Fails for a slot outside the range. */

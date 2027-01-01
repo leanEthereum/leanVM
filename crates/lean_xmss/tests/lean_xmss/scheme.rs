@@ -34,7 +34,7 @@ fn pruned_is_the_specifications_key() {
     assert_eq!(signature.to_bytes()[..], lines[4][..]);
     assert!(verify(&sk.public_key(), &message, &signature));
     assert!(LeanXmssExpandedSecretKey::pruned(&seed, LOG_LIFETIME as u32 + 1).is_none());
-    // `b = 11`, two nodes at the cached level. Checked against an independent implementation of the specification.
+    // `b = 11`, checked against an independent implementation of the specification.
     let pk = pruned(&seed, 11).public_key().to_bytes();
     let pinned = "3c5d7a8eb0e41f036aed1ec76e185e723f21e830e9e506e18562281c6583b70c4f58673ca9ad16a4";
     assert_eq!(pk[..], unhex(pinned)[..]);
@@ -77,7 +77,7 @@ fn verifies_and_binds(pk: &LeanXmssPublicKey, message: &Message, signature: &Lea
 #[test]
 fn signatures_verify_and_bind() {
     let message = test_message();
-    for b in [0, 1, 2, 10, 11] {
+    for b in [0, 1, 2, 13, 14] {
         let sk = pruned(&[b as u8; SECRET_KEY_LEN], b);
         let last = (1 << b) - 1;
         for e in [0, last / 2, last] {
@@ -129,8 +129,8 @@ fn public_keys_are_ordered_as_their_bytes() {
 #[test]
 fn cache_round_trip() {
     let seed = [2; SECRET_KEY_LEN];
-    let leaf_indices = 0..=4095;
-    let sk = pruned(&seed, 12);
+    let leaf_indices = 0..=(1 << 14) - 1;
+    let sk = pruned(&seed, 14);
     assert_eq!(sk.leaf_indices(), leaf_indices);
     let pk = sk.public_key();
     let bytes = sk.cache_to_bytes();
@@ -138,7 +138,7 @@ fn cache_round_trip() {
     assert_eq!(loaded.public_key(), pk);
     assert_eq!(loaded.leaf_indices(), leaf_indices);
     assert_eq!(loaded.cache_to_bytes(), bytes);
-    for leaf_index in [0, 2047, 4095] {
+    for leaf_index in [0, 8191, 8192, 16383] {
         assert_eq!(
             sign(&loaded, &test_message(), leaf_index),
             sign(&sk, &test_message(), leaf_index)
@@ -146,10 +146,10 @@ fn cache_round_trip() {
     }
     for cut in [
         &bytes[1..],
-        &bytes[8..],
+        &bytes[10..],
         &bytes[..bytes.len() - 1],
-        &bytes[..8],
-        &bytes[..7],
+        &bytes[..10],
+        &bytes[..9],
         &[],
     ] {
         assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, cut).is_none());
@@ -158,9 +158,16 @@ fn cache_round_trip() {
     let longer = [&bytes[..], &[0; N]].concat();
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &longer).is_none());
 
-    // One bit flipped in the leaf indices or in any of the four nodes.
-    assert_eq!(bytes.len(), 8 + 4 * N);
-    for at in [0, 1, 4, 5, 8, 8 + N, 8 + 2 * N, bytes.len() - 1] {
+    // Every other version or level.
+    for (at, value) in (0..2).flat_map(|at| (0..=u8::MAX).map(move |value| (at, value))) {
+        let mut header = bytes.clone();
+        header[at] = value;
+        let refused = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &header).is_none();
+        assert_eq!(refused, value != bytes[at], "byte {at} set to {value}");
+    }
+    // One bit flipped in the leaf indices or either node.
+    assert_eq!(bytes.len(), 10 + 2 * N);
+    for at in [2, 5, 6, 9, 10, 10 + N, bytes.len() - 1] {
         let mut tampered = bytes.clone();
         tampered[at] ^= 1;
         assert!(
@@ -168,17 +175,54 @@ fn cache_round_trip() {
             "byte {at}"
         );
     }
-    // Leaf indices that aren't `0..=2^b - 1`: `0..=2^13 - 2` (same number of one bits as `2^12 - 1`), swapped ends,
+    // Leaf indices that aren't `0..=2^b - 1`: `0..=2^15 - 2` (same number of one bits as `2^14 - 1`), swapped ends,
     // `0..=2^32 - 1`.
-    let not_pruned = [&0u32.to_le_bytes()[..], &0x1FFEu32.to_le_bytes(), &bytes[8..]].concat();
+    let (header, nodes) = (&bytes[..2], &bytes[10..]);
+    let not_pruned = [header, &0u32.to_le_bytes(), &0x7FFEu32.to_le_bytes(), nodes].concat();
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &not_pruned).is_none());
-    let swapped = [&bytes[4..8], &bytes[..4], &bytes[8..]].concat();
+    let swapped = [header, &bytes[6..10], &bytes[2..6], nodes].concat();
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &swapped).is_none());
-    let whole = [&0u32.to_le_bytes()[..], &u32::MAX.to_le_bytes(), &bytes[8..]].concat();
+    let whole = [header, &0u32.to_le_bytes(), &u32::MAX.to_le_bytes(), nodes].concat();
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &whole).is_none());
     // Another key's cache.
-    let other_pk = pruned(&[9; 32], 12).public_key();
+    let other_pk = pruned(&[9; 32], 14).public_key();
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
+}
+
+/// ERC-8519's keys: the public parameter of its full validator key, the public keys of its pruned validator (`b = 2`)
+/// and builder (`b = 0`), and the pruned validator's XMSS cache, which loads, and not with either end of its range
+/// moved. The leanXMSS seeds are ERC-8517's, of the ERC's validator secret and of the account seeds of 32 bytes `11`
+/// and `22`.
+#[test]
+fn erc_8519_keys() {
+    let seed = |hex: &str| -> SecretKey { unhex(hex).try_into().unwrap() };
+    let full = seed("ba3b36677abd2e43ea745ce0e5edb213f30ed7d9e57d12af13108bfca66f4143");
+    let (public_param, _) = key_values(&full, &(0..=u32::MAX));
+    assert_eq!(public_param[..], unhex("a0269a5e0a6e89aa7d01e5b71fa2d2b1796734a0")[..]);
+
+    let validator_seed = seed("bcb87658344e5b7d392e08e62892996d035d25b31d369825d8c04540a39448ac");
+    let validator = pruned(&validator_seed, 2);
+    let builder = pruned(
+        &seed("0252baefb722644c5acf0796a473fa6a0d23dcfd934a8244547c9522392585fe"),
+        0,
+    );
+    let pk = validator.public_key();
+    let pinned = "e286c0b665d14c236e86e5bb44eecb2d059c40fb31264802dba2ecbe51cb73385e36bc95a8d91b54";
+    assert_eq!(pk.to_bytes()[..], unhex(pinned)[..]);
+    let pinned = "d96d94d22b79eb7a912ac4a314495a0e1e27800e7d421b3b5c20c4cff0c6dbcdac4ecc0907c54180";
+    assert_eq!(builder.public_key().to_bytes()[..], unhex(pinned)[..]);
+
+    let cache = validator.cache_to_bytes();
+    assert_eq!(
+        cache,
+        unhex("010d0000000003000000de475bc0e98c313618e30e17cb34f32e5701ae3e")
+    );
+    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&validator_seed, &pk, &cache).is_some());
+    for (at, value) in [(2, 0x01), (6, 0x07)] {
+        let mut moved = cache.clone();
+        moved[at] = value;
+        assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&validator_seed, &pk, &moved).is_none());
+    }
 }
 
 /// The hash inputs byte by byte, from the layout alone, through `keccak256` directly: a chain step, a tree node, a

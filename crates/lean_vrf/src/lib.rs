@@ -66,6 +66,9 @@ const SECRET_BATCH_LOG: usize = 10;
 /// every lane of the batched permutation, and few enough to keep their states small.
 const CHUNK_LOG: usize = 16;
 
+/// The version of the cache's format.
+const CACHE_VERSION: u8 = 1;
+
 /// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and its tree from one cached layer up.
 #[derive(Clone)]
 pub struct VrfKey {
@@ -115,8 +118,12 @@ impl VrfKey {
 
     /// Rebuilds a key from its seed, its root and a cache from [`Self::cache_to_bytes`], without
     /// hashing the range. `None` if the cache is malformed or does not lead to `root`.
+    ///
+    /// The key's range is the cache's: a caller that knows the range compares it with the cache's
+    /// bytes 2 to 9 first.
     pub fn from_cache_bytes(seed: [u8; 32], root: &VrfValue, bytes: &[u8]) -> Option<Self> {
-        let (first, rest) = bytes.split_first_chunk::<4>()?;
+        let (&[version, cached_level], rest) = bytes.split_first_chunk()?;
+        let (first, rest) = rest.split_first_chunk::<4>()?;
         let (last, nodes) = rest.split_first_chunk::<4>()?;
         let (first_slot, last_slot) = (u32::from_le_bytes(*first), u32::from_le_bytes(*last));
         let slots = span(&(first_slot..=last_slot))?;
@@ -124,7 +131,8 @@ impl VrfKey {
         let (nodes, []) = nodes.as_chunks::<VRF_VALUE_LEN>() else {
             return None;
         };
-        if nodes.len() != (last - first + 1) as usize {
+        if (version, usize::from(cached_level)) != (CACHE_VERSION, level) || nodes.len() != (last - first + 1) as usize
+        {
             return None;
         }
         let key = Self::cached(seed, slots, level, nodes.to_vec());
@@ -137,10 +145,12 @@ impl VrfKey {
         (key.root() == *root && opens(first_slot) && opens(last_slot)).then_some(key)
     }
 
-    /// Encodes the cache: the range's first and last slot (4 little-endian bytes each), then the
-    /// cached layer. It holds no secret.
+    /// Encodes the cache, in ERC-8519's format: the version `1`, the cached layer's height, the
+    /// range's first and last slot (4 little-endian bytes each), then the cached layer. It holds no
+    /// secret.
     pub fn cache_to_bytes(&self) -> Vec<u8> {
         [
+            &[CACHE_VERSION, self.level as u8][..],
             &(self.slots.start as u32).to_le_bytes(),
             &((self.slots.end - 1) as u32).to_le_bytes(),
             self.upper[0].as_flattened(),

@@ -66,8 +66,8 @@ public final class XmssSecretKey implements AutoCloseable {
     }
 
     /**
-     * Returns the key's cache, without any secret: its range, then the lowest level of its tree it
-     * stores (80 MiB for the full key).
+     * Returns the key's cache, without any secret: its ERC-8519 header and range, then the lowest
+     * level of its tree it stores (10 MiB for the full key).
      */
     public byte[] cacheToBytes() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {

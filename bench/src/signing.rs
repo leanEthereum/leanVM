@@ -8,8 +8,9 @@ use lean_sphincs::LeanSphincsExpandedSecretKey;
 use lean_xmss::LeanXmssExpandedSecretKey;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
-/// `b` of the leanXMSS keys. The full key (`b = 32`) is too slow to generate.
-const LEAN_XMSS_PRUNING: u32 = 10;
+/// `b` of the leanXMSS keys. The full key (`b = 32`) is too slow to generate. From the lowest level a key stores, 13,
+/// a signature costs what the full key's does.
+const LEAN_XMSS_PRUNING: u32 = 13;
 
 /// The message every key signs.
 const MESSAGE: lean_xmss::Message = [0x5A; lean_xmss::MESSAGE_LEN];

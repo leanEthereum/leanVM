@@ -76,7 +76,8 @@ impl Key {
     }
 
     /// Rebuilds a key from its seed, its root and a cache from [`Self::cache_to_bytes`], without
-    /// hashing the range.
+    /// hashing the range. The key's range is the cache's: a caller that knows the range compares
+    /// it with the cache's bytes 2 to 9 first.
     ///
     /// # Errors
     ///
@@ -87,8 +88,8 @@ impl Key {
             .ok_or(Error::InvalidVrfCache)
     }
 
-    /// Encodes the cache: the range, then the cached layer, about `40 sqrt(R)` bytes. It holds no
-    /// secret.
+    /// Encodes the cache: ERC-8519's header, the range, then the cached layer, about `40 sqrt(R)`
+    /// bytes. It holds no secret.
     #[must_use]
     pub fn cache_to_bytes(&self) -> Vec<u8> {
         self.0.cache_to_bytes()

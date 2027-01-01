@@ -42,7 +42,7 @@ public final class VrfKey implements AutoCloseable {
         return new VrfKey(Native.vrfKeyFromCacheBytes(seed, root, Objects.requireNonNull(cache, "cache")));
     }
 
-    /** Encodes the key's cache: its range and cached layer, no secret. */
+    /** Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret. */
     public byte[] cacheToBytes() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.vrfCacheToBytes(borrowed.pointer());

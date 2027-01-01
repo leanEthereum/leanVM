@@ -3,8 +3,9 @@
 
 use crate::*;
 
-/// The lowest level a [`Tree`] stores, whose nodes each have `2^10` leaves under them.
-pub(crate) const CACHED_LEVEL: usize = 10;
+/// The lowest level a [`Tree`] stores, whose nodes each have `2^13` leaves under them: the level of an XMSS cache that
+/// ERC-8519 requires every signer to load.
+pub(crate) const CACHED_LEVEL: usize = 13;
 
 /// The Merkle node at height `level` and index `j`: `Th(P, ADRSc(TREE, 0, level, j), left | right)`.
 pub fn node(pp: &PublicParam, level: usize, j: u32, children: &[Digest; 2]) -> Digest {
@@ -47,7 +48,7 @@ fn surrogate(pp: &PublicParam, seed: &SecretKey, level: usize, j: u32) -> Digest
 
 /// Levels `from..=to`, built up from `base`: the nodes of level `from`, starting at node `first`.
 #[cfg(feature = "std")]
-fn levels(
+pub(crate) fn levels(
     pp: &PublicParam,
     seed: &SecretKey,
     first: u32,
@@ -154,7 +155,7 @@ mod tests {
     #[test]
     fn root_follows_the_rule() {
         let seed = [5; 32];
-        for b in [0, 1, 3, 10, 11] {
+        for b in [0, 1, 3, 13, 14] {
             let (pp, _) = key_values(&seed, &(0..=((1u64 << b) - 1) as LeafIndex));
             let root = Tree::build(&pp, &seed, b).root();
             assert_eq!(root, by_the_rule(&pp, &seed, b, LOG_LIFETIME, 0), "b = {b}");

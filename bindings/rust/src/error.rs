@@ -30,8 +30,8 @@ pub enum Error {
     },
 
     /// Bytes handed to [`SecretKey::from_cache_bytes`](crate::xmss::SecretKey::from_cache_bytes)
-    /// are not this key's tree cache: a wrong length, leaf indices that are not `0..=2^b - 1`, or
-    /// nodes that do not match its public key.
+    /// are not this key's tree cache: another version or level, a wrong length, leaf indices that
+    /// are not `0..=2^b - 1`, or nodes that do not match its public key.
     #[error("not this leanXMSS key's tree cache")]
     InvalidXmssCache,
 

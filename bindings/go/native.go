@@ -294,8 +294,8 @@ func (key *XmssSecretKey) Bytes() ([]byte, error) {
 	})
 }
 
-// CacheBytes returns the key's cache, without any secret: its range, then the lowest level of its
-// tree it stores (80 MiB for the full key).
+// CacheBytes returns the key's cache, without any secret: its ERC-8519 header and range, then the
+// lowest level of its tree it stores (10 MiB for the full key).
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 	handle, release, err := key.acquire()
 	if err != nil {
@@ -510,7 +510,7 @@ func VrfKeyFromCacheBytes(seed [32]byte, root [40]byte, cache []byte) (*VrfKey, 
 	return &VrfKey{state: newOwned(handle)}, nil
 }
 
-// CacheBytes encodes the key's cache: its range and cached layer, no secret.
+// CacheBytes encodes the key's cache: its ERC-8519 header, range and cached layer, no secret.
 func (key *VrfKey) CacheBytes() ([]byte, error) {
 	handle, release, err := key.acquire()
 	if err != nil {

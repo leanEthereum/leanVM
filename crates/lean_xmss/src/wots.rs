@@ -186,12 +186,26 @@ pub fn chain_ends(pp: &PublicParam, e: LeafIndex, x: &[u8; V], values: &[Digest;
     ends
 }
 
+/// The most keys whose leaves [`wots_public_leaves`] computes together, so that their chains' values stay in a core's
+/// cache.
+#[cfg(feature = "std")]
+const LEAF_BATCH: usize = 1 << 8;
+
 /// The leaves of the `n` keys from `first` on, from the seed: what key generation and a
-/// signature's path spend their hashes on. As [`wots_secrets`], [`chain`] and
-/// [`wots_pk`] compute them, each stage after the secrets one batch over every key: each
-/// chain step, then the leaves.
+/// signature's path spend their hashes on. [`LEAF_BATCH`] keys at a time.
 #[cfg(feature = "std")]
 pub(crate) fn wots_public_leaves(pp: &PublicParam, seed: &SecretKey, first: LeafIndex, n: usize) -> Vec<Digest> {
+    let batches = (0..n).step_by(LEAF_BATCH);
+    batches
+        .flat_map(|k| leaf_batch(pp, seed, first + k as u32, LEAF_BATCH.min(n - k)))
+        .collect()
+}
+
+/// The leaves of the `n` keys from `first` on, as [`wots_secrets`], [`chain`] and [`wots_pk`]
+/// compute them, each stage after the secrets one batch over every key: each chain step, then the
+/// leaves.
+#[cfg(feature = "std")]
+fn leaf_batch(pp: &PublicParam, seed: &SecretKey, first: LeafIndex, n: usize) -> Vec<Digest> {
     let key = |k: usize| first + (k / V) as u32;
     // Chain `i` of the `k`th key at `k * V + i`.
     let mut values = wots_secrets_many(pp, seed, first, n);
@@ -311,12 +325,18 @@ pub(crate) mod tests {
     }
 
     /// Batched leaves equal the one-key computation: from a first key that is not aligned, for counts that are not a
-    /// whole number of lanes, and up to the last key index.
+    /// whole number of lanes, across a [`LEAF_BATCH`] boundary, and up to the last key index.
     #[test]
     fn batched_leaves_match_one_key() {
         let seed = [7; 32];
         let (pp, _) = key_values(&seed, &(0..=u32::MAX));
-        for (first, n) in [(3, 1), (0x1_0005, 18), (u32::MAX - 4, 5)] {
+        for (first, n) in [
+            (3, 1),
+            (0x1_0005, 18),
+            (5, LEAF_BATCH + 3),
+            (0, 3 * LEAF_BATCH),
+            (u32::MAX - 4, 5),
+        ] {
             let leaves = wots_public_leaves(&pp, &seed, first, n);
             assert_eq!(leaves.len(), n);
             for (e, leaf) in (0..n).map(|k| first + k as u32).zip(&leaves) {

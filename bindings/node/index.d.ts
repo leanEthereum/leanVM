@@ -26,7 +26,7 @@ export declare class SphincsSecretKey {
 
 export declare class VrfKey {
   root(): Buffer
-  /** Encodes the key's cache: its range and cached layer, no secret. */
+  /** Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret. */
   cacheToBytes(): Buffer
   proof(slot: number): Buffer
 }
@@ -34,7 +34,7 @@ export declare class VrfKey {
 export declare class XmssSecretKey {
   /** SECRET KEY MATERIAL: the seed. */
   toBytes(): Buffer
-  /** The key's cache, without any secret: its range, then the lowest level of its tree it stores. */
+  /** The key's cache, without any secret: its ERC-8519 header and range, then the lowest level of its tree it stores. */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
   /** The first leaf index the key signs at: always 0. */

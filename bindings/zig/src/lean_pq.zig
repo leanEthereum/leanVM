@@ -198,8 +198,8 @@ pub const XmssSecretKey = struct {
         return takeFixed(xmss_secret_key_len, output);
     }
 
-    /// The key's cache, without any secret: its range, then the lowest level of its tree it stores
-    /// (80 MiB for the full key). The caller owns the returned slice.
+    /// The key's cache, without any secret: its ERC-8519 header and range, then the lowest level of
+    /// its tree it stores (10 MiB for the full key). The caller owns the returned slice.
     pub fn cacheToBytes(self: *const XmssSecretKey, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_xmss_secret_key_cache_to_bytes(self.handle, &output));
@@ -324,7 +324,7 @@ pub const VrfKey = struct {
         self.* = undefined;
     }
 
-    /// Encodes the key's cache: its range and cached layer, no secret. The caller owns the slice.
+    /// Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret. The caller owns the slice.
     pub fn cacheToBytes(self: *const VrfKey, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_vrf_key_cache_to_bytes(self.handle, &output));

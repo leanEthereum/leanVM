@@ -62,7 +62,7 @@ public sealed unsafe class VrfKey : IDisposable
         }
     }
 
-    /// <summary>Encodes the key's cache: its range and cached layer, no secret.</summary>
+    /// <summary>Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret.</summary>
     public byte[] CacheToBytes() => Native.Take(Native.VrfKeyCacheToBytes(_handle, out Native.Buffer buffer), buffer);
 
     /// <summary>Returns the 40-byte root of the key's tree.</summary>

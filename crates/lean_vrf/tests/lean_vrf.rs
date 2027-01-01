@@ -160,6 +160,13 @@ fn vrf_cache_bytes() {
         assert!(VrfKey::from_cache_bytes([0; 32], &root, &cache).is_none());
         assert!(VrfKey::from_cache_bytes(seed(), &root, &cache[..cache.len() - 1]).is_none());
         assert!(VrfKey::from_cache_bytes(seed(), &root, &[&cache[..], &[0; 40]].concat()).is_none());
+        // Every other version or layer height.
+        for (at, value) in (0..2).flat_map(|at| (0..=u8::MAX).map(move |value| (at, value))) {
+            let mut header = cache.clone();
+            header[at] = value;
+            let refused = VrfKey::from_cache_bytes(seed(), &root, &header).is_none();
+            assert_eq!(refused, value != cache[at], "{slots:?}: byte {at} set to {value}");
+        }
         // Ranges with as many cached nodes, which the root alone does not tell apart.
         let (first, last) = (*slots.start(), *slots.end());
         for (first, last) in [
@@ -168,12 +175,54 @@ fn vrf_cache_bytes() {
             (first, last.wrapping_sub(1)),
             (first, last.wrapping_add(1)),
         ] {
-            let wrong_range = [&first.to_le_bytes(), &last.to_le_bytes(), &cache[8..]].concat();
+            let wrong_range = [&cache[..2], &first.to_le_bytes(), &last.to_le_bytes(), &cache[10..]].concat();
             assert!(
                 VrfKey::from_cache_bytes(seed(), &root, &wrong_range).is_none(),
                 "{slots:?} loaded as {first}..={last}"
             );
         }
+    }
+}
+
+/// ERC-8519's pruned validators: the VRF seed (ERC-8517) of the ERC's validator secret, over slot
+/// `0` alone, and that of the account seed of 32 bytes `11`, over slots `0` to `7`, have their roots
+/// and VRF caches, which load. The second does not with the range or the layer changed.
+#[test]
+fn erc_8519_pruned_vrf() {
+    let unhex = |hex: &str| -> Vec<u8> {
+        let byte = |i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap();
+        (0..hex.len()).step_by(2).map(byte).collect()
+    };
+    let one_slot = unhex("e1519a65ee50baa9d450c011348cc35676a172de941b5f38b627e104001ede12")
+        .try_into()
+        .unwrap();
+    let key = VrfKey::pruned(one_slot, 0..=0).unwrap();
+    let pinned = "382188edb4f959de81718ddfd64528126d5283799071f4ea6ed4f7bab0c5593969cc997906c03978";
+    assert_eq!(hex(&key.root()), pinned);
+    let cache = key.cache_to_bytes();
+    let pinned = "01000000000000000000\
+                  2c1086c0db76d1011dab13c2c7a38ed009f15b53bc398e37152f7b2cb3dae5678bf85ba415ef3374";
+    assert_eq!(hex(&cache), pinned);
+    assert!(VrfKey::from_cache_bytes(one_slot, &key.root(), &cache).is_some());
+
+    let seed = unhex("ecb646690a5c7e71d649e42e556f9c6d63feb03c0cf9d017f014a23113d0c41c")
+        .try_into()
+        .unwrap();
+    let key = VrfKey::pruned(seed, 0..=7).unwrap();
+    let root = key.root();
+    let pinned = "365fafdde7525be731d78ac0bfdafb8cb593515d31a6052319eda46c5613efdb41fd9cb5c8cf4654";
+    assert_eq!(hex(&root), pinned);
+    let cache = key.cache_to_bytes();
+    let pinned = "010200000000070000001260209ae35a612583aae5a9c8e70c6b928980ccab93c138cc6250df03b00d54f36f\
+                  5e877f89ddc69c022e58f5ea471f40b8419894546f44f43ff52a889a27db4ed738c88643c3ff125b3fbd5aa4bab5";
+    assert_eq!(hex(&cache), pinned);
+    assert!(VrfKey::from_cache_bytes(seed, &root, &cache).is_some());
+    for changes in [&[(2, 0x01)][..], &[(1, 0x01), (6, 0x03)]] {
+        let mut changed = cache.clone();
+        for &(at, value) in changes {
+            changed[at] = value;
+        }
+        assert!(VrfKey::from_cache_bytes(seed, &root, &changed).is_none(), "{changes:?}");
     }
 }
 

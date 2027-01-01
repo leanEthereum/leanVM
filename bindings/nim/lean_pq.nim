@@ -339,8 +339,8 @@ proc toBytes*(key: XmssSecretKey): Result[array[XmssSecretKeyLen, byte], string]
   takeArray[XmssSecretKeyLen](buffer, "leanXMSS secret key")
 
 proc cacheToBytes*(key: XmssSecretKey): Result[seq[byte], string] =
-  ## The key's cache, without any secret: its range, then the lowest level of its tree it stores
-  ## (80 MiB for the full key).
+  ## The key's cache, without any secret: its ERC-8519 header and range, then the lowest level of
+  ## its tree it stores (10 MiB for the full key).
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqXmssSecretKeyCacheToBytes(handle, addr buffer))
@@ -491,7 +491,7 @@ proc fromCacheBytes*(
   ok(VrfKey(handle: handle))
 
 proc cacheToBytes*(key: VrfKey): Result[seq[byte], string] =
-  ## Encodes the key's cache: its range and cached layer, no secret.
+  ## Encodes the key's cache: its ERC-8519 header, range and cached layer, no secret.
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqVrfKeyCacheToBytes(handle, addr buffer))
