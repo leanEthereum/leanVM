@@ -302,8 +302,8 @@ namespace KeccakLayouts
 
 open LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
-/-- The first 20 bytes of the zero state permuted eight times. -/
-def value : List UInt8 := (stateBytes (keccakF1600^[8] (Vector.replicate 25 0))).take 20
+/-- The first 20 bytes of the zero state permuted seven times. -/
+def value : List UInt8 := (stateBytes (keccakF1600^[7] (Vector.replicate 25 0))).take 20
 
 /-- The permutation of the state whose bytes `[42, 62)` are `value`, the others zero. -/
 def output : List UInt8 :=
@@ -313,26 +313,26 @@ def output : List UInt8 :=
 end KeccakLayouts
 
 open KeccakLayouts in
-/-- Eight permutations from the zero state, number `i` reading it in input layout `i`, the first seven writing it in output layout `i + 1`, so in every layout that the next one reads; the last writes 20 bytes as one word (output layout 9), which a ninth permutation reads as word 3 of input layout 2. Published: the first 32 bytes of its output (output layout 8). -/
+/-- Seven permutations from the zero state, number `i` reading it in input layout `i`, the first six writing it in output layout `i + 1`, so in every layout that the next one reads; the last writes 20 bytes as one word (output layout 8), which an eighth permutation reads as word 3 of input layout 7. Published: the first 32 bytes of its output (output layout 7). -/
 def keccakLayouts : TestProgram where
   name := "keccak_layouts"
   publicInput := [natWord (le output 0 16), natWord (le output 16 32)]
   program := [("main", [mainOf do
-    let mut st ← B.stackBuf 13
+    let mut st ← B.stackBuf 12
     keccak_row [0] st (input := 0) (output := 1)
-    for i in [1:7] do
-      let next ← B.stackBuf 13
-      keccak_row st[0:9] next (cap := st[9:13]) (input := i) (output := i + 1)
+    for i in [1:6] do
+      let next ← B.stackBuf 12
+      keccak_row st[0:9] next (cap := st[9:12]) (input := i) (output := i + 1)
       st := next
     let value ← B.stackBuf 1
-    keccak_row st[0:9] value (cap := st[9:13]) (input := 7) (output := 9)
+    keccak_row st[0:9] value (cap := st[9:12]) (input := 6) (output := 8)
     let out ← B.stackBuf 2
-    keccak_row [0, 0, 0, value[0]] out (input := 2) (output := 8)
+    keccak_row [0, 0, 0, value[0]] out (input := 7) (output := 7)
     publish out[0] out[1]])]
 
 /-! ## A stream of values over six blocks
 
-The bytes of `keccak_stream`: the header, then 38 values of 20 bytes, 802 bytes in six blocks. Block `b ≥ 1` starts `(2 + 4b) mod 20` bytes into a value, so the five later blocks are in input layouts 3 to 7, and the five values across two blocks are cut at 14, 10, 6, 2 and 18 bytes. -/
+The bytes of `keccak_stream`: the header, then 38 values of 20 bytes, 802 bytes in six blocks. Block `b ≥ 1` starts `(2 + 4b) mod 20` bytes into a value, so the five later blocks are in input layouts 2 to 6, and the five values across two blocks are cut at 14, 10, 6, 2 and 18 bytes. -/
 
 namespace KeccakStream
 
@@ -368,9 +368,9 @@ def consts : List UInt8 :=
   ((known ++ List.replicate (blocks * 136 - known.length) 0).modify known.length (· ^^^ padFirst)).modify
     (blocks * 136 - 1) (· ^^^ padLast)
 
-/-- The input layout of block `b`: `2`, then that whose first word holds `(2 + 4b) mod 20` bytes. -/
+/-- The input layout of block `b`: `7`, then that whose first word holds `(2 + 4b) mod 20` bytes. -/
 def layout (b : Nat) : LeanVM.Semantics.KeccakInputLayout :=
-  if b = 0 then 2 else Fin.ofNat 8 (3 + (2 + 4 * b) % 20 / 4)
+  if b = 0 then 7 else Fin.ofNat 8 (2 + (2 + 4 * b) % 20 / 4)
 
 end KeccakStream
 
@@ -390,7 +390,7 @@ def keccakStream : TestProgram where
       if across j then
         let x := le (seed j) 0 20
         let parts ← B.stackBuf 2
-        keccak_row [h0, h1, h2, x, 1, 0, 0, closeTh] parts (input := 2) (output := 10 + (136 - start j % 136) / 4)
+        keccak_row [h0, h1, h2, x, 1, 0, 0, closeTh] parts (input := 7) (output := 9 + (136 - start j % 136) / 4)
         cuts := cuts ++ [(j, parts)]
     let mut st : List V := []
     for b in [0:blocks] do
@@ -407,9 +407,9 @@ def keccakStream : TestProgram where
           | [] => pure .zero
           | e :: es => ToMsg.msg (es.foldl (· + ·) e)]
       let last := b + 1 == blocks
-      let dst ← B.stackBuf (if last then 2 else 13)
+      let dst ← B.stackBuf (if last then 2 else 12)
       B.keccakRow (.words (← ws.mapM id)) dst
-        (input := layout b) (output := if last then 8 else layout (b + 1))
+        (input := layout b) (output := if last then 7 else layout (b + 1))
         (cap := if b = 0 then none else some (.frame (st.drop 9)))
       st := dst
     publish st[0] st[1]])]
@@ -442,7 +442,7 @@ def keccakSharedCells : TestProgram where
     let buf ← B.heap 26
     for i in [0:26] do
       buf[GEN ^ i] := run[i]
-    let st ← B.stackBuf 13
+    let st ← B.stackBuf 12
     keccak_cells buf[0:17] st (final := false)
     keccak_cells buf[17:26] out (state := st)
     publish out[0] out[1]])]

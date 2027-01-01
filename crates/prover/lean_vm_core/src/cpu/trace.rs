@@ -53,7 +53,7 @@ pub(crate) struct Jrow {
 }
 
 /// `KECCAK` row: the per-word memory access counts, in the order the table flushes them (`verifier::layout`'s KECCAK
-/// flushes): the thirteen words read, then the thirteen written, zero for one the row does not access. The input lanes
+/// flushes): the twelve words read, then the twelve written, zero for one the row does not access. The input lanes
 /// are the committed states', the output lanes their permutation.
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(PartialEq))]

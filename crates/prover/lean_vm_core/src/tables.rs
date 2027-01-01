@@ -489,7 +489,7 @@ impl Table for JumpTable {
 
 // ---- KECCAK ---------------------------------------------------------------------
 
-/// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes thirteen words hold, in its input layout.
+/// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes twelve words hold, in its input layout.
 /// The output and input words' claims go to the Keccak reduction ([`verifier::layout::keccak_virtual`]): an input word
 /// is a run of a slot's bits or a whole slot of `q_keccak`, an input lane or a head column riding a spare slot.
 struct KeccakTable;
