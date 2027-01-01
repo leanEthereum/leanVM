@@ -9,6 +9,8 @@ use pyo3::pybacked::PyBackedBytes;
 use pyo3::types::{PyBytes, PyInt, PyType};
 use pyo3::wrap_pyfunction;
 
+lean_pq::__cpu_baseline_check!();
+
 create_exception!(py_lean_pq, LeanPqError, PyException);
 
 fn api_error(error: lean_pq::Error) -> PyErr {

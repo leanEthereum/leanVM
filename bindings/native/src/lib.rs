@@ -9,6 +9,8 @@ use std::ffi::c_int;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{self, NonNull};
 
+lean_pq::__cpu_baseline_check!();
+
 pub const LPQ_OK: c_int = 0;
 pub const LPQ_ERROR: c_int = 1;
 pub const LPQ_PANIC: c_int = 2;
