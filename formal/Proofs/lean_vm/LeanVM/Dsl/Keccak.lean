@@ -27,40 +27,34 @@ holds. What programs use them for, output layouts `0` to `7` being the state for
 | 9 | a 20-byte value |
 | 10 to 14 | a 20-byte value cut in two after 2, 6, 10, 14 or 18 bytes, where a block of its stream ends |
 
-The builtins, as builder actions. Every `KECCAK` reads thirteen values: a block's nine words, each at its own offset, then
-the four that hold the state's capacity, one run (`Atom.keccak`):
+The builtins, as builder actions. Every `KECCAK` (`Atom.keccak`) reads thirteen values: words 0 to 8, each at its own
+offset, then words 9 to 12, one run:
 
-* `B.keccak a b out tail len state`: the Keccak-256 of the first `len` bytes of `a ‖ b ‖ tail`; with
-  `state`, the overwrite duplex step: the eight message cells are the rate, the state's cells `8` to `12` kept,
-  and the thirteen-cell `out` takes the new state, in output layout `0`. `len` is then
-  ignored;
-* `B.keccakCells cells out state len final`: the Keccak-256 of the first `len` bytes of the cells,
-  `136` bytes a `KECCAK`, continuing a thirteen-cell `state` if given; `final := false` absorbs the
-  cells zero-extended to whole blocks, unpadded, and writes the state into a thirteen-cell `out`, in output layout
-  `output`; `padFirst` makes it SHAKE256. A list
-  comprehension over it is a Lean `List.mapM` building the cells;
-* `B.keccakRow words out input output cap`: one `KECCAK` with every operand and both layouts named and no padding: the
-  nine words, the capacity run, and the run `out` of the words written.
+* `B.keccak a b out tail len state`: the Keccak-256 of the first `len` bytes of `a ‖ b ‖ tail`. With `state`, the
+  overwrite duplex step: the message's eight cells replace the state's first eight, its cells `8` to `12` are kept, and
+  the thirteen-cell `out` takes the new state, in output layout `0` (`len` is then ignored);
+* `B.keccakCells cells out state len final padFirst output`: the Keccak-256 of the first `len` bytes of the cells, one
+  `KECCAK` a block of `136` bytes, continuing a thirteen-cell `state` if given. `final := false` absorbs the cells
+  zero-extended to whole blocks, unpadded; `padFirst` is the padding's first byte (`0x1F` for SHAKE256); `output` is the
+  output layout of a thirteen-cell `out`. The cells can be a list comprehension, a Lean `List.mapM`;
+* `B.keccakRow words out input output cap`: one `KECCAK` with every operand and both layouts named, and no padding.
 
-`keccak` and `keccak_cells` read sixteen-byte cells: one `KECCAK` atom per block of `136` bytes, eight and a half
-cells, block `k` from the middle of cell `17k/2` if it is odd, in input layout `k mod 2`. The cell an even block and the
-odd one after it share is split into two words of eight bytes, its limbs, each read by its own block (`B.splitHalves`), unless
-the message ends in its low half (`messageBlocks`). Each block after the first is
-added, one `XOR` a word, to the rate of the thirteen-cell state the block before it wrote in a fresh run, and reads
-that state's capacity cells. The padding is XORed into the blocks' words as constants or by one `XOR` with a
-constant cell (`xorByte`). The run `[0x01, 0, 0, 0, 0]` is set at its first use in a scope (`padRun`,
-`Kind.padRun`, local to a block as `B.block` restores it): its zeros are the zero capacity and the zero message
-word. The last block writes the two or thirteen cells its destination holds (a one-cell destination through a
-fresh run of two, its first cell, the digest's bytes `0` to `15`, copied out): a heap destination
-through a fresh run of its size, copied out afterwards (`finish`).
+`B.keccak` and `B.keccakCells` read a message in sixteen-byte cells. A block is eight and a half cells: block `k` starts
+in the middle of cell `17k/2` if `k` is odd, and is read in input layout `k mod 2`. The cell that an even block shares
+with the odd one after it is split into its two halves, each a word of its own block (`B.splitHalves`), unless the
+message ends in its low half (`messageBlocks`). A block after the first is added, one `XOR` a word, to words 0 to 8 of
+the state that the block before it wrote in a fresh run, whose words 9 to 12 its `KECCAK` reads in place. The padding is
+added to the blocks' words as a constant, or by one `XOR` with a constant cell (`xorByte`). The last block writes `out`:
+a frame run in place, a heap run through a fresh run copied out afterwards (`dest`, `finish`).
 
-An operand, a state or a destination is given as `Cells` (frame values, or a heap slice the
-builtin reads or writes through fresh values) or, for a message operand, as words (`Msg`) the
-caller has already computed, in this order: `a`, then `b`, then the tail. The
-builder does not fail: a destination of another size, or a number that is no layout, give a `KECCAK` the back end
-refuses; other wrong shapes (an operand of the wrong length, a length ending before a word that is not zero, a
-`KECCAK` writing a value it reads) are elaborated as written, and the proofs about the compiled guest are what
-rule them out.
+The run `[0x01, 0, 0, 0, 0]` is set at its first use in a scope (`padRun`, `Kind.padRun`; `B.block` restores it, so it
+is local to a block): its four zeros are words 9 to 12 of a first block, and the first of them any other zero word.
+
+An operand, a state or a destination is given as `Cells` (frame values, or a heap slice the builtin reads or writes
+through fresh values) or, for an operand, as words (`Msg`) the caller has already computed. The builder does not fail. A
+destination of another size, or a number that is no layout, gives a `KECCAK` the back end refuses. Other wrong shapes
+(an operand of the wrong length, a length ending before a word that is not zero, a `KECCAK` writing a value it reads)
+are elaborated as written, and the proofs about the compiled guest are what rule them out.
 -/
 
 namespace LeanVM.Dsl
@@ -69,17 +63,12 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Compiler
 
 @[expose] public section
 
-/-- One message cell: a literal zero, a constant, or a value. -/
+/-- A word a `KECCAK` reads: a literal zero, a constant, or a value. -/
 inductive Msg where
   | zero
   | const (c : E)
   | cell (v : V)
   deriving Inhabited
-
-/-- Whether a message cell is a literal zero. -/
-def Msg.isZero : Msg → Bool
-  | .zero => true
-  | _ => false
 
 /-- A run of cells: frame values (a `StackBuf` or a slice of one), or `len` heap words from
 `ptr·g^lo` (a `HeapBuf` slice). -/
@@ -88,30 +77,15 @@ inductive Cells where
   | heap (ptr : V) (lo len : Nat)
   deriving Inhabited
 
-/-- A message operand: words already computed (a list literal, a literal `0` a known zero), or a
-run of cells. -/
+/-- An operand: words already computed (a list literal, a literal `0` a known zero), or a run of cells. -/
 inductive Operand where
   | words (ws : List Msg)
   | cells (c : Cells)
   deriving Inhabited
 
-/-- A word of a `keccak_row` list, read where the list is lowered: a literal zero, a constant,
-or a value an action computes. -/
-inductive RowWord where
-  | zero
-  | const (c : E)
-  | act (m : B V)
-  deriving Inhabited
-
-/-- A `keccak_row` operand: a list of words, or a run of cells. -/
-inductive RowCells where
-  | words (ws : List RowWord)
-  | cells (c : Cells)
-  deriving Inhabited
-
-/-- The halves `(lo, hi)` of a sixteen-byte cell, the words of its bytes `0` to `7` and `8` to `15`: hinted, and tied to it
-by `lo + y·hi = c`. Nothing here says that they are the cell's limbs: the caller has a `KECCAK` read each as a word of
-eight bytes (word 8 in input layout 0, word 0 in input layout 1), which leaves each its low limb, so the cell a zero top limb. -/
+/-- The halves `(lo, hi)` of a sixteen-byte cell, the words of its bytes `0` to `7` and `8` to `15`: hinted, and tied to
+it by `lo + y·hi = c`. Nothing here makes them the cell's limbs: the caller has a `KECCAK` read each as a word of
+eight bytes (word 8 in input layout 0, word 0 in input layout 1), so each is in `K` and the cell's top limb is zero. -/
 def B.splitHalves (c : Word) : B (Word × Word) := do
   let halves ← B.freshRun 2
   let lo : Word := ⟨halves.getD 0 default⟩
@@ -122,7 +96,7 @@ def B.splitHalves (c : Word) : B (Word × Word) := do
 
 namespace Keccak
 
-/-- The last rate lane of a 64-byte message's one block, the padding's closing `0x80` byte. -/
+/-- Word 8 of a 64-byte message's one block, the padding's closing `0x80` byte. -/
 def twoToOneClose : E := word (0x80 * 2 ^ 56) 0 0
 
 /-- `len` heap words from `ptr·g^lo` read into a fresh run, one `DEREF` each (`B.deref`). -/
@@ -131,7 +105,7 @@ def loadRun (ptr : V) (lo len : Nat) : B (List V) := do
   t.zipIdx.forM fun (d, k) => B.deref d ptr (lo + k)
   return t
 
-/-- The message cells of an operand: a heap slice is read into a fresh run. -/
+/-- The words of an operand: a heap slice is read into a fresh run. -/
 def resolve : Operand → B (List Msg)
   | .words ws => pure ws
   | .cells (.frame vs) => pure (vs.map .cell)
@@ -140,54 +114,44 @@ def resolve : Operand → B (List Msg)
 /-- The padding values `[0x01, 0, 0, 0, 0]`: the message's first padding byte, then zeros. -/
 def padValues : List E := [keccakPadValue, 0, 0, 0, 0]
 
-/-- Set a fresh padding run and make it the scope's. -/
-def setPadRun : B (List V) := do
-  let o ← B.freshRun 5 .padRun
-  o.zipIdx.forM fun (v, k) => do
-    B.atom (.const v (padValues.getD k 0))
-    B.poolConst (padValues.getD k 0)
+/-- The run of `padValues` that every `KECCAK` of this scope shares, set at the first. -/
+def padRun : B (List V) := do
+  if let some o := (← get).keccakPad then return o
+  let o ← B.freshRun padValues.length .padRun
+  (o.zip padValues).forM fun (v, c) => do
+    B.atom (.const v c)
+    B.poolConst c
   modify fun st => { st with keccakPad := some o }
   return o
 
-/-- The run `[0x01, 0, 0, 0, 0]` every `keccak` of this scope shares, set at the first. -/
-def padRun : B (List V) := do
-  if let some o := (← get).keccakPad then return o
-  setPadRun
+/-- Words 9 to 12 of a first block: the padding run's zeros. -/
+def zeroCap : B (List V) := return (← padRun).drop 1
 
-/-- A value holding a message cell. -/
+/-- A value holding a word. -/
 def spongeCell : Msg → B V
-  | .zero => padRun >>= fun p => pure (p.getD 1 default)
-  | .const c =>
-      if c == keccakPadValue then padRun >>= fun p => pure (p.getD 0 default)
-      else B.const c >>= fun w => pure w.v
+  | .zero => return (← padRun).getD 1 default
+  | .const c => do
+      if c == keccakPadValue then return (← padRun).getD 0 default
+      return (← B.const c).v
   | .cell o => pure o
 
-/-- `state + c`, into `dst` if given: a zero `c` is the state value itself,
-or a copy of it into `dst`. -/
-def spongeXor (state : V) (c : Msg) (dst : Option V) : B V := do
-  match c with
-  | .zero =>
-      match dst with
-      | some d => do
-          B.atom (.copy d state)
-          return d
-      | none => return state
+/-- `state + c`: for a zero `c`, the state value itself. -/
+def spongeXor (state : V) : Msg → B V
+  | .zero => pure state
   | c => do
       let other ← spongeCell c
-      let d ← match dst with
-        | some d => pure d
-        | none => B.fresh
+      let d ← B.fresh
       B.atom (.add d state other)
       return d
 
-/-- A block's nine message words as a `KECCAK`'s operands, a missing one the zero word. -/
+/-- A block's nine words as a `KECCAK`'s operands, a missing one the zero word. -/
 def blockOperands (block : List Msg) : B (List V) :=
   (List.range blockCells).mapM fun i => spongeCell (block.getD i .zero)
 
-/-- A block's nine cells added to the rate cells of the state `st` they line up with, as a `KECCAK`'s
-operands: a known-zero cell is the state cell itself. -/
+/-- A block's nine words added to the words of the state `st` they line up with, as a `KECCAK`'s operands: for a
+known-zero word, the state's word itself. -/
 def blockOperandsInto (block : List Msg) (st : List V) : B (List V) :=
-  (List.range blockCells).mapM fun i => spongeXor (st.getD i default) (block.getD i .zero) none
+  (List.range blockCells).mapM fun i => spongeXor (st.getD i default) (block.getD i .zero)
 
 /-- The two halves of a cell two blocks share: a constant's by computation, a value's by `B.splitHalves`. -/
 def splitCell : Msg → B (Msg × Msg)
@@ -201,8 +165,8 @@ def splitCell : Msg → B (Msg × Msg)
       return (.cell lo.v, .cell hi.v)
 
 /-- The blocks' words, nine a block, of a message of `bytes` bytes in sixteen-byte cells, zeros past them: each pair of
-blocks reads seventeen cells, the ninth in halves (`splitCell`). A message that ends in that cell's low half has no byte in
-the other one: the cell is the even block's word itself. -/
+blocks reads seventeen cells, the ninth in halves (`splitCell`). A message that ends in that cell's low half has no byte
+in the other one: the cell is the even block's word itself. -/
 def messageBlocks (cells : List Msg) (bytes : Nat) : Nat → B (List (List Msg))
   | 0 => pure []
   | 1 => pure [(List.range blockCells).map (cells.getD · .zero)]
@@ -212,10 +176,10 @@ def messageBlocks (cells : List Msg) (bytes : Nat) : Nat → B (List (List Msg))
       let rest ← messageBlocks (cells.drop 17) (bytes - 272) n
       return ((List.range 8).map cell ++ [lo]) :: (hi :: (List.range 8).map fun i => cell (9 + i)) :: rest
 
-/-- XOR the byte `v` into byte `pos` of a block's words, read in input layout `1` if `odd`, else `0`: into a constant, or
-by one `XOR` with a constant cell. -/
+/-- XOR the byte `v` into byte `pos` of a block's words, read in input layout `1` if `odd`, else `0`: into a constant,
+or by one `XOR` with a constant cell. -/
 def xorByte (block : List Msg) (odd : Bool) (pos v : Nat) : B (List Msg) := do
-  -- Input layout 1's words start eight bytes earlier, but for the first, eight bytes from the block's start.
+  -- In input layout 1, word 0 holds the block's first eight bytes, and word `i > 0` starts at byte `16 i - 8`.
   let (i, at_) := if odd && pos ≥ 8 then ((pos + 8) / 16, pos + 8) else (pos / 16, pos)
   let w := byteWord at_ v
   let c ← match block.getD i .zero with
@@ -228,11 +192,10 @@ def xorByte (block : List Msg) (odd : Bool) (pos v : Nat) : B (List Msg) := do
         pure (.cell dst)
   return block.set i c
 
-/-- The `KECCAK` atoms of a message's blocks, the first, read in input layout `1` if `odd`, else `0`, into `state` (the zero
-state if `none`), each later one into the state the block before it wrote. Each block but the last writes its state, in a
-fresh run, in the next one's layout; the last writes the state into a thirteen-cell `out`, in output layout `output`, its
-first two cells into a two-cell one, or those into a fresh run of two whose first cell a copy moves into a one-cell `out`.
-An `out` of another length gives a `KECCAK` writing nothing, which the back end refuses. -/
+/-- The `KECCAK` atoms of a message's blocks, the first, read in input layout `1` if `odd`, else `0`, into `state` (the
+zero state if `none`), each later one into the state the block before it wrote. Each block but the last writes its
+state, in a fresh run, in the next one's layout; the last writes `out`, a thirteen-cell one in output layout `output`,
+else the digest (output layout 8), two cells: the back end refuses an `out` of another length. -/
 def absorbBlocks (out : List V) (output : LeanVM.Semantics.KeccakOutputLayout) :
     List (List Msg) → Bool → Option (List V) → B Unit
   | [], _, _ => pure ()
@@ -241,22 +204,18 @@ def absorbBlocks (out : List V) (output : LeanVM.Semantics.KeccakOutputLayout) :
       | none => blockOperands block
       | some st => blockOperandsInto block st
     let cap ← match state with
-      | none => padRun >>= fun p => pure (p.drop 1)
+      | none => zeroCap
       | some st => pure (st.drop blockCells)
-    -- the cells written, their layout, and whether the first is then copied into a one-cell `out`
-    let (c, layout, moved) ← if !rest.isEmpty then do
-        pure (← B.freshRun stateCells, if odd then 0 else 1, false)
-      else if out.length == stateCells then pure (out, output, false)
-      else if out.length == 2 then pure (out, 8, false)
-      else if out.length == 1 then do pure (← B.freshRun 2, 8, true)
-      else pure ([], 8, false)
+    -- the cells written, and their layout
+    let (c, layout) ←
+      if !rest.isEmpty then pure (← B.freshRun stateCells, if odd then 0 else 1)
+      else pure (out, if out.length == stateCells then output else 8)
     B.atom (.keccak (m ++ cap) c ⟨if odd then 1 else 0, layout⟩)
-    if moved then B.atom (.copy (out.getD 0 default) (c.getD 0 default))
     absorbBlocks out output rest (!odd) (some c)
 
-/-- The `KECCAK` atoms absorbing `cells` into `state` (the zero state if `none`), the last writing
-the cells `out` (`absorbBlocks`). With `finalLen` the message is the cells' first `finalLen` bytes, padded, the padding's
-first byte `padFirst`, in `finalLen / rate + 1` blocks; without, the cells zero-extended to whole blocks. -/
+/-- The `KECCAK` atoms absorbing `cells` into `state` (the zero state if `none`), the last writing the cells `out`
+(`absorbBlocks`). With `finalLen` the message is the cells' first `finalLen` bytes, padded, the padding's first byte
+`padFirst`, in `finalLen / rate + 1` blocks; without, the cells zero-extended to whole blocks. -/
 def absorb (cells : List Msg) (finalLen : Option Nat) (state : Option (List V)) (out : List V)
     (padFirst : Nat := Protocol.KeccakHash.padFirst.toNat)
     (output : LeanVM.Semantics.KeccakOutputLayout := 0) : B Unit := do
@@ -290,22 +249,15 @@ def stateRun (st : Cells) (from_ : Nat) : B (List V) :=
   | .frame cs => pure (cs.drop from_)
   | .heap ptr lo _ => loadRun ptr (lo + from_) (stateCells - from_)
 
-/-- A word of a `keccak_row` list: a literal `0` the zero word, a constant set, any other word its
-value. -/
-def rowCell : RowWord → B Msg
-  | .zero => pure .zero
-  | .const c => do return .cell (← B.const c).v
-  | .act m => do return .cell (← m)
-
 end Keccak
 
 namespace B
 
 open Keccak
 
-/-- The Keccak-256 of the first `len` bytes of `a ‖ b ‖ tail` (all of
-them by default) into `out`; with `state`, the overwrite duplex step, the eight message cells (zero past them)
-over the state's cells `8` to `12`, into the thirteen-cell `out`. -/
+/-- The Keccak-256 of the first `len` bytes of `a ‖ b ‖ tail` (all of them by default) into `out`; with `state`, the
+overwrite duplex step: the message's cells, zeros past them up to eight, then the state's cells `8` to `12`, into the
+thirteen-cell `out`. -/
 def keccak (a b : Operand) (out : Cells) (tail : Option Operand := none) (len : Option Nat := none)
     (state : Option Cells := none) : B Unit := do
   let a ← resolve a
@@ -316,7 +268,6 @@ def keccak (a b : Operand) (out : Cells) (tail : Option Operand := none) (len : 
   let cells := a ++ b ++ t
   match state with
   | some st => do
-      -- the state's cells 8 to 12: `b8`, then the capacity
       let kept ← stateRun st (blockCells - 1)
       let cells := cells ++ List.replicate (blockCells - 1 - cells.length) Msg.zero ++
         [.cell (kept.getD 0 default)]
@@ -330,10 +281,9 @@ def keccak (a b : Operand) (out : Cells) (tail : Option Operand := none) (len : 
       absorb cells (some len) none o.1
       Keccak.finish o
 
-/-- The Keccak-256 of the first `len` bytes of the cells (all
-of them by default) into `out`, continuing `state` if given; `final := false` absorbs the cells zero-extended to
-whole blocks, unpadded. `padFirst` is the padding's first byte (`0x1F` for SHAKE256), and a thirteen-cell `out` takes the
-state in output layout `output`. -/
+/-- The Keccak-256 of the first `len` bytes of the cells (all of them by default) into `out`, continuing `state` if
+given; `final := false` absorbs the cells zero-extended to whole blocks, unpadded. `padFirst` is the padding's first
+byte (`0x1F` for SHAKE256), and a thirteen-cell `out` takes the state in output layout `output`. -/
 def keccakCells (cells : Operand) (out : Cells) (state : Option Cells := none)
     (len : Option Nat := none) (final : Bool := true) (padFirst : Nat := Protocol.KeccakHash.padFirst.toNat)
     (output : LeanVM.Semantics.KeccakOutputLayout := 0) : B Unit := do
@@ -346,21 +296,19 @@ def keccakCells (cells : Operand) (out : Cells) (state : Option Cells := none)
   absorb cs finalLen st o.1 padFirst output
   Keccak.finish o
 
-/-- One `KECCAK` with every operand named and no padding: the nine words (a list lowered in order, `rowCell`, one shorter
-than nine padded with the zero word, or a run), the frame run `out` of the words written, the input and output layouts'
-numbers, `cap` the four capacity cells (the shared zero run by default, a heap run through a fresh run). A number that is
-no layout gives a `KECCAK` writing nothing, which the back end refuses. -/
-def keccakRow (cells : RowCells) (out : List V) (input : Nat := 0) (output : Nat) (cap : Option Cells := none) : B Unit := do
-  let cs ← match cells with
-    | .words ws => ws.mapM rowCell
-    | .cells c => resolve (.cells c)
-  let m ← blockOperands cs
+/-- One `KECCAK` with every operand named and no padding: `words` its words 0 to 8 (the zero word past the operand's),
+`cap` the run of its words 9 to 12 (zeros by default, a heap run through a fresh run), the frame run `out` of the words
+written, and the numbers of the input and output layouts. A number that is no layout gives a `KECCAK` writing nothing,
+which the back end refuses. -/
+def keccakRow (words : Operand) (out : List V) (input : Nat := 0) (output : Nat) (cap : Option Cells := none) :
+    B Unit := do
+  let m ← blockOperands (← resolve words)
   let capRun ← match cap with
     | some (.frame vs) => pure vs
     | some (.heap ptr lo _) => loadRun ptr lo capCells
-    | none => padRun >>= fun p => pure (p.drop 1)
+    | none => zeroCap
   if h : input < 8 ∧ output < 15 then atom (.keccak (m ++ capRun) out ⟨⟨input, h.1⟩, ⟨output, h.2⟩⟩)
-  else atom (.keccak (m ++ capRun) [] ⟨0, 8⟩)
+  else atom (.keccak (m ++ capRun) [] ⟨0, 0⟩)
 
 end B
 
