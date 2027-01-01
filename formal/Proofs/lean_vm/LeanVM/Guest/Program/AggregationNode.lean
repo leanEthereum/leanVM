@@ -240,7 +240,7 @@ guest_fn main : Unit := do
     let zTop ← topLimb z
     let zLow ← val (z + Y_SQ * zTop)
     let digest ← B.stackBuf 2
-    keccak_row [root0, root1, root2, zLow, zTop, 1, 0, 0, LEAN_PCS_CLOSE_HI] digest (input := 1) (output := 8)
+    keccak_row [root0, root1, root2, zLow, zTop, 1, 0, 0, LEAN_PCS_CLOSE_HI] digest (input := 1) (output := 7)
     ownDa[GEN ^ 0] := digest[0]
     ownDa[GEN ^ 1] := digest[1]
   else
