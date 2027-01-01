@@ -193,7 +193,7 @@ def spForsHigh (ch hb : ℕ) : List (Cmd SphName) :=
 /-- The digest cell tree `ch`'s leaf starts in. -/
 def spCellOf (ch : ℕ) : ℕ := spHeight * ch / 128
 
-/-- Whether tree `ch`'s leaf's low half reaches into the next digest cell (`sp_fors_low2`). -/
+/-- Whether tree `ch`'s leaf's low half reaches into the next digest cell. -/
 def spCrosses (ch : ℕ) : Bool := (spHeight * ch + spHeight - 1) / 128 != spHeight * ch / 128
 
 /-- The step that last wrote digest cell `q`'s accumulator before step `s`, if any: cell `0` the
@@ -212,8 +212,7 @@ def spAccTerm (q s v : ℕ) : Tm SphName :=
 /-- Step `s` writes cell `q`'s accumulator. -/
 def spAccEq (q s v : ℕ) : Cmd SphName := .eq (sv (.acc q s)) (spAccTerm q s v)
 
-/-- Arm `b` of tree `ch`'s low window (`sp_fors_low`, `sp_fors_low2`): its rows, then its
-accumulators. -/
+/-- Arm `b` of tree `ch`'s low window (`sp_fors_low`): its rows, then its accumulators. -/
 def spForsLowArm (ch b : ℕ) : List (Cmd SphName) :=
   let q := spCellOf ch
   spForsLow ch b ++ [spAccEq q (2 * ch) (spMdBits ch 0 b q)] ++

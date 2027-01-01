@@ -29,7 +29,7 @@ def INV_GEN : Nat := LeanVM.Guest.Placeholders.INV_GEN
 
 /-! ## The field, GF(2^192) -/
 
-/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A cell of 16 bytes is a word whose top limb is zero, which the memory bus enforces for every cell a KECCAK reads or writes in its even or layout 1. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
+/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A cell of 16 bytes is a word whose top limb is zero, which a KECCAK enforces of every word it reads or writes as 16 bytes. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
 
 def FIELD_BITS : Nat := 192
 
@@ -225,7 +225,7 @@ def KECCAK_LANES : Nat := 25
 def KECCAK_Z_BITS : Nat := 6
 def KECCAK_LANE_BITS : Nat := 5
 
-/-! The output's words (verifier::keccak::output_words): its lanes, then byte runs of its rate, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_word_windows): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots and whole slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
+/-! The output's words (verifier::keccak::output_words): its lanes, then byte runs of them, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_word_windows): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots and whole slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
 
 def KECCAK_OUT_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_OUT_WORDS
 def KECCAK_IN_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_IN_WORDS
@@ -466,7 +466,7 @@ def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 
-/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte STREAM_HEAD, VALUE_BYTES each, one KECCAK row a block (`keccak_row`), the first in the `head` layout. Word 0 is P[0..16]; word 1 the next 18 bytes: P[16..20], the layer, the tree (big endian), the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a compile-time constant where the hash's place in its key or tree is; words 3 to 6 the values, one word each, then the padding's first byte, a word 1; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD at its byte 13; the capacity zero. A hash's value is one word (`value`). A many-valued input (a one-time key, the FORS key) is a stream of words, a value across two blocks two words, its later blocks in the `packed` layouts (`stream_hash`). CLOSE is the closing byte in layout 0's cell 8. -/
+/-! The first block of a hash Th (`WotsC.lean`) has the public parameter and the address before its values, which start at byte STREAM_HEAD, VALUE_BYTES each. The padding's closing byte is byte 7 of word 8 in input layout 0, CLOSE, and byte 13 of word 7 in input layout 2, CLOSE_HEAD. -/
 
 def CLOSE : Nat := 2 ^ 63
 def CLOSE_HEAD : Nat := 2 ^ 111
