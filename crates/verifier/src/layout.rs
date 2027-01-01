@@ -425,6 +425,12 @@ pub const KECCAK_OUTPUT_LAYOUTS: [&[usize]; 15] = {
 pub const KECCAK_FLAGS: usize = KECCAK_FLAG_OUTPUT + KECCAK_OUTPUT_LAYOUTS.len();
 pub const KECCAK_FLAG_OUTPUT: usize = KECCAK_INPUT_LAYOUTS.len();
 
+/// The bytes `[a, b)` of a state that word `k` holds, words that hold `sizes` bytes being laid end to end.
+fn word_run(sizes: &[usize], k: usize) -> (usize, usize) {
+    let a = sizes[..k].iter().sum();
+    (a, a + sizes[k])
+}
+
 /// A `KECCAK`'s layouts, which its flag word names: a row of [`KECCAK_INPUT_LAYOUTS`] and one of
 /// [`KECCAK_OUTPUT_LAYOUTS`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -448,29 +454,25 @@ impl KeccakFlags {
     }
 }
 
-/// The columns whose sum, each times `x^shift`, is limb `i` of word `k`, when the words hold the bytes of a state laid
-/// end to end, as many each as `sizes` gives, as pairs `(column, shift)`: from each byte on, the longest of `runs` that
-/// fits, run `r` being column `first + r`.
-fn limb_columns(first: usize, runs: &[(usize, usize)], sizes: &[usize], k: usize, i: usize) -> Vec<(usize, u64)> {
-    let start: usize = sizes[..k].iter().sum();
-    let from = start + 8 * i;
-    let to = (start + sizes[k]).min(from + 8);
-    let (mut columns, mut at) = (Vec::new(), from);
-    while at < to {
-        let fits = |&r: &usize| runs[r].0 == at && runs[r].1 <= to;
-        let longest = (0..runs.len()).filter(fits).max_by_key(|&r| runs[r].1);
-        let r = longest.expect("a limb is a sum of runs");
-        columns.push((first + r, 8 * (at - from) as u64));
-        at = runs[r].1;
+/// The columns whose sum, each times `x^shift`, is limb `i` of the word that holds the bytes `range` of a state, as
+/// pairs `(column, shift)`, run `r` of `runs` being column `first + r`. The limb is one of the runs, or two laid end to
+/// end, or empty.
+fn limb_columns(first: usize, runs: &[(usize, usize)], range: (usize, usize), i: usize) -> Vec<(usize, u64)> {
+    let a = range.0 + 8 * i;
+    let b = range.1.min(a + 8);
+    let column = |run| runs.iter().position(|&r| r == run).map(|r| first + r);
+    if let Some(whole) = column((a, b)) {
+        return vec![(whole, 0)];
     }
-    columns
+    let halves = |&(_, m): &(usize, usize)| Some(vec![(column((a, m))?, 0), (column((m, b))?, 8 * (m - a) as u64)]);
+    runs.iter().find_map(halves).unwrap_or_default()
 }
 
 /// Word `k` of a row, its limbs `Σ flag·limb` over `layouts`, each a flag's column and the layout's sizes, the limbs
 /// from the columns of `runs`, which start at `first` ([`limb_columns`]): with exactly one flag set, the word in that
 /// flag's layout. Words 9 to 12 are the same in every layout that has them, and take no flag.
 fn selected_word(layouts: &[(usize, &[usize])], k: usize, first: usize, runs: &[(usize, usize)]) -> [Form; 3] {
-    let limb = |sizes, i| limb_columns(first, runs, sizes, k, i).into_iter();
+    let limb = |sizes, i| limb_columns(first, runs, word_run(sizes, k), i).into_iter();
     std::array::from_fn(|i| match k {
         0..KECCAK_O9 => Form::sum(
             (layouts.iter()).flat_map(|&(flag, sizes)| limb(sizes, i).map(move |(c, shift)| prod(flag, c, shift))),
