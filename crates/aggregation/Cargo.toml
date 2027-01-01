@@ -29,6 +29,8 @@ tracing.workspace = true
 [features]
 # `signers_cache`: cached benchmark signers, for tests and the CLI.
 signers-cache = ["dep:rand"]
+# `dbg-env`: the `DBG_*` environment variables (AGENTS.md); without it they do nothing, as in a shipped build.
+dbg-env = ["dispatch/dbg-env"]
 
 [build-dependencies]
 keccak256.workspace = true

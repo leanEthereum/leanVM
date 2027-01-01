@@ -16,7 +16,7 @@ workspace = true
 [dependencies]
 isa.workspace = true
 verifier.workspace = true
-aggregation = { workspace = true, features = ["signers-cache"] }
+aggregation = { workspace = true, features = ["signers-cache", "dbg-env"] }
 lean_da.workspace = true
 lean_pcs.workspace = true
 lean_xmss.workspace = true

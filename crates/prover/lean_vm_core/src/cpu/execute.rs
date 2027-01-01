@@ -837,11 +837,9 @@ fn execute_once(
     }
 
     let mut run = Run::new(0, 0, program.main_frame, streams, program.prog.len());
-    // `DBG_PROF=1`: per-pc step counts, printed as a per-function cycle
+    // `DBG_PROF=1`, with the `dbg-env` feature: per-pc step counts, printed as a per-function cycle
     // profile after the run (needs `fn_ranges`, i.e. a compiled program).
-    run.prof = std::env::var("DBG_PROF")
-        .is_ok()
-        .then(|| vec![0u64; program.prog.len()]);
+    run.prof = (cfg!(feature = "dbg-env") && std::env::var("DBG_PROF").is_ok()).then(|| vec![0u64; program.prog.len()]);
     // A profile and a print see every step in serial order.
     if segments && run.prof.is_none() && !plan.printing {
         if !super::segments::run(&plan, &mut m, &mut run, keccak_steps)? {

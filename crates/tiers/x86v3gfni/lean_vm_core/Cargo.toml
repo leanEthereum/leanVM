@@ -32,3 +32,6 @@ fiat_shamir_prover = { package = "fiat_shamir_prover_x86v3gfni", path = "../fiat
 keccak_gkr = { package = "keccak_gkr_x86v3gfni", path = "../keccak_gkr" }
 verifier = { path = "../../../verifier" }
 tracing = { version = "0.1.26", default-features = false, features = ["std"] }
+
+[features]
+dbg-env = []

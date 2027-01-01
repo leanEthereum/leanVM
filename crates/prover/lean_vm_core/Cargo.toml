@@ -17,6 +17,10 @@ keccak_gkr.workspace = true
 verifier.workspace = true
 tracing.workspace = true
 
+[features]
+# `dbg-env`: `DBG_PROF` and `DBG_PROF_DUMP` (AGENTS.md); without it they do nothing, as in a shipped build.
+dbg-env = []
+
 [dev-dependencies]
 keccak256.workspace = true
 primitives = { workspace = true, features = ["test-util"] }
