@@ -16,7 +16,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `squeeze_point_from` and `opening_message`, placed
 
-Both bodies are straight, without a `HeapBuf`, their one frame run the last permutation's thirteen
+Both bodies are straight, without a `HeapBuf`, their one frame run the last permutation's twelve
 outputs, its pointer returned. Their relations are their meanings (`squeeze_point_from_holds`,
 `opening_message_holds`), which a memory holding the input state's run, the words they read and
 store and the output run satisfies, so `completeAtDTB_of_runLeafOk` places them.
@@ -126,11 +126,11 @@ theorem squeeze_point_from_completeAt (fs : FnId → ℕ) (cert : FnId → V →
 
 /-- The pointer of `opening_message__L{n}_L1`'s returned run. -/
 def omRunP : ℕ → ℕ
-  | 2 => 62
-  | 4 => 93
-  | 8 => 142
-  | 16 => 240
-  | _ => 436
+  | 2 => 59
+  | 4 => 89
+  | 8 => 137
+  | 16 => 233
+  | _ => 425
 
 /-- Each deployed `opening_message__L{n}_L1` is a straight leaf loading the cursor below `n + 1`, the
 output below `n` and the input run, returning the run of its last permutation third. -/

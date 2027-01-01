@@ -25,7 +25,7 @@ import Mathlib.Data.List.GetD
 
 * `GcOk C rd σ`: every inline `grind_check` holding at `σ` passes its proof of work (`gcOk_of`).
 * A permutation (`osPerm`) on the waiting scalars' rate cells, the padding run's zeros (`PadOk`,
-  `osPad_ok`) and the five words of a state writes the run of the carried sponge's next state
+  `osPad_ok`) and the four words of a state writes the run of the carried sponge's next state
   (`osPerm_run`), and its `KECCAK` pins the top limbs of the words it reads (`osPerm_two_limb2`,
   `osPerm_capCells`); `SpAt` says whether the sponge is a run or a pointer, `osPtr_ptrOf` that
   `fs_ptr` names it.
@@ -123,30 +123,28 @@ theorem osPad_ok {pad : Option ℕ} {k : ℕ} (hp : PadOk σ pad) (hok : AllOk C
 theorem osPad_some {pad : Option ℕ} {k : ℕ} (hp : PadOk σ pad) (hok : AllOk C rd σ (osPad pad k).1) :
     PadOk σ (some (osPad pad k).2.1) := fun _ h ↦ by cases Option.some.inj h; exact osPad_ok hp hok
 
-/-- **The five loads through a pointer naming `S`** read `capOf S`. -/
+/-- **The four loads through a pointer naming `S`** read `capOf S`. -/
 theorem stLoadT_cap {p : V} {b : ℕ} {S : KeccakState} (hok : AllOk C rd σ (stLoadT p b))
-    (hp : PtrOf rd (σ p) S) : (osRun b 5).map σ = capOf S :=
+    (hp : PtrOf rd (σ p) S) : (osRun b 4).map σ = capOf S :=
   stLoadT_capOf ((holds_stLoadT p b True _).mp (holdsList_of_allOk rfl hok)).1 hp
 
-/-- **The five loads through a pointer**, their words as the layout says, are the words a permutation reads
+/-- **The four loads through a pointer**, their words as the layout says, are the words a permutation reads
 there. -/
 theorem stLoadT_capAt {p : V} {b : ℕ} (hok : AllOk C rd σ (stLoadT p b))
-    (hz : (∀ j < 5, (σ (.n (b + j))).limb 2 = 0) ∧ (σ (.n b)).limb 1 = 0) :
-    CapAt rd (σ p) ((osRun b 5).map σ) := by
+    (hz : CapHolds ((osRun b 4).map σ)) :
+    CapAt rd (σ p) ((osRun b 4).map σ) := by
   have h' := ((holds_stLoadT p b True _).mp (holdsList_of_allOk rfl hok)).1
-  refine ⟨by simp [osRun], fun j hj ↦ ⟨?_, ?_⟩, by simpa [osRun] using hz.2⟩
-  · simpa [osRun, List.getD_eq_getElem?_getD, hj] using h' j hj
-  · simpa [osRun, List.getD_eq_getElem?_getD, hj] using hz.1 j hj
+  exact ⟨by simp [osRun], fun j hj ↦ by simpa [osRun, List.getD_eq_getElem?_getD, hj] using h' j hj, hz⟩
 
 /-- A permutation's output run read through `σ`: its cell `k`. -/
-theorem runOf_osRun {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 13) S) (k : ℕ) (hk : k < 13) :
+theorem runOf_osRun {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 12) S) (k : ℕ) (hk : k < 12) :
     σ (.n (out + k)) = cellsOfState S false ⟨k, hk⟩ := by
   simpa [osRun, List.getD_eq_getElem?_getD, hk] using h k hk
 
-/-- **A permutation's output run holds its state's `capOf` at `8 .. 12`**, the next one's words. -/
-theorem runOf_cap {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 13) S) :
-    (osRun (out + 8) 5).map σ = capOf S := by
-  have e : ∀ j < 5, σ (.n (out + 8 + j)) = (capOf S).getD j 0 := fun j hj ↦ by
+/-- **A permutation's output run holds its state's `capOf` at `8 .. 11`**, the next one's words. -/
+theorem runOf_cap {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 12) S) :
+    (osRun (out + 8) 4).map σ = capOf S := by
+  have e : ∀ j < 4, σ (.n (out + 8 + j)) = (capOf S).getD j 0 := fun j hj ↦ by
     rw [Nat.add_assoc, runOf_osRun h (8 + j) (by omega)]
     interval_cases j <;> rfl
   refine List.ext_getElem (by simp [osRun, capOf]) fun j h1 _ ↦ ?_
@@ -155,18 +153,18 @@ theorem runOf_cap {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 13) S) 
   rw [e j h1, List.getD_eq_getElem _ _ (by simp [capOf]; omega)]
 
 theorem osPerm_len {k : ℕ} (hk4 : k ≤ 4) {xs : List ℕ} (hxl : xs.length = 2 * k) (z cap : ℕ) :
-    (rateIns k (xs.map V.n) z ++ osRun cap 5).length = 13 := by
+    (rateIns k (xs.map V.n) z ++ osRun cap 4).length = 12 := by
   rw [List.length_append, length_rateIns hk4 (by simp [hxl]) z]; simp [osRun]
 
 /-- **The sponge's permutation** on the rate cells `xs` of the `k` scalars `ps` waiting, over the
-padding run's zeros, and the five words `capOf S`: its output run holds the carried sponge's next
+padding run's zeros, and the four words `capOf S`: its output run holds the carried sponge's next
 state. -/
 theorem osPerm_run {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : KeccakState} {ps : List (E × ℕ)}
     (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
     (hx : xs.map (fun j ↦ σ (.n j)) = pendCells ps)
-    (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (hc : (osRun cap 5).map σ = capOf S)
+    (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (hc : (osRun cap 4).map σ = capOf S)
     (h : StmtOk C rd σ (osPerm k xs z cap out)) :
-    RunOf σ (osRun out 13) (⟨S, ps⟩ : Fs).perm := by
+    RunOf σ (osRun out 12) (⟨S, ps⟩ : Fs).perm := by
   subst hk
   have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])).mp h
   refine permA_carried (by simp [osRun]) ?_ ho.2
@@ -174,13 +172,13 @@ theorem osPerm_run {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : KeccakState}
   rw [List.take_of_length_le (by simp [hxl]), List.map_map]
   exact hx
 
-/-- **The sponge's permutation from five loaded words**: its output run holds the next state of
+/-- **The sponge's permutation from four loaded words**: its output run holds the next state of
 the sponge of those words (`ofCap`) with the scalars `ps` waiting. -/
 theorem osPerm_loaded {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {ps : List (E × ℕ)}
     (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
     (hx : xs.map (fun j ↦ σ (.n j)) = pendCells ps)
     (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (h : StmtOk C rd σ (osPerm k xs z cap out)) :
-    RunOf σ (osRun out 13) (⟨ofCap ((osRun cap 5).map σ), ps⟩ : Fs).perm := by
+    RunOf σ (osRun out 12) (⟨ofCap ((osRun cap 4).map σ), ps⟩ : Fs).perm := by
   subst hk
   have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])).mp h
   refine permA_loaded (by simp [osRun]) ?_ ho.2
@@ -188,22 +186,17 @@ theorem osPerm_loaded {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {ps : List (E 
   rw [List.take_of_length_le (by simp [hxl]), List.map_map]
   exact hx
 
-/-- **A permutation reads `KECCAK` cells**: the five state words it reads have their top limbs
-zero, the first its limb `1` too. -/
+/-- **The four state words a permutation reads are as layout `0` says.** -/
 theorem osPerm_capCells {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk4 : k ≤ 4)
     (hxl : xs.length = 2 * k)
     (h : StmtOk C rd σ (osPerm k xs z cap out)) :
-    (∀ j < 5, (σ (.n (cap + j))).limb 2 = 0) ∧ (σ (.n cap)).limb 1 = 0 := by
+    CapHolds ((osRun cap 4).map σ) := by
   have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len hk4 hxl z cap) (by simp [osRun])).mp h
   have h8 : (rateIns k (xs.map V.n) z).length = 8 := length_rateIns hk4 (by simp [hxl]) z
-  refine ⟨fun j hj ↦ ?_, ?_⟩
-  · have := ho.1.1 ⟨8 + j, by omega⟩
-    simp only at this
-    rw [List.getElem_append_right (by omega)] at this
-    simpa [osRun, h8] using this
-  · have := ho.1.2
-    rw [List.getElem_append_right (by omega)] at this
-    simpa [osRun, h8] using this
+  have hc : ∀ j, ((rateIns k (xs.map V.n) z ++ osRun cap 4).map σ).getD (8 + j) 0 =
+      ((osRun cap 4).map σ).getD j 0 := fun j ↦ by
+    rw [List.map_append, List.getD_append_right _ _ _ _ (by simp [h8]), List.length_map, h8, Nat.add_sub_cancel_left]
+  exact ⟨hc 0 ▸ ho.1.1 8 (by decide) (by decide), hc 3 ▸ ho.1.1 11 (by decide) (by decide), hc 0 ▸ ho.1.2⟩
 
 /-- **A two-scalar permutation reads `KECCAK` cells**: the scalars' first cells have their top
 limbs zero. -/
@@ -212,33 +205,33 @@ theorem osPerm_two_limb2 {a b c d z cap out : ℕ}
     (σ (.n a)).limb 2 = 0 ∧ (σ (.n c)).limb 2 = 0 := by
   have ho := (holds_keccak_fs (rd := rd) (σ := σ) (osPerm_len (k := 2) (by decide)
     (xs := [a, b, c, d]) rfl z cap) (by simp [osRun])).mp h
-  exact ⟨by simpa [rateIns] using ho.1.1 ⟨0, by decide⟩, by simpa [rateIns] using ho.1.1 ⟨2, by decide⟩⟩
+  exact ⟨ho.1.1 0 (by decide) (by decide), ho.1.1 2 (by decide) (by decide)⟩
 
 /-- **`fs_ptr` of a permutation's output run** names its state. -/
-theorem addrT_ptrOf {d out : ℕ} {S : KeccakState} (h : StmtOk C rd σ (addrT d (osRun out 13)))
-    (hr : RunOf σ (osRun out 13) S) : PtrOf rd (σ (.n d)) S :=
+theorem addrT_ptrOf {d out : ℕ} {S : KeccakState} (h : StmtOk C rd σ (addrT d (osRun out 12)))
+    (hr : RunOf σ (osRun out 12) S) : PtrOf rd (σ (.n d)) S :=
   (addrT_stateAt (by simp [osRun]) h hr).ptrOf
 
 /-- **The sponge holds `S`**: under `run` its run holds `S`'s cells, else its pointer names `S`. -/
 def SpAt (rd : Reader) (σ : Val) (run : Bool) (sp : ℕ) (S : KeccakState) : Prop :=
-  if run then RunOf σ (osRun sp 13) S else PtrOf rd (σ (.n sp)) S
+  if run then RunOf σ (osRun sp 12) S else PtrOf rd (σ (.n sp)) S
 
 /-- `SpAt` at a template state's sponge. -/
 abbrev SpOf (rd : Reader) (σ : Val) (st : OsSt) (S : KeccakState) : Prop := SpAt rd σ st.run st.sp S
 
 /-- **The state cells `osStIn` reads** are the sponge's `capOf`. -/
 theorem osStIn_cap {run : Bool} {sp b : ℕ} {S : KeccakState} (hok : AllOk C rd σ (osStIn run sp b))
-    (h : SpAt rd σ run sp S) : (osRun b 5).map σ = capOf S := by
+    (h : SpAt rd σ run sp S) : (osRun b 4).map σ = capOf S := by
   cases run with
   | false => exact stLoadT_cap hok h
   | true =>
     simp only [osStIn, ↓reduceIte, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
       List.nil_append, List.cons_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_copy,
       osCp] at hok
-    obtain ⟨e0, e1, e2, e3, e4⟩ := hok
+    obtain ⟨e0, e1, e2, e3⟩ := hok
     rw [Nat.add_zero, Nat.add_zero] at e0
     rw [← runOf_cap (out := sp) h]
-    simp [osRun, List.range_succ, e0, e1, e2, e3, e4, Nat.add_assoc]
+    simp [osRun, List.range_succ, e0, e1, e2, e3, Nat.add_assoc]
 
 /-- **The sponge as a pointer** (`osPtr`) names its state, the run's address materialized. -/
 theorem osPtr_ptrOf {st : OsSt} {S : KeccakState} (hok : AllOk C rd σ (osPtr st).1)
@@ -308,7 +301,7 @@ theorem fs_of_pend {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
 
 /-! ## Inline blocks as `Fs/Templates.lean`'s -/
 
-theorem osLanes2_eq (J : ℕ) : osLanes2 J = challengeLanesT (.n J) (.n (J + 1)) (J + 13) := rfl
+theorem osLanes2_eq (J : ℕ) : osLanes2 J = challengeLanesT (.n J) (.n (J + 1)) (J + 12) := rfl
 
 /-- **A word packed with its top limb** (`osPackTop`): the word loaded from `cb·g^co`, and, once
 the first cell is a `KECCAK` cell, the two cells its rate cells (`fsPack_pin`). -/
@@ -375,7 +368,7 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   simp only [osLanes2_eq, allOk_append, allOk_cons] at hok
   obtain ⟨hrd, hst, hpd, ⟨hK1, hch1, hadd1⟩, ho0, ⟨hspfc, -⟩, hpk1, hpk2, hst2, hK2, hlan⟩ := hok
   set b := st.k with hb
-  set pd := osPad st.pad (b + 11) with hpdd
+  set pd := osPad st.pad (b + 10) with hpdd
   set P := pd.2.2 with hP
   set z := pd.2.1 + 1 with hz
   have hz0 := osPad_ok hp hpd
@@ -394,19 +387,19 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   set F1 : Fs := (⟨S, []⟩ : Fs).absorbAll [x0, x1] dsObserve with hF1
   have hF1e : F1 = ⟨S, [(x0, dsObserve), (x1, dsObserve)]⟩ := by
     simp [hF1, Fs.absorbAll, Fs.absorb, rateScalars]
-  have rK1 : RunOf σ (osRun P 13) F1.perm := by
+  have rK1 : RunOf σ (osRun P 12) F1.perm := by
     rw [hF1e]
     refine osPerm_run rfl (by simp) rfl ?_ hz' (by omega) (osStIn_cap hst ht) hK1
     simp only [List.map_cons, List.map_nil, pendCells, List.flatMap_cons, List.flatMap_nil,
       List.cons_append, List.nil_append, List.append_nil]
     rw [show dsObserve = 1 from rfl, ← e01, ← e34]
   -- the OOD point's first coordinate, its pointer and the point
-  have hch : σ (.n (P + 15)) = challengeOf F1.perm :=
-    challengeT_value (s0 := .n P) (s1 := .n (P + 1)) (b := P + 13)
+  have hch : σ (.n (P + 14)) = challengeOf F1.perm :=
+    challengeT_value (s0 := .n P) (s1 := .n (P + 1)) (b := P + 12)
       ⟨hch1, hadd1.1, hadd1.2.1⟩
       (by simpa using runOf_osRun rK1 0 (by omega)) (by simpa using runOf_osRun rK1 1 (by omega))
-  have hptr1 : PtrOf rd (σ (.n (P + 16))) F1.perm := addrT_ptrOf hadd1.2.2.1 rK1
-  set s1 : OsSt := { st with k := P + 17, pad := some pd.2.1 } with hs1
+  have hptr1 : PtrOf rd (σ (.n (P + 15))) F1.perm := addrT_ptrOf hadd1.2.2.1 rK1
+  set s1 : OsSt := { st with k := P + 16, pad := some pd.2.1 } with hs1
   obtain ⟨ev0, hm0⟩ := osMatS_val' ho0 hm hoff
   set q := (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.k with hq
   simp only [stmtOk_call, List.map_cons, List.map_nil] at hspfc
@@ -416,13 +409,13 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   rw [← eq] at htq
   obtain ⟨m, hmm⟩ : ∃ m, lv.logCols = m + 1 := ⟨lv.logCols - 1, by omega⟩
   set G := (⟨F1.perm, []⟩ : Fs).squeezeN (lv.logCols - 1) with hGd
-  have hPt : oodPt ⟨S, []⟩ x0 x1 lv.logCols = (σ (.n (P + 15)) :: G.1, G.2) := by
+  have hPt : oodPt ⟨S, []⟩ x0 x1 lv.logCols = (σ (.n (P + 14)) :: G.1, G.2) := by
     rw [oodPt, ← hF1, hch, hGd, hmm, Nat.add_sub_cancel]; rfl
   have hG2 : G.2 = ⟨G.2.state, []⟩ := fs_of_pend (squeezeN_pend rfl _)
   -- the value, the query nonce and their permutation
   set y := q + 1 with hy
   set n := y + 9 with hn
-  set J := n + 14 with hJ
+  set J := n + 13 with hJ
   obtain ⟨zy, zn⟩ := osPerm_two_limb2 hK2
   obtain ⟨hy0, ey⟩ := osPackTop_cells hpk1 zy
   obtain ⟨hnn, en⟩ := osPackTop_cells hpk2 zn
@@ -434,7 +427,7 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
     dsimp only
     rw [hG2]
     simp [Fs.nonceState, Fs.absorb, rateScalars]
-  have rK2 : RunOf σ (osRun J 13) (oodQ ⟨S, []⟩ x0 x1 lv.logCols y0 nn) := by
+  have rK2 : RunOf σ (osRun J 12) (oodQ ⟨S, []⟩ x0 x1 lv.logCols y0 nn) := by
     rw [hQ]
     refine osPerm_run rfl (by simp) rfl ?_ hz' (by omega) (stLoadT_cap hst2 htq.ptrOf) hK2
     simp only [List.map_cons, List.map_nil, pendCells, List.flatMap_cons, List.flatMap_nil,
