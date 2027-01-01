@@ -81,9 +81,9 @@ theorem xor_row_not_sendsOf (next : Registers K) (rA rB rC rbc : K) (data : Prov
 
 /-- Thirteen words read, and the thirteen of a state, two or one written. -/
 example {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Vector K 9) (o9 oout : K) :
-    ([1, 8, 9, 13].map fun write ↦
-      (readAddrs mem fp (.keccak om o9 oout ⟨2, write⟩)).length) = [26, 15, 14, 15] := by
-  simp [readAddrs, KeccakOutputLayout.length_ranges]
+    ([1, 8, 9, 13].map fun output ↦
+      (readAddrs mem fp (.keccak om o9 oout ⟨2, output⟩)).length) = [26, 15, 14, 15] := by
+  simp [readAddrs, KeccakOutputLayout.length_ranges, show KeccakOutputLayout.words 13 = 2 by decide]
 
 /-! ## The `JUMP` witness -/
 

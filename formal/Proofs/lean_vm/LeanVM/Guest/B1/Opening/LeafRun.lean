@@ -12,6 +12,7 @@ public import LeanVM.Guest.ListK
 public import LeanVM.Core.Vc
 import LeanVM.Core.Lemmas
 import LeanVM.Core.Value.Tower
+import LeanVM.Guest.LitRef
 import Mathlib.Data.List.GetD
 
 /-!

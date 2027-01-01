@@ -73,7 +73,7 @@ theorem evenRow_iff {w : KeccakOutputLayout} {cells outs : List E} (hc : cells.l
         exacts [rfl, h1, h2]
       · rfl
     · rfl
-  have hin : ∀ input, keccakInput .even (cellsOf (cells ++ [0, 0, 0, 0])) = some input ↔
+  have hin : ∀ input, keccakInput 0 (cellsOf (cells ++ [0, 0, 0, 0])) = some input ↔
       ((∀ c ∈ cells, c.limb 2 = 0) ∧ (cells.getD 8 0).limb 1 = 0) ∧
         input = xorRate zeroState (cellsBytes cells) := fun input ↦
     (keccakInput_cells (odd := false)).trans

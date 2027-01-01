@@ -599,7 +599,7 @@ theorem kRow_valid : KeccakRowValid (kRow kOut) := by
   decide +kernel
 
 /-- The honest row's cells are the image's. -/
-theorem kRow_cells : ∀ c, kCells c = stateWord kFlags.read (kRow kOut).lanes c := by
+theorem kRow_cells : ∀ c, kCells c = stateWord kFlags.input (kRow kOut).lanes c := by
   decide +kernel
 
 /-- The honest row is bound to the image under `kFlags`: its words read are the image's, its two

@@ -108,7 +108,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
     rw [c3, word_padHi] at a4
     rw [word_closeHi] at c5
     simp only [shIns, ite_eq_left h, List.map_cons, List.map_nil, List.cons_append, List.nil_append] at hK
-    obtain ⟨⟨-, -, -, h0, h2, -⟩, -⟩ := (keccakHolds_odd (f := shFlagsL) rfl).mp hK
+    obtain ⟨⟨-, -, -, h0, h2, -⟩, -⟩ := (keccakHolds_1 (f := shFlagsL) rfl).mp hK
     have hsib := digestSib_sibOfCells h0 hik h2
     rw [← hs] at hsib
     have hins : [σ (.n (shNode k r 0)), σ (.n (shNode k r 1)), σ (.n (shNode k r 2)), σ (.n (shC k r)),
@@ -134,7 +134,7 @@ theorem shLevel_sound {k r : ℕ} (hA : ∀ a, Stmt.atom a ∈ shLevelT k r → 
     rw [word_padLo] at c6
     rw [word_closeLo] at c7
     simp only [shIns, ite_eq_right h, List.map_cons, List.map_nil, List.cons_append, List.nil_append] at hK
-    obtain ⟨⟨h0, h2, -⟩, -⟩ := (keccakHolds_even (f := shFlagsR) rfl).mp hK
+    obtain ⟨⟨h0, h2, -⟩, -⟩ := (keccakHolds_0 (f := shFlagsR) rfl).mp hK
     have hsib := digestSib_sibOfCells h0 hik h2
     rw [← hs] at hsib
     have hins : [σ (.n (shC k r)), σ (.n (shC k r + 2)), σ (.n (shC k r + 5)), σ (.n (shNode k r 1)),

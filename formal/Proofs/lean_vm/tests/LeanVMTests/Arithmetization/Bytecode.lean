@@ -140,7 +140,7 @@ example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.
 #guard keccakFlags? (K.ofBits (2 ^ 15)) = none
 #guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 1 + 2 ^ 15)) = none
 #guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 8 + 2 ^ 15)) = none
-#guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ Protocol.Verifier.keccakFlagCount)) = none
+#guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ keccakFlagCount)) = none
 #guard decode ((busEntry keccakI).set 12 (K.ofBits (2 ^ 2 + 2 ^ 3 + 2 ^ 20))) = none
 
 /-- As a theorem: a `DEREF` entry's slot 7 is a spare zero, so the vector is no instruction's
