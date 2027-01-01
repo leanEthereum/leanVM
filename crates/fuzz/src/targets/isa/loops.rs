@@ -330,7 +330,7 @@ pub fn one_loop(
         // A call allocates its frame, and a nested loop's frames, per iteration: not in a long loop, whose memory
         // would pass `MAX_TOUCH`.
         let f = (funcs > 0 && n < 1000 && src.chance(1, 8)).then(|| src.below(funcs));
-        if let Some(f) = f.filter(|&f| n < 32 || !runs_loop(prog, f)) {
+        if let Some(f) = f.filter(|&f| n < 4 || !runs_loop(prog, f)) {
             body.call(src, prog, f, None);
         } else {
             body.step(src, prog);
