@@ -2,6 +2,9 @@
 //! count, any claims, every stack the memory allows, and a batch of Keccak permutations proved alone for the
 //! ring-switched claims. Each proof must verify, and be the proof of every other memory mode, thread count and process.
 //!
+//! `deep-pcs-stack` and `deep-pcs-keccak` call `pcs` as this build compiles it, not a CPU tier's copy: a build at a
+//! tier's target features tests that tier's kernels. `deep-pcs-vm` proves through `dispatch::TieredProver`.
+//!
 //! `LEANVM_DEEP_PCS=log_n,rate,lanes` fixes `deep-pcs-stack`'s shape, `LEANVM_DEEP_PCS=n_log,rate,depth`
 //! `deep-pcs-keccak`'s and `LEANVM_DEEP_PCS=log_memory,rate,log_rows` `deep-pcs-vm`'s, for the sizes past a campaign's.
 
