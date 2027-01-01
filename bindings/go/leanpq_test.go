@@ -12,6 +12,9 @@ import (
 	"testing"
 )
 
+// testLogInvRate is the logInvRate of most proofs here.
+const testLogInvRate = 2
+
 func TestEncodingLengths(t *testing.T) {
 	if got := len(SphincsSignature{}); got != 6772 {
 		t.Fatalf("leanSPHINCS signature length = %d, want 6772", got)
@@ -370,7 +373,7 @@ func TestAggregateAtTheLastLeafIndexOfAPrunedKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, signature}}, nil, nil)
+	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, signature}}, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +384,7 @@ func TestAggregateAtTheLastLeafIndexOfAPrunedKey(t *testing.T) {
 	}
 	moved := signature
 	moved[3]++
-	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil, nil)
+	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil, nil, testLogInvRate)
 	if err == nil {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
@@ -403,7 +406,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil, nil)
+	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,7 +416,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	right, err := AggregateSignatures(nil, nil, []SphincsSignedMessage{{sphincsPublicKey, first, sphincsSignature}}, nil)
+	right, err := AggregateSignatures(nil, nil, []SphincsSignedMessage{{sphincsPublicKey, first, sphincsSignature}}, nil, MinLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +427,7 @@ func TestAggregateRecursively(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, err := AggregateSignatures(
-		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil, nil,
+		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil, nil, MaxLogInvRate,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -491,7 +494,7 @@ func TestAggregateRecursively(t *testing.T) {
 	copied.Close()
 
 	// Re-aggregating the root can keep only some of its claims, each one it covers.
-	only, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, expectedXmss[:1], nil, nil, nil)
+	only, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, expectedXmss[:1], nil, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -507,7 +510,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if !reflect.DeepEqual(onlyXmss, expectedXmss[:1]) || len(onlySphincs) != 0 {
 		t.Fatalf("claims = %x and %x, want %x and none", onlyXmss, onlySphincs, expectedXmss[:1])
 	}
-	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes40(0x33)}}, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
+	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes40(0x33)}}, nil, nil, nil, testLogInvRate); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		wrong.Close()
 		t.Fatalf("a claim the inputs do not cover must be rejected, got %v", err)
 	}
@@ -547,8 +550,26 @@ func TestAggregateRecursively(t *testing.T) {
 	}
 }
 
+func TestAggregateRefusesARateOutOfRange(t *testing.T) {
+	for _, logInvRate := range []uint32{MinLogInvRate - 1, MaxLogInvRate + 1} {
+		want := fmt.Sprintf("leanpq: log_inv_rate takes 1 to 4, got %d", logInvRate)
+		if refused, err := AggregateSignatures(nil, nil, nil, nil, logInvRate); err == nil || err.Error() != want {
+			if refused != nil {
+				refused.Close()
+			}
+			t.Fatalf("log_inv_rate %d: err = %v, want %q", logInvRate, err, want)
+		}
+		if refused, err := AggregateSignaturesOnly(nil, nil, nil, nil, nil, nil, nil, logInvRate); err == nil || err.Error() != want {
+			if refused != nil {
+				refused.Close()
+			}
+			t.Fatalf("log_inv_rate %d, only: err = %v, want %q", logInvRate, err, want)
+		}
+	}
+}
+
 func TestAggregatesNoInput(t *testing.T) {
-	aggregate, err := AggregateSignatures(nil, nil, nil, nil)
+	aggregate, err := AggregateSignatures(nil, nil, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}

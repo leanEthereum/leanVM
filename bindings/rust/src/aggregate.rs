@@ -19,17 +19,16 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::thread::JoinHandle;
 
-pub use lean_vm::PROTOCOL_VERSION;
 use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX_RECURSIONS};
+pub use lean_vm::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, PROTOCOL_VERSION};
 
 use crate::{leanpcs, sphincs, xmss, Error, Message};
 
 /// The most children one aggregation recurses over.
 pub const MAX_CHILDREN: usize = MAX_RECURSIONS;
 
-/// Exponent of the proof's Reed-Solomon code rate, `rho = 2^-2 = 1/4`: a larger one gives a smaller
-/// proof but slower proving.
-const LOG_INV_RATE: usize = 2;
+// `Error::InvalidLogInvRate`'s message and the bindings name these bounds.
+const _: () = assert!(MIN_LOG_INV_RATE == 1 && MAX_LOG_INV_RATE == 4);
 
 /// The pool's thread count, once it runs.
 static POOL: OnceLock<usize> = OnceLock::new();
@@ -261,6 +260,8 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// - `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
 ///   opening proof. The result proves their [`leanpcs::statement`], not the claims. To prove several
 ///   statements, aggregate each on its own and pass the aggregates as children.
+/// - `log_inv_rate` (1 to 4) sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller proof but slower
+///   proving and more memory.
 /// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
@@ -269,6 +270,7 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// # Errors
 ///
+/// - Fails when `log_inv_rate` is not 1 to 4.
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
 /// - Fails when `leanpcs_opening_proofs` holds more than
 ///   [`leanpcs::MAX_CLAIMS_PER_STATEMENT`](crate::leanpcs::MAX_CLAIMS_PER_STATEMENT) opening proofs.
@@ -281,8 +283,16 @@ pub fn aggregate(
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
+    log_inv_rate: usize,
 ) -> Result<Aggregate, Error> {
-    prove(children, xmss, sphincs, leanpcs_opening_proofs, None)
+    prove(
+        children,
+        xmss,
+        sphincs,
+        leanpcs_opening_proofs,
+        None,
+        log_inv_rate,
+    )
 }
 
 /// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any
@@ -292,6 +302,7 @@ pub fn aggregate(
 /// # Errors
 ///
 /// As [`aggregate`]'s, and the prover rejects a claim or a statement the inputs do not cover.
+#[allow(clippy::too_many_arguments)] // the public API's inputs
 pub fn aggregate_only(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
@@ -300,6 +311,7 @@ pub fn aggregate_only(
     sphincs_claims: &[(sphincs::PublicKey, Message)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
     leanpcs_statements: &[leanpcs::Statement],
+    log_inv_rate: usize,
 ) -> Result<Aggregate, Error> {
     prove(
         children,
@@ -311,6 +323,7 @@ pub fn aggregate_only(
             sphincs_claims,
             leanpcs_statements,
         )),
+        log_inv_rate,
     )
 }
 
@@ -320,7 +333,11 @@ fn prove(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
     only: Option<AggregateClaims>,
+    log_inv_rate: usize,
 ) -> Result<Aggregate, Error> {
+    if !(MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&log_inv_rate) {
+        return Err(Error::InvalidLogInvRate { log_inv_rate });
+    }
     // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
     // inputs pass.
     unclaimed_or_ours(&POOL_OWNER)?;
@@ -392,7 +409,7 @@ fn prove(
             leanpcs_opening_proofs,
             None,
             output,
-            LOG_INV_RATE,
+            log_inv_rate,
         )
         .map_err(|reason| Error::Aggregation {
             reason: reason.to_string(),

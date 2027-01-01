@@ -81,15 +81,17 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
      Aggregate leaf = LeanPq.aggregate(
          List.of(),
          List.of(new SignedMessage(xmss.publicKey(), message40, xmss.sign(message40, 7))),
-         List.of(new SignedMessage(sphincs.publicKey(), message40, sphincs.sign(message40))));
-     Aggregate root = LeanPq.aggregate(List.of(leaf), List.of(), List.of());
+         List.of(new SignedMessage(sphincs.publicKey(), message40, sphincs.sign(message40))),
+         1); // rate 1/2: faster
+     Aggregate root = LeanPq.aggregate(List.of(leaf), List.of(), List.of(), 4); // rate 1/16: smaller
      Aggregate received = Aggregate.fromBytes(root.toBytes(), root.xmssClaims(), root.sphincsClaims())) {
     List<SignatureClaim> xmssClaims = received.xmssClaims();
 }
 ```
 
-- `aggregate(children, xmss, sphincs, leanpcsOpeningProofs)` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. `leanpcsOpeningProofs` may be left out.
-- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. `leanpcsOpeningProofs` and `leanpcsStatements` may be left out together.
+- `aggregate(children, xmss, sphincs, leanpcsOpeningProofs, logInvRate)` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. `leanpcsOpeningProofs` may be left out.
+- `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and more memory.
+- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, logInvRate)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. `leanpcsOpeningProofs` and `leanpcsStatements` may be left out together.
 - `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
 - `Aggregate.fromBytes(bytes, xmssClaims, sphincsClaims, leanpcsStatements)` accepts exactly those claims and statements, in any order, and throws `LeanPqException` otherwise. `leanpcsStatements` may be left out. `xmssClaims()`, `sphincsClaims()` and `leanpcsStatements()` are sorted, statements by their bytes.
 - `setup` throws `LeanPqException` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
@@ -110,7 +112,7 @@ try (LeanpcsCommitted committed = LeanPq.leanpcsCommit(words)) {
     boolean valid = LeanPq.leanpcsVerify(opened.claim(), opened.openingProof());
     byte[] statement = LeanPq.leanpcsStatement(List.of(opened.claim()));
 
-    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(opened));
+    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(opened), 2);
          Aggregate received = Aggregate.fromBytes(leaf.toBytes(), List.of(), List.of(), List.of(statement))) {
         List<byte[]> statements = received.leanpcsStatements();
     }

@@ -20,6 +20,8 @@ __all__ = [
     "LEANPCS_ELEMENT_LEN",
     "LEANPCS_COMMITMENT_LEN",
     "LEANPCS_STATEMENT_LEN",
+    "MIN_LOG_INV_RATE",
+    "MAX_LOG_INV_RATE",
     "setup",
     "set_low_memory",
     "warm_memory",
@@ -42,6 +44,9 @@ LEANPCS_MAX_CLAIMS_PER_STATEMENT: int
 LEANPCS_ELEMENT_LEN: int
 LEANPCS_COMMITMENT_LEN: int
 LEANPCS_STATEMENT_LEN: int
+# The bounds of log_inv_rate.
+MIN_LOG_INV_RATE: int
+MAX_LOG_INV_RATE: int
 
 class LeanPqError(Exception): ...
 
@@ -137,7 +142,12 @@ def aggregate(
     sphincs_claims: Sequence[tuple[bytes, bytes]] | None = None,
     leanpcs_opening_proofs: Sequence[tuple[bytes, bytes]] = (),
     leanpcs_statements: Sequence[bytes] | None = None,
+    *,
+    log_inv_rate: int,
 ) -> Aggregate:
     """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement.
 
-    None, or 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` of them, in order."""
+    None, or 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` of them, in order.
+
+    `log_inv_rate` (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof but slower proving
+    and more memory."""

@@ -59,6 +59,8 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 ///
 /// Calls run one at a time: a second waits for the first.
 ///
+/// Running out of memory kills the process, with no error: see "Peak memory" in `bindings/README.md`.
+///
 /// # Panics
 /// As [`setup`] does, when it has not run.
 ///

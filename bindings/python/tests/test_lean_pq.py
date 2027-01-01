@@ -5,6 +5,8 @@ import py_lean_pq as lpq
 import pytest
 
 MESSAGE = b"\x42" * 40
+# The log_inv_rate of most proofs here.
+LOG_INV_RATE = 2
 OTHER_MESSAGE = b"\x43" * 40
 
 
@@ -96,14 +98,16 @@ def test_aggregates_both_schemes_recursively():
     sphincs_key = lpq.SphincsSecretKey.from_seed(b"\x06" * 32)
 
     left = lpq.aggregate(
-        xmss=[(xmss_key.public_key, first, xmss_key.sign(first, 0))]
+        xmss=[(xmss_key.public_key, first, xmss_key.sign(first, 0))], log_inv_rate=LOG_INV_RATE
     )
     right = lpq.aggregate(
-        sphincs=[(sphincs_key.public_key, second, sphincs_key.sign(second))]
+        sphincs=[(sphincs_key.public_key, second, sphincs_key.sign(second))],
+        log_inv_rate=lpq.MIN_LOG_INV_RATE,
     )
     root = lpq.aggregate(
         children=[left, right],
         xmss=[(xmss_key.public_key, second, xmss_key.sign(second, 1))],
+        log_inv_rate=lpq.MAX_LOG_INV_RATE,
     )
 
     xmss_claims = sorted([(xmss_key.public_key, first), (xmss_key.public_key, second)])
@@ -140,18 +144,33 @@ def test_aggregates_both_schemes_recursively():
             lpq.Aggregate.from_bytes(data, xmss_claims, sphincs_claims)
 
     # Re-aggregating the root can keep only some of its claims, each one it covers.
-    only = lpq.aggregate(children=[root], xmss_claims=[xmss_claims[0]])
+    only = lpq.aggregate(children=[root], xmss_claims=[xmss_claims[0]], log_inv_rate=LOG_INV_RATE)
     assert only.xmss_claims == [xmss_claims[0]]
     assert only.sphincs_claims == []
     with pytest.raises(lpq.LeanPqError, match="not covered by the inputs"):
-        lpq.aggregate(children=[root], xmss_claims=[(xmss_key.public_key, b"\x33" * 40)])
+        lpq.aggregate(children=[root], xmss_claims=[(xmss_key.public_key, b"\x33" * 40)], log_inv_rate=LOG_INV_RATE)
 
     with pytest.raises(ValueError, match="message must be exactly 40 bytes"):
         lpq.Aggregate.from_bytes(proof, [(xmss_key.public_key, b"\x11")])
 
 
+@pytest.mark.parametrize("log_inv_rate", [lpq.MIN_LOG_INV_RATE - 1, lpq.MAX_LOG_INV_RATE + 1])
+def test_refuses_a_rate_out_of_range(log_inv_rate):
+    with pytest.raises(lpq.LeanPqError, match=f"log_inv_rate takes 1 to 4, got {log_inv_rate}"):
+        lpq.aggregate(log_inv_rate=log_inv_rate)
+    with pytest.raises(lpq.LeanPqError, match=f"log_inv_rate takes 1 to 4, got {log_inv_rate}"):
+        lpq.aggregate(xmss_claims=[], log_inv_rate=log_inv_rate)
+
+
+def test_refuses_a_rate_of_another_type_or_none():
+    with pytest.raises(OverflowError):
+        lpq.aggregate(log_inv_rate=-1)
+    with pytest.raises(TypeError):
+        lpq.aggregate()
+
+
 def test_aggregates_no_input():
-    empty = lpq.aggregate()
+    empty = lpq.aggregate(log_inv_rate=LOG_INV_RATE)
     assert empty.xmss_claims == [] and empty.sphincs_claims == []
     assert lpq.Aggregate.from_bytes(empty.to_bytes()).to_bytes() == empty.to_bytes()
 
@@ -194,7 +213,7 @@ def test_aggregating_in_a_child_forked_after_setup_fails():
         code = 1
         try:
             # No input covers this claim: past the fork check, the child is refused, not left to prove.
-            lpq.aggregate(xmss_claims=[(key, MESSAGE)])
+            lpq.aggregate(xmss_claims=[(key, MESSAGE)], log_inv_rate=LOG_INV_RATE)
         except lpq.LeanPqError as error:
             code = 0 if "forked" in str(error) else 3
         finally:

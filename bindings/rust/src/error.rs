@@ -149,6 +149,13 @@ pub enum Error {
         index: usize,
     },
 
+    /// `log_inv_rate` is not 1 to 4.
+    #[error("log_inv_rate takes 1 to 4, got {log_inv_rate}")]
+    InvalidLogInvRate {
+        /// The `log_inv_rate` asked for.
+        log_inv_rate: usize,
+    },
+
     /// One aggregation was given more children than one proof can recurse over.
     #[error("aggregation takes at most {max} children, got {count}")]
     TooManyChildren {

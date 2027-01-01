@@ -28,6 +28,8 @@ func fromHex(text: string): seq[byte] =
 
 const
   message = filledMessage(0x42)
+  logInvRate = 2
+    ## The `logInvRate` of most proofs here.
   otherMessage = filledMessage(0x43)
   crates = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates"
   # The leanXMSS known answer's leaf index, the first four bytes of its signature (`crates/lean_xmss`'s
@@ -216,9 +218,9 @@ suite "lean_pq":
     var moved = signature
     moved[3] = moved[3] + 1
     check:
-      LeanPqAggregate.init(xmss = [XmssSignedMessage(
+      LeanPqAggregate.init(logInvRate, xmss = [XmssSignedMessage(
         publicKey: publicKey, message: message, signature: signature)]).isOk()
-      LeanPqAggregate.init(xmss = [XmssSignedMessage(
+      LeanPqAggregate.init(logInvRate, xmss = [XmssSignedMessage(
         publicKey: publicKey, message: message, signature: moved)]).isErr()
 
   test "aggregates recursively and round trips through bytes":
@@ -231,13 +233,13 @@ suite "lean_pq":
       extraPublicKey = extraKey.publicKey().expect("public key")
 
     let
-      xmssLeaf = LeanPqAggregate.init(xmss = [XmssSignedMessage(
+      xmssLeaf = LeanPqAggregate.init(logInvRate, xmss = [XmssSignedMessage(
         publicKey: xmssPublicKey, message: message,
         signature: xmssKey.sign(message, 5).expect("signature"))]).expect("xmss leaf")
-      sphincsLeaf = LeanPqAggregate.init(sphincs = [SphincsSignedMessage(
+      sphincsLeaf = LeanPqAggregate.init(MinLogInvRate, sphincs = [SphincsSignedMessage(
         publicKey: sphincsPublicKey, message: message,
         signature: sphincsKey.sign(message).expect("signature"))]).expect("sphincs leaf")
-      root = LeanPqAggregate.init([xmssLeaf, sphincsLeaf], [XmssSignedMessage(
+      root = LeanPqAggregate.init(MaxLogInvRate, [xmssLeaf, sphincsLeaf], [XmssSignedMessage(
         publicKey: extraPublicKey, message: otherMessage,
         signature: extraKey.sign(otherMessage, 9).expect("signature"))]).expect("root")
 
@@ -273,11 +275,11 @@ suite "lean_pq":
       LeanPqAggregate.fromBytes(encoded, expectedSphincs, expectedXmss).isErr()
 
     # Re-aggregating the root can keep only some of its claims, each one it covers.
-    let only = LeanPqAggregate.initOnly([root], xmssClaims = [expectedXmss[0]]).expect("only")
+    let only = LeanPqAggregate.initOnly(logInvRate, [root], xmssClaims = [expectedXmss[0]]).expect("only")
     check:
       only.xmssClaims().expect("claims") == @[expectedXmss[0]]
       only.sphincsClaims().expect("claims").len == 0
-      LeanPqAggregate.initOnly([root], xmssClaims = [
+      LeanPqAggregate.initOnly(logInvRate, [root], xmssClaims = [
         LeanPqClaim(publicKey: xmssPublicKey, message: otherMessage)]).error().contains("not covered by the inputs")
 
     var tampered = encoded
@@ -291,11 +293,25 @@ suite "lean_pq":
     restored.close()
     check:
       restored.toBytes().isErr()
-      LeanPqAggregate.init([root, restored]).error() == "aggregate is closed"
+      LeanPqAggregate.init(logInvRate, [root, restored]).error() == "aggregate is closed"
+
+  test "refuses a rate out of range":
+    for rate in [MinLogInvRate - 1, MaxLogInvRate + 1]:
+      check:
+        LeanPqAggregate.init(rate).error() == "log_inv_rate takes 1 to 4, got " & $rate
+        LeanPqAggregate.initOnly(rate).error() == "log_inv_rate takes 1 to 4, got " & $rate
+    check LeanPqAggregate.init(-1).error() == "logInvRate must be an integer in [0, 4294967295], got -1"
+
+  test "proves at the rate asked":
+    # A higher `logInvRate` gives a smaller proof.
+    let
+      fast = LeanPqAggregate.init(MinLogInvRate).expect("fast").toBytes().expect("bytes")
+      small = LeanPqAggregate.init(MaxLogInvRate).expect("small").toBytes().expect("bytes")
+    check small.len < fast.len
 
   test "aggregates no input":
     let
-      empty = LeanPqAggregate.init().expect("empty")
+      empty = LeanPqAggregate.init(logInvRate).expect("empty")
       encoded = empty.toBytes().expect("bytes")
     check:
       empty.xmssClaims().expect("claims").len == 0
@@ -305,16 +321,16 @@ suite "lean_pq":
   test "refuses too many children":
     let
       key = XmssSecretKey.fromSeedPruned(filled(3), 4).expect("key")
-      leaf = LeanPqAggregate.init(xmss = [XmssSignedMessage(
+      leaf = LeanPqAggregate.init(logInvRate, xmss = [XmssSignedMessage(
         publicKey: key.publicKey().expect("public key"), message: message,
         signature: key.sign(message, 5).expect("signature"))]).expect("leaf")
     var children: seq[LeanPqAggregate]
     for _ in 1 .. 16:
       children.add leaf
-    check LeanPqAggregate.init(children).isOk()
+    check LeanPqAggregate.init(logInvRate, children).isOk()
     for _ in 17 .. 33:
       children.add leaf
-    check LeanPqAggregate.init(children).isErr()
+    check LeanPqAggregate.init(logInvRate, children).isErr()
 
   test "exports the protocol version":
     check leanPqProtocolVersion() >= 1
@@ -460,7 +476,7 @@ suite "lean_pq leanPCS":
       check:
         not leanpcsVerify(claim, o1)
         leanpcsStatement([claim]).error() == malformedClaim
-        LeanPqAggregate.init(leanpcsOpeningProofs = [(claim: claim, openingProof: o1)]).error() == malformedClaim
+        LeanPqAggregate.init(logInvRate, leanpcsOpeningProofs = [(claim: claim, openingProof: o1)]).error() == malformedClaim
 
   test "a statement takes 1 to LeanpcsMaxClaimsPerStatement claims":
     let none: seq[seq[byte]] = @[]
@@ -472,7 +488,7 @@ suite "lean_pq leanPCS":
 
   test "aggregates opening proofs, alone and with signatures":
     let
-      leaf = LeanPqAggregate.init(leanpcsOpeningProofs = [one, two]).expect("leaf")
+      leaf = LeanPqAggregate.init(logInvRate, leanpcsOpeningProofs = [one, two]).expect("leaf")
       encoded = leaf.toBytes().expect("bytes")
     check:
       leaf.leanpcsStatements().expect("statements") == @[s12]
@@ -489,7 +505,7 @@ suite "lean_pq leanPCS":
     let
       key = XmssSecretKey.fromSeedPruned(filled(12), 4).expect("key")
       publicKey = key.publicKey().expect("public key")
-      mixed = LeanPqAggregate.init([leaf], [XmssSignedMessage(
+      mixed = LeanPqAggregate.init(logInvRate, [leaf], [XmssSignedMessage(
         publicKey: publicKey, message: message,
         signature: key.sign(message, 1).expect("signature"))], leanpcsOpeningProofs = [one]).expect("mixed")
       claim = LeanPqClaim(publicKey: publicKey, message: message)
@@ -499,17 +515,17 @@ suite "lean_pq leanPCS":
       LeanPqAggregate.fromBytes(
         mixed.toBytes().expect("bytes"), [claim], leanpcsStatements = [s12, s1]).isOk()
 
-    let kept = LeanPqAggregate.initOnly([mixed], leanpcsStatements = [s1, s1]).expect("kept")
+    let kept = LeanPqAggregate.initOnly(logInvRate, [mixed], leanpcsStatements = [s1, s1]).expect("kept")
     check:
       kept.leanpcsStatements().expect("statements") == @[s1]
       kept.xmssClaims().expect("claims").len == 0
       LeanPqAggregate.fromBytes(kept.toBytes().expect("bytes"), leanpcsStatements = [s1]).isOk()
-      LeanPqAggregate.initOnly([leaf], leanpcsStatements = [s1]).error().contains(notCovered)
+      LeanPqAggregate.initOnly(logInvRate, [leaf], leanpcsStatements = [s1]).error().contains(notCovered)
 
   test "names a raw opening proof that does not verify":
-    check LeanPqAggregate.init(leanpcsOpeningProofs = [one, two, (claim: c1, openingProof: flipLast(o1))]).error() ==
+    check LeanPqAggregate.init(logInvRate, leanpcsOpeningProofs = [one, two, (claim: c1, openingProof: flipLast(o1))]).error() ==
       "leanPCS opening proof 2 does not verify"
 
   test "refuses more opening proofs than a statement takes":
     let count = LeanpcsMaxClaimsPerStatement + 1
-    check LeanPqAggregate.init(leanpcsOpeningProofs = newSeqWith(count, one)).error() == claimCount(count)
+    check LeanPqAggregate.init(logInvRate, leanpcsOpeningProofs = newSeqWith(count, one)).error() == claimCount(count)

@@ -88,7 +88,8 @@ public final class Main {
             try (Aggregate aggregate = LeanPq.aggregate(
                      List.of(),
                      List.of(new SignedMessage(xmss.publicKey(), message, xmssSignature)),
-                     List.of(new SignedMessage(sphincs.publicKey(), message, sphincsSignature)));
+                     List.of(new SignedMessage(sphincs.publicKey(), message, sphincsSignature)),
+                     2);
                  Aggregate received = Aggregate.fromBytes(aggregate.toBytes(), xmssClaims, sphincsClaims)) {
                 check(received.xmssClaims().equals(xmssClaims), "aggregate must attest the leanXMSS claim");
                 check(received.sphincsClaims().equals(sphincsClaims), "aggregate must attest the leanSPHINCS claim");

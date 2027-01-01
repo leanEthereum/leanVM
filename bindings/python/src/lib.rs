@@ -512,8 +512,8 @@ fn claim_lists(xmss_claims: &[Claim], sphincs_claims: &[Claim]) -> PyResult<Clai
 
 #[pyfunction]
 #[pyo3(
-    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, leanpcs_opening_proofs = Vec::new(), leanpcs_statements = None),
-    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, leanpcs_opening_proofs=(), leanpcs_statements=None)"
+    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, leanpcs_opening_proofs = Vec::new(), leanpcs_statements = None, *, log_inv_rate),
+    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, leanpcs_opening_proofs=(), leanpcs_statements=None, *, log_inv_rate)"
 )]
 #[allow(clippy::too_many_arguments)]
 fn aggregate(
@@ -525,6 +525,7 @@ fn aggregate(
     sphincs_claims: Option<Vec<Claim>>,
     leanpcs_opening_proofs: Vec<(PyBackedBytes, PyBackedBytes)>,
     leanpcs_statements: Option<Vec<PyBackedBytes>>,
+    log_inv_rate: usize,
 ) -> PyResult<PyAggregate> {
     let children = children
         .iter()
@@ -567,7 +568,13 @@ fn aggregate(
         Some((xmss_claims, sphincs_claims, leanpcs_statements))
     };
     native(py, || match &only {
-        None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs),
+        None => lean_pq::aggregate(
+            &children,
+            &xmss,
+            &sphincs,
+            &leanpcs_opening_proofs,
+            log_inv_rate,
+        ),
         Some((xmss_claims, sphincs_claims, leanpcs_statements)) => lean_pq::aggregate_only(
             &children,
             &xmss,
@@ -576,6 +583,7 @@ fn aggregate(
             sphincs_claims,
             &leanpcs_opening_proofs,
             leanpcs_statements,
+            log_inv_rate,
         ),
     })?
     .map(|inner| PyAggregate { inner })
@@ -609,6 +617,8 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("LEANPCS_ELEMENT_LEN", leanpcs::ELEMENT_LEN)?;
     module.add("LEANPCS_COMMITMENT_LEN", leanpcs::COMMITMENT_LEN)?;
     module.add("LEANPCS_STATEMENT_LEN", leanpcs::STATEMENT_LEN)?;
+    module.add("MIN_LOG_INV_RATE", lean_pq::MIN_LOG_INV_RATE)?;
+    module.add("MAX_LOG_INV_RATE", lean_pq::MAX_LOG_INV_RATE)?;
     module.add("LeanPqError", py.get_type::<LeanPqError>())?;
     module.add_class::<PyXmssSecretKey>()?;
     module.add_class::<PySphincsSecretKey>()?;

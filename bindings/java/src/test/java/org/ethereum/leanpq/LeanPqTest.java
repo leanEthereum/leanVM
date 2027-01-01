@@ -13,6 +13,9 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class LeanPqTest {
+    /** The {@code logInvRate} of most proofs here. */
+    static final int LOG_INV_RATE = 2;
+
     @Test
     void signsVerifiesAndRejectsAnotherMessage() {
         byte[] message = message(0x42);
@@ -151,7 +154,7 @@ class LeanPqTest {
             byte[] key = xmss.publicKey();
             byte[] signature = xmss.sign(signed, leaf);
             try (Aggregate aggregate = LeanPq.aggregate(
-                List.of(), List.of(new SignedMessage(key, signed, signature)), List.of())) {
+                List.of(), List.of(new SignedMessage(key, signed, signature)), List.of(), LOG_INV_RATE)) {
                 assertEquals(List.of(new SignatureClaim(key, signed)), aggregate.xmssClaims());
             }
             // The leaf index is the signature's first four bytes, big-endian: one more is refused.
@@ -159,7 +162,7 @@ class LeanPqTest {
             moved[3]++;
             assertArrayEquals(new byte[] {0, 0, 0, 7}, Arrays.copyOfRange(signature, 0, 4));
             assertEquals("leanXMSS input 0 (leaf index 8) does not verify", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
-                List.of(), List.of(new SignedMessage(key, signed, moved)), List.of())).getMessage());
+                List.of(), List.of(new SignedMessage(key, signed, moved)), List.of(), LOG_INV_RATE)).getMessage());
         }
     }
 
@@ -172,11 +175,11 @@ class LeanPqTest {
             byte[] xmssKey = xmss.publicKey();
             byte[] sphincsKey = sphincs.publicKey();
             try (Aggregate left = LeanPq.aggregate(
-                     List.of(), List.of(new SignedMessage(xmssKey, first, xmss.sign(first, 0))), List.of());
+                     List.of(), List.of(new SignedMessage(xmssKey, first, xmss.sign(first, 0))), List.of(), LOG_INV_RATE);
                  Aggregate right = LeanPq.aggregate(
-                     List.of(), List.of(), List.of(new SignedMessage(sphincsKey, second, sphincs.sign(second))));
+                     List.of(), List.of(), List.of(new SignedMessage(sphincsKey, second, sphincs.sign(second))), LeanPq.MIN_LOG_INV_RATE);
                  Aggregate root = LeanPq.aggregate(
-                     List.of(left, right), List.of(new SignedMessage(xmssKey, second, xmss.sign(second, 1))), List.of());
+                     List.of(left, right), List.of(new SignedMessage(xmssKey, second, xmss.sign(second, 1))), List.of(), LeanPq.MAX_LOG_INV_RATE);
                  Aggregate received = Aggregate.fromBytes(root.toBytes(), root.xmssClaims(), root.sphincsClaims())) {
                 List<SignatureClaim> xmssClaims = received.xmssClaims();
                 assertEquals(2, xmssClaims.size());
@@ -205,12 +208,12 @@ class LeanPqTest {
 
                 // Re-aggregating the root can keep only some of its claims, each one it covers.
                 try (Aggregate only = LeanPq.aggregateOnly(
-                         List.of(root), List.of(), List.of(), List.of(xmssClaims.get(0)), List.of())) {
+                         List.of(root), List.of(), List.of(), List.of(xmssClaims.get(0)), List.of(), LOG_INV_RATE)) {
                     assertEquals(List.of(xmssClaims.get(0)), only.xmssClaims());
                     assertEquals(List.of(), only.sphincsClaims());
                 }
                 LeanPqException uncovered = assertThrows(LeanPqException.class, () -> LeanPq.aggregateOnly(
-                    List.of(root), List.of(), List.of(), List.of(new SignatureClaim(xmssKey, message(0x33))), List.of()));
+                    List.of(root), List.of(), List.of(), List.of(new SignatureClaim(xmssKey, message(0x33))), List.of(), LOG_INV_RATE));
                 assertTrue(uncovered.getMessage().contains("not covered by the inputs"), uncovered.getMessage());
 
                 byte[] tampered = proof.clone();
@@ -225,12 +228,24 @@ class LeanPqTest {
 
     @Test
     void aggregatesNoInput() {
-        try (Aggregate empty = LeanPq.aggregate(List.of(), List.of(), List.of());
+        try (Aggregate empty = LeanPq.aggregate(List.of(), List.of(), List.of(), LOG_INV_RATE);
              Aggregate received = Aggregate.fromBytes(empty.toBytes(), List.of(), List.of())) {
             assertEquals(List.of(), empty.xmssClaims());
             assertEquals(List.of(), empty.sphincsClaims());
             assertArrayEquals(empty.toBytes(), received.toBytes());
         }
+    }
+
+    @Test
+    void refusesARateOutOfRange() {
+        for (int logInvRate : new int[] {LeanPq.MIN_LOG_INV_RATE - 1, LeanPq.MAX_LOG_INV_RATE + 1}) {
+            String expected = "log_inv_rate takes 1 to 4, got " + logInvRate;
+            assertEquals(expected, assertThrows(LeanPqException.class,
+                () -> LeanPq.aggregate(List.of(), List.of(), List.of(), logInvRate)).getMessage());
+            assertEquals(expected, assertThrows(LeanPqException.class,
+                () -> LeanPq.aggregateOnly(List.of(), List.of(), List.of(), List.of(), List.of(), logInvRate)).getMessage());
+        }
+        assertThrows(IllegalArgumentException.class, () -> LeanPq.aggregate(List.of(), List.of(), List.of(), -1));
     }
 
     @Test

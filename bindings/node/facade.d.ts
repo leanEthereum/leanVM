@@ -17,6 +17,10 @@ export interface LeanpcsOpenedClaim {
   openingProof: Buffer
 }
 
+/** The bounds of `logInvRate`. */
+export declare const MIN_LOG_INV_RATE: number
+export declare const MAX_LOG_INV_RATE: number
+
 /** The fewest variables `n` of a leanPCS commitment: at least `2^16` words. */
 export declare const LEANPCS_MIN_VARIABLES: number
 /** The most variables `n` of a leanPCS commitment: at most `2^32` words. */
@@ -212,11 +216,14 @@ export declare class Aggregate {
  * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the claims of at most
  * one statement, in order, each with its opening proof: the result proves their `leanpcsStatement`.
  * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget.
+ * `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and
+ * more memory.
  */
-export declare function aggregate(input?: {
+export declare function aggregate(input: {
   children?: Array<Aggregate>
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
   leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim>
   only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> }
+  logInvRate: number
 }): Promise<Aggregate>

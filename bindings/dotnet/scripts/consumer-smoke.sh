@@ -94,7 +94,8 @@ using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(2)))
     using Aggregate aggregate = LeanPq.Aggregate(
         [],
         [new SignedMessage(xmss.GetPublicKey(), message, xmssSignature)],
-        [new SignedMessage(sphincs.GetPublicKey(), message, sphincsSignature)]);
+        [new SignedMessage(sphincs.GetPublicKey(), message, sphincsSignature)],
+        2);
     using Aggregate received = Aggregate.FromBytes(aggregate.ToBytes(), xmssClaims, sphincsClaims);
     Check(received.GetXmssClaims().SequenceEqual(xmssClaims), "aggregate must attest the leanXMSS claim");
     Check(received.GetSphincsClaims().SequenceEqual(sphincsClaims), "aggregate must attest the leanSPHINCS claim");

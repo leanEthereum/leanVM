@@ -26,7 +26,7 @@ impl Committed {
 
 /// Commits to `2^n` words, `n` from [`MIN_VARIABLES`](crate::MIN_VARIABLES) to [`MAX_VARIABLES`](crate::MAX_VARIABLES).
 /// Bit `i` of a word is its coefficient of `x^i`. It starts the process's thread pool if nothing has: set the thread
-/// count first (`lean_vm::setup`).
+/// count first (`lean_vm::setup`). The result takes up to three times the words' size until [`open`].
 ///
 /// # Panics
 ///
