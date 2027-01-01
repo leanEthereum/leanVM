@@ -1,0 +1,49 @@
+# libFuzzer over the C ABI of the bindings (`native/include/lean_pq_native.h`): nightly only, Linux for the proved
+# assembly. `crates/fuzz/README.md`, "The bindings' C ABI", says how to run it.
+[package]
+name = "lean-pq-abi-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+libc = "0.2"
+lean-pq-native = { path = "../native" }
+lean-pq = { path = "../rust" }
+lean_vm = { path = "../../crates/lean_vm" }
+lean_xmss = { path = "../../crates/lean_xmss" }
+lean_sphincs = { path = "../../crates/lean_sphincs" }
+
+# Neither a member of the bindings' workspace nor of the repository's.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = "line-tables-only"
+debug-assertions = true
+overflow-checks = true
+
+[[bin]]
+name = "abi_calls"
+path = "fuzz_targets/abi_calls.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "abi_signatures"
+path = "fuzz_targets/abi_signatures.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "abi_aggregate"
+path = "fuzz_targets/abi_aggregate.rs"
+test = false
+doc = false
+bench = false

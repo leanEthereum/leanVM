@@ -15,6 +15,8 @@ Each group is a feature of this crate, all on by default.
 | `kernels` | `kernel-*` | the field, hashes, NTT, Merkle trees, sponge, bit kernels, thread pool, tiered kernels and LeanDA in every CPU tier against plain references |
 | `schemes` | `scheme-xmss`, `scheme-sphincs`, `scheme-vrf` | keys at small parameters sign and verify against the specifications, caches rebuild, byte forms round-trip, forgeries are refused |
 | `liveness` | `liveness-*` | honest inputs past the other groups' caps: leanPCS at every size, recursion trees, nodes at the size budget, the layout at every height, large programs; each proves, verifies and gives the same bytes everywhere, in time near the fastest of its shape |
+| `concurrency` | `concurrency-api`, `concurrency-soak`, `concurrency-setup` | the public API from several threads at once, over many calls in one process, and around `setup` and the memory mode: each call gives the bytes it gives alone, with no panic, no hang and no growth of heap, RSS, threads or file descriptors |
+| `diff` | `diff-proof`, `diff-garbage`, `diff-forge`, `diff-aggregate` | `crates/verifier` against its port `formal/Bridge/rustc_vm/vm` and, with `diff_asm` on Linux x86-64, the pinned assembly the bindings run: honest, edited, forged and garbage proofs get the same verdict |
 
 ## Oracles
 
@@ -78,6 +80,43 @@ cd fuzz && LEANVM_FUZZ_TARGET=decode-vm-proof cargo +nightly fuzz run -O --debug
 ```
 
 A finding at or above `LEANVM_FUZZ_MIN_SEVERITY` (`medium` by default) is a crash to libFuzzer.
+
+## Sanitizers
+
+`fuzz/sanitize.sh` (Linux, nightly with `rust-src`) looks for memory errors and data races in the prover's `unsafe`: uninitialized buffers, the executor's pages, streaming copies, SIMD kernels and the thread pool. It builds with `-Zbuild-std` and runs, for `--duration` (1 hour by default), seeded from `--seed`'s corpus (`fuzz-out`):
+
+- `asan`: the campaign built with AddressSanitizer over the decoders, the verifier and soundness targets, the kernels, the `isa` group, the layout and the schemes;
+- `tsan`: the campaign built with ThreadSanitizer over the targets that dispatch on the pool (its primitives, the pooled kernels, the executor's parallel segments, honest proofs), at 1 to `--tsan-max-threads` threads. TSan models the pool's atomics, so a report is a race to triage;
+- `libfuzzer`: libFuzzer over the cheap decoders and verifier targets, each in turn, with AddressSanitizer and without.
+
+```bash
+fuzz/sanitize.sh --duration 1h --out fuzz-out/sanitize   # all three, the default --out
+fuzz/sanitize.sh tsan --tsan-max-threads 8 --duration 30m  # one step
+```
+
+A sanitizer's report kills its worker, which the campaign records as a high finding keyed by the report's summary (`report --out fuzz-out/sanitize/address`); `repro` with the sanitized binary (`target/san-<address|thread>/<host>/fuzz/leanvm-fuzz`) prints the report whole. libFuzzer's crashes are under `fuzz-out/sanitize/libfuzzer-<address|none>/<target>/`. The reports' stacks need `llvm-symbolizer` on `PATH`.
+
+The sanitizers do not see `primitives::stream`'s non-temporal stores, which `core::arch` emits as inline assembly: AddressSanitizer does not check where they write, ThreadSanitizer does not count them as writes, and MemorySanitizer takes what they write as uninitialized, so it reports every proof and is not run.
+
+## The bindings' C ABI
+
+`bindings/fuzz/` is a cargo-fuzz project of its own (its own workspace, outside the bindings'), over the `lpq_*` functions of `bindings/native` that every managed binding calls. It cannot be a group here: `lean-pq` installs jemalloc as the global allocator, and so does this crate's binary. Each input is read on read-only pages between two inaccessible ones, so a read past either end of a buffer, or a write to it, faults, in the proved assembly too, which no sanitizer instruments.
+
+| target | checks |
+| ------ | ------ |
+| `abi_calls` | sequences of calls with what the header allows: wrong lengths, null pointers with and without a length, counts whose bytes overflow, unaligned words and handle arrays, aliased outputs, null handles, handles shared by threads. Every call returns 0 or 1 with an error message exactly when 1, never 2 (a panic); outputs have their documented lengths and sorting; keys, caches, signatures, VRF proofs, commitments and openings round-trip and verify, and an edit does not; only a key's own cache loads; a commitment opens once, under threads too; `lpq_setup` refuses another thread count; in a forked child the prover's calls fail and verifying works, none hanging; the verifiers run on a 48 KiB stack; an aggregation an argument invalidates fails before it proves |
+| `abi_signatures` | `lpq_xmss_verify` and `lpq_sphincs_verify` (the proved assembly on Linux) against `lean_xmss::verify` and `lean_sphincs::verify` on edited and mixed honest signatures |
+| `abi_aggregate` | `lpq_aggregate_from_bytes` (the proved verifier assembly on Linux, behind the bindings' claim decoding, sorting and DA commitment) against `AggregateProof::verify` on edited bytes, claims, statements and DA commitments; an accepted aggregate proves an honest statement and reads back what it was given |
+
+A finding panics with its severity first, as under "Oracles". The fixtures (signatures, a leanPCS opening, a blob, a leaf aggregate and a node over it) are built once and cached in `LPQ_ABI_FUZZ_CACHE`; `LPQ_ABI_FUZZ_THREADS` is the prover's thread count (1 by default), so build them first with more:
+
+```bash
+cd bindings/fuzz && RUSTFLAGS="-C target-cpu=native" cargo +nightly fuzz build -O --debug-assertions --fuzz-dir .
+LPQ_ABI_FUZZ_CACHE=/tmp/abi LPQ_ABI_FUZZ_THREADS=4 cargo +nightly fuzz run -O --debug-assertions --fuzz-dir . abi_aggregate -- -runs=1
+LPQ_ABI_FUZZ_CACHE=/tmp/abi cargo +nightly fuzz run -O --debug-assertions --fuzz-dir . abi_calls -- -max_len=4096
+```
+
+`cargo fuzz` sets `RUSTFLAGS`, so cargo ignores the flags of the bindings' `.cargo/config.toml`, and appends the `RUSTFLAGS` given. On Linux the build assembles the proved assembly, which needs `clang`.
 
 ## Hooks in the production crates
 
