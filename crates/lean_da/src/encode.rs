@@ -1,4 +1,4 @@
-//! Systematic Reed-Solomon encoding at rate one half, by the additive NTT (Annex D), on the calling thread.
+//! Systematic Reed-Solomon encoding at rate one half, by the additive NTT (Annex B), on the calling thread.
 
 use pcs::ntt::AdditiveNttF64;
 use primitives::cast_slice_mut;

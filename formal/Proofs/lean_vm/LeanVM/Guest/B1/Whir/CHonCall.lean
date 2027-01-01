@@ -90,8 +90,8 @@ theorem fixedAtS_run {p : E} {S : KeccakState}
 sponge's. -/
 def CapAtS (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (Sp : OsSpD) (p : E) :
     Prop :=
-  ∃ ws : List E, ws.length = 5 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
-    ∀ j < 5, LoadHolds rd' p (8 + j) (ws.getD j 0)
+  ∃ ws : List E, ws.length = 4 ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' →
+    ∀ j < 4, LoadHolds rd' p (8 + j) (ws.getD j 0)
 
 /-- **A pointer the sponge's memory names a state at** has its capacity cells fixed. -/
 theorem capAtS_ptr {p : E} {S : KeccakState}

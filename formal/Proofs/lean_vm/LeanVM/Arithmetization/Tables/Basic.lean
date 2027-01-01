@@ -31,7 +31,7 @@ word of the image back as a row's limbs (`MemoryImage.limbsAt`) is
 * `guard_bind_eq_some_iff` and `guard_eq_some` are the `Option` facts the `*_spec_iff`
   characterisations and the row builders need: `execute` checks each relation with `guard`,
   and `guard p >>= f = some b` says `p` and `f () = some b`; `readEq_eq_some_iff` is the step
-  that reads one cell and checks its word, the whole of `SET_CONSTANT` and the end of the others,
+  that reads one cell and checks its word, the whole of `SET` and the end of the others,
   and `binOp_eq_some_iff` the step of the two instructions that check `v_C = op v_A v_B`.
 -/
 
@@ -51,8 +51,8 @@ theorem guard_bind_eq_some_iff {α : Type} (p : Prop) [Decidable p] (f : Unit �
   · simp [h]
   · simp [h]
 
-/-- A step that reads the word at `a` and checks it is `w` (`SET_CONSTANT`'s cell, `DEREF`'s
-target, the result of `XOR` and `MUL_NATIVE`) falls through exactly when the word at `a` is `w`. -/
+/-- A step that reads the word at `a` and checks it is `w` (`SET`'s cell, `DEREF`'s
+target, the result of `XOR` and `GFMUL`) falls through exactly when the word at `a` is `w`. -/
 theorem readEq_eq_some_iff {read : K → Option E} {r : Registers K} (a : K) (w : E)
     (next : Registers K) :
     (do
@@ -67,7 +67,7 @@ theorem readEq_eq_some_iff {read : K → Option E} {r : Registers K} (a : K) (w 
       Option.some.injEq, eq_comm (a := r.next)]
 
 /-- An instruction that reads the words at `fp·o_A`, `fp·o_B`, `fp·o_C` and checks
-`v_C = op v_A v_B` (`XOR`, `MUL_NATIVE`) falls through exactly when the word at `fp·o_C` is `op` of
+`v_C = op v_A v_B` (`XOR`, `GFMUL`) falls through exactly when the word at `fp·o_C` is `op` of
 the other two. -/
 theorem binOp_eq_some_iff {read : K → Option E} {r : Registers K} {oA oB oC : K} {a b : E}
     (op : E → E → E) (hA : read (r.fp * oA) = some a) (hB : read (r.fp * oB) = some b)

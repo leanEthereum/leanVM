@@ -22,8 +22,8 @@ import LeanVM.Parameters.Field
 
 At Clean pin `b41c196b`. The columns
 are `crates/lean_vm_core/src/tables.rs` (`mod deref`, in that order) and the flushes
-`tables.rs` (`DerefTable::flushes`), matching specification §7.4
-(`doc/leanvm/body/07-instruction-tables.tex`). There is no constraint: the bus balance is the
+`tables.rs` (`DerefTable::flushes`), matching specification §sec:tab-deref
+(`doc/leanvm/body/04-leanvm-arithmetization.tex`). There is no constraint: the bus balance is the
 assertion that the cells `[o₁]·o₂` and `[o₃]` hold one word.
 
 **The row** `DerefRow` is the column list: `pc, fp`; the operands `o₁, o₂, o₃`; the pointer `p`,
@@ -45,7 +45,7 @@ any valid execution by `derefRowOf_refines`. The table is program-free, as leanV
 **The component** `derefTable` pulls the state `(pc, fp)`, pushes and returns `(g·pc, fp)`,
 reads the bytecode entry `(DRF, o₁, o₂, o₃, 0, 0, 0, 0)` at `pc`, reads the pointer cell
 `fp·o₁` as `(p, 0)`, the target cell `p·o₂` and the local cell `fp·o₃`, both carrying `v₃`, in
-the order of §7.4; `Spec` is `DerefSpec`. Completeness discharges the four pulls from the
+the order of §sec:tab-deref; `Spec` is `DerefSpec`. Completeness discharges the four pulls from the
 semantic premise through `deref_refines_iff`, the tuple `main` emits decoding to the
 instruction the row names (`decode_entry`).
 
@@ -147,7 +147,7 @@ private theorem deref_entry (o1 o2 o3 : K) :
 
 /-! ## The table -/
 
-/-- The `DEREF` table (specification §7.4; `tables.rs`): state step, bytecode read of
+/-- The `DEREF` table (specification §sec:tab-deref; `tables.rs`): state step, bytecode read of
 `(DRF, o₁, o₂, o₃, 0, 0, 0, 0)`, the pointer read `(p, 0)` at `fp·o₁`, and the target read at
 `p·o₂` and the local read at `fp·o₃`, both carrying `v₃`, in the order of `tables.rs` and of
 `flushes_deref` (`crates/verifier/src/layout.rs`), which fixes the order of the bus blocks.

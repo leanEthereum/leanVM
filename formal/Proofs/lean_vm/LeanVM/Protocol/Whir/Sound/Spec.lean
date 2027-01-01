@@ -28,7 +28,7 @@ import Mathlib.Tactic.ReduceModChar
 /-!
 # The specification of the WHIR opening
 
-The round-by-round analysis of `verify_whir` (Annex B, `thm:rbr`), as the doom specification of
+The round-by-round analysis of `verify_whir` (Annex C, `thm:rbr`), as the doom specification of
 the opening. Its parts build up to it, in the order the verifier runs:
 
 * the level-0 list and the candidates of the committed word;
@@ -62,7 +62,7 @@ The level-0 oracle of the deployed WHIR opening (`verify_whir` level `0`,
 (the starting relation below reads a candidate off it).
 
 The candidates are `LeanVM.Protocol.EndToEnd.Candidates`: the stack's block `u` (cells
-`x + 2^(μ−6)·u`) is the message of lane `u`, `f(u, x) = q(x, u)` of Annex B "Optimizations".
+`x + 2^(μ−6)·u`) is the message of lane `u`, `f(u, x) = q(x, u)` of Annex C "Optimizations".
 -/
 
 section
@@ -570,7 +570,7 @@ A level's fold rounds are the plain sumcheck `sumcheck s.claim 3 (List.replicate
 quadratic (`sumcheckRoundPoly 3 σ none`) and draws `α`, the claim the quadratic at `α`, and the
 `α`s are appended to the state's.
 
-* `RoundInv`: the doom of Annex B's round-by-round argument after the rounds `alphas` of level `i`
+* `RoundInv`: the doom of Annex C's round-by-round argument after the rounds `alphas` of level `i`
   (`thm:rbr`, "after the batching challenge and after each fold message"): the state has
   `pre + j` `α`s, the level's code has `κ = μ − pre − ℓ`, the glued claims are well formed, and
   every tuple of degree at most the level's `d` agreeing with the oracle of commitment `i` folded

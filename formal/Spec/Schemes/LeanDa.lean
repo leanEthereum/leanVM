@@ -24,20 +24,20 @@ open LeanPcs (Digest320 shake256_320With digestBytes)
 open LeanVM.Protocol.Compile (squeeze seedInput)
 
 /-- The point of index `b` of an additive domain: `Σ_c b_c e_c` with `e_c = x^c`, the basis of
-Annex D (`doc/leanvm/body/d-novel-basis.tex`). -/
+Annex B (`doc/leanvm/body/b-novel-basis.tex`). -/
 def point (b : Nat) : K := K.ofBits b
 
 /-!
 ## LeanDA
 
-The erasure code commitment specified in `doc/leanvm/body/10-ethereum.tex` §sec:leanda, for a
+The erasure code commitment specified in `doc/leanvm/body/07-ethereum.tex` §sec:leanda, for a
 matrix of `r` rows.
 
 * **The code**. A symbol is a 128-bit word, two limbs of `K`: the memory word `lo + hi·y` whose
   limb `2` is zero (`Symbol`). A row's payload is `2^13` symbols, the evaluations on the domain
   points `0 … 2^13 - 1` (in `K`) of the polynomial of degree below `2^13` they determine, limb by
   limb; its codeword (`Row`) is that polynomial's evaluations on all `2^14` points, so the payload
-  is the codeword's first half. The encoding (Annex D's additive NTTs) is not defined here: the
+  is the codeword's first half. The encoding (Annex B's additive NTTs) is not defined here: the
   statements read a matrix's rows as given.
 * **Cells**. A codeword is `128` cells of `128` symbols; cell `j` of row `i` is at position
   `128 i + j`, the positions of the erasure code commitment.
@@ -49,7 +49,7 @@ matrix of `r` rows.
   32-byte little-endian word (`commitCells`, `countBytes`).
 * **Membership** (the guest program's `da_vector`). The root's challenge `z ∈ E`
   (`membershipChallenge`) gives the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))`
-  on the domain (Annex D, eq. dual-product, at the challenges `z^(2^j)`), with
+  on the domain (Annex B, eq. dual-product, at the challenges `z^(2^j)`), with
   `Ŵ_j = W_j / W_j(e_j)` the normalized subspace polynomial of the span of `e_0 … e_(j-1)`,
   `W_j(x) = ∏_u (x + u)` over that span. A matrix passes when every row, its symbols as words of
   `E`, is orthogonal to `L` (the guest program's `da_verify`).
@@ -160,17 +160,17 @@ def membershipChallenge (root : Digest320) : E :=
 /-! ### Membership (the guest program's `da_vector`) -/
 
 /-- The subspace polynomial `W_i` at `x`: `W_i(x) = ∏_(u ∈ S_i) (x + u)`, `S_i` the span of
-`e_0 … e_(i-1)`, whose elements are the points `0 … 2^i - 1` (Annex D §sec:ntt-subspaces). -/
+`e_0 … e_(i-1)`, whose elements are the points `0 … 2^i - 1` (Annex B §sec:ntt-subspaces). -/
 def subspacePolynomial (i : Fin 13) (x : K) : K :=
   (List.ofFn fun v : Fin (2 ^ (i : Nat)) ↦ x + point v).prod
 
 /-- The normalized subspace polynomial `Ŵ_j = W_j / W_j(e_j)` at `x`, `e_j = point (2^j)`
-(Annex D §sec:ntt-subspaces): it vanishes on the span of `e_0 … e_(j-1)` and is one at `e_j`. -/
+(Annex B §sec:ntt-subspaces): it vanishes on the span of `e_0 … e_(j-1)` and is one at `e_j`. -/
 def normalizedSubspacePolynomial (j : Fin 13) (x : K) : K :=
   subspacePolynomial j x * (subspacePolynomial j (point (2 ^ (j : Nat))))⁻¹
 
 /-- **The dual codeword of the challenge `z`** (the guest program's `da_vector`):
-`L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain (Annex D, eq. dual-product). -/
+`L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain (Annex B, eq. dual-product). -/
 def dualCodewordAt (z : E) (b : Fin (2 ^ logM)) : E :=
   (List.ofFn fun j : Fin 13 ↦
     1 + z ^ 2 ^ (j : Nat) * ofK (normalizedSubspacePolynomial j (point b))).prod

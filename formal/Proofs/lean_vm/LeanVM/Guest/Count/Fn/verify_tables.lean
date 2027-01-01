@@ -66,7 +66,7 @@ theorem sp_totalLe : ∀ j < 4,
 /-- Every opcode at once: the kernel evaluates each function's count certificates once, not once
 per opcode. -/
 private theorem vtPairs_okW_all : (vtPairs.all fun p =>
-    [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all fun op => kuOkB op p.2 p.1) = true := by
+    [Opcode.xor, .gfmul, .set, .deref, .jump, .keccak].all fun op => kuOkB op p.2 p.1) = true := by
   decide +kernel
 
 theorem vtPairs_okW (op : Opcode) : (vtPairs.all fun p => kuOkB op p.2 p.1) = true := by
