@@ -30,6 +30,10 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     } else {
         src.range(MIN_VARIABLES, max)
     };
+    if !crate::fits_memory(1 << (n + 5)) {
+        ctx.note("past the memory limit");
+        return Ok(());
+    }
     // Half the cases come from a small space, so that workers in other tiers and thread counts prove them too.
     let shared = src.bool();
     let seed = if shared { src.below(4) as u64 } else { src.u64() };

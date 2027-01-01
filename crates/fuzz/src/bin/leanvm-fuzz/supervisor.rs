@@ -45,7 +45,7 @@ struct TargetStats {
 }
 
 /// The thread counts a worker draws from.
-const THREAD_COUNTS: [usize; 7] = [1, 2, 3, 5, 8, 16, 32];
+const THREAD_COUNTS: [usize; 11] = [1, 2, 3, 5, 7, 8, 13, 16, 32, 65, 129];
 
 /// A target's share of worker time when `--weights` does not name it.
 const DEFAULT_WEIGHT: u32 = 3;
