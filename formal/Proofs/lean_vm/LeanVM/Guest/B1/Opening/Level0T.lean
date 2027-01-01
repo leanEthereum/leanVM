@@ -171,8 +171,8 @@ def l0E (z k : ℕ) : ℕ :=
 def l0Out (z kL k c : ℕ) : ℕ :=
   if k = 0 then kL + c else oqBs kL k + l0E z k + (if l0Has z (17 * k / 2 + 8) then 1 else 2) + c
 
-/-- The cells block `k` writes: the state's thirteen, the last block the digest's two. -/
-def l0OutN (z k : ℕ) : ℕ := if k + 1 = l0Bk z then 2 else 13
+/-- The cells block `k` writes: the state's twelve, the last block the digest's two. -/
+def l0OutN (z k : ℕ) : ℕ := if k + 1 = l0Bk z then 2 else 12
 
 /-- Block `k ≥ 1`'s input cell `c < 9`: a sum, the state cell itself, or cell `8`'s sum. -/
 def l0In (z kL k c : ℕ) : ℕ :=
