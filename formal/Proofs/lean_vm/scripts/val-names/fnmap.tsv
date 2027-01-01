@@ -189,7 +189,6 @@ LeanVM/Guest/B1/Whir/FactsSound.lean@osHead_roots open_stacked__L
 LeanVM/Guest/B1/Whir/FactsSound.lean@open_generic open_stacked__L
 # Merkle
 # B1/Tables: verify_tables' chunks (Vt/Base: core% «verify_tables» c0 ..), its body read by position and flattened (vtPre, vtAt, vtEvL), the generated slice templates checked against the chunks (Vt/*T, VtC/FData, FWin, ZBase, ZSetup, ZTail), the call statements of its body (VtC/ARelIn); its loop's, shared_selector_tables' and padding_weight's bodies
-tie vtChunk verify_tables
 tie vtPre verify_tables
 tie vtAt verify_tables
 tie vtEvL verify_tables
@@ -204,7 +203,6 @@ tie vtPadT verify_tables
 tie vtRank0T verify_tables
 tie vtRankT verify_tables
 tie vtSelT verify_tables
-tie zBlk verify_tables
 tie zRest verify_tables
 tie zTRest verify_tables
 tie imCall verify_tables
