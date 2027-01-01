@@ -165,7 +165,7 @@ def levelRunPtr (r : ℕ) : V :=
 /-- Each of the three runs is a frame run of `lean_pcs_level`'s body. -/
 theorem levelRun_mem (i : ℕ) {fn : Fn} (hb : fn.body = levelBody (levelFold i) (treeFn i))
     {r : ℕ} (hr : r ∈ [LevelV.sz, LevelV.sq, LevelV.sl]) :
-    Atom.frameAddr (levelRunPtr r) (.n r :: vRun (r + 1) 12) ∈ blockAtoms fn.body := by
+    Atom.frameAddr (levelRunPtr r) (.n r :: vRun (r + 1) 11) ∈ blockAtoms fn.body := by
   rw [hb, ← vRun_12]
   refine mem_blockAtoms (mem_of_addrRuns ?_)
   rw [levelBody_addrRuns]
