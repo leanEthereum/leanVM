@@ -31,13 +31,13 @@ inductive OffsetInstruction
   | deref (o1 o2 o3 : ℕ)
   /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
   | jump (oc od of : ℕ)
-  /-- `KECCAK`: the thirteen words `fp[o0], …, fp[o8]` and `fp[o9 + k]` (`k < 4`) are read, and the
+  /-- `KECCAK`: the twelve words `fp[o0], …, fp[o8]` and `fp[o9 + k]` (`k < 3`) are read, and the
   words from `fp[out]` on are written, in the layouts `flags` name (`executeWith`). -/
   | keccak (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ) (flags : KeccakFlags)
   deriving DecidableEq
 
 /-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is `KeccakFlags`, the
-numbers of its layouts: `(.mk 2 9)`. -/
+numbers of its layouts: `(.mk 7 8)`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String := s!"(.mk {f.input.val} {f.output.val})"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/

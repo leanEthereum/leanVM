@@ -24,14 +24,14 @@ bytes of their message cells with Keccak-256 and write the digest's first one or
 builder emits a chain of `KECCAK` instructions for them (`Keccak.absorb`, as
 `LeanVM.Core.Value.KeccakSponge` transcribes it): the message's `16 m` bytes padded
 (`padCells`), block `b` reading its nine message cells from cell `17b / 2` in the layout of `b`'s
-parity, the first over the zero capacity, each later one added to the thirteen-cell state the
+parity, the first over the zero capacity, each later one added to the twelve-cell state the
 block before it wrote (a message cell the constant zero reads the state's cell itself) and reading
 that state's capacity; each block but the last writes its state, in the next block's layout, the
 last the output cells. The cell an even block shares with the odd one after it is read in halves, two hinted words tied
 to it by `lo + y·hi = cell` (`B.splitHalves`), or two constants of a constant cell.
 
 * `absorbCmds tk sp st P B out last`: that chain over any cells `P` in `B` blocks, from the state `st` (`[]` the zero
-  one), the states' cells named `tk` (block `b`'s cell `c` is `tk (13 b + c)`), the halves of the `j`-th shared cell
+  one), the states' cells named `tk` (block `b`'s cell `c` is `tk (12 b + c)`), the halves of the `j`-th shared cell
   `sp (2 j)` and `sp (2 j + 1)`, its last block writing `out` in the output layout `last`;
 * `sponge tk sp msg m out`: `keccak_cells` over `m` message cells, the padding cells constants. Its digest is
   `B1.Digest.sponge_hashR` and `HashR.sound` (`B1/Digest/Chain.lean`).
@@ -59,8 +59,8 @@ def spongeAdd (st t : Tm X) : Tm X :=
   | .const w => if w = 0 then st else .add st t
   | _ => .add st t
 
-/-- The cell `c < 13` of the state block `b` writes. -/
-def spongeState (tk : Nat → Tm X) (b : Nat) : List (Tm X) := (List.range 13).map fun c => tk (13 * b + c)
+/-- The cell `c < 12` of the state block `b` writes. -/
+def spongeState (tk : Nat → Tm X) (b : Nat) : List (Tm X) := (List.range 12).map fun c => tk (12 * b + c)
 
 /-- The halves of the `j`-th shared cell `t`: a constant's, or the values `sp (2 j)` and `sp (2 j + 1)`. -/
 def halves (sp : Nat → Tm X) (t : Tm X) (j : Nat) : Tm X × Tm X :=
@@ -82,14 +82,14 @@ def spongeWord (sp : Nat → Tm X) (P : List (Tm X)) (B b c : Nat) : Tm X :=
   else if b % 2 = 0 ∧ c = 8 ∧ b + 1 < B then (halves sp (P.getD (17 * (b / 2) + 8) (.const 0)) (b / 2)).1
   else P.getD (17 * b / 2 + c) (.const 0)
 
-/-- Block `b`'s thirteen read words among `B` over the padded cells `P`: its nine words of `P`, added to the first nine
+/-- Block `b`'s twelve read words among `B` over the padded cells `P`: its nine words of `P`, added to the first nine
 of the state it continues, `st` or the one block `b - 1` wrote, and that state's capacity; the words alone, over the
 zero capacity, for a first block with no `st`. -/
 def absorbIns (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) : List (Tm X) :=
-  (List.range 13).map fun c =>
+  (List.range 12).map fun c =>
     let m : Tm X := if c < 9 then spongeWord sp P B b c else .const 0
     if b = 0 then (if st.isEmpty then m else spongeAdd (st.getD c (.const 0)) m)
-    else spongeAdd (tk (13 * (b - 1) + c)) m
+    else spongeAdd (tk (12 * (b - 1) + c)) m
 
 /-- **A chain over the cells `P`** in `B` blocks from the state `st`: the shared cells split, then one `KECCAK` a block,
 the last into `out` in the output layout `last`, the others into their states' cells `tk`. -/
@@ -101,7 +101,7 @@ def absorbCmds (tk sp : Nat → Tm X) (st P : List (Tm X)) (B : Nat) (out : List
 /-- **`keccak_cells msg out`**, `msg` of `m` cells, `out` two cells. The padding is a function of `m` alone, so the
 kernel evaluates it once per length. -/
 def sponge (tk sp : Nat → Tm X) (msg : List (Tm X)) (m : Nat) (out : List (Tm X)) : List (Cmd X) :=
-  absorbCmds tk sp [] (appR msg ((padTail m).map Tm.const)) (blocks m) out 8
+  absorbCmds tk sp [] (appR msg ((padTail m).map Tm.const)) (blocks m) out 7
 
 private theorem modify_append_ge {α : Type} (r : List α) (f : α → α) :
     ∀ (l : List α) {i : Nat}, l.length ≤ i → (l ++ r).modify i f = l ++ r.modify (i - l.length) f
@@ -163,9 +163,9 @@ theorem splitCmds_sat {rd : Reader} {ρ : X → E} {sp : Nat → Tm X} {P : List
     simp [Cmd.satList_cons, Cmd.satList_nil, Cmd.Sat, Tm.eval, eq_comm, show LeanVM.Core.word 0 1 = y from rfl]
 
 /-- Block `b`'s read words: its words of `P`, zero past them, added to the cells of the state it continues. -/
-theorem cellsOf_absorbIns (ρ : X → E) (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) (c : Fin 13) :
+theorem cellsOf_absorbIns (ρ : X → E) (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) (c : Fin 12) :
     cellsOf ((absorbIns tk sp st P B b).map (Tm.eval ρ)) c =
-      (if b = 0 then (st.getD c (.const 0)).eval ρ else (tk (13 * (b - 1) + c)).eval ρ) +
+      (if b = 0 then (st.getD c (.const 0)).eval ρ else (tk (12 * (b - 1) + c)).eval ρ) +
         if c.val < 9 then chainWord (P.map (Tm.eval ρ)) (halfLow ρ sp P) (halfHigh ρ sp P) B b c else 0 := by
   rw [cellsOf, absorbIns, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_map,
     List.getElem?_range c.isLt]
@@ -238,8 +238,8 @@ theorem padCells_pair (a0 a1 b0 b1 : E) :
     padCells [a0, a1, b0, b1] 64 = hash2Msgs a0 a1 b0 b1 := by
   simp [padCells, padCellsWith, xorByte, padRead, rate, byteCell, hash2Msgs, List.modify, word]
 
-/-- The thirteen state cells `keccak l r out` reads are a block's over the zero state. -/
-private theorem hash2_cells (l0 l1 r0 r1 : E) (c : Fin 13) :
+/-- The twelve state cells `keccak l r out` reads are a block's over the zero state. -/
+private theorem hash2_cells (l0 l1 r0 r1 : E) (c : Fin 12) :
     cellsOf (hash2Ins l0 l1 r0 r1) c = cellsOfState zeroState false c +
       if c.val < 9 then blockWord false (padCells [l0, l1, r0, r1] 64) c else 0 := by
   rw [cellsOfState_zero, zero_add, padCells_pair]
@@ -277,7 +277,7 @@ theorem hash2_iff {l0 l1 r0 r1 o0 o1 : E} (h0 : l0.limb 2 = 0) (h1 : l1.limb 2 =
   · rw [padCells_pair]
     interval_cases c <;> simp [hash2Msgs, LeanVM.Core.word, K.ofBits_zero, limb_zero, h0, h1, h2, h3]
   rw [HashesPair, ← hash2_digest, digestHalves_digestOf, Prod.mk.injEq] at h
-  exact (keccakWrites_8 rfl).mpr h
+  exact (keccakWrites_7 rfl).mpr h
 
 end
 end LeanVM.Guest.Ref

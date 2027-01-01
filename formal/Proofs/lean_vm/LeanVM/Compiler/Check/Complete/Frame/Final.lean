@@ -188,8 +188,8 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
         fun x hx ht => by
           obtain ⟨p, hp⟩ := hnt x hx ht
           cases hp
-      have e1 : ((List.range 13).map fun c => fwd hdr FS (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c)) =
-          (List.range 13).map fun c => fw I Ψ (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c) :=
+      have e1 : ((List.range 12).map fun c => fwd hdr FS (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c)) =
+          (List.range 12).map fun c => fw I Ψ (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c) :=
         List.map_congr_left fun c h =>
           hw' _ (keccakIn_mem (List.mem_range.mp h)) (hc _ (keccakIn_mem (List.mem_range.mp h)))
       simp only [wS]

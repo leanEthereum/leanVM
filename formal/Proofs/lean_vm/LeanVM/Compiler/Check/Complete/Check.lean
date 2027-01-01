@@ -139,7 +139,7 @@ def atomI (e : Env) (ss : List Stmt) (st : CSt) (a : Atom) (ps : List PStmt) : O
       match o with
       | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out g =>
         ife (sameFlags g f &. atCells e st ins [o0, o1, o2, o3, o4, o5, o6, o7, o8,
-            o9, Nat.add o9 1, Nat.add o9 2, Nat.add o9 3])
+            o9, Nat.add o9 1, Nat.add o9 2])
           (andThen ps (putRun e ss outs out st)) none
       | _ => none
     | _ => none
@@ -621,7 +621,7 @@ def opB (size : Nat) : LOp → Bool
   | .slot x _ d => lt3 size x d d
   | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
     lt3 size o0 o1 o2 &. (lt3 size o3 o4 o5 &. (lt3 size o6 o7 o8 &.
-      (Nat.blt (Nat.add o9 3) size &. Nat.ble (Nat.add out (keccakOutCount f)) size)))
+      (Nat.blt (Nat.add o9 2) size &. Nat.ble (Nat.add out (keccakOutCount f)) size)))
 
 mutual
 /-- The cells of a statement's instructions but `SET`s are below `size`, the cell `selfFp` its jumps and its stores of
