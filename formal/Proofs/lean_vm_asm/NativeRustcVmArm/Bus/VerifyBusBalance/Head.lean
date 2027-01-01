@@ -165,8 +165,8 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     rw [show st1.data.regs.X2 = st1.data.regs.getXReg .X2 from rfl, ← UInt64.toNat_toBitVec,
       reg_lit hm1 (r := .X2) (n := 4) rfl]; rfl
   simp only [PcOk] at hpc1
-  refine bl_call h hbl hfr1 hpc1 (side := 0) (it := .pushBlocks) rfl (by decide) (by decide)
-    (by decide +kernel) hrows (fw_nats y1 y2 w152 w160 w168 w176 hlm hlb) (by omega)
+  refine bl_call h hbl hfr1 hpc1 (side := 0) (it := .pushBlocks) rfl (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) hrows (fw_nats y1 y2 w152 w160 w168 w176 hlm hlb) (by omega)
     (fun s hs ↦ by simp [fwRows] at hs; rcases hs with rfl | rfl | rfl | rfl <;> omega)
     (by rw [y1, y2]; exact loc_inOk h hfr1 le_bl (by omega))
     (by rw [y1, y2]; unfold Apart
@@ -253,8 +253,8 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
       rcases hr with h' | h' | h' | h' | h' | h' | h' <;> simp [h']
     rw [R6 r hr', R5 r hr', R4 r hr, R3 r hr', R2 r hr]
   simp only [PcOk] at hpc6
-  refine bl_call h hbl hfr6 hpc6 (side := 1) (it := .pullBlocks) rfl (by decide) (by decide)
-    (by decide +kernel) hrows
+  refine bl_call h hbl hfr6 hpc6 (side := 1) (it := .pullBlocks) rfl (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) hrows
     (fw_nats z1 z2 (kfA.word (lo := 200) (hi := 232) (by simp) (by omega) (by omega) w152)
       (kfA.word (lo := 200) (hi := 232) (by simp) (by omega) (by omega) w160)
       (kfA.word (lo := 200) (hi := 232) (by simp) (by omega) (by omega) w168)
@@ -325,8 +325,8 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have RB : RegsEq csK st6.data st11.data := fun r hr ↦ by
     rw [R11 r hr, R10 r hr, R9 r hr, R8 r hr, R7 r hr]
   simp only [PcOk] at hpc11
-  refine bl_call h hbl hfr11 hpc11 (side := 2) (it := .countBlocks) (fw := #[]) rfl (by decide)
-    (by decide) (by decide +kernel) hrows (by rw [v2]; rfl) (by omega) (by simp)
+  refine bl_call h hbl hfr11 hpc11 (side := 2) (it := .countBlocks) (fw := #[]) rfl (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) hrows (by rw [v2]; rfl) (by omega) (by simp)
     (by rw [v1, v2]
         refine ⟨⟨fun i hi ↦ absurd hi (by omega), by unfold NoWrap; simp⟩, ?_⟩
         unfold OffStack Apart
