@@ -61,6 +61,7 @@ def ExactWhen (f : FnId) (A : Reader → List E → Prop) : Prop :=
   ∀ (rd : Reader) (t : Tree) (args rets : List E), t.Valid coreProgram rd args rets → t.name = f → A rd args →
     t.Every (ExactAt coreProgram rd)
 
+/-- A function exact for free is exact where any condition holds. -/
 theorem exactWhen_of_free {f : FnId} {A : Reader → List E → Prop} (h : ExactFreeG f) : ExactWhen f A :=
   fun rd _ _ _ hv hn _ ↦ every_exact_of_free h hv hn rd
 
@@ -157,6 +158,7 @@ def loads8 (as : List Atom) (p : V) : List V := as.filterMap fun a ↦ match a w
   | .load d q off => if q = p ∧ off = 8 then some d else none
   | _ => none
 
+/-- The words loaded from offset `8` of a state's pointer hold `8` bytes. -/
 theorem loads8_holds {rd : Reader} {σ : Val} {as : List Atom} {p : V} (hh : ∀ a ∈ as, a.Holds rd σ)
     (h8 : State8 rd (σ p)) : ∀ v ∈ loads8 as p, WordHolds 8 (σ v) := by
   intro v hv
@@ -224,6 +226,7 @@ noncomputable def stateLoopOk (s K j : ℕ) : Bool := match coreProgram[j]? with
           | [v] => Stmt.blockPinOk isComputed (pinsWith [v]) [] fn.body
           | _ => false
 
+/-- What `stateLoopOk` checks, the pointer `p` named. -/
 theorem stateLoopOk_spec {s K j : ℕ} {fn : Fn} (hget : coreProgram[j]? = some fn) (h : stateLoopOk s K j = true) :
     ∃ p, stateOut (loopAtoms fn) K = some p ∧ B1.Digest.loopShape fn fn.id = true ∧ (1 < s ∧ s < fn.params.length) ∧
       monoIs (loopAtoms fn) p (V.n s) (V.n 0) K = true ∧

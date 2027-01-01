@@ -170,8 +170,8 @@ theorem lean_pcs_shake_state {rd : Reader} {msg pad : E} {cells : List E} {p s :
     (hs : s < leanPcsTails) (hl : cells.length = hashLast p s + 1) (hrd : ReadsAt rd msg cells)
     {rets : List E}
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_shake» [msg, gen ^ p, gen ^ s, pad] rets) :
-    rets = [cellN (hashState cells p s pad) false 0, cellN (hashState cells p s pad) false 1,
-      cellN (hashState cells p s pad) false 2] := by
+    rets = [cellN (hashState cells p s pad) 0, cellN (hashState cells p s pad) 1,
+      cellN (hashState cells p s pad) 2] := by
   obtain ⟨cells', ⟨hl', hrd', -⟩, -, rfl⟩ := lean_pcs_shake_out (lt_of_lt_of_le hp (by decide)) hs h
   obtain rfl : cells' = cells := readsAt_unique hrd' hrd (hl'.trans hl.symm)
   rfl
@@ -183,8 +183,8 @@ theorem lean_pcs_shake_sponge {rd : Reader} {msg : E} {cells : List E} {data : B
     (hrd : ReadsAt rd msg cells) (hdata : HoldsBytes cells data) {rets : List E}
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_shake»
       [msg, gen ^ p, gen ^ s, byteCell data.length 0x1F] rets) :
-    rets = [cellN (spongeState 0x1F data) false 0, cellN (spongeState 0x1F data) false 1,
-      cellN (spongeState 0x1F data) false 2] := by
+    rets = [cellN (spongeState 0x1F data) 0, cellN (spongeState 0x1F data) 1,
+      cellN (spongeState 0x1F data) 2] := by
   rw [← hashState_shake hok hl hdata]
   exact lean_pcs_shake_state hok.2.1 hok.1 hl hrd h
 
@@ -197,9 +197,9 @@ theorem lean_pcs_shake_sponge_byte {rd : Reader} {msg : E} {cells : List E} {dat
     (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) {rets : List E}
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_shake»
       [msg, gen ^ p, gen ^ s, byteCell data.length v + byteCell (data.length + 1) 0x1F] rets) :
-    rets = [cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 0,
-      cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 1,
-      cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 2] := by
+    rets = [cellN (spongeState 0x1F (data ++ [v.toUInt8])) 0,
+      cellN (spongeState 0x1F (data ++ [v.toUInt8])) 1,
+      cellN (spongeState 0x1F (data ++ [v.toUInt8])) 2] := by
   rw [← hashState_shake_byte hv hok hl hdata h8]
   exact lean_pcs_shake_state hok.2.1 hok.1 hl hrd h
 
@@ -209,11 +209,11 @@ theorem lean_pcs_shake_sponge_byte {rd : Reader} {msg : E} {cells : List E} {dat
 its state's cells `0` and `1`, and the low limb of its cell `2`. -/
 theorem shake256_320_cells (data : Bytes) :
     LeanPcs.shake256_320 data =
-      #v[((cellN (spongeState 0x1F data) false 0).limb 0).lane,
-        ((cellN (spongeState 0x1F data) false 0).limb 1).lane,
-        ((cellN (spongeState 0x1F data) false 1).limb 0).lane,
-        ((cellN (spongeState 0x1F data) false 1).limb 1).lane,
-        ((cellN (spongeState 0x1F data) false 2).limb 0).lane] := by
+      #v[((cellN (spongeState 0x1F data) 0).limb 0).lane,
+        ((cellN (spongeState 0x1F data) 0).limb 1).lane,
+        ((cellN (spongeState 0x1F data) 1).limb 0).lane,
+        ((cellN (spongeState 0x1F data) 1).limb 1).lane,
+        ((cellN (spongeState 0x1F data) 2).limb 0).lane] := by
   rw [shake256_320_eq_spongeState]
   generalize spongeState 0x1F data = S
   rfl

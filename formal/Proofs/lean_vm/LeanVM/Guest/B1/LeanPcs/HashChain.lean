@@ -78,38 +78,31 @@ theorem ChainR.half_one {init P : List E} {last : KeccakOutputLayout} {out : Lis
 
 /-! ## A state's cells, by number -/
 
-/-- Cell `c` of the state `S` in the layout `odd`, zero past the thirteenth. -/
-def cellN (S : KeccakState) (odd : Bool) (c : ℕ) : E :=
-  if h : c < 13 then cellsOfState S odd ⟨c, h⟩ else 0
+/-- Cell `c` of the state `S` in layout `0`, zero past the thirteenth. -/
+def cellN (S : KeccakState) (c : ℕ) : E := (Digest.stateCells S).getD c 0
+
+theorem getD_stateCells (S : KeccakState) (c : ℕ) : (Digest.stateCells S).getD c 0 = cellN S c := rfl
 
 /-- `cellN` at a cell number of the layout. -/
-theorem cellN_fin (S : KeccakState) (odd : Bool) (c : Fin 13) :
-    cellN S odd c = cellsOfState S odd c := by
-  unfold cellN
-  split
-  · rfl
-  · exact absurd c.isLt ‹_›
+theorem cellN_fin (S : KeccakState) (c : Fin 13) : cellN S c = cellsOfState S false c := getD_ofFn13 _ c
 
 /-- A state's cells have zero top limbs. -/
-theorem limb2_cellN (S : KeccakState) (odd : Bool) (c : ℕ) : (cellN S odd c).limb 2 = 0 := by
-  unfold cellN
-  split
-  · rfl
-  · exact limb_zero 2
-
-/-- A state's thirteen words, in layout `0`. -/
-theorem getD_stateCells (S : KeccakState) {c : ℕ} (hc : c < 13) : (Digest.stateCells S).getD c 0 = cellN S false c :=
-  (getD_ofFn13 _ ⟨c, hc⟩).trans (cellN_fin S false ⟨c, hc⟩).symm
+theorem limb2_cellN (S : KeccakState) (c : ℕ) : (cellN S c).limb 2 = 0 := by
+  by_cases h : c < 13
+  · rw [show cellN S c = _ from cellN_fin S ⟨c, h⟩]
+    rfl
+  · rw [cellN, List.getD_eq_default _ _ (by rw [length_stateCells]; omega)]
+    exact limb_zero 2
 
 /-- **A record's cell reads its state's.** -/
 theorem RecState.load {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) {i : ℕ}
-    (hi : i < 13) : LoadHolds rd p i (cellN S false i) := by
-  rw [← getD_stateCells S hi, List.getD_eq_getElem _ _ (by rw [length_stateCells]; exact hi)]
+    (hi : i < 13) : LoadHolds rd p i (cellN S i) := by
+  rw [cellN, List.getD_eq_getElem _ _ (by rw [length_stateCells]; exact hi)]
   exact h.2 i _
 
 /-- **A word read at a record's cell is its state's.** -/
 theorem RecState.load_eq {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) {i : ℕ}
-    (hi : i < 13) {w : E} (hw : LoadHolds rd p i w) : w = cellN S false i :=
+    (hi : i < 13) {w : E} (hw : LoadHolds rd p i w) : w = cellN S i :=
   loadHolds_unique hw (h.load hi)
 
 end

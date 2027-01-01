@@ -76,11 +76,6 @@ Keccak-256's at `0x01`, SHAKE256's at `0x1F`. -/
 def spongeState (sfx : UInt8) (data : Bytes) : KeccakState :=
   absorbChunks (data.length / rate + 1) zeroState (padBytesWith sfx data)
 
-/-- Keccak-256 is the digest of its sponge's state. -/
-theorem keccak256_eq_spongeState (data : Bytes) :
-    keccak256 data = digestOf (spongeState 0x01 data) :=
-  keccak256_eq_absorbChunks data
-
 /-- SHAKE256-320 is the first five lanes of its sponge's state. -/
 theorem shake256_320_eq_spongeState (data : Bytes) :
     LeanPcs.shake256_320 data = LeanPcs.digest320Of (spongeState 0x1F data) :=

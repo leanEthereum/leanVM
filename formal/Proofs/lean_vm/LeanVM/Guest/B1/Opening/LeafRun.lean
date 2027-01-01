@@ -1300,6 +1300,12 @@ theorem band_left {a b : Bool} (h : (a && b) = true) : a = true := by
   · exact h
   · rfl
 
+/-- The second of two checks decided together. -/
+theorem band_right {a b : Bool} (h : (a && b) = true) : b = true := by
+  cases a
+  · exact absurd h Bool.false_ne_true
+  · exact h
+
 /-- **A body equal to a template that passes the kernel's form is a leaf run.** -/
 theorem runOk_of_body {body tmpl : List Stmt} (hb : body = tmpl)
     (h : runOkK spec sts body k (ks, ts) = true) : runOk spec sts tmpl k ks ts = true := by
