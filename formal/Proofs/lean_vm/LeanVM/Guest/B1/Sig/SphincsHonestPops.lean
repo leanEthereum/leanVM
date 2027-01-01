@@ -82,7 +82,7 @@ def shRootsRaw (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) :
 /-- The hints' top windows' parts. -/
 def shTopParts (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) : List E :=
   Prover.spTopWindows.flatMap fun w =>
-    let v := Prover.spTopBits (shTop pk m σ) w
+    let v := Prover.windowBits (shTop pk m σ) w
     let kp := bigEndian 4 v
     [Prover.treeWord (v * 2 ^ 5), Prover.treeWord v, Prover.lowBytesWord (List.replicate 7 0 ++ [kp.getD 1 0]),
       Prover.lowBytesWord [kp.getD 2 0, kp.getD 3 0]]
@@ -148,7 +148,7 @@ def shHintsOf (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature)
     ("sp_ctr", (List.range 3).map (shCtrE σ)),
     ("sp_index", [Prover.lowWord (shL0 pk m σ), Prover.lowWord (shL1 pk m σ)] ++ shTopParts pk m σ),
     ("sp_index_windows", [Prover.count (shL0 pk m σ), Prover.count (shL1 pk m σ)] ++
-      Prover.spTopWindows.map fun w => Prover.count (Prover.spTopBits (shTop pk m σ) w / 2 ^ w.1)),
+      Prover.spTopWindows.map fun w => Prover.count (Prover.windowBits (shTop pk m σ) w / 2 ^ w.1)),
     ("sp_fors_windows", (shIndices pk m σ).flatMap fun s =>
       [Prover.count (s % 2 ^ (Sphincs.forsTreeHeight / 2)), Prover.count (s / 2 ^ (Sphincs.forsTreeHeight / 2))])] ++
     (List.range 17).flatMap (fun ch =>
@@ -159,10 +159,7 @@ def shHintsOf (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature)
             shS pk m σ ch / 2 ^ (Sphincs.forsTreeHeight / 2) * 2 ^ (Sphincs.forsTreeHeight / 2)) / 2 ^ z))]) ++
     layers.flatMap (fun ((digits, stream, path), part) =>
       ("sp_sibs", path.map valueWord) :: shLayerPops3 digits stream part) ++
-    [("sp_top_q", (Prover.spTopWindows.drop 1).flatMap fun w =>
-      (List.range' 1 w.1).map fun z =>
-        Prover.addressWord (if w.1 + w.2 = Sphincs.layerHeights.getD 2 0 then z else 0)
-          (Prover.spTopBits (shTop pk m σ) w / 2 ^ z))]
+    [("sp_top_q", Prover.windowWords (shTop pk m σ) (Sphincs.layerHeights.getD 2 0) Prover.spTopWindows)]
 
 /-- A layer's chain values, in the statement's chunks. -/
 theorem shValues_eq {l : ℕ} (hl : l < 3) :
@@ -312,8 +309,8 @@ theorem stream_index :
 theorem stream_windows :
     (List.range 5).map (fun j => sphHonest pk m σ rd bb p (.win j)) =
       [Prover.count (shL0 pk m σ), Prover.count (shL1 pk m σ)] ++
-        Prover.spTopWindows.map fun w => Prover.count (Prover.spTopBits (shTop pk m σ) w / 2 ^ w.1) := by
-  simp [List.range_succ, Prover.spTopWindows, spTopBits_eq, sphHonest, shWin]
+        Prover.spTopWindows.map fun w => Prover.count (Prover.windowBits (shTop pk m σ) w / 2 ^ w.1) := by
+  simp [List.range_succ, Prover.spTopWindows, windowBits_eq, sphHonest, shWin]
 
 theorem map_pairs {α : Type} (f g : ℕ → α) : ∀ n : ℕ,
     (List.range (2 * n)).map (fun i => if i % 2 = 0 then f (i / 2) else g (i / 2)) =
@@ -342,11 +339,8 @@ theorem stream_forsWindows :
 
 theorem stream_topQ :
     (List.range 21).map (fun j => sphHonest pk m σ rd bb p (.q j)) =
-      (Prover.spTopWindows.drop 1).flatMap fun w =>
-        (List.range' 1 w.1).map fun z =>
-          Prover.addressWord (if w.1 + w.2 = Sphincs.layerHeights.getD 2 0 then z else 0)
-            (Prover.spTopBits (shTop pk m σ) w / 2 ^ z) := by
-  simp [Sphincs.layerHeights, List.range_succ, List.range', Prover.spTopWindows, spTopBits_eq, sphHonest, qH, topPart]
+      Prover.windowWords (shTop pk m σ) (Sphincs.layerHeights.getD 2 0) Prover.spTopWindows := by
+  simp [Prover.windowWords, Sphincs.layerHeights, List.range_succ, List.range', Prover.spTopWindows, windowBits_eq, sphHonest, qH, topPart]
 
 end Streams
 
