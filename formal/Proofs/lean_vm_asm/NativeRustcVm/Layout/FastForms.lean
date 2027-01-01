@@ -64,7 +64,7 @@ def termsFast : { ts : List Term // Data.terms = ts } := by
   refine ⟨?ts, ?h⟩
   case h =>
     delta Data.terms allForms allTuples tuplesOf LeanVM.Protocol.Verifier.tables
-    delta flushesArith flushesSet flushesDeref flushesJump flushesKeccak selectedLimb
+    delta flushesArith flushesSet flushesDeref flushesJump flushesKeccak
     delta Form.sum Form.prod Form.col
     rw [add_eq, gpow_eq]
 

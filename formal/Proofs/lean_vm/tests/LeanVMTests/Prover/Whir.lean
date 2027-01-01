@@ -70,10 +70,10 @@ def output : List E := (List.range keccakOutputWords).map fun w ↦
   sumRange 16 fun x ↦ (eqKernel inst).getD x 0 *
     ofK (K.ofLane ((outputWords (keccakF1600 (input x))).getD w 0))
 
-/-- Input word `v` at step `x`: a run word of the row, or a whole slot of the column. -/
+/-- Input word `v` at step `x`: a run word of the row, or the whole slot its window reads. -/
 def inputWord (x v : ℕ) : K :=
   if v < keccakRunWords then K.ofLane ((runWords (input x) flags).getD v 0)
-  else col (x + 16 * wholeSlot v)
+  else ((inputWordWindows v).map fun win ↦ col (x + 16 * win.slot)).sum
 
 /-- The input words' true claims at `inst`. -/
 def inputValues : List E := (List.range keccakInputWords).map fun v ↦

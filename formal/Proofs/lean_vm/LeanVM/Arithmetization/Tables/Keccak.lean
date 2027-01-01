@@ -106,8 +106,7 @@ def KeccakRow.col (r : KeccakRow α) (i : ℕ) : α :=
 
 variable [Add α] [Mul α] (embed : K → α) (r : KeccakRow α)
 
-/-- `Σ flag · limb` over pairs of a flag's column and the columns of the limb under it
-(`selectedLimb`). -/
+/-- `Σ flag · limb` over pairs of a flag's column and the columns of the limb under it. -/
 def keccakSum (limbs : List (ℕ × List (ℕ × ℕ))) : α :=
   (limbs.flatMap fun x ↦ x.2.map fun y ↦ r.col x.1 * (embed (g ^ y.2) * r.col y.1)).foldr (· + ·)
     (embed 0)
@@ -122,12 +121,12 @@ def keccakLimb (j i : ℕ) : α :=
   if j < 9 then
     keccakSum embed r (KeccakInputLayout.all.map fun l ↦
       (keccakInw + l.val,
-        limbColumns keccakIn (keccakInw + keccakFlagCount) inputRuns (l.range j) i))
+        limbColumns (keccakInw + keccakFlagCount) inputRuns (l.range j) i))
   else if j < 13 then keccakLastLimb embed r keccakIn (j - 9) i
   else if j < 22 then
     keccakSum embed r ((KeccakOutputLayout.all.filter (j - 13 < ·.ranges.length)).map fun m ↦
       (keccakInw + (8 + m.val),
-        limbColumns keccakOut (keccakOut + 25) outputRuns (m.ranges.getD (j - 13) (0, 0)) i))
+        limbColumns keccakOut outputRuns (m.ranges.getD (j - 13) (0, 0)) i))
   else keccakLastLimb embed r keccakOut (j - 22) i
 
 /-- The gate of word `j < 26`: `1` for the words read and word `0` written, the sum of the flags of
@@ -387,7 +386,7 @@ theorem keccakLimb_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) {j : �
     · refine keccakSum_select r keccakInputs_nodup (List.mem_finRange _) _ _ fun l _ ↦ ?_
       rw [col_flag hv hF (by have := l.isLt; omega), keccakFlagBit_input]
     · have hi := List.idxOf_lt_length_of_mem hx
-      have hlen : inputRuns.length = lit% inputRuns.length := by decide
+      have hlen : keccakRuns.length = lit% keccakRuns.length := by decide
       rw [show keccakInw + keccakFlagCount = lit% keccakOutputWords + keccakFlagCount by decide, Nat.add_assoc,
         col_inw hv (by rw [show keccakFlagCount = lit% keccakFlagCount by decide]; omega), runWordK_run _ _ hx]
   rw [ite_eq_right h9]
@@ -397,16 +396,17 @@ theorem keccakLimb_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) {j : �
     rfl
   rw [ite_eq_right h13, ite_eq_right h13]
   have hkm : j - 13 < f.output.ranges.length := by omega
+  have hkw : j - 13 < f.output.words := f.output.length_ranges ▸ hkm
   by_cases h22 : j < 22
-  · rw [ite_eq_left h22, ← keccakWritten_limb (keccakF1600 r.lanes) r.col houtl (fun x hx ↦ ?_)
-      f.output (by omega) hkm i]
+  · rw [ite_eq_left h22, ← keccakWritten_limb (keccakF1600 r.lanes) r.col (fun x hx ↦ ?_)
+      f.output (by omega) hkw i]
     · refine keccakSum_select r (keccakOutputs_nodup.filter _)
         (List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true hkm⟩) _ _ fun m _ ↦ ?_
       rw [col_flag hv hF (by have := m.isLt; omega), keccakFlagBit_output]
     · have hi := List.idxOf_lt_length_of_mem hx
       have hlen : outputRuns.length = lit% outputRuns.length := by decide
-      rw [Nat.add_assoc, hout _ (by omega), outputWordK_run _ hx]
-  · rw [ite_eq_right h22, keccakWritten_last _ _ (by omega) hkm, keccakLastLimb,
+      rw [hout _ (by omega), outputWordK_run _ hx]
+  · rw [ite_eq_right h22, keccakWritten_last _ _ (by omega) hkw, keccakLastLimb,
       Nat.add_assoc, Nat.add_assoc, houtl _ (by omega), houtl _ (by omega),
       show j - 13 - 9 = j - 22 by omega]
     rfl

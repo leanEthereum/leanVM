@@ -55,7 +55,7 @@ def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : A
     let x := i.val % p
     let k := i.val / p
     if k < 25 then cellAt R x (keccakIn + k)
-    else if k < 50 then laneK (mids.getD x zeroState) (k - 25)
+    else if k < 50 then K.ofLane (Keccak.lane (mids.getD x zeroState) (k - 25))
     else cellAt R x (keccakHeadAt + (k - 50))
 
 /-- The opcode table of a global column from `globalColumnCount` on: the last whose first column
@@ -65,9 +65,9 @@ def tableIndexOf (c : Nat) : Nat := globalColumnBases.countP (· ≤ c) - 1
 /-- The `KECCAK` table's output word column `i` (`keccakOut ≤ i < keccakInw`) at the height `2^h`:
 its rows' words, then the padding row's (`Table.padding`). -/
 def keccakOutColumn (R : Array (Array K)) (h i : Nat) : Array K :=
-  let pad := outputWordsK (keccakF1600 zeroState)
+  let pad := outputWords (keccakF1600 zeroState)
   Array.ofFn (n := 2 ^ h) fun x ↦
-    if x.val < R.size then cellAt R x.val i else pad.getD (i - keccakOut) 0
+    if x.val < R.size then cellAt R x.val i else K.ofLane (pad.getD (i - keccakOut) 0)
 
 /-- The column of global number `c`: the memory's three limbs and finalize counts `0 … 3`,
 `bytecodeFinalCounters` `4`, `qkeccak` `5`, then column `c - base` of the opcode table `c` falls

@@ -162,7 +162,7 @@ theorem E.eq_of_bytes {x y : LeanVM.Parameters.E}
 theorem getD_stateBytes (S : KeccakState) {i : ℕ} (hi : i < 200) :
     (stateBytes S).getD i 0 = byteOf (Keccak.lane S (i / 8)) (i % 8) := by
   have h : stateBytes S = LeanVM.RpmVcv.lanesBytes ((List.range 25).map (Keccak.lane S)) := by
-    rw [stateBytes, LeanVM.RpmVcv.lanesBytes, List.flatMap_map]
+    rw [stateBytes_eq_flatMap_lane, LeanVM.RpmVcv.lanesBytes, List.flatMap_map]
   rw [h, LeanVM.RpmVcv.getD_lanesBytes _ _ (by simpa using hi), wordBytes_eq_map,
     List.getD_eq_getElem _ _ (by simp; omega)]
   simp
