@@ -30,10 +30,14 @@ def spMdBits (ch w k q : Nat) : Nat :=
     let v := if p / SP_CELL_BITS = q then k % 2 ^ n * 2 ^ (8 * (p / 8 % 16) + 7 - p % 8) else 0
     if (p / 8 - 1) / 16 = q then v + k / 2 ^ n * 2 ^ (8 * ((p / 8 - 1) % 16)) else v
 
-/-- FORS tree ch's leaf, over its hinted secret, and its nodes 1 to SP_FORS_HALF, node z's children ordered by bit z - 1 of b, the leaf index's low half. Node z's address words are (z, (ch, index) >> z): the arm's constant for z, ch and b, plus fq[z], the high half's, which its arm pins. Writes into `dsts` acc with b's bits, digest cell q's, and, for a half across digest cells q and q + 1, acc_next with its bits there. -/
+/-- The high half's part, at its value hb, of the address words (z, (ch, index) >> z) of node z of FORS tree ch: all but the low half's bits. -/
+def spForsPart (ch hb z : Nat) : Nat :=
+  adrsWords z ((ch * 2 ^ SP_FORS_HEIGHT + hb * 2 ^ SP_FORS_HALF) / 2 ^ z)
+
+/-- FORS tree ch's leaf, over its hinted secret, and its nodes 1 to SP_FORS_HALF, node z's children ordered by bit z - 1 of b, the leaf index's low half. Node z's address words are b's bits, the arm's constant, plus fq[z], the high half's part (`sp_fors_part`), which its arm pins. Writes into `dsts` acc with b's bits, digest cell q's, and, for a half across digest cells q and q + 1, acc_next with its bits there. -/
 inline_fn spForsLow (c : ThCells) (tf : Word) (sec cur sib fq : List V) (acc accNext : FW) (ch b q : Nat) (dsts : List V) : Unit := do
   for z in [0:SP_FORS_HALF + 1] do
-    let a ← val (fq[z] + adrsCell z (ch * 2 ^ (SP_FORS_HEIGHT - z) + b / 2 ^ z))
+    let a ← val (fq[z] + (adrsWords 0 (b / 2 ^ z) : Nat))
     if z = 0 then
       thValue c tf a sec[0] cur[0:1] 0
     else
@@ -42,12 +46,12 @@ inline_fn spForsLow (c : ThCells) (tf : Word) (sec cur sib fq : List V) (acc acc
   if dsts.length = 2 then
     dsts[1] := accNext + spMdBits ch 0 b (q + 1)
 
-/-- FORS tree ch's nodes from SP_FORS_HALF + 1 up, ordered by the bits of hb, the leaf index's high half, their address words the arm's constants. The top node writes the root, the FORS key's input value ch in its stream `roots` (`stream_value`). Pins fq, the high half's part of the low nodes' address words, and writes into `dsts` acc with its bits. -/
+/-- FORS tree ch's nodes from SP_FORS_HALF + 1 up, ordered by the bits of hb, the leaf index's high half, their address words the arm's constants (`sp_fors_part`). The top node writes the root, the FORS key's input value ch in its stream `roots` (`stream_value`). Pins fq, the high half's part of the low nodes' address words, and writes into `dsts` acc with its bits. -/
 inline_fn spForsHigh (c : ThCells) (tf : Word) (cur sib fq roots : List V) (acc : FW) (ch hb q : Nat) (dsts : List V) : Unit := do
   for z in [0:SP_FORS_HALF + 1] do
-    fq[z] := adrsWords 0 (hb * 2 ^ (SP_FORS_HALF - z))
+    fq[z] := spForsPart ch hb z
   for z in [SP_FORS_HALF + 1:SP_FORS_HEIGHT + 1] do
-    let a : FW := adrsWords z (ch * 2 ^ (SP_FORS_HEIGHT - z) + hb / 2 ^ (z - SP_FORS_HALF))
+    let a : FW := spForsPart ch hb z
     let bit := hb / 2 ^ (z - 1 - SP_FORS_HALF) % 2
     if z = SP_FORS_HEIGHT then
       thNode c tf a cur sib (streamValue roots ch) z bit (streamCut ch)
@@ -94,7 +98,7 @@ set_option maxHeartbeats 4000000 in
 guest_fn spLayer (c0 t signed ctr : Word) : Word := do
   let c ← thCells c0
   let enc ← B.stackBuf 1
-  keccak_row [c0, t + SP_ENC_TYPE, 0, signed, ctr + X32, 0, 0, c.close] enc (input := 2) (output := 9)
+  keccak_row [c0, t + SP_ENC_TYPE, 0, signed, ctr + X32, 0, 0, c.close] enc (input := 7) (output := 8)
   let stream ← B.stackBuf (streamWords SP_V)
   hint_witness stream "sp_stream"
   let digits ← B.stackBuf SP_V
@@ -138,13 +142,17 @@ def beTree (v : Nat) : Nat :=
 def topFold (b lo n : Nat) : Nat :=
   (List.range n).foldl (fun f r => f + b / 2 ^ r % 2 * 2 ^ (8 * (9 - (lo + r + 5) / 8) + (lo + r + 5) % 8)) 0
 
-/-- Window w of the top layer's path, its leaf's bits lo to lo + n - 1 b's: node z = lo + r + 1, its children ordered by bit r of b. Its address words are (z, leaf >> z): the arm's constant plus, below the top window, q's cells of the windows above. The top node writes the root, the claim's (`claim_cells`). Pins the window's parts of the addresses (hx) and its q cells, its part of the address words of the nodes below it. Writes into `dsts` acc with b. -/
+/-- Window w's part of the address words (z, leaf >> z) of node z of the top layer's path, at the window's value b: its bits of leaf >> z, and z in the top window's, of every node. -/
+def spTopPart (w b z : Nat) : Nat :=
+  adrsWords (if w + 1 = SP_TOP_WINDOWS then z else 0) (b * 2 ^ (7 * w) / 2 ^ z)
+
+/-- Window w of the top layer's path, its leaf's bits lo to lo + n - 1 b's: node z = lo + r + 1, its children ordered by bit r of b. Its address words are a sum of a part a window (`sp_top_part`): the arm's constant plus q's cells of the windows above. The top node writes the root, the claim's (`claim_cells`). Pins the window's parts of the addresses (hx) and its q cells, its part of the address words of the nodes below it. Writes into `dsts` acc with b. -/
 inline_fn spTopWindow (c : ThCells) (t : Word) (cur sib q hx root : List V) (acc : FW) (w b : Nat) (dsts : List V) : Unit := do
   let lo := 7 * w
   let n := 7 - w / 2
   for r in [0:n] do
     let z := lo + r + 1
-    let mut a : FW := adrsWords z (b / 2 ^ (r + 1))
+    let mut a : FW := spTopPart w b z
     for u in [w + 1:SP_TOP_WINDOWS] do
       a ← fold (a + q[(u - 1) * 7 + z - 1])
     thNode c t a cur sib (if z = SP_TOP_HEIGHT then root else cur[z:z + 1]) z (b / 2 ^ r % 2) 0
@@ -155,7 +163,7 @@ inline_fn spTopWindow (c : ThCells) (t : Word) (cur sib q hx root : List V) (acc
   hx[5 + 4 * w] := (v / 2 ^ 8 % 256 + v % 256 * 2 ^ 8 : Nat)
   if w ≠ 0 then
     for z in [1:lo + 1] do
-      q[(w - 1) * 7 + z - 1] := adrsWords 0 (b * 2 ^ (lo - z))
+      q[(w - 1) * 7 + z - 1] := spTopPart w b z
   -- `top_fold`'s constant, an inlined function's return, is a cell set here even when zero.
   dsts[0] := acc + Ex.act (B.const (natWord (topFold b lo n)))
 
@@ -192,7 +200,7 @@ inline_fn verifyLeanSphincs (signer tabs : Word) : Unit := do
   let c0 ← claimCells signer h rnd[1] dg root SP_FRAME0 1
   -- H_msg's 32 bytes, the output's first two cells.
   let d ← B.stackBuf 2
-  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] d (output := 8)
+  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] d (output := 7)
   let c ← thCells c0
   -- The index's parts (`sp_top_window`): the bottom and middle leaves, then per top window its part of the bottom tree's and the middle tree's big-endian bytes and of the top key pair's, pinned by its arm. Its windows in the exponent: the bottom leaf, the middle leaf, then the top leaf's.
   let hx ← B.stackBuf SP_INDEX_PARTS

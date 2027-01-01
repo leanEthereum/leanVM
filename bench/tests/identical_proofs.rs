@@ -248,7 +248,7 @@ fn deref_offset_past_the_used_cells_proves_identically() {
 /// One `KECCAK` row and the words around it, as the row model gives them.
 struct Case {
     flags: KeccakFlags,
-    /// The thirteen words read.
+    /// The twelve words read.
     cells: Vec<Word>,
     /// The words written.
     out: Vec<Word>,
@@ -280,7 +280,7 @@ fn set(o: u32, [c0, c1, c2]: Word) -> Op {
     }
 }
 
-/// A program running `cases`, case `i`'s cells from `64 + 32 i`: the thirteen words it reads, then those it writes.
+/// A program running `cases`, case `i`'s cells from `64 + 32 i`: the twelve words it reads, then those it writes.
 fn model_program(cases: &[Case]) -> Program {
     let mut prog = Vec::new();
     let base = |i: usize| 64 + 32 * i as u32;
@@ -292,7 +292,7 @@ fn model_program(cases: &[Case]) -> Program {
         let b = base(i);
         prog.push(Op::Keccak {
             o: std::array::from_fn(|k| b + k as u32),
-            out: b + 13,
+            out: b + 12,
             flags: c.flags,
         });
     }
@@ -304,29 +304,29 @@ fn model_program(cases: &[Case]) -> Program {
 #[test]
 fn keccak_rows_of_every_flag_word_follow_the_model() {
     let flags = valid_flags();
-    assert_eq!(flags.len(), 120, "the valid flag words");
+    assert_eq!(flags.len(), 112, "the valid flag words");
     let mut rng = Rng(0x1234_5678_9abc_def1);
     let cases: Vec<Case> = flags.iter().map(|&f| case(&mut rng, f)).collect();
     assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
 }
 
-/// A row in input layout 2 of a state whose words 5, 6 and 8 to 12 are zero, words 5, 6, 8 and 9 read from one cell:
+/// A row in input layout 7 of a state whose words 5, 6 and 8 to 11 are zero, words 5, 6, 8 and 9 read from one cell:
 /// its operands alias, and each access has a count of its own. Every tier proves it alike, and the proof verifies.
 #[test]
 fn keccak_row_reading_one_cell_many_times_proves_identically() {
     let mut rng = Rng(0x5eed_0b8b_8b8b_0001);
-    // Words 5 and 6 are bytes 82 to 121, and words 9 to 12 bytes 136 to 199.
+    // Words 5 and 6 are bytes 82 to 121, and words 9 to 11 bytes 136 to 199.
     let mut bytes = state_bytes(&std::array::from_fn(|_| rng.next()));
     bytes[82..122].fill(0);
     bytes[136..].fill(0);
-    let words = words(&input_sizes(2), &bytes);
+    let words = words(&input_sizes(7), &bytes);
     let mut prog: Vec<Op> = (2..).zip(&words[..9]).map(|(o, &word)| set(o, word)).collect();
-    // Words 9 to 12 are cells 10 to 13: cell 10 is word 8, zero.
-    prog.extend((11..14).map(|o| set(o, [0; 3])));
+    // Words 9 to 11 are cells 10 to 12: cell 10 is word 8, zero.
+    prog.extend((11..13).map(|o| set(o, [0; 3])));
     prog.push(Op::Keccak {
         o: [2, 3, 4, 5, 6, 10, 10, 9, 10, 10],
         out: 20,
-        flags: KeccakFlags { input: 2, output: 9 },
+        flags: KeccakFlags { input: 7, output: 8 },
     });
     assert_proves_identically(&program(prog, [], 64).unwrap(), &[], &[1], "aliased reads");
 }
@@ -381,17 +381,18 @@ fn keccak_faults_are_reported_in_one_order() {
 fn keccak_rows_breaking_a_read_are_refused_identically() {
     // The input layout, the word, its limb and the bit set there.
     let forgeries = [
-        (2, 2, 1, 16),
-        (2, 3, 2, 32),
-        (2, 8, 0, 0),
-        (3, 0, 0, 16),
-        (7, 7, 2, 63),
+        (7, 2, 1, 16),
+        (7, 3, 2, 32),
+        (7, 8, 0, 0),
+        (2, 0, 0, 16),
+        (6, 7, 2, 63),
         (0, 0, 2, 0),
         (1, 5, 2, 7),
+        (1, 11, 2, 0),
     ];
     let mut rng = Rng(0x0f0f_1234_5678_9abc);
     for (input, word, limb, bit) in forgeries {
-        let mut row = case(&mut rng, KeccakFlags { input, output: 9 });
+        let mut row = case(&mut rng, KeccakFlags { input, output: 8 });
         row.cells[word][limb] ^= 1 << bit;
         let public_input = [E::new(3, 0, 0), E::new(5, 0, 0)];
         let label = format!("input layout {input}");

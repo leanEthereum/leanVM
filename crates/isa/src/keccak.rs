@@ -47,12 +47,17 @@ pub fn keccak_input(layout: usize, reads: &[Limbs; KECCAK_WORDS]) -> Result<[u64
 
 /// The words a `KECCAK` in output layout `layout` writes from `out` on, of the output `lanes`.
 pub fn keccak_writes(layout: usize, lanes: &[u64; STATE_LANES]) -> impl Iterator<Item = Limbs> {
+    state_words(KECCAK_OUTPUT_LAYOUTS[layout], lanes)
+}
+
+/// The words holding the first bytes of the state `lanes`, laid end to end, as many each as `sizes` gives.
+pub fn state_words<'a>(sizes: &'a [usize], lanes: &[u64; STATE_LANES]) -> impl Iterator<Item = Limbs> + use<'a> {
     let mut state = [0; STATE_BYTES];
     for (bytes, lane) in state.as_chunks_mut().0.iter_mut().zip(lanes) {
         *bytes = lane.to_le_bytes();
     }
     let mut next = 0;
-    KECCAK_OUTPUT_LAYOUTS[layout].iter().map(move |&size| {
+    sizes.iter().map(move |&size| {
         let (at, own) = (next, FIRST_BYTES[size]);
         next += size;
         std::array::from_fn(|i| limb(&state, at + 8 * i) & own[i])
