@@ -24,7 +24,7 @@ Transcribed from:
   `K` slots, the opcode in slot 3, the operands, immediate lanes and flags after it, zero
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
-  twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
+  twelve operand slots, offsets as g-powers, a `SET` immediate as its
   three limbs, `KECCAK`'s eleven offsets and flag word, unused slots zero; `Program::from` stacks
   them at slots `3..16` (`OPCODE_SLOT = 3`);
 * `crates/verifier/src/layout.rs` (`KeccakFlags::word`): `KECCAK`'s input layout and output layout as
@@ -107,8 +107,8 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
 /-! ## Proof helpers -/
 
 /-- A nine-vector is its nine entries. -/
-private theorem nine_self (om : Vector K 9) :
-    #v[om[0], om[1], om[2], om[3], om[4], om[5], om[6], om[7], om[8]] = om := by
+private theorem nine_self (os : Vector K 9) :
+    #v[os[0], os[1], os[2], os[3], os[4], os[5], os[6], os[7], os[8]] = os := by
   refine Vector.ext fun i hi ↦ ?_
   interval_cases i <;> rfl
 
@@ -201,7 +201,7 @@ theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
 /-- Every instruction's entry decodes to it. -/
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
-  | keccak om o9 oout flags =>
+  | keccak os o9 oout flags =>
     simp [decode, busEntry, opcode?_code, nine_self, keccakFlags?_word]
   | _ => simp [decode, busEntry, opcode?_code, ofLimbs_limb, Spare5]
 

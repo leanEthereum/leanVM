@@ -146,13 +146,13 @@ def readK3 (a : Array ℕ) (i : ℕ) : Option (((K × K) × K) × ℕ) :=
 /-- A `KECCAK` instruction's operands. -/
 def readKeccak (a : Array ℕ) (i : ℕ) : Option (LeanIsaInstruction × ℕ) :=
   match readKVec 9 a i with
-  | some (om, i₁) =>
+  | some (os, i₁) =>
     match readK a i₁ with
     | some (c, i₂) =>
       match readK a i₂ with
       | some (o, i₃) =>
         match readKFlags a i₃ with
-        | some (f, i₄) => some (.keccak om c o f, i₄)
+        | some (f, i₄) => some (.keccak os c o f, i₄)
         | none => none
       | none => none
     | none => none
@@ -446,12 +446,12 @@ theorem readK3_at {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode 
     Nat.reduceAdd]
   rfl
 
-theorem readKeccak_at {i : ℕ} {om : Vector K 9} {c o : K} {f : KeccakFlags}
-    (h : At A i (CostMachine.encode om ++ (CostMachine.encode c ++ (CostMachine.encode o ++
+theorem readKeccak_at {i : ℕ} {os : Vector K 9} {c o : K} {f : KeccakFlags}
+    (h : At A i (CostMachine.encode os ++ (CostMachine.encode c ++ (CostMachine.encode o ++
       CostMachine.encode f)))) :
-    readKeccak A i = some (.keccak om c o f, i + (CostMachine.encode om ++
+    readKeccak A i = some (.keccak os c o f, i + (CostMachine.encode os ++
       (CostMachine.encode c ++ (CostMachine.encode o ++ CostMachine.encode f))).length) := by
-  have hv : (CostMachine.encode om).length = 9 := len_k9 om
+  have hv : (CostMachine.encode os).length = 9 := len_k9 os
   simp only [At.append, len_k, hv] at h
   obtain ⟨h1, h2, h3, h4⟩ := h
   simp only [readKeccak, readKVec_at h1, hv, readK_at h2, len_k, readK_at h3, readKFlags_at h4,
@@ -472,8 +472,8 @@ theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine
     rw [At.cons, At.append, len_k] at h
     simp only [readInstr, h.1, readK_at h.2.1, len_k, readE_at h.2.2]
     cursor_eq
-  | keccak om c o f =>
-    change At A i (5 :: (CostMachine.encode om ++ (CostMachine.encode c ++
+  | keccak os c o f =>
+    change At A i (5 :: (CostMachine.encode os ++ (CostMachine.encode c ++
       (CostMachine.encode o ++ CostMachine.encode f)))) at h
     rw [At.cons] at h
     simp only [readInstr, h.1, readKeccak_at h.2]

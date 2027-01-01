@@ -5,7 +5,6 @@ import Mathlib.Tactic.NormNum
 import LeanVM.Semantics.Lemmas
 import LeanVM.Prover.ExecuteSound
 import LeanVM.Prover.ExecuteKeccak
-import LeanVM.Prover.ExecuteCompleteKeccak
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -761,18 +760,18 @@ theorem foldlM_inv {α : Type} (f : Mem → α → Except Fault Mem) (P : Mem �
       (hf m x m1 (by simp) h e1) e
 
 /-- The reference reads a `KECCAK`'s output run: a step of it that holds finds each of its cells. -/
-theorem keccak_out_reads {om : Vector K 9} {o9 : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
-    (hex : executeWith img.read r (.keccak om o9 (g ^ out) f) = some r') :
+theorem keccak_out_reads {os : Vector K 9} {o9 : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
+    (hex : executeWith img.read r (.keccak os o9 (g ^ out) f) = some r') :
     ∀ k < f.output.words, ∃ v, img.read (r.fp * (g ^ k * g ^ out)) = some v := by
   obtain ⟨_, _, -, -, hw, -⟩ := executeWith_keccak_iff.mp hex
   exact fun k hk ↦ ⟨_, hw k hk⟩
 
-theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {om : Vector K 9}
+theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {os : Vector K 9}
     {o9 : K} {f : KeccakFlags} {L : List ℕ} {out : ℕ}
-    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om o9 c) (List.finRange 13) L)
+    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset os o9 c) (List.finRange 13) L)
     {r' : Registers K}
     (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩
-      (.keccak om o9 (g ^ out) f) = some r')
+      (.keccak os o9 (g ^ out) f) = some r')
     {s' : St} (e : runOp C s (.keccak L.toArray out f) = .ok s') :
     Keeps (2 ^ κ) (a.add fun c ↦ ∃ k < f.output.words, c = s.fp + (out + k)) s' := by
   have hout := keccak_out_reads hex

@@ -50,7 +50,7 @@ theorem forall₂_of_map_length : ∀ (l : List (List E)) (ss : List ℕ), l.map
     exact .cons h.1.le (forall₂_of_map_length l ss h.2)
 
 theorem length_daCells (c : DaClaim) : (daCells c).length = 4 := by
-  simp [daCells, LeanPcs.digestOdd]
+  simp [daCells, LeanPcs.digestCells1]
 
 theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : ℕ)
     (h : ∀ a ∈ l, (f a).length = k) : (l.flatMap f).length = k * l.length := by
@@ -282,7 +282,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
           digestCells (keccak256 (daMsg ((daCells p.1).getD 0 0) ((daCells p.1).getD 1 0) ((daCells p.1).getD 2 0)
             ((daCells p.1).getD 3 0))) := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
-      rw [e1, daClaimDigest, ← daMsg_digestOdd p.1.daRoot p.1.membershipChallenge] at this
+      rw [e1, daClaimDigest, ← daMsg_digestCells1 p.1.daRoot p.1.membershipChallenge] at this
       rw [e2]; exact this
     | none =>
       have e1 : hOwnDa w = zeroDigest := by simp [hOwnDa, hw]

@@ -15,7 +15,6 @@ import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
-import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!

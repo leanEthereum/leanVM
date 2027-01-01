@@ -54,7 +54,9 @@ An operand, a state or a destination is given as `Cells` (frame values, or a hea
 through fresh values) or, for an operand, as words (`Msg`) the caller has already computed. The builder does not fail. A
 destination of another size, or a number that is no layout, gives a `KECCAK` the back end refuses. Other wrong shapes
 (an operand of the wrong length, a length ending before a word that is not zero, a `KECCAK` writing a value it reads)
-are elaborated as written, and the proofs about the compiled guest are what rule them out.
+are elaborated as written, and the proofs about the compiled guest are what rule them out. A length that ends inside a
+word adds the padding to that word, whose bytes past the length are then hashed as they are: the caller must prove them
+zero, as `level0Leaf` does (`Guest/Program/StackedWhirOpening.lean`).
 -/
 
 namespace LeanVM.Dsl
@@ -153,13 +155,15 @@ known-zero word, the state's word itself. -/
 def blockOperandsInto (block : List Msg) (st : List V) : B (List V) :=
   (List.range blockCells).mapM fun i => spongeXor (st.getD i default) (block.getD i .zero)
 
-/-- The two halves of a cell two blocks share: a constant's by computation, a value's by `B.splitHalves`. -/
+/-- The two halves of a cell two blocks share: a constant's by computation, a value's by `B.splitHalves`. A constant's
+top limb, if it is not zero, goes with the high half, which then holds more than eight bytes: the `KECCAK` that reads it
+refuses it. -/
 def splitCell : Msg → B (Msg × Msg)
   | .zero => pure (.zero, .zero)
   | .const c =>
-      let (lo, hi, _) := limbsOf c
-      let half (l : Nat) : Msg := if l = 0 then .zero else .const (word l 0)
-      pure (half lo, half hi)
+      let (lo, hi, top) := limbsOf c
+      let half (l t : Nat) : Msg := if l = 0 && t = 0 then .zero else .const (word l t)
+      pure (half lo 0, half hi top)
   | .cell c => do
       let (lo, hi) ← B.splitHalves ⟨c⟩
       return (.cell lo.v, .cell hi.v)

@@ -25,14 +25,6 @@ open LeanVM.Protocol.Verifier (kToNat)
 
 variable {κ : ℕ}
 
-theorem flatMap_congr_left {α β : Type} {l : List α} {f g : α → List β} (h : ∀ x ∈ l, f x = g x) :
-    l.flatMap f = l.flatMap g := by
-  induction l with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [List.flatMap_cons]
-    rw [h a List.mem_cons_self, ih fun x hx ↦ h x (List.mem_cons_of_mem _ hx)]
-
 /-- **The number of a word's bytes.** -/
 def wordNat (w : E) : ℕ := cellNat w + 2 ^ 128 * kToNat (w.limb 2)
 

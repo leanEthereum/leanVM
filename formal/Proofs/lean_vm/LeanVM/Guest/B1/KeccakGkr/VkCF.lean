@@ -74,7 +74,7 @@ theorem vkFirst_complete (hg : ∀ s ∈ vkFirstT, GoodS rd vkSt w σ s) {rs : L
   -- the record's head
   have c93 : σ (.n v% "kappa") = word 1 0 := gd (.const (.n v% "kappa") _) (by simp [vkFirstT])
   have c94 : σ (.n v% "kc_point~0") = word 16 0 := gd (.const (.n v% "kc_point~0") _) (by simp [vkFirstT])
-  have m95 := mulG (by norm_num) (by norm_num) (gd (.mul (.n v% "kc_point") (.n v% "rho") (.n v% "kc_point~0"))
+  have m95 := good_mulN (by norm_num) (by norm_num) (gd (.mul (.n v% "kc_point") (.n v% "rho") (.n v% "kc_point~0"))
       (by simp [vkFirstT]))
   -- the segment's weights
   have l167 : σ (.n v% "seg_w[0]~0") = r0 :=
@@ -84,7 +84,7 @@ theorem vkFirst_complete (hg : ∀ s ∈ vkFirstT, GoodS rd vkSt w σ s) {rs : L
       (.add (.n v% "seg_w[0]") (.n v% "seg_w[0]~1") (.n v% "seg_w[0]~0")) (mF _ (by simp [eqfLevel0T]))
   have p170 : σ (.n v% "seg_w[1]") = σ (.n v% "seg_w[0]~0") := gd (.copy (.n v% "seg_w[1]") (.n v% "seg_w[0]~0"))
       (mF _ (by simp [eqfLevel0T]))
-  have m171 := mulG (by norm_num) (by norm_num) (gd (.mul (.n v% "first_value~0") (.n v% "seg_w[1]")
+  have m171 := good_mulN (by norm_num) (by norm_num) (gd (.mul (.n v% "first_value~0") (.n v% "seg_w[1]")
       (.n v% "out_value")) (by simp [vkFirstT]))
   have a172 : σ (.n v% "first_value") = σ (.n v% "committed") + σ (.n v% "first_value~0") := gd
       (.add (.n v% "first_value") (.n v% "committed") (.n v% "first_value~0")) (by simp [vkFirstT])

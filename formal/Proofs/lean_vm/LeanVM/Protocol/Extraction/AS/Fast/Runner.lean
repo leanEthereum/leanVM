@@ -217,8 +217,8 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
         some (if c = 0 then r.next else ⟨e.limb 0, f.limb 0⟩)
       else none
     | _, _, _ => none
-  | .keccak om o9 oout f =>
-    match readCellsD d κ mem r.fp (keccakInputCellOffset om o9) kc.cells with
+  | .keccak os o9 oout f =>
+    match readCellsD d κ mem r.fp (keccakInputCellOffset os o9) kc.cells with
     | some cells =>
       match keccakInputD f.input cells kc.cells with
       | some input =>
@@ -257,10 +257,10 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * oc) <;> cases readD d κ mem (r.fp * od) <;>
       cases readD d κ mem (r.fp * of) <;> simp [guard_bind]
-  | keccak om o9 oout f =>
+  | keccak os o9 oout f =>
     simp only [execD, executeWith_keccak, readCellsD_eq, Option.bind_eq_bind]
     simp only [KConsts.std, ← keccakInputD_eq]
-    cases readCells (readD d κ mem) r.fp (keccakInputCellOffset om o9) with
+    cases readCells (readD d κ mem) r.fp (keccakInputCellOffset os o9) with
     | none => rfl
     | some cells =>
       simp only [Option.bind_some]

@@ -50,7 +50,8 @@ claim's value and point pointer, the last record's first three words. -/
 def openRd : List Atom :=
   [.load (.n v% "gamma_cap") (.n v% "layers_fs") 8, .load (.n lit% (v% "gamma_cap" + 1)) (.n v% "layers_fs") 9,
     .load (.n lit% (v% "gamma_cap" + 2)) (.n v% "layers_fs") 10,
-    .load (.n lit% (v% "gamma_cap" + 3)) (.n v% "layers_fs") 11, .load (.n lit% (v% "gamma_cap" + 4)) (.n v% "layers_fs") 12,
+    .load (.n lit% (v% "gamma_cap" + 3)) (.n v% "layers_fs") 11,
+    .load (.n lit% (v% "gamma_cap" + 4)) (.n v% "layers_fs") 12,
     .load (.n v% "last_value") (.n v% "claims") 264,
     .load (.n v% "last_point") (.n v% "claims") 266, .load (.n v% "opened_fs") (.n v% "opened") 0,
     .load (.n v% "sp@2~4") (.n v% "opened") 1,
@@ -112,14 +113,14 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
   have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 5)
       (outs := vRun v% "gamma_run" 13)
-    (by simp [rateIns]) (by simp) (gx _ (by simp [vkOpenT, permA])) (permV_even (s := ⟨S2, []⟩) hr hcap)
+    (by simp [rateIns]) (by simp) (gx _ (by simp [vkOpenT, permA])) (permV_cells0 (s := ⟨S2, []⟩) hr hcap)
   have hrun := permV (s := ⟨S2, []⟩) hr hcap hk
   -- `gamma`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n v% "gamma_run") (.n v% "gamma_run[1]") v% "gamma~0" → Good rd vkSt w σ x
       :=
     fun x hx ↦ gx x (by simp [vkOpenT, hx])
   have c671 : σ (.n v% "gamma~0") = word 0 0 1 := gc (.const (.n v% "gamma~0") _) (by simp [challengeT])
-  have m672 := mulG (by norm_num) (by norm_num) (gc (.mul (.n v% "gamma~1") (.n v% "gamma~0") (.n v% "gamma_run[1]"))
+  have m672 := good_mulN (by norm_num) (by norm_num) (gc (.mul (.n v% "gamma~1") (.n v% "gamma~0") (.n v% "gamma_run[1]"))
       (by simp [challengeT]))
   have a673 : σ (.n v% "gamma") = σ (.n v% "gamma_run") + σ (.n v% "gamma~1") := gc
       (.add (.n v% "gamma") (.n v% "gamma_run") (.n v% "gamma~1")) (by simp [challengeT])
@@ -127,11 +128,11 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
   have c673 : σ (.n v% "gamma") = challengeOf (⟨S2, []⟩ : Fs).perm := Tables.runOf_challenge hrun hch
   -- the batch and `gamma`'s address
   have l674 : σ (.n v% "last_value") = v := load_val (gx _ (by simp [vkOpenT])) (nst _ (by simp [openRd])) hv
-  have m675 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "value@1~0") (.n v% "gamma") (.n v% "in_value"))
+  have m675 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "value@1~0") (.n v% "gamma") (.n v% "in_value"))
       (by simp [vkOpenT]))
   have a676 : σ (.n v% "value@1~1") = σ (.n v% "committed") + σ (.n v% "value@1~0") := gx
       (.add (.n v% "value@1~1") (.n v% "committed") (.n v% "value@1~0")) (by simp [vkOpenT])
-  have m677 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "value@1~2") (.n v% "gamma") (.n v% "value@1~1"))
+  have m677 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "value@1~2") (.n v% "gamma") (.n v% "value@1~1"))
       (by simp [vkOpenT]))
   have a678 : σ (.n v% "value@1") = σ (.n v% "last_value") + σ (.n v% "value@1~2") :=
     gx (.add (.n v% "value@1") (.n v% "last_value") (.n v% "value@1~2")) (by simp [vkOpenT])
@@ -158,20 +159,20 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
       (.add (.n v% "s45#1") (.n v% "s45#0") (.n v% "pack_g")) (by simp [vkOpenT])
   have c710 : σ (.n v% "s45#2") = word 1 0 := gx (.const (.n v% "s45#2") _) (by simp [vkOpenT])
   have c711 : σ (.n v% "s45#3") = word 16 0 := gx (.const (.n v% "s45#3") _) (by simp [vkOpenT])
-  have m712 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "s45#4") (.n v% "z_vals") (.n v% "s45#3"))
+  have m712 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "s45#4") (.n v% "z_vals") (.n v% "s45#3"))
       (by simp [vkOpenT]))
   have c713 : σ (.n v% "s45#5") = word 16 0 := gx (.const (.n v% "s45#5") _) (by simp [vkOpenT])
-  have m714 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "s45#6") (.n v% "rho") (.n v% "s45#5"))
+  have m714 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "s45#6") (.n v% "rho") (.n v% "s45#5"))
       (by simp [vkOpenT]))
-  have m715 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "opened~0") (.n v% "pack_g") (.n v% "pack_g"))
+  have m715 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "opened~0") (.n v% "pack_g") (.n v% "pack_g"))
       (by simp [vkOpenT]))
-  have m716 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "opened~1") (.n v% "opened~0") (.n v% "opened~0"))
+  have m716 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "opened~1") (.n v% "opened~0") (.n v% "opened~0"))
       (by simp [vkOpenT]))
-  have m717 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "opened~2") (.n v% "opened~1") (.n v% "pack_g"))
+  have m717 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "opened~2") (.n v% "opened~1") (.n v% "pack_g"))
       (by simp [vkOpenT]))
-  have m718 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "opened") (.n v% "rounds") (.n v% "opened~2"))
+  have m718 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "opened") (.n v% "rounds") (.n v% "opened~2"))
       (by simp [vkOpenT]))
-  have m719 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "slot_z") (.n v% "z_vals") (.n v% "tau_g"))
+  have m719 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "slot_z") (.n v% "z_vals") (.n v% "tau_g"))
       (by simp [vkOpenT]))
   have h709 : σ (.n v% "s45#1") = 1 + gen ^ (τ - 4) := by rw [a709, c708, word_one, h11]
   have h718 : σ (.n v% "opened") = σ (.n v% "rounds") * gen ^ (5 * (τ - 4)) := by

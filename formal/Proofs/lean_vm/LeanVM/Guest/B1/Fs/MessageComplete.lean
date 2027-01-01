@@ -51,11 +51,11 @@ private def OmPerm (rd : Reader) (fs0 : E) (rate : List E) (src : Option (List E
   match src with
   | none => ∃ w0, LoadHolds rd fs0 8 w0 ∧ ∃ w1, LoadHolds rd fs0 9 w1 ∧ ∃ w2, LoadHolds rd fs0 10 w2 ∧
       ∃ w3, LoadHolds rd fs0 11 w3 ∧ ∃ w4, LoadHolds rd fs0 12 w4 ∧
-      readsEven rate [w0, w1, w2, w3, w4] (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
+      reads0 rate [w0, w1, w2, w3, w4] (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
         KeccakWrites fsFlags (keccakF1600 (stateOfCells (cellsOf (rate ++ [w0, w1, w2, w3, w4])) false))
           [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ∧
         k [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12])
-  | some ys => readsEven rate (runCap ys) (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
+  | some ys => reads0 rate (runCap ys) (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
       KeccakWrites fsFlags (keccakF1600 (stateOfCells (cellsOf (rate ++ runCap ys)) false))
         [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ∧
       k [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12])
@@ -80,7 +80,7 @@ private theorem omPerm_iff {rd : Reader} {fs0 : E} {qs : List (E × E × ℕ)} (
     rw [packCells_honest h, rateOf_eq_cells _ (by simpa [packPend] using hl), packPend, List.length_map]
   cases st with
   | none =>
-    simp only [Option.map_none, OmPerm, StartOf, capAt_iff, kw_exists, readsEven_iff, hrate]
+    simp only [Option.map_none, OmPerm, StartOf, capAt_iff, kw_exists, reads0_iff, hrate]
     constructor
     · rintro ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, hq, ⟨ht, hh⟩, hk'⟩
       refine ⟨hq, [w0, w1, w2, w3, w4], ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, ht _ (by simp),
@@ -91,9 +91,9 @@ private theorem omPerm_iff {rd : Reader} {fs0 : E} {qs : List (E × E × ℕ)} (
       rw [← permOf_ofCap, ← hrt hq] at hk'
       exact ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, hq, ⟨by simp [t0, t1, t2, t3, t4], t5⟩, hk'⟩
   | some S =>
-    simp only [Option.map_some, OmPerm, StartOf, kw_exists, readsEven_iff, hrate]
+    simp only [Option.map_some, OmPerm, StartOf, kw_exists, reads0_iff, hrate]
     rw [and_iff_right (show (∀ w ∈ runCap (cellsList S), w.limb 2 = 0) ∧ ((runCap (cellsList S)).getD 0 0).limb 1 = 0
-      from readsEven_capOf S)]
+      from reads0_capOf S)]
     refine and_congr_right fun hq ↦ ?_
     rw [← permOf_carried, ← hrt hq]
     rfl

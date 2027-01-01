@@ -125,7 +125,7 @@ theorem da_verify_completeAtTBP (hrf : Lift.RunsFit fs cert) {w : LeanVM.Da.Matr
     {Lin : B1.Main.Layout} {tb : ℕ} (hbt : ∀ rd, B1.Main.MemL rd Lin → CountWords rd (gen ^ tb))
     (hbr : ∀ v ≤ LeanDa.maxRows, B1.Main.RegionL Lin (tb + v)) :
     CompleteAtDTB fs cert 16 fn_idx% «da_verify» Lin [gen ^ tb]
-      (Returns (LeanPcs.digestOdd root ++ [z]))
+      (Returns (LeanPcs.digestCells1 root ++ [z]))
       (fun t => dvNH w.rows.length (wLog w) t ∧ ∀ (rd : Reader) (args rets : List E),
         t.Valid coreProgram rd args rets → t.pops coreProgram rd = daPopsW z w)
       (dvB fs SB SK w.rows.length (wLog w)) := by

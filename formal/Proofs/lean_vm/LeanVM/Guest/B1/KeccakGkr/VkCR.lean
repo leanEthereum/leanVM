@@ -10,7 +10,6 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCM
 public import LeanVM.Guest.B1.KeccakGkr.VkCR1
 public import LeanVM.Guest.B1.KeccakGkr.VkCCK
 import LeanVM.Guest.B1.KeccakGkr.VkCRV
-import LeanVM.Guest.B1.KeccakGkr.VkCA
 import LeanVM.Guest.B1.KeccakGkr.LayerW
 import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.KeccakGkr.VkBody
@@ -139,7 +138,7 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     have g := vk_good (rd := rd) (w := D.w fs cert fp outs) (args := D.argsA A) rfl (mem_of_any hm.2.2.2) rfl
     have e : D.σA fs cert rd A fp outs (.n v% "slot_z") =
         D.σA fs cert rd A fp outs (.n v% "z_vals") * D.σA fs cert rd A fp outs (.n v% "tau_g") :=
-      mulG (rd := rd) (S := vkSt) (w := D.w fs cert fp outs) (σ := D.σA fs cert rd A fp outs)
+      Fwd.good_mulN (rd := rd) (S := vkSt) (w := D.w fs cert fp outs) (σ := D.σA fs cert rd A fp outs)
         (by norm_num) (by norm_num) g
     rw [e, e7, e2, ptr_mul_gen_pow]
   have e651 : D.σA fs cert rd A fp outs (.n v% "layers_fs") = ptr (layRunAt cert (firstOf 11) (fps.getD 11 0)) := by

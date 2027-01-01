@@ -70,7 +70,7 @@ named, its challenge stored at `point[k + 1]`; then the returned run. -/
 def SpfR (rd : Reader) (point : E) (rets : List E) : ℕ → ℕ → List E → Prop
   | _, 0, ys => ∃ x, IsInK x ∧ (∀ j < 13, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w →
       w = ys.getD j 0) ∧ [x] = rets
-  | k, n + 1, ys => readsEven [] (runCap ys)
+  | k, n + 1, ys => reads0 [] (runCap ys)
       (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
         KeccakWrites fsFlags (keccakF1600 (stateOfCells (cellsOf ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false))
           [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ∧
@@ -97,8 +97,8 @@ private theorem spfR_succ (rd : Reader) (point : E) (rets : List E) (k n : ℕ) 
       (⟨S0, []⟩ : Fs).perm := by
     rw [← h, rateOf_nil, hc]
     rfl
-  have hT : ∀ P : Prop, readsEven [] (runCap ys) P ↔ P := fun P ↦ by
-    rw [readsEven_iff, hc, and_iff_right (by simp), and_iff_right ht]
+  have hT : ∀ P : Prop, reads0 [] (runCap ys) P ↔ P := fun P ↦ by
+    rw [reads0_iff, hc, and_iff_right (by simp), and_iff_right ht]
   rw [SpfR, hT]
   refine (kw_exists _ fun ys ↦ LoadHolds rd point (k + 1) (ys.getD 0 0 + y * y * ys.getD 1 0) ∧
     SpfR rd point rets (k + 1) n ys).trans ?_
@@ -113,7 +113,7 @@ private theorem spfR_cellsList (rd : Reader) (point : E) (rets : List E) :
   | 0, k, S => by
     simp only [SpfR, Fs.squeezeN, readsAt_nil, true_and, RetRun]
   | n + 1, k, S => by
-    rw [spfR_succ rd point rets k n (cellsList S) (capOf S) S rfl (readsEven_capOf S)
+    rw [spfR_succ rd point rets k n (cellsList S) (capOf S) S rfl (reads0_capOf S)
       (permOf_carried S []),
       spfR_cellsList rd point rets n (k + 1)]
     simp only [Fs.squeezeN_succ, Fs.squeeze]

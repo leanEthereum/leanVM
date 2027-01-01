@@ -33,13 +33,13 @@ theorem Agree.putList {M : ℕ → E} :
 
 /-- **A `KECCAK` completes** where its cells are written. -/
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {om : Vector K 9} {o9 : K} {f : KeccakFlags} {L : List ℕ}
+    {os : Vector K 9} {o9 : K} {f : KeccakFlags} {L : List ℕ}
     {out : ℕ} (hs : Fine M s) (hrd : RefRd rd M)
-    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om o9 c)
+    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset os o9 c)
       (List.finRange 13) L)
     (hsm : OpSmall (.keccak L.toArray out f))
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
-    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak om o9 (g ^ out) f) = some r')
+    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak os o9 (g ^ out) f) = some r')
     (hmo : OpModed M s (.keccak L.toArray out f)) :
     ∃ s', runOp C s (.keccak L.toArray out f) = .ok s' ∧ OpDone C M s s' r' := by
   obtain ⟨inp, input, hinp, hinput, hw, hr⟩ := executeWith_keccak_iff.mp hex

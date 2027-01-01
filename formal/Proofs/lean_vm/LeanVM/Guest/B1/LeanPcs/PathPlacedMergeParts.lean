@@ -44,7 +44,7 @@ variable {cert : FnId → V → ℕ}
 complete within its frame, reads no layout, returns nothing, pops nothing and is exact. -/
 def SameDigestPlacedHyp (cert : FnId → V → ℕ) : Prop :=
   ∀ d : Digest320, CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16
-    fn_idx% «lean_pcs_same_digest» (fun _ ↦ []) (digestOdd d ++ digestEven d)
+    fn_idx% «lean_pcs_same_digest» (fun _ ↦ []) (digestCells1 d ++ digestCells0 d)
     (fun _ rets Lout ↦ rets = [] ∧ Lout = []) (PopsExact [])
     (LeanVM.Guest.Deployed.fs fn_idx% «lean_pcs_same_digest»)
 
@@ -243,13 +243,13 @@ def partKid (cert : FnId → V → ℕ) (p : Walked) (leafE n a : ℕ) : KidO :=
   ⟨shakePartNames.getD a 0, true,
     fun ps ↦ [ptr (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))],
     fun ps _ _ ↦ [(winNodeE cert p.leafIndex leafE n (ps.dropLast.getD (n - 1) 0),
-      digestOdd (p.nodes.getD (qw * n) default))],
+      digestCells1 (p.nodes.getD (qw * n) default))],
     fun ps rets Lout Ldem ↦ (rets = [ptr (partRunE cert a (ps.getLastD 0))] ∧
       Lout = [(partRunE cert a (ps.getLastD 0), partRunW p n a)]) ∧ Ldem = []⟩
 
 /-- **`lean_pcs_same_digest`'s call** on the node's cells: it reads nothing and returns nothing. -/
 def sameKid (node : Digest320) : KidO :=
-  ⟨fn_idx% «lean_pcs_same_digest», true, fun _ ↦ digestOdd node ++ digestEven node, fun _ _ _ ↦ [],
+  ⟨fn_idx% «lean_pcs_same_digest», true, fun _ ↦ digestCells1 node ++ digestCells0 node, fun _ _ _ ↦ [],
     fun _ rets Lout Ldem ↦ (rets = [] ∧ Lout = []) ∧ Ldem = []⟩
 
 /-- **The merge's calls**: the `n` whole windows', the part's up to call `nr`, then
@@ -298,10 +298,10 @@ theorem mergeKid_dem (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigestPl
       have h := CompleteAtDem.ofFBT (shake_part_placedF hR ha (p.nodes.getD (qw * n) default) hlen
         (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))
         [(winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0),
-          digestOdd (p.nodes.getD (qw * n) default))] (List.mem_singleton_self _))
+          digestCells1 (p.nodes.getD (qw * n) default))] (List.mem_singleton_self _))
       show CompleteAtDem _ _ _ (shakePartNames.getD a 0)
         (fun fp ↦ [(winNodeE cert p.leafIndex leafE n ((ps ++ [fp]).dropLast.getD (n - 1) 0),
-          digestOdd (p.nodes.getD (qw * n) default))])
+          digestCells1 (p.nodes.getD (qw * n) default))])
         [ptr (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))]
         (fun fp rets Lout Ldem ↦ (rets = [ptr (partRunE cert a ((ps ++ [fp]).getLastD 0))] ∧
           Lout = [(partRunE cert a ((ps ++ [fp]).getLastD 0), partRunW p n a)]) ∧ Ldem = []) _ _
@@ -326,7 +326,7 @@ theorem partKid_lin (p : Walked) (leafE n a : ℕ) (fps : List ℕ) (x : ℕ)
     (po : List (List E × Main.Layout)) (pd : List Main.Layout) :
     (partKid cert p leafE n a).Lin (fps.take n ++ [x]) po pd =
       [(winNodeE cert p.leafIndex leafE n (fps.getD (n - 1) 0),
-        digestOdd (p.nodes.getD (qw * n) default))] := by
+        digestCells1 (p.nodes.getD (qw * n) default))] := by
   show [(winNodeE cert p.leafIndex leafE n ((fps.take n ++ [x]).dropLast.getD (n - 1) 0), _)] = _
   rw [dropLast_snoc, winNodeE_take]
 
@@ -632,7 +632,7 @@ theorem mergeLoads_held {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ �
       (if ppB d = 0 then (if ppI X.w d = 0 then ptr (P.leafE (jp + 1))
         else ptr (r (ppI X.w d - 1))) else ptr (r (ppI X.w d)))
       (ppNodeOff d X.w + t)
-      ((digestOdd ((X.path (jp + 1)).nodes.getD (qw * ppI X.w d + ppB d) default)).getD t 0) :=
+      ((digestCells1 ((X.path (jp + 1)).nodes.getD (qw * ppI X.w d + ppB d) default)).getD t 0) :=
     fun t ht ↦ by
       unfold ppNodeOff
       by_cases hb : ppB d = 0

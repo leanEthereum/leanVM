@@ -219,12 +219,12 @@ open LeanVM.Protocol.KeccakHash
 theorem cellOfBytes_cellBytes (c : E) (hc : c.limb 2 = 0) (rest : List UInt8) :
     Prover.cellOfBytes (cellBytes c ++ rest) = c := by
   have e0 : littleEndianLane (cellBytes c ++ rest) 0 = (c.limb 0).lane := by
-    simpa [cellBytes, K.toBytes, List.append_assoc] using leLane_wordBytes_append (c.limb 0).lane
+    simpa [cellBytes, K.toBytes, List.append_assoc] using littleEndianLane_wordBytes_append (c.limb 0).lane
       (wordBytes (c.limb 1).lane ++ rest)
   have e1 : littleEndianLane (cellBytes c ++ rest) 1 = (c.limb 1).lane := by
     rw [leLane_succ]
     simpa [cellBytes, K.toBytes, List.append_assoc, List.drop_left' (length_wordBytes _)] using
-      leLane_wordBytes_append (c.limb 1).lane rest
+      littleEndianLane_wordBytes_append (c.limb 1).lane rest
   rw [Prover.cellOfBytes, e0, e1]
   exact (eq_ofLimbs_of_limb2 hc).symm
 

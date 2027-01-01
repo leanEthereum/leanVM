@@ -118,7 +118,7 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge. -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →
-    ∃ (root : LeanPcs.Digest320) (z : E), (wD [bb0] rets).Opens root z ∧ rets = LeanPcs.digestOdd root ++ [z]
+    ∃ (root : LeanPcs.Digest320) (z : E), (wD [bb0] rets).Opens root z ∧ rets = LeanPcs.digestCells1 root ++ [z]
   /-- A child proof's check with the exponent table: the proof `wV args`. -/
   sub : ∀ pi0 pi1 s0 s1 gsq out,
     C fn_idx% «verify_sub» [pi0, pi1, s0, s1, gsq, out] [] →

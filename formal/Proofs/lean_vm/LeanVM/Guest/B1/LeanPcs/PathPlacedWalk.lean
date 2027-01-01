@@ -440,7 +440,7 @@ def winKid (cert : FnId → V → ℕ) (p : Walked) (leafE v : ℕ) : KidO :=
   ⟨shakeWindowNames.getD (pathWindow p.leafIndex v) 0, true,
     fun ps ↦ [ptr (winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0))],
     fun ps _ _ ↦ [(winNodeE cert p.leafIndex leafE v (ps.dropLast.getD (v - 1) 0),
-      digestOdd (p.nodes.getD (qw * v) default))],
+      digestCells1 (p.nodes.getD (qw * v) default))],
     fun ps rets Lout Ldem ↦ (rets = [ptr (winRunE cert p.leafIndex v (ps.getLastD 0))] ∧
       Lout = [(winRunE cert p.leafIndex v (ps.getLastD 0), winRunW p v)]) ∧ Ldem = []⟩
 
@@ -456,11 +456,11 @@ theorem winKid_dem (hR : B1.VerifySub.DeployedRuns cert) (p : Walked) (leafE : �
   have h := CompleteAtDem.ofFBT (shake_window_placedF hR (pathWindow_lt p.leafIndex v)
     (p.nodes.getD (qw * v) default) hlen (winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0))
     [(winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0),
-        digestOdd (p.nodes.getD (qw * v) default))]
+        digestCells1 (p.nodes.getD (qw * v) default))]
     (List.mem_singleton_self _))
   show CompleteAtDem _ _ _ (shakeWindowNames.getD (pathWindow p.leafIndex v) 0)
     (fun fp ↦ [(winNodeE cert p.leafIndex leafE v ((ps ++ [fp]).dropLast.getD (v - 1) 0),
-      digestOdd (p.nodes.getD (qw * v) default))])
+      digestCells1 (p.nodes.getD (qw * v) default))])
     [ptr (winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0))]
     (fun fp rets Lout Ldem ↦
       (rets = [ptr (winRunE cert p.leafIndex v ((ps ++ [fp]).getLastD 0))] ∧
@@ -493,7 +493,7 @@ theorem winKid_lin (p : Walked) (leafE v : ℕ) (fps : List ℕ) (x : ℕ)
     (po : List (List E × Main.Layout)) (pd : List Main.Layout) :
     (winKid cert p leafE v).Lin (fps.take v ++ [x]) po pd =
       [(winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0),
-        digestOdd (p.nodes.getD (qw * v) default))] := by
+        digestCells1 (p.nodes.getD (qw * v) default))] := by
   show [(winNodeE cert p.leafIndex leafE v ((fps.take v ++ [x]).dropLast.getD (v - 1) 0), _)] = _
   rw [dropLast_snoc, winNodeE_take]
 
@@ -539,13 +539,13 @@ theorem leanPcsTop_in_run : leanPcsTop + 3 ≤ 109 := by decide
 /-- **The node a window after the first reads lies in the run before.** -/
 theorem winNode_region {p : Walked} {leafE v : ℕ} (hv : v ≠ 0) {fps : List ℕ} {i : ℕ}
     (hi : RegionL [(winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0),
-      digestOdd (p.nodes.getD (qw * v) default))] i) :
+      digestCells1 (p.nodes.getD (qw * v) default))] i) :
     RegionL [(winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0), winRunW p (v - 1))] i := by
   obtain ⟨q, hq, h1, h2⟩ := hi
   obtain rfl := List.mem_singleton.mp hq
   have e : winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0) =
       winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0) + leanPcsTop := ite_eq_right hv
-  have h3 : (digestOdd (p.nodes.getD (qw * v) default)).length = 3 := rfl
+  have h3 : (digestCells1 (p.nodes.getD (qw * v) default)).length = 3 := rfl
   have h4 : (winRunW p (v - 1)).length = 109 := length_shakeRunW
   have h5 := leanPcsTop_in_run
   refine ⟨_, List.mem_singleton_self _, ?_, ?_⟩
@@ -554,7 +554,7 @@ theorem winNode_region {p : Walked} {leafE v : ℕ} (hv : v ≠ 0) {fps : List �
     omega
   · show i < winRunE cert p.leafIndex (v - 1) (fps.getD (v - 1) 0) + (winRunW p (v - 1)).length
     have h2' : i < winNodeE cert p.leafIndex leafE v (fps.getD (v - 1) 0) +
-        (digestOdd (p.nodes.getD (qw * v) default)).length := h2
+        (digestCells1 (p.nodes.getD (qw * v) default)).length := h2
     omega
 
 /-! ## The pops -/

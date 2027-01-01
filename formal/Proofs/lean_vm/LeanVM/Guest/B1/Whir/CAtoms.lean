@@ -59,7 +59,7 @@ theorem rateIns_below {k : ℕ} {rate : List V} {z out : ℕ} (hr : ∀ v ∈ ra
 the thirteen words it reads, all values below `out`. -/
 theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k ≤ 4)
     (hxl : xs.length = 2 * k) (hxs : ∀ j ∈ xs, j < out) (hz : z < out) (hcap : cap + 5 ≤ out)
-    (hcells : EvenCells ((rateIns k (xs.map V.n) z ++ osRun cap 5).map σ)) :
+    (hcells : Cells0 ((rateIns k (xs.map V.n) z ++ osRun cap 5).map σ)) :
     BlkA M H σ out (out + 13) [osPerm k xs z cap out]
       (fun σ' ↦ RunOf σ' (osRun out 13)
         (permOf ((rateIns k (xs.map V.n) z ++ osRun cap 5).map σ))) := by
@@ -106,7 +106,7 @@ theorem permS_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : Ke
     rw [List.take_of_length_le (by simp [hxl]), List.map_map]; exact hx
   have hin : (rateIns ps.length (xs.map V.n) z ++ osRun cap 5).map σ = rateOf ps ++ capOf S := by
     rw [List.map_append, hc, rateIns_words hk4 (hz.zero hz1) hr]
-  refine (perm_blk hk4 hxl hxs hzo hcap (hin ▸ evenCells_carried S ps)).mono fun σ' h ↦ ?_
+  refine (perm_blk hk4 hxl hxs hzo hcap (hin ▸ cells0_carried S ps)).mono fun σ' h ↦ ?_
   rwa [hin, permOf_carried] at h
 
 /-- **The five loads through a pointer naming `S`** (`stLoadT`) at their values `capOf S`, the

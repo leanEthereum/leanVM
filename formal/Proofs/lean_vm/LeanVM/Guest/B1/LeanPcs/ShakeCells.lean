@@ -20,8 +20,8 @@ import Mathlib.Tactic.IntervalCases
 A node of leanPCS's Merkle tree is SHAKE256-320 of its children's `80` bytes, one permutation of
 `pairBlock` (`shake256_320_pair`). `shake_levels` (`LeanVM/Guest/Program/`) lays the block out in
 the cells of a `KECCAK` that reads no state, the padding as data: a child on the left as it lies,
-in layout `1` (`pairOdd`), a child on the right after its sibling's cells, in layout `0`
-(`pairEven`). `keccak_pair`: such a `KECCAK`, writing its state in layout `1`, leaves the
+in layout `1` (`pairCells1`), a child on the right after its sibling's cells, in layout `0`
+(`pairCells0`). `keccak_pair`: such a `KECCAK`, writing its state in layout `1`, leaves the
 node's digest in its first three cells.
 -/
 
@@ -51,20 +51,20 @@ theorem digestSib_sibOfCells {s0 s1 s2 : E} (h0 : s0.limb 2 = 0) (h1 : IsInK s1)
 
 /-- The thirteen cells of a node's block, the node's left child `l` as it lies in layout `1`,
 then the right child `r`'s cells as a hinted sibling's, the padding and the zero capacity. -/
-def pairOdd (l r : Digest320) : List E :=
-  [(digestOdd l).getD 0 0, (digestOdd l).getD 1 0, (digestOdd l).getD 2 0, (digestSib r).getD 0 0,
+def pairCells1 (l r : Digest320) : List E :=
+  [(digestCells1 l).getD 0 0, (digestCells1 l).getD 1 0, (digestCells1 l).getD 2 0, (digestSib r).getD 0 0,
     (digestSib r).getD 2 0, (digestSib r).getD 1 0 + padHi, 0, 0, closeHi, 0, 0, 0, 0]
 
 /-- The thirteen cells of a node's block in layout `0`, the left child `l`'s cells as a
 hinted sibling's, the right child `r`'s first lane beside `l`'s last, the padding and the zero
 capacity. -/
-def pairEven (l r : Digest320) : List E :=
+def pairCells0 (l r : Digest320) : List E :=
   [(digestSib l).getD 0 0, (digestSib l).getD 2 0, (digestSib l).getD 1 0 + E.ofLimbs 0 (K.ofLane r[0]) 0,
-    (digestOdd r).getD 1 0, (digestOdd r).getD 2 0, padLo, 0, 0, closeLo, 0, 0, 0, 0]
+    (digestCells1 r).getD 1 0, (digestCells1 r).getD 2 0, padLo, 0, 0, closeLo, 0, 0, 0, 0]
 
 /-- A node's first cell times `y`: its first lane, moved beside a sibling's last. -/
-theorem digestOdd_mul_y (d : Digest320) :
-    (digestOdd d).getD 0 0 * word 0 1 = E.ofLimbs 0 (K.ofLane d[0]) 0 := by
+theorem digestCells1_mul_y (d : Digest320) :
+    (digestCells1 d).getD 0 0 * word 0 1 = E.ofLimbs 0 (K.ofLane d[0]) 0 := by
   rw [word_y]
   exact (ofLimbs_mul_y _ _ _).trans (by rw [add_zero])
 
@@ -74,49 +74,49 @@ private theorem getElem_stateOfCells (cs : Fin 13 → E) (odd : Bool) (i : ℕ) 
   rw [← lane_stateOfCells_nat cs odd i hi]
   simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
 
-private theorem laneLimb_even (i : ℕ) :
+private theorem laneLimb_0 (i : ℕ) :
     Keccak.laneLimb false i = if i < 17 then (if i % 2 = 0 then 0 else 1)
       else (if i % 2 = 0 then 1 else 0) := by
   refine Fin.ext ?_
   simp only [Keccak.laneLimb, Keccak.laneLimbIdx, Bool.false_eq_true, false_and, false_or, ite_false]
   split_ifs <;> simp <;> omega
 
-/-- The cells `pairOdd` are those `lean_pcs_cap_node` and LeanDA's levels hash. -/
-theorem pairOdd_eq (l r : Digest320) : pairOdd l r = capPairCells l r := by
-  simp [pairOdd, capPairCells, digestOdd, digestSib, padHi, closeHi, add_limbs]
+/-- The cells `pairCells1` are those `lean_pcs_cap_node` and LeanDA's levels hash. -/
+theorem pairCells1_eq (l r : Digest320) : pairCells1 l r = capPairCells l r := by
+  simp [pairCells1, capPairCells, digestCells1, digestSib, padHi, closeHi, add_limbs]
   exact ⟨rfl, rfl⟩
 
-/-- **The cells `pairOdd` hold `pairBlock`**, in layout `1`. -/
-theorem stateOfCells_pairOdd (l r : Digest320) : stateOfCells (cellsOf (pairOdd l r)) true = pairBlock l r := by
-  rw [pairOdd_eq, stateOfCells_capPairCells]
+/-- **The cells `pairCells1` hold `pairBlock`**, in layout `1`. -/
+theorem stateOfCells_pairCells1 (l r : Digest320) : stateOfCells (cellsOf (pairCells1 l r)) true = pairBlock l r := by
+  rw [pairCells1_eq, stateOfCells_capPairCells]
 
-/-- **The cells `pairEven` hold `pairBlock`**, in layout `0`. -/
-theorem stateOfCells_pairEven {I : Fin 13 → E} {l r : Digest320}
-    (hI : ∀ c : Fin 13, I c = (pairEven l r).getD c 0) : stateOfCells I false = pairBlock l r := by
+/-- **The cells `pairCells0` hold `pairBlock`**, in layout `0`. -/
+theorem stateOfCells_pairCells0 {I : Fin 13 → E} {l r : Digest320}
+    (hI : ∀ c : Fin 13, I c = (pairCells0 l r).getD c 0) : stateOfCells I false = pairBlock l r := by
   refine Vector.ext fun i hi ↦ ?_
-  rw [getElem_stateOfCells I false i hi, laneLimb_even]
+  rw [getElem_stateOfCells I false i hi, laneLimb_0]
   interval_cases i <;>
-    simp [hI, pairEven, digestOdd, digestSib, padLo, closeLo, pairBlock, laneCellIdx,
+    simp [hI, pairCells0, digestCells1, digestSib, padLo, closeLo, pairBlock, laneCellIdx,
         limb_add, limb_zero]
 
 section Keccak
 
 variable {f : KeccakFlags} {ins outs : List E} {l r : Digest320} {odd : Bool}
 
-/-- **A node's `KECCAK`**: on the cells of the node's block in its layout (`stateOfCells_pairOdd`,
-`stateOfCells_pairEven`) and writing its state in layout `1`, it leaves the node's digest in
+/-- **A node's `KECCAK`**: on the cells of the node's block in its layout (`stateOfCells_pairCells1`,
+`stateOfCells_pairCells0`) and writing its state in layout `1`, it leaves the node's digest in
 its first three cells. -/
 theorem keccak_pair (h : KeccakHolds f ins outs) (hr : f.input = cellLayout odd) (ho : f.output = 1)
     (hI : stateOfCells (cellsOf ins) odd = pairBlock l r) :
-    (∀ j < 3, outs.getD j 0 = (digestOdd (nodeOf l r)).getD j 0) ∧
+    (∀ j < 3, outs.getD j 0 = (digestCells1 (nodeOf l r)).getD j 0) ∧
       ∀ j < 13, (outs.getD j 0).limb 2 = 0 := by
-  have hw := h.out_plain hr
+  have hw := h.out_cells hr
   rw [hI] at hw
   have hc : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c :=
     hw.cell_all (odd := true) ho
   refine ⟨fun j hj ↦ ?_, fun j hj ↦ ?_⟩
   · rw [hc ⟨j, by omega⟩, nodeOf_eq]
-    exact digestOdd_digest320Of _ ⟨j, by omega⟩ hj
+    exact digestCells1_digest320Of _ ⟨j, by omega⟩ hj
   · rw [hc ⟨j, hj⟩]
     exact cellsOfState_limb2 _ _ _
 

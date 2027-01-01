@@ -15,8 +15,8 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # A message digest's row
 
-A message digest reads, in input layout `0` over a zero capacity, the nine words `digestWords` that `claim_cells`
-builds: eight of sixteen bytes, then the block's last eight bytes, `CLOSE`. Their bytes are the digest's input
+A message digest reads, in input layout `0`, the nine words `digestWords` that `claim_cells` builds and four zero
+words: eight of sixteen bytes, then the block's last eight bytes, `CLOSE`. Their bytes are the digest's input
 `R ‖ P ‖ root ‖ FRAME ‖ M ‖ tl`, `tl` what a scheme hashes after the message, and its padding (`digestRow_iff`).
 -/
 

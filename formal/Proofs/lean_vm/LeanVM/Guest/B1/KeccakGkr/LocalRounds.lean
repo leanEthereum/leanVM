@@ -111,8 +111,8 @@ theorem local_value (c0 c2 c3 v c : E) :
   simp only [polyEval, sumE, List.foldl, List.foldr]
   linear_combination (c * c * c3) * h2
 
-/-- **A squeeze of three read words** on the padding run's zero `z` and the capacity of `S`: the challenge (`challengeT` on the run, at `b + 2`) is the squeeze's, and the run is the
-state after. -/
+/-- **A squeeze of three read words** on the padding run's zero `z` and the capacity of `S`: the
+challenge (`challengeT` on the run, at `b + 2`) is the squeeze's, and the run is the state after. -/
 theorem sq3_run {a z c b : ℕ} {cap : List V} {S : KeccakState}
     (p1 : FsPackOk σ (.n a) (a + 1) dsObserve) (p2 : FsPackOk σ (.n (a + 9)) (a + 9 + 1) dsObserve)
     (p3 : FsPackOk σ (.n (a + 18)) (a + 18 + 1) dsObserve)

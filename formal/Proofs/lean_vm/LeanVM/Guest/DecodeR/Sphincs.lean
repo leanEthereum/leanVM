@@ -7,6 +7,7 @@ public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Main.ClaimParse
 public import LeanVM.Ram.Lang.Rewrite
 public import LeanVM.Ram.Decoder.Bytes
+import Mathlib.Data.List.Basic
 
 /-!
 # leanSPHINCS's check, off the sites
@@ -277,7 +278,8 @@ theorem layersOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Optio
   | 0, _, _ => rfl
   | n + 1, l, tl => by
     have h : ∀ tl, layerOnto T d L fo l tl = layerOnto T d L fo l [] ++ tl := fun tl ↦ by
-      simp only [layerOnto, Ram.Decoder.bytesOnto_eq_leBytes, slChainsOnto_eq, spSibsOnto_eq, List.append_nil, List.append_assoc]
+      simp only [layerOnto, Ram.Decoder.bytesOnto_eq_leBytes, slChainsOnto_eq, spSibsOnto_eq, List.append_nil,
+        List.append_assoc]
     rw [layersOnto, layersOnto_eq T d L fo n (l + 1), h, List.range'_succ, List.flatMap_cons,
       List.append_assoc]
 
@@ -370,7 +372,7 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
       ← List.range_eq_range', ← List.append_assoc, hsn, spCounterBytes, firstBytes_eq (by decide)]
     congr 1
     congr 1
-    exact flatMap_congr_left fun i _ ↦ slChainNumR_eq hl L hsln i
+    exact List.flatMap_congr fun i _ ↦ slChainNumR_eq hl L hsln i
   unfold sphincsCheckR
   rw [Prod.mk.injEq]
   refine ⟨?_, ?_⟩
@@ -382,7 +384,7 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
           (List.range Sphincs.chainCount).flatMap (fun i ↦ slChainValueA spTabs (τ l) i) ++
           (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z ↦
             Value.Keccak.wordValue (spNameA spTabs σ (.sib l z)) :=
-      flatMap_congr_left fun l hl3 ↦ hlay l (List.mem_range.1 hl3)
+      List.flatMap_congr fun l hl3 ↦ hlay l (List.mem_range.1 hl3)
     have hb : sphincsBytesR cellTabs d L fo = spSigBytesA spTabs σ τ := by
       unfold sphincsBytesR spSigBytesA spRandBytes
       rw [Ram.Decoder.bytesOnto_cell, Ram.Decoder.bytesOnto_eq_leBytes, forsOnto_eq, layersOnto_eq,

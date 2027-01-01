@@ -159,9 +159,9 @@ inductive Atom where
   | rangeCheck (x y t1 t2 k : V)
   /-- `assert_in_k(a, b)`: a `JUMP` on the zero cell, to `a`, with frame `b`. -/
   | assertInK (a b : V)
-  /-- `KECCAK`, one instruction: the thirteen values `ins` it reads (`LeanVM.Core.keccakIns`), the values `outs` of its output run (word `out + k`, `keccakOutCount flags`
-  of them) and the flags (`Atom.Holds`: `KeccakHolds`). An atom with `ins` not thirteen long or `outs` not
-  `keccakOutCount flags` long holds of no valuation. -/
+  /-- `KECCAK`, one instruction: the thirteen values `ins` it reads (`LeanVM.Core.keccakIns`), the values `outs` of its
+  output run (word `out + k`, `keccakOutCount flags` of them) and the flags (`Atom.Holds`: `KeccakHolds`). An atom with
+  `ins` not thirteen long or `outs` not `keccakOutCount flags` long holds of no valuation. -/
   | keccak (ins outs : List V) (flags : KeccakFlags)
   /-- `addr(run)`: `p` is the address of the frame run. -/
   | frameAddr (p : V) (run : List V)

@@ -29,11 +29,11 @@ proof is the theorem `…_holds` of the family's modules. The functions building
 | --- | --- |
 | `da_verify` | on the count table (`CountWords`), `Da.MatrixWitness.Opens` (`Security/GuestSoundness.lean`): a matrix of `1..LeanDa.maxRows` codewords committed to the returned root (`LeanDa.commitCells` of the matrix, `LeanDa.commitCodewords` level by level), orthogonal to the dual codeword of the returned challenge |
 | `da_padding` | `n_blob = g^r`, `1 ≤ r ≤ LeanDa.maxRows`, and `g^(LeanDa.maxRows - r)` padding rows |
-| `da_verify_cell` | one cell's digest (`LeanDa.listCellDigestWithHash`), as `digestOdd`, and its dot product with the column's weights |
-| `da_levels__L{n}_L{k}` | the Merkle root over `n = 2^k` leaves (`LeanDa.treeRootWithHash`), each node three cells (`digestOdd`) |
+| `da_verify_cell` | one cell's digest (`LeanDa.listCellDigestWithHash`), as `digestCells1`, and its dot product with the column's weights |
+| `da_levels__L{n}_L{k}` | the Merkle root over `n = 2^k` leaves (`LeanDa.treeRootWithHash`), each node three cells (`digestCells1`) |
 
 The trees: a node is a SHAKE256-320 digest (`LeanPcs.Digest320`), held as three cells in layout
-`1` (leanPCS's `digestOdd`); an internal node is the digest of its children's 80 bytes (`nodeOf`);
+`1` (leanPCS's `digestCells1`); an internal node is the digest of its children's 80 bytes (`nodeOf`);
 `nodeRoot k leaves` is the root over `2^k` leaves, level by level as `da_levels` builds it
 (`LeanDa.treeLevelWithHash`).
 -/
@@ -49,7 +49,7 @@ open LeanVM.Guest.B1.Digest
 /-! ## Shared vocabulary -/
 
 -- leanPCS's node and its three cells, in layout `1` `(0, d0) (d1, d2) (d3, d4)`.
-export LeanPcs (digestOdd nodeOf nodeOf_eq)
+export LeanPcs (digestCells1 nodeOf nodeOf_eq)
 
 /-- One level of a tree. -/
 def nodeLevel (nodes : List LeanPcs.Digest320) : List LeanPcs.Digest320 :=
@@ -62,12 +62,12 @@ def nodeRoot : ℕ → List LeanPcs.Digest320 → LeanPcs.Digest320
   | k + 1, nodes => nodeRoot k (nodeLevel nodes)
 
 /-- The cells of a list of nodes, three a node. -/
-def treeCells (nodes : List LeanPcs.Digest320) : List E := nodes.flatMap digestOdd
+def treeCells (nodes : List LeanPcs.Digest320) : List E := nodes.flatMap digestCells1
 
 /-- `da_verify_cell`'s returns: its symbols' digest, three cells in layout `1`, then their dot
 product with the weights. -/
 def cellRets (syms ws : List E) : List E :=
-  digestOdd (LeanDa.shakeOver keccakF1600 (cellsBytes syms)) ++
+  digestCells1 (LeanDa.shakeOver keccakF1600 (cellsBytes syms)) ++
     [((List.range LeanDa.cellSymbols).map fun e ↦ ws.getD e 0 * syms.getD e 0).sum]
 
 /-! ## `da_verify` -/
@@ -110,7 +110,7 @@ the function returns the root's cells (`nodeRoot`). The function does not check 
 on other cells nothing is claimed. -/
 def MeaningDaLevels (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [tree], rets => ∀ leaves : List LeanPcs.Digest320, leaves.length = 2 ^ k →
-      ReadsAt rd tree (treeCells leaves) → rets = digestOdd (nodeRoot k leaves)
+      ReadsAt rd tree (treeCells leaves) → rets = digestCells1 (nodeRoot k leaves)
   | _, _ => False
 
 /-- `da_levels`' specializations (`DlDepth`) compute their meanings. -/

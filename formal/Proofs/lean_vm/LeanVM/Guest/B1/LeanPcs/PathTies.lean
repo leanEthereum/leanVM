@@ -55,11 +55,11 @@ def WalkRecs (rd : Reader) (w cd : ℕ) (links : E) (ws : List Walked) (folds : 
 
 /-! ## The roles -/
 
-/-- **`lean_pcs_same_digest(n0, n1, n2, s0, s1, s2)`**: a node's three cells (`digestOdd`) and a
+/-- **`lean_pcs_same_digest(n0, n1, n2, s0, s1, s2)`**: a node's three cells (`digestCells1`) and a
 sibling's even cells are one digest. -/
 def MeaningLeanPcsSameDigest : List E → List E → Prop
   | [n0, n1, n2, s0, s1, s2], rets => rets = [] ∧
-      ∀ d d' : Digest320, [n0, n1, n2] = digestOdd d → [s0, s1, s2] = digestEven d' → d = d'
+      ∀ d d' : Digest320, [n0, n1, n2] = digestCells1 d → [s0, s1, s2] = digestCells0 d' → d = d'
   | _, _ => False
 
 /-- **What `lean_pcs_path` starts from**, at the `j`-th path: `xi = g^j`, the records of the `j`

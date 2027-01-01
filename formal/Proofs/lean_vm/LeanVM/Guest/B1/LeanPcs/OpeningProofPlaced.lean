@@ -118,8 +118,8 @@ theorem length_digestLanes (d : Digest320) : (digestLanes d).length = 5 := by
 /-- A claim record's cells end with its hash's five lanes, from cell `claimHashAt`. -/
 theorem ClaimRec.cells_hash (c : ClaimRec) :
     ∃ pre : List E, pre.length = claimHashAt ∧ c.cells = pre ++ digestLanes c.hash :=
-  ⟨digestLanes c.root ++ [c.value] ++ digestEven c.seed,
-    by simp [digestLanes, digestEven, claimHashAt], rfl⟩
+  ⟨digestLanes c.root ++ [c.value] ++ digestCells0 c.seed,
+    by simp [digestLanes, digestCells0, claimHashAt], rfl⟩
 
 /-- **One claim's hints are its size, the claim's and its opening proof's.** -/
 theorem leanPcsOpeningProofHints_eq {n : ℕ} {bytes : Bytes} {proof : Proof} {read : LeanPcs.Read}

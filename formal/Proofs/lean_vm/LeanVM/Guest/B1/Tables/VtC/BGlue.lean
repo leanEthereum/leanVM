@@ -148,7 +148,7 @@ theorem vtB_keccakAt {rate cap outs : List V} (hl : args.length = 16) (n : ℕ)
   have hcl : cap.length = 5 := by simpa [capOf] using congrArg List.length hc
   exact VerifySub.keccakA_complete (rd := rd) (S := vtSL) (by simp [hr, hcl]) ho
       (vt_goodAt (rd := rd) (w := wo) hl n _ heq)
-    (VerifySub.evenCells_of hr hk hc)
+    (VerifySub.cells0_of hr hk hc)
 
 /-- **A stream read, complete.** -/
 theorem vtc_fsNext (hl : args.length = 16) {cur : V} {off b pos : ℕ}

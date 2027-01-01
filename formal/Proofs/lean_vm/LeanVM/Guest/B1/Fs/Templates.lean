@@ -344,7 +344,7 @@ theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.len
     {S : KeccakState} {pend : List (E × ℕ)}
     (hin : ins.map σ = rateOf pend ++ capOf S) (hrun : RunOf σ outs (⟨S, pend⟩ : Fs).perm) :
     (Atom.keccak ins outs fsFlags).Holds rd σ := by
-  refine holds_keccak_fs_of hi ho (hin ▸ evenCells_carried S pend) fun c ↦ ?_
+  refine holds_keccak_fs_of hi ho (hin ▸ cells0_carried S pend) fun c ↦ ?_
   rw [hin, permOf_carried]
   have := hrun c.val c.isLt
   rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at this

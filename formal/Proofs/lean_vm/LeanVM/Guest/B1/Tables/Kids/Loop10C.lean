@@ -49,8 +49,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Cor
 open LeanVM.Core.Value.Keccak (cellsOfState)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.VerifySub (ptr loopParams loopOut loopBody ptr_add loopRuns_completeAtLR good_mul load_val)
-open LeanVM.Guest.B1.Fwd (ev ev_spec ev_params Good Side holds_of_good holds_of_pure)
+open LeanVM.Guest.B1.VerifySub (ptr loopParams loopOut loopBody ptr_add loopRuns_completeAtLR load_val)
+open LeanVM.Guest.B1.Fwd (ev ev_spec ev_params Good good_mul Side holds_of_good holds_of_pure)
 
 @[expose] public section
 
@@ -346,7 +346,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     gA _ (l10_mem 46 (by rw [hrate]; rfl))
   have hk : (Atom.keccak (rate ++ vRun v% "cap" 5) (vRun v% "run" 13) fsFlags).Holds rd σ :=
     VerifySub.keccakA_complete (by simp [hrate, rateIns]) (by simp [vRun]) gk
-      (VerifySub.evenCells_of (by simp [hrate, rateIns]) hlimb hv)
+      (VerifySub.cells0_of (by simp [hrate, rateIns]) hlimb hv)
   set s := ((⟨Sk, []⟩ : Fs).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze with hs
   have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun v% "cap" 5).map σ)),
       ⟨permOf ((rate ++ vRun v% "cap" 5).map σ), []⟩) := by

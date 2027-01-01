@@ -179,28 +179,28 @@ theorem RunIf.of_low {run : E} {node : Digest320} {k k' : ℕ} {sibs : List Dige
 /-- The three words loaded through a node's pointer are its cells. -/
 theorem NodeIf.cells {p : E} {d : Digest320} (h : NodeIf rd p d) {v0 v1 v2 : E}
     (h0 : LoadHolds rd p 0 v0) (h1 : LoadHolds rd p 1 v1) (h2 : LoadHolds rd p 2 v2) :
-    [v0, v1, v2] = digestOdd d := by
-  have e0 := ReadsIf.load h h0 (by simp [digestOdd])
-  have e1 := ReadsIf.load h h1 (by simp [digestOdd])
-  have e2 := ReadsIf.load h h2 (by simp [digestOdd])
+    [v0, v1, v2] = digestCells1 d := by
+  have e0 := ReadsIf.load h h0 (by simp [digestCells1])
+  have e1 := ReadsIf.load h h1 (by simp [digestCells1])
+  have e2 := ReadsIf.load h h2 (by simp [digestCells1])
   rw [e0, e1, e2]
   rfl
 
 /-- A node off its three cells. -/
-theorem nodeOfCells_eq {v0 v1 v2 : E} {d : Digest320} (h : [v0, v1, v2] = digestOdd d) :
+theorem nodeOfCells_eq {v0 v1 v2 : E} {d : Digest320} (h : [v0, v1, v2] = digestCells1 d) :
     nodeOfCells v0 v1 v2 = d := by
-  have e := nodeOfCells_digestOdd d
+  have e := nodeOfCells_digestCells1 d
   rw [← h] at e
   exact e
 
-theorem digestOdd_inj {d d' : Digest320} (h : digestOdd d = digestOdd d') : d = d' := by
-  rw [← nodeOfCells_digestOdd d, h, nodeOfCells_digestOdd]
+theorem digestCells1_inj {d d' : Digest320} (h : digestCells1 d = digestCells1 d') : d = d' := by
+  rw [← nodeOfCells_digestCells1 d, h, nodeOfCells_digestCells1]
 
 /-- The three words loaded at a hinted sibling's cells `0`, `2` and `1` are its layout `0`. -/
 theorem sibCells {run : E} {n : ℕ} {s : Digest320}
     (h : ReadsIf rd (run * gen ^ n) (digestSib s)) {s0 s1 s2 : E} (h0 : LoadHolds rd run n s0)
     (h1 : LoadHolds rd run (n + 2) s1) (h2 : LoadHolds rd run (n + 1) s2) :
-    [s0, s1, s2] = digestEven s := by
+    [s0, s1, s2] = digestCells0 s := by
   have e0 := ReadsIf.load_add h (k := 0) h0 (by simp [digestSib])
   have e1 := ReadsIf.load_add h (k := 2) h1 (by simp [digestSib])
   have e2 := ReadsIf.load_add h (k := 1) h2 (by simp [digestSib])

@@ -90,7 +90,7 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
   obtain ⟨c13, c14, c15⟩ := gc
   obtain ⟨-, g16, g17, g18, g19, g20, g21, g22, g23⟩ := gr
   simp only [Good] at c13 c15 g16 g17 g19 g21 g23
-  have e14 := mulG (by omega) (by omega) c14
+  have e14 := good_mulN (by omega) (by omega) c14
   have hch : ChallengeOk σ (.n c) (.n (c + 1)) (c + 13) := ⟨c13, e14, c15⟩
   obtain ⟨e0, -, f0⟩ := fsNext_complete (C := C) g0 (hS _ _) h0
   obtain ⟨e2, -, f2⟩ := fsNext_complete (C := C) g2 (hS _ _) h2
@@ -115,12 +115,12 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
       exacts [l0.1, l0.2, l2.1, l2.2, l3.1, l3.2]
     · exact zero_limb2 hz
   have kc := keccakA_complete (by simp [rate3, rateIns, hcap.length]) (by simp) gk
-    (evenCells_of (by simp [rate3, rateIns]) hk hcap)
+    (cells0_of (by simp [rate3, rateIns]) hk hcap)
   obtain ⟨q1, q2, -⟩ := sq3_run pk0 pk2 pk3 hz hcap kc hch
   rw [e0, e2, e3] at q1 q2
-  have e18 := mulG (by omega) (by omega) g18
-  have e20 := mulG (by omega) (by omega) g20
-  have e22 := mulG (by omega) (by omega) g22
+  have e18 := good_mulN (by omega) (by omega) g18
+  have e20 := good_mulN (by omega) (by omega) g20
+  have e22 := good_mulN (by omega) (by omega) g22
   have ev : σ (.n (c + 23)) = σ (.n a) + σ (.n (c + 15)) * (σ vIn + (1 + σ (.n (c + 15))) *
       (σ (.n (a + 9)) + (1 + σ (.n (c + 15))) * σ (.n (a + 18)))) := by
     rw [g23, e22, g21, e20, g19, e18, g17, g16, word_one]
@@ -441,9 +441,9 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   obtain ⟨e0, e1, e2, e3, e4, -⟩ := g1'
   simp only [GoodS, Good] at e1 e3
   simp only [GoodS] at e0 e2 e4
-  have e0' := mulG (h := e0) (by omega) (by omega)
-  have e2' := mulG (h := e2) (by omega) (by omega)
-  have e4' := mulG (h := e4) (by omega) (by omega)
+  have e0' := good_mulN (h := e0) (by omega) (by omega)
+  have e2' := good_mulN (h := e2) (by omega) (by omega)
+  have e4' := good_mulN (h := e4) (by omega) (by omega)
   -- the squeeze of `β`
   have g2' := g2
   simp only [tailP2, challengeT, List.cons_append, List.nil_append, List.forall_mem_cons, List.not_mem_nil,
@@ -453,10 +453,10 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   simp only [permA, GoodS] at gk
   simp only [GoodS, Good] at c22 c24 f23 f25
   simp only [GoodS] at c23 f22 f24
-  have f22' := mulG (h := f22) (by omega) (by omega)
-  have f24' := mulG (h := f24) (by omega) (by omega)
+  have f22' := good_mulN (h := f22) (by omega) (by omega)
+  have f24' := good_mulN (h := f24) (by omega) (by omega)
   have hch : ChallengeOk σ (.n (W + 5)) (.n (W + 6)) (W + 18) :=
-    ⟨c22, mulG (h := c23) (by omega) (by omega), c24⟩
+    ⟨c22, good_mulN (h := c23) (by omega) (by omega), c24⟩
   have hk : ∀ v ∈ rate3 (q + val% «keccak_layer__L0» "t[0]") z, (σ v).limb 2 = 0 := by
     intro v hv
     rcases mem_rateIns hv with h | rfl
@@ -466,7 +466,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
       exacts [hcl.1, hcl.2.1, hcl.2.2.1, hcl.2.2.2.1, hcl.2.2.2.2.1, hcl.2.2.2.2.2]
     · exact zero_limb2 hz
   have kc := keccakA_complete (by simp [rate3, rateIns]) (by simp) gk
-    (evenCells_of (by simp [rate3, rateIns]) hk hcap)
+    (cells0_of (by simp [rate3, rateIns]) hk hcap)
   obtain ⟨q1, q2, -⟩ := sq3_run (a := q + val% «keccak_layer__L0» "t[0]") p1 (by simpa [Nat.add_assoc] using p2)
     (by simpa [Nat.add_assoc] using p3) hz hcap kc hch
   simp only [Nat.add_assoc, Nat.reduceAdd] at q1 q2
@@ -491,8 +491,8 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
     simp only [GoodS, Good] at a1 a3
     simp only [GoodS] at a0 a2
     have hl3 := hw25 ((i % 5 + 3) % 5 + 5 * (i / 5)) (by omega)
-    have a0' := mulG (h := a0) (by omega) (by omega)
-    have a2' := mulG (h := a2) (by omega) (by omega)
+    have a0' := good_mulN (h := a0) (by omega) (by omega)
+    have a2' := good_mulN (h := a2) (by omega) (by omega)
     rw [show W + 26 + 4 * i + 3 = W + 29 + 4 * i by omega] at a3
     rw [a3, a2', a1, a0', eβ, hfw i hi, hfw _ (by omega), hfw _ (by omega)]
     simp only [lanesOut, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,

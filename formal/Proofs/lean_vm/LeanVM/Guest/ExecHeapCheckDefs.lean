@@ -163,8 +163,8 @@ def kSeq {β : Type} (m : VMap Unit) (k : VMap Unit → β) : β := m.t.seq fun 
 theorem kSeq_eq {β : Type} (m : VMap Unit) (k : VMap Unit → β) : kSeq m k = k m := by
   rw [kSeq, Trie.seq_eq]
 
-/-- `k` of the pointers the atoms `sp` pin by `f`, added to a map: by the recursor, the map evaluated at each pointer, so
-that the kernel's recursion does not deepen with the atoms. -/
+/-- `k` of the pointers the atoms `sp` pin by `f`, added to a map: by the recursor, the map evaluated at each pointer,
+so that the kernel's recursion does not deepen with the atoms. -/
 noncomputable def pinSeq {β : Type} (f : Atom → Option V) (k : VMap Unit → β) (sp : List Atom) : VMap Unit → β :=
   List.rec (motive := fun _ ↦ VMap Unit → β) k (fun a _ ih m ↦ match f a with
     | some p => kSeq (m.insert p ()) ih

@@ -261,14 +261,14 @@ private theorem firstBytes_eight (a : E) : firstBytes 8 a = K.toBytes (a.limb 0)
   rw [firstBytes, E.toBytes, List.append_assoc, List.take_left' (length_kToBytes _)]
 
 /-- **A claim's digest is of `daMsg`** at its root's words and its challenge. -/
-theorem daMsg_digestOdd (root : LeanPcs.Digest320) (z : E) :
-    daMsg ((LeanPcs.digestOdd root).getD 0 0) ((LeanPcs.digestOdd root).getD 1 0)
-        ((LeanPcs.digestOdd root).getD 2 0) z =
+theorem daMsg_digestCells1 (root : LeanPcs.Digest320) (z : E) :
+    daMsg ((LeanPcs.digestCells1 root).getD 0 0) ((LeanPcs.digestCells1 root).getD 1 0)
+        ((LeanPcs.digestCells1 root).getD 2 0) z =
       LeanPcs.digestBytes root ++ E.toBytes z ++ List.replicate 8 0 := by
   obtain ⟨⟨l⟩, hl⟩ := root
   match l, hl with
   | [_, _, _, _, _], _ =>
-    simp [daMsg, firstBytes_eight, LeanPcs.digestOdd, cellsBytes, cellBytes, E.toBytes, LeanPcs.digestBytes,
+    simp [daMsg, firstBytes_eight, LeanPcs.digestCells1, cellsBytes, cellBytes, E.toBytes, LeanPcs.digestBytes,
       List.append_assoc]
     rfl
 

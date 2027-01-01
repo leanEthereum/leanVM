@@ -22,7 +22,7 @@ import Mathlib.Tactic.FinCases
 /-!
 # The specializations of `da_levels`
 
-`da_levels(tree, n, log_n)` for `n = 2^k`: the nodes of level `lvl` (three cells each, `digestOdd`)
+`da_levels(tree, n, log_n)` for `n = 2^k`: the nodes of level `lvl` (three cells each, `digestCells1`)
 sit at `tree·g^(off k lvl)`, `off k lvl = 6·2^k - 6·2^(k - lvl)`, the leaves at level `0`. Level
 `lvl`'s loop (`lvlOk`, one helper per `(k, lvl)`) hashes nodes `2p`, `2p + 1` into node `p` of the
 next level for `p < 2^(k - lvl - 1)` (`LvlStep`, `lvl_step`), and the specialization's body (`dlOk`)
@@ -43,8 +43,8 @@ namespace LeanVM.Guest.B1.Da
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
-open LeanVM.Guest.B1.LeanPcs (nodeOfCells nodeOfCells_digestOdd capPairCells capCells_eq
-  stateOfCells_capPairCells digestOdd_digest320Of_cells shFlagsL)
+open LeanVM.Guest.B1.LeanPcs (nodeOfCells nodeOfCells_digestCells1 capPairCells capCells_eq
+  stateOfCells_capPairCells digestCells1_digest320Of_cells shFlagsL)
 
 @[expose] public section
 
@@ -142,7 +142,7 @@ theorem forall_lvlAtoms {P : Atom → Prop} {pa pb c0 : ℕ} :
 
 /-- The loads hold exactly when the children's cells are the loaded values. -/
 theorem lvl_loads {pa c0 : ℕ} (h : ∀ a ∈ lvlLoads pa c0, a.Holds rd σ) {l r : LeanPcs.Digest320}
-    (hl : ReadsAt rd (σ (.n pa)) (digestOdd l)) (hr : ReadsAt rd (σ (.n pa) * gen ^ 3) (digestOdd r)) :
+    (hl : ReadsAt rd (σ (.n pa)) (digestCells1 l)) (hr : ReadsAt rd (σ (.n pa) * gen ^ 3) (digestCells1 r)) :
     σ (.n (c0 + 10)) = E.ofLimbs (K.ofLane l[0]) 0 0 ∧
       σ (.n (c0 + 11)) = E.ofLimbs (K.ofLane l[1]) (K.ofLane l[2]) 0 ∧
       σ (.n (c0 + 12)) = E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0 ∧
@@ -151,8 +151,8 @@ theorem lvl_loads {pa c0 : ℕ} (h : ∀ a ∈ lvlLoads pa c0, a.Holds rd σ) {l
       σ (.n (c0 + 5)) = E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0 := by
   simp only [lvlLoads, List.forall_mem_cons, Atom.Holds] at h
   obtain ⟨a0, a1, a2, a3, a4, a5, -⟩ := h
-  have left : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) i ((digestOdd l)[i]'hi) := fun i hi => hl i hi
-  have right : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) (3 + i) ((digestOdd r)[i]'hi) := fun i hi =>
+  have left : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) i ((digestCells1 l)[i]'hi) := fun i hi => hl i hi
+  have right : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) (3 + i) ((digestCells1 r)[i]'hi) := fun i hi =>
     (loadHolds_mul_gen_pow _ _ _ _ _).mp (hr i hi)
   exact ⟨loadHolds_unique a0 (left 0 (by decide)), loadHolds_unique a1 (left 1 (by decide)),
     loadHolds_unique a2 (left 2 (by decide)), loadHolds_unique a3 (right 0 (by decide)),
@@ -178,7 +178,7 @@ theorem lvl_cells {c0 : ℕ} (h : ∀ a ∈ lvlPure c0, a.Holds rd σ) {l r : Le
     (k2 := E.ofLimbs (K.ofLane l[3]) (K.ofLane l[4]) 0) (k3 := E.ofLimbs (K.ofLane r[0]) 0 0)
     (k4 := E.ofLimbs (K.ofLane r[1]) (K.ofLane r[2]) 0)
     (k5 := E.ofLimbs (K.ofLane r[3]) (K.ofLane r[4]) 0) rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl).trans ?_
-  exact congr (congrArg capPairCells (nodeOfCells_digestOdd l)) (nodeOfCells_digestOdd r)
+  exact congr (congrArg capPairCells (nodeOfCells_digestCells1 l)) (nodeOfCells_digestCells1 r)
 
 /-- The input of the loop's `KECCAK` exists. -/
 theorem lvl_input {c0 : ℕ} {l r : LeanPcs.Digest320} (hc : (lvlIns c0).map σ = capPairCells l r) :
@@ -189,11 +189,11 @@ theorem lvl_input {c0 : ℕ} {l r : LeanPcs.Digest320} (hc : (lvlIns c0).map σ 
 /-- **The `KECCAK` over the two children's block writes their node.** -/
 theorem lvl_out {c0 : ℕ} (h : (lvlKec c0).Holds rd σ) {l r : LeanPcs.Digest320}
     (hc : (lvlIns c0).map σ = capPairCells l r) :
-    [σ (.n (c0 + 28)), σ (.n (c0 + 29)), σ (.n (c0 + 30))] = digestOdd (nodeOf l r) := by
+    [σ (.n (c0 + 28)), σ (.n (c0 + 29)), σ (.n (c0 + 30))] = digestCells1 (nodeOf l r) := by
   obtain ⟨-, -, hk⟩ := h
   rw [hc, keccakHolds_cells (odd := true) rfl, stateOfCells_capPairCells] at hk
   have hw := fun c => hk.2.cell_all (odd := true) rfl c
-  rw [nodeOf_eq, digestOdd_digest320Of_cells]
+  rw [nodeOf_eq, digestCells1_digest320Of_cells]
   generalize keccakF1600 (LeanPcs.pairBlock l r) = O at hw ⊢
   have w0 : σ (.n (c0 + 28)) = cellsOfState O true 0 := hw 0
   have w1 : σ (.n (c0 + 29)) = cellsOfState O true 1 := hw 1
@@ -218,9 +218,9 @@ noncomputable def lvlOk (fn : Fn) (f : FnId) (offA offB : ℕ) : Bool :=
 /-- **One node of the next level**: the node of the two children at `tree·g^offA·x^6`, at
 `tree·g^offB·x^3`. -/
 def LvlStep (rd : Reader) (tree : E) (offA offB : ℕ) (x : E) : Prop :=
-  ∀ l r : LeanPcs.Digest320, ReadsAt rd (tree * gen ^ offA * x ^ 6) (digestOdd l) →
-    ReadsAt rd (tree * gen ^ offA * x ^ 6 * gen ^ 3) (digestOdd r) →
-      ReadsAt rd (tree * gen ^ offB * x ^ 3) (digestOdd (nodeOf l r))
+  ∀ l r : LeanPcs.Digest320, ReadsAt rd (tree * gen ^ offA * x ^ 6) (digestCells1 l) →
+    ReadsAt rd (tree * gen ^ offA * x ^ 6 * gen ^ 3) (digestCells1 r) →
+      ReadsAt rd (tree * gen ^ offB * x ^ 3) (digestCells1 (nodeOf l r))
 
 theorem lvl_step {f : FnId} {j offA offB : ℕ} (hidx : f = j + 1)
     (hj : j < coreProgram.length) (hok : lvlOk (coreProgram.getD j default) f offA offB = true)

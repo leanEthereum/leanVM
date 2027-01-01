@@ -22,7 +22,7 @@ Every fact about a layout here is read off the tables by `decide`:
 
 * the rows that a parameter names: `KeccakOutputLayout.asInput i`, the output layout `i < 8`, as in input layout `i`;
   `KeccakInputLayout.from3 p` and `KeccakOutputLayout.from10 p`, `p < 5`, the input layout `3 + p` and the output layout
-  `10 + p`, whose word `0` holds `packOffset p` bytes;
+  `10 + p`, whose word `0` holds `firstWordBytes p` bytes;
 * the bytes `[a, b)` that each word holds: `KeccakInputLayout.range` and `KeccakOutputLayout.ranges`, the tables' prefix
   sums, and `stateWord`, the word of a state that holds a range;
 * `flatMap_wordRun`: words laid end to end hold a string's first bytes, in order;
@@ -43,7 +43,7 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash
 def keccakValueBytes : Nat := 20
 
 /-- The number of bytes that word `0` holds in input layout `3 + p` and in output layout `10 + p`. -/
-def packOffset (p : Fin 5) : Nat := 2 + 4 * p.val
+def firstWordBytes (p : Fin 5) : Nat := 2 + 4 * p.val
 
 /-- Input layout `3 + p`. -/
 def KeccakInputLayout.from3 (p : Fin 5) : KeccakInputLayout := ⟨3 + p.val, by omega⟩
@@ -113,7 +113,7 @@ theorem KeccakOutputLayout.ranges_asInput (l : KeccakInputLayout) :
   revert l; decide
 
 theorem KeccakOutputLayout.ranges_from10 (p : Fin 5) :
-    (KeccakOutputLayout.from10 p).ranges = [(0, packOffset p), (packOffset p, keccakValueBytes)] := by
+    (KeccakOutputLayout.from10 p).ranges = [(0, firstWordBytes p), (firstWordBytes p, keccakValueBytes)] := by
   revert p; decide
 
 /-- The number of words an output layout has. -/
@@ -186,11 +186,11 @@ theorem length_keccakWritten (j : KeccakOutputLayout) (output : KeccakState) :
   rw [keccakWritten_eq_map, List.length_map, j.length_ranges]
 
 /-- The offset of read word `c`: `o_c` for `c < 9`, then `g^(c - 9) · o_9`. -/
-def keccakInputCellOffset (om : Vector K 9) (o9 : K) (c : Fin 13) : K :=
-  if h : c.val < 9 then om[c.val] else g ^ (c.val - 9) * o9
+def keccakInputCellOffset (os : Vector K 9) (o9 : K) (c : Fin 13) : K :=
+  if h : c.val < 9 then os[c.val] else g ^ (c.val - 9) * o9
 
-theorem keccakReadOffsets_eq (om : Vector K 9) (o9 : K) :
-    keccakReadOffsets om o9 = (List.finRange 13).map (keccakInputCellOffset om o9) := by
+theorem keccakReadOffsets_eq (os : Vector K 9) (o9 : K) :
+    keccakReadOffsets os o9 = (List.finRange 13).map (keccakInputCellOffset os o9) := by
   refine List.ext_getElem (by simp [keccakReadOffsets]) fun c h _ ↦ ?_
   have hc : c < 13 := by simpa [keccakReadOffsets] using h
   by_cases h9 : c < 9
@@ -246,9 +246,9 @@ theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 
   exact (readCellsFold_eq_some_iff read fp offset _ f).trans (by simp)
 
 /-- **The words that the statement's step reads** are `readCells`'s. -/
-theorem mapM_keccakReadOffsets (read : K → Option E) (fp : K) (om : Vector K 9) (o9 : K) :
-    ((keccakReadOffsets om o9).mapM fun o ↦ read (fp * o)) =
-      (readCells read fp (keccakInputCellOffset om o9)).map List.ofFn := by
+theorem mapM_keccakReadOffsets (read : K → Option E) (fp : K) (os : Vector K 9) (o9 : K) :
+    ((keccakReadOffsets os o9).mapM fun o ↦ read (fp * o)) =
+      (readCells read fp (keccakInputCellOffset os o9)).map List.ofFn := by
   refine Option.ext fun words ↦ ?_
   rw [keccakReadOffsets_eq, List.mapM_map, List.mapM_eq_some_iff_forall₂, List.forall₂_iff_get, Option.map_eq_some_iff]
   simp only [readCells_eq_some_iff, List.length_finRange]
@@ -288,9 +288,9 @@ theorem stateOfWords_getD (i : KeccakInputLayout) {words : List E} (h : words.le
   rw [List.getElem_ofFn, List.getD_eq_getElem _ _ h1]
 
 /-- **A `KECCAK` step**, on the thirteen words read. -/
-theorem executeWith_keccak (read : K → Option E) (r : Registers K) (om : Vector K 9) (o9 oout : K)
-    (f : KeccakFlags) : executeWith read r (.keccak om o9 oout f) = (do
-      let cells ← readCells read r.fp (keccakInputCellOffset om o9)
+theorem executeWith_keccak (read : K → Option E) (r : Registers K) (os : Vector K 9) (o9 oout : K)
+    (f : KeccakFlags) : executeWith read r (.keccak os o9 oout f) = (do
+      let cells ← readCells read r.fp (keccakInputCellOffset os o9)
       let input ← keccakInput f.input cells
       let written := keccakWritten f.output (keccakF1600 input)
       guard (∀ k : Fin 13, k.val < written.length →
@@ -314,13 +314,13 @@ theorem executeWith_keccak (read : K → Option E) (r : Registers K) (om : Vecto
       have := h ⟨k, by omega⟩ hl
       rwa [List.getD_eq_getElem _ _ hl] at this
   simp only [executeWith, mapM_keccakReadOffsets, wordsOfBytes_sizes, hw]
-  cases readCells read r.fp (keccakInputCellOffset om o9) <;> rfl
+  cases readCells read r.fp (keccakInputCellOffset os o9) <;> rfl
 
 /-- **When a `KECCAK` steps**: the thirteen words it reads hold an input, and the words of its output layout are the
 output's. -/
-theorem executeWith_keccak_iff {read : K → Option E} {r r' : Registers K} {om : Vector K 9} {o9 oout : K}
-    {f : KeccakFlags} : executeWith read r (.keccak om o9 oout f) = some r' ↔
-      ∃ cells input, (∀ c, read (r.fp * keccakInputCellOffset om o9 c) = some (cells c)) ∧
+theorem executeWith_keccak_iff {read : K → Option E} {r r' : Registers K} {os : Vector K 9} {o9 oout : K}
+    {f : KeccakFlags} : executeWith read r (.keccak os o9 oout f) = some r' ↔
+      ∃ cells input, (∀ c, read (r.fp * keccakInputCellOffset os o9 c) = some (cells c)) ∧
         keccakInput f.input cells = some input ∧
         (∀ k < f.output.words, read (r.fp * (g ^ k * oout)) =
           some ((keccakWritten f.output (keccakF1600 input)).getD k 0)) ∧ r' = r.next := by

@@ -63,7 +63,7 @@ theorem stepCore_of_flips {s b : ℕ} (hs : s < 12) (hb : 13 ≤ b) (hσ : ∀ v
     List.mem_append_left _ (List.mem_append_left _ h)
   have e0 : σ (.n b) = pp :=
     load_val (gA _ (mA _ (by simp))) (not_mem_of_noneIn k1 _ (by simp)) hpp
-  have m1 := mulG (by omega) (by omega) (gA (.mul (.n (b + 1)) (.n b) (.n v% "pack_g")) (mA _ (by simp)))
+  have m1 := good_mulN (by omega) (by omega) (gA (.mul (.n (b + 1)) (.n b) (.n v% "pack_g")) (mA _ (by simp)))
   have hr : LoadHolds rd (σ (.n (b + 1))) 0 (c.point.getD (τ - 4) 0) := by
     rw [m1, e0, h11, loadHolds_mul_gen_pow, List.getD_eq_getElem _ _ (by omega)]
     exact hpt _ (by omega)
@@ -187,13 +187,13 @@ theorem tail0_complete {T : ℕ} (hT : 93 ≤ T) {tok cur cb pn io : ℕ}
   have gA : ∀ a, Stmt.atom a ∈ stepTailT 0 T tok cur cb pn io → Good rd vkSt w σ a :=
     fun a h ↦ hg (.atom a) h
   have c0 : σ (.n T) = word 2 0 := gA (.const (.n T) (word 2 0)) (by simp [stepTailT])
-  have m1 := mulG (by omega) (by omega) (gA (.mul (.n (T + 1)) (.n v% "cursor@1") (.n T)) (by simp [stepTailT]))
+  have m1 := good_mulN (by omega) (by omega) (gA (.mul (.n (T + 1)) (.n v% "cursor@1") (.n T)) (by simp [stepTailT]))
   have c2 : σ (.n (T + 2)) = word 2 0 := gA (.const (.n (T + 2)) (word 2 0)) (by simp [stepTailT])
-  have m3 := mulG (by omega) (by omega)
+  have m3 := good_mulN (by omega) (by omega)
     (gA (.mul (.n (T + 3)) (.n v% "pack_g") (.n (T + 2))) (by simp [stepTailT]))
   have c4 : σ (.n (T + 4)) = word 4194304 0 :=
     gA (.const (.n (T + 4)) (word 4194304 0)) (by simp [stepTailT])
-  have m5 := mulG (by omega) (by omega)
+  have m5 := good_mulN (by omega) (by omega)
     (gA (.mul (.n (T + 5)) (.n v% "claims") (.n (T + 4))) (by simp [stepTailT]))
   have e3 : σ (.n (T + 3)) = gen ^ (τ - 3) := by
     rw [m3, h11, c2, word_gen, ← pow_succ]; congr 1; omega
@@ -217,15 +217,15 @@ theorem tailL_complete {s T : ℕ} (hs1 : 1 ≤ s) (hT : 13 ≤ T) {tok cur cb p
     gA (.const (.n (T + 1)) (word 0 0)) (by simp [stepTailT, hs0])
   have c2 : σ (.n (T + 2)) = word 2 0 :=
     gA (.const (.n (T + 2)) (word 2 0)) (by simp [stepTailT, hs0])
-  have m3 := mulG (by omega) (by omega)
+  have m3 := good_mulN (by omega) (by omega)
     (gA (.mul (.n (T + 3)) (.n v% "pack_g") (.n (T + 2))) (by simp [stepTailT, hs0]))
   have c4 : σ (.n (T + 4)) = word 4194304 0 :=
     gA (.const (.n (T + 4)) (word 4194304 0)) (by simp [stepTailT, hs0])
-  have m5 := mulG (by omega) (by omega)
+  have m5 := good_mulN (by omega) (by omega)
     (gA (.mul (.n (T + 5)) (.n cb) (.n (T + 4))) (by simp [stepTailT, hs0]))
   have c6 : σ (.n (T + 6)) = word 4194304 0 :=
     gA (.const (.n (T + 6)) (word 4194304 0)) (by simp [stepTailT, hs0])
-  have m7 := mulG (by omega) (by omega)
+  have m7 := good_mulN (by omega) (by omega)
     (gA (.mul (.n (T + 7)) (.n pn) (.n (T + 6))) (by simp [stepTailT, hs0]))
   have e3 : σ (.n (T + 3)) = gen ^ (τ - 3) := by
     rw [m3, h11, c2, word_gen, ← pow_succ]; congr 1; omega

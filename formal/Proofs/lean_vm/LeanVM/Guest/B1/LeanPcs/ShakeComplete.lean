@@ -34,26 +34,26 @@ variable {rd : Reader}
 
 /-! ## A node's `KECCAK`, conversely -/
 
-/-- **A node's `KECCAK` holds, the left child as it lies**: on the cells `pairOdd`, and outputs that are
+/-- **A node's `KECCAK` holds, the left child as it lies**: on the cells `pairCells1`, and outputs that are
 the cells of the block's permutation. -/
-theorem keccakHolds_pairOdd {f : KeccakFlags} (hr : f.input = 1) (ho : f.output = 1)
+theorem keccakHolds_pairCells1 {f : KeccakFlags} (hr : f.input = 1) (ho : f.output = 1)
     {l r : Digest320} {outs : List E}
     (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
-    KeccakHolds f (pairOdd l r) outs := by
+    KeccakHolds f (pairCells1 l r) outs := by
   refine (keccakHolds_cells (odd := true) hr).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
-  · rw [stateOfCells_pairOdd]
+  · rw [stateOfCells_pairCells1]
     exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
 
-/-- **A node's `KECCAK` holds, the right child beside its sibling**: on the cells `pairEven`, and outputs
+/-- **A node's `KECCAK` holds, the right child beside its sibling**: on the cells `pairCells0`, and outputs
 that are the cells of the block's permutation. -/
-theorem keccakHolds_pairEven {f : KeccakFlags} (hr : f.input = 0) (ho : f.output = 1)
+theorem keccakHolds_pairCells0 {f : KeccakFlags} (hr : f.input = 0) (ho : f.output = 1)
     {l r : Digest320} {outs : List E}
     (houts : ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (keccakF1600 (pairBlock l r)) true c) :
-    KeccakHolds f (pairEven l r) outs := by
+    KeccakHolds f (pairCells0 l r) outs := by
   refine (keccakHolds_cells (odd := false) hr).mpr ⟨⟨fun c ↦ ?_, rfl⟩, ?_⟩
   · fin_cases c <;> first | rfl | exact (limb_add _ _ 2).trans (add_zero _)
-  · rw [stateOfCells_pairEven (I := cellsOf (pairEven l r)) fun _ ↦ rfl]
+  · rw [stateOfCells_pairCells0 (I := cellsOf (pairCells0 l r)) fun _ ↦ rfl]
     exact (keccakWrites_asInput ho).mpr fun c ↦ (houts c).trans (stateWord_cells true _ c).symm
 
 /-! ## The honest frame -/
@@ -91,7 +91,7 @@ def shPadW (r : ℕ) : List E := if r = 0 then [1, 0, 0, 0, 0] else []
 
 /-- **The frame after `r` levels**: the argument, the node's cells, then each level's values. -/
 def shVal (k : ℕ) (node : E) (d : Digest320) (sibs : List Digest320) : ℕ → Val
-  | 0 => setl (Val.ofArgs [node]) 1 (digestOdd d)
+  | 0 => setl (Val.ofArgs [node]) 1 (digestCells1 d)
   | r + 1 =>
     setv (setl (setl (shVal k node d sibs r) (shC k r)
         (shPrepW k r (climbNode d k sibs r) (sibs.getD r default))) (shPr k) (shPadW r))
@@ -165,7 +165,7 @@ theorem shVal_arg (R : ℕ) : shVal k node d sibs R (.n 0) = node := by
   rfl
 
 theorem shVal_node (R : ℕ) {j : ℕ} (hj : j < 3) :
-    shVal k node d sibs R (.n (1 + j)) = (digestOdd d).getD j 0 := by
+    shVal k node d sibs R (.n (1 + j)) = (digestCells1 d).getD j 0 := by
   rw [shVal_lower k node d sibs (Nat.zero_le R) (by rw [shC_zero]; omega), shVal,
     setl_in (Nat.le_add_right _ _) (by show 1 + j < 1 + 3; omega), Nat.add_sub_cancel_left]
 
@@ -246,7 +246,7 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
       cellsOfState (shState k r (climbNode d k sibs r) (sibs.getD r default)) true c := fun c ↦ by
     rw [shOuts, getD_map_range c.isLt, hσ _ (by have := c.isLt; omega),
       shVal_out k node d sibs hr c.isLt, stateCell_of_lt _ c.isLt]
-  have hN : ∀ j < 3, σ (.n (shNode k r j)) = (digestOdd (climbNode d k sibs r)).getD j 0 := by
+  have hN : ∀ j < 3, σ (.n (shNode k r j)) = (digestCells1 (climbNode d k sibs r)).getD j 0 := by
     intro j hj
     rcases r with _ | r
     · rw [shNode, ite_eq_left rfl, climbNode_zero,
@@ -258,7 +258,7 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
       rw [shNode, ite_eq_right (Nat.succ_ne_zero r), Nat.add_sub_cancel,
         hσ _ (lt_of_lt_of_le (show shO k r + j < shC k (r + 1) by omega) (shC_mono k (by omega))),
         shVal_out k node d sibs (by omega) (by omega), stateCell_of_lt _ (show j < 13 by omega),
-        digestOdd_digest320Of _ ⟨j, by omega⟩ hj,
+        digestCells1_digest320Of _ ⟨j, by omega⟩ hj,
         digest320Of_shState k d sibs (by omega)]
   have z1 : σ (.n (shPr k + 1)) = 0 := hZ 1 (by omega)
   have z2 : σ (.n (shPr k + 2)) = 0 := hZ 2 (by omega)
@@ -312,7 +312,7 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
       · trivial
       · exact ⟨by rw [v1]; exact ⟨rfl, rfl⟩, by rw [v1]; exact ⟨rfl, rfl⟩⟩
       · exact v3
-      · exact v4.trans (by rw [v3, hN 0 (by omega), digestOdd_mul_y])
+      · exact v4.trans (by rw [v3, hN 0 (by omega), digestCells1_mul_y])
       · exact v5.trans (by rw [v1, v4])
       · exact v6.trans word_padLo.symm
       · exact v7.trans word_closeLo.symm
@@ -333,20 +333,20 @@ theorem shLevel_honest {k levels r : ℕ} (hr : r < levels) {node : E} {d : Dige
       simp only [shOuts, List.length_map, List.length_range]; split <;> rfl, ?_⟩
     by_cases h : k / 2 ^ r % 2 = 0
     · obtain ⟨v0, -, v2, -, v4, v5⟩ := hL h
-      have hins : (shIns k r).map σ = pairOdd dr sr := by
+      have hins : (shIns k r).map σ = pairCells1 dr sr := by
         simp only [shIns, ite_eq_left h, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
         rw [hN 0 (by omega), hN 1 (by omega), hN 2 (by omega), v0, v2, v4, v5, z1, z2, z3, z4]
         rfl
       rw [ite_eq_left h, hins]
-      refine keccakHolds_pairOdd rfl rfl fun c ↦ ?_
+      refine keccakHolds_pairCells1 rfl rfl fun c ↦ ?_
       rw [hOut c, shState, ite_eq_left h]
     · obtain ⟨v0, -, v2, -, -, v5, v6, v7⟩ := hR h
-      have hins : (shIns k r).map σ = pairEven sr dr := by
+      have hins : (shIns k r).map σ = pairCells0 sr dr := by
         simp only [shIns, ite_eq_right h, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
         rw [hN 1 (by omega), hN 2 (by omega), v0, v2, v5, v6, v7, z1, z2, z3, z4]
         rfl
       rw [ite_eq_right h, hins]
-      refine keccakHolds_pairEven rfl rfl fun c ↦ ?_
+      refine keccakHolds_pairCells0 rfl rfl fun c ↦ ?_
       rw [hOut c, shState, ite_eq_right h]
 
 variable {k levels : ℕ} {node p : E} {d : Digest320} {sibs : List Digest320}
@@ -382,7 +382,7 @@ theorem shakeLevelsA_honest (hlen : sibs.length = levels)
       shVal k node d sibs levels (.n i) := fun i hi ↦ shakeVal_lt hi
   have hld : ∀ j (hj : j < 3), LoadHolds rd (shakeVal k levels node p d sibs (.n 0)) j
       (shakeVal k levels node p d sibs (.n (1 + j))) := fun j hj ↦ by
-    have hlen3 : j < (digestOdd d).length := hj
+    have hlen3 : j < (digestCells1 d).length := hj
     rw [shakeVal_arg, hσ _ (lt_of_lt_of_le (show 1 + j < shC k 0 by rw [shC_zero]; omega)
       (shC_mono k (Nat.zero_le _))), shVal_node k node d sibs levels hj,
       List.getD_eq_getElem _ _ hlen3]

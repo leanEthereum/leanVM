@@ -225,7 +225,7 @@ theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (192 / lv.depth
     rw [osPerm, permA, stmtOk_atom]
     have hin : (rateIns 0 (([] : List ℕ).map V.n) 13 ++ osRun 7 5).map σ = rateOf [] ++ capOf S := by
       rw [List.map_append, hrate, hcapm]
-    refine holds_keccak_fs_of (by simp [rateIns, osRun]) (by simp [osRun]) (hin ▸ evenCells_carried S []) fun c ↦ ?_
+    refine holds_keccak_fs_of (by simp [rateIns, osRun]) (by simp [osRun]) (hin ▸ cells0_carried S []) fun c ↦ ?_
     rw [hin, permOf_carried, hPe]
     simp only [osRun, List.getElem_map, List.getElem_range]
     exact hout c.val c.isLt

@@ -240,8 +240,8 @@ instance : MachineEncoding LeanIsaInstruction where
     | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
     | .deref a b c => .constructor 3 [encodeValue a, encodeValue b, encodeValue c]
     | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om c o f =>
-      .constructor 5 [encodeValue om, encodeValue c, encodeValue o, encodeValue f]
+    | .keccak os c o f =>
+      .constructor 5 [encodeValue os, encodeValue c, encodeValue o, encodeValue f]
 
 instance : MachineEncoding Semantics.LeanIsaProgram :=
   ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩

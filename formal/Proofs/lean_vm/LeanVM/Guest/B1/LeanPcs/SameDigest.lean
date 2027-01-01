@@ -93,7 +93,7 @@ theorem lean_pcs_same_digest_holds {rd : Reader} {args rets : List E}
     obtain ⟨-, a7, c8, m9, k6, -, a11, c12, m13, k10, e0, c14, m15, a16, e1, c17, m18, a19, e2,
       hret⟩ := hbody
     refine ⟨hret.symm, fun d d' hn hs ↦ ?_⟩
-    simp only [digestOdd, digestEven, List.cons.injEq, and_true] at hn hs
+    simp only [digestCells1, digestCells0, List.cons.injEq, and_true] at hn hs
     obtain ⟨n0, n1, n2⟩ := hn
     obtain ⟨s0, s1, s2⟩ := hs
     obtain ⟨l6, h9⟩ := split_cell s0 k6 (by rw [m9, a7, c8, yInvW_eq])
@@ -116,10 +116,10 @@ theorem lean_pcs_same_digest_holds {rd : Reader} {args rets : List E}
     · exact ofLane_inj q2.2.1
     · omega
 
-/-- **`lean_pcs_same_digest` holds of a digest's cells**: on a node's cells (`digestOdd`) and the
+/-- **`lean_pcs_same_digest` holds of a digest's cells**: on a node's cells (`digestCells1`) and the
 even cells of the same digest, its core IR returns. -/
 theorem lean_pcs_same_digest_complete (rd : Reader) (d : Digest320) :
-    coreProgram.Rel rd fn_idx% «lean_pcs_same_digest» (digestOdd d ++ digestEven d) [] := by
+    coreProgram.Rel rd fn_idx% «lean_pcs_same_digest» (digestCells1 d ++ digestCells0 d) [] := by
   obtain ⟨f, hf, hp, hb⟩ := coreRunB_shape leanPcsSameDigest_found (i := 0) (by decide)
   rw [rel_iff_fnSem hf]
   unfold Fn.Sem
@@ -132,7 +132,7 @@ theorem lean_pcs_same_digest_complete (rd : Reader) (d : Digest320) :
       ofK (K.ofLane d[3]) := by
     have := split_hi (x := E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0) rfl
     rwa [ofLimbs_limb0, ofLimbs_limb1] at this
-  refine ⟨Val.ofArgs (digestOdd d ++ digestEven d ++
+  refine ⟨Val.ofArgs (digestCells1 d ++ digestCells0 d ++
     [ofK (K.ofLane d[0]), E.ofLimbs (K.ofLane d[0]) (K.ofLane d[1]) 0 + ofK (K.ofLane d[0]), yInvW,
       ofK (K.ofLane d[1]),
       ofK (K.ofLane d[2]), E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0 + ofK (K.ofLane d[2]), yInvW,
@@ -140,8 +140,8 @@ theorem lean_pcs_same_digest_complete (rd : Reader) (d : Digest320) :
       word 0 1, y * ofK (K.ofLane d[2]), ofK (K.ofLane d[1]) + y * ofK (K.ofLane d[2]),
       word 0 1, y * E.ofLimbs (K.ofLane d[4]) 0 0,
       ofK (K.ofLane d[3]) + y * E.ofLimbs (K.ofLane d[4]) 0 0]), rfl, ?_⟩
-  simp only [leanPcsSameDigestT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, ofArgs_n, digestOdd,
-    digestEven, List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero,
+  simp only [leanPcsSameDigestT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, ofArgs_n, digestCells1,
+    digestCells0, List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero,
     List.map_nil, true_and, and_true]
   refine ⟨yInvW_eq ▸ h1.symm, ⟨ofK_isInK _, ofK_isInK _⟩, yInvW_eq ▸ h3.symm,
     ⟨ofK_isInK _, ofK_isInK _⟩, ?_, by rw [word_y], ?_, by rw [word_y], ?_⟩

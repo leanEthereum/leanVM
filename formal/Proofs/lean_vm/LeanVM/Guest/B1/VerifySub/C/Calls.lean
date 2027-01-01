@@ -344,7 +344,8 @@ theorem vs_frame9 : FrameOk σ (vsFrame σ 9) (kidAt (S.kids bs sqE a Q) [] outs
       (outs.getD 9 ([], [])).2 := by
     have h := vs_outAt S ho hlen (j := 9) (by norm_num) (by rw [ek]); rw [ek] at h; exact h
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 9 (by norm_num) (by rw [hO.1]; rfl)
-  show [σ (.n v% "r_word"), σ (.n v% "out_weights"), σ (.n v% "word_weights")] = [S.H.rWord, ptr (S.cL bs), ptr (vb bs 14)]
+  show [σ (.n v% "r_word"), σ (.n v% "out_weights"), σ (.n v% "word_weights")] =
+    [S.H.rWord, ptr (S.cL bs), ptr (vb bs 14)]
   rw [V.rWord, V.kcCur, vs_al S V (i := 14) (n := v% "word_weights") (by norm_num) rfl]
 
 theorem vs_frame10 : FrameOk σ (vsFrame σ 10) (kidAt (S.kids bs sqE a Q) [] outs 10) (outs.getD 10 ([], [])) := by

@@ -105,7 +105,7 @@ def queriesLoopFn (i w : ℕ) : ℕ :=
 
 /-! ## Digests off their cells -/
 
-/-- A node off its three cells at `p·g^off` (`digestOdd`). -/
+/-- A node off its three cells at `p·g^off` (`digestCells1`). -/
 def nodeAtOff (rd : Reader) (p : E) (off : ℕ) : Digest320 :=
   nodeOfCells (memRead rd p off) (memRead rd p (off + 1)) (memRead rd p (off + 2))
 

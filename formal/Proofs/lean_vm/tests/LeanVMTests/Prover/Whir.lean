@@ -17,8 +17,8 @@ The parts, in order:
 ## The executable Keccak prover against the verifier
 
 A toy `q_keccak` of `2^4` steps (`P = 0`, two packs): pseudo-random inputs (slots `0 .. 24`), the
-middle state twelve rounds further (slots `25 .. 49`), every flag bit set (slot `flagSlot`), the two
-partial fills (slots `partBSlot` and `partASlot`), zeros elsewhere; the output's claim (the output
+middle state twelve rounds further (slots `25 .. 49`), every flag bit set (slot `flagSlot`), zeros
+elsewhere; the output's claim (the output
 words weighed by `wordW`, as bit weights) and the input words' claim (weighed by `rho`) at a point
 are the true ones. The verifier's own program `verifyKeccak` is run against the prover's script with
 fixed challenges (`drive`): every read meets a scalar sent, every challenge is given to both, and

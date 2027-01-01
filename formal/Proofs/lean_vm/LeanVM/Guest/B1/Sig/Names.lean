@@ -134,12 +134,12 @@ theorem length_cutValue {cut : ℕ} (h : cut ≤ 20) (ws : List E) : (cutValue c
     omega
 
 /-- A value is cut nowhere, or where the first word of input layouts `3` to `7` ends. -/
-theorem streamCut_eq (i : ℕ) : streamCut i = 0 ∨ ∃ p : Fin 5, streamCut i = packOffset p := by
+theorem streamCut_eq (i : ℕ) : streamCut i = 0 ∨ ∃ p : Fin 5, streamCut i = firstWordBytes p := by
   unfold streamCut
   split_ifs with h
   · exact .inl rfl
   · refine .inr ⟨⟨(136 - (42 + 20 * i) % 136 - 2) / 4, by omega⟩, ?_⟩
-    simp only [packOffset]
+    simp only [firstWordBytes]
     omega
 
 theorem streamCut_le (i : ℕ) : streamCut i ≤ 20 := by

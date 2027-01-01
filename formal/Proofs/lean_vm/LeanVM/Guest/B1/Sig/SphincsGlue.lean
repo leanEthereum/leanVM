@@ -10,7 +10,6 @@ public import LeanVM.Guest.B1.Sig.SphincsVerify
 public import LeanVM.Guest.B1.Sig.SphincsMdBits
 public import LeanVM.Guest.B1.Sig.SphincsFors
 public import LeanVM.Guest.B1.Sig.SpLayerMeaning
-import LeanVM.Core.Lemmas
 import Mathlib.Tactic.IntervalCases
 
 /-!

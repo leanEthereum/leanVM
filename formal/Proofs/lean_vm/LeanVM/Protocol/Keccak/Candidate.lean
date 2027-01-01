@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.Keccak.LayerSum
 public import LeanVM.Protocol.Keccak.Words
+import LeanVM.Semantics.KeccakCells
 import LeanVM.ToMathlib.Finset
 
 /-!
@@ -86,9 +87,7 @@ def outWord (a : KeccakState) (w : ℕ) : K := K.ofLane (wordOf (outputWordWindo
 theorem outputWordWindows_lane : ∀ w < 25, outputWordWindows w = [⟨w, 0, 64, 0⟩] := by decide
 
 theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
-    outWord a w = K.ofLane ((outputWords a).getD w 0) := by
-  rw [outputWords, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hw]
-  rfl
+    outWord a w = K.ofLane ((outputWords a).getD w 0) := (outputWordK_eq a hw).symm
 
 /-- Row `x`'s input word `v` (`inputWordWindows`), over the slots of `q_keccak`: a run word reads
 bits of the input lanes or of `F` (slot `flagSlot`), a whole-slot word its slot. -/

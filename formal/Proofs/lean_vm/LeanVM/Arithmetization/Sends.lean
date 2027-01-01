@@ -119,7 +119,7 @@ theorem keccak_interactions (x : Var KeccakRow K) (env : Environment K) (n : ℕ
   have hlimb := eval_keccakLimb env x
   rw [hx] at hgate haddr hlimb
   subst hx
-  obtain ⟨out, inw, lin, pc, fp, fword, om, o9, oout, cnt, rbc⟩ := x
+  obtain ⟨out, inw, lin, pc, fp, fword, os, o9, oout, cnt, rbc⟩ := x
   simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakRead, memReadIf,
     bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
     memMsg_toArray, bytecodeMsg_toArray, hgate, haddr, hlimb,

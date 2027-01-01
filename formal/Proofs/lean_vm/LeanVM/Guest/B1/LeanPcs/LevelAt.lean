@@ -280,7 +280,7 @@ def LevelTreeKid (cert : FnId → V → ℕ) (n i : ℕ) (openings : List LeanPc
     (∀ s < levelQueries n i, (winsE s, levelWinsW n i (pos s)) ∈ Lin) →
     PlacedAt cert (treeFn i) Lin
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i)
-      (Returns (digestOdd root)) (treeShp n i) (Prover.leanPcsLevelHints openings)
+      (Returns (digestCells1 root)) (treeShp n i) (Prover.leanPcsLevelHints openings)
 
 /-! ## The statement -/
 

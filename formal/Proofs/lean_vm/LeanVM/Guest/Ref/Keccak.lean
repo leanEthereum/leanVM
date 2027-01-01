@@ -11,7 +11,6 @@ module
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.Value.KeccakChain
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
 import Mathlib.Order.SuccPred.Nat
 import Mathlib.Tactic.FinCases
@@ -262,8 +261,8 @@ theorem hash2_pair {l0 l1 r0 r1 o0 o1 : E}
   obtain ⟨-, -, hK⟩ := h
   have hW := hK.out_block (odd := false) rfl (S := zeroState) (blk := padCells [l0, l1, r0, r1] 64)
     (hash2_cells l0 l1 r0 r1)
-  have h0 := hW.first (.inl rfl)
-  have h1 := hW.second (.inl rfl)
+  have h0 := hW.digest_fst (.inl rfl)
+  have h1 := hW.digest_snd (.inl rfl)
   rw [hash2_digest] at h0 h1
   simp only [List.getD_cons_zero, List.getD_cons_succ] at h0 h1
   rw [HashesPair, h0, h1]

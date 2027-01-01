@@ -253,11 +253,6 @@ theorem rc_side {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {M : �
   exact ⟨gen_pow_isInK _, hl _ (by omega), gen_pow_isInK _, hl _ (by omega),
     pow_ne_zero _ gen_ne_zero⟩
 
-theorem good_mul' {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d x y : ℕ} (hx : x < d)
-    (hy : y < d) (h : Good rd S w σ (.mul (.n d) (.n x) (.n y))) : σ (.n d) = σ (.n x) * σ (.n y) := by
-  simp only [Good] at h
-  rwa [ite_pos' ⟨hx, hy⟩] at h
-
 /-- The values a statement defines from the oracle. -/
 def defsOf : Stmt → List V
   | .atom (.hint (.witness _ (.stack vs))) => vs

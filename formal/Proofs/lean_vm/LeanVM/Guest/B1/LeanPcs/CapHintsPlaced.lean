@@ -155,7 +155,7 @@ theorem capOut_mem {rd : Reader} {height cd : ℕ} {root : Digest320} {ops : Lis
       ReadsAt rd (ptr flagsE * gen ^ 2) (capFlagsOf height cd ops) ∧
       ReadsAt rd (ptr (capE + 3 * 2 ^ cd)) (capLeafCells height cd ops) ∧
       ReadsAt rd (ptr (flagsE + 2 ^ cd)) (capLeafFlags height cd ops) ∧
-      ReadsAt rd (ptr capE * gen ^ 3) (digestOdd root) := by
+      ReadsAt rd (ptr capE * gen ^ 3) (digestCells1 root) := by
   have hcb : ReadsAt rd (ptr capE) (capBuf height cd ops) := hm _ List.mem_cons_self
   have hfb : ReadsAt rd (ptr flagsE) (flagsBuf height cd ops) :=
     hm _ (List.mem_cons_of_mem _ List.mem_cons_self)

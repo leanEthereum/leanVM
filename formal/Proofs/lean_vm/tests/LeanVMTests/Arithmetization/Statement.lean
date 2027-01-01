@@ -3,7 +3,7 @@ import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Arithmetization.Completeness.KeccakRow
 import LeanVM.Arithmetization.Completeness.Theorem
-import LeanVM.Arithmetization.Soundness.KeccakRow
+import LeanVM.Arithmetization.Soundness.Rows
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.MulN
 import LeanVM.GetElemDecide
@@ -561,7 +561,7 @@ theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
 /-- The closed walk's `KECCAK` is a step: the row is bound and valid. -/
 theorem walk_keccakStep :
     executeWith (walkImage kOut).read ⟨(kRow kOut).pc, (kRow kOut).fp⟩
-        (.keccak (kRow kOut).om (kRow kOut).o9 (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc,
+        (.keccak (kRow kOut).os (kRow kOut).o9 (kRow kOut).oout kFlags) = some (Registers.next ⟨(kRow kOut).pc,
           (kRow kOut).fp⟩) :=
   executeWith_keccak_of_row kRow_bindings
 

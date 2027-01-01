@@ -168,10 +168,10 @@ theorem permV {rate cap : List V} {o : ℕ} {s : Fs} (hr : rate.map σ = rateOf 
     hk.2
 
 /-- The words a permutation of the sponge `s` reads are as layout `0` says. -/
-theorem permV_even {rate cap : List V} {s : Fs} (hr : rate.map σ = rateOf s.pend) (hc : CapV σ cap s.state) :
-    EvenCells ((rate ++ cap).map σ) := by
+theorem permV_cells0 {rate cap : List V} {s : Fs} (hr : rate.map σ = rateOf s.pend) (hc : CapV σ cap s.state) :
+    Cells0 ((rate ++ cap).map σ) := by
   rw [List.map_append, hr, hc]
-  exact evenCells_carried _ _
+  exact cells0_carried _ _
 
 /-- **The words a permutation reads are `KECCAK` cells**: their top limbs are zero. -/
 theorem permV_cells {ins : List V} {o : ℕ} (hi : ins.length = 13)

@@ -119,9 +119,9 @@ def nodeP : E :=
 three cells, the owner's sibling's cells `0`, `2` and `1`, `g^(d + 1)` and the returned `0`. -/
 def tailVal : ℕ → E
   | 0 => M.orun
-  | 1 => (digestOdd M.node).getD 0 0
-  | 2 => (digestOdd M.node).getD 1 0
-  | 3 => (digestOdd M.node).getD 2 0
+  | 1 => (digestCells1 M.node).getD 0 0
+  | 2 => (digestCells1 M.node).getD 1 0
+  | 3 => (digestCells1 M.node).getD 2 0
   | 4 => (digestSib M.node).getD 0 0
   | 5 => (digestSib M.node).getD 2 0
   | 6 => (digestSib M.node).getD 1 0
@@ -236,7 +236,7 @@ sibling's cells `0`, `2` and `1`, and the record's rest. -/
 def tailLoads : Loads :=
   ([(pathRecPtr M.links M.o, ppI M.w M.d, M.orun)] ++
     ((List.range 3).map fun t ↦
-      (M.nodeP, ppNodeOff M.d M.w + t, (digestOdd M.node).getD t 0))) ++
+      (M.nodeP, ppNodeOff M.d M.w + t, (digestCells1 M.node).getD t 0))) ++
   [(M.orun, leanPcsBlk * ppB M.d + leanPcsSib, (digestSib M.node).getD 0 0),
     (M.orun, leanPcsBlk * ppB M.d + leanPcsSib + 2, (digestSib M.node).getD 2 0),
     (M.orun, leanPcsBlk * ppB M.d + leanPcsSib + 1, (digestSib M.node).getD 1 0),
@@ -292,7 +292,7 @@ theorem mem_loads_orun : (pathRecPtr M.links M.o, ppI M.w M.d, M.orun) ∈ ppMer
   mem_loads_tail (List.mem_append_left _ (List.mem_append_left _ (.head _)))
 
 theorem mem_loads_node {k : ℕ} (hk : k < 3) :
-    (M.nodeP, ppNodeOff M.d M.w + k, (digestOdd M.node).getD k 0) ∈ ppMergeLoads M :=
+    (M.nodeP, ppNodeOff M.d M.w + k, (digestCells1 M.node).getD k 0) ∈ ppMergeLoads M :=
   mem_loads_tail (List.mem_append_left _ (List.mem_append_right _
     (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩)))
 
@@ -394,7 +394,7 @@ theorem same_eq (h : PpMergeAt rd σ M) :
     [σ (.n (ppMergeY M.d M.w + 1)), σ (.n (ppMergeY M.d M.w + 2)),
       σ (.n (ppMergeY M.d M.w + 3)), σ (.n (ppMergeY M.d M.w + 4)),
       σ (.n (ppMergeY M.d M.w + 5)), σ (.n (ppMergeY M.d M.w + 6))] =
-      digestOdd M.node ++ digestEven M.node := by
+      digestCells1 M.node ++ digestCells0 M.node := by
   rw [h.tail_eq 1, h.tail_eq 2, h.tail_eq 3, h.tail_eq 4, h.tail_eq 5, h.tail_eq 6]
   rfl
 
@@ -423,7 +423,7 @@ theorem ppMerge_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Val} 
     (hpart : ppB M.d ≠ 0 →
       C (shakePartNames.getD (partArmOf (ppB M.d) (pathWindow M.q (ppI M.w M.d))) 0) [M.top]
         [M.prun])
-    (hsame : C fn_idx% «lean_pcs_same_digest» (digestOdd M.node ++ digestEven M.node) []) :
+    (hsame : C fn_idx% «lean_pcs_same_digest» (digestCells1 M.node ++ digestCells0 M.node) []) :
     BlockIn C rd σ (ppMergeLoads M) (leanPcsPathA (3 + M.d) M.w) := by
   have hO := ppOwner_eq M.d
   have hW := ppOwins_eq M.d
@@ -502,7 +502,7 @@ theorem ppMerge_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Val} 
         rw [ite_eq_right hb, ite_eq_right hb, ppRunV, Nat.add_assoc, hσ.vals _ (by omega),
           M.val_partTail rd hb (Nat.le_trans (by decide : 1 ≤ 5) (Nat.le_add_right 5 _)) le_rfl,
           partTailVal_run]
-    have hval : σ (.n (ppMergeY M.d M.w + 1 + k)) = (digestOdd M.node).getD k 0 := by
+    have hval : σ (.n (ppMergeY M.d M.w + 1 + k)) = (digestCells1 M.node).getD k 0 := by
       rw [Nat.add_assoc, t]
       interval_cases k <;> rfl
     exact stmtIn_load_of hptr hval (MergeV.mem_loads_node hk3)
@@ -540,7 +540,7 @@ theorem ppMerge_pre_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : V
     (hpart : ppB M.d ≠ 0 →
       C (shakePartNames.getD (partArmOf (ppB M.d) (pathWindow M.q (ppI M.w M.d))) 0) [M.top]
         [M.prun])
-    (hsame : C fn_idx% «lean_pcs_same_digest» (digestOdd M.node ++ digestEven M.node) []) :
+    (hsame : C fn_idx% «lean_pcs_same_digest» (digestCells1 M.node ++ digestCells0 M.node) []) :
     BlockIn C rd σ (ppMergeLoads M) (leanPcsPathA (3 + M.d) M.w ⧺
       [.atom (.const (.n (ppRet (3 + M.d) M.w)) (word 0 0))]) := by
   refine leanPcsPathPre_in (ppMerge_in hκ hlow hσ hd hw4 hoj hj hrest hbit hwalk hpart hsame) ?_
@@ -558,7 +558,7 @@ theorem ppMerge_holds {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Va
     (hpart : ppB M.d ≠ 0 →
       C (shakePartNames.getD (partArmOf (ppB M.d) (pathWindow M.q (ppI M.w M.d))) 0) [M.top]
         [M.prun])
-    (hsame : C fn_idx% «lean_pcs_same_digest» (digestOdd M.node ++ digestEven M.node) [])
+    (hsame : C fn_idx% «lean_pcs_same_digest» (digestCells1 M.node ++ digestCells0 M.node) [])
     (hL : LoadsHeld rd (ppMergeLoads M)) :
     Stmt.HoldsList C rd σ (leanPcsPathT (3 + M.d) M.w) False (fun rs ↦ rs = [0]) := by
   refine leanPcsPathT_complete
@@ -593,7 +593,7 @@ theorem ppMergeLoads_held {M : MergeV} (hd : M.d < qw * M.w)
     (hprun : ppB M.d ≠ 0 → LoadHolds rd M.rc (ppI M.w M.d) M.prun)
     (horun : LoadHolds rd (pathRecPtr M.links M.o) (ppI M.w M.d) M.orun)
     (hnode : ∀ t < 3, LoadHolds rd M.nodeP (ppNodeOff M.d M.w + t)
-      ((digestOdd M.node).getD t 0))
+      ((digestCells1 M.node).getD t 0))
     (hsib : ReadsAt rd (M.orun * gen ^ (leanPcsBlk * ppB M.d + leanPcsSib)) (digestSib M.node))
     (hrestL : LoadHolds rd M.rc recRest (gen ^ (M.d + 1))) : LoadsHeld rd (ppMergeLoads M) := by
   obtain ⟨hlev, hiw, hbq, hia⟩ := tieLevel' hd

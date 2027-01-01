@@ -17,7 +17,7 @@ import Mathlib.Tactic.IntervalCases
 # A node's cells
 
 leanPCS's and LeanDA's Merkle trees hold a SHAKE256-320 digest as three cells, in layout `1` in
-which a `KECCAK` writes it (`digestOdd`, read back by `nodeOfCells`), and hash two children with one
+which a `KECCAK` writes it (`digestCells1`, read back by `nodeOfCells`), and hash two children with one
 `KECCAK` over the thirteen cells `capPairCells`, SHAKE256's padding among them (`padLo`, `padHi`,
 `closeLo`, `closeHi`); the parent is `nodeOf`. Both families' proofs read this module alone for that vocabulary.
 -/
@@ -34,7 +34,7 @@ open _root_.LeanPcs
 /-! ## A digest's cells -/
 
 /-- A digest in layout `1`, `(d0, 0) (d1, d2) (d3, d4)`: a node as a `KECCAK` leaves it. -/
-def digestOdd (d : Digest320) : List E :=
+def digestCells1 (d : Digest320) : List E :=
   [E.ofLimbs (K.ofLane d[0]) 0 0, E.ofLimbs (K.ofLane d[1]) (K.ofLane d[2]) 0,
     E.ofLimbs (K.ofLane d[3]) (K.ofLane d[4]) 0]
 
@@ -42,8 +42,8 @@ def digestOdd (d : Digest320) : List E :=
 def nodeOfCells (c0 c1 c2 : E) : Digest320 :=
   #v[c0.c0.lane, c1.c0.lane, c1.c1.lane, c2.c0.lane, c2.c1.lane]
 
-theorem nodeOfCells_digestOdd (d : Digest320) :
-    nodeOfCells ((digestOdd d).getD 0 0) ((digestOdd d).getD 1 0) ((digestOdd d).getD 2 0) =
+theorem nodeOfCells_digestCells1 (d : Digest320) :
+    nodeOfCells ((digestCells1 d).getD 0 0) ((digestCells1 d).getD 1 0) ((digestCells1 d).getD 2 0) =
       d := by
   refine Vector.ext fun i hi ↦ ?_
   rcases i with _ | _ | _ | _ | _ | i
@@ -55,9 +55,9 @@ theorem nodeOfCells_digestOdd (d : Digest320) :
   · omega
 
 /-- Three cells with the limbs of a node's layout `1` are the node read off them. -/
-theorem digestOdd_nodeOfCells {c0 c1 c2 : E} (h01 : c0.limb 1 = 0) (h02 : c0.limb 2 = 0)
+theorem digestCells1_nodeOfCells {c0 c1 c2 : E} (h01 : c0.limb 1 = 0) (h02 : c0.limb 2 = 0)
     (h1 : c1.limb 2 = 0) (h2 : c2.limb 2 = 0) :
-    digestOdd (nodeOfCells c0 c1 c2) = [c0, c1, c2] := by
+    digestCells1 (nodeOfCells c0 c1 c2) = [c0, c1, c2] := by
   obtain ⟨a0, a1, a2⟩ := c0
   obtain ⟨b0, b1, b2⟩ := c1
   obtain ⟨d0, d1, d2⟩ := c2
@@ -68,15 +68,15 @@ theorem digestOdd_nodeOfCells {c0 c1 c2 : E} (h01 : c0.limb 1 = 0) (h02 : c0.lim
   rfl
 
 /-- A state's digest in layout `1` is the state's first three cells in that layout. -/
-theorem digestOdd_digest320Of (S : KeccakState) (c : Fin 13) (hc : c.val < 3) :
-    cellsOfState S true c = (digestOdd (digest320Of S)).getD c 0 := by
+theorem digestCells1_digest320Of (S : KeccakState) (c : Fin 13) (hc : c.val < 3) :
+    cellsOfState S true c = (digestCells1 (digest320Of S)).getD c 0 := by
   obtain ⟨c, h⟩ := c
   interval_cases c <;> rfl
 
 /-- A state's digest in layout `1` is the first three cells a `KECCAK` writes of it in that
 layout. -/
-theorem digestOdd_digest320Of_cells (O : KeccakState) :
-    digestOdd (digest320Of O) =
+theorem digestCells1_digest320Of_cells (O : KeccakState) :
+    digestCells1 (digest320Of O) =
       [cellsOfState O true 0, cellsOfState O true 1, cellsOfState O true 2] := rfl
 
 /-- A state's cell `c` in layout `1`, zero past its thirteen. -/
@@ -127,7 +127,7 @@ def shFlagsR : KeccakFlags := .mk 0 1
 /-- **The thirteen cells of a node's hash**, in layout `1`: the left child as it lies, the
 right child's five lanes after it, `0x1F`, and `0x80` in the top byte of the rate's last lane. -/
 def capPairCells (l r : Digest320) : List E :=
-  digestOdd l ++
+  digestCells1 l ++
     [E.ofLimbs (K.ofLane r[0]) (K.ofLane r[1]) 0, E.ofLimbs (K.ofLane r[2]) (K.ofLane r[3]) 0,
       E.ofLimbs (K.ofLane r[4]) (K.ofBits 31) 0, 0, 0,
       E.ofLimbs 0 (K.ofBits 9223372036854775808) 0, 0, 0, 0, 0]
@@ -169,7 +169,7 @@ theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h01 : k0.limb 1 = 0) (h02 : k0.limb
         (k5 + ofK (k5.limb 0)) * word 1 0 1 + word 0 31, word 0 0, word 0 0,
         word 0 9223372036854775808, word 0 0, word 0 0, word 0 0, word 0 0] =
       capPairCells (nodeOfCells k0 k1 k2) (nodeOfCells k3 k4 k5) := by
-  rw [capPairCells, digestOdd_nodeOfCells h01 h02 h1 h2, capCell3 h3, capCell4 h4, capCell5 h5,
+  rw [capPairCells, digestCells1_nodeOfCells h01 h02 h1 h2, capCell3 h3, capCell4 h4, capCell5 h5,
     word_zero]
   rfl
 

@@ -133,8 +133,8 @@ theorem leafI_limb2 (k : ℕ) (c : Fin 13) : (d.leafI k c).limb 2 = 0 := by
 theorem leafO_half : ∀ k, k < d.s.B → (d.leafO k (Value.Keccak.halfCell (inLayout k))).limb 1 = 0
   | 0, _ => limb_zero 1
   | k + 1, hk => by
-    have ho : outOdd (absorbFlags 8 d.s.B k) = inLayout (k + 1) := by
-      unfold outOdd absorbFlags
+    have ho : outputIs1 (absorbFlags 8 d.s.B k) = inLayout (k + 1) := by
+      unfold outputIs1 absorbFlags
       rw [ite_eq_right (by omega)]
       cases inLayout (k + 1) <;> rfl
     show (leafOutCell (absorbFlags 8 d.s.B k) _ (Value.Keccak.halfCell (inLayout (k + 1))).val).limb 1 = 0
@@ -151,10 +151,10 @@ theorem leafI_half (hs : d.s.RowShape) {k : ℕ} (hk : k < d.s.B) :
     exact d.W_half hs hk
   · rw [limb_add, d.leafO_half k hk, d.W_half hs hk, add_zero]
 
-theorem inOdd_absorbFlags (last : KeccakOutputLayout) (B k : ℕ) : inOdd (absorbFlags last B k) = inLayout k := by
-  unfold inOdd absorbFlags; cases inLayout k <;> rfl
+theorem inputIs1_absorbFlags (last : KeccakOutputLayout) (B k : ℕ) : inputIs1 (absorbFlags last B k) = inLayout k := by
+  unfold inputIs1 absorbFlags; cases inLayout k <;> rfl
 
-theorem plainB_absorbFlags (B k : ℕ) : plainB (absorbFlags 8 B k) = true := by
+theorem cellFlags_absorbFlags (B k : ℕ) : cellFlags (absorbFlags 8 B k) = true := by
   unfold absorbFlags
   generalize inLayout k = a
   generalize inLayout (k + 1) = b
@@ -318,10 +318,10 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
       · simp only [hc, ↓reduceIte, leafI]
         rw [sW 0 hk _ hc (by rcases hnums with h | h <;> omega)]
       · simp only [hc, ↓reduceIte, leafI]; rw [hz' _ (by omega)]
-    refine keccak_holds_plain (plainB_absorbFlags _ _) (by simp) (fun c ↦ by rw [eI]; exact d.leafI_limb2 0 c)
-      (by rw [eI, inOdd_absorbFlags]; exact d.leafI_half hs hk) (by simp [keccakOutCount_oq]) fun c hc => ?_
+    refine keccak_holds_cells (cellFlags_absorbFlags _ _) (by simp) (fun c ↦ by rw [eI]; exact d.leafI_limb2 0 c)
+      (by rw [eI, inputIs1_absorbFlags]; exact d.leafI_half hs hk) (by simp [keccakOutCount_oq]) fun c hc => ?_
     simp only [List.length_map, List.length_range] at hc
-    rw [eI, inOdd_absorbFlags]
+    rw [eI, inputIs1_absorbFlags]
     simp only [List.getElem_map, List.getElem_range]
     have hc13 : c < 13 := by unfold oqOutN at hc; split_ifs at hc <;> omega
     exact sout 0 (by omega) c hc13 (hoN 0 (by omega) c hc)
@@ -399,11 +399,11 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
           rw [sout (k - 1) (by omega) _ (by omega) (by omega), show k - 1 + 1 = k by omega, leafI]
           simp only [hk0, hc, ↓reduceIte]
           congr 1; ext; simp; omega
-      refine keccak_holds_plain (plainB_absorbFlags _ _) (by simp) (fun c ↦ by rw [eI]; exact d.leafI_limb2 k c)
-        (by rw [eI, inOdd_absorbFlags]; exact d.leafI_half hs hk)
+      refine keccak_holds_cells (cellFlags_absorbFlags _ _) (by simp) (fun c ↦ by rw [eI]; exact d.leafI_limb2 k c)
+        (by rw [eI, inputIs1_absorbFlags]; exact d.leafI_half hs hk)
         (by simp [keccakOutCount_oq]) fun c hc => ?_
       simp only [List.length_map, List.length_range] at hc
-      rw [eI, inOdd_absorbFlags]
+      rw [eI, inputIs1_absorbFlags]
       simp only [List.getElem_map, List.getElem_range]
       have hc13 : c < 13 := by unfold oqOutN at hc; split_ifs at hc <;> omega
       exact sout k hk c hc13 (hoN k hk c hc)

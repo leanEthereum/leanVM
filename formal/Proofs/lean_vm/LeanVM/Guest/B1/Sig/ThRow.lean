@@ -135,20 +135,20 @@ def ThHolds (c0 t a : E) : Prop := WordHolds 16 c0 ∧ WordHolds 18 t ∧ WordHo
 
 /-! ## The value written -/
 
-theorem packOffset_packAt (p : Fin 5) : packAt (packOffset p) = p := by revert p; decide
+theorem packAt_firstWordBytes (p : Fin 5) : packAt (firstWordBytes p) = p := by revert p; decide
 
-/-- **A row that writes its value**, whole or cut at a `packOffset`, writes `cutWords`. -/
-theorem keccakWrites_cutWords {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) {O : KeccakState}
+/-- **A row that writes its value**, whole or cut at a `firstWordBytes`, writes `cutWords`. -/
+theorem keccakWrites_cutWords {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) {O : KeccakState}
     {outs : List E} (ho : outs.length = if cut = 0 then 1 else 2) :
     KeccakWrites (thFlags cut) O outs ↔ outs = cutWords cut (outputValue O) := by
   rcases hc with rfl | ⟨p, rfl⟩
   · obtain ⟨o, rfl⟩ := List.length_eq_one_iff.mp ho
     refine (keccakWrites_9 rfl).trans ?_
     simp [cutWords]
-  · have h0 : packOffset p ≠ 0 := by simp [packOffset]
+  · have h0 : firstWordBytes p ≠ 0 := by simp [firstWordBytes]
     rw [ite_eq_right h0] at ho
     obtain ⟨o0, o1, rfl⟩ := List.length_eq_two.mp ho
-    refine (keccakWrites_from10 (p := p) (by rw [thFlags, ite_eq_right h0, packOffset_packAt])).trans ?_
+    refine (keccakWrites_from10 (p := p) (by rw [thFlags, ite_eq_right h0, packAt_firstWordBytes])).trans ?_
     simp [cutWords, h0]
 
 /-! ## The rows -/
@@ -160,7 +160,7 @@ variable {X : Type} {rd : Reader} {ρ : X → E} {c0 t a x y z l r : Tm X} {outs
 /-- **An addressed hash's row**: it holds exactly when its words hold their bytes and its output is the
 value one permutation of its padded message gives, when the bytes its words hold after the prefix are the
 message `m`, the padding's first byte and zeros. -/
-theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2)
+theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) (ho : outs.length = if cut = 0 then 1 else 2)
     {m : List UInt8} (hm : m.length < 60)
     (hx : wordValue (x.eval ρ) ++ wordValue (y.eval ρ) ++ wordValue (z.eval ρ) =
       m ++ 1 :: List.replicate (59 - m.length) 0) :
@@ -197,7 +197,7 @@ theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : out
 theorem holds_pad : WordHolds 20 (word 1 0) ∧ WordHolds 20 (word 0 0) := by decide +kernel
 
 /-- **`th_value`'s row**: a chain step, a FORS leaf. -/
-theorem thValue_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2) :
+theorem thValue_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) (ho : outs.length = if cut = 0 then 1 else 2) :
     (thValue c0 t a x outs cut).Sat rd ρ ↔ ThHolds (c0.eval ρ) (t.eval ρ) (a.eval ρ) ∧ WordHolds 20 (x.eval ρ) ∧
       outs.map (Tm.eval ρ) =
         cutWords cut (kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ)) (wordValue (x.eval ρ))) := by
@@ -209,7 +209,7 @@ theorem thValue_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : o
   simp only [Tm.eval, holds_pad, and_true]
 
 /-- **`th_node`'s row**: a node over the values `l` and `r`. -/
-theorem thNode_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2) :
+theorem thNode_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) (ho : outs.length = if cut = 0 then 1 else 2) :
     (thNode c0 t a l r outs cut).Sat rd ρ ↔ ThHolds (c0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
       (WordHolds 20 (l.eval ρ) ∧ WordHolds 20 (r.eval ρ)) ∧
       outs.map (Tm.eval ρ) = cutWords cut (kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ))

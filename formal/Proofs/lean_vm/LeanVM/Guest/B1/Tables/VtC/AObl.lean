@@ -84,7 +84,8 @@ theorem ownW_lengths (tr : ℕ → E) : (H.ownW B tr).map List.length = H.sizes 
   simp only [VtHonest.ownW, VtHonest.sizes, List.map_append, hsh,
     r 4 _ 34 (fun _ ↦ offBits_length _), r lit% nTableBlocks _ 9 (fun _ ↦ offDigits_length _ _),
     r lit% nCountBlocks _ 9 (fun _ ↦ offDigits_length _ _)]
-  rw [show List.replicate lit% (nTableBlocks + nCountBlocks) 9 = List.replicate lit% nTableBlocks 9 ++ List.replicate lit% nCountBlocks 9 from
+  rw [show List.replicate lit% (nTableBlocks + nCountBlocks) 9 =
+      List.replicate lit% nTableBlocks 9 ++ List.replicate lit% nCountBlocks 9 from
     (List.replicate_add lit% nTableBlocks lit% nCountBlocks 9).symm]
   simp [VtHonest.μ, vtGKeyW, vtGSizeW, vtGBaseW, vtGOrdW, vtIdxBufW, zcRoundsW_len, zcCprodW, zcRkW]
   omega

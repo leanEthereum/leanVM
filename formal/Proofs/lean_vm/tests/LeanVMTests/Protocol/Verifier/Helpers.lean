@@ -576,8 +576,6 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 
 /-! ### The tables (`layout.rs`) -/
 
--- The Rust numbers `KECCAK`'s words, lanes and counts (`out_17`, `cnt_bc`); here columns alike share a name.
-
 #guard (tables.map Table.columns) =
     [["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "va_2", "vb_0", "vb_1", "vb_2", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"],
      ["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "va_2", "vb_0", "vb_1", "vb_2", "cnt_a", "cnt_b", "cnt_c", "cnt_bc"],

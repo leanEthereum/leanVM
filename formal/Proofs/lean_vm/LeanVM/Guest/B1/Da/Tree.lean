@@ -19,7 +19,7 @@ import Common.LeanDa.WithHashBridge
 
 LeanDA roots a tree over the leaves `f 0 … f (2^d - 1)` as `merkleRoot π d f`, its nodes
 SHAKE256-320 of their children; the guest builds it level by level (`nodeRoot`), a node three cells
-(`digestOdd`).
+(`digestCells1`).
 
 * `mRoot d g`: the tree over the leaves `g i`, level by level; `toBytes_mRoot`: as bytes it is
   `merkleRootWithHash`; `nodeRoot_mRoot`: it is the guest's `nodeRoot`;
@@ -83,17 +83,17 @@ theorem length_treeCells (nodes : List LeanPcs.Digest320) : (treeCells nodes).le
   | nil => rfl
   | cons a l ih =>
     rw [treeCells, List.flatMap_cons, List.length_append, ← treeCells, ih, List.length_cons,
-      show (digestOdd a).length = 3 from rfl]
+      show (digestCells1 a).length = 3 from rfl]
     ring
 
 /-- **The cells of a list of nodes are read node by node.** -/
 theorem readsAt_treeCells {rd : Reader} : ∀ (nodes : List LeanPcs.Digest320) (p : E),
     ReadsAt rd p (treeCells nodes) ↔
-      ∀ i < nodes.length, ReadsAt rd (p * gen ^ (3 * i)) (digestOdd (nodes.getD i default))
+      ∀ i < nodes.length, ReadsAt rd (p * gen ^ (3 * i)) (digestCells1 (nodes.getD i default))
   | [], p => by simp [treeCells, readsAt_nil]
   | a :: l, p => by
-    have e : ∀ i, p * gen ^ (digestOdd a).length * gen ^ (3 * i) = p * gen ^ (3 * (i + 1)) := fun i => by
-      rw [show (digestOdd a).length = 3 from rfl, mul_assoc, ← pow_add, show 3 + 3 * i = 3 * (i + 1) by ring]
+    have e : ∀ i, p * gen ^ (digestCells1 a).length * gen ^ (3 * i) = p * gen ^ (3 * (i + 1)) := fun i => by
+      rw [show (digestCells1 a).length = 3 from rfl, mul_assoc, ← pow_add, show 3 + 3 * i = 3 * (i + 1) by ring]
     rw [treeCells, List.flatMap_cons, readsAt_append, ← treeCells, readsAt_treeCells l]
     constructor
     · rintro ⟨h0, h⟩ i hi
@@ -150,8 +150,8 @@ theorem treeLvl_succ_getD {leaves : List LeanPcs.Digest320} {k l p : ℕ} (h : l
 /-- **A level's children `2p` and `2p + 1`**, read through a level loop's pointer `q·(g^p)^6`. -/
 theorem pair_reads {rd : Reader} {q : E} {L : List LeanPcs.Digest320} {p : ℕ} (h : ReadsAt rd q (treeCells L))
     (hp : 2 * p + 1 < L.length) :
-    ReadsAt rd (q * (gen ^ p) ^ 6) (digestOdd (L.getD (2 * p) default)) ∧
-      ReadsAt rd (q * (gen ^ p) ^ 6 * gen ^ 3) (digestOdd (L.getD (2 * p + 1) default)) := by
+    ReadsAt rd (q * (gen ^ p) ^ 6) (digestCells1 (L.getD (2 * p) default)) ∧
+      ReadsAt rd (q * (gen ^ p) ^ 6 * gen ^ 3) (digestCells1 (L.getD (2 * p + 1) default)) := by
   have h' := (readsAt_treeCells _ _).mp h
   refine ⟨?_, ?_⟩
   · rw [← pow_mul, show p * 6 = 3 * (2 * p) by omega]

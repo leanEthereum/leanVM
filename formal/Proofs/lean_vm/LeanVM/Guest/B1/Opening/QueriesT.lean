@@ -81,7 +81,7 @@ def ncells (s : Oq) : ℕ := if s.base = 1 then s.I / 2 else 3 * s.I / 2
 def B (s : Oq) : ℕ := 16 * s.ncells / rate + 1
 
 /-- The values of the leaf hash (`B ≥ 2`): block `0` writes 13, a middle block XORs 9 and writes 13,
-the last XORs 9 with one padding constant and writes the digest's 2 (`out_cells` two). -/
+the last XORs 9 with one padding constant and writes the digest's 2. -/
 def chainLen (s : Oq) : ℕ := 13 + (s.B - 2) * 22 + 12
 
 end Oq

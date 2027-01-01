@@ -203,7 +203,7 @@ private theorem inputRuns_lt : ∀ r ∈ inputRuns, r.1 < r.2 := by decide
 private theorem outputRuns_le : ∀ r ∈ outputRuns, r.1 < r.2 ∧ r.2 ≤ r.1 + 8 ∧ r.2 ≤ 200 := by decide
 
 /-- An output word is its windows' word over the lanes. -/
-private theorem outputWordK_eq (S : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
+theorem outputWordK_eq (S : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
     outputWordK S w = K.ofLane (wordOf (outputWordWindows w) (Keccak.lane S)) := by
   unfold outputWordK outputWords
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hw]
