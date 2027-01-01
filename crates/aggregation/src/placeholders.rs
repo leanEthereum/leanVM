@@ -464,26 +464,15 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     let qkeccak = compact_col(QKECCAK);
     let claims: Vec<ClaimDescriptor> = (pool.iter())
         .map(|site| match *site {
-            ClaimSite::Framework { column, source } => ClaimDescriptor {
-                buffer: POINT_BUF_ZETA,
-                column: compact_col(column),
-                source,
-            },
-            // A table column's claim is at its table's chi[..tau], and the Keccak reduction takes an output or input
-            // word's.
-            ClaimSite::TableColumn { column, table } => {
-                let (buffer, column) = if keccak_virtual(column) {
-                    (POINT_BUF_KECCAK_OUT, qkeccak)
-                } else {
-                    (POINT_BUF_RHO, compact_col(column))
-                };
-                ClaimDescriptor {
-                    buffer,
-                    column,
-                    source: (2 + table, 0),
-                }
+            ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), source),
+            // An output or input word: the Keccak reduction takes its claim.
+            ClaimSite::TableColumn { column, table } if keccak_virtual(column) => {
+                (POINT_BUF_KECCAK_OUT, qkeccak, (2 + table, 0))
             }
+            // A table column's claim is at its table's chi[..tau].
+            ClaimSite::TableColumn { column, table } => (POINT_BUF_RHO, compact_col(column), (2 + table, 0)),
         })
+        .map(|(buffer, column, source)| ClaimDescriptor { buffer, column, source })
         .collect();
     ph.set("N_CLAIMS", claims.len());
     ph.list("CLAIM_POINT_BUF", claims.iter().map(|c| c.buffer));
@@ -1098,7 +1087,7 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ph.set(&format!("{name}_FRAME0"), first);
         ph.set(&format!("{name}_FRAME"), rest);
     }
-    // Each address type where a hash's cell 1 holds it, byte 13: its high limb's bit 40.
+    // Each address type where a hash's word 1 holds it, byte 13: its middle limb's bit 40.
     let type_cell = |t: u8| F192::new(0, u64::from(t) << 40, 0);
     ph.set("LX_LEAF_TYPE", type_cell(lx::ADRS_WOTS_PK));
     ph.set("LX_NODE_TYPE", type_cell(lx::ADRS_TREE));

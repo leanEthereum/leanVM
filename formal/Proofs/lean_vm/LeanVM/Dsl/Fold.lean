@@ -14,7 +14,7 @@ public import LeanVM.Dsl.Keccak
 
 A guest computes with values (`Word`) and with field constants it knows while elaborating (`E`): indices, loop counters and `Const` arguments make many operands constants, and which ones depends on the arguments. The builder folds them, so an author writes the arithmetic once for every argument:
 
-* `FW`: a scalar that is a constant (`.c`) or a value (`.w`). `FW.val` materializes it (a constant is one `SET`), `FW.msg` gives it as a Keccak message cell (a zero is the padding run's).
+* `FW`: a scalar that is a constant (`.c`) or a value (`.w`). `FW.val` materializes it (a constant is one `SET`).
 * `Ex`: a field expression over constants (`.c`; `.g k` is `g^k`), values (`.w`; a frame cell `.v`), pointers (`.sh p k` is `p · g^k`) and actions (`.act`, a heap read `.ld`), built with `.add`, `.mul`, `.pow`. `Ex.lower` gives its value, `Ex.into d` writes it into the cell `d`, `Ex.bind` gives it as an `FW`. All three fold: a constant subexpression is computed by Lean, a sum with a constant `0` or a product with a constant `1` is its other operand, and nothing else is rewritten, except that a product of one `.w` value and `g`-powers is that pointer (`B.shifted`); the operands' instructions are emitted left to right, each constant set where its operand is lowered.
 
 So `acc := ← (acc.ex.add t.ex).bind` in a loop from `acc := .c 0` emits nothing at the first iteration (the sum is `t`) and one `XOR` at each later one.
@@ -69,11 +69,6 @@ def val : FW → B Word
 def ex : FW → Ex
   | .c e => .c e
   | .w x => .w x
-
-/-- As a Keccak message cell: a constant `0` is the padding run's zero, another constant is set. -/
-def msg : FW → B Msg
-  | .c e => if e == 0 then pure .zero else do return .cell (← B.const e).v
-  | .w x => pure (.cell x.v)
 
 end FW
 

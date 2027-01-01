@@ -93,8 +93,8 @@ pub(super) fn digit_hints(codeword: &[u8], group: usize, base: usize) -> Vec<F19
     codeword.chunks(group).map(|digits| count(index(digits))).collect()
 }
 
-/// A randomizer as the guest hints it, where the message digest's input holds it: a word of its first 16 bytes, then one
-/// of its last four.
+/// A randomizer as the guest hints it, where the message digest's input holds it: a word of its first 16 bytes, then
+/// one of its last four.
 pub(super) fn randomizer_cells(r: &[u8; lx::N]) -> [F192; 2] {
     [bytes_word(&r[..16]), bytes_word(&r[16..])]
 }

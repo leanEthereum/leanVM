@@ -31,7 +31,7 @@ from admissibility, or from how the witness is read:
   boundary reads, so the memory lookup puts the input's words in cells `g^0` and `g^1` of the image
   (`input_reads_sound`), which are the cells `publicInputOf` reads (`imageOf_witnessOf`);
 * the caps from admissibility. The index column, the seed rows and the bytecode rows are no
-  conjuncts of `SatisfiedBy` any more: the witness's preallocated blocks match their fixed columns
+  conjuncts of `SatisfiedBy`: the witness's preallocated blocks match their fixed columns
   by construction (`witnessOf`), and the statement derives the three from them;
 * **the `KECCAK` validity** (`keccakTableValid_witnessOf`) from the Keccak clause. A `KECCAK`
   row's input lanes and flag word are read off `QKECCAK`'s slots; its output words and
@@ -198,9 +198,11 @@ private theorem keccakRow_stack (x : Fin (s.rows 5)) :
     simp only [KeccakRow.lanes, KeccakRegion.state, laneState, Vector.getElem_ofFn, Nat.zero_add]
     rw [keccakRowAt_lin, keccakCell prog s q x _ (by omega)]
     exact congrArg K.lane (column_inCol prog s q ⟨l, hl⟩ y)
-  · rw [keccakRowAt_fword, keccakCell prog s q x lit% keccakFlagAt (by norm_num)]
-    exact column_spare prog s q ⟨opIdx 5, ⟨lit% keccakFlagAt, by rw [width_keccak]; omega⟩⟩
-      ⟨rfl, by decide, by decide⟩ y
+  · rw [keccakRowAt_fword, keccakCell prog s q x lit% keccakFlagAt (by norm_num),
+      show Verifier.flagSlot = Verifier.wholeSlot (lit% keccakFlagAt - lit% keccakOutputWords) by
+        decide]
+    exact column_wholeSlot prog s q ⟨opIdx 5, ⟨lit% keccakFlagAt, by rw [width_keccak]; omega⟩⟩
+      ⟨rfl, by decide⟩ (by decide) y
 
 /-- **The `KECCAK` validity.** On a stack whose Keccak region satisfies the Keccak predicate, the
 `KECCAK` table of the witness read off it is valid: a row's output words are the derived columns,
