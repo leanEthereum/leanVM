@@ -59,7 +59,7 @@ noncomputable def olLin (S : KeccakState) (rounds : List (E × E)) (v e : E) (lp
 /-- The run of the state after the last of `m` rounds, for the iterations from `j` on with their
 first frame at `fp`: in the last iteration's frame. -/
 def olEnd (fs : FnId → ℕ) (cert : FnId → V → ℕ) (m j fp : ℕ) : ℕ :=
-  fp + (m - 1 - j) * fs fn_idx% «verify_keccak_loop0» + cert fn_idx% «verify_keccak_loop0» (.n 40)
+  fp + (m - 1 - j) * fs fn_idx% «verify_keccak_loop0» + cert fn_idx% «verify_keccak_loop0» (.n 38)
 
 /-- **The loop's results**, its frame at `fp`: nothing returned, the run of the final state at
 `tE' = olEnd fs cert m 0 fp` its layout, its demand the `5m` words after the first record, the last
