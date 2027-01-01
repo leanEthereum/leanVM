@@ -95,7 +95,7 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \paragraph{Commitment.}
 
 \begin{enumerate}
-\item \textbf{Prover.} Stack (\S\ref{sec:stacking}) into $q$ (largest first): the three memory limbs, the two finalize (memory / bytecode) counts, the committed Keccak states $\qkeccak$ (\S\ref{sec:tab-keccak}) and every table's committed columns, and send its Merkle root commitment (Annex~\ref{annex:pcs}).
+\item \textbf{Prover.} Stack (\S\ref{sec:stacking}) into $q$ (largest first): the three memory limbs, the two finalize (memory / bytecode) counts, the committed Keccak states $\qkeccak$ (\S\ref{keccak:segments}) and every table's committed columns, and send its Merkle root commitment (Annex~\ref{annex:pcs}).
 \item \textbf{Verifier.} Receives the Merkle root commitment to $q$.
 \item \textbf{Prover \& Verifier.} The verifier samples the out-of-domain (OOD) challenge $z_0\in\E^{\nv_0}$, and the prover sends the evaluation of the committed stack at $z_0$.
 \end{enumerate}
