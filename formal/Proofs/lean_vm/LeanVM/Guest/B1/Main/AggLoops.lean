@@ -40,6 +40,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
@@ -145,14 +146,11 @@ theorem cells_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S
 `capOf`, `KECCAK` cells. -/
 theorem permFrom_of_reads {q : E} {S : KeccakState} {rate : List E} {k : KeccakState → Prop}
     (hq : ReadsAt rd q (cellsList S)) (hz : ∀ w ∈ rate, w.limb 2 = 0)
-    (hk : k (keccakF1600 (stateOfCells (cells13 (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
+    (hk : k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
   refine ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
-    _, hq 11 (by simp [cellsList]), _, hq 12 (by simp [cellsList]), (topsZero_iff _ _).mpr ⟨fun w hw ↦ ?_, hk⟩⟩
-  rcases List.mem_append.mp hw with hw | hw
-  · exact hz w hw
-  · simp only [cellsList, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_cons,
-      List.not_mem_nil, or_false] at hw
-    rcases hw with rfl | rfl | rfl | rfl | rfl <;> exact cellsOfState_limb2 _ _ _
+    _, hq 11 (by simp [cellsList]), _, hq 12 (by simp [cellsList]),
+    (reads0_iff _ _ _).mpr ⟨hz, ⟨?_, rfl⟩, hk⟩⟩
+  exact capOf_limb2 S
 
 /-- **Packed blocks read and permuted, completely**: on the words at the sources and their honest
 top limbs, `K` of the chain of the blocks' permutations. -/

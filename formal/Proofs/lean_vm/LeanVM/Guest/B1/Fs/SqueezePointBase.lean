@@ -24,7 +24,7 @@ no_rate, 0)`: a permutation of the zero rate, the pad run's zeros), storing each
 and returns a pointer to the last state.
 
 `vc` computes each deployed function's condition with each permutation's thirteen output cells
-left as words the permutation writes (`KeccakWrites`, the rule `keccakWrites_all` erased), so that
+left as words the permutation writes (`KeccakWrites`, the rule `keccakWrites_0` erased), so that
 each permutation reads five words rather than the whole chain before it: `first` stored, the five
 words loaded through `fs0`, then round by round the permutation of the zero rate over the five
 cells `8..12` of the run before it (`runCap`) and its challenge stored, then the returned run.
@@ -37,6 +37,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
 
 @[expose] public section
 
@@ -47,16 +48,8 @@ def runCap (ys : List E) : List E := [ys.getD 8 0, ys.getD 9 0, ys.getD 10 0, ys
 theorem keccakWrites_fs (O : KeccakState) (y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 : E) :
     KeccakWrites fsFlags O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
       [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] = cellsList O := by
-  change (∀ c : Fin 13, c.val < 13 → _ = cellsOfState O false c) ↔ _
-  constructor
-  · intro h
-    simp only [cellsList, List.cons.injEq, and_true]
-    exact ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide),
-      h 5 (by decide), h 6 (by decide), h 7 (by decide), h 8 (by decide), h 9 (by decide),
-      h 10 (by decide), h 11 (by decide), h 12 (by decide)⟩
-  · intro h c _
-    rw [h]
-    fin_cases c <;> rfl
+  rw [keccakWrites_0 rfl]
+  simp only [cellsList, List.cons.injEq, and_true]
 
 /-- **The words a Fiat-Shamir permutation writes**, named by thirteen existentials, are its state's
 cells. -/
@@ -77,9 +70,9 @@ named, its challenge stored at `point[k + 1]`; then the returned run. -/
 def SpfR (rd : Reader) (point : E) (rets : List E) : ℕ → ℕ → List E → Prop
   | _, 0, ys => ∃ x, IsInK x ∧ (∀ j < 13, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w →
       w = ys.getD j 0) ∧ [x] = rets
-  | k, n + 1, ys => topsZero (runCap ys)
+  | k, n + 1, ys => reads0 [] (runCap ys)
       (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
-        KeccakWrites fsFlags (keccakF1600 (stateOfCells (cells13 ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false))
+        KeccakWrites fsFlags (keccakF1600 (stateOfCells (cellsOf ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false))
           [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ∧
         LoadHolds rd point (k + 1) (y0 + y * y * y1) ∧
         SpfR rd point rets (k + 1) n [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12])
@@ -95,17 +88,17 @@ private theorem cellsList_challenge (S : KeccakState) :
 /-- **A round of `SpfR`** from a run whose capacity `c` permutes as `S0`'s sponge with nothing
 waiting: the challenge of `Fs.perm` stored, the rest from its run. -/
 private theorem spfR_succ (rd : Reader) (point : E) (rets : List E) (k n : ℕ) (ys c : List E)
-    (S0 : KeccakState) (hc : runCap ys = c) (ht : ∀ w ∈ c, w.limb 2 = 0)
+    (S0 : KeccakState) (hc : runCap ys = c)
+    (ht : (∀ w ∈ c, w.limb 2 = 0) ∧ (c.getD 0 0).limb 1 = 0)
     (h : permOf (rateOf [] ++ c) = (⟨S0, []⟩ : Fs).perm) :
     SpfR rd point rets k (n + 1) ys ↔ LoadHolds rd point (k + 1) (challengeOf (⟨S0, []⟩ : Fs).perm) ∧
       SpfR rd point rets (k + 1) n (cellsList (⟨S0, []⟩ : Fs).perm) := by
-  have hO : keccakF1600 (stateOfCells (cells13 ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false) =
+  have hO : keccakF1600 (stateOfCells (cellsOf ([0, 0, 0, 0, 0, 0, 0, 0] ++ runCap ys)) false) =
       (⟨S0, []⟩ : Fs).perm := by
     rw [← h, rateOf_nil, hc]
     rfl
-  have hT : ∀ P : Prop, topsZero (runCap ys) P ↔ P := fun P ↦ by
-    rw [topsZero_iff, hc]
-    exact and_iff_right ht
+  have hT : ∀ P : Prop, reads0 [] (runCap ys) P ↔ P := fun P ↦ by
+    rw [reads0_iff, hc, and_iff_right (by simp), and_iff_right ht]
   rw [SpfR, hT]
   refine (kw_exists _ fun ys ↦ LoadHolds rd point (k + 1) (ys.getD 0 0 + y * y * ys.getD 1 0) ∧
     SpfR rd point rets (k + 1) n ys).trans ?_
@@ -120,8 +113,7 @@ private theorem spfR_cellsList (rd : Reader) (point : E) (rets : List E) :
   | 0, k, S => by
     simp only [SpfR, Fs.squeezeN, readsAt_nil, true_and, RetRun]
   | n + 1, k, S => by
-    rw [spfR_succ rd point rets k n (cellsList S) (capOf S) S rfl
-      (by simp only [capOf, List.mem_cons, List.not_mem_nil, or_false]; rintro w (rfl | rfl | rfl | rfl | rfl) <;> rfl)
+    rw [spfR_succ rd point rets k n (cellsList S) (capOf S) S rfl (reads0_capOf S)
       (permOf_carried S []),
       spfR_cellsList rd point rets n (k + 1)]
     simp only [Fs.squeezeN_succ, Fs.squeeze]
@@ -135,12 +127,12 @@ theorem spf_iff (n : ℕ) (hn : 2 ≤ n) (rd : Reader) (rets : List E) {fs0 firs
     C ↔ MeaningSqueezePointFrom n rd [fs0, first, point] rets := by
   obtain ⟨m, hm⟩ : ∃ m, n - 1 = m + 1 := ⟨n - 2, by omega⟩
   have hs : ∀ w0 w1 w2 w3 w4 : E, (w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧
-      w4.limb 2 = 0) → (SpfR rd point rets 0 (m + 1) [0, 0, 0, 0, 0, 0, 0, 0, w0, w1, w2, w3, w4] ↔
+      w4.limb 2 = 0 ∧ w0.limb 1 = 0) → (SpfR rd point rets 0 (m + 1) [0, 0, 0, 0, 0, 0, 0, 0, w0, w1, w2, w3, w4] ↔
       ReadsAt rd (point * gen ^ 1) ((Fs.ofWords [w0, w1, w2, w3, w4]).squeezeN (m + 1)).1 ∧
         RetRun rd ((Fs.ofWords [w0, w1, w2, w3, w4]).squeezeN (m + 1)).2.state fun x ↦ [x] = rets) := by
-    rintro w0 w1 w2 w3 w4 ⟨t0, t1, t2, t3, t4⟩
+    rintro w0 w1 w2 w3 w4 ⟨t0, t1, t2, t3, t4, t5⟩
     rw [spfR_succ rd point rets 0 m _ [w0, w1, w2, w3, w4] _ rfl
-      (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro w (rfl | rfl | rfl | rfl | rfl) <;> assumption)
+      ⟨by simp [t0, t1, t2, t3, t4], t5⟩
       (permOf_ofCap [w0, w1, w2, w3, w4] []),
       spfR_cellsList rd point rets m 1]
     simp only [Fs.ofWords, Fs.squeezeN_succ, Fs.squeeze]
@@ -149,10 +141,10 @@ theorem spf_iff (n : ℕ) (hn : 2 ≤ n) (rd : Reader) (rets : List E) {fs0 firs
   simp only [capAt_iff]
   constructor
   · rintro ⟨h0, w0, h8, w1, h9, w2, h10, w3, h11, w4, h12, hr⟩
-    have ht : w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w4.limb 2 = 0 := by
+    have ht : w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w4.limb 2 = 0 ∧ w0.limb 1 = 0 := by
       have h := hr
       rw [SpfR] at h
-      exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
+      exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
     obtain ⟨hr, hret⟩ := (hs w0 w1 w2 w3 w4 ht).mp hr
     obtain ⟨p, hp, hret⟩ := retRun_iff.mp hret
     exact ⟨_, ⟨w0, w1, w2, w3, w4, rfl, h8, h9, h10, h11, h12, ht⟩,

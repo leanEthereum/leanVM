@@ -20,14 +20,10 @@ open NativeVm.Model NativeRustcVmArm.Ring NativeRustcVm.Bus NativeRustcVm.Layout
 
 public section
 
-theorem allOf_of {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ a ∈ l, P a) → AllOf P l
-  | [], _ => trivial
-  | a :: _, h => ⟨h a (List.mem_cons_self ..), allOf_of fun b hb ↦ h b (List.mem_cons_of_mem _ hb)⟩
-
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     (h : FormsAt d a G) (hs : Same d d' a formsBytes) : FormsAt d' a G := by
-  have hf : formBufBytes = 7912 := rfl
+  have hf := formBufBytes_eq
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size

@@ -35,6 +35,8 @@ inductive CdName where
   | entries | ng | bigs | groups | rest | c0 | c1 | d0 | d1 | tn
   /-- Cell `j` of the empty message's blocks' states. -/
   | run (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded CdName where
@@ -49,13 +51,14 @@ instance : Coded CdName where
     | .d0 => 7
     | .d1 => 8
     | .tn => 9
-    | .run j => 10 + j
+    | .run j => 10 + 2 * j
+    | .half j => 11 + 2 * j
 
 /-- **`claim_list_digest(entries, n_g)`.** -/
 def cdRef : Func CdName where
   params := [.entries, .ng]
   body := [.ifNz (.add (.v .ng) (.const (word 1 0)))
-      (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])
+      (sponge (fun j => .v (.run j)) (fun j => .v (.half j)) [] 0 [.v .d0, .v .d1])
       [.call fn_idx% «list_split» (fun rd => coreProgram.Rel rd fn_idx% «list_split») [.v .ng]
           [.v .bigs, .v .groups, .v .rest],
         .call fn_idx% «claim_list_chain» (fun rd => coreProgram.Rel rd fn_idx% «claim_list_chain»)
@@ -83,7 +86,7 @@ theorem cdRef_sem (rd : Reader) (args rets : List E) :
     obtain ⟨⟨hK, hz, hnz⟩, htn⟩ := hb
     refine ⟨hK, fun h => ?_, fun h => ?_, _, htn⟩
     · simpa [Tm.eval] using sponge_hashR (rd := rd) (tk := fun j => .v (CdName.run j))
-        (msg := []) (out := [.v .d0, .v .d1]) rfl (hz h)
+        (sp := fun j => .v (CdName.half j)) (msg := []) (out := [.v .d0, .v .d1]) rfl (by simp) (hz h)
     · obtain ⟨hls, hch, h0, h1⟩ := hnz h
       refine ⟨ρ .bigs, ρ .groups, ρ .rest, hls, ?_⟩
       show coreProgram.Rel rd fn_idx% «claim_list_chain» _ [ρ .d0, ρ .d1]
@@ -94,13 +97,14 @@ theorem cdRef_sem (rd : Reader) (args rets : List E) :
       match args, rets, hm with
       | [e, ng], [d0, d1], _ => exact ⟨e, ng, d0, d1, rfl, rfl⟩
     obtain ⟨hK, hz, hnz, tn, htn⟩ := hm
-    obtain ⟨f, hf⟩ : ∃ f : ℕ → E, ng + 1 = 0 → ∀ ρ : CdName → E, ρ .d0 = d0 → ρ .d1 = d1 →
-        (∀ j, ρ (.run j) = f j) → Cmd.SatList rd ρ (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1]) := by
+    obtain ⟨f, w, hf⟩ : ∃ f w : ℕ → E, ng + 1 = 0 → ∀ ρ : CdName → E, ρ .d0 = d0 → ρ .d1 = d1 →
+        (∀ j, ρ (.run j) = f j) → (∀ j, ρ (.half j) = w j) →
+          Cmd.SatList rd ρ (sponge (fun j => .v (.run j)) (fun j => .v (.half j)) [] 0 [.v .d0, .v .d1]) := by
       by_cases h : ng + 1 = 0
-      · obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j)) (msg := [])
-          (out := [.v .d0, .v .d1]) rfl rfl (hz h)
-        exact ⟨f, fun _ ρ h0 h1 hr => hf ρ rfl (by simp [Tm.eval, h0, h1]) fun j => hr j⟩
-      · exact ⟨fun _ => 0, fun h' => absurd h' h⟩
+      · obtain ⟨f, w, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j))
+          (sp := fun j => .v (CdName.half j)) (msg := []) (out := [.v .d0, .v .d1]) rfl (by simp) rfl (hz h)
+        exact ⟨f, w, fun _ ρ h0 h1 hr hh => hf ρ rfl (by simp [Tm.eval, h0, h1]) (fun j => hr j) fun j => hh j⟩
+      · exact ⟨fun _ => 0, fun _ => 0, fun h' => absurd h' h⟩
     obtain ⟨b, g, r, hbgr⟩ : ∃ b g r, ng + 1 ≠ 0 →
         coreProgram.Rel rd fn_idx% «list_split» [ng] [b, g, r] ∧
           coreProgram.Rel rd fn_idx% «claim_list_chain» [e, ng, b, g, r] [d0, d1] := by
@@ -110,11 +114,11 @@ theorem cdRef_sem (rd : Reader) (args rets : List E) :
         exact ⟨b, g, r, fun _ => ⟨h1, h2⟩⟩
     let ρ : CdName → E := fun
       | .entries => e | .ng => ng | .bigs => b | .groups => g | .rest => r | .c0 => d0 | .c1 => d1
-      | .d0 => d0 | .d1 => d1 | .tn => tn | .run j => f j
+      | .d0 => d0 | .d1 => d1 | .tn => tn | .run j => f j | .half j => w j
     refine ⟨ρ, rfl, ?_, rfl⟩
     simp only [cdRef, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, List.map_cons,
       List.map_nil, Tm.eval, word_one]
-    refine ⟨⟨hK, fun h => hf h ρ rfl rfl fun _ => rfl, fun h => ?_⟩, htn⟩
+    refine ⟨⟨hK, fun h => hf h ρ rfl rfl (fun _ => rfl) fun _ => rfl, fun h => ?_⟩, htn⟩
     obtain ⟨h1, h2⟩ := hbgr h
     exact ⟨h1, h2, rfl, rfl⟩
 

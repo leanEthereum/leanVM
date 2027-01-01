@@ -48,7 +48,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 variable {rd : Reader}
 
 /-- The loop's rate: the two coefficients' cells (`fsNextT`'s at `12` and `21`), then the
-padding run's zeros. -/
+padding run's zero. -/
 def openRate : List V := rateIns 2 [.n 18, .n 20, .n 27, .n 29] 36
 
 /-- The loop's body. -/
@@ -57,7 +57,7 @@ def openLoopT : List Stmt :=
     .atom (.mul (.n 8) (.n 7) (.n 0)), .atom (.mul (.n 9) (.n 2) (.n 8)),
     .atom (.load (.n 10) (.n 9) 0), .atom (.load (.n 11) (.n 9) 1)] ⧺
   fsNextT (.n 11) 0 12 ⧺ fsNextT (.n 11) 1 21 ⧺ stLoadT (.n 10) 30 ⧺ padRunT 35 ⧺
-  [permA (openRate ++ vRun 30 5) (vRun 40 13) 36] ⧺ challengeT (.n 40) (.n 41) 53 ⧺
+  [permA (openRate ++ vRun 30 5) (vRun 40 13)] ⧺ challengeT (.n 40) (.n 41) 53 ⧺
   [.atom (.mul (.n 56) (.n 3) (.n 0)), .atom (.load (.n 55) (.n 56) 0),
     .atom (.const (.n 57) (word 1 0)), .atom (.add (.n 58) (.n 57) (.n 55)),
     addrT 59 (vRun 40 13), .atom (.load (.n 59) (.n 9) 5), .atom (.const (.n 60) (word 4 0)),
@@ -124,22 +124,20 @@ theorem rec_shift {R : E} {j k : ℕ} {v : E} (h : LoadHolds rd (R * gen ^ (5 * 
   rw [loadHolds_mul_gen_pow] at h ⊢
   rwa [show 5 * (j + 1) + k = 5 * j + (5 + k) by ring]
 
-theorem word_g2' : word 4 0 = gen ^ 2 := by
-  rw [show (4 : ℕ) = 2 ^ 2 from rfl]; exact word_two_pow (by decide)
+theorem word_g2' : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by decide)
 
 /-- **The round's squeeze**: on the two coefficients packed from `12` and `21`, the padding run
 at `35` and the capacity loaded through the record's pointer naming `S`, the permutation writes the
 run of the sponge with both waiting, and the challenge at `55` is its squeeze. -/
 theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13 dsObserve)
     (p21 : FsPackOk σ (.n 21) 22 dsObserve) (hz : PadRunOk σ 35) (hc : CapV σ (vRun 30 5) S)
-    (hk : (Atom.keccak (openRate ++ vRun 30 5 ++ zeroSlots 36) (vRun 40 13) fsFlags).Holds rd σ)
+    (hk : (Atom.keccak (openRate ++ vRun 30 5) (vRun 40 13) fsFlags).Holds rd σ)
     (hch : ChallengeOk σ (.n 40) (.n 41) 53) :
     σ (.n 55) = (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.1 ∧
       RunOf σ (vRun 40 13)
         (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.state ∧
       (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.pend = [] := by
-  have hz36 : σ (.n 36) = 0 ∧ σ (.n (36 + 1)) = 0 := ⟨hz.2.1, hz.2.2.1⟩
-  have htop := permV_cells (ins := openRate ++ vRun 30 5) (by simp [openRate, rateIns]) hz36 hk
+  have htop := permV_cells (ins := openRate ++ vRun 30 5) (by simp [openRate, rateIns]) hk
   have c12 := fsNext_scalar p12 (htop (.n 18) (by simp [openRate, rateIns]))
   have c21 := fsNext_scalar (b := 21) p21 (htop (.n 27) (by simp [openRate, rateIns]))
   have habs : ((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve =
@@ -147,10 +145,10 @@ theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13
     simp [Fs.absorb, rateScalars]
   have hr : openRate.map σ = rateOf [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)] :=
     rateIns_words (ps := [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)])
-      (rate := [.n 18, .n 20, .n 27, .n 29]) (z := 36) (by simp) (by simp) hz (by omega)
+      (rate := [.n 18, .n 20, .n 27, .n 29]) (z := 36) (by simp) hz.2.1
       (by simp only [List.length_cons, List.length_nil, List.take, List.map_cons, List.map_nil,
         pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append, ← c12, ← c21])
-  have hrun := permV (s := ⟨S, [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)]⟩) hr hc hz36 hk
+  have hrun := permV (s := ⟨S, [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)]⟩) hr hc hk
   rw [habs]
   exact ⟨Tables.runOf_challenge hrun hch, hrun, rfl⟩
 

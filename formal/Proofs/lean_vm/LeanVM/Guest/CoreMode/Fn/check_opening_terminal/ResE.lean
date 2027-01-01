@@ -109,7 +109,7 @@ theorem dimFacts_cot {c : FnId × ℕ × ℕ × List (ℕ × ℕ)} (hc : c ∈ C
   · exact ⟨rfl, rfl, Or.inr ⟨rfl, rfl⟩⟩
 
 theorem claimSrc_lt (j : ℕ) : B1.Tables.claimKappaSrc.getD j 0 < 8 := by
-  have h : B1.Tables.claimKappaSrc.all (· < 8) = true := by decide
+  have h : B1.Tables.claimKappaSrc.all (· < 8) = true := by decide +kernel
   rw [List.getD_eq_getElem?_getD]
   cases hj : B1.Tables.claimKappaSrc[j]? with
   | none => simp

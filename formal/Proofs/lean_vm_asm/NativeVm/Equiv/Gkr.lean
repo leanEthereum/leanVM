@@ -4,7 +4,7 @@ public import NativeVm.Equiv.Transcript
 public import NativeVm.Model.Gkr
 
 /-!
-# Phase 3a: the bus's GKR walk simulates the statement's
+# The bus's GKR walk simulates the statement's
 
 `gkrStep`, `gkrLayers` and `verifyGkrGrandProducts` (`NativeVm/Model/Gkr.lean`) against the
 statement's of the same names, the walk's state related through `GkrStateW.toSpec` (the trees'

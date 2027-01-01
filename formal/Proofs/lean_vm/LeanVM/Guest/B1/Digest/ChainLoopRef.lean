@@ -42,6 +42,8 @@ inductive LpName where
   | run (j : ℕ)
   /-- Cell `j` the last block writes. -/
   | out (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded LpName where
@@ -50,10 +52,11 @@ instance : Coded LpName where
     | .n => 1
     | .chain => 2
     | .ent => 3
-    | .cell i => 4 * i + 4
-    | .rc c => 4 * c + 5
-    | .run j => 4 * j + 6
-    | .out j => 4 * j + 7
+    | .cell i => 5 * i + 4
+    | .rc c => 5 * c + 5
+    | .run j => 5 * j + 6
+    | .out j => 5 * j + 7
+    | .half j => 5 * j + 8
 
 /-- The record `chain · x^KECCAK_STATE`. -/
 def lpSt : Tm LpName := .mul (.v .chain) ((Tm.v .x).powC keccakState)
@@ -69,7 +72,8 @@ it, the new state stored in the next record. -/
 def lpFrame (G nb : ℕ) : List (Cmd LpName) :=
   unroll 0 (claimCells * G) (fun i => [.load (.v (.cell i)) (lpBlk G) (slotAt i)]) ++
     recLoads .rc lpSt 0 ++
-    chainC (recTms .rc) (fun j => .v (.run j)) (lpMsg (claimCells * G)) nb false (recTms .out) ++
+    absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+      (lpMsg (claimCells * G)) nb (recTms .out) 0 ++
     recLoads .out lpSt keccakState
 
 /-- The next counter, `x · g`. -/
@@ -87,7 +91,7 @@ def lpRef (G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop)
 state `init`, the state they end on in the record after `st`. -/
 def FrameChainM (G nb : ℕ) (rd : Reader) (st blk : E) (init : List E) : Prop :=
   ∃ cells : List E, cells.length = claimCells * G ∧ SlotsAt rd blk cells ∧
-    ∃ out, ChainR init cells nb false out ∧ RecAt rd (st * gen ^ keccakState) out
+    ∃ out, ChainR init cells nb 0 out ∧ RecAt rd (st * gen ^ keccakState) out
 
 /-- **Frame `x` of a claim-list loop**: the record `chain · x^KECCAK_STATE`'s state `init`, and the
 frame's hash continuing it. -/
@@ -113,12 +117,13 @@ private theorem lpMsg_eval (ρ : LpName → E) (n : ℕ) :
 
 /-- A frame calls no function. -/
 theorem lpFrame_callsOk (G nb : ℕ) : Cmd.CallsOk C rd (lpFrame G nb) := by
-  simp only [lpFrame, chainC, recLoads, Cmd.callsOk_append, Cmd.callsOk_unroll]
-  exact ⟨⟨⟨fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩,
-    fun _ _ _ => ⟨trivial, trivial⟩⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩
+  simp only [lpFrame, recLoads, Cmd.callsOk_append, Cmd.callsOk_unroll, absorbCmds_callsOk]
+  exact ⟨⟨⟨fun _ _ _ => ⟨trivial, trivial⟩, fun _ _ _ => ⟨trivial, trivial⟩⟩, trivial⟩,
+    fun _ _ _ => ⟨trivial, trivial⟩⟩
 
 /-- A frame's commands: its cells read, the record's state, their chain, the new state stored. -/
 private theorem lpFrame_fwd {ρ : LpName → E} {G nb : ℕ} (hG : 1 ≤ G)
+    (hB : 17 * nb ≤ 2 * (claimCells * G))
     (h : Cmd.SatList rd ρ (lpFrame G nb)) : LoopFrameM G nb rd (ρ .chain) (ρ .ent) (ρ .x) := by
   rw [lpFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll,
     recLoads_iff, recLoads_iff, lpSt_eval, recAt_zero] at h
@@ -127,26 +132,28 @@ private theorem lpFrame_fwd {ρ : LpName → E} {G nb : ℕ} (hG : 1 ≤ G)
     fun i hi => ?_, _, ?_, hs⟩
   · have := hr i (Nat.zero_le _) (by simpa using hi)
     simpa [Cmd.SatList, Cmd.Sat, Tm.eval, lpBlk_eval ρ hG] using this
-  · have := chainC_chainR hc
+  · have := absorbCmds_chainR (splitVars_of (by simpa [lpMsg] using hB) (by simp [lpMsg])) hc
     rwa [lpMsg_eval] at this
 
 /-- A frame's meaning gives its commands, for a valuation of its names chosen from it. -/
-private theorem lpFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent x : E}
+private theorem lpFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) (hB : 17 * nb ≤ 2 * (claimCells * G)) {chain ent x : E}
     (h : LoopFrameM G nb rd chain ent x) (n : E) :
     ∃ ρ : LpName → E, ρ .x = x ∧ ρ .n = n ∧ ρ .chain = chain ∧ ρ .ent = ent ∧
       Cmd.SatList rd ρ (lpFrame G nb) := by
   obtain ⟨init, hinit, cells, hl, hrd, out, hch, hst⟩ := h
-  obtain ⟨f, hf⟩ := chainC_of_chainR (rd := rd) (st := recTms LpName.rc) (tk := fun j => .v (.run j))
-    (P := lpMsg (claimCells * G)) (out := recTms LpName.out) hch
+  obtain ⟨f, w, hf⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms LpName.rc)
+    (tk := fun j => .v (.run j)) (sp := fun j => .v (LpName.half j))
+    (P := lpMsg (claimCells * G)) (out := recTms LpName.out)
+    (splitVars_of (by simpa [lpMsg] using hB) (by simp [lpMsg])) hch
   let ρ : LpName → E := fun
     | .x => x | .n => n | .chain => chain | .ent => ent
-    | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => f j | .out j => out.getD j 0
+    | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => f j | .half j => w j | .out j => out.getD j 0
   have hi : (recTms LpName.rc).map (Tm.eval ρ) = init := recTms_of hinit.1 fun _ => rfl
   have ho : (recTms LpName.out).map (Tm.eval ρ) = out := recTms_of hst.1 fun _ => rfl
   refine ⟨ρ, rfl, rfl, rfl, rfl, ?_⟩
   rw [lpFrame, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll,
     recLoads_iff, recLoads_iff, lpSt_eval, recAt_zero, hi, ho]
-  refine ⟨⟨⟨fun i _ hi => ?_, hinit⟩, hf ρ hi ?_ ho fun _ => rfl⟩, hst⟩
+  refine ⟨⟨⟨fun i _ hi => ?_, hinit⟩, hf ρ hi ?_ ho (fun _ => rfl) fun _ => rfl⟩, hst⟩
   · have := hrd i (by omega)
     simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat]
     rw [lpBlk_eval ρ hG]
@@ -158,7 +165,8 @@ private theorem lpFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent x : E}
 
 /-- **A claim-list loop's body, its self-call under `C`**: frame `x`, then the call at `x · g`
 unless `x · g = n`. -/
-theorem lpRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → List E → List E → Prop)
+theorem lpRef_semC (G nb : ℕ) (hG : 1 ≤ G) (hB : 17 * nb ≤ 2 * (claimCells * G))
+    (self : FnId) (R : Reader → List E → List E → Prop)
     (x n e c : E) :
     (lpRef G nb self R).SemC C rd [x, n, e, c] [] ↔
       LoopFrameM G nb rd c e x ∧ IsInK (x * gen + n) ∧
@@ -172,13 +180,13 @@ theorem lpRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → Lis
     simp only [Cmd.satListC_cons, Cmd.satListC_nil, and_true, Cmd.SatC] at hc
     obtain ⟨hK, -, hcall⟩ := hc
     have hnx : Tm.eval ρ lpNext = ρ .x * gen := lpNext_eval ρ
-    refine ⟨lpFrame_fwd hG hf, ?_, fun h => ?_⟩
+    refine ⟨lpFrame_fwd hG hB hf, ?_, fun h => ?_⟩
     · rw [← hnx]; exact hK
     · rw [← hnx] at h
       have := hcall h
       rw [← hnx]; exact this
   · rintro ⟨hf, hK, hcall⟩
-    obtain ⟨ρ, h1, h2, h3, h4, hs⟩ := lpFrame_bwd hG hf n
+    obtain ⟨ρ, h1, h2, h3, h4, hs⟩ := lpFrame_bwd hG hB hf n
     have hnx : Tm.eval ρ lpNext = x * gen := by rw [lpNext_eval, h1]
     refine ⟨ρ, by simp [lpRef, h1, h2, h3, h4], ?_, rfl⟩
     rw [lpRef, Cmd.satListC_append, Cmd.satListC_iff _ (lpFrame_callsOk G nb)]

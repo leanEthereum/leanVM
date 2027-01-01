@@ -27,13 +27,14 @@ def windowS : SState :=
   init [(64, false)] .sp [] [] []
     [(.bin .add .W64 (.label NativeRustcVmArm.Vm.Symbols.rodata2Label) (shl 6 .X8), (0, 0))]
 
-def firstSetupS : SState := init [(1344, true), (64, false)] (.ptr 0 0) [(.X13, .ptr 1 0)]
+def firstSetupS : SState := init [(1344, true), (64, false)] (.ptr 0 0) [(.X11, .ptr 1 0)]
 
-def firstScalarS : SState := init [(1344, true), (24, false)] (.ptr 0 0) [(.X10, .ptr 1 0)]
+def firstScalarS : SState := init [(1344, true), (24, false)] (.ptr 0 0) [(.X9, .ptr 1 0)]
 
 def secondSetupS : SState := init [(1344, true), (64, false)] (.ptr 0 0) [(.X12, .ptr 1 0)]
 
-def bitS : SState := init [(1344, true), (24, false)] (.ptr 0 0) [(.X23, .ptr 1 0)]
+/-- A block of a bit loop: the bit's weight at `p`. -/
+def bitS (p : XReg) : SState := init [(1344, true), (24, false)] (.ptr 0 0) [(p, .ptr 1 0)]
 
 def secondRecordS : SState :=
   init [(1344, true), (64, false)] (.ptr 0 0) [] [] [] [(.load 0 64 8, (1, 0))]
@@ -53,18 +54,18 @@ sym_block e4 := exec b4 windowS
 sym_block e5 := exec b5 regsS
 sym_block e6a := exec (b6.take 8) firstSetupS
 sym_block e6b := exec (b6.drop 8) firstScalarS
-sym_block e7 := exec b7 bitS
-sym_block e8 := exec b8 bitS
-sym_block e9 := exec b9 bitS
-sym_block e10 := exec b10 bitS
+sym_block e7 := exec b7 (bitS .X25)
+sym_block e8 := exec b8 (bitS .X25)
+sym_block e9 := exec b9 (bitS .X25)
+sym_block e10 := exec b10 (bitS .X25)
 sym_block e11 := exec b11 bodyS
 sym_block e12 := exec b12 secondRecordS
 sym_block e13 := exec b13 regsS
-sym_block e15 := exec b15 bitS
+sym_block e15 := exec b15 (bitS .X23)
 sym_block e14 := exec b14 secondSetupS
-sym_block e16 := exec b16 bitS
-sym_block e17 := exec b17 bitS
-sym_block e18 := exec b18 bitS
+sym_block e16 := exec b16 (bitS .X23)
+sym_block e17 := exec b17 (bitS .X23)
+sym_block e18 := exec b18 (bitS .X23)
 sym_block e19 := exec b19 regsS
 sym_block e20 := exec b20 bodyS
 sym_block e21 := exec b21 bodyS

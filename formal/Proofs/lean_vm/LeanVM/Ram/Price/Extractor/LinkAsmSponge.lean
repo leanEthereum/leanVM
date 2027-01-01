@@ -418,9 +418,9 @@ theorem queryShapes_skSizes : queryShapes skSizes = [] := by
 
 /-! ## Small constants -/
 
-theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c0.price a ≤ 47 := by
+theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c1.price a ≤ 47 := by
   have := op_le_word (o := .modulo) (a := a) (b := 4) (by omega) (by decide)
-  rw [Fin.ofNat.c0.price_eq]; price_omega
+  rw [Fin.ofNat.c1.price_eq]; price_omega
 
 /-- **`publicInputDigest`**: four lanes. -/
 theorem publicInputDigest_price_le (input : PublicInput) :
@@ -433,23 +433,28 @@ theorem publicInputDigest_price_le (input : PublicInput) :
 
 /-! ## The bytecode's words -/
 
+/-- `keccakFlagWord`: two flags built and added. -/
+theorem keccakFlagWord_price_le (f : KeccakFlags) :
+    LeanVM.Ram.Auto.LeanVM.Arithmetization.keccakFlagWord.c0.price f ≤ 400 := by
+  have hF := LeanVM.Ram.Extractor.keccakFlagWord_lt f
+  have h1 := Nat.two_pow_pos f.input.val
+  have h2 := Nat.two_pow_pos (8 + f.output.val)
+  have := op_shl_one_le_word (k := f.input.val) (by omega)
+  have := op_shl_one_le_word (k := 8 + f.output.val) (by omega)
+  have := op_le_word (o := .add) (a := 8) (b := f.output.val) (by norm_num) (by omega)
+  have := op_le_word (o := .add) (a := 2 ^ f.input.val) (b := 2 ^ (8 + f.output.val))
+    (by omega) (by omega)
+  have := op_le_word (o := .bitwiseAnd) (hF.trans (by norm_num))
+    (b := 18446744073709551615) (by norm_num)
+  rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.keccakFlagWord.c0.price_eq]
+  price_omega
+
 theorem busEntry_price_le (i : LeanIsaInstruction) :
     LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
-  | keccak om otail ob8 ocap oout ox flags =>
-    have h2 (a : ℕ) (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
-      have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)
-      rw [Fin.ofNat.c1.price_eq]; price_omega
-    have := h2 0 (by decide); have := h2 1 (by decide)
-    have := finOfNat4_price_le (a := 0) (by decide)
-    have := finOfNat4_price_le (a := 1) (by decide)
-    have := finOfNat4_price_le (a := 2) (by decide)
-    have := finOfNat4_price_le (a := 3) (by decide)
-    have := flagBitsNat_price_le flags.toKeccakFlagBits
-    have := op_le_word (o := .bitwiseAnd)
-      ((LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits).trans (by norm_num))
-      (b := 18446744073709551615) (by norm_num)
+  | keccak os o9 oout flags =>
+    have := keccakFlagWord_price_le flags
     dsimp only; price_omega
   | _ => dsimp only; price_omega
 

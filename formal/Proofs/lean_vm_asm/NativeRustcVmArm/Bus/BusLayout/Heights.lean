@@ -26,18 +26,18 @@ public section
 abbrev hV : Sym := .loadx 1 0 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X10)) 8
 
 /-- `b7`'s slot store: size `j` is the height where `var 0 = j`, else unchanged. -/
-theorem b7_slots : ∀ j < 60, ∀ t < 8, findWrite 0 (8 + 8 * j + t) (Bus.after b7 sL).mem =
+theorem b7_slots : ∀ j < 56, ∀ t < 8, findWrite 0 (8 + 8 * j + t) (Bus.after b7 sL).mem =
     some (.ite (.cmp .eq .W64 (.var 0) (.lit j)) hV (.load 0 (8 + 8 * j) 8), t) := by
   rw [Bus.after_eq run_b7]; decide +kernel
 
 /-- `b7` writes the sizes only. -/
 theorem b7_mem : ((Bus.after b7 sL).mem.all fun w ↦
-    w.r == 0 && decide (8 ≤ w.off) && decide (w.off + w.n ≤ 488)) = true := by
+    w.r == 0 && decide (8 ≤ w.off) && decide (w.off + w.n ≤ 456)) = true := by
   rw [Bus.after_eq run_b7]; decide +kernel
 
 /-- `b7`'s environment: the frame, the layout's heights; `var 0` the size's index `j`. -/
 abbrev envL (st m0 : MachineData) (j : Nat) : Env :=
-  Env.ofMachine st [(fb m0, 2032), (m0.regs.X5.toBitVec + BitVec.ofNat 64 32, 48)]
+  Env.ofMachine st [(fb m0, 1904), (m0.regs.X5.toBitVec + BitVec.ofNat 64 32, 48)]
     fun _ ↦ BitVec.ofNat 64 j
 
 variable [Host] {k : Nat}
@@ -51,7 +51,7 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have hpre' := hpre
   obtain ⟨hS, hnf, -, -, -, hbl, -, hown, -, hBok, -, hLok, -, -, -, -⟩ := hpre
   have hN : busLayoutStack ≤ m0.regs.SP.toNat := hS.2.1
-  have hF : 2032 ≤ busLayoutStack := by decide
+  have hF : 1904 ≤ busLayoutStack := by decide
   have hlt := hI.lt
   have hn54 := pre_n hpre'
   have hBnw := hBok.1.2
@@ -141,14 +141,14 @@ theorem loop_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
         rw [BitVec.toNat_ofNat]
         omega, trivial⟩
       trivial
-      ⟨by show (BitVec.ofNat 64 (nf m0 + i)).toNat < 60; rw [BitVec.toNat_ofNat]; omega,
+      ⟨by show (BitVec.ofNat 64 (nf m0 + i)).toNat < 56; rw [BitVec.toNat_ofNat]; omega,
        by simp only [Sym.eval, Env.ofMachine_regs, UInt64.toNat_toBitVec]; omega, trivial⟩
       trivial
   refine exec_at (infix_of b7_in_code (by simp [b7]) hp) run_b7 hwf2 hpc1' hm2
     fun st2 hm2' hpc2 ↦ ?_
   have hall := b7_mem
   rw [Bus.after_eq run_b7] at hall
-  have hW : ∀ w ∈ (Bus.after b7 sL).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 488 := by
+  have hW : ∀ w ∈ (Bus.after b7 sL).mem, w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 456 := by
     rw [Bus.after_eq run_b7]
     intro w hw'
     have := List.all_eq_true.mp hall w hw'

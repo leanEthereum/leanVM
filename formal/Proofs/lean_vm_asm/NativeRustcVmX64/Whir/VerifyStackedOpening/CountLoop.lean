@@ -6,8 +6,8 @@ public import NativeRustcVmX64.Whir.VerifyStackedOpening.Count
 # `verify_stacked_opening`: the counting loop (x86-64)
 
 From the head `NativeRustcVmX64.Vm.VerifyStackedOpening.label_7` (`b9`, `Head j`): `b9` reads claim `2j`'s column; at most
-`207`, `b10` its `present` bit and claim `2j + 1`'s column, else `NativeRustcVmX64.Vm.VerifyStackedOpening.label_9` (`b13`)
-a zero bit and that column; at most `207`, `NativeRustcVmX64.Vm.VerifyStackedOpening.label_5` (`b7`) claim `2j + 1`'s bit,
+`261`, `b10` its `present` bit and claim `2j + 1`'s column, else `NativeRustcVmX64.Vm.VerifyStackedOpening.label_9` (`b13`)
+a zero bit and that column; at most `261`, `NativeRustcVmX64.Vm.VerifyStackedOpening.label_5` (`b7`) claim `2j + 1`'s bit,
 else `NativeRustcVmX64.Vm.VerifyStackedOpening.label_10` (`b14`, after `b11`) a zero bit: `NativeRustcVmX64.Vm.VerifyStackedOpening.label_6`
 (`b8`, `Mid j`, `pair_mid`). `b8` adds both and goes on to the head or, after the last pair, to
 `NativeRustcVmX64.Vm.VerifyStackedOpening.label_11` (`b15`, `AtB15`) (`mid_step`); `count_loop`.
@@ -17,6 +17,7 @@ namespace NativeRustcVmX64.Whir.VerifyStackedOpening
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifyStackedOpening
+open NativeRustcVm.Layout (columnCountW)
 
 @[expose] public section
 
@@ -44,12 +45,13 @@ theorem Head.m_cnt {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st
       by show reg st .rsi = _
          rw [hh.rsi, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl, trivial⟩
 
-/-- The loop's blocks from their literal state with a column at most `207` in R9. -/
+/-- The loop's blocks from their literal state with a column at most `261` in R9. -/
 theorem Head.m_cntB {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st)
-    (h9 : (reg st .r9).toNat ≤ 207) {ret : BitVec 64} : Match (cntEnv m0 st j ret) cntBS st :=
+    (h9 : (reg st .r9).toNat ≤ lit% (columnCountW - 1)) {ret : BitVec 64} : Match (cntEnv m0 st j ret) cntBS st :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hh.cb.ok.fr.rsp_eval, trivial⟩ trivial
-    ⟨by show ((t3 (.reg .r9)).eval _).toNat < 622
-        rw [toNat_t3 _ (by show (reg st .r9).toNat < _; omega)]; show 3 * (reg st .r9).toNat < 622
+    ⟨by show ((t3 (.reg .r9)).eval _).toNat < lit% (3 * columnCountW - 2)
+        rw [toNat_t3 _ (by show (reg st .r9).toNat < _; omega)]; show 3 * (reg st .r9).toNat <
+          lit% (3 * columnCountW - 2)
         omega, trivial⟩
     ⟨by show reg st .rax = _; rw [hh.rax]; rfl,
       by show reg st .rsi = _
@@ -57,11 +59,11 @@ theorem Head.m_cntB {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j s
 
 /-- The first claim's column is in range in RDI. -/
 theorem Head.m_cntA {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j st)
-    (hdi : (reg st .rdi).toNat ≤ 207) {ret : BitVec 64} : Match (cntEnv m0 st j ret) cntAS st :=
+    (hdi : (reg st .rdi).toNat ≤ lit% (columnCountW - 1)) {ret : BitVec 64} : Match (cntEnv m0 st j ret) cntAS st :=
   match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hh.cb.ok.fr.rsp_eval, trivial⟩ trivial
-    ⟨by show ((t3 (.reg .rdi)).eval _).toNat < 622
+    ⟨by show ((t3 (.reg .rdi)).eval _).toNat < lit% (3 * columnCountW - 2)
         rw [toNat_t3 _ (by show (reg st .rdi).toNat < _; omega)]
-        show 3 * (reg st .rdi).toNat < 622
+        show 3 * (reg st .rdi).toNat < lit% (3 * columnCountW - 2)
         omega, trivial⟩
     ⟨by show reg st .rax = _; rw [hh.rax]; rfl,
       by show reg st .rsi = _
@@ -87,7 +89,7 @@ include h hp
 theorem at_b14 {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b14Offset))
     (hh : Head a s layout cs m0 j st.data)
     (h11 : (reg st.data .rdi).toNat = bitAt layout cs (2 * j))
-    (hB : 207 < (cs[2 * j + 1]'(by have := hh.hj; omega)).column) {R : MachineState → Prop}
+    (hB : lit% (columnCountW - 1) < (cs[2 * j + 1]'(by have := hh.hj; omega)).column) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b8Offset) → Mid a s layout cs m0 j st'.data →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -114,7 +116,7 @@ theorem at_b7 {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + Nati
     (hh : Head a s layout cs m0 j st.data)
     (h11 : (reg st.data .rdi).toNat = bitAt layout cs (2 * j))
     (h9 : (reg st.data .r9).toNat = (cs[2 * j + 1]'(by have := hh.hj; omega)).column)
-    (hB : (cs[2 * j + 1]'(by have := hh.hj; omega)).column ≤ 207) {R : MachineState → Prop}
+    (hB : (cs[2 * j + 1]'(by have := hh.hj; omega)).column ≤ lit% (columnCountW - 1)) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b8Offset) → Mid a s layout cs m0 j st'.data →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -156,7 +158,7 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
     rw [show reg st1.data .rdi = _ from hm1.regs .rdi _ rfl]; exact hc0
   simp only [PcOk] at hpc1
   rw [eval_gt _ (by decide), hc0] at hpc1
-  by_cases hc : 207 < cs[2 * j].column
+  by_cases hc : lit% (columnCountW - 1) < cs[2 * j].column
   · -- `b13`: claim `2j` not counted.
     simp only [hc, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_9_at] at hpc1
@@ -178,7 +180,7 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
       rw [show reg st2.data .r9 = _ from hm2.regs .r9 _ rfl]; exact hc1
     simp only [PcOk] at hpc2
     rw [eval_le _ (by decide), hc1] at hpc2
-    by_cases hc' : cs[2 * j + 1].column ≤ 207
+    by_cases hc' : cs[2 * j + 1].column ≤ lit% (columnCountW - 1)
     · simp only [hc', decide_true, ↓reduceIte] at hpc2
       rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_5_at] at hpc2
       exact at_b7 h hp hpc2 hh2 h11 h9' hc' cont
@@ -205,7 +207,7 @@ theorem pair_mid {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + N
       rw [show reg st2.data .r9 = _ from hm2.regs .r9 _ rfl]; exact hc1
     simp only [PcOk] at hpc2
     rw [eval_le _ (by decide), hc1] at hpc2
-    by_cases hc' : cs[2 * j + 1].column ≤ 207
+    by_cases hc' : cs[2 * j + 1].column ≤ lit% (columnCountW - 1)
     · simp only [hc', decide_true, ↓reduceIte] at hpc2
       rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_5_at] at hpc2
       exact at_b7 h hp hpc2 hh2 h11 h9' hc' cont

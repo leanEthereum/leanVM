@@ -7,7 +7,7 @@ import Mathlib.Algebra.Order.BigOperators.Group.List
 public import Spec.Verifier.Lib
 
 /-!
-# Phase 3: the bus simulates the statement's
+# The bus simulates the statement's
 
 `verifyBusBalance` (`NativeVm/Model/Bus.lean`) against the statement's on the layout's
 `LayoutW.toSpec`, the result related through `BusResultW.toSpec` (the bytecode's point and the value
@@ -57,7 +57,7 @@ theorem inputLimbs_toSpec (publicInput : Vector UInt64 4) (z : EW) :
     Verifier.foldPairs]
   refine ⟨?_, ?_⟩ <;> ring
 
-/-- **Phase 3** (`verifyBusBalance`); the bytecode's point has the bytecode's log-length. -/
+/-- **The bus** (`verifyBusBalance`); the bytecode's point has the bytecode's log-length. -/
 theorem Sim.verifyBusBalance (layout : LayoutW) (bytecode : List K) (publicInput : Vector UInt64 4) :
     Sim (Model.verifyBusBalance layout publicInput)
       (Verifier.verifyBusBalance (layout.toSpec bytecode) publicInput)

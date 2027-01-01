@@ -79,7 +79,7 @@ private theorem callerRanges_eq : callerRanges =
   rfl
 
 private theorem callerRanges_values : callerRanges =
-    [(0x10000000, 80), (0x10001000, 1), (0x10002000, 48), (0x10003000, 801568)] := by
+    [(0x10000000, 80), (0x10001000, 1), (0x10002000, 48), (0x10003000, 1064000)] := by
   rw [callerRanges_eq, Caller.programLength]
   rfl
 

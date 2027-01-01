@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsKidPf
 public import LeanVM.Guest.B1.Main.MainHonestE
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain
+import LeanVM.Guest.Exact.ClaimStates
 public import LeanVM.Guest.Data.NameStrings
 import Clean.Circuit.Explicit
 import LeanVM.Guest.B1.Main.KidStatements
@@ -20,27 +21,15 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's loops, every node exact
 
-`main_loop7`'s body has no computed hint (`kidSt_pinned`); its claim lists' digests are exact for free
-(`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of
-`KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the
-loop's tree exact, `q` popping `kidStPopsH`.
+`main_loop7`'s body has no computed hint (`kidSt_pinned`); every valid tree of its claim lists' digests is exact
+(`child_claim_list_digest_exact`), and the statement's digest is so for free (`statement_digest_exactFree`). So a valid
+tree of `KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of
+the loop's tree exact, `q` popping `kidStPopsH`.
 
 `main_loop8`'s body has none either (`kidPf_pinned`), so a valid tree of `KidPfFrom` whose `verify_sub` trees are exact
 is exact (`kidPfFrom_every`), and `mainGoalsRR_kidPfE` gives `MainGoalsRR.kidPf` with every node exact, `q` popping
 `kidPfPopsH`, given `verify_sub`'s trees exact.
 -/
-
-namespace LeanVM.Guest.Memory
-
-open LeanVM.Core.Memory LeanVM.Core
-
-@[expose] public section
-
-theorem child_claim_list_digest_exactFree : ExactFreeG fn_idx% «child_claim_list_digest» :=
-  exactFreeG_of (j := idx% «child_claim_list_digest») (by decide +kernel)
-
-end
-end LeanVM.Guest.Memory
 
 namespace LeanVM.Guest.B1.Main
 
@@ -86,9 +75,9 @@ theorem kidStFrom_every {rd : Reader} {ex es ep : ℕ → ℕ} {Pxs Pss Pps : �
     simp only [kidStCallList, kidStCallsB, kidStTs, kidStTsB, List.cons_append, List.nil_append, List.zip_cons_cons,
       List.zip_nil_right, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
     rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
-    · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
-    · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
+    · exact child_claim_list_digest_exact rd t _ _ htv hn trivial
+    · exact child_claim_list_digest_exact rd t _ _ htv hn trivial
+    · exact child_claim_list_digest_exact rd t _ _ htv hn trivial
     · exact every_exact_of_free statement_digest_exactFree htv hn rd
     · exact ih (c + 1) t _ _ htv hT
 

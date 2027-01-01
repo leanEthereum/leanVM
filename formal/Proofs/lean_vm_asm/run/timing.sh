@@ -42,7 +42,8 @@ fi
 
 clang -c -o "$out/vm.o" "$asm"
 # The entry under another name, and nothing else global: the assembly's `memcpy` and `memset` stay its own.
-"$objcopy" --redefine-sym leanvm_verify=leanvm_verify_asm --keep-global-symbol=leanvm_verify_asm "$out/vm.o"
+"$objcopy" --redefine-sym leanvm_verify=leanvm_verify_asm "$out/vm.o"
+"$objcopy" --keep-global-symbol=leanvm_verify_asm "$out/vm.o"
 
 # The repository's flags (`.cargo/config.toml`), which `RUSTFLAGS` replaces, then the assembly.
 export RUSTFLAGS="-C target-cpu=native --cfg vm_asm -C link-arg=$out/vm.o"

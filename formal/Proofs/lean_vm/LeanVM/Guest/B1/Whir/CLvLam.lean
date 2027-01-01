@@ -27,6 +27,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -83,7 +84,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
   have b3 := BlkA.seq (M := M) (H := H) (show k ≤ j by omega) (show j ≤ j + 13 by omega) b2
     (B := [osPerm 0 [] (p + 1) k j]) (OutB := fun σ' ↦ RunOf σ' (osRun j 13) S') fun σ2 _ ho2 ↦ by
       obtain ⟨hc, hz⟩ := ho2 C0 rd1 hH1
-      exact permS_blk (ps := []) rfl (by simp) (by simp) rfl (fun j hj ↦ by simp at hj)
+      exact permS_blk (ps := []) rfl (by simp) rfl (fun j hj ↦ by simp at hj)
         (by omega) (by omega) (by simp [pendCells]) (by simpa using hz) (by omega) hc
   -- `λ`, its zero flag and `μ`
   have b4 := BlkA.seq (M := M) (H := H) (show k ≤ j + 13 by omega) (show j + 13 ≤ j + 13 + 7 by omega) b3

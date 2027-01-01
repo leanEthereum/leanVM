@@ -188,7 +188,7 @@ def self_test(allowed: dict[str, set[int]], wrappers: dict[str, int]) -> None:
     assert problems(bare, allowed, wrappers), bare
     readme = "bindings/README.md"
     signature = "The proved wrapper uses `wrapperStackSize` bytes of stack: "
-    vm = "\n\nThe VM uses 18,816 bytes of stack and 100,196 working words."
+    vm = "\n\nThe VM uses 18,816 bytes of stack and 133,000 working words."
     assert copy_problems(readme, signature + good + vm, allowed, wrappers) == []
     assert copy_problems(readme, signature + stale + vm, allowed, wrappers)
     assert copy_problems(readme, signature + missing + vm, allowed, wrappers)

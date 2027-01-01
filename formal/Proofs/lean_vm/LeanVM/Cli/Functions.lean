@@ -46,10 +46,10 @@ def toOffset : LeanIsaInstruction → Except String OffsetInstruction
       return .set (← offsetOf o) (k.limb 0).lane.toNat (k.limb 1).lane.toNat (k.limb 2).lane.toNat
   | .deref a b c => return .deref (← offsetOf a) (← offsetOf b) (← offsetOf c)
   | .jump a b c => return .jump (← offsetOf a) (← offsetOf b) (← offsetOf c)
-  | .keccak m tail b8 cap out x flags =>
-      return .keccak (← offsetOf (m 0)) (← offsetOf (m 1)) (← offsetOf (m 2)) (← offsetOf (m 3))
-        (← offsetOf tail) (← offsetOf b8) (← offsetOf cap) (← offsetOf out) (← offsetOf (x 0))
-        (← offsetOf (x 1)) flags
+  | .keccak o o9 out flags =>
+      return .keccak (← offsetOf o[0]) (← offsetOf o[1]) (← offsetOf o[2]) (← offsetOf o[3])
+        (← offsetOf o[4]) (← offsetOf o[5]) (← offsetOf o[6]) (← offsetOf o[7])
+        (← offsetOf o[8]) (← offsetOf o9) (← offsetOf out) flags
 
 /-- The function table: each header given its chunks, the next blocks of the statement's. -/
 def guestFunctions? : Except String (List CompiledFunction) := do

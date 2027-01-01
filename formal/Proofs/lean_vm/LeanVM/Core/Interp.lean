@@ -13,7 +13,6 @@ import Fast.FieldCopy
 public import Std.Data.HashMap
 public import LeanVM.Core.Word
 public import Common.KBits
-public import LeanVM.Core.Value.KeccakLayout
 
 /-!
 # The core IR interpreter
@@ -22,7 +21,7 @@ public import LeanVM.Core.Value.KeccakLayout
 is the witness generation of `lean_vm_core::cpu::execute` on the core IR: an atom whose inputs are
 known computes its output, and one whose output is known back-solves its single unknown input
 (`a / b` as `mul a q b`, the range check's complement, `a + b` with the sum known), and a
-`KECCAK` computes Keccak-f[1600] of the input its read cells form
+`KECCAK` computes Keccak-f[1600] of the input its read words form
 (`Fast.FieldCopy`'s `@[csimp]` lemmas make it fast) and writes its output cells; a word read
 through a pointer and the memory cell it names are unified, so a load before the store sees the
 stored word. A second write of a value or a cell is the write-once check.
@@ -270,22 +269,13 @@ def execAtom (fr : Nat) : Atom → IM Unit
       discard <| needK (← needV fr a) "an assert_in_k operand"
       discard <| needK (← needV fr b) "an assert_in_k operand"
   | .keccak ins outs flags => do
-      if ins.length != 17 || outs.length != keccakOutCount flags then
-        throw "a KECCAK atom not of seventeen read cells and its output run"
-      let xs ← (List.finRange 17).mapM fun c ↦ needV fr (ins.getD c.val default)
-      let cells (c : Fin 17) : E := xs.getD c.val 0
-      let some input := keccakInput flags cells
-        | throw "a KECCAK cell holds bits its flags pin otherwise"
-      let out := keccakF1600 input
-      match flags.place with
-      | some c => do
-          let prior ← outs.mapM fun o ↦ return (← getV fr o).getD 0
-          let merged := Value.Keccak.placedMerge c prior (outputValue out)
-          (outs.zip merged).forM fun (o, w) ↦ setV fr o w
-      | none =>
-          (List.finRange 13).forM fun c ↦
-            if c.val < flags.written then setV fr (outs.getD c.val default) (cellsOfState out flags.outOdd c)
-            else pure ()
+      if ins.length != 13 || outs.length != keccakOutCount flags then
+        throw "a KECCAK atom not of thirteen read words and its output run"
+      let xs ← (List.finRange 13).mapM fun c ↦ needV fr (ins.getD c.val default)
+      let cells (c : Fin 13) : E := xs.getD c.val 0
+      let some input := keccakInput flags.input cells
+        | throw "a KECCAK word holds bits its layout pins to zero"
+      ((keccakWritten flags.output (keccakF1600 input)).zip outs).forM fun (w, o) ↦ setV fr o w
   | .frameAddr p run => do
       let p' ← alloc run.length
       setV fr p p'

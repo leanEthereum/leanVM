@@ -1,6 +1,6 @@
 //! Hint streams and the raw signatures' witnesses.
 
-use super::cells::{count, low_limb, pack_16_bytes};
+use super::cells::{bytes_word, count};
 use super::error::AggregateError;
 use super::statement::{lean_sphincs_claim_hint, lean_xmss_claim_hint};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
@@ -93,79 +93,53 @@ pub(super) fn digit_hints(codeword: &[u8], group: usize, base: usize) -> Vec<F19
     codeword.chunks(group).map(|digits| count(index(digits))).collect()
 }
 
-/// A 20-byte value as a slot: two cells holding its bytes, zero past them. The guest reads a randomizer as one too.
-pub(super) fn value_slot(value: &[u8; lx::N]) -> [F192; 2] {
-    [pack_16_bytes(value), low_limb(&value[16..])]
+/// A randomizer as the guest hints it, where the message digest's input holds it: a word of its first 16 bytes, then
+/// one of its last four.
+pub(super) fn randomizer_words(r: &[u8; lx::N]) -> [F192; 2] {
+    [bytes_word(&r[..16]), bytes_word(&r[16..])]
 }
-const _: () = assert!(lx::N == 20 && lean_sphincs::internals::N == 20);
+const _: () = assert!(lx::N == 20 && lean_sphincs::internals::N == 20 && lx::RANDOMIZER_LEN == lx::N);
 
-/// Slots, in order: a key's chain starts (one `wots_chain` entry; a chain at the top digit's start is its end), or a
-/// path's siblings from the leaf's level up.
-pub(super) fn value_slots(values: &[[u8; lx::N]]) -> Vec<F192> {
-    values.iter().flat_map(value_slot).collect()
+/// Values, one word each ([`bytes_word`]), in order: a key's chain starts (one `wots_chain` entry; a chain at the top
+/// digit's start is its end, which the guest does not read), or a path's siblings from the leaf's level up.
+pub(super) fn value_words(values: &[[u8; lx::N]]) -> Vec<F192> {
+    values.iter().map(|value| bytes_word(value)).collect()
 }
 
-/// `BE32(v)` where an address's `w3` sits in its cell 2: its first two bytes at bits 48 to 64, its last two at 64 to
-/// 80.
+/// `BE32(v)` where an address's `w3` sits in a hash's word 2: bytes 4 to 7 of its low limb.
 pub(super) fn index_word(v: u64) -> F192 {
-    let b = (v as u32).to_be_bytes().map(u64::from);
-    F192::new(b[0] << 48 | b[1] << 56, b[2] | b[3] << 8, 0)
+    let [a, b, c, d] = (v as u32).to_be_bytes();
+    bytes_word(&[0, 0, 0, 0, a, b, c, d])
 }
 
-/// `BE32(v)` where a hash's cell 1 holds a tree's last four bytes: bits 8 to 40 of its high limb, as a low limb.
+/// `BE32(v)` where a hash's word 1 holds a tree's last four bytes, bytes 1 to 4 of its middle limb, as a low limb.
 fn tree_word(v: u64) -> F192 {
-    let b = (v as u32).to_be_bytes().map(u64::from);
-    F192::new(b[0] << 8 | b[1] << 16 | b[2] << 24 | b[3] << 32, 0, 0)
+    let [a, b, c, d] = (v as u32).to_be_bytes();
+    bytes_word(&[0, a, b, c, d])
 }
 
-/// The first cell of a key's stream the guest hints: block 0 reads the first two values from slots.
-pub(super) const GRID0: usize = 5;
-// The cell holding the first byte past the two values the slots give. The guest's `stream_hash` reads block 0's message
-// cells 4 to 8 as its grid's cells 0 to 4, so the grid starts at cell 4 (`GRID_AT`).
-const _: () = assert!(GRID0 == (PREFIX_LEN + 2 * lx::N) / 16 && GRID0 - 1 == 4);
-
-/// A key's stream as the guest hints it, the padded input `P | ADRSc | values` 16 bytes a cell: its cells from
-/// [`GRID0`] to the one before its last, the bytes the first two values take zero (block 0 reads them from slots); then
-/// its edge: the last cell's low limb, and the bytes of its high limb before the padding.
-pub(super) fn key_stream(values: &[u8]) -> (Vec<F192>, [F192; 2]) {
-    let mut input = [&[0; PREFIX_LEN][..], values].concat();
-    let end = input.len();
-    input[PREFIX_LEN..PREFIX_LEN + 2 * lx::N].fill(0);
-    input.resize(end.next_multiple_of(16), 0);
-    let last = (end - 1) / 16;
-    assert!(end - 16 * last > 8, "the last value ends in its cell's high limb");
-    let grid = (GRID0..last).map(|k| pack_16_bytes(&input[16 * k..])).collect();
-    (
-        grid,
-        [
-            low_limb(&input[16 * last..16 * last + 8]),
-            low_limb(&input[16 * last + 8..end]),
-        ],
-    )
+/// A key's stream as the guest holds it: the values that its hash's input `P | ADRSc | values` holds after the prefix,
+/// one word each ([`bytes_word`]). A value that a boundary of the input's blocks falls inside is two words: its bytes
+/// in the earlier block, then the rest. Block 0 reads the first five words, and each later block its words in the input
+/// layout whose word 0 holds as many bytes as the block's first (`stream_hash` in the guest).
+pub(super) fn key_stream(values: &[[u8; lx::N]]) -> Vec<F192> {
+    let mut words = Vec::new();
+    for (i, value) in values.iter().enumerate() {
+        let room = keccak256::RATE - (PREFIX_LEN + lx::N * i) % keccak256::RATE;
+        let (first, rest) = value.split_at(room.min(lx::N));
+        words.push(bytes_word(first));
+        if !rest.is_empty() {
+            words.push(bytes_word(rest));
+        }
+    }
+    words
 }
+// Every value boundary is 2 modulo 4 and every block boundary 0, so a block never ends where a value does: the cuts
+// are `KECCAK`'s output layouts 10 to 14, after 2, 6, 10, 14 or 18 bytes.
+const _: () = assert!(PREFIX_LEN % 4 == 2 && lx::N.is_multiple_of(4) && keccak256::RATE.is_multiple_of(4));
 
-/// The last cell of a key's stream of `values` bytes of values.
-pub(super) const fn stream_last(values: usize) -> usize {
-    (PREFIX_LEN + values - 1) / 16
-}
-
-/// leanXMSS's one-time public key's input: its last stream cell and its blocks, the last one even.
-pub(super) const LX_LAST: usize = stream_last(LX_ENDS);
-pub(super) const WOTS_BLOCKS: usize = keccak256::permutations(PREFIX_LEN + LX_ENDS);
-const LX_ENDS: usize = lx::V * lx::N;
-const _: () = assert!(WOTS_BLOCKS % 2 == 1 && (PREFIX_LEN + LX_ENDS) % 16 == 10);
-
-/// leanSPHINCS's one-time public key's input and the FORS key's: their last stream cells and blocks, the last ones
-/// even.
-pub(super) const SP_LAST: usize = stream_last(SP_ENDS);
-pub(super) const SP_WOTS_BLOCKS: usize = keccak256::permutations(PREFIX_LEN + SP_ENDS);
-pub(super) const SP_ROOTS_LAST: usize = stream_last(SP_FORS_ROOTS);
-const SP_ENDS: usize = lean_sphincs::internals::V * lean_sphincs::internals::N;
-const SP_FORS_ROOTS: usize = lean_sphincs::internals::FORS_TREES * lean_sphincs::internals::N;
-const _: () = {
-    assert!(SP_WOTS_BLOCKS % 2 == 1 && (PREFIX_LEN + SP_ENDS) % 16 == 10);
-    assert!(keccak256::permutations(PREFIX_LEN + SP_FORS_ROOTS) == 3 && (PREFIX_LEN + SP_FORS_ROOTS) % 16 == 14);
-};
+// The guest's `stream_hash` reads block 0 as five words of values: a stream has at least five.
+const _: () = assert!(lx::V >= 5 && lean_sphincs::internals::V >= 5 && lean_sphincs::internals::FORS_TREES >= 5);
 
 /// Each leanXMSS path window `u` above the first's part of the address words of the nodes `z` below it, `z` from 1 to
 /// `LX_WINDOW u`: `BE32` of its bits at their place in the index, shifted by `z`.
@@ -179,10 +153,10 @@ pub(super) fn lean_xmss_q(index: u64) -> Vec<F192> {
         .collect()
 }
 
-/// One leanXMSS signature's witness: its claim's hint ([`lean_xmss_claim_hint`]), the randomizer, the one-time key's
-/// stream's edge, the leaf index shifted by each multiple of `LX_WINDOW` and those windows in the exponent, the
-/// digest's bytes in the exponent, every chain's start, the one-time key's stream ([`key_stream`]), the path's siblings
-/// and each window's part of the address words below it.
+/// One leanXMSS signature's witness: its claim's hint ([`lean_xmss_claim_hint`]), the randomizer, the leaf index
+/// shifted by each multiple of `LX_WINDOW` and those windows in the exponent, the digest's bytes in the exponent, every
+/// chain's start, the one-time key's stream ([`key_stream`]), the path's siblings and each window's part of the address
+/// words below it.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
@@ -206,20 +180,18 @@ pub(super) fn lean_xmss_hints(
     if root != *pk_root(pk) {
         return Err(AggregateError::InvalidSignature);
     }
-    let (grid, edge) = key_stream(ends.as_flattened());
     let hints: SubHints = vec![
         ("lx_claim", lean_xmss_claim_hint(&(*pk, *message))),
-        ("lx_rand", value_slot(sig_randomizer(sig)).to_vec()),
-        ("lx_stream_edge", edge.to_vec()),
+        ("lx_rand", randomizer_words(sig_randomizer(sig)).to_vec()),
         ("lx_index", windows.clone().map(|x| F192::new(x, 0, 0)).collect()),
         (
             "lx_windows",
             windows.map(|x| count((x % (1 << LX_WINDOW)) as usize)).collect(),
         ),
         ("lx_digits", digit_hints(&x, DIGIT_GROUP, lx::CHAIN_LEN)),
-        ("wots_chain", value_slots(values)),
-        ("lx_stream", grid),
-        ("lx_sibs", value_slots(sig_path(sig))),
+        ("wots_chain", value_words(values)),
+        ("lx_stream", key_stream(&ends)),
+        ("lx_sibs", value_words(sig_path(sig))),
         ("lx_q", lean_xmss_q(index)),
     ];
     Ok(hints)
@@ -231,11 +203,11 @@ const SP_TOP_WINDOWS: [(u32, u32); 3] = [(0, 7), (7, 7), (14, 6)];
 const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 20);
 
 /// One leanSPHINCS signature's witness: its claim's hint ([`lean_sphincs_claim_hint`]), `R`, the digest's bits no
-/// window reads, the streams' edges, the index's parts and the windows that spell it in the exponent, each FORS leaf
-/// index's halves in the exponent, the FORS key's stream; each FORS tree's secret, siblings and its high half's part of
-/// the address words of the nodes below it; then per layer, bottom first, the path's siblings, the counter's bytes in
-/// the exponent, the key's stream, its codeword's digits in the exponent and every chain's start; then the top windows'
-/// parts of the address words below them.
+/// window reads, each layer's counter, its four bytes as the encoding's input holds them, the index's parts and the
+/// windows that spell it in the exponent, each FORS leaf index's halves in the exponent; each FORS tree's secret,
+/// siblings and its high half's part of the address words of the nodes below it; then per layer, bottom first, the
+/// path's siblings, the key's stream, its codeword's digits in the exponent and every chain's start; then the top
+/// windows' parts of the address words below them. The FORS key's stream is not hinted: the trees' top nodes write it.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
@@ -261,7 +233,7 @@ pub(super) fn lean_sphincs_hints_at(
     let d = message_digest(r, seed, pk_root(pk), message);
     let (l0, l1, top) = (idx % 32, (idx >> 5) % 32, idx >> 10);
     let junk = vec![
-        low_limb(&d[27..31]),
+        bytes_word(&d[27..31]),
         count(d[31].into()),
         count((d[21] & 63).into()),
         count((d[22] >> 1).into()),
@@ -271,12 +243,12 @@ pub(super) fn lean_sphincs_hints_at(
     let mut windows = vec![count(l0 as usize), count(l1 as usize)];
     for (lo, n) in SP_TOP_WINDOWS {
         let v = top & (((1 << n) - 1) << lo);
-        let kp = (v as u32).to_be_bytes().map(u64::from);
+        let kp = (v as u32).to_be_bytes();
         index.extend([
             tree_word(v << 5),
             tree_word(v),
-            F192::new(kp[1] << 56, 0, 0),
-            F192::new(kp[2] | kp[3] << 8, 0, 0),
+            bytes_word(&[0, 0, 0, 0, 0, 0, 0, kp[1]]),
+            bytes_word(&kp[2..]),
         ]);
         windows.push(count((v >> lo) as usize));
     }
@@ -287,7 +259,6 @@ pub(super) fn lean_sphincs_hints_at(
     let half = 1 << (FORS_HEIGHT / 2);
     let key = OtsKey::of_index(0, idx);
     let roots = fors_roots(seed, &key, &leaves, sig_fors(sig));
-    let (roots_grid, roots_edge) = key_stream(roots.as_flattened());
     let layers = sig_layers(sig);
     let mut streams = Vec::new();
     let (mut signed, mut valid) = (fors_pk(seed, &key, &roots), true);
@@ -299,18 +270,16 @@ pub(super) fn lean_sphincs_hints_at(
         let ends = chain_ends(seed, &key, &x, layer_sig.wots());
         let path = sig_path(sig, layer);
         signed = tree_fold(seed, &key, wots_pk(seed, &key, &ends), path);
-        streams.push((x, key_stream(ends.as_flattened()), path));
+        streams.push((x, key_stream(&ends), path));
     }
-    let edges = [roots_edge]
-        .into_iter()
-        .chain(streams.iter().map(|(_, (_, edge), _)| *edge))
-        .flatten()
-        .collect();
+    let counters = layers
+        .iter()
+        .map(|layer_sig| bytes_word(&layer_sig.counter().to_be_bytes()));
     let mut hints: SubHints = vec![
         ("sp_claim", lean_sphincs_claim_hint(&(*pk, *message))),
-        ("sp_rand", value_slot(r).to_vec()),
+        ("sp_rand", randomizer_words(r).to_vec()),
         ("sp_junk", junk),
-        ("sp_edges", edges),
+        ("sp_ctr", counters.collect()),
         ("sp_index", index),
         ("sp_index_windows", windows),
         (
@@ -320,24 +289,21 @@ pub(super) fn lean_sphincs_hints_at(
                 .flat_map(|&s| [count(s % half), count(s / half)])
                 .collect(),
         ),
-        ("sp_roots", roots_grid),
     ];
     for (&s, tree) in leaves.iter().zip(sig_fors(sig)) {
         let high = (s / half * half) as u64;
-        hints.push(("sp_fors", value_slot(tree.secret()).to_vec()));
-        hints.push(("sp_fors_sibs", value_slots(tree.path())));
+        hints.push(("sp_fors", vec![bytes_word(tree.secret())]));
+        hints.push(("sp_fors_sibs", value_words(tree.path())));
         hints.push((
             "sp_fors_q",
             (0..=FORS_HEIGHT / 2).map(|z| index_word(high >> z)).collect(),
         ));
     }
-    for ((x, (grid, _), path), layer_sig) in streams.into_iter().zip(layers) {
-        hints.push(("sp_sibs", value_slots(path)));
-        let counter = layer_sig.counter().to_be_bytes().map(|b| count(b.into()));
-        hints.push(("sp_ctr", counter.to_vec()));
-        hints.push(("sp_stream", grid));
+    for ((x, stream, path), layer_sig) in streams.into_iter().zip(layers) {
+        hints.push(("sp_sibs", value_words(path)));
+        hints.push(("sp_stream", stream));
         hints.push(("sp_digits", digit_hints(&x, 1, CHAIN_LEN)));
-        hints.push(("wots_chain", value_slots(layer_sig.wots())));
+        hints.push(("wots_chain", value_words(layer_sig.wots())));
     }
     hints.push(("sp_top_q", top_q.collect()));
     (hints, valid && signed == *pk_root(pk))

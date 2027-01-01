@@ -61,12 +61,10 @@ where the condition meets the composed proof. The words are tracked as terms of 
 where generalizing would tell apart two terms that are one word of the body, `vc` computes again
 without generalizing (`trace.vc` says so).
 
-A `KECCAK`'s flags, `KeccakFlags.mk` of literal bits, reduce field by field, and its relation is
-rewritten by `Vc.lean`'s rules: its input the state its state cells hold, both slots zero
-(`keccakHolds_plain`), or under `val` the state `valCells` hold (`keccakHolds_val`), and its
-written cells' words substituted (`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`), so a
-chain of permutations is a deep word; a placed write stays an equation of bytes
-(`keccakWrites_placed`).
+A `KECCAK`'s flags, `KeccakFlags.mk` of an input layout and an output layout, reduce field by field, and its
+relation is rewritten by `Vc.lean`'s rules: its input the state its words hold (`keccakHolds_0`, `keccakHolds_1`),
+and its written words substituted (`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_8`, `keccakWrites_9`), so a
+chain of permutations is a deep word.
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
 let-variable may stand anywhere in the goal (the function, a statement, an argument, `rets`, a
@@ -378,7 +376,7 @@ partial def assemble (ρ₀ ρ : Expr) (fvars values leaves : Array Expr) (rests
     | _ => throwError "vc: a block or the rest of the body under{indentExpr e}"
 
 /-- The zero word, `0` or `word 0 0`: a word of the table `vc` keeps in place, so that a
-`KECCAK`'s zero slots read zero (`word_zero_eq_zero`). -/
+`KECCAK`'s zero words read as the literal. -/
 def isZeroWord (e : Expr) : Bool :=
   (e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).rawNatLit? == some 0) ||
     (e.isAppOfArity ``LeanVM.Core.word 2 && e.appFn!.appArg!.nat? == some 0 && e.appArg!.nat? == some 0)
@@ -585,9 +583,11 @@ syntax (name := vcTac) "vc"
     true_and, and_assoc, false_and, and_false, exists_false, false_implies, implies_true,
     true_implies, not_false_eq_true, or_false, List.cons.injEq, List.length_cons, List.length_nil,
     List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, reduceCtorEq,
-    Nat.reduceAdd, ↓reduceIte, LeanVM.Semantics.KeccakFlagBits.written,
-    keccakOutCount, keccakHolds_plain, keccakHolds_val, keccakWrites_one, keccakWrites_two,
-    keccakWrites_all, keccakWrites_placed, word_zero_eq_zero, List.getD_cons_zero, List.getD_cons_succ,
+    Nat.reduceAdd, ↓reduceIte, LeanVM.Semantics.KeccakOutputLayout.words_0,
+    LeanVM.Semantics.KeccakOutputLayout.words_1, LeanVM.Semantics.KeccakOutputLayout.words_8,
+    LeanVM.Semantics.KeccakOutputLayout.words_9, keccakOutCount, keccakHolds_0, keccakHolds_1,
+    keccakWrites_0, keccakWrites_1, keccakWrites_8, keccakWrites_9,
+    List.getD_cons_zero, List.getD_cons_succ,
     Bool.false_eq_true, Option.isNone_none, Option.isNone_some, Bool.not_false, Bool.not_true,
     Bool.and_true, Bool.true_and, Bool.or_false, Bool.false_or, exists_const, $rules,*])
   let { ctx, simprocs, .. } ← mkSimpContext simpStx (eraseLocal := false)

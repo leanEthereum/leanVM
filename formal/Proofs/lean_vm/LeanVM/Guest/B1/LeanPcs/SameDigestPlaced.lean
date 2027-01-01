@@ -73,7 +73,7 @@ frame, reading no layout and returning nothing, by a tree that pops nothing and 
 theorem sameDigest_placed : SameDigestPlacedHyp cert := by
   intro d
   have h : CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «lean_pcs_same_digest»
-      [] (digestOdd d ++ digestEven d) (Returns [])
+      [] (digestCells1 d ++ digestCells0 d) (Returns [])
       (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd))
       (LeanVM.Guest.Deployed.fs fn_idx% «lean_pcs_same_digest») :=
     CompleteAtDTBR.static lean_pcs_same_digest_noWit lean_pcs_same_digest_exactOk
@@ -85,7 +85,7 @@ theorem sameDigest_placed : SameDigestPlacedHyp cert := by
             exact absurd hA List.not_mem_nil)
           (lean_pcs_same_digest_complete rd d)).toR
   have h2 : CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «lean_pcs_same_digest»
-      [] (digestOdd d ++ digestEven d) (Returns []) (PopsExact [])
+      [] (digestCells1 d ++ digestCells0 d) (Returns []) (PopsExact [])
       (LeanVM.Guest.Deployed.fs fn_idx% «lean_pcs_same_digest») :=
     h.mono le_rfl fun rd t hT ↦ ⟨SameStreams.of_eq hT.1, hT.2⟩
   exact h2

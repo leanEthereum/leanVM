@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.Consts
 # The check's loads, on the data
 
 `segLoad`: a load from the claim's pointer `slot` at an offset below `CLAIM_CELLS`, and no other
-load: the check reads no table (its bytes' values are pinned by the arms, `lx_levels`, and the
+load: the check reads no table (its bytes' values are pinned by the arms, `lx_window`, and the
 claim's cells are the `signer` words `claim_cells` stores, read back by the load of each).
 `rawXSeg_leafOk`: the check's statements of `main_loop3`'s body (`fn% «main_loop3»`, from the
 claim's first cell read, `verify_lean_xmss`'s first statement, to the counter's step) are atoms,

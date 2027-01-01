@@ -116,13 +116,13 @@ theorem zero_count_witness :
 
 /-- A wrong output word: word `0` plus one, a canonical word, written consistently in the
 `KECCAK` row and in its first output cell of the image (cell `25`). -/
-def wrongOut : Vector K 36 := kOut.set 0 (kOut[0] + 1)
+def wrongOut : Vector K 64 := kOut.set 0 (kOut[0] + 1)
 
 /-- The wrong row's words are not its lanes': its word `0` is not Keccak-f[1600]'s. -/
 theorem kRow_wrong_not_valid : ¬ KeccakRowValid (kRow wrongOut) := by
   rintro ⟨h, -⟩
   have h0 := h 0
-  rw [keccak_golden] at h0
+  rw [kRow_permutes] at h0
   exact absurd h0 (by decide +kernel)
 
 /-- The permutation is checked (§8.6): the wrong output word fails `KeccakTableValid`. -/

@@ -8,9 +8,8 @@
 module
 
 public import Spec.Verifier.Transcript
+public import LeanVM.Core.Value.KeccakLayout
 import LeanVM.Core.Value.Tower
-import LeanVM.Core.Value.KeccakEval
-public import Spec.LeanIsa
 public import LeanVM.Parameters.Field
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
@@ -22,8 +21,8 @@ The verifier's transcript (`Spec/Verifier/Transcript.lean`, `Sponge`, `duplex`, 
 `squeeze`) is a duplex over Keccak-f[1600]: up to four waiting scalars, each its three limbs and
 its tag (`pendingLanes`), are added to the rate lanes `0..16`, and the other lanes are kept
 (`duplexInput`). A waiting scalar `x` with tag `t` is two rate cells, `x` less its top limb and
-`x₂ + y·t` (`scalarCells`); a permutation is `keccak(a, b, out, tail=, state=sp)`, one `KECCAK` in the even
-layout whose cells `0..7` are the waiting cells (zeros past them) and whose cells `8..12` are those
+`x₂ + y·t` (`scalarCells`); a permutation is `keccak(a, b, out, tail=, state=sp)`, one `KECCAK` in layout
+`0` whose cells `0..7` are the waiting cells (zeros past them) and whose cells `8..12` are those
 of the state it continues.
 
 * `stateOfCells_duplex`: that `KECCAK`'s input is `duplexInput ⟨S, pending⟩`;
@@ -36,7 +35,6 @@ of the state it continues.
 namespace LeanVM.Core.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Core.Value.KeccakEval
 
 @[expose] public section
 
@@ -109,7 +107,7 @@ theorem stateOfCells_duplexCells (S : KeccakState) (pending : List (E × ℕ)) :
     stateOfCells (duplexCells S pending) false = Compile.duplexInput ⟨S, pending, none⟩ := by
   kernel_rfl
 
-/-- **The duplex step's input is `duplexInput`**: thirteen cells in the even layout, cells `0..7`
+/-- **The duplex step's input is `duplexInput`**: thirteen cells in layout `0`, cells `0..7`
 the waiting scalars' rate cells (`rateCell`) and cells `8..12` those of the state `S`, hold
 `duplexInput ⟨S, pending⟩`. -/
 theorem stateOfCells_duplex {S : KeccakState} {pending : List (E × ℕ)} {I : Fin 13 → E}

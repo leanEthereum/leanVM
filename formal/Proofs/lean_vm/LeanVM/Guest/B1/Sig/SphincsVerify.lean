@@ -23,22 +23,22 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
 open HashSig (HashInput valueBytes)
-open LeanVM.Core.Value.Keccak (cellBytes)
+open LeanVM.Core.Value.Keccak (cellBytes wordValue)
 
 @[expose] public section
 
 /-- The FORS signature: per tree its secret and its path. -/
 noncomputable def spForsBytes (ρ : SphName → E) : HashInput :=
-  (List.range forsTreeCount).flatMap fun ch => slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)) ++
-    (List.range forsTreeHeight).flatMap fun z => slotValue (ρ (.fsib ch (2 * z))) (ρ (.fsib ch (2 * z + 1)))
+  (List.range forsTreeCount).flatMap fun ch => wordValue (ρ (.fsec ch)) ++
+    (List.range forsTreeHeight).flatMap fun z => wordValue (ρ (.fsib ch z))
 
 /-- Layer `l`'s path. -/
 noncomputable def spPathBytes (ρ : SphName → E) (l : ℕ) : HashInput :=
-  (List.range (layerHeights.getD l 0)).flatMap fun z => slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))
+  (List.range (layerHeights.getD l 0)).flatMap fun z => wordValue (ρ (.sib l z))
 
 /-- Layer `l`'s signature: its counter, its chains, its path. -/
 noncomputable def spLayerBytes (ρ : SphName → E) (ρl : ℕ → LName → E) (l : ℕ) : HashInput :=
-  spCounterBytes (ρl l) ++ spChainBytes (ρl l) ++ spPathBytes ρ l
+  spCounterBytes (ρ (.ctr l)) ++ spChainBytes (ρl l) ++ spPathBytes ρ l
 
 theorem spSigBytes_eq (ρ : SphName → E) (ρl : ℕ → LName → E) :
     spSigBytes ρ ρl = spRandBytes ρ ++ spForsBytes ρ ++ spLayerBytes ρ ρl 0 ++
@@ -52,9 +52,9 @@ theorem spSigBytes_eq (ρ : SphName → E) (ρl : ℕ → LName → E) :
 /-- **A layer's path cut back into its siblings**. -/
 theorem chunks_spPathBytes (ρ : SphName → E) (l : ℕ) :
     chunks (spPathBytes ρ l) valueBytes = (List.range (layerHeights.getD l 0)).map fun z =>
-      slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1))) :=
-  chunks_flatMap (f := fun z => slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))) (by decide)
-    (fun _ => length_slotValue _ _) _
+      wordValue (ρ (.sib l z)) :=
+  chunks_flatMap (f := fun z => wordValue (ρ (.sib l z))) (by decide)
+    (fun _ => length_wordValue _) _
 
 theorem length_spRandBytes (ρ : SphName → E) : (spRandBytes ρ).length = valueBytes := by
   simp [spRandBytes, cellBytes, K.toBytes, valueBytes]
@@ -62,14 +62,14 @@ theorem length_spRandBytes (ρ : SphName → E) : (spRandBytes ρ).length = valu
 theorem length_spForsBytes (ρ : SphName → E) :
     (spForsBytes ρ).length = forsTreeCount * (forsTreeHeight + 1) * valueBytes := by
   rw [spForsBytes, length_flatMap_range (k := (forsTreeHeight + 1) * 20) fun ch => by
-    rw [List.length_append, length_slotValue, length_flatMap_range (fun _ => length_slotValue _ _)]; ring]
+    rw [List.length_append, length_wordValue, length_flatMap_range (fun _ => length_wordValue _)]; ring]
   simp [valueBytes, Nat.mul_assoc]
 
 theorem length_spLayerBytes (ρ : SphName → E) (ρl : ℕ → LName → E) (l : ℕ) :
     (spLayerBytes ρ ρl l).length = 4 + chainCount * valueBytes + layerHeights.getD l 0 * valueBytes := by
-  simp only [spLayerBytes, spChainBytes, spPathBytes, spCounterBytes, List.length_append, List.length_map,
-    List.length_range, length_flatMap_range (length_spChainValue (ρl l)),
-    length_flatMap_range (fun _ => length_slotValue _ _), valueBytes]
+  simp only [spLayerBytes, spChainBytes, spPathBytes, length_spCounterBytes, List.length_append,
+    length_flatMap_range (length_spChainValue (ρl l)),
+    length_flatMap_range (fun _ => length_wordValue _), valueBytes]
 
 /-- **`spSigOf` keeps its bytes**: `spSigBytes` has `signatureByteCount` of them. -/
 theorem spSigOf_bytes (ρ : SphName → E) (ρl : ℕ → LName → E) :

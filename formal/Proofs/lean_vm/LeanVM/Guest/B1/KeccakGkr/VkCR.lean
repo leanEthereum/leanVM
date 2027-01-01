@@ -10,7 +10,6 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCM
 public import LeanVM.Guest.B1.KeccakGkr.VkCR1
 public import LeanVM.Guest.B1.KeccakGkr.VkCCK
 import LeanVM.Guest.B1.KeccakGkr.VkCRV
-import LeanVM.Guest.B1.KeccakGkr.VkCA
 import LeanVM.Guest.B1.KeccakGkr.LayerW
 import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.KeccakGkr.VkBody
@@ -18,6 +17,8 @@ import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
 import LeanVM.Guest.B1.KeccakGkr.VkCE
 public import LeanVM.Core.Memory.Atoms
 import LeanVM.Facts.LayoutNumbers
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The loads and the frame runs
@@ -31,6 +32,8 @@ words, the buffers or a callee's returned layout (the pointers the body computes
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_keccak"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -43,10 +46,13 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n 0, 8, 13), (.n 1, 0, 1), (.n 3, 0, 4), (.n 4, 0, 63), (.n 7, 0, 4), (.n 8, 0, 64),
-    (.n 53, 0, 5), (.n 92, 0, 286), (.n 96, 0, 30), (.n 56, 0, 1), (.n 718, 0, 5), (.n 719, 0, 6),
-    (.n 651, 8, 13), (.n 723, 8, 13), (.n 724, 0, 64), (.n 1652, 0, 1), (.n 1757, 0, 6),
-    (.n 3010, 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
+  [(.n v% "fs0", 8, 13), (.n v% "cursor@1", 0, 1), (.n v% "rho", 0, 4), (.n v% "weights", 0, lit% nVirtualCols),
+    (.n v% "z_vals", 0, 4), (.n v% "slices", 0, 64),
+    (.n v% "rounds", 0, 5), (.n v% "claims", 0, 286), (.n v% "inst_tree", 0, 30), (.n v% "segment", 0, 1),
+        (.n v% "opened", 0, 5), (.n v% "slot_z", 0, 6),
+    (.n v% "layers_fs", 8, 13), (.n v% "slot_fs", 8, 13), (.n v% "slot_cursor", 0, 64), (.n v% "last_seg", 0, 1),
+        (.n v% "slice_point", 0, 6),
+    (.n v% "kc_lanes", 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
 
 /-- A load through one of `vkGroups`. -/
 def inGroups (q : V × ℕ) : Bool :=
@@ -110,43 +116,44 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     fun k hk _ _ hq _ _ _ hp h1 h2 ↦
       ld_at hq (fun _ hi ↦ Or.inr (Or.inr (Or.inr (Or.inr (ctx_outRegion hc hk hi))))) hp h1 h2
   -- the values
-  have e0 : D.σA fs cert rd A fp outs (.n 0) = ptr A.fsE := by rw [σA_param (by decide)]; rfl
-  have e1 : D.σA fs cert rd A fp outs (.n 1) = ptr A.curE := by rw [σA_param (by decide)]; rfl
-  have e2 : D.σA fs cert rd A fp outs (.n 2) = gen ^ D.τ := by rw [σA_param (by decide)]; rfl
-  have e3 : D.σA fs cert rd A fp outs (.n 3) = ptr A.rhoE := by rw [σA_param (by decide)]; rfl
-  have e4 : D.σA fs cert rd A fp outs (.n 4) = ptr A.wtsE := by rw [σA_param (by decide)]; rfl
-  have e7 : D.σA fs cert rd A fp outs (.n 7) = ptr A.zvE := by rw [σA_param (by decide)]; rfl
-  have e8 : D.σA fs cert rd A fp outs (.n 8) = ptr A.slE := by rw [σA_param (by decide)]; rfl
-  have hm : [Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))), .atom (.hint (.alloc (.n 92) 286)),
-      .atom (.hint (.alloc (.n 96) 30)), .atom (.mul (.n 719) (.n 7) (.n 2))].all
+  have e0 : D.σA fs cert rd A fp outs (.n v% "fs0") = ptr A.fsE := by rw [σA_param (by decide)]; rfl
+  have e1 : D.σA fs cert rd A fp outs (.n v% "cursor@1") = ptr A.curE := by rw [σA_param (by decide)]; rfl
+  have e2 : D.σA fs cert rd A fp outs (.n v% "tau_g") = gen ^ D.τ := by rw [σA_param (by decide)]; rfl
+  have e3 : D.σA fs cert rd A fp outs (.n v% "rho") = ptr A.rhoE := by rw [σA_param (by decide)]; rfl
+  have e4 : D.σA fs cert rd A fp outs (.n v% "weights") = ptr A.wtsE := by rw [σA_param (by decide)]; rfl
+  have e7 : D.σA fs cert rd A fp outs (.n v% "z_vals") = ptr A.zvE := by rw [σA_param (by decide)]; rfl
+  have e8 : D.σA fs cert rd A fp outs (.n v% "slices") = ptr A.slE := by rw [σA_param (by decide)]; rfl
+  have hm : [Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))),
+      .atom (.hint (.alloc (.n v% "claims") 286)),
+      .atom (.hint (.alloc (.n v% "inst_tree") 30)), .atom (.mul (.n v% "slot_z") (.n v% "z_vals") (.n v% "tau_g"))].all
         (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hm
-  have e53 : D.σA fs cert rd A fp outs (.n 53) = ptr (vkB53 fs fp) := by
+  have e53 : D.σA fs cert rd A fp outs (.n v% "rounds") = ptr (vkB53 fs fp) := by
     rw [σA_allocDyn (mem_of_any hm.1)]; simp (config := { decide := true }) [w]
-  have e92 : D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) := by
+  have e92 : D.σA fs cert rd A fp outs (.n v% "claims") = ptr (D.b92 fs fp) := by
     rw [σA_alloc (mem_of_any hm.2.1)]; simp (config := { decide := true }) [w]
-  have e96 : D.σA fs cert rd A fp outs (.n 96) = ptr (D.b96 fs fp) := by
+  have e96 : D.σA fs cert rd A fp outs (.n v% "inst_tree") = ptr (D.b96 fs fp) := by
     rw [σA_alloc (mem_of_any hm.2.2.1)]; simp (config := { decide := true }) [w]
-  have e719 : D.σA fs cert rd A fp outs (.n 719) = ptr (A.zvE + D.τ) := by
+  have e719 : D.σA fs cert rd A fp outs (.n v% "slot_z") = ptr (A.zvE + D.τ) := by
     have g := vk_good (rd := rd) (w := D.w fs cert fp outs) (args := D.argsA A) rfl (mem_of_any hm.2.2.2) rfl
-    have e : D.σA fs cert rd A fp outs (.n 719) =
-        D.σA fs cert rd A fp outs (.n 7) * D.σA fs cert rd A fp outs (.n 2) :=
-      mulG (rd := rd) (S := vkSt) (w := D.w fs cert fp outs) (σ := D.σA fs cert rd A fp outs)
+    have e : D.σA fs cert rd A fp outs (.n v% "slot_z") =
+        D.σA fs cert rd A fp outs (.n v% "z_vals") * D.σA fs cert rd A fp outs (.n v% "tau_g") :=
+      Fwd.good_mulN (rd := rd) (S := vkSt) (w := D.w fs cert fp outs) (σ := D.σA fs cert rd A fp outs)
         (by norm_num) (by norm_num) g
     rw [e, e7, e2, ptr_mul_gen_pow]
-  have e651 : D.σA fs cert rd A fp outs (.n 651) = ptr (layRunAt cert (firstOf 11) (fps.getD 11 0)) := by
-    rw [σA_oracle_ret (i := 651) (by decide +kernel),
-      w_ret (i := 651) (k := 11) (j := 0) (by decide +kernel) (by decide +kernel),
+  have e651 : D.σA fs cert rd A fp outs (.n v% "layers_fs") = ptr (layRunAt cert (firstOf 11) (fps.getD 11 0)) := by
+    rw [σA_oracle_ret (i := v% "layers_fs") (by decide +kernel),
+      w_ret (i := v% "layers_fs") (k := 11) (j := 0) (by decide +kernel) (by decide +kernel),
       (ctx_layer hc (k := 11) (by norm_num)).1]
     rfl
   obtain ⟨q6, hr6, hl6⟩ := ctx_kid6 hc
-  have e723 : D.σA fs cert rd A fp outs (.n 723) = ptr q6 := by
-    rw [σA_oracle_ret (i := 723) (by decide +kernel),
-      w_ret (i := 723) (k := 14) (j := 0) (by decide +kernel) (by decide +kernel), hr6]
+  have e723 : D.σA fs cert rd A fp outs (.n v% "slot_fs") = ptr q6 := by
+    rw [σA_oracle_ret (i := v% "slot_fs") (by decide +kernel),
+      w_ret (i := v% "slot_fs") (k := 14) (j := 0) (by decide +kernel) (by decide +kernel), hr6]
     rfl
-  have e724 : D.σA fs cert rd A fp outs (.n 724) = ptr (A.curE + D.lcur 12 + 8 + 2 * D.nm + 2 * 6) := by
-    rw [σA_oracle_ret (i := 724) (by decide +kernel),
-      w_ret (i := 724) (k := 14) (j := 1) (by decide +kernel) (by decide +kernel), hr6]
+  have e724 : D.σA fs cert rd A fp outs (.n v% "slot_cursor") = ptr (A.curE + D.lcur 12 + 8 + 2 * D.nm + 2 * 6) := by
+    rw [σA_oracle_ret (i := v% "slot_cursor") (by decide +kernel),
+      w_ret (i := v% "slot_cursor") (k := 14) (j := 1) (by decide +kernel) (by decide +kernel), hr6]
     exact ptr_mul_gen_pow _ _
   obtain ⟨ws13, hd13, hws13⟩ := ctx_kidL hc
   -- the layers' buffers
@@ -187,32 +194,33 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   · exact mBuf (b := D.b96 fs fp) (ws := (vkEqTab (D.inst.take 4) 4).take 30) (by rw [bufA_eq]; simp)
       e96 (by omega) (by simp [vkEqTab_len h]; omega)
   · exact mLin (b := A.rhoE) (ws := D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1)
-      (by simp [linA, vkLin]) (val57 h hc) (by omega) (by omega)
+      (by simp [linA, vkLin]) (valSeg h hc) (by omega) (by omega)
   · exact mBuf (b := vkB53 fs fp) (ws := (D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny))
-      (by rw [bufA_eq]; simp) (val718 h hc) (by omega)
+      (by rw [bufA_eq]; simp) (valOpened h hc) (by omega)
       (by rw [hd13]; simp [rec0, hws13, hrL]; omega)
   · exact mLin (b := A.zvE) (ws := D.point) (by simp [linA, vkLin]) e719 (by omega) (by omega)
   · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
     exact mOut 11 (by norm_num) (b := layRunAt cert (firstOf 11) (fps.getD 11 0))
       (ws := cellsList ((D.layer 11).betaSt (firstOf 11))) (by rw [hL]; simp) e651 (by omega)
       (by rw [cellsList_length]; omega)
-  · exact mOut 14 (by norm_num) (b := q6) (ws := cellsList D.P6.2.2.state) (by rw [hl6]; simp) e723 (by omega) (by rw [cellsList_length]; omega)
+  · exact mOut 14 (by norm_num) (b := q6) (ws := cellsList D.P6.2.2.state) (by rw [hl6]; simp) e723 (by omega)
+        (by rw [cellsList_length]; omega)
   · exact mLin (b := A.curE) (ws := D.xs) (by simp [linA, vkLin]) e724 (by omega) (by omega)
   · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
     have := hchs 11 (by norm_num)
     exact mOut 11 (by norm_num) (b := layBase fs fps 11) (ws := (D.layer 11).chs (firstOf 11))
-      (by rw [hL]; simp [layerBufs_eq]) (val1652 h hc) (by omega) (by omega)
+      (by rw [hL]; simp [layerBufs_eq]) (valLastPt h hc) (by omega) (by omega)
   · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
     have := hy 11 (by norm_num)
     have := locPt_length h (k := 11) (by norm_num)
     exact mOut 11 (by norm_num) (b := layBase fs fps 11 + (D.layer 11).y + 33)
-      (ws := (D.layer 11).locPt (firstOf 11)) (by rw [hL]; simp [layerBufs_eq]) (val1757 h hc)
+      (ws := (D.layer 11).locPt (firstOf 11)) (by rw [hL]; simp [layerBufs_eq]) (valLastLocal h hc)
       (by omega) (by omega)
   · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
     have := hy 11 (by norm_num)
     exact mOut 11 (by norm_num) (b := layBase fs fps 11 + (D.layer 11).y + 44)
       (ws := lanesOut ((D.layer 11).locPt (firstOf 11)) ((D.layer 11).beta (firstOf 11)).1)
-      (by rw [hL]; simp [layerBufs_eq]) (val3010 h hc) (by omega) (by rw [lanesOut_length]; omega)
+      (by rw [hL]; simp [layerBufs_eq]) (valLastLanes h hc) (by omega) (by rw [lanesOut_length]; omega)
   · -- a step's
     have hk12 : k < 12 := by omega
     obtain ⟨rp, hL⟩ := lay k hk12
@@ -235,18 +243,18 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
 
 /-- The three frame runs' atoms are the body's. -/
 theorem vk_addr_mem :
-    Stmt.atom (.frameAddr (.n step0I) (vRun 67 13)) ∈ (fn% «verify_keccak»).body ∧
-    Stmt.atom (.frameAddr (.n 679) (vRun 658 13)) ∈ (fn% «verify_keccak»).body ∧
-    Stmt.atom (.frameAddr (.n (vkE + 6)) (vRun 1502 13)) ∈ (fn% «verify_keccak»).body := by
-  have h : [Stmt.atom (.frameAddr (.n step0I) (vRun 67 13)), .atom (.frameAddr (.n 679) (vRun 658 13)),
-      .atom (.frameAddr (.n (vkE + 6)) (vRun 1502 13))].all (fun t ↦ vkPre.any fun s ↦ stmtEqb s t) = true := by
+    Stmt.atom (.frameAddr (.n step0I) (vRun v% "seg_run" 13)) ∈ (fn% «verify_keccak»).body ∧
+    Stmt.atom (.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 13)) ∈ (fn% «verify_keccak»).body ∧
+    Stmt.atom (.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13)) ∈ (fn% «verify_keccak»).body := by
+  have h : [Stmt.atom (.frameAddr (.n step0I) (vRun v% "seg_run" 13)),
+      .atom (.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 13)),
+      .atom (.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13))].all
+        (fun t ↦ vkPre.any fun s ↦ stmtEqb s t) = true := by
     decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   rw [vk_body, vkT_pre]
   exact ⟨List.mem_append_left _ (mem_of_any h.1), List.mem_append_left _ (mem_of_any h.2.1),
     List.mem_append_left _ (mem_of_any h.2.2)⟩
-
-theorem slP_726_15 : slP 726 15 = 1502 := by decide
 
 /-- Two of the body's frame runs of disjoint values lie apart in the frame. -/
 theorem vk_runs_apart
@@ -295,15 +303,15 @@ theorem vk_runs (hfit : Lift.RunsFit fs cert)
   have f650 := runFit hfit find_vk m658
   have fL := runFit hfit find_vk mL
   have a1 := vk_runs_apart hri m67 m658 (by omega)
-  have a2 := vk_runs_apart hri m67 mL (by omega)
-  have a3 := vk_runs_apart hri m658 mL (by omega)
+  have a2 := vk_runs_apart hri m67 mL (by decide)
+  have a3 := vk_runs_apart hri m658 mL (by decide)
   have hb : ∀ {p r : ℕ}, Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ (fn% «verify_keccak»).body →
       Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ vkPre := fun {p r} h ↦ by
     rw [vk_body, vkT_pre] at h
     rcases List.mem_append.mp h with h | h
     · exact h
     · simp at h
-  simp only [Lret, Lfr, slP_726_15]
+  simp only [Lret, Lfr]
   refine ⟨fun fp q hq ↦ ?_, fun fp ↦ ?_, fun σ fp i ⟨q, hq, h1, h2⟩ ↦ ?_⟩
   · simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl <;> simp only [cellsList_length] <;> omega

@@ -31,10 +31,9 @@ kernel evaluation (`stmtsEqb_sound`).
   dsObserve`: its cells `b + 6`, `b + 8`. `fsNextCellT` (`fs_next_cell`): the same with
   `fsPackCellT`, its cells `b + 1`, `b + 2`. `fsNonceT cur off b` (`fs_absorb_nonce`'s
   `fs_pack`): `fsNextT` with the tag `dsPowNonce`.
-* `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets, whose zeros every permutation's
-  missing rate cells and value slots read;
-  `rateIns k rate z` (`fs_perm(sp, rate, k)`): the eight rate values its `KECCAK` reads, `z` the
-  run's first zero, or at three scalars the tail run `tail3T` sets.
+* `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets, whose first zero every
+  permutation's missing rate cells read;
+  `rateIns k rate z` (`fs_perm(sp, rate, k)`): the eight rate values its `KECCAK` reads, `z` that zero.
 * `stLoadT p b` (`state=sp` with `sp` a pointer): the five loads of the state's cells `8..12`
   through `p` into `b … b + 4` (`stLoadT_capOf`: through a pointer naming `S`, `capOf S`).
 * `permA ins outs` (`fs_perm`'s `KECCAK`, flags `fsFlags`): the eight rate values then the state's
@@ -55,6 +54,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
 
 @[expose] public section
 
@@ -208,7 +208,7 @@ def fsNonceT (cur : V) (off b : ℕ) : List Stmt :=
 /-! ## The padding run and the rate -/
 
 /-- The constant run a scope's first `KECCAK` sets: the padding byte at `b`,
-then the zeros `b + 1 … b + 4` that every permutation's missing rate cells read. -/
+then the zeros `b + 1 … b + 4`, the first of which every permutation's missing rate cells read. -/
 def padRunT (b : ℕ) : List Stmt :=
   [.atom (.const (.n b) keccakPadValue), .atom (.const (.n (b + 1)) 0),
     .atom (.const (.n (b + 2)) 0), .atom (.const (.n (b + 3)) 0), .atom (.const (.n (b + 4)) 0)]
@@ -222,53 +222,23 @@ theorem holds_padRunT (b : ℕ) (next : Prop) (kret : List E → Prop) :
     Stmt.HoldsList C rd σ (padRunT b) next kret ↔ PadRunOk σ b ∧ next := by
   simp only [padRunT, PadRunOk, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_assoc]
 
-/-- The eight rate values `fs_perm(sp, rate, k)`'s `KECCAK` reads: the first `2k` rate values,
-then the padding run's zeros from `z`: `z` for a message cell `m0 … m3`, the run `z … z + 3` for
-the tail of cells `4 … 7` when it holds no scalar. At three scalars the tail is the run `z … z + 3`
-of the third scalar's cells and two zeros (`tail3T`). -/
+/-- The padding run's first zero, which missing rate cells read. -/
+theorem PadRunOk.zero {z : ℕ} (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) : σ (.n z) = 0 := by
+  simpa [Nat.sub_add_cancel hz1] using hz.2.1
+
+/-- The eight rate values `fs_perm(sp, rate, k)`'s `KECCAK` reads: the first `2k` rate values, then the zero `z`
+for every missing cell. -/
 def rateIns (k : ℕ) (rate : List V) (z : ℕ) : List V :=
-  match k with
-  | 0 => [.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)]
-  | 1 => rate.take 2 ++ [.n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)]
-  | 2 | 3 => rate.take 4 ++ [.n z, .n (z + 1), .n (z + 2), .n (z + 3)]
-  | _ => rate.take 8
+  rate.take (2 * k) ++ List.replicate (8 - 2 * k) (.n z)
 
 theorem length_rateIns {k : ℕ} (hk : k ≤ 4) {rate : List V} (hr : 2 * k ≤ rate.length) (z : ℕ) :
     (rateIns k rate z).length = 8 := by
-  match k, hk with
-  | 0, _ => rfl
-  | 1, _ => simp [rateIns]; omega
-  | 2, _ => simp [rateIns]; omega
-  | 3, _ => simp [rateIns]; omega
-  | 4, _ => simp [rateIns]; omega
+  simp [rateIns]; omega
 
-/-- A value `rateIns` reads is one of the rate's or of the padding run's four from `z`. -/
+/-- A value `rateIns` reads is one of the rate's or the zero `z`. -/
 theorem mem_rateIns {k : ℕ} {rate : List V} {z : ℕ} {v : V} (h : v ∈ rateIns k rate z) :
-    v ∈ rate ∨ ∃ i < 4, v = .n (z + i) := by
-  have hz : ∀ {l : List V}, v ∈ l → (∀ u ∈ l, ∃ i < 4, u = V.n (z + i)) → ∃ i < 4, v = .n (z + i) :=
-    fun hv hl ↦ hl v hv
-  match k, h with
-  | 0, h =>
-    exact .inr (hz (l := [.n z, .n z, .n z, .n z, .n z, .n (z + 1), .n (z + 2), .n (z + 3)]) h (by simp))
-  | 1, h | 2, h | 3, h =>
-    rcases List.mem_append.mp h with h | h
-    · exact .inl (List.mem_of_mem_take h)
-    · exact .inr (hz h (by simp))
-  | _ + 4, h => exact .inl (List.mem_of_mem_take h)
-
-/-- `fs_perm(sp, rate, 3)`'s tail run from `t` (`tail=[rate[4], rate[5], 0, 0]`): copies of the
-third scalar's two cells `r4`, `r5`, then two zeros. -/
-def tail3T (r4 r5 : V) (t : ℕ) : List Stmt :=
-  [.atom (.copy (.n t) r4), .atom (.copy (.n (t + 1)) r5), .atom (.const (.n (t + 2)) 0),
-    .atom (.const (.n (t + 3)) 0)]
-
-/-- What `tail3T` asks of a valuation. -/
-def Tail3Ok (σ : Val) (r4 r5 : V) (t : ℕ) : Prop :=
-  σ (.n t) = σ r4 ∧ σ (.n (t + 1)) = σ r5 ∧ σ (.n (t + 2)) = 0 ∧ σ (.n (t + 3)) = 0
-
-theorem holds_tail3T (r4 r5 : V) (t : ℕ) (next : Prop) (kret : List E → Prop) :
-    Stmt.HoldsList C rd σ (tail3T r4 r5 t) next kret ↔ Tail3Ok σ r4 r5 t ∧ next := by
-  simp only [tail3T, Tail3Ok, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_assoc]
+    v ∈ rate ∨ v = .n z :=
+  (List.mem_append.mp h).imp List.mem_of_mem_take List.eq_of_mem_replicate
 
 /-- The rate words of a permutation taking the scalars `ps`, each with its tag: their rate cells
 (`fs_pack`, `pendCells`), then zeros to eight. -/
@@ -278,42 +248,11 @@ def tagRate (ps : List (E × ℕ)) : List E :=
 theorem tagRate_eq (ps : List (E × ℕ)) (h : ps.length ≤ 4) : tagRate ps = rateOf ps := by
   rw [rateOf_eq_cells ps h, tagRate]
 
-/-- **The rate words of `rateIns`** on the padding run's zeros and the packed scalars `ps`, other
-than three: the tail is the padding run's. -/
-theorem rateIns_words {ps : List (E × ℕ)} (hl : ps.length ≤ 4) (h3 : ps.length ≠ 3) {rate : List V}
-    {z : ℕ} (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z)
+/-- **The rate words of `rateIns`** on a zero `z` and the packed scalars `ps`. -/
+theorem rateIns_words {ps : List (E × ℕ)} (hl : ps.length ≤ 4) {rate : List V} {z : ℕ} (hz : σ (.n z) = 0)
     (hr : (rate.take (2 * ps.length)).map σ = pendCells ps) :
     (rateIns ps.length rate z).map σ = rateOf ps := by
-  have h0 : σ (.n z) = 0 := by have := hz.2.1; rwa [Nat.sub_add_cancel hz1] at this
-  have h1 : σ (.n (z + 1)) = 0 := by
-    have := hz.2.2.1; rwa [show z - 1 + 2 = z + 1 by omega] at this
-  have h2 : σ (.n (z + 2)) = 0 := by
-    have := hz.2.2.2.1; rwa [show z - 1 + 3 = z + 2 by omega] at this
-  have h3' : σ (.n (z + 3)) = 0 := by
-    have := hz.2.2.2.2; rwa [show z - 1 + 4 = z + 3 by omega] at this
-  rw [← tagRate_eq ps hl, tagRate, ← hr]
-  match ps, hl, h3 with
-  | [], _, _ => simp [rateIns, h0, h1, h2, h3']
-  | [_], _, _ => simp [rateIns, h0, h1, h2, h3']
-  | [_, _], _, _ => simp [rateIns, h0, h1, h2, h3']
-  | [_, _, _, _], _, _ => simp [rateIns]
-
-/-- **The rate words of `rateIns 3`** on the tail run `tail3T` of the third scalar's cells, the
-rate values `rate` the packed scalars `ps`. -/
-theorem rateIns_words_three {ps : List (E × ℕ)} (hl : ps.length = 3) {rate : List V} {t : ℕ}
-    (ht : Tail3Ok σ (rate.getD 4 default) (rate.getD 5 default) t)
-    (hr : (rate.take 6).map σ = pendCells ps) :
-    (rateIns 3 rate t).map σ = rateOf ps := by
-  rw [← tagRate_eq ps (by omega), tagRate]
-  match ps, hl, rate with
-  | [_, _, _], _, r0 :: r1 :: r2 :: r3 :: r4 :: r5 :: _ =>
-    simp only [pendCells, List.take, List.map, List.flatMap_cons, List.flatMap_nil, List.cons_append,
-      List.nil_append, List.cons.injEq] at hr
-    obtain ⟨e0, e1, e2, e3, e4, e5, -⟩ := hr
-    simp only [List.getD_cons_succ, List.getD_cons_zero] at ht
-    simp [rateIns, pendCells, e0, e1, e2, e3, ht.1, ht.2.1, ht.2.2.1, ht.2.2.2, e4, e5]
-  | [_, _, _], _, [] | [_, _, _], _, [_] | [_, _, _], _, [_, _] | [_, _, _], _, [_, _, _]
-  | [_, _, _], _, [_, _, _, _] | [_, _, _], _, [_, _, _, _, _] => simp [pendCells] at hr
+  rw [← tagRate_eq ps hl, tagRate, ← hr, rateIns, List.map_append, List.map_replicate, hz]
 
 /-! ## Loading the state through a pointer -/
 
@@ -357,45 +296,11 @@ theorem stLoadT_capOf {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p 
 
 /-! ## One permutation -/
 
-/-- The value slots of a `KECCAK` without `val`: both at the scope's zero run `z`, `z + 1`. -/
-def zeroSlots (z : ℕ) : List V := [.n z, .n (z + 1), .n z, .n (z + 1)]
-
 /-- `fs_perm`'s `KECCAK` atom: the thirteen values `ins` it reads, the eight rate values then the
-state's five (cells `8..12`), its value slots at the zero run `z`, and the thirteen of its output
-run `outs`. -/
-def permA (ins outs : List V) (z : ℕ) : Stmt := .atom (.keccak (ins ++ zeroSlots z) outs fsFlags)
+state's five (cells `8..12`), and the thirteen of its output run `outs`. -/
+def permA (ins outs : List V) : Stmt := .atom (.keccak ins outs fsFlags)
 
-/-- **`fs_perm`'s atom holds**, its slots zero, exactly when the thirteen words it reads are
-`KECCAK` cells (their top limbs zero) and its thirteen output values are the cells of `permOf` of
-them. -/
-theorem holds_keccak_permA {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
-    {z : ℕ} (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) :
-    (Atom.keccak (ins ++ zeroSlots z) outs fsFlags).Holds rd σ ↔
-      (∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0) ∧
-        ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
-  have hl : (ins ++ zeroSlots z).length = 17 := by simp [hi, zeroSlots]
-  have hp : permOf ((ins ++ zeroSlots z).map σ) = permOf (ins.map σ) := by
-    rw [List.map_append]
-    exact permOf_append (cells := ins.map σ) (by rw [List.length_map, hi]) _
-  rw [holds_keccak_fs hl ho, hp]
-  have hs : ∀ k : Fin 4, σ ((ins ++ zeroSlots z)[13 + k.val]'(by omega)) = 0 := fun k ↦ by
-    have e : (ins ++ zeroSlots z)[13 + k.val]'(by omega) = (zeroSlots z)[k.val]'(by
-        simp [zeroSlots]) := by
-      rw [List.getElem_append_right (by omega)]
-      congr 1
-      omega
-    rw [e]
-    match k with
-    | 0 => exact hz.1
-    | 1 => exact hz.2
-    | 2 => exact hz.1
-    | 3 => exact hz.2
-  have ht : ∀ k : Fin 13, (σ ((ins ++ zeroSlots z)[k.val]'(by omega))).limb 2 =
-      (σ (ins[k.val]'(by omega))).limb 2 := fun k ↦ by
-    rw [List.getElem_append_left (by omega)]
-  simp only [hs, ht, implies_true, true_and]
-
-/-- The values `outs` hold the cells of the state `S` in the even layout (a permutation's output
+/-- The values `outs` hold the cells of the state `S` in layout `0` (a permutation's output
 run). -/
 def RunOf (σ : Val) (outs : List V) (S : KeccakState) : Prop :=
   ∀ k (hk : k < 13), σ (outs.getD k default) = cellsOfState S false ⟨k, hk⟩
@@ -431,6 +336,18 @@ theorem permA_loaded {ins outs : List V} (ho : outs.length = 13) {ws : List E}
     RunOf σ outs (⟨ofCap ws, pend⟩ : Fs).perm := by
   rw [hin, permOf_ofCap] at h
   exact runOf_of_holds ho h
+
+/-- **A sponge permutation's atom holds** at a valuation whose thirteen read values hold the rate
+of the waiting scalars and the capacity of `S`, and whose output run holds the next state's
+cells. -/
+theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+    {S : KeccakState} {pend : List (E × ℕ)}
+    (hin : ins.map σ = rateOf pend ++ capOf S) (hrun : RunOf σ outs (⟨S, pend⟩ : Fs).perm) :
+    (Atom.keccak ins outs fsFlags).Holds rd σ := by
+  refine holds_keccak_fs_of hi ho (hin ▸ cells0_carried S pend) fun c ↦ ?_
+  rw [hin, permOf_carried]
+  have := hrun c.val c.isLt
+  rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at this
 
 /-! ## The returned pointer -/
 
@@ -572,7 +489,7 @@ theorem grindOk_iff {s : Fs} {bits : ℕ} (n : E) :
 
 /-! ## The forms `vc` writes -/
 
-/-- A state's thirteen cells in the even layout, as `vc` writes a permutation's output run. -/
+/-- A state's thirteen cells in layout `0`, as `vc` writes a permutation's output run. -/
 def cellsList (S : KeccakState) : List E :=
   [cellsOfState S false 0, cellsOfState S false 1, cellsOfState S false 2, cellsOfState S false 3,
     cellsOfState S false 4, cellsOfState S false 5, cellsOfState S false 6, cellsOfState S false 7,
@@ -595,16 +512,16 @@ theorem stateAt_iff {rd : Reader} {p : E} {S : KeccakState} :
 theorem capAt_iff {rd : Reader} {p : E} {ws : List E} :
     CapAt rd p ws ↔ ∃ w0 w1 w2 w3 w4, ws = [w0, w1, w2, w3, w4] ∧ LoadHolds rd p 8 w0 ∧
       LoadHolds rd p 9 w1 ∧ LoadHolds rd p 10 w2 ∧ LoadHolds rd p 11 w3 ∧ LoadHolds rd p 12 w4 ∧
-      (w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w4.limb 2 = 0) := by
+      (w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w4.limb 2 = 0 ∧ w0.limb 1 = 0) := by
   constructor
-  · rintro ⟨hl, h⟩
+  · rintro ⟨hl, h, h1⟩
     match ws, hl with
     | [w0, w1, w2, w3, w4], _ =>
       exact ⟨w0, w1, w2, w3, w4, rfl, (h 0 (by omega)).1, (h 1 (by omega)).1, (h 2 (by omega)).1,
         (h 3 (by omega)).1, (h 4 (by omega)).1, (h 0 (by omega)).2, (h 1 (by omega)).2,
-        (h 2 (by omega)).2, (h 3 (by omega)).2, (h 4 (by omega)).2⟩
-  · rintro ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4⟩
-    refine ⟨rfl, fun j hj ↦ ?_⟩
+        (h 2 (by omega)).2, (h 3 (by omega)).2, (h 4 (by omega)).2, h1⟩
+  · rintro ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4, t5⟩
+    refine ⟨rfl, fun j hj ↦ ?_, t5⟩
     match j, hj with
     | 0, _ => exact ⟨h0, t0⟩
     | 1, _ => exact ⟨h1, t1⟩
@@ -626,9 +543,9 @@ theorem readsAt_two {rd : Reader} {p a b : E} :
 rate cells and the words, `vc`'s form. -/
 theorem ofWords_absorbAll_squeeze (ws xs : List E) (t : ℕ) (hx : xs.length ≤ 4) :
     ((Fs.ofWords ws).absorbAll xs t).squeeze =
-      (challengeOf (keccakF1600 (stateOfCells (cells13 (pendCells (xs.map (·, t)) ++
+      (challengeOf (keccakF1600 (stateOfCells (cellsOf (pendCells (xs.map (·, t)) ++
           List.replicate (8 - 2 * xs.length) 0 ++ ws)) false)),
-        ⟨keccakF1600 (stateOfCells (cells13 (pendCells (xs.map (·, t)) ++
+        ⟨keccakF1600 (stateOfCells (cellsOf (pendCells (xs.map (·, t)) ++
           List.replicate (8 - 2 * xs.length) 0 ++ ws)) false), []⟩) := by
   have hs : (Fs.ofWords ws).absorbAll xs t = ⟨ofCap ws, xs.map (·, t)⟩ := by
     rw [absorbAll_short _ xs t (by simpa [Fs.ofWords] using hx)]

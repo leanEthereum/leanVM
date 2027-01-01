@@ -29,7 +29,7 @@ theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
       (prefixRun s inst claim m0 = none ∧ Returned m0 false u) ∨
       ∃ x, prefixRun s inst claim m0 = some x ∧ u.pc = Host.addrOf (k + b7Offset) ∧ RowsInput a inst x m0 u.data) st := by
   have hwf := frame_only_wf h.stack hI.body.fr.kept (vs := fun _ ↦ 0) (ret := 0)
-  have hfail : Labels.label label_9 = Host.addrOf (k + b35Offset) := hp.label label_9_at
+  have hfail : Labels.label label_9 = Host.addrOf (k + b37Offset) := hp.label label_9_at
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) run_b4 hwf nofun hpc (mid_match hI.body) fun p hm hp' ↦ ?_
   obtain ⟨hy, hn⟩ := NativeRustcVmX64.Arrays.pc_cond hp'
   have hb : Body m0 p.data := hI.body.frameBlock h.stack hwf hm (by decide +kernel) (by decide +kernel)
@@ -43,9 +43,9 @@ theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
       have := hI.out.1
       rw [hr] at this
       exact this
-    have hl := load4_of_tag (env := frameEnv m0 st.data F []) (r := 0) (o := 24) (.inl rfl) ht
+    have hl := load4_of_tag (env := frameEnv m0 st.data F []) (r := 0) (o := 32) (.inl rfl) ht
     have he := hy (by
-      change (!CmpOp.apply .eq .W32 ((frameEnv m0 st.data F []).load 0 24 4) 1#64) = true
+      change (!CmpOp.apply .eq .W32 ((frameEnv m0 st.data F []).load 0 32 4) 1#64) = true
       rw [hl]
       decide)
     exact (fail hp h.stack (he.trans hfail) hb).mono fun u hu ↦ Or.inl ⟨by simp [prefixRun, hr], hu⟩
@@ -59,8 +59,8 @@ theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
       exact this
     have hpt : NativeRustcVm.EWsAt st.data.dmem (pointA m0) pt.toList := hI.out.2.1 pt v s1 hr
     have hts : TStateAt st.data.dmem (tA m0) a s1 := hI.out.2.2 (pt, v) s1 hr
-    have hl := load4_of_tag (env := frameEnv m0 st.data F []) (r := 0) (o := 24) (.inr rfl) hop.1
-    have hp8 := hn (by change ¬ (!CmpOp.apply .eq .W32 ((frameEnv m0 st.data F []).load 0 24 4) 1#64) = true; rw [hl]; decide)
+    have hl := load4_of_tag (env := frameEnv m0 st.data F []) (r := 0) (o := 32) (.inr rfl) hop.1
+    have hp8 := hn (by change ¬ (!CmpOp.apply .eq .W32 ((frameEnv m0 st.data F []).load 0 32 4) 1#64) = true; rw [hl]; decide)
     have hp8' : p.pc = Host.addrOf (k + b5Offset) := by rwa [Nat.add_assoc, b4_next] at hp8
     let env := frameEnv m0 p.data F [] (fun _ ↦ 0) (Host.addrOf (k + b5Offset + b5.length)).toBitVec
     have hwf8 : env.WF := frame_only_wf h.stack hb.fr.kept
@@ -73,11 +73,11 @@ theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     have ctx := context h
     have hat := hba.at h
     have hta : reg m.data .rdi = tA m0 :=
-      (hma.regs .rdi (.reg .r13) (by decide +kernel)).trans ((hreg .r13 (by decide)).trans hI.r13)
-    have hra : reg p.data .r15 = oA m0 := (hreg .r15 (by decide)).trans hI.r15
+      (hma.regs .rdi (.reg .rbp) (by decide +kernel)).trans ((hreg .rbp (by decide)).trans hI.rbp)
+    have hra : reg p.data .rbx = oA m0 := (hreg .rbx (by decide)).trans hI.rbx
     have hsa : reg m.data .rsi = slicesA m0 := by
-      rw [show reg m.data .rsi = reg p.data .r15 + 872#64 from
-        hma.regs .rsi (.bin .add .W64 (.reg .r15) (.lit 872)) (by decide +kernel), hra]
+      rw [show reg m.data .rsi = reg p.data .rbx + 872#64 from
+        hma.regs .rsi (.bin .add .W64 (.reg .rbx) (.lit 872)) (by decide +kernel), hra]
     have hda : reg m.data .rdx = 64#64 := hma.regs .rdx (.lit 64) (by decide +kernel)
     have hptSize' : pt.size ≤ 36 := by have := h.instMax; change pt.size = inst.size + 6 at hptSize; omega
     have hpre : ReadScalarsPre a s1 m.data := by
@@ -166,60 +166,62 @@ theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
         rintro (hc | he)
         · exact (ctx.inRange_callee hat hSc hc).2 hJ
         · exact (hW he).2 hJ
-      have keptB {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hm : j < 232 ∨ 248 ≤ j) :
+      have keptB {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hm : j < 128 ∨ 136 ≤ j) (hm' : j < 240 ∨ 248 ≤ j) :
           m.data.dmem.get? (off (fbA m0) j) = p.data.dmem.get? (off (fbA m0) j) :=
         hma.get?_mem0 hwf8 (not_written0 hwf8 hma (by decide +kernel) hj fun w hw hr ↦ by
-          have hh : ∀ w ∈ (after b5 midS).mem, w.off + w.n ≤ 8 ∨ (232 ≤ w.off ∧ w.off + w.n ≤ 248) := by decide +kernel
+          have hh : ∀ w ∈ (after b5 midS).mem, w.off + w.n ≤ 8 ∨ (128 ≤ w.off ∧ w.off + w.n ≤ 136) ∨
+              (240 ≤ w.off ∧ w.off + w.n ≤ 248) := by decide +kernel
           have := hh w (by rwa [after_eq run_b5])
           omega)
       have hlocals := hI.locals.keep (fun o ho j hj ↦ by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl | rfl | rfl <;>
-          rw [hdu, keptCall (by change _ < 456; omega), keptB (by change _ < 456; omega) (by omega) (by omega), hd])
+          rw [hdu, keptCall (by change _ < 456; omega),
+            keptB (by change _ < 456; omega) (by omega) (by omega) (by omega), hd])
         (fun j hj ↦ by rw [hdu, keptCall (by change _ < 456; omega),
-          keptB (by change _ < 456; omega) (by omega) (by omega), hd])
+          keptB (by change _ < 456; omega) (by omega) (by omega) (by omega), hd])
       have keep {o : Nat} {w : BitVec 64} (ho : o + 16 ≤ F + 8)
           (hw : frameWord m0 m.data o w) : frameWord m0 u.data o w := by
         refine bytesAt_congr hw fun j hj ↦ ?_
         rw [NativeRustcVm.length_wordBytes] at hj
         rw [off_add, hdu, keptCall (by omega)]
-      have hptr : frameWord m0 u.data 224 (pointA m0) := by
-        have hv := frame_store hma (o := 224) (by decide) (.reg .rbx) (by decide +kernel)
-        change frameWord m0 m.data 224 (reg p.data .rbx) at hv
-        rw [(hreg .rbx (by decide)).trans hI.rbx] at hv
+      have hptr : frameWord m0 u.data 120 (pointA m0) := by
+        have hv := frame_store hma (o := 120) (by decide) (.reg .r14) (by decide +kernel)
+        change frameWord m0 m.data 120 (reg p.data .r14) at hv
+        rw [(hreg .r14 (by decide)).trans hI.r14] at hv
         exact keep (by decide) hv
       have hre (r : Reg64) (hc : calleeSaved r = true) (hr : (after b5 midS).reg r = some (.reg r)) :
           reg u.data r = reg st.data r :=
         (hmu.regs r (.reg r) (by cases r <;> first | contradiction | decide +kernel)).trans
           ((hsv.1 r hc).trans ((hma.regs r (.reg r) (after_eq run_b5 ▸ hr)).trans (hreg r (by
             rintro rfl; contradiction))))
-      have hv : NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 32) v.c0 ∧
-          NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 40) v.c1 ∧
-          NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 48) v.c2 := by
+      have hv : NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 40) v.c0 ∧
+          NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 48) v.c1 ∧
+          NativeRustcVm.WordAt p.data.dmem (off (fbA m0) 56) v.c2 := by
         rw [hd]
-        have hval : NativeRustcVm.EWAt st.data.dmem (off (fbA m0) 32) v := by
+        have hval : NativeRustcVm.EWAt st.data.dmem (off (fbA m0) 40) v := by
           simpa only [valueA, mulA, off_off] using hop.2
         obtain ⟨l0,l1,l2⟩ := NativeRustcVm.ewAt_iff.mp hval
-        exact ⟨l0, off_add (fbA m0) 32 8 ▸ l1, off_add (fbA m0) 32 16 ▸ l2⟩
-      have h0 : frameWord m0 u.data 232 v.c0.toBitVec := by
-        have hv0 := frame_store hma (o := 232) (by decide) (.load 0 32 8) (by decide +kernel)
-        change frameWord m0 m.data 232 (env.load 0 32 8) at hv0
-        rw [load_of_wordAt hv.1] at hv0
-        exact keep (by decide) hv0
-      have h1 : reg u.data .rbp = v.c1.toBitVec :=
-        (hmu.regs .rbp (.reg .rbp) (by decide +kernel)).trans ((hsv.1 .rbp rfl).trans
-          ((hma.regs .rbp (.load 0 40 8) (by decide +kernel)).trans (load_of_wordAt hv.2.1)))
-      have h2 : reg u.data .rbx = v.c2.toBitVec :=
-        (hmu.regs .rbx (.reg .rbx) (by decide +kernel)).trans ((hsv.1 .rbx rfl).trans
-          ((hma.regs .rbx (.load 0 48 8) (by decide +kernel)).trans (load_of_wordAt hv.2.2)))
+        exact ⟨l0, off_add (fbA m0) 40 8 ▸ l1, off_add (fbA m0) 40 16 ▸ l2⟩
+      have h0 : reg u.data .r14 = v.c0.toBitVec :=
+        (hmu.regs .r14 (.reg .r14) (by decide +kernel)).trans ((hsv.1 .r14 rfl).trans
+          ((hma.regs .r14 (.load 0 40 8) (by decide +kernel)).trans (load_of_wordAt hv.1)))
+      have h1 : frameWord m0 u.data 232 v.c1.toBitVec := by
+        have hv1 := frame_store hma (o := 232) (by decide) (.load 0 48 8) (by decide +kernel)
+        change frameWord m0 m.data 232 (env.load 0 48 8) at hv1
+        rw [load_of_wordAt hv.2.1] at hv1
+        exact keep (by decide) hv1
+      have h2 : reg u.data .r13 = v.c2.toBitVec :=
+        (hmu.regs .r13 (.reg .r13) (by decide +kernel)).trans ((hsv.1 .r13 rfl).trans
+          ((hma.regs .r13 (.load 0 56 8) (by decide +kernel)).trans (load_of_wordAt hv.2.2)))
       have hr12 : reg u.data .r12 = slicesA m0 :=
         (hmu.regs .r12 (.reg .r12) (by decide +kernel)).trans ((hsv.1 .r12 rfl).trans
-          ((hma.regs .r12 (.bin .add .W64 (.reg .r15) (.lit 872)) (by decide +kernel)).trans (by
-            change reg p.data .r15 + 872#64 = _; rw [hra])))
+          ((hma.regs .r12 (.bin .add .W64 (.reg .rbx) (.lit 872)) (by decide +kernel)).trans (by
+            change reg p.data .rbx + 872#64 = _; rw [hra])))
       exact .done _ (Or.inr ⟨⟨gamma s, pt, sl, v, s2⟩, by simp [prefixRun, hr, hrs],
         by rwa [Nat.add_assoc, b6_next] at hp10, hbu, by rw [hdu]; exact hstate sl s2 hrs, hout, hptSize,
-        (hre .r14 rfl (by decide +kernel)).trans hI.r14, (hre .r15 rfl (by decide +kernel)).trans hI.r15,
-        hr12, h1, h2, h0, hlocals.firstPtr, hptr, hlocals.gamma, hlocals.claimPtr, hlocals.instSize, hlocals.instPtr⟩)
+        (hre .r15 rfl (by decide +kernel)).trans hI.r15, (hre .rbx rfl (by decide +kernel)).trans hI.rbx,
+        hr12, h0, h2, h1, hlocals.firstPtr, hptr, hlocals.gamma, hlocals.claimPtr, hlocals.instSize, hlocals.instPtr⟩)
 
 end
 

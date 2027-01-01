@@ -65,17 +65,10 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 200000, 17, 0, 65, 5]⟩
 #guard decide ((verifierLayout prog4 s₃).placements = (verifierLayout prog4 s₂).placements)
 #guard decide (LayoutOk s₁)
 
-/-- The placement the instance gives a column: none for a derived column; for an input lane or a
-column riding a spare slot, the column of `QKECCAK`'s block at its slot (input lane `l`, the
-table's column `18 + l`: `l`; the `KECCAK` table's columns `0 … 13`: `50 … 63`, written out here
-rather than read off `qSlot`); otherwise its block's offset. -/
+/-- The placement the instance gives a column: none for a virtual column (an output or input
+word); otherwise its block's offset. -/
 def instancePlacement (prog : LeanIsaProgram) (s : Sizes) (c : Col) : Option Placement :=
-  if IsDerived c then none
-  else if h : IsVirtual c then
-    let slot := if c.2.val < 14 then 50 + c.2.val else c.2.val - 18
-    some
-      { variableCount := s.τ 5,
-        index := (blocks prog s).offset (keccakBlock prog s) + slot * 2 ^ s.τ 5 }
+  if h : IsVirtual c then none
   else some { variableCount := kappa prog s c, index := (blocks prog s).offset (blockOf c h) }
 
 /-- The verifier's placement of every column agrees with the instance's. -/
@@ -95,11 +88,11 @@ example (c : Col) (h : ¬ IsVirtual c) :
       { variableCount := kappa prog4 s₂ c, index := (blocks prog4 s₂).offset (blockOf c h) } :=
   placement_committed prog4 s₂ c h
 
-example (c : Col) (h : IsDerived c) :
+example (c : Col) (h : IsVirtual c) :
     (verifierLayout prog4 s₂).placements.getD (refCol c) none = none :=
   placements_derived prog4 s₂ c h
 
-example (c : Col) (hc : ¬ IsDerived c) (z : Vector E (kappa prog4 s₁ c)) (v : E)
+example (c : Col) (hc : ¬ IsVirtual c) (z : Vector E (kappa prog4 s₁ c)) (v : E)
     (q : Column (leanIsaμ prog4 s₁)) :
     StackClaim.Holds (leanIsaμ prog4 s₁)
         ((⟨refCol c, z.toList, v⟩ : Verifier.ColumnClaim).stackClaim (verifierLayout prog4 s₁)) q ↔
@@ -182,32 +175,25 @@ test_runs runs := [
 
 /-! ## The `KECCAK` table's word lookups
 
-`valueWord` and `windowWord` find their word by `idxOf`, which gives the list's length on a miss:
-every value run and window the table asks for is one of the lists'. -/
+`limbColumns` finds a run's word by `idxOf`, which gives the list's length on a miss, and gives no column where no run
+starts: the columns of every limb of every word are words of the table that hold its bytes, one after another. -/
 
-/-- A run `valueColumn` asks for: empty, a whole lane, or one of `valueWords`. -/
-def valueRunListed (fromByte toByte atByte : ℕ) : Bool :=
-  toByte ≤ fromByte || (fromByte % 8 == 0 && toByte == fromByte + 8 && atByte == 0) ||
-    valueWords.contains (fromByte, toByte, atByte)
+/-- The bytes that the columns of limb `i` of a word hold, each column from the bit it is shifted by: `none` for a
+column that is no word. -/
+def limbBytes (runs : List (ℕ × ℕ)) (range : ℕ × ℕ) (i : ℕ) : Option (List ℕ) := do
+  let bytes ← (limbColumns 0 runs range i).mapM fun (column, shift) ↦ do
+    let (a, b) ← runs[column]?
+    return (List.range' a (b - a)).zipIdx.map fun (byte, k) ↦ (byte, shift / 8 + k)
+  let bytes := bytes.flatten
+  if bytes.map (·.2) = List.range bytes.length then return bytes.map (·.1) else none
 
--- The message cells' limbs under `val` (`keccakLimbTerms`).
-#guard (List.range 13).all fun cell ↦ [false, true].all fun high ↦
-  let lanes := cellLanes false cell
-  match if high then lanes.2 else lanes.1 with
-  | none => true
-  | some lane =>
-    let fromByte := max (8 * lane) (valueAt 0)
-    valueRunListed fromByte (min (8 * lane + 8) (valueAt 1 + keccakValueBytes)) (fromByte % 8)
+/-- The bytes of limb `i` of the word that holds `[a, b)`. -/
+def wordLimb (range : ℕ × ℕ) (i : ℕ) : List ℕ :=
+  ((List.range' range.1 (range.2 - range.1)).drop (8 * i)).take 8
 
--- The value slots' limbs (`keccakSlotLimbs`).
-#guard (List.range 4).all fun k ↦ [0, 1].all fun j ↦
-  let start := valueAt (k / 2) + 16 * (k % 2)
-  valueRunListed (start + 8 * j) (min (start + 8 * j + 8) (valueAt (k / 2) + keccakValueBytes)) 0
-
--- The placed writes' windows (`keccakPlaceLimb`): a limb the value meets is read at a listed shift.
-#guard (List.range 8).all fun c ↦ (List.range (2 * placedCellsAt (2 * c))).all fun k ↦
-  8 * k + 8 ≤ 2 * c || 2 * c + keccakValueBytes ≤ 8 * k ||
-    let s : Int := 8 * k - 2 * c
-    s == 0 || s == 8 || s == 16 || windowOffsets.contains s
+#guard KeccakInputLayout.all.all fun layout ↦ (List.range 13).all fun c ↦ (List.range 3).all fun i ↦
+  limbBytes inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
+#guard KeccakOutputLayout.all.all fun layout ↦ layout.ranges.all fun range ↦ (List.range 3).all fun i ↦
+  limbBytes outputRuns range i = some (wordLimb range i)
 
 end LeanVMTests.Protocol.EndToEnd.Front.Layout

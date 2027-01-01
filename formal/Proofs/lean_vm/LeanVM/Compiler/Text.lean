@@ -30,8 +30,8 @@ def showOp : OffsetInstruction → String
   | .set o k0 k1 k2 => s!"S {o} {k0} {k1} {k2}"
   | .deref o1 o2 o3 => s!"D {o1} {o2} {o3}"
   | .jump oc od of => s!"J {oc} {od} {of}"
-  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
-      s!"K {m0} {m1} {m2} {m3} {tail} {b8} {cap} {out} {x0} {x1} " ++
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out flags =>
+      s!"K {o0} {o1} {o2} {o3} {o4} {o5} {o6} {o7} {o8} {o9} {out} " ++
         s!"{(LeanVM.Arithmetization.keccakFlagWord flags).lane.toNat}"
 
 def showBits : BitsDest → String

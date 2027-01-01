@@ -18,7 +18,7 @@ namespace NativeRustcVmX64.Top.Leanvm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.LeanvmVerify NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeVm NativeVm.Model NativeRustcVm.Transcript
-open NativeRustcVm.Top (workAreaBytes entryRegions ApartFrom Checks)
+open NativeRustcVm.Top (workAreaBytes workAreaBytes_eq entryRegions ApartFrom Checks)
 open NativeVm.Transcript (wd)
 open NativeVm.Entry (CountsOk AreasOk)
 open NativeRustcVmX64.Layout.BuildFrame (Keeps keeps_reg)
@@ -295,7 +295,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
   have eRdi2 : reg st2.data .rdi = reg m0 .rdi := (hm2.regs .rdi _ hrdi2).trans (eval_ptr rfl)
   simp only [PcOk] at hpc2
   rw [cond_b1 _ (ldc st1.data 0 (hsm hd1) (i := 9) (by decide) hin.workCount)] at hpc2
-  by_cases hwc : a.workCount.toBitVec.toNat < 100196
+  by_cases hwc : a.workCount.toBitVec.toNat < 133000
   · simp only [decide_eq_true hwc, ↓reduceIte] at hpc2
     have hnc : ¬ Checks a bytes.length words.length := fun h ↦ by
       have := h.1.2.2

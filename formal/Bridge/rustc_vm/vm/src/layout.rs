@@ -1,9 +1,9 @@
-//! Phase 1: the announced sizes and the layout (`NativeVm/Model/Layout.lean`), with the forms, the
+//! The announced sizes and the layout (`NativeVm/Model/Layout.lean`), with the forms, the
 //! instruction tables as data (`data.rs`, generated from `tablesW`), the placements and
 //! `stackOffsets`.
 
 use crate::data::{
-    FORMS, GLOBAL_COLUMN_BASES, GLOBAL_COLUMN_COUNT, KECCAK_SLOT, KECCAK_VIRTUAL, MAX_LOG_BYTECODE, MAX_LOG_INV_RATE,
+    FORMS, GLOBAL_COLUMN_BASES, GLOBAL_COLUMN_COUNT, KECCAK_VIRTUAL, MAX_LOG_BYTECODE, MAX_LOG_INV_RATE,
     MAX_LOG_MEMORY, MIN_LOG_INV_RATE, MIN_LOG_MEMORY, PADDING, TABLES, TERMS, TUPLES,
 };
 use crate::field::{EW, ZERO, eq_eval_fn, selector_point, shr};
@@ -76,12 +76,10 @@ pub struct Block {
     pub tuple: usize,
 }
 
-/// `keccakSlotTable`'s `none`.
-pub const NO_SLOT: u8 = 255;
 /// `nTables`.
 pub const N_TABLES: usize = TABLES.len();
 /// `columnCount`.
-pub const COLUMN_COUNT: usize = KECCAK_SLOT.len();
+pub const COLUMN_COUNT: usize = KECCAK_VIRTUAL.len();
 
 /// A form of `data.rs` (`FormW`), by its index in `FORMS`.
 #[inline(never)]
@@ -172,15 +170,6 @@ impl FormBuf {
             self.add_term(t, weight * t.coeff)?;
         }
         Some(())
-    }
-}
-
-/// `keccakSlotTable[c]`.
-#[inline(always)]
-fn slot_of(c: usize) -> Option<usize> {
-    match KECCAK_SLOT.get(c) {
-        Some(&s) if s != NO_SLOT => Some(s as usize),
-        _ => None,
     }
 }
 
@@ -342,9 +331,8 @@ fn column_kappas(log_memory: usize, log_bytecode: usize, heights: &[usize; N_TAB
     kappas
 }
 
-/// `placementsOf`: the committed columns stacked, a column with a `q_keccak` slot inside
-/// `q_keccak`'s block, a virtual column nowhere; the stack's log-size, and the level-0 lanes its
-/// commitment encodes (`committedLanes`): lane `l` holds the words from
+/// `placementsOf`: the committed columns stacked, a virtual column nowhere; the stack's log-size,
+/// and the level-0 lanes its commitment encodes (`committedLanes`): lane `l` holds the words from
 /// `l·2^(stackLog − initialFold)`, and the lanes past the placed words are zero.
 #[inline(never)]
 fn placements_of(
@@ -355,7 +343,7 @@ fn placements_of(
     let mut block_sizes = [0usize; MAX_SIZES];
     let mut n = 0;
     for (c, &kappa) in kappas.iter().enumerate() {
-        if slot_of(c).is_none() && !is_virtual_column(c) {
+        if !is_virtual_column(c) {
             *block_cols.get_mut(n)? = c;
             *block_sizes.get_mut(n)? = kappa;
             n += 1;
@@ -368,28 +356,19 @@ fn placements_of(
         *offsets.get_mut(c)? = o;
     }
     for (column, (slot, &kappa)) in placements.iter_mut().zip(kappas).enumerate() {
-        *slot = match slot_of(column) {
-            Some(s) => {
-                let index = offsets[QKECCAK].checked_add((s as u64).checked_shl(u32::try_from(kappa).ok()?)?)?;
-                PlacementAt {
-                    present: 1,
-                    placement: Placement {
-                        variable_count: kappa,
-                        index,
-                    },
-                }
-            }
-            None if is_virtual_column(column) => PlacementAt {
+        *slot = if is_virtual_column(column) {
+            PlacementAt {
                 present: 0,
                 placement: Placement::default(),
-            },
-            None => PlacementAt {
+            }
+        } else {
+            PlacementAt {
                 present: 1,
                 placement: Placement {
                     variable_count: kappa,
                     index: offsets[column],
                 },
-            },
+            }
         };
     }
     let stack_log = MIN_LOG_STACK.max(total_log);
@@ -434,7 +413,7 @@ fn build_layout(bytecode_len: u64, log_memory: u64, table_rows: &[u64; N_TABLES]
     Some(())
 }
 
-/// **Phase 1** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
+/// **The announced sizes** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
 /// rate exponent, checked; the layout into `layout`, and the rate exponent.
 #[inline(never)]
 pub fn read_announced_sizes(t: &mut TState, bytecode_len: u64, layout: &mut LayoutW) -> Option<usize> {

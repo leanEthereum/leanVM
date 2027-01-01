@@ -4,7 +4,7 @@ public import NativeRustcVm.Bus.Rep
 public import NativeVm.Model.Tables
 
 /-!
-# Phase 4's result in memory
+# The table sumcheck's result in memory
 
 `table_phase` (`Bridge/rustc_vm/vm/src/tables.rs`) writes each table's point and evaluations into an array
 `[TableEvalW; N_TABLES]` (`#[repr(C)]`, `tableEvalBytes` bytes each), the model's `tablePhase` result
@@ -15,9 +15,9 @@ public import NativeVm.Model.Tables
 | `0` | `point` | `Buf<EW, 30>` (`728` bytes): the table's point, its first log-height coordinates |
 | `728` | `values` | `Buf<EW, WIDTH_CAP>`: the table's evaluations |
 
-Phase 6 reads `KECCAK`'s entry, and `tableColumnClaims` reads every table's.
+`keccak_phase` reads `KECCAK`'s entry, and `tableColumnClaims` reads every table's.
 
-Phase 4 reads besides the tables' log-heights, six words (`HeightsAt`: the layout's
+`table_phase` reads besides the tables' log-heights, six words (`HeightsAt`: the layout's
 `table_log_heights`, each at most `30`), and the bus's forms (`NativeRustcVm.Bus.FormsAt`).
 -/
 
@@ -32,7 +32,7 @@ open NativeRustcVm.Transcript (off)
 def tablePointCap : Nat := 30
 
 /-- `WIDTH_CAP`: the widest table, `KECCAK`'s. -/
-def widthCap : Nat := 137
+def widthCap : Nat := 191
 
 /-- The offset of a `TableEvalW`'s `values`. -/
 def valuesOff : Nat := 8 + 24 * tablePointCap
@@ -43,12 +43,15 @@ def tableEvalBytes : Nat := valuesOff + (8 + 24 * widthCap)
 /-- The bytes of the `N_TABLES` entries. -/
 def tableEvalsBytes : Nat := nTables * tableEvalBytes
 
+theorem tableEvalBytes_eq : tableEvalBytes = lit% tableEvalBytes := rfl
+theorem tableEvalsBytes_eq : tableEvalsBytes = lit% tableEvalsBytes := by decide +kernel
+
 /-- The `TableEvalW` at `p` holds the table's point `e.1` and evaluations `e.2`. -/
 def TableEvalAt (d : Mem 64) (p : BitVec 64) (e : Array EW × Array EW) : Prop :=
   BufEWAt d p tablePointCap e.1.toList ∧
     BufEWAt d (p + BitVec.ofNat 64 valuesOff) widthCap e.2.toList
 
-/-- **Phase 4's result**: the `N_TABLES` entries from `p` hold the tables' points and
+/-- **The table sumcheck's result**: the `N_TABLES` entries from `p` hold the tables' points and
 evaluations, `evals`. -/
 def TableEvalsAt (d : Mem 64) (p : BitVec 64) (evals : Array (Array EW × Array EW)) : Prop :=
   evals.size = nTables ∧

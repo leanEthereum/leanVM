@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCM
 import LeanVM.Guest.B1.KeccakGkr.VkCT3
 import LeanVM.Guest.B1.KeccakGkr.VkCT4
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The body
@@ -19,6 +21,8 @@ the opening's records' size is `(pack_g·g)^5 = g^(5y)`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory
@@ -38,7 +42,7 @@ theorem body_holds (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) :
     Stmt.HoldsList (fun _ _ _ => True) rd (D.σA fs cert rd A fp outs) vkT False
         (fun r => r = D.rets cert A.curE fp) ∧
-      D.σA fs cert rd A fp outs (.n 52) = gen ^ (5 * D.ny) := by
+      D.σA fs cert rd A fp outs (.n v% "rounds~4") = gen ^ (5 * D.ny) := by
   obtain ⟨h12, hpad, hrun, -, -, h161, h162, h53, HF⟩ := ct_hf h hc
   refine ⟨?_, h53⟩
   have HR := ct_rest h hc h12 hpad h161

@@ -26,6 +26,8 @@ match `honQ`'s slots.
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
@@ -35,17 +37,17 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 /-- **The body's values the slots' frames pass**, beyond `VsBodyVals`. -/
 structure VsSlotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (bs : List ℕ) (sqE : ℕ) (σ : Val) : Prop where
-  pi0 : σ (.n (val% «verify_sub» "pi_0")) = (digestHalves (Node.statementDigest iv c.statement)).1
-  pi1 : σ (.n (val% «verify_sub» "pi_1")) = (digestHalves (Node.statementDigest iv c.statement)).2
-  beta : σ (.n (val% «verify_sub» "challenge@6")) = S.wb.2
-  rate : σ (.n (val% «verify_sub» "rate_sel")) = Whir.rateSel S.rate
-  target : σ (.n (val% «verify_sub» "batch_target")) = S.target
-  root0 : σ (.n (val% «verify_sub» "x@9")) = (digestHalves S.root).1
-  root1 : σ (.n (val% «verify_sub» "x@10")) = (digestHalves S.root).2
-  osCur : σ (.n (val% «verify_sub» "cursor@3")) = ptr (S.cW bs)
-  tabs : σ (.n (val% «verify_sub» "sumcheck_target~3")) = ptr sqE * gen ^ winTabAt
-  lam : σ (.n (val% «verify_sub» "challenge@22")) = S.lam
-  fpw : σ (.n (val% «verify_sub» "fs0@3~7")) = σ (.n (val% «verify_sub» "fp_tree")) * gen ^ (2 ^ busBits - 2)
+  pi0 : σ (.n v% "pi_0") = (digestHalves (Node.statementDigest iv c.statement)).1
+  pi1 : σ (.n v% "pi_1") = (digestHalves (Node.statementDigest iv c.statement)).2
+  beta : σ (.n v% "beta") = S.wb.2
+  rate : σ (.n v% "rate_sel") = Whir.rateSel S.rate
+  target : σ (.n v% "batch_target") = S.target
+  root0 : σ (.n v% "x@9") = (digestHalves S.root).1
+  root1 : σ (.n v% "x@10") = (digestHalves S.root).2
+  osCur : σ (.n v% "cursor@3") = ptr (S.cW bs)
+  tabs : σ (.n v% "sumcheck_target~3") = ptr sqE * gen ^ winTabAt
+  lam : σ (.n v% "lambda") = S.lam
+  fpw : σ (.n v% "fp_w") = σ (.n v% "fp_tree") * gen ^ (2 ^ busBits - 2)
 
 /-- A callee's result names a run at its result `j`: that result is the pointer `stAt` gives. -/
 theorem stAt_spec {o : List E × Main.Layout} {j q : ℕ} {ws : List E} (h1 : o.1.getD j 0 = ptr q)
@@ -77,8 +79,8 @@ theorem vs_frame3 : FrameOk σ (vsFrame σ 3) (kidAt (S.kids bs sqE a (S.honQ bs
     have h := vs_outAt S ho hlen (j := 3) (by norm_num) (by rw [ek]); rw [ek] at h; exact h
   obtain ⟨_, _, _, _, _, hq, -⟩ := hO
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 3 (by norm_num) (by rw [hq]; simp [vsRetVarsV])
-  show [σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "g_squares"))] = [ptr (vb bs 4), ptr sqE]
-  rw [vs_al S V (i := 4) (n := val% «verify_sub» "kappa_base") (by norm_num) rfl, V.sqE4]
+  show [σ (.n v% "kappa_base"), σ (.n v% "g_squares")] = [ptr (vb bs 4), ptr sqE]
+  rw [vs_al S V (i := 4) (n := v% "kappa_base") (by norm_num) rfl, V.sqE4]
 
 theorem vs_frame7 (hbl : bytecode.length = 2 ^ 23) (W : VsSlotVals S bs sqE σ) :
     FrameOk σ (vsFrame σ 7) (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 7) (outs.getD 7 ([], [])) := by
@@ -111,23 +113,23 @@ theorem vs_frame7 (hbl : bytecode.length = 2 ^ 23) (W : VsSlotVals S bs sqE σ) 
     · next h' => rw [← (Classical.choose_spec h').1, hg, hq]; rfl
     · next h' => exact absurd h h'
   refine frameOk_of rfl ek rfl rfl (fun _ ↦ ?_) fun _ ↦ V.ret 7 (by norm_num) (by rw [hq9]; simp [vsRetVarsV])
-  show [σ (.n (val% «verify_sub» "fs0@2")), σ (.n (val% «verify_sub» "cursor@1")),
-    σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")),
-    σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "g_bus_mu")),
-    σ (.n (val% «verify_sub» "dims_g")), σ (.n (val% «verify_sub» "table_rows")),
-    σ (.n (val% «verify_sub» "g_squares")),
-    σ (.n (val% «verify_sub» "fs0@3~7")), σ (.n (val% «verify_sub» "challenge@6")),
-    σ (.n (val% «verify_sub» "claim_pool")), σ (.n (val% «verify_sub» "chi")),
-    σ (.n (val% «verify_sub» "idx_tab")), σ (.n (val% «verify_sub» "gkr_leaves")),
-    σ (.n (val% «verify_sub» "stream"))] = _
-  rw [r524, r525, r526, W.pi0, W.pi1, vs_al S V (i := 5) (n := val% «verify_sub» "zeta") (by norm_num) rfl, V.depth,
-    vs_al S V (i := 3) (n := val% «verify_sub» "dims_g") (by norm_num) rfl,
-    vs_al S V (i := 2) (n := val% «verify_sub» "table_rows") (by norm_num) rfl, V.sqE4,
-    W.fpw, vs_al S V (i := 8) (n := val% «verify_sub» "fp_tree") (by norm_num) rfl, W.beta,
-    vs_al S V (i := 0) (n := val% «verify_sub» "claim_pool") (by norm_num) rfl,
-    vs_al S V (i := 9) (n := val% «verify_sub» "chi") (by norm_num) rfl,
-    vs_al S V (i := 10) (n := val% «verify_sub» "idx_tab") (by norm_num) rfl,
-    vs_al S V (i := 1) (n := val% «verify_sub» "stream") (by norm_num) rfl, hst, hlv,
+  show [σ (.n v% "fs0@2"), σ (.n v% "cursor@1"),
+    σ (.n v% "pi_0"), σ (.n v% "pi_1"),
+    σ (.n v% "zeta"), σ (.n v% "g_bus_mu"),
+    σ (.n v% "dims_g"), σ (.n v% "table_rows"),
+    σ (.n v% "g_squares"),
+    σ (.n v% "fp_w"), σ (.n v% "beta"),
+    σ (.n v% "claim_pool"), σ (.n v% "chi"),
+    σ (.n v% "idx_tab"), σ (.n v% "gkr_leaves"),
+    σ (.n v% "stream")] = _
+  rw [r524, r525, r526, W.pi0, W.pi1, vs_al S V (i := 5) (n := v% "zeta") (by norm_num) rfl, V.depth,
+    vs_al S V (i := 3) (n := v% "dims_g") (by norm_num) rfl,
+    vs_al S V (i := 2) (n := v% "table_rows") (by norm_num) rfl, V.sqE4,
+    W.fpw, vs_al S V (i := 8) (n := v% "fp_tree") (by norm_num) rfl, W.beta,
+    vs_al S V (i := 0) (n := v% "claim_pool") (by norm_num) rfl,
+    vs_al S V (i := 9) (n := v% "chi") (by norm_num) rfl,
+    vs_al S V (i := 10) (n := v% "idx_tab") (by norm_num) rfl,
+    vs_al S V (i := 1) (n := v% "stream") (by norm_num) rfl, hst, hlv,
     ptr_mul_gen, ← (S.gkr_inv hbl).2.2.1, ← ptr_add]
   rfl
 
@@ -145,14 +147,14 @@ theorem vs_frame12 (W : VsSlotVals S bs sqE σ) :
   have h20 : 20 ≤ S.μs := S.hmu20
   have h30 : S.μs ≤ 32 := S.hmu32
   refine frameOk_of rfl ek ?_ rfl (fun _ ↦ ?_) fun _ ↦ V.ret 12 (by norm_num) (by rw [hr]; simp [vsRetVarsV])
-  · show vsOpenNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) 0 = Whir.openName S.μs
+  · show vsOpenNames.getD (logG (σ (.n v% "size_sel"))) 0 = Whir.openName S.μs
     rw [V.spfSel, logG_gen_pow (by omega)]
     exact vs_openName h20 h30
-  · show [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "sumcheck_target~1")),
-      σ (.n (val% «verify_sub» "batch_target")), σ (.n (val% «verify_sub» "x@9")),
-      σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")),
-      σ (.n (val% «verify_sub» "cursor@3")), σ (.n (val% «verify_sub» "sumcheck_target~3")),
-      σ (.n (val% «verify_sub» "g_squares"))] = _
+  · show [σ (.n v% "rate_sel"), σ (.n v% "sumcheck_target~1"),
+      σ (.n v% "batch_target"), σ (.n v% "x@9"),
+      σ (.n v% "x@10"), σ (.n v% "g_total"),
+      σ (.n v% "cursor@3"), σ (.n v% "sumcheck_target~3"),
+      σ (.n v% "g_squares")] = _
     rw [W.rate, V.run3, W.target, W.root0, W.root1, V.stack, W.osCur, W.tabs, V.sqE4]
 
 open Classical in
@@ -210,24 +212,24 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
     rfl
   refine frameOk_of rfl ek rfl (decide_eq_true hT).symm (fun _ ↦ ?_) fun _ ↦ V.ret 13 (by norm_num)
     (by rw [hR13.1]; simp [vsRetVarsV])
-  show [σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "zeta")),
-    σ (.n (val% «verify_sub» "chi")),
-    σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "g_zc_n")),
-    σ (.n (val% «verify_sub» "tau_keccak_g")),
-    σ (.n (val% «verify_sub» "kappa_base")),
-    σ (.n (val% «verify_sub» "challenge@22")), σ (.n (val% «verify_sub» "col_offsets")),
-    σ (.n (val% «verify_sub» "z_vals")), σ (.n (val% «verify_sub» "c_table")),
-    σ (.n (val% «verify_sub» "point")), σ (.n (val% «verify_sub» "point1")),
-    σ (.n (val% «verify_sub» "inner_total")), σ (.n (val% «verify_sub» "yr_at_tail")),
-    σ (.n (val% «verify_sub» "sumcheck_target")), σ (.n (val% «verify_sub» "ood_z")),
-    σ (.n (val% «verify_sub» "gmv"))] = _
-  rw [V.sqE4, vs_al S V (i := 5) (n := val% «verify_sub» "zeta") (by norm_num) rfl,
-    vs_al S V (i := 9) (n := val% «verify_sub» "chi") (by norm_num) rfl,
+  show [σ (.n v% "g_squares"), σ (.n v% "zeta"),
+    σ (.n v% "chi"),
+    σ (.n v% "g_bus_mu"), σ (.n v% "g_zc_n"),
+    σ (.n v% "tau_keccak_g"),
+    σ (.n v% "kappa_base"),
+    σ (.n v% "lambda"), σ (.n v% "col_offsets"),
+    σ (.n v% "z_vals"), σ (.n v% "c_table"),
+    σ (.n v% "point"), σ (.n v% "point1"),
+    σ (.n v% "inner_total"), σ (.n v% "yr_at_tail"),
+    σ (.n v% "sumcheck_target"), σ (.n v% "ood_z"),
+    σ (.n v% "gmv")] = _
+  rw [V.sqE4, vs_al S V (i := 5) (n := v% "zeta") (by norm_num) rfl,
+    vs_al S V (i := 9) (n := v% "chi") (by norm_num) rfl,
     V.depth, r567, V.tau,
-    vs_al S V (i := 4) (n := val% «verify_sub» "kappa_base") (by norm_num) rfl, W.lam, r338,
-    vs_al S V (i := 11) (n := val% «verify_sub» "z_vals") (by norm_num) rfl,
-    vs_al S V (i := 16) (n := val% «verify_sub» "c_table") (by norm_num) rfl, r1981,
-    r1982, r1983, r1984, r1980, vs_al S V (i := 6) (n := val% «verify_sub» "ood_z") (by norm_num) rfl, r339]
+    vs_al S V (i := 4) (n := v% "kappa_base") (by norm_num) rfl, W.lam, r338,
+    vs_al S V (i := 11) (n := v% "z_vals") (by norm_num) rfl,
+    vs_al S V (i := 16) (n := v% "c_table") (by norm_num) rfl, r1981,
+    r1982, r1983, r1984, r1980, vs_al S V (i := 6) (n := v% "ood_z") (by norm_num) rfl, r339]
   simp only [termArgs, ChildSegs.termB, hb]
   rfl
 

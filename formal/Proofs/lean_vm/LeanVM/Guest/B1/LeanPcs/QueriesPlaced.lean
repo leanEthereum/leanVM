@@ -172,7 +172,7 @@ theorem recTail_set_self (X : Lvl) (A : Adr) (P : Pos) (j a : ℕ) (r r' : ℕ �
 /-- **The layout of the path's call holds what path `j` reads.** -/
 theorem pathIn_iter {ews : List E}
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     {j : ℕ} (hj : j < X.ws.length) (hL : WalkIn L X A P ews j) (leafA : ℕ) :
     PathIn (iterLp X A P L leafRun j leafA) X A (P.set j leafA fun _ ↦ 0) j := by
   have hsub : ∀ q ∈ L, q ∈ iterLp X A P L leafRun j leafA := fun q hq ↦ List.mem_append_left _ hq
@@ -200,7 +200,7 @@ within its frame, the path within its words. -/
 theorem iterKids_dem {ews : List E} {Bp : ℕ → ℕ} (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     (hleaf : LeafPlacedHyp cert X ews leafRun off) (hpath : PathPlacedHyp cert X Bp)
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     {j : ℕ} (hj : j < X.ws.length) (hL : WalkIn L X A P ews j) :
     KidsDem LeanVM.Guest.Deployed.fs cert 16 (IterT X j)
@@ -299,7 +299,7 @@ def iterNew (j : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout)) : M
 the iterations from `j + 1` on read. -/
 theorem walkIn_succ {ews : List E}
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins)
     {j : ℕ} (hj : j < X.ws.length) (hL : WalkIn L X A P ews j) (fps : List ℕ)
     (outs : List (List E × Main.Layout)) :
@@ -489,7 +489,7 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
     {ews : List E} {Bp : ℕ → ℕ}
     (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hpath : PathPlacedHyp cert X Bp) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins)
@@ -779,7 +779,7 @@ theorem pq_LR {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 
     {ews : List E} {Bp : ℕ → ℕ} {Bmax : ℕ}
     (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins) (A : Adr) :
@@ -840,7 +840,7 @@ theorem pq_loop {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
     {ews : List E} {Bp : ℕ → ℕ} {Bmax : ℕ}
     (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins) (A : Adr) {m j : ℕ} (hjm : j + m = n)

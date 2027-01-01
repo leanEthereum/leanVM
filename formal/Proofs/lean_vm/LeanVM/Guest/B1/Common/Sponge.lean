@@ -21,7 +21,7 @@ The verifier's transcript (`Spec/Verifier/Transcript.lean`, `Sponge`, `absorb`, 
 duplex over Keccak-f[1600] in overwrite mode: a state of 25 lanes and up to four waiting scalars,
 each with a tag, written over the rate at the next permutation, the capacity kept (`duplexInput`).
 The guest (`LeanVM/Guest/Program/`, G below, its Fiat-Shamir section) carries between
-permutations the thirteen cells its last permutation wrote in the even layout, in a frame run, or
+permutations the thirteen cells its last permutation wrote in layout `0`, in a frame run, or
 a pointer to them (`fs_ptr`, `fs0`), and the waiting scalars as rate cells (`fs_pack`) or as values
 its callers re-pack. A permutation is one `KECCAK` reading the rate cells and the state's cells
 `8..12`, through five loads when it holds a pointer (`fs_perm`, `keccakHolds_fs`,
@@ -29,7 +29,7 @@ its callers re-pack. A permutation is one `KECCAK` reading the rate cells and th
 
 * `capOf S`: the state's cells `8..12`, all a permutation reads of it; `rateOf pend`: the eight
   rate cells of the waiting scalars (`Keccak.rateCell`, `fs_pack`'s cells, zero past them);
-  `permOf cells`: the state one `KECCAK` in the even layouts writes from thirteen cells read;
+  `permOf cells`: the state one `KECCAK` in layout `0` writes from thirteen cells read;
 * `PtrOf rd p S`: the pointer `p` names the sponge `S`: every word at `p·g^8 … p·g^12` is a cell
   of `capOf S` (what a caller's `fs_ptr` gives a callee); `StateAt rd p S`: every word of the
   thirteen at `p` is a cell of `S` (`fs_ptr` of a permutation's output run, `addr`); `PtrAt rd p
@@ -62,27 +62,20 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells)
 
 @[expose] public section
 
 /-! ## Cells of the sponge -/
 
-/-- The five cells of a state a permutation reads: cells `8..12` of its even layout, lanes
+/-- The five cells of a state a permutation reads: cells `8..12` of its layout `0`, lanes
 `16..24` (`sp[8] .. sp[12]`). -/
 def capOf (S : KeccakState) : List E :=
   [cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
     cellsOfState S false 11, cellsOfState S false 12]
 
-/-- The state one `KECCAK` in the even layouts writes from the thirteen cells it reads. -/
-def permOf (cells : List E) : KeccakState := keccakF1600 (stateOfCells (cells13 cells) false)
-
-/-- A permutation reads only its first thirteen cells: the value slots past them leave it. -/
-theorem permOf_append {cells : List E} (h : cells.length = 13) (rest : List E) :
-    permOf (cells ++ rest) = permOf cells := by
-  have hc : cells13 (cells ++ rest) = cells13 cells := by
-    funext c
-    exact List.getD_append _ _ _ _ (by omega)
-  rw [permOf, permOf, hc]
+/-- The state one `KECCAK` in layout `0` writes from the thirteen cells it reads. -/
+def permOf (cells : List E) : KeccakState := keccakF1600 (stateOfCells (cellsOf cells) false)
 
 /-- The eight rate cells of the waiting scalars: scalar `k`'s two cells at `2k`, `2k + 1`
 (`fs_pack`), zero past them. -/
@@ -97,8 +90,8 @@ def PtrOf (rd : Reader) (p : E) (S : KeccakState) : Prop :=
   IsInK p ∧ ∀ j < 5, ∀ w, LoadHolds rd p (8 + j) w → w = (capOf S).getD j 0
 
 /-- **The run of the state `S` at `p`** (`fs_ptr` of a permutation's output, an `addr` of its
-thirteen cells): `p` is in `K` and every word at `p·g^k`, `k < 13`, is `S`'s cell `k` in the even
-layout. -/
+thirteen cells): `p` is in `K` and every word at `p·g^k`, `k < 13`, is `S`'s cell `k` in layout
+`0`. -/
 def StateAt (rd : Reader) (p : E) (S : KeccakState) : Prop :=
   IsInK p ∧ ∀ k (hk : k < 13), ∀ w, LoadHolds rd p k w → w = cellsOfState S false ⟨k, hk⟩
 
@@ -130,15 +123,16 @@ theorem PtrOf.loads {rd : Reader} {p : E} {S : KeccakState} (h : PtrOf rd p S) {
       Option.getD_some]
 
 /-- **The five words `ws` a permutation loads through `p`** (`state=sp`, `sp` a pointer): word `j`
-at `p·g^(8 + j)`, a `KECCAK` cell (its top limb zero). -/
+at `p·g^(8 + j)`, a `KECCAK` cell (its top limb zero), the first one of eight bytes (the state's lane `16`). -/
 def CapAt (rd : Reader) (p : E) (ws : List E) : Prop :=
-  ws.length = 5 ∧ ∀ j < 5, LoadHolds rd p (8 + j) (ws.getD j 0) ∧ (ws.getD j 0).limb 2 = 0
+  ws.length = 5 ∧ (∀ j < 5, LoadHolds rd p (8 + j) (ws.getD j 0) ∧ (ws.getD j 0).limb 2 = 0) ∧
+    (ws.getD 0 0).limb 1 = 0
 
 /-- **The words loaded through a pointer naming `S`** are `capOf S`. -/
 theorem CapAt.eq_capOf {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h : CapAt rd p ws)
     (hp : PtrOf rd p S) : ws = capOf S :=
   hp.loads h.1 fun j hj ↦ by
-    have := (h.2 j hj).1
+    have := (h.2.1 j hj).1
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [h.1]; exact hj),
       Option.getD_some] at this
 
@@ -148,7 +142,7 @@ theorem cellsOfState_limb2 (S : KeccakState) (odd : Bool) (c : Fin 13) :
 
 theorem PtrAt.capAt {rd : Reader} {p : E} {S : KeccakState} (h : PtrAt rd p S) :
     CapAt rd p (capOf S) :=
-  ⟨rfl, fun j hj ↦ ⟨h j hj, by interval_cases j <;> rfl⟩⟩
+  ⟨rfl, fun j hj ↦ ⟨h j hj, by interval_cases j <;> rfl⟩, rfl⟩
 
 /-- **The run a frame's `addr` names**: the address of a thirteen-value run whose words are a
 state's cells is a run of that state. -/
@@ -160,7 +154,7 @@ theorem stateAt_of_frameAddr {rd : Reader} {σ : Val} {p : V} {run : List V} {S 
 
 /-- A state of the five words a permutation loads from a pointer (cells `8..12`), its rate zero:
 its capacity lanes are the words' (`permOf_ofCap`). -/
-def ofCap (ws : List E) : KeccakState := stateOfCells (cells13 (List.replicate 8 0 ++ ws)) false
+def ofCap (ws : List E) : KeccakState := stateOfCells (cellsOf (List.replicate 8 0 ++ ws)) false
 
 /-! ## The carried sponge -/
 

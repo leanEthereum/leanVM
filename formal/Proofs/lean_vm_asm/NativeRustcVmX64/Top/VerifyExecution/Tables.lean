@@ -11,9 +11,8 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
-open NativeRustcVm.Top (walkTables run_bind_eq)
-open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
-  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
+open NativeRustcVm.Top (walkTables run_bind_eq workLayoutOff workOodOff workBusOff workEvalsOff
+  workClaimsOff workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt layoutBytes)
 open NativeRustcVm.Tables (tableEvalsBytes)
 open NativeRustcVm.Bus (BusWAt busBytes)
@@ -51,7 +50,7 @@ theorem callTables (hp : Placed code k)
   have eRdx : reg st1.data .rdx = off (reg m0 .r8) workBusOff := (hm1.regs .rdx _ hrdx).trans hr14
   have eRcx : reg st1.data .rcx = off (reg m0 .r8) workEvalsOff := (hm1.regs .rcx _ hrcx).trans (wptr workEvalsOff)
   have eRbp : reg st1.data .rbp = off (reg m0 .r8) workEvalsOff := (hm1.regs .rbp _ hrbp').trans (wptr workEvalsOff)
-  have hsW : ∀ {o n : Nat}, o + n ≤ 801568 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ lit% workAreaBytes →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off (reg m0 .r8) o) n :=
     fun hle ↦ g.keep (hs1.mono fun _ hq ↦ hq.chg) (by decide) hle (Or.inr (Nat.zero_le _))
   have hts1 := g.keepT hts hk1 hs1 (by decide) (by decide)
@@ -60,7 +59,7 @@ theorem callTables (hp : Placed code k)
   have hws : ∀ {o n : Nat}, o + n ≤ workEvalsOff →
       ReadIn st1.data (off (reg m0 .r8) o) n tablePhaseStack
         [⟨reg m0 .rdi, tstateBytes⟩, ⟨off (reg m0 .r8) workEvalsOff, tableEvalsBytes⟩] := fun hle ↦ by
-    have hb : workEvalsOff < 801568 := by decide
+    have hb : workEvalsOff < lit% workAreaBytes := by decide
     refine ⟨hC.readable g (by omega) (by omega), hC.offStack g (by omega) (by omega) hN, ?_⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨g.apartWT (by omega) (by omega), g.apartW (by omega) (by decide) (Or.inl hle)⟩

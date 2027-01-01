@@ -3,7 +3,7 @@ module
 public import NativeVm.Equiv.TablesPure
 
 /-!
-# Phase 4's model in the code's shape
+# The table sumcheck's model in the code's shape
 
 `tablePhase` with its constants evaluated (`tablePhase_eq`: `ξ`'s three powers, the forms'), and a
 round of the table sumcheck as the code runs it (`roundPoly_eq`: three scalars read, then the
@@ -33,7 +33,7 @@ theorem powers_size (b : EW) (n : Nat) : (powers b n).size = n := by
 theorem fpOf_size (xi : EW) : (fpOf xi).size = 3 := by
   simp [fpOf, powers_size]
 
-/-- **Phase 4's model**, its constants evaluated. -/
+/-- **The table sumcheck's model**, its constants evaluated. -/
 theorem tablePhase_eq (layout : LayoutW) (bus : BusResultW) :
     tablePhase layout bus = (Model.sampleChallenge >>= fun xi ↦
       tableSumcheck layout.tableLogHeights bus.forms (fpOf xi) bus.point

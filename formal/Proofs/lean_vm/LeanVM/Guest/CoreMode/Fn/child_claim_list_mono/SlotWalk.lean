@@ -149,7 +149,7 @@ the chain `ch`, whose records `q` to `n` all hold offsets at most `slotCells·N`
 at a slot at most `N`. -/
 theorem loop_slots {rd : Reader} (hm : MemOk rd) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     {m : Map MlName} {G nb : ℕ} {cS : E} (hcS : cS = gen ^ (slotCells * G)) (hG : 0 < G) (hGb : G ≤ 256)
-    {R : Reader → List E → List E → Prop} (hlink : m.checkC fn (mlpRef G nb cS f R) = true)
+    (hB : 17 * nb ≤ 2 * (claimCells * G)) {R : Reader → List E → List E → Prop} (hlink : m.checkC fn (mlpRef G nb cS f R) = true)
     (hpos : ownersAt m ((List.range G).map fun i => (cmGap + cmStride * i, .gap i)) = true)
     (hgap : gapHints fn = (List.range G).map fun i => .n (cmGap + cmStride * i)) {n N : ℕ} {ch mk entries : E}
     (hn : n < 2 ^ 32) (hN : N < 2 ^ 33) :
@@ -193,7 +193,7 @@ theorem loop_slots {rd : Reader} (hm : MemOk rd) {f : FnId} {fn : Fn} (hf : core
     obtain ⟨-, -, hcall⟩ := hc
     have hnx : Tm.eval ρ mlNext = gen ^ (q + 1) := by rw [mlNext_eval, ← hx, pow_succ]
     -- the frame moves the walk from a slot to a slot
-    obtain ⟨h1, cells, -, -, hcl, hcv, -⟩ := mlFrame_fwdAt hfr
+    obtain ⟨h1, cells, -, -, hcl, hcv, -⟩ := mlFrame_fwdAt hB hfr
     rw [← hx, ← hch] at h1 hcv
     change LoadHolds rd (monoRecAt ch q) _ _ at h1 hcv
     obtain ⟨s, hs, hr0⟩ := h0
@@ -251,7 +251,7 @@ theorem loop0_slots {rd : Reader} (hm : MemOk rd) {n N : ℕ} {ch mk entries : E
     (h0 : ∃ s ≤ N, RecOk rd (monoRecAt ch 0) entries (slotCells * s))
     (hk : 0 < n → KidE rd fn_idx% «child_claim_list_mono_loop0» [1, gen ^ n, ch, mk] []) :
     ∀ q, q ≤ n → ∃ s ≤ N, RecOk rd (monoRecAt ch q) entries (slotCells * s) := fun q hq ↦
-  loop_slots hm (find% «child_claim_list_mono_loop0») cBig_eq (by decide) (by decide)
+  loop_slots hm (find% «child_claim_list_mono_loop0») cBig_eq (by decide) (by decide) (by decide)
     mlp_linked0 (by decide +kernel) loop0_gaps hn hN n 0 (by omega) (fun q' _ h ↦ hrec q' h) h0
     (by rw [pow_zero]; exact hk) q (Nat.zero_le _) hq
 
@@ -261,7 +261,7 @@ theorem loop1_slots {rd : Reader} (hm : MemOk rd) {n N : ℕ} {ch mk entries : E
     (h0 : ∃ s ≤ N, RecOk rd (monoRecAt ch 0) entries (slotCells * s))
     (hk : 0 < n → KidE rd fn_idx% «child_claim_list_mono_loop1» [1, gen ^ n, ch, mk] []) :
     ∀ q, q ≤ n → ∃ s ≤ N, RecOk rd (monoRecAt ch q) entries (slotCells * s) := fun q hq ↦
-  loop_slots hm (find% «child_claim_list_mono_loop1») cGroup_eq (by decide) (by decide)
+  loop_slots hm (find% «child_claim_list_mono_loop1») cGroup_eq (by decide) (by decide) (by decide)
     mlp_linked1 (by decide +kernel) loop1_gaps hn hN n 0 (by omega) (fun q' _ h ↦ hrec q' h) h0
     (by rw [pow_zero]; exact hk) q (Nat.zero_le _) hq
 

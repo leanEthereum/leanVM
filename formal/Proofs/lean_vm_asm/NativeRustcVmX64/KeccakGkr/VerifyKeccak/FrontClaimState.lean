@@ -101,9 +101,10 @@ private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
   have hdx : (reg st.data .rdx).toNat = keccakOutputWords := by
     rw [matchedReg hm (r := .rdx) (v := .lit keccakOutputWords) (by decide +kernel)]; rfl
   have hcx : reg st.data .rcx = off (reg m .r8) (24 * keccakOut) := by
-    rw [matchedReg hm (r := .rcx) (v := .bin .add .W64 (.reg .r13) (.lit (24 * keccakOut))) (by decide +kernel)]
-    show reg d .r13 + BitVec.ofNat 64 (24 * keccakOut) = _
+    rw [matchedReg hm (r := .rcx) (v := .reg .r13) (by decide +kernel)]
+    show reg d .r13 = _
     rw [h.valuesReg]
+    exact (off_zero _).symm
   have h8 : (reg st.data .r8).toNat = keccakOutputWords := by
     rw [matchedReg hm (r := .r8) (v := .lit keccakOutputWords) (by decide +kernel)]; rfl
   have hs := block_prefix hwf hm hmem (by decide)
@@ -124,8 +125,8 @@ private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
 
 omit [Host] in
 private theorem input_window_addr (x : BitVec 64) :
-    x + 166752#64 = off (off x wordWeightsOff) (24 * keccakOutputWords) := by
-  rw [NativeRustcVm.Transcript.off_off, show wordWeightsOff + 24 * keccakOutputWords = 166752 by decide +kernel]
+    x + 167424#64 = off (off x wordWeightsOff) (24 * keccakOutputWords) := by
+  rw [NativeRustcVm.Transcript.off_off, show wordWeightsOff + 24 * keccakOutputWords = 167424 by decide +kernel]
 
 private theorem dot_input_result {d c d' : MachineData} {w : Array EW} {tr : TState}
     (g : CallGeometry (s := s) m c a inst values dotStack callOff)
@@ -154,7 +155,7 @@ omit [Host] in
 private theorem input_dot_registers :
     let S := after b6 bodyS
     S.reg .rdi = some (.ptr 0 152) ∧
-    S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 166752)) ∧
+    S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 167424)) ∧
     S.reg .rdx = some (.lit keccakInputWords) ∧
     S.reg .rcx = some (.bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)) ∧
     S.reg .r8 = some (.lit keccakInputWords) := by
@@ -163,7 +164,7 @@ private theorem input_dot_registers :
 private theorem dot_input_arguments {d c : MachineData} {w : Array EW} {tr : TState} {ret : BitVec 64}
     {S : SState} (h : WordKernel m a tr w d) (hm : Match (frontEnv m d [] ret) S c)
     (hdi : S.reg .rdi = some (.ptr 0 152))
-    (hsi : S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 166752)))
+    (hsi : S.reg .rsi = some (.bin .add .W64 (.reg .r15) (.lit 167424)))
     (hdx : S.reg .rdx = some (.lit keccakInputWords))
     (hcx : S.reg .rcx = some (.bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)))
     (h8 : S.reg .r8 = some (.lit keccakInputWords)) :
@@ -174,7 +175,7 @@ private theorem dot_input_arguments {d c : MachineData} {w : Array EW} {tr : TSt
   refine ⟨(hm.regs .rdi _ hdi).trans (eval_ptr0 inputValueOff), ?_, ?_, ?_, ?_⟩
   · rw [matchedReg hm hsi, NativeRustcVmX64.Arrays.eval_add, NativeRustcVmX64.Arrays.eval_reg,
       NativeRustcVmX64.Arrays.eval_lit, Env.ofMachine_regs]
-    change reg d .r15 + 166752#64 = _
+    change reg d .r15 + 167424#64 = _
     rw [h.scratchReg]
     exact input_window_addr _
   · exact congrArg BitVec.toNat (matchedReg hm hdx)
@@ -215,15 +216,15 @@ private theorem dot_input (hp : Placed code k) (hpre : VerifyKeccakPre a s inst 
     ((hsv.1 .r15 rfl).trans ((keeps_reg hm (by decide +kernel : Keeps (after b6 bodyS) [.rbx, .rbp, .r15]) (by simp)).trans h.scratchReg))
     ((hsv.1 .r12 rfl).trans ((hm.regs .r12 (.ptr 0 152) (by decide +kernel)).trans (eval_ptr0 inputValueOff))))
 
-private theorem guard_short {d : MachineData} (h : 106 ≤ (reg d .r12).toNat) :
-    (SBool.or (.cmp .ult .W64 (.reg .r12) (.lit 78)) (.cmp .eq .W64 (.reg .r12) (.lit 78))).eval
+private theorem guard_short {d : MachineData} (h : 164 ≤ (reg d .r12).toNat) :
+    (SBool.or (.cmp .ult .W64 (.reg .r12) (.lit 63)) (.cmp .eq .W64 (.reg .r12) (.lit 63))).eval
       (frontEnv m d []) = false := by
-  change (decide ((reg d .r12).toNat < 78) || (reg d .r12 == 78#64)) = false
-  have he : reg d .r12 ≠ 78#64 := fun he ↦ by rw [he] at h; contradiction
-  simp [Nat.not_lt_of_ge (show 78 ≤ (reg d .r12).toNat by omega), he]
+  change (decide ((reg d .r12).toNat < 63) || (reg d .r12 == 63#64)) = false
+  have he : reg d .r12 ≠ 63#64 := fun he ↦ by rw [he] at h; contradiction
+  simp [Nat.not_lt_of_ge (show 63 ≤ (reg d .r12).toNat by omega), he]
 
-private theorem guard_long {d : MachineData} (h : 106 ≤ (reg d .r12).toNat) :
-    (SBool.cmp .ult .W64 (.reg .r12) (.lit 106)).eval (frontEnv m d []) = false :=
+private theorem guard_long {d : MachineData} (h : 164 ≤ (reg d .r12).toNat) :
+    (SBool.cmp .ult .W64 (.reg .r12) (.lit 164)).eval (frontEnv m d []) = false :=
   decide_eq_false (Nat.not_lt.mpr h)
 
 /-- Run both checked dot calls and leave the exact batches in the frame and scratch. -/

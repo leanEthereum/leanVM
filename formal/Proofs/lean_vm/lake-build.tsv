@@ -4,17 +4,6 @@ LeanVM.Guest.B1.Digest.MonoLoop	20.0	20.0	4100	3100	90.0
 LeanVM.Guest.B1.Fs.SqueezePointHi	150.0	150.0	3000	1900	700.0
 LeanVM.Guest.B1.Fs.SqueezePointLo	140.0	140.0	3000	1900	620.0
 LeanVM.Guest.B1.Gkr.GlLayerV	100.0	100.0	2500	1600	370.0
-LeanVM.Guest.B1.Sig.PlacedZeroFns	40.0	40.0	6000	5000	190.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.NmL	60.0	60.0	4100	3000	250.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.NmPass	210.0	210.0	3800	2800	850.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.NmX0	100.0	100.0	2100	1100	400.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.NmX1	80.0	80.0	2600	1600	340.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.Placed	70.0	70.0	2800	1800	300.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.SpLayer	50.0	50.0	5400	4400	190.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.X1	60.0	60.0	2700	1700	250.0
-LeanVM.Guest.B1.Sig.PlacedZeroK.X2	60.0	60.0	2600	1500	250.0
-LeanVM.Guest.B1.Sig.SphincsGlueRange	30.0	30.0	4300	3400	100.0
-LeanVM.Guest.B1.Sig.XmssFrame	250.0	250.0	3100	2200	1110.0
 LeanVM.Guest.B1.Sig.XmssLinks1	60.0	60.0	4000	3100	230.0
 LeanVM.Guest.B1.Sig.XmssLinks4	70.0	70.0	4800	4000	290.0
 LeanVM.Guest.B1.Sig.XmssLinks5	90.0	90.0	6200	5300	410.0

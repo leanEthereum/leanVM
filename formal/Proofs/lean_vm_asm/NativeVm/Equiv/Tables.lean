@@ -4,7 +4,7 @@ public import NativeVm.Equiv.TablesPure
 public import NativeVm.Equiv.Transcript
 
 /-!
-# Phase 4: the table sumcheck
+# The table sumcheck
 
 `Sim.tablePhase`: the model's `tablePhase` simulates the statement's on the layout and the bus
 result read as the statement's (`LayoutW.toSpec`, `BusResultW.toSpec`), each table's point and
@@ -81,7 +81,7 @@ theorem Sim.tableSumcheck (heights : Array ℕ) (busForms : Array (Array FormW))
   · rw [EW.beq_iff_toE, hab.1]
   · simpa [Array.toList_reverse, List.map_reverse] using hab.2
 
-/-- **Phase 4** (`tablePhase`): each table's point and evaluations. -/
+/-- **The table sumcheck** (`tablePhase`): each table's point and evaluations. -/
 theorem Sim.tablePhase (layout : LayoutW) (bytecode : List LeanVM.Parameters.K) (bus : BusResultW) :
     Sim (Model.tablePhase layout bus) (Verifier.tablePhase (layout.toSpec bytecode) bus.toSpec)
       (fun a b ↦ a.toList.map convEval = b) := by

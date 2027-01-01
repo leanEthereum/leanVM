@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Sumcheck.Common
 public import Bridge.NativeRustcVmX64.Code.Vm.AccumulateSide
 public import Bridge.NativeRustcVmX64.Code.Vm.Names
+import NativeRustcVm.Bus.Rep
 
 /-!
 # `accumulate_side`'s symbolic states (x86-64)
@@ -16,6 +17,7 @@ so `b26` is split between reading the tree value and writing the result.
 namespace NativeRustcVmX64.Bus.AccumulateSide
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Vm.AccumulateSide
+open NativeRustcVm.Bus (busLayoutBytes)
 
 @[expose] public section
 
@@ -38,7 +40,7 @@ abbrev Lw (o : Nat) : Sym := .load 0 (o + 8) 8
 abbrev Rg (r : Reg64) : Sym := .reg r
 
 def entryS : SState :=
-  { init [296, 80, 984] [(.rsp, .ptr 0 288)] [] [] (argAliases ++ [(slA, 2, 0)])
+  { init [296, 80, lit% busLayoutBytes] [(.rsp, .ptr 0 288)] [] [] (argAliases ++ [(slA, 2, 0)])
     with roRegions := [1, 2] }
 
 def fS : SState := init [296] [(.rsp, .ptr 0 8)]
@@ -51,7 +53,7 @@ def inS (sizes : List Nat) (aliases : List (Sym × Nat × Int) := [])
 
 def aS : SState := inS [80] argAliases
 def betaS : SState := inS [80, 24] (argAliases ++ [(.load 1 48 8, 2, 0)])
-def slS : SState := inS [80, 984] (argAliases ++ [(slA, 2, 0)])
+def slS : SState := inS [80, lit% busLayoutBytes] (argAliases ++ [(slA, 2, 0)])
 def knownS : SState :=
   inS [80, 16, 24] (argAliases ++
     [(.bin .add .W64 (Rg .r15) (Rg .r13), 2, 0), (Rg .r14, 3, 16)])

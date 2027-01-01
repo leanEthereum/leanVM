@@ -68,8 +68,8 @@ theorem stmtIn_dispatch_of {x a r : V} {fs : List FnId} {j : ℕ} {ae re : E} (h
 
 /-- A node's cell, loaded. -/
 theorem NodeAt.load {p : E} {d : Digest320} (h : NodeAt rd p d) {j : ℕ} (hj : j < 3) :
-    LoadHolds rd p j ((digestOdd d).getD j 0) := by
-  have hl : j < (digestOdd d).length := hj
+    LoadHolds rd p j ((digestCells1 d).getD j 0) := by
+  have hl : j < (digestCells1 d).length := hj
   rw [List.getD_eq_getElem _ _ hl]
   exact h j hl
 

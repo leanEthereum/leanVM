@@ -3,6 +3,7 @@ module
 public import Bridge.NativeRustcVmArm.Code.Vm.Names
 public import Elf.Arm.Sym
 public import Bridge.NativeRustcVmArm.Code.Vm.AccumulateSide
+import NativeRustcVm.Bus.Rep
 public meta import Bridge.NativeRustcVmArm.Code.Vm.AccumulateSide
 
 /-! Symbolic block certificates for the pinned cubic `accumulate_side`. -/
@@ -10,13 +11,14 @@ public meta import Bridge.NativeRustcVmArm.Code.Vm.AccumulateSide
 namespace NativeRustcVmArm.Bus.AccumulateSide
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.AccumulateSide
+open NativeRustcVm.Bus (busLayoutBytes)
 
 @[expose] public section
 
 abbrev frameBytes : Nat := 368
 abbrev argsBytes : Nat := 64
 
-def s0 : SState := init [(432, true), (984, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
+def s0 : SState := init [(432, true), (lit% busLayoutBytes, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
 def sF : SState := init [(368, true)] (.ptr 0 0)
 def sA : SState := init [(432, true)] (.ptr 0 0)
 def sW : SState := init [(368, true), (64, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
@@ -35,7 +37,7 @@ def s40 : SState :=
   init [(368, true), (64, false), (96, false)] (.ptr 0 0)
     [(.X26, .ptr 1 0), (.X27, .ptr 2 0)]
 
-def sL : SState := init [(368, true), (984, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def sL : SState := init [(368, true), (lit% busLayoutBytes, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 def sP : SState := init [(368, true), (16, false)] (.ptr 0 0) [(.X25, .ptr 1 8)]
 def sB : SState := init [(368, true), (16, false)] (.ptr 0 0) [(.X23, .ptr 1 8)]
 
@@ -73,7 +75,7 @@ theorem b7_split : b7 = b7a ++ b7b := by decide +kernel
 theorem b40_split : b40 = b40a ++ b40b := by decide +kernel
 theorem b37_split : b37 = b37a ++ b37b ++ b37c := by decide +kernel
 
-def s0a : SState := init [(368, true), (984, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
+def s0a : SState := init [(368, true), (lit% busLayoutBytes, false)] (.ptr 0 368) [(.X7, .ptr 1 0)]
 def sBeta : SState := init [(368, true), (24, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 def sFp : SState := init [(368, true), (24, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]
 def s4b : SState := init [(368, true), (48, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]

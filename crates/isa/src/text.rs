@@ -8,10 +8,10 @@
 //! F <name> <entry> <len>                      one line a function
 //! X <a> <b> <c>                               one line an instruction, in pc order:
 //! M <a> <b> <c>                               XOR, MUL, SET (three limbs, c0 first), DEREF, JUMP,
-//! S <o> <c0> <c1> <c2>                        KECCAK (its flag word last, bit k the flag
-//! D <o1> <o2> <o3>                            `verifier::layout::KECCAK_FLAG_*` = k, a word
-//! J <oc> <od> <of>                            `verifier::keccak_flags_are_valid` accepts)
-//! K <m0> <m1> <m2> <m3> <tail> <b8> <cap> <out> <x0> <x1> <flags>
+//! S <o> <c0> <c1> <c2>                        KECCAK (its flag word, `KeccakFlags::word`, last)
+//! D <o1> <o2> <o3>
+//! J <oc> <od> <of>
+//! K <o0> <o1> <o2> <o3> <o4> <o5> <o6> <o7> <o8> <o9> <out> <flags>
 //! H <pc> <kind> <fields>                      one line a hint, in pc order
 //! P <k> <file>                                source file `k` (`src_files`), numbered from 1, before the `L` lines
 //! L <pc> <line> [<k>]                         the source line from `pc` on, in file `k` when given (`src_lines`): at pc
@@ -21,26 +21,8 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use crate::{BitsDest, CompiledProgram, KeccakFlags, Op, Program, RHint};
-use verifier::layout::{
-    KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_PLACE, KECCAK_FLAG_STATE, KECCAK_FLAG_TWO, KECCAK_FLAG_VAL,
-};
+use crate::{BitsDest, CompiledProgram, KECCAK_O9, KeccakFlags, Op, Program, RHint};
 use verifier::{E, K};
-
-/// The flags a `KECCAK`'s flag word sets, or `None` for a word no flags encode ([`KeccakFlags::word`]).
-fn keccak_flags(word: u64) -> Option<KeccakFlags> {
-    let bit = |k: usize| word >> k & 1 == 1;
-    let places = word >> KECCAK_FLAG_PLACE & 0xff;
-    let flags = KeccakFlags {
-        in_odd: bit(KECCAK_FLAG_IN_ODD),
-        out_odd: bit(KECCAK_FLAG_OUT_ODD),
-        val: bit(KECCAK_FLAG_VAL),
-        state: bit(KECCAK_FLAG_STATE),
-        two: bit(KECCAK_FLAG_TWO),
-        place: (places != 0).then(|| 2 * places.trailing_zeros() as u8),
-    };
-    (flags.word() == Some(word)).then_some(flags)
-}
 
 fn bits_dest(dest: BitsDest) -> String {
     match dest {
@@ -158,18 +140,21 @@ impl<'a> Fields<'a> {
                 od: self.num()?,
                 of: self.num()?,
             },
-            "K" => Op::Keccak {
-                m: [self.num()?, self.num()?, self.num()?, self.num()?],
-                tail: self.num()?,
-                b8: self.num()?,
-                cap: self.num()?,
-                out: self.num()?,
-                x: [self.num()?, self.num()?],
-                flags: {
-                    let word = self.num()?;
-                    keccak_flags(word).ok_or_else(|| format!("`{}`: {word} is no KECCAK flag word", self.line))?
-                },
-            },
+            "K" => {
+                let mut o = [0; KECCAK_O9 + 1];
+                for offset in &mut o {
+                    *offset = self.num()?;
+                }
+                Op::Keccak {
+                    o,
+                    out: self.num()?,
+                    flags: {
+                        let word = self.num()?;
+                        KeccakFlags::of_word(word)
+                            .ok_or_else(|| format!("`{}`: {word} is no KECCAK flag word", self.line))?
+                    },
+                }
+            }
             _ => return Err(format!("`{}` is no line of a program", self.line)),
         })
     }
@@ -288,25 +273,11 @@ impl CompiledProgram {
                 Op::Set { o, k } => writeln!(out, "S {o} {} {} {}", k.c0, k.c1, k.c2),
                 Op::Deref { o1, o2, o3 } => writeln!(out, "D {o1} {o2} {o3}"),
                 Op::Jump { oc, od, of } => writeln!(out, "J {oc} {od} {of}"),
-                Op::Keccak {
-                    m,
-                    tail,
-                    b8,
-                    cap,
-                    out: dst,
-                    x,
-                    flags,
-                } => writeln!(
-                    out,
-                    "K {} {} {} {} {tail} {b8} {cap} {dst} {} {} {}",
-                    m[0],
-                    m[1],
-                    m[2],
-                    m[3],
-                    x[0],
-                    x[1],
-                    flags.word().expect("a KECCAK's flags encode a word")
-                ),
+                Op::Keccak { o, out: dst, flags } => {
+                    let o = o.map(|offset| offset.to_string()).join(" ");
+                    let word = flags.word().expect("a KECCAK's flags encode a word");
+                    writeln!(out, "K {o} {dst} {word}")
+                }
             }
             .unwrap();
         }
@@ -407,8 +378,8 @@ mod tests {
 
     /// Every instruction, every hint kind, the source files and the source lines.
     const TEXT: &str = "size 16\nmain_frame 9\nF main 0 7\n\
-                        X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11\n\
-                        K 1 2 3 4 5 6 7 8 9 10 4100\n\
+                        X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11 514\n\
+                        K 1 2 3 4 5 6 7 8 9 10 11 4194308\n\
                         H 0 frame 7\nH 0 frames 1 2 3 4 5\nH 1 alloc 1 2\nH 1 allocdyn 1 2\nH 1 allocarm 1 2 3 4 5 6\n\
                         H 2 wstack s 1 2\n\
                         H 2 wheap s 1 2 3\nH 3 log2 stack 1 2 3 4\nH 3 bits 1 heap 2 3\nH 3 bitsexp 1 stack 2 3\n\
@@ -430,8 +401,7 @@ mod tests {
         let Op::Keccak { flags, .. } = program.prog[6] else {
             unreachable!()
         };
-        assert_eq!(flags.place, Some(14));
-        assert!(flags.val);
+        assert_eq!(flags, KeccakFlags { input: 2, output: 14 });
     }
 
     /// A line of any kind with a field past its own is refused, not read without it. A `print`'s label is the rest
@@ -456,12 +426,11 @@ mod tests {
         }
     }
 
-    /// A flag word the verifier refuses, here two write modes or a bit past the flags, is no `K` line.
+    /// A flag word the verifier refuses is no `K` line.
     #[test]
     fn an_invalid_flag_word_is_refused() {
-        for word in [8 | 16, 8 | 1 << 13] {
-            let text = format!("size 2\nmain_frame 1\nK 0 0 0 0 0 0 0 0 0 0 {word}\n");
-            assert!(Program::__from_text(&text).is_err(), "{word}");
-        }
+        let program =
+            |word: u64| Program::__from_text(&format!("size 2\nmain_frame 1\nK 0 0 0 0 0 0 0 0 0 0 0 {word}\n"));
+        assert!(program(1).is_err_and(|e| e.contains("no KECCAK flag word")));
     }
 }

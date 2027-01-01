@@ -21,8 +21,7 @@ A claim's stacked point is its point followed by its block's offset bits (`stack
 equality weight at `x` is the point's against `x`'s first coordinates times the bits' against the
 rest (`eqEval_append`). The bits' weight is `selProd o κ n x`, the product of `bitF` over bits
 `κ .. κ + n` of `o` (`eqEval_sel`); the guest's selector computes it over the padded point
-(`bitsEq_sel`, `selProd_pad`). A `q_keccak` lane's offset carries its slot's six bits above the
-lane's `τ` (`selProd_lane`). The prefix chains are the points' weights (`prefixProd_eq`).
+(`bitsEq_sel`, `selProd_pad`). The prefix chains are the points' weights (`prefixProd_eq`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -181,29 +180,6 @@ theorem map_one_take {x : List E} {n : ℕ} (hn : n ≤ x.length) :
   rw [List.getD_eq_getElem _ _ (by simp at h1; omega),
     List.getD_eq_getElem _ _ (by simp at h2; omega)] at this
   exact this
-
-/-- **A `q_keccak` lane's bits**: its offset `oq + s·2^τ`, `oq` a multiple of `2^(τ + 6)`, carries
-the slot `s`'s six bits above `τ`, then `oq`'s. -/
-theorem selProd_lane {oq s τ n : ℕ} (hq : 2 ^ (τ + 6) ∣ oq) (hs : s < 64) (hn : 6 ≤ n)
-    (x : List E) :
-    selProd (oq + s * 2 ^ τ) τ n x =
-      (∏ i ∈ range 6, bitF (s.testBit i) (x.getD (τ + i) 0)) * selProd oq (τ + 6) (n - 6) x := by
-  obtain ⟨q, rfl⟩ := hq
-  have hT : ∀ m i, (2 ^ τ * m).testBit (τ + i) = m.testBit i := by
-    intro m i; rw [Nat.testBit_two_pow_mul]; simp
-  have e1 : 2 ^ (τ + 6) * q + s * 2 ^ τ = 2 ^ τ * (2 ^ 6 * q + s) := by ring
-  have e2 : 2 ^ (τ + 6) * q = 2 ^ τ * (2 ^ 6 * q) := by ring
-  unfold selProd
-  rw [show n = 6 + (n - 6) by omega, prod_range_add, show 6 + (n - 6) - 6 = n - 6 by omega]
-  refine congrArg₂ (· * ·) ?_ ?_
-  · refine prod_congr rfl fun i hi ↦ ?_
-    have hi' := mem_range.mp hi
-    rw [e1, hT, Nat.testBit_two_pow_mul_add _ hs]
-    simp only [hi', ↓reduceIte]
-  · refine prod_congr rfl fun i _ ↦ ?_
-    rw [e1, e2, show τ + 6 + i = τ + (6 + i) by omega, hT, hT,
-      Nat.testBit_two_pow_mul_add _ hs, Nat.testBit_two_pow_mul]
-    simp
 
 end
 end LeanVM.Guest.B1.VerifySub

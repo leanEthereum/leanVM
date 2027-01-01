@@ -40,6 +40,8 @@ the valuation, `VsChain` says they are the honest sponge's.
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -69,8 +71,8 @@ theorem vsWo_ret {rd : Reader} {args : List E} (hl : args.length = 6) (kw : ℕ 
 
 /-- A frame run's oracle word is the pointer to the run. -/
 theorem vsWo_runs (kw : ℕ → E) (bs : List ℕ) (ra : ℕ × ℕ × ℕ) (outs : List (List E × Main.Layout)) :
-    vsWo kw bs ra outs 366 = ptr ra.1 ∧ vsWo kw bs ra outs 524 = ptr ra.2.1 ∧
-      vsWo kw bs ra outs (val% «verify_sub» "sumcheck_target~1") = ptr ra.2.2 := by
+    vsWo kw bs ra outs v% "fs0@1~1" = ptr ra.1 ∧ vsWo kw bs ra outs v% "fs0@2~4" = ptr ra.2.1 ∧
+      vsWo kw bs ra outs v% "sumcheck_target~1" = ptr ra.2.2 := by
   obtain ⟨h1, h2, h3, -, -, -⟩ := vsWo_frames
   refine ⟨?_, ?_, ?_⟩
   · rw [vsWo, ite_eq_right_of_eq_false _ _ (eq_false h1), ite_eq_left_of_eq_true _ _ (eq_true rfl)]
@@ -100,16 +102,8 @@ theorem vs_prod_gen (l : List ℕ) : (l.map (gen ^ ·)).prod = gen ^ l.sum := by
 /-- The claims the target batches sit in `claim_pool` or among the tables' evaluations. -/
 theorem vsKept_at : ∀ i < vsBatched,
     ((vsClaimAt (vsKept i)).1 = 6 ∧ (vsClaimAt (vsKept i)).2 < lit% Tables.nClaims) ∨
-      ((vsClaimAt (vsKept i)).1 = 573 ∧ (vsClaimAt (vsKept i)).2 < Tables.nColEvals) := by
+      ((vsClaimAt (vsKept i)).1 = v% "col_eval_words" ∧ (vsClaimAt (vsKept i)).2 < Tables.nColEvals) := by
   decide +kernel
-
-/-- The exponent tables' words give `ExpTables`. -/
-theorem vs_expTables {rd : Reader} {sqE : ℕ} (hexp : MemL rd (vsExpLin sqE)) : ExpTables rd (ptr sqE) := by
-  have hr : ∀ o < 1262, LoadHolds rd (ptr sqE) o (expTabWord o) := by
-    intro o ho
-    have := hexp _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
-    simpa [expTabAllWords] using this
-  exact ((expTabAll_iff rd _).2 hr).1
 
 set_option maxRecDepth 20000 in
 /-- **The limb hints are exact** on the honest valuation: it evaluates them. -/
@@ -118,8 +112,8 @@ theorem vs_limbExact {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.le
   intro a ha
   obtain ⟨k, hk, rfl⟩ := List.mem_map.1 ha
   rw [List.mem_range] at hk
-  have hh : ∀ k < 9, stmtsEqb [.atom (.hint (.limbs (.n (if k < 8 then vsRB k + 2 else 370))
-      [.n (if k < 8 then vsRB k + 3 else 371)]))] ((vsCPre.drop (vsPkPos k)).take 1) = true := by
+  have hh : ∀ k < 9, stmtsEqb [.atom (.hint (.limbs (.n (if k < 8 then vsRB k + 2 else v% "x@11~1"))
+      [.n (if k < 8 then vsRB k + 3 else v% "x@11_hi")]))] ((vsCPre.drop (vsPkPos k)).take 1) = true := by
     decide +kernel
   have hg := vs_goodL (rd := rd) (w := w) hl (hh k hk) _ List.mem_cons_self
   simp only [GoodS, Good] at hg
@@ -299,7 +293,6 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 include H F hl hargs ha4 hκ hlow Ow hown hexp hfr O hvt5 hout Ch
 
-set_option maxRecDepth 100000 in
 /-- **The honest valuation's data on an honest child.** -/
 noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
   have hd := H.hd
@@ -314,11 +307,11 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
     have := hown 1 (by norm_num); rwa [Ow.stream] at this
   have := F.hxsO; have := F.hxsB; have := F.hxsT
   have hSl := S.streamW_length
-  have h112 : vsWo 0 bs ra outs 112 = gen ^ S.rate := by
-    rw [wr (j := 0) (k := 0) (n := 112) (by norm_num) (by decide) rfl, o0]; rfl
-  have h120 : vsWo 0 bs ra outs 120 = gen ^ S.logMem := by
-    rw [wr (j := 1) (k := 0) (n := 120) (by norm_num) (by decide) rfl, o1]; rfl
-  have hexpT := vs_expTables hexp
+  have h112 : vsWo 0 bs ra outs v% "rate_sel~0" = gen ^ S.rate := by
+    rw [wr (j := 0) (k := 0) (n := v% "rate_sel~0") (by norm_num) (by decide) rfl, o0]; rfl
+  have h120 : vsWo 0 bs ra outs v% "g_log_mem" = gen ^ S.logMem := by
+    rw [wr (j := 1) (k := 0) (n := v% "g_log_mem") (by norm_num) (by decide) rfl, o1]; rfl
+  have hexpT := (expTab_vsExp hexp).1
   exact {
     hl := hl
     κ := κ
@@ -328,7 +321,7 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
     hws := fun k hk ↦ by
       rw [vsWo_alloc _ _ _ _ (i := 1) (a := 25) (by norm_num) rfl]; exact vs_rdg hS (by omega)
     hrows := fun i hi ↦ by
-      have hr := ob (i := 2) (n := 26) (by norm_num) rfl
+      have hr := ob (i := 2) (n := v% "table_rows") (by norm_num) rfl
       rw [Ow.rows] at hr
       rw [S.streamW_getD (by omega), sizeWords,
         List.getD_append _ _ _ _ (by simp [S.hrowsL]; exact hi), List.getD_cons_succ]
@@ -346,10 +339,10 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
     hsW := S.hs.map Hints.count
     hsWl := by simp [S.hs_length]
     hdims := by
-      have hr := ob (i := 3) (n := 119) (by norm_num) rfl
+      have hr := ob (i := 3) (n := v% "dims_g") (by norm_num) rfl
       rwa [Ow.dims, vsDimsW, ← h120] at hr
     hkb := by
-      have hr := ob (i := 4) (n := 131) (by norm_num) rfl
+      have hr := ob (i := 4) (n := v% "kappa_base") (by norm_num) rfl
       rwa [Ow.kb, vsKbW, ← h120] at hr
     hpush := fun b hb ↦ by
       have hsrc := blockKappaSrc_lt b hb
@@ -365,16 +358,17 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
     hm32 := S.hmu32
     hd20 := hd.1
     hd33 := by omega
-    h339 := by rw [wr (j := 4) (k := 0) (n := 342) (by norm_num) (by decide) rfl, o4, F.hμ]; rfl
-    h316 := by rw [wr (j := 2) (k := 0) (n := 319) (by norm_num) (by decide) rfl, o2, H.hdE, Nat.zero_max]; rfl
+    h339 := by rw [wr (j := 4) (k := 0) (n := v% "gmv") (by norm_num) (by decide) rfl, o4, F.hμ]; rfl
+    h316 := by
+      rw [wr (j := 2) (k := 0) (n := v% "g_bus_mu") (by norm_num) (by decide) rfl, o2, H.hdE, Nat.zero_max]; rfl
     hfr1 := by rw [r363, Ch.ood]; exact hfr.1
     hfr2 := by rw [r521, Ch.bus]; exact hfr.2.1
     hfr3 := by rw [r1977, Ch.lam]; exact hfr.2.2
     hbcp := by
-      have hr := ob (i := 7) (n := 404) (by norm_num) rfl
+      have hr := ob (i := 7) (n := v% "bc_point") (by norm_num) rfl
       rwa [Ow.bcp, ← Ch.bcp] at hr
     htree := fun t h1 h2 i hi ↦ by
-      have hr := ob (i := 8) (n := 453) (by norm_num) rfl
+      have hr := ob (i := 8) (n := v% "fp_tree") (by norm_num) rfl
       rw [Ow.tree] at hr
       have hl : (vsTreeW S.wb.1).length = 2 ^ (busBits + 1) - 2 := vsTreeW_length S.wb_length
       have h := vs_rdg hr (k := 2 ^ t - 2 + i) (by
@@ -385,21 +379,20 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
             _ ≤ 2 ^ t := Nat.pow_le_pow_right (by norm_num) h1
         rw [pow_succ]; omega)
       rwa [vsTreeW_getD S.wb_length h1 h2 hi, ← Ch.bcp] at h
-    hst1 := fun j hj ↦ by
-      rw [wr (j := 5) (k := 0) (n := 367) (by norm_num) (by decide) rfl]
-      exact ⟨_, ptrAt_of_reads o5 j hj, sp_capLimb _ j⟩
-    hst2 := fun j hj ↦ by
-      rw [wr (j := 10) (k := 0) (n := 586) (by norm_num) (by decide) rfl]
-      obtain ⟨T, -, o10⟩ := o10
-      exact ⟨_, ptrAt_of_reads o10 j hj, sp_capLimb _ j⟩
+    hst1 := by
+      rw [wr (j := 5) (k := 0) (n := v% "fs0@1") (by norm_num) (by decide) rfl]
+      exact ⟨_, ptrAt_of_reads o5⟩
+    hst2 := by
+      rw [wr (j := 10) (k := 0) (n := v% "sp") (by norm_num) (by decide) rfl]
+      exact o10.imp fun _ h ↦ ptrAt_of_reads h.2
     hidx := by
-      have hr := ob (i := 10) (n := 531) (by norm_num) rfl
+      have hr := ob (i := 10) (n := v% "idx_tab") (by norm_num) rfl
       rwa [Ow.idx] at hr
     hmaps := by
-      have hr := ob (i := 15) (n := 850) (by norm_num) rfl
+      have hr := ob (i := 15) (n := v% "map_challenges") (by norm_num) rfl
       rwa [Ow.maps, ← Ch.maps] at hr
     hct := by
-      have hr := ob (i := 16) (n := 851) (by norm_num) rfl
+      have hr := ob (i := 16) (n := v% "c_table") (by norm_num) rfl
       rwa [Ow.ctab, ← Ch.ctab] at hr
     hcl := fun i hi ↦ by
       rcases vsKept_at i hi with ⟨h6, hlt⟩ | ⟨h570, hlt⟩
@@ -411,18 +404,18 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
           unfold ChildSegs.cE ChildSegs.cT ChildSegs.cG vb
           generalize Tables.nColEvals = N at *
           omega
-        rw [h570, wr (j := 7) (k := 5) (n := 573) (by norm_num) (by decide) rfl, hvt5, e]
+        rw [h570, wr (j := 7) (k := 5) (n := v% "col_eval_words") (by norm_num) (by decide) rfl, hvt5, e]
         have := F.hxsT
         generalize Tables.nColEvals = N at *
         exact vs_ldAt hS (by omega)
     zs := own.getD 5 []
     hzl := by rw [Ow.zeta, F.hzl]; omega
-    hz := ob (i := 5) (n := 320) (by norm_num) rfl
+    hz := ob (i := 5) (n := v% "zeta") (by norm_num) rfl
     al := own.getD 7 []
     hall := by rw [Ow.bcp, S.wb_length]; rfl
-    hal := ob (i := 7) (n := 404) (by norm_num) rfl
+    hal := ob (i := 7) (n := v% "bc_point") (by norm_num) rfl
     hout := by
-      rw [wr (j := 7) (k := 3) (n := 571) (by norm_num) (by decide) rfl, Ow.zeta]
+      rw [wr (j := 7) (k := 3) (n := v% "bc_value") (by norm_num) (by decide) rfl, Ow.zeta]
       exact hout }
 
 end
@@ -455,7 +448,6 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 include F D ha4 Ow hdW hlm hsW hm hdd hexp hcp0 hvt0 hvt1 hvt4 hvt5 Ch
 
-set_option maxRecDepth 100000 in
 /-- **The values the frames of the non-slot callees pass**, on an honest child. -/
 theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) args) := by
   have hl := D.hl
@@ -466,7 +458,7 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
   have hws : ∀ k < 8, vsσ rd (vsWo kw bs ra outs) args (.n (vsWv k)) =
       (sizeWords S.logMem S.rowsN S.rate).getD k 0 := fun k hk ↦ by
     rw [vs_ws hl (by omega), Digest.rdAt_of_load (D.hws k (by omega)), hdW, Ow.stream, S.streamW_getD hk]
-  have h571 : vsσ rd (vsWo kw bs ra outs) args (.n 574) = gen ^ S.τ := by
+  have h571 : vsσ rd (vsWo kw bs ra outs) args (.n v% "tau_keccak_g") = gen ^ S.τ := by
     rw [(vs_callsV hl).2.1, Digest.rdAt_of_load (vs_rdg D.hdims (k := 6) (by simp [D.hsWl])), List.getD_cons_succ,
       hsW, S.hs5 F]
   have hτ30 : S.τ < 2 ^ 40 := by
@@ -475,11 +467,11 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
     have := F.hs31 _ hmem
     rw [F.hτ] at this
     omega
-  have hexpT := vs_expTables hexp
+  have hexpT := (expTab_vsExp hexp).1
   refine {
     rate := by
       have := hws 7 (by norm_num)
-      rw [show vsWv 7 = 103 from rfl] at this
+      rw [show vsWv 7 = v% "x@8" from rfl] at this
       rw [this, sizeWords, List.getD_append_right _ _ _ _ (by simp [S.hrowsL])]
       simp [S.hrowsL]
     logMem := by
@@ -487,9 +479,9 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
       rw [show vsWv 0 = 27 from rfl] at this
       rw [this]; rfl
     push := by
-      have hp := vs_pushProd (rd := rd) (w := vsWo kw bs ra outs) hl 59 (by rw [nPush_eq]; norm_num)
+      have hp := vs_pushProd (rd := rd) (w := vsWo kw bs ra outs) hl (lit% (nPush - 1)) (by rw [nPush_eq]; norm_num)
       refine hp.trans ?_
-      rw [show 59 + 1 = nPush by rw [nPush_eq], ChildSegs.pushT, ← vs_prod_gen, List.map_map]
+      rw [show lit% (nPush - 1) + 1 = nPush by rw [nPush_eq], ChildSegs.pushT, ← vs_prod_gen, List.map_map]
       refine congrArg List.prod (List.map_congr_left ?_)
       intro b hb
       have hb := List.mem_range.1 hb
@@ -500,14 +492,14 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
       refine Digest.rdAt_of_load ((loadHolds_mul_gen_pow _ _ _ _ _).2 ?_)
       exact hexpT.1 _ hk
     sqE4 := by rw [vs_p4 hl, ha4]
-    depth := by rw [vs_w hl (show 319 ∈ vsWVars by decide), D.h316, hdd]
-    stack := by rw [wr (j := 3) (k := 0) (n := 340) (by norm_num) (by decide) rfl, hcp0]
+    depth := by rw [vs_w hl (show v% "g_bus_mu" ∈ vsWVars by decide), D.h316, hdd]
+    stack := by rw [wr (j := 3) (k := 0) (n := v% "g_total") (by norm_num) (by decide) rfl, hcp0]
     spfSel := by rw [(vs_sel hl D.hm20 D.h339).1, hm]
     oodCh := Ch.oodCh
     gkrCur := by rw [(vs_callsV hl).1, h25, ← ptr_add]; rfl
-    vtSt := by rw [wr (j := 7) (k := 0) (n := 568) (by norm_num) (by decide) rfl, hvt0]
-    vtCur := by rw [wr (j := 7) (k := 1) (n := 569) (by norm_num) (by decide) rfl, hvt1]
-    rWord := by rw [wr (j := 7) (k := 4) (n := 572) (by norm_num) (by decide) rfl, hvt4]
+    vtSt := by rw [wr (j := 7) (k := 0) (n := v% "fs0@3") (by norm_num) (by decide) rfl, hvt0]
+    vtCur := by rw [wr (j := 7) (k := 1) (n := v% "cursor@2") (by norm_num) (by decide) rfl, hvt1]
+    rWord := by rw [wr (j := 7) (k := 4) (n := v% "r_word") (by norm_num) (by decide) rfl, hvt4]
     tau := h571
     loopIf := by
       rw [(vs_callsV hl).2.2.1, ← (vs_callsV hl).2.1, h571]
@@ -518,8 +510,8 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
     one577 := (vs_callsV hl).2.2.2.1
     kcCur := by
       rw [(vs_callsV hl).2.2.2.2, ← vs_w (rd := rd) (w := vsWo kw bs ra outs) (args := args) hl
-          (show 573 ∈ vsWVars by decide),
-        wr (j := 7) (k := 5) (n := 573) (by norm_num) (by decide) rfl, hvt5, ChildSegs.cL, ptr_add,
+          (show v% "col_eval_words" ∈ vsWVars by decide),
+        wr (j := 7) (k := 5) (n := v% "col_eval_words") (by norm_num) (by decide) rfl, hvt5, ChildSegs.cL, ptr_add,
         show guest_const% KECCAK_OUT_POOL - Tables.nBusClaims = lit% Tables.virtEval by decide] }
 
 end

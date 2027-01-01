@@ -20,7 +20,7 @@ guest_fn mix (value tag : Word) : Ex := do
   let vg ← val (value * GEN)
   return vg + value
 
-/-- The program at `n` loop steps: the digest of 160 bytes (two blocks, the second read in the odd layout), then `chain[g^{j+1}] = mix(chain[g^j] + g^j, g^j) + g^j`; published: the chain's end and `mix(digest[1], 1)`. -/
+/-- The program at `n` loop steps: the digest of 160 bytes (two blocks, the second read in layout 1), then `chain[g^{j+1}] = mix(chain[g^j] + g^j, g^j) + g^j`; published: the chain's end and `mix(digest[1], 1)`. -/
 def chain (n : Nat) : TestProgram where
   name := s!"chain{n}"
   program := [("main", [mainOf do

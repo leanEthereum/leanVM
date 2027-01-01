@@ -15,6 +15,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVmX64.Transcrip
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVm.Transcript (TStateAt off off_off)
 open NativeRustcVm (EWAt EWsAt WordAt)
+open NativeRustcVm.KeccakGkr (scratchBytes)
 
 @[expose] public section
 
@@ -69,7 +70,7 @@ private abbrev Stable (m : MachineData) (d d' : DataMem) :=
   FrSame m d d' 40 32 ∧ FrSame m d d' 96 264 ∧ FrSame m d d' 576 2168
 
 /-- The slots in the second product's result are dead except when consumed by the third call. -/
-private theorem slice_fit (h : lp.size = 11) : 161280 + 24 * (sliceEq lp).size ≤ 167400 := by
+private theorem slice_fit (h : lp.size = 11) : 161280 + 24 * (sliceEq lp).size ≤ lit% scratchBytes := by
   simp [sliceEq, NativeVm.Math.Keccak.eqKernel_size, h]
 
 private theorem CheckLive.stable {d d' : DataMem} (h : CheckLive m c ch pt lp t v d)
@@ -121,7 +122,7 @@ private theorem check_mul [Host] (hpre : VerifyLayerPre a s c m)
     (cont : ∀ d', Body m (wFront m) 8 d' → EWAt d'.dmem (backLoc m o) (x * y) → Saved st.data d' →
       (∀ t, TStateAt st.data.dmem (tA m) a t → TStateAt d'.dmem (tA m) a t) →
       (∀ j n, 8 ≤ j → j + n ≤ 3920 → (j + n ≤ o ∨ o + 24 ≤ j) → FrSame m st.data.dmem d'.dmem j n) →
-      (∀ p : Array EW, EWsAt st.data.dmem (sliceAddr m) p.toList → 161280 + 24 * p.size ≤ 167400 →
+      (∀ p : Array EW, EWsAt st.data.dmem (sliceAddr m) p.toList → 161280 + 24 * p.size ≤ lit% scratchBytes →
         EWsAt d'.dmem (sliceAddr m) p.toList) → Eventually (step1 Host.exe) (Goal a s c m) ⟨d', next⟩) :
     Eventually (step1 Host.exe) (Goal a s c m) st := by
   have hn : 3920 + ewMulStack ≤ verifyLayerStack := by decide

@@ -56,6 +56,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen BytecodeClaim)
 open LeanVM.Guest.B1.Digest LeanVM.Node
 open LeanVM.Guest.B1 (CompleteAtDem)
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
@@ -277,11 +278,11 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
     have hrl : (rateOf st.pend).length = 8 := by simp [rateOf]
     match rateOf st.pend, hrl with
     | [r0, r1, r2, r3, r4, r5, r6, r7], _ => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
-  have hz := rateOf_limb2 (pend := st.pend) (by rw [hp4])
+  have hz := rateOf_limb2 st.pend
   rw [hr] at hz
   have R0 : ReadsAt rd (gen ^ (ab + 9 * c)) (ofK (addressOfIndex qc) :: [r0, r1, r2, r3, r4, r5, r6, r7]) := by
     rw [← hr]; exact hr0
-  have hperm : keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ capOf st.state)) false) =
+  have hperm : keccakF1600 (stateOfCells (cellsOf ([r0, r1, r2, r3, r4, r5, r6, r7] ++ capOf st.state)) false) =
       st.perm := by
     rw [← hr]; exact permOf_carried st.state st.pend
   -- row `c + 1`: the chain of the child's blocks, its last two words and two zeros waiting
@@ -356,7 +357,8 @@ noncomputable def l0P : List Stmt := (fn% «aggregate_claims_loop0»).body.dropL
 /-- The thirteen values of the last permutation's run. -/
 def l0Cells : List V :=
   .n (val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0") ::
-    (List.range 12).map fun k ↦ .n (630 + k)
+    (List.range 12).map fun k ↦
+      .n ((val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0") + 1 + k)
 
 theorem l0_last : (fn% «aggregate_claims_loop0»).body.getLast? = some (.ret []) := by kernel_rfl
 
@@ -393,7 +395,7 @@ theorem l0_run :
     Atom.frameAddr (l0V 8) l0Cells ∈ blockAtoms (fn% «aggregate_claims_loop0»).body := by
   decide +kernel
 
-theorem l0P_run : l0P[550]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
+theorem l0P_run : l0P[541]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
 
 /-- The loads `aggregate_claims_loop0` may make (pointer, first offset, bound): rows `c` and `c + 1`,
 row `c`'s run's capacity, the child's fresh claim and its pointer's cell, its carried claim and its

@@ -56,7 +56,7 @@ test_runs runs := [
   ("the streams in the order of their first push, and their entry counts", fun _ ↦
     streams.map (fun s ↦ (s.1, s.2.length)) ==
       [("meta", 1), ("fiat_shamir_iv", 1), ("signers_split", 1), ("claims", 1), ("raw_index", 1),
-        ("lx_claim", 1), ("lx_rand", 1), ("lx_stream_edge", 1), ("lx_index", 1), ("lx_windows", 1),
+        ("lx_claim", 1), ("lx_rand", 1), ("lx_index", 1), ("lx_windows", 1),
         ("lx_digits", 1), ("wots_chain", 1), ("lx_stream", 1), ("lx_sibs", 1), ("lx_q", 1),
         ("leaf_defer", 1), ("da_pick", 1)]),
   ("the node's own entries", fun _ ↦
@@ -80,44 +80,40 @@ test_runs runs := [
     get "lx_windows" == [[count 2, count 0, count 1, count 0]] &&
     get "lx_q" == [List.replicate 8 0 ++ (List.range' 1 16).map (fun z ↦ indexWord (2 ^ (16 - z))) ++
       List.replicate 24 0]),
-  -- `BE32(0x8000)`'s last two bytes at bytes 0 and 1 of the high limb, and `BE32(0x123456)` after
-  -- a zero byte in the low one, as `index_word` and `tree_word` write them.
+  -- `BE32(0x8000)` at bytes 4 to 7 of the low limb, and `BE32(0x123456)` after a zero byte in it.
   ("an address word and a tree word", fun _ ↦
-    indexWord 0x8000 == E.ofLimbs 0 (K.ofLane 0x80) 0 && indexWord 0 == 0 &&
+    indexWord 0x8000 == ofK (K.ofLane 0x0080000000000000) && indexWord 0 == 0 &&
     treeWord 0x123456 == ofK (K.ofLane 0x5634120000)),
   -- The randomizer `7`: its first 16 bytes, then its last four in the low limb of a second cell.
   -- The chains' starts, chain `i`'s value `i`, in chain order, one push.
   ("the randomizer and the chain starts", fun _ ↦
     get "lx_rand" == [[cellOfBytes [7], 0]] &&
-    get "wots_chain" == [(List.range LeanXmss.chainCount).flatMap fun i ↦
-      bytesCells (le20 i)]),
+    get "wots_chain" == [(List.range LeanXmss.chainCount).map fun i ↦ LeanVM.Core.Value.Keccak.valueWord (le20 i)]),
   -- The sibling of every node on the path, from the leaf up, `100 + l` at level `l`, one push.
   ("the path", fun _ ↦
-    get "lx_sibs" == [(List.range 32).flatMap fun l ↦ bytesCells (le20 (100 + l))]),
+    get "lx_sibs" == [(List.range 32).map fun l ↦ LeanVM.Core.Value.Keccak.valueWord (le20 (100 + l))]),
   -- The digits in one push, a group of `digitGroup` digits per entry; the one-time public key's
-  -- stream and its edge's two cells.
+  -- stream, 80 values of which 12 lie across two blocks.
   ("the digits and the stream", fun _ ↦
     (get "lx_digits").map List.length == [LeanXmss.chainCount / digitGroup] &&
-    (get "lx_stream").map List.length == [97] && (get "lx_stream_edge").map List.length == [2]),
-  -- A key stream's cells and edge: the input `P ‖ ADRSc ‖ values` has its first `82` bytes zero
-  -- (block `0` reads the first two values from value slots), the stream is cells `5` to the one
-  -- before the last, the edge that cell's two low limbs.
+    (get "lx_stream").map List.length == [92]),
+  -- A key stream's words, the values from byte 42 of its input: value 4, from byte 122, has 14 bytes in the first
+  -- block, and value 11, from byte 262, 10 bytes in the second.
   ("the key stream", fun _ ↦
-    let values := (List.range 1600).map Nat.toUInt8
-    let stream := keyStream values
-    stream.1.length == 97 && stream.1.head? == some (cellOfBytes (List.replicate 2 0 ++ values.drop 40)) &&
-      stream.2 == [lowBytesWord ((List.replicate 82 0 ++ values.drop 40).drop (16 * 102)),
-        lowBytesWord ((List.replicate 82 0 ++ values.drop 40).drop (16 * 102 + 8))] &&
-      (keyStream (List.replicate 200 0)).1.length == 10),
+    let value := fun i ↦ (List.range 20).map fun j ↦ (7 * i + j + 1).toUInt8
+    let stream := keyStream ((List.range 12).map value)
+    stream == (List.range 4).map (LeanVM.Core.Value.Keccak.valueWord ∘ value) ++
+      [cellOfBytes ((value 4).take 14), lowBytesWord ((value 4).drop 14)] ++
+      (List.range' 5 6).map (LeanVM.Core.Value.Keccak.valueWord ∘ value) ++
+      [cellOfBytes ((value 11).take 10), cellOfBytes ((value 11).drop 10)]),
   -- A digit group's index: its digits in base 4, the first most significant, in the exponent.
   ("a digit group's index", fun _ ↦
     digitHints [1, 2, 3, 0, 1] == [count 108, count 1]),
   -- A list of `n` claims splits into `n / 136` whole frames of eight groups, then the rest's whole
-  -- groups of 17 and the claims after them; `exponent_bytes` puts each byte in the exponent.
-  ("the list split and the exponent bytes", fun _ ↦
+  -- groups of 17 and the claims after them.
+  ("the list split", fun _ ↦
     listSplit 40 == [count 0, count 2, count 6] &&
-    listSplit 300 == [count 2, count 1, count 11] &&
-    exponentBytes [1, 2, 3] == [count 1, count 2, count 3]),
+    listSplit 300 == [count 2, count 1, count 11]),
   -- `b` is held by the raw signature, then by both children, which take duplicate slots after the
   -- declared `a, b, c`; `d`, undeclared, takes one too.
   ("coverage", fun _ ↦

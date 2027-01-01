@@ -216,19 +216,6 @@ theorem same_fr {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)} {k
     (hna : NoWrap x n) (ha : OffStack m0 x n N) : NativeRustcVm.Layout.Same m0.dmem m.dmem x n :=
   same_in h hS hna ha fun _ _ h ↦ h
 
-/-- **The `TState`** in a frame whose outputs are apart from it and its decoded area. -/
-theorem tstate_fr [Labels] {m0 m : MachineData} {F N : Nat} {slots : List (Nat × XReg)}
-    {keep : List XReg} {outs : BitVec 64 → Prop} (h : Fr m0 F N slots keep outs m)
-    (hS : StackOk m0 N) {t : BitVec 64} {a : NativeRustcVm.Region} {s : TState} (htok : TStateOk m0 t a N)
-    (ho : ∀ q, outs q → ¬InRange t tstateBytes q ∧ ¬InRange a.addr a.size q)
-    (hts : TStateAt m0.dmem t a s) : TStateAt m.dmem t a s := by
-  have hnw : NoWrap (base m0 N) N := base_noWrap hS.2.1
-  refine hts.frame h.kept (R := fun q ↦ InRange (base m0 N) N q ∨ outs q) (fun q hq ↦ ?_) h.same
-  rcases hq with hq | hq
-  · exact ⟨NativeRustcVm.Apart.not_inRange htok.1.symm hnw hts.footprint.1.2 hq,
-      NativeRustcVm.Apart.not_inRange htok.2.1.symm hnw hts.footprint.2.1.2 hq⟩
-  · exact ho q hq
-
 /-- An output apart from the `TState` and its decoded area misses both. -/
 theorem out_not_ts [Labels] {m0 : MachineData} {t : BitVec 64} {a : NativeRustcVm.Region} {o : BitVec 64}
     {n N : Nat} {s : TState} {d : DataMem} (hts : TStateAt d t a s) (h : OutOk m0 t a o n N) :

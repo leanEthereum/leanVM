@@ -165,13 +165,14 @@ theorem next_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       rw [E.x20, NativeRustcVm.addr_add_add, show 24 * i + 24 = 24 * (i + 1) by ring]
     · rw [rv ha' r21, eval_add_lit]
       show rg m .X21 + _ = _
-      rw [E.x21, NativeRustcVm.addr_add_add, show 23736 * i + 23736 = 23736 * (i + 1) by ring]
+      rw [E.x21, NativeRustcVm.addr_add_add, show lit% (3 * formBufBytes) * i + lit% (3 * formBufBytes) =
+        lit% (3 * formBufBytes) * (i + 1) by ring]
     · rw [rv ha' r22]; exact E.x22
     · rw [rv ha' r27, eval_add_lit]
       show rg m .X27 + _ = _
       rw [E.x27, evi, evi, NativeRustcVm.addr_add_add,
-        show tableEvalBytes * i + 4024 = tableEvalBytes * (i + 1) by
-          rw [show tableEvalBytes = 4024 by decide]; ring]
+        show tableEvalBytes * i + lit% tableEvalBytes = tableEvalBytes * (i + 1) by
+          rw [tableEvalBytes_eq]; ring]
     · have e := Bus.eval_eor (E0 m0 m) .X28 (.reg .X19) f.c0 (congrArg UInt64.toBitVec E.x19)
       rw [← rv ha' r19] at e
       change st.data.regs.X19 = m.regs.X28 ^^^ f.c0 at e

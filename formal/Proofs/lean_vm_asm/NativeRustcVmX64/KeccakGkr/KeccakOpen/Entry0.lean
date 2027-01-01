@@ -59,7 +59,7 @@ structure Challenge (a : Region) (s : TState) (inst : Array EW) (m0 d : MachineD
   gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) s.sponge.squeeze.1
   rbx : reg d .rbx = reg m0 .r8
   rbp : reg d .rbp = reg m0 .r9
-  transcript : frameWord m0 d 0 (tA m0)
+  transcript : frameWord m0 d 16 (tA m0)
   firstPtr : frameWord m0 d 8 (reg m0 .rcx)
   instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
   instPtr : frameWord m0 d 240 (reg m0 .rsi)
@@ -174,7 +174,7 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   refine ⟨by rwa [Nat.add_assoc, b0_next] at hpu, hb', ht'', hgamma,
     (hsv.1 .rbx rfl).trans (hm.regs .rbx (.reg .r8) (by decide +kernel)),
     (hsv.1 .rbp rfl).trans (hm.regs .rbp (.reg .r9) (by decide +kernel)),
-    keep (by decide) (by decide) (frame_store hm (o := 0) (by decide) (.reg .rdi) (by decide +kernel)),
+    keep (by decide) (by decide) (frame_store hm (o := 16) (by decide) (.reg .rdi) (by decide +kernel)),
     keep (by decide) (by decide) (frame_store hm (o := 8) (by decide) (.reg .rcx) (by decide +kernel)),
     keep (by decide) (by decide) ?_,
     keep (by decide) (by decide) (frame_store hm (o := 240) (by decide) (.reg .rsi) (by decide +kernel))⟩

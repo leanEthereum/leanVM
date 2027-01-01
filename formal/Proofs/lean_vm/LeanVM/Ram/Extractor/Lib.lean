@@ -37,8 +37,6 @@ ram_enc LeanVM.Protocol.Verifier.BusBlock
 ram_enc LeanVM.Protocol.Verifier.Layout
 ram_enc LeanVM.Parameters.Whir.Level
 ram_enc LeanVM.Semantics.Registers
-ram_enc LeanVM.Semantics.KeccakFlagBits
-ram_enc LeanVM.Semantics.KeccakFlags
 ram_enc LeanVM.Parameters.Opcode
 ram_enc LeanVM.Protocol.EndToEnd.Sound.Op
 ram_enc LeanVM.Extraction.Fast.LayoutLite
@@ -56,8 +54,9 @@ def encTrace : WhirTrace → MachineValue
 ram_rewrite LeanVM.Ram.Extractor.decideEqRegisters
 ram_rewrite LeanVM.Ram.Extractor.decideIsInK
 ram_rewrite LeanVM.Ram.Extractor.decideEqSome
-ram_rewrite LeanVM.Ram.Extractor.keccakFlagWordBits
 ram_rewrite LeanVM.Ram.Extractor.keccakFlagsWritten
+ram_rewrite LeanVM.Ram.Extractor.range_eq_rangeC
+ram_rewrite LeanVM.Ram.Extractor.ranges_eq_rangesC
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
 ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk
 ram_rewrite LeanVM.Ram.Extractor.tablesLength
@@ -65,8 +64,6 @@ ram_rewrite LeanVM.Ram.Extractor.tableWidthsLit
 ram_rewrite LeanVM.Ram.Extractor.globalColumnBasesLit
 ram_rewrite LeanVM.Protocol.Verifier.keccakVirtualColumns_eq
 ram_rewrite LeanVM.Ram.Extractor.columnKappasLit
-ram_rewrite LeanVM.Ram.Extractor.keccakSlotOfLit
-ram_rewrite LeanVM.Ram.Extractor.keccakInLit
 ram_rewrite LeanVM.Ram.Extractor.opcodeCodeLit
 
 /-- A level's shape `(κ, R, ℓ, A)` from its certificate and folds, as `mkCode` builds its code. -/

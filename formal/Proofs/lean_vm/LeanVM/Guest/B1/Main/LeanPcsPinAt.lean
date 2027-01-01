@@ -215,7 +215,7 @@ theorem leanPcsPin_relIn {Lin : Layout} {rd : Reader} {P tb : ℕ} (hP : P < 2 ^
     rw [leanPcsStatementCells_zero st (Or.inl rfl)] at h3
     rw [leanPcsStatementCells_zero st (Or.inr rfl)] at h4
     refine leanPcsPin_step hP hs ⟨leanPcsStatementCells_pad st, ?_⟩ (hk 2 (by decide)) h3 h4 (hreg s hs) hnext
-    simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes,
+    simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes_eq,
       LeanVM.Guest.Prover.cellOfBytes, length_leanPcsStatementBytes, limb_ofLimbs, List.range_succ]
   have key : ∀ t s, s + 1 + t = P →
       coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop6» [gen ^ s, gen ^ P, gen ^ tb] [] := by

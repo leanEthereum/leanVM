@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Tables.VtC.Stores
 public import LeanVM.Guest.B1.Fwd.NotStored
 public import LeanVM.Guest.B1.Tables.VtC.Flat
+import LeanVM.Guest.KernelLit
 import Mathlib.Data.List.GetD
 
 /-!
@@ -47,9 +48,10 @@ open LeanVM.Core LeanVM.Guest.B1.Fwd
 @[expose] public section
 
 /-- The pointers of `verify_tables`' stores (`vtSL_ptrs`). -/
-def vtStorePtrs : List ℕ :=
-  [11, 24, 25, 115, 119, 128, 138, 148, 158, 168, 178, 188, 198, 208, 218, 228, 238, 248, 258, 268, 278, 288, 298,
-    441, 445, 454, 464, 474, 484, 494, 504, 514, 524, 534, 544, 817, 2413, 2414]
+kernel_lit compiled vtStorePtrs : List ℕ :=
+  vtSL.foldl (fun ps a ↦ match a with
+    | .load _ (.n q) _ => if ps.contains q then ps else q :: ps
+    | _ => ps) []
 
 theorem vtSL_ptrs : vtSL.all (ptrInB vtStorePtrs) = true := by decide +kernel
 

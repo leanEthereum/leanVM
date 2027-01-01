@@ -156,7 +156,7 @@ theorem find_padL : coreProgram.find? fn_idx% «da_pad_loop0» = some (fn% «da_
 /-- **A padding blob's root** (`da_pad_loop0`) at `roots·n_blob³·x³`. -/
 theorem padL_block {x N roots nb : E}
     (h : ∀ j < 3, LoadHolds rd (roots * (nb * nb * nb) * (x * x * x)) j
-      ((digestOdd daPadRoot).getD j 0)) :
+      ((digestCells1 daPadRoot).getD j 0)) :
     LoopBlock rd (fn% «da_pad_loop0») x N [roots, nb] := by
   obtain ⟨-, ⟨hs, hl⟩, -⟩ := dv_loops_shape
   have h0 := h 0 (by omega)

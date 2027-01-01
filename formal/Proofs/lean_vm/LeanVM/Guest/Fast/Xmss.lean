@@ -13,10 +13,9 @@ The leanXMSS check is inline in `main`'s raw-signature loop `main_loop3`, so wha
 iteration's valuation `σ`, each name of the check's reference (`XName`) at the value of `main_loop3`
 that owns it in the link's map (`xMap`). The owners are a table (`XmssTabs.words`), entry `j`
 holding the owner of the name `xWordName j`: the hint `h 0..12` (entries `0` to `12`), the
-randomizer's `rnd 0`, `rnd 1` (`13`, `14`), `his 0` (`15`), the digest `dig 0`, `dig 1` (`16`,
-`17`), the grid's edges `edge 0`, `edge 1` (`18`, `19`) and hinted cells `st 1..97` (`20` to `116`),
-the chains' hinted starts `start 0..159` (`117` to `276`, chain `i`'s at `2 i` and `2 i + 1`) and
-the siblings' cells `sib 0..63` (`277` to `340`). `xNameA T σ` is the names' valuation, off the
+randomizer's `rnd 0`, `rnd 1` (`13`, `14`), `his 0` (`15`), the digest `dig` (`16`), the one-time key's
+stream `st 0..91` (`17` to `108`), the chains' hinted starts `start 0..79` (`109` to `188`) and the
+siblings `sib 0..31` (`189` to `220`). `xNameA T σ` is the names' valuation, off the
 table (`0` for a name it does not hold), and the readers are `xClaimOf` and `xSigOf` of
 it: they read only the names the table holds (`xClaimOf_congr`, `xSigOf_congr`), so they are those
 of the map's names (`xmssClaimA_eq`, `xmssSigOfA_eq`).
@@ -34,31 +33,29 @@ structure XmssTabs where
   words : Array ℕ
 
 /-- The number of entries. -/
-def xWordsSize : ℕ := 341
+def xWordsSize : ℕ := 221
 
 /-- The word at the value `T.words[j]`. -/
 def xWordA (T : XmssTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 
-/-- The entry of a name: `h i` at `i`, `rnd j` at `13 + j`, `his 0` at `15`, `dig j` at `16 + j`,
-`edge j` at `18 + j`, `st k` at `19 + k`, `start k` at `117 + k`, `sib k` at `277 + k`. -/
+/-- The entry of a name: `h i` at `i`, `rnd j` at `13 + j`, `his 0` at `15`, `dig` at `16`, `st k` at
+`17 + k`, `start i` at `109 + i`, `sib z` at `189 + z`. -/
 def xNameIdx : XName → Option ℕ
   | .h i => if i < 13 then some i else none
   | .rnd j => if j < 2 then some (13 + j) else none
   | .his w => if w = 0 then some 15 else none
-  | .dig j => if j < 2 then some (16 + j) else none
-  | .edge j => if j < 2 then some (18 + j) else none
-  | .st k => if 1 ≤ k ∧ k < 98 then some (19 + k) else none
-  | .start k => if k < 160 then some (117 + k) else none
-  | .sib k => if k < 64 then some (277 + k) else none
+  | .dig => some 16
+  | .st k => if k < 92 then some (17 + k) else none
+  | .start i => if i < 80 then some (109 + i) else none
+  | .sib z => if z < 32 then some (189 + z) else none
   | _ => none
 
 /-- The name of `words`' entry `j`. -/
 def xWordName (j : ℕ) : Option XName :=
   if j < 13 then some (.h j) else if j < 15 then some (.rnd (j - 13))
-  else if j = 15 then some (.his 0) else if j < 18 then some (.dig (j - 16))
-  else if j < 20 then some (.edge (j - 18)) else if j < 117 then some (.st (j - 19))
-  else if j < 277 then some (.start (j - 117)) else if j < xWordsSize then some (.sib (j - 277))
-  else none
+  else if j = 15 then some (.his 0) else if j = 16 then some .dig
+  else if j < 109 then some (.st (j - 17)) else if j < 189 then some (.start (j - 109))
+  else if j < xWordsSize then some (.sib (j - 189)) else none
 
 /-- **The names' valuation**, off the table: the word of a name it holds, `0` for another. -/
 def xNameA (T : XmssTabs) (σ : Val) (x : XName) : E :=
@@ -77,8 +74,8 @@ def xmssSigOfA (T : XmssTabs) (σ : Val) : Signature := xSigOf (xNameA T σ)
 theorem xNameIdx_spec {x : XName} {j : ℕ} (h : xNameIdx x = some j) :
     j < xWordsSize ∧ xWordName j = some x := by
   cases x <;> simp only [xNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
-    reduceCtorEq] at h <;> obtain ⟨hx, rfl⟩ := h <;> (try subst hx) <;> unfold xWordName xWordsSize <;>
-    (refine ⟨by omega, ?_⟩; split_ifs <;> first | omega | simp)
+    reduceCtorEq] at h <;> unfold xWordName xWordsSize <;>
+    (refine ⟨by omega, ?_⟩; split_ifs <;> first | omega | (simp; done) | (simp; omega))
 
 /-- A name's agreement. -/
 abbrev XAgree (ρ ρ' : XName → E) : Prop := ∀ x, (xNameIdx x).isSome → ρ x = ρ' x
@@ -92,42 +89,32 @@ theorem h' (h : XAgree ρ ρ') {i : ℕ} (hi : i < 13) : ρ (.h i) = ρ' (.h i) 
 theorem rnd (h : XAgree ρ ρ') {j : ℕ} (hj : j < 2) : ρ (.rnd j) = ρ' (.rnd j) :=
   h _ (by simp [xNameIdx, hj])
 theorem his (h : XAgree ρ ρ') : ρ (.his 0) = ρ' (.his 0) := h _ (by simp [xNameIdx])
-theorem dig (h : XAgree ρ ρ') {j : ℕ} (hj : j < 2) : ρ (.dig j) = ρ' (.dig j) :=
-  h _ (by simp [xNameIdx, hj])
-theorem start (h : XAgree ρ ρ') {k : ℕ} (hk : k < 160) : ρ (.start k) = ρ' (.start k) :=
+theorem dig (h : XAgree ρ ρ') : ρ .dig = ρ' .dig := h _ (by simp [xNameIdx])
+theorem st (h : XAgree ρ ρ') {k : ℕ} (hk : k < 92) : ρ (.st k) = ρ' (.st k) :=
   h _ (by simp [xNameIdx, hk])
-theorem sib (h : XAgree ρ ρ') {k : ℕ} (hk : k < 64) : ρ (.sib k) = ρ' (.sib k) :=
-  h _ (by simp [xNameIdx, hk])
+theorem start (h : XAgree ρ ρ') {i : ℕ} (hi : i < 80) : ρ (.start i) = ρ' (.start i) :=
+  h _ (by simp [xNameIdx, hi])
+theorem sib (h : XAgree ρ ρ') {z : ℕ} (hz : z < 32) : ρ (.sib z) = ρ' (.sib z) :=
+  h _ (by simp [xNameIdx, hz])
 
-/-- The grid's cells a chain reads hold only names the table holds. -/
-theorem xGrid_names : ∀ k < 99, ∀ x ∈ tmNames (xGrid k), (xNameIdx x).isSome := by decide +kernel
+theorem digest (h : XAgree ρ ρ') : xgDigest ρ = xgDigest ρ' := congrArg wordValue h.dig
 
-theorem grid (h : XAgree ρ ρ') {k : ℕ} (hk : k < 99) : (xGrid k).eval ρ = (xGrid k).eval ρ' :=
-  tmEval_congr _ fun x hx ↦ h x (xGrid_names k hk x hx)
-
-/-- The grid cells a chain's value is placed over lie below `99`. -/
-theorem gridIndex_lt :
-    ∀ i < 80, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < 99 := by
-  decide +kernel
-
-theorem gridValue (h : XAgree ρ ρ') {i : ℕ} (hi : i < 80) :
-    LeanVM.Guest.B1.Sig.gridValue (fun k ↦ (xGrid k).eval ρ) i =
-      LeanVM.Guest.B1.Sig.gridValue (fun k ↦ (xGrid k).eval ρ') i := by
-  unfold LeanVM.Guest.B1.Sig.gridValue
-  congr 1
-  refine List.map_congr_left fun k hk ↦ ?_
-  exact h.grid (gridIndex_lt i hi k (List.mem_range.mp hk))
-
-theorem digest (h : XAgree ρ ρ') : xgDigest ρ = xgDigest ρ' := by
-  simp only [xgDigest, h.dig (by omega : 0 < 2), h.dig (by omega : 1 < 2)]
+theorem chainEnd (h : XAgree ρ ρ') {i : ℕ} (hi : i < 80) : xChainEnd ρ i = xChainEnd ρ' i := by
+  have hat : streamAt i + 1 < 92 ∨ streamCut i = 0 ∧ streamAt i < 92 := by
+    unfold streamAt streamCut
+    split_ifs <;> omega
+  unfold xChainEnd streamValue streamCells
+  dsimp only
+  split
+  · rw [h.st (k := streamAt i) (by omega)]
+  · rw [h.st (k := streamAt i) (by omega), h.st (k := streamAt i + 1) (by omega)]
 
 theorem chainVal (h : XAgree ρ ρ') {i d : ℕ} (hi : i < 80) : xChainVal ρ i d = xChainVal ρ' i d := by
   unfold xChainVal
-  rw [h.start (by omega), h.start (by omega), h.gridValue hi]
+  rw [h.start hi, h.chainEnd hi]
 
-theorem sibl (h : XAgree ρ ρ') {z : ℕ} (hz : z < 32) : xSibl ρ z = xSibl ρ' z := by
-  unfold xSibl
-  rw [h.sib (by omega), h.sib (by omega)]
+theorem sibl (h : XAgree ρ ρ') {z : ℕ} (hz : z < 32) : xSibl ρ z = xSibl ρ' z :=
+  congrArg wordValue (h.sib hz)
 
 end XAgree
 

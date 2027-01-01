@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.Vt.Base
 
-  `verify_tables`' body as facts of a valuation: its 18 chunks, read by position.
+  `verify_tables`' body as facts of a valuation: its chunks, read by position.
 -/
 
 module
@@ -13,14 +13,15 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
+import LeanVM.Guest.KernelLit
 meta import Lean.Elab.Term
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' body
 
-`verify_tables` is one function of 7301 statements, stored as 18 chunks
-(`core% «verify_tables» c0 .. c17`, the last ending in its `ret`). Its soundness reads each fact it
+`verify_tables` is one function of thousands of statements, stored in chunks
+(`core% «verify_tables» c0`, `c1`, …, the last ending in its `ret`). Its soundness reads each fact it
 needs off a chunk, by position (`VtH.atom`, `VtH.slice`, …), the kernel checking each statement read
 against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 
@@ -32,6 +33,8 @@ the honest valuation (`vtF_of_vsh`, `vtP_honest`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
+
+set_option guest.valFn "verify_tables"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
@@ -55,71 +58,71 @@ def vtCuts {α : Type} (n : Nat) : Nat → List α → List (List α)
   | 0, _ => []
   | f + 1, l => if l.isEmpty then [] else l.take n :: vtCuts n f (l.drop n)
 
-/-- `vt_tab%`: `vtPre`'s statements, `vtChunk`'s literals cut into groups of `16` lists of `32`. -/
+/-- `verify_tables`' chunks, the constants its body concatenates. -/
+def vtChunkConsts : MetaM (Array Expr) := do
+  let c := `LeanVM.Guest.Fn ++ `«verify_tables» ++ `core ++ `body
+  let some (.defnInfo v) := (← getEnv).find? c | throwError "vt_chunks%: no body"
+  let (``Core.flatR, #[_, l]) := v.value.getAppFnArgs | throwError "vt_chunks%: not a concatenation{indentExpr v.value}"
+  vtListElems l
+
+/-- `vt_init%`: `verify_tables`' chunks but the last. -/
+syntax (name := vtInitStx) "vt_init%" : term
+
+def elabVtInit : TermElab := fun _ _ => do
+  return vtListLit (mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst ``Core.Stmt)) (← vtChunkConsts).pop.toList
+
+/-- `vt_last%`: `verify_tables`' last chunk, which ends in its `ret`. -/
+syntax (name := vtLastStx) "vt_last%" : term
+
+def elabVtLast : TermElab := fun _ _ => return (← vtChunkConsts).back!
+
+/-- `vt_tab%`: `vtPre`'s statements, each chunk's literal cut into lists of `32`. -/
 syntax (name := vtTabStx) "vt_tab%" : term
 
 def elabVtTab : TermElab := fun _ _ => do
-  let mut all : Array Expr := #[]
-  for i in [0:18] do
-    let c := `LeanVM.Guest.Fn ++ `«verify_tables» ++ `core ++ Name.mkSimple s!"c{i}"
-    let some (.defnInfo v) := (← getEnv).find? c | throwError "vt_tab%: no chunk {i}"
-    let es ← vtListElems v.value
-    all := all ++ (if i = 17 then es.extract 0 (es.size - 1) else es)
+  let cs ← (← vtChunkConsts).mapM fun c ↦ do
+    let some (.defnInfo v) := (← getEnv).find? c.constName! | throwError "vt_tab%: no chunk {c}"
+    vtListElems v.value
   let st := Lean.mkConst ``Core.Stmt
   let lst := mkApp (Lean.mkConst ``List [.zero]) st
   return vtListLit (mkApp (Lean.mkConst ``List [.zero]) lst)
-    ((vtCuts 512 100 all.toList).map fun g ↦ vtListLit lst ((vtCuts 32 100 g).map (vtListLit st)))
+    ((cs.pop.push cs.back!.pop).toList.map fun g ↦ vtListLit lst ((vtCuts 32 100 g.toList).map (vtListLit st)))
 
 end
 
+attribute [local term_elab vtInitStx] elabVtInit
+attribute [local term_elab vtLastStx] elabVtLast
 attribute [local term_elab vtTabStx] elabVtTab
 
 @[expose] public section
 
-/-- Chunk `i` of `verify_tables`' body, the last without its `ret`. -/
-noncomputable def vtChunk : ℕ → List Stmt
-  | 0 => (core% «verify_tables» c0)
-  | 1 => (core% «verify_tables» c1)
-  | 2 => (core% «verify_tables» c2)
-  | 3 => (core% «verify_tables» c3)
-  | 4 => (core% «verify_tables» c4)
-  | 5 => (core% «verify_tables» c5)
-  | 6 => (core% «verify_tables» c6)
-  | 7 => (core% «verify_tables» c7)
-  | 8 => (core% «verify_tables» c8)
-  | 9 => (core% «verify_tables» c9)
-  | 10 => (core% «verify_tables» c10)
-  | 11 => (core% «verify_tables» c11)
-  | 12 => (core% «verify_tables» c12)
-  | 13 => (core% «verify_tables» c13)
-  | 14 => (core% «verify_tables» c14)
-  | 15 => (core% «verify_tables» c15)
-  | 16 => (core% «verify_tables» c16)
-  | _ => (core% «verify_tables» c17).dropLast
+/-- The chunks of `verify_tables`' body but the last. -/
+noncomputable def vtInit : List (List Stmt) := vt_init%
+
+/-- The last chunk of `verify_tables`' body. -/
+noncomputable def vtLast : List Stmt := vt_last%
+
+/-- The chunks of `verify_tables`' body, the last without its `ret`. -/
+noncomputable def vtChunks : List (List Stmt) := vtInit ++ [vtLast.dropLast]
 
 /-- `verify_tables`' returned values. -/
-def vtRets : List V := [.n (val% «verify_tables» "s73#0"), .n (val% «verify_tables» "s73#0[1]"),
-  .n (val% «verify_tables» "s73#0[2]"), .n (val% «verify_tables» "s73#0[3]"), .n (val% «verify_tables» "s73#0[4]"),
-  .n (val% «verify_tables» "s73#0[5]")]
+def vtRets : List V := [.n v% "s73#0", .n v% "s73#0[1]",
+  .n v% "s73#0[2]", .n v% "s73#0[3]", .n v% "s73#0[4]",
+  .n v% "s73#0[5]"]
 
-theorem vtChunk_noRet' : ∀ i < 18, Stmt.noRetList (vtChunk i) = true := by decide +kernel
+/-- `verify_tables`' statements before its `ret`. -/
+noncomputable def vtPre : List Stmt := vtChunks.flatten
 
-theorem vtChunk_noRet (i : ℕ) : Stmt.noRetList (vtChunk i) = true := by
-  rcases Nat.lt_or_ge i 18 with hi | hi
-  · exact vtChunk_noRet' i hi
-  · have : vtChunk i = vtChunk 17 := by
-      match i, hi with
-      | n + 18, _ => rfl
-    rw [this]; exact vtChunk_noRet' 17 (by omega)
+theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
+  Core.noRetList_flatten vtChunks (by decide +kernel)
 
-theorem verify_tables_body :
-    (core% «verify_tables» body) = ((List.range 18).map vtChunk).flatten ⧺ [.ret vtRets] := by
-  have h18 : (core% «verify_tables» c17) = (core% «verify_tables» c17).dropLast ⧺ [.ret vtRets] :=
-    stmtsEqb_sound (by decide +kernel)
-  conv_lhs => rw [core_eq% «verify_tables» body, h18]
-  simp only [Core.flatR_eq, List.range_succ, List.range_zero, List.map_append, List.map_cons,
-    List.map_nil, List.flatten_append, List.flatten_cons, List.flatten_nil, List.nil_append,
-    List.append_nil, vtChunk, List.append_assoc]
+private theorem vtLast_ret : vtLast.getLast? = some (.ret vtRets) := by kernel_rfl
+
+private theorem body_chunks : (core% «verify_tables» body) = Core.flatR (vtInit ++ [vtLast]) := by kernel_rfl
+
+theorem verify_tables_body : (core% «verify_tables» body) = vtPre ⧺ [.ret vtRets] := by
+  rw [body_chunks, Core.flatR_eq, vtPre, vtChunks, List.flatten_append, List.flatten_append, List.flatten_singleton,
+    List.flatten_singleton, List.append_assoc, List.dropLast_append_getLast? _ vtLast_ret]
 
 noncomputable def vtCheck : Bool :=
   fnIs coreProgram (fn_idx% «verify_tables») ((List.range 16).map V.n)
@@ -129,46 +132,23 @@ theorem vtCheck_eq : vtCheck = true := by decide +kernel
 
 theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
     fn.params = (List.range 16).map V.n ∧
-    fn.body = ((List.range 18).map vtChunk).flatten ⧺ [.ret vtRets] := by
+    fn.body = vtPre ⧺ [.ret vtRets] := by
   obtain ⟨fn, hf, hp, hb⟩ := fnIs_sound vtCheck_eq
   exact ⟨fn, hf, hp, hb.trans verify_tables_body⟩
 
-/-- `verify_tables`' statements before its `ret`. -/
-noncomputable def vtPre : List Stmt := ((List.range 18).map vtChunk).flatten
-
-theorem vtPre_noRet : Stmt.noRetList vtPre = true :=
-  Core.noRetList_flatten_range 18 vtChunk vtChunk_noRet
-
-/-- `vtPre` in groups of `16` lists of `32` statements, as a literal (`vt_tab%`, cut from the
-chunks' literals when this module is elaborated; `vtTab_flatten` checks it). -/
+/-- `vtPre` by chunk, each in lists of `32` statements, as a literal (`vt_tab%`, cut from the chunks' literals when this
+module is elaborated; `vtTab_chunks` checks it). -/
 noncomputable def vtTab : List (List (List Stmt)) := vt_tab%
 
-theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := by kernel_rfl
+private theorem vtTab_chunks : vtTab.map List.flatten = vtChunks := by kernel_rfl
+
+theorem vtTab_flatten : (vtTab.map List.flatten).flatten = vtPre := congrArg List.flatten vtTab_chunks
 
 /-- The lengths of `vtTab`'s groups. -/
-def vtTabLensG : List ℕ := [512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 85]
+kernel_lit vtTabLensG : List ℕ := vtTab.map fun g ↦ g.flatten.length
 
 /-- The lengths of `vtTab`'s lists. -/
-def vtTabLensB : List (List ℕ) := [
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32],
-    [32, 32, 21]]
-
-theorem vtTabLensG_eq : vtTab.map (fun g ↦ g.flatten.length) = vtTabLensG := by kernel_rfl
-
-theorem vtTabLensB_eq : vtTab.map (fun g ↦ g.map List.length) = vtTabLensB := by kernel_rfl
+kernel_lit vtTabLensB : List (List ℕ) := vtTab.map fun g ↦ g.map List.length
 
 /-- `vtPre` from position `n` (`vtPre_drop`), as the kernel reads it fast: the groups and lists of
 `vtTab` before `n` passed by their lengths, a few dozen statements walked at most. Every kernel
@@ -299,7 +279,7 @@ theorem VtF.atomAt (h : VtF rd σ) (n : ℕ) (a : Atom)
 /-- The atoms `VtP` keeps: constants, sums, copies, products of older values, reads through
 `fp_w` below `16`. -/
 def okP : Atom → Bool
-  | .load _ p off => decide (p = .n (val% «verify_tables» "fp_w")) && decide (off < 16)
+  | .load _ p off => decide (p = .n v% "fp_w") && decide (off < 16)
   | .const .. => true
   | .add .. => true
   | .copy .. => true

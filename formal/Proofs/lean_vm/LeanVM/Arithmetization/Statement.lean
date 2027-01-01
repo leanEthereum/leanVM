@@ -122,7 +122,7 @@ whole share of the two bytecode blocks" itself; `layout.rs`,
 **The `KECCAK` validity.** `KeccakTableValid w` is what the verifier establishes of the `KECCAK`
 table outside the bus: every row's words are its lanes' (`KeccakRowValid`, the component's
 `Assumptions`: its output words are those of Keccak-f[1600] of its input lanes, by the Keccak
-reduction, and its input words those of its lanes, flag word and fill limb, by the same reduction
+reduction, and its input words those of its lanes and flag word, by the same reduction
 at the table's point). Clean's
 `EnsembleWitness.Constraints` does not include a component's `Assumptions`, and its
 `AssumptionsConsistency` sources them from the public input alone, so the fact is a conjunct of the
@@ -244,7 +244,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 3 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw] ⊆ _
       simp [List.subset_def]
-    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 30 MemPull.toRaw ++
+    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 26 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw] ⊆ _
       simp [List.subset_def]
     · show [MemPull.toRaw] ++ [MemPush.toRaw] ⊆ _
@@ -697,7 +697,7 @@ and a pulled message is read as its typed form, as the module does (`messagesOn`
 ```lean
 /-- Specification Lemma 6.3, Thm. 6.4, Cor. 6.5: with nonzero counts and fewer than `2^64 - 1`
 reads, balance of the memory pair makes every memory pull of multiplicity `1` (every pull but a
-`KECCAK` gated output cell at flag `0`, which cancels) a correct read. -/
+`KECCAK` gated write at flag `0`, which cancels) a correct read. -/
 theorem mem_channel_sound (h : SatisfiedBy prog input w) :
     ∀ i ∈ w.interactions, i.channel.name = MemPull.name → i.mult = 1 →
       ∀ m : MemMsg K, i.msg = (toElements m).toArray → MemPull.Guarantees m w.data

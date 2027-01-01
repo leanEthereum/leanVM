@@ -1,11 +1,8 @@
 """`sp_layer`'s contract (`sigc.py`)."""
-from sigseed import sig, cell, num, run
-from fnrules import guest_const
+from sigseed import sig
 
-# `sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w)`: reads `tabs[g^v]` for each byte `v` (`byte_value`),
-# writes no heap cell; the leaf's two cells in frame cells `11`, `12`.
-CONTRACTS = {'sp_layer': sig(8, 2,
-                             preR=[run(cell(0, [(8, 1)]), num(0), num(guest_const('BYTE_VALUES')), 1, 0)])}
+# `sp_layer(c0, t, signed, ctr)`: neither reads nor writes a heap cell; the leaf, a word, in frame cell `7`.
+CONTRACTS = {'sp_layer': sig(4, 1)}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

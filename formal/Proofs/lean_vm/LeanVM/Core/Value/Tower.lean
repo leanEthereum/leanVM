@@ -277,18 +277,6 @@ theorem two_pow_mul_xor {s q r : ℕ} (hr : r < 2 ^ s) : 2 ^ s * q ^^^ r = 2 ^ s
       (Nat.le_of_not_lt hj)))]
     omega
 
-/-- Disjoint bits: a multiple of `2^s` and a value below `2^s` OR to their sum. -/
-theorem two_pow_mul_or {s q r : ℕ} (hr : r < 2 ^ s) : 2 ^ s * q ||| r = 2 ^ s * q + r := by
-  apply Nat.eq_of_testBit_eq
-  intro j
-  rw [Nat.testBit_or, Nat.testBit_two_pow_mul_add q hr, Nat.testBit_two_pow_mul]
-  by_cases hj : j < s
-  · have : ¬ s ≤ j := by omega
-    simp [hj, this]
-  · simp [hj, Nat.testBit_lt_two_pow (lt_of_lt_of_le hr (Nat.pow_le_pow_right (by decide)
-      (Nat.le_of_not_lt hj)))]
-    omega
-
 /-- The disjoint-bit split: a multiple of `2^s` plus a
 value below `2^s` is their sum. -/
 theorem eOfNat_add_of_lt {s q r : ℕ} (hr : r < 2 ^ s) :

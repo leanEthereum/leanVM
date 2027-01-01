@@ -22,12 +22,13 @@ are indexed by `z`. The function loads the level's `eqw0` weights through `eqw` 
 row hinted from the value `b`:
 
 * the leaf (`l0PrepT`): its `(n + 1) / 2` cells `w_2j + y·w_(2j+1)` hinted at `b ..` (`l0N`), and for an
-  odd `n` the last cell, one word, proved in `K` and its padding byte `0x01` added (with the `0x80` too
-  when the cell is the last block's last, `l0Q`);
+  odd `n` the last cell, one word, proved in `K`; the halves of the cells two blocks share (`halvesT`, `l0Hs`);
+  and the padding byte `0x01` added to an odd `n`'s last cell (with the `0x80` too when the cell is the last block's
+  last, `l0Q`), unless that cell is a block's last word alone (`l0Low`): the byte is then the next block's first word;
 * the leaf hash (`l0LeafT`), the Keccak-256 of the leaf's `8n` bytes in `l0Bk` blocks, the zero/padding
   run emitted by the function's first row: a block after the first adds the message cells to the state
   before it, the last one the nonzero cells it reads (`l0E`, `l0Has`, `l0V`) and the `0x80` constant
-  (`l0W`), and copies the zero cells of a tail it writes;
+  (`l0W`);
 * the fold (`l0FoldT`): two dot products of the cells with the weights (`l0DotT`), cell `8g + i` with
   weight `i` of a half's first eight times weight `g` of its last four, the second's value conjugated
   (`conjT`), and their sum;
@@ -112,100 +113,96 @@ def l0W (z : ℕ) : E :=
 
 /-! ## The leaf's cells -/
 
-/-- An odd count's last cell with its padding: after the cells, the constant `0x01` and their sum,
+/-- Whether an odd count's last cell, one lane, is an even block's word `8`: the padding `0x01` is then the next
+block's word `0`. -/
+def l0Low (z : ℕ) : Bool := decide (l0Lanes z % 34 = 17)
+
+/-- The cells of two lanes that an even block shares with the odd one after it: the `j` with `34j + 17 < n`. -/
+def l0Hs (z : ℕ) : ℕ := (l0Lanes z + 16) / 34
+
+/-- The first value after the halves of the shared cells, which follow the leaf's cells. -/
+def l0P (z b : ℕ) : ℕ := b + l0N z + 4 * l0Hs z
+
+/-- An odd count's last cell with its padding: after the halves, the constant `0x01` and their sum,
 and when the cell is the `0x80` cell the constant `0x80` and its sum. -/
-def l0Q (z b : ℕ) : ℕ := b + l0N z + (if l0N z = l0Lc z + 1 then 3 else 1)
+def l0Q (z b : ℕ) : ℕ := l0P z b + (if l0N z = l0Lc z + 1 then 3 else 1)
 
 /-- The first value after the leaf's statements. -/
-def l0K1 (z b : ℕ) : ℕ := if l0Lanes z % 2 = 1 then l0Q z b + 1 else b + l0N z
+def l0K1 (z b : ℕ) : ℕ := if l0Lanes z % 2 = 1 ∧ ¬ l0Low z then l0Q z b + 1 else l0P z b
 
-/-- The leaf hinted from `b`: its cells, and for an odd count the last one proved in `K` and padded. -/
+/-- The padding added to an odd count's last cell, unless the cell is a block's last word alone. -/
+def l0PadT (z b : ℕ) : List Stmt :=
+  if l0Lanes z % 2 = 1 ∧ ¬ l0Low z then
+    [.atom (.const (.n (l0P z b)) (word 0 1)),
+      .atom (.add (.n (l0P z b + 1)) (.n (b + l0N z - 1)) (.n (l0P z b)))] ⧺
+    (if l0N z = l0Lc z + 1 then
+      [.atom (.const (.n (l0P z b + 2)) (l0W80 z)),
+        .atom (.add (.n (l0P z b + 3)) (.n (l0P z b + 1)) (.n (l0P z b + 2)))]
+    else [])
+  else []
+
+/-- The leaf hinted from `b`: its cells, for an odd count the last one proved in `K`, the halves of the shared ones, and
+the last one padded. -/
 def l0PrepT (z b : ℕ) : List Stmt :=
   oqRowT b (l0N z) ⧺
-    if l0Lanes z % 2 = 1 then
-      [.atom (.assertInK (.n (b + l0N z - 1)) (.n (b + l0N z - 1))),
-        .atom (.const (.n (b + l0N z)) (word 0 1)),
-        .atom (.add (.n (b + l0N z + 1)) (.n (b + l0N z - 1)) (.n (b + l0N z)))] ⧺
-      (if l0N z = l0Lc z + 1 then
-        [.atom (.const (.n (b + l0N z + 2)) (l0W80 z)),
-          .atom (.add (.n (b + l0N z + 3)) (.n (b + l0N z + 1)) (.n (b + l0N z + 2)))]
-      else [])
-    else []
+    (if l0Lanes z % 2 = 1 then [.atom (.assertInK (.n (b + l0N z - 1)) (.n (b + l0N z - 1)))] else []) ⧺
+    halvesT (l0Hs z) (b + ·) (b + l0N z) ⧺ l0PadT z b
 
 /-! ## The leaf hash -/
 
-/-- Whether a block adds a value for message cell `m`: a hinted cell, or an even count's padding
-`0x01` alone in the cell after them, except at the `0x80` cell. -/
+/-- Whether a block adds a value for message cell `m`, or for the half of it that it reads: a hinted cell, or an even
+count's padding `0x01` alone in the cell after them, except at the `0x80` cell. -/
 def l0Has (z m : ℕ) : Bool :=
   decide (m < l0N z) || (decide (m = l0N z) && decide (l0Lanes z % 2 = 0) && decide (m ≠ l0Lc z))
 
-/-- The value a block adds for message cell `m` (`l0Has`): an odd count's last cell padded, a hinted
-cell, or the padding alone, the zero/padding run's first value `pr`. -/
-def l0V (z b pr m : ℕ) : ℕ :=
-  if m + 1 = l0N z ∧ l0Lanes z % 2 = 1 then l0Q z b else if m < l0N z then b + m else pr
+/-- The value block `k` adds for its word `c < 9`, of message cell `17k/2 + c` (`l0Has`): the half of a shared cell, an
+odd count's last cell padded, a hinted cell, or the padding alone, the zero/padding run's first value `pr`. -/
+def l0V (z b pr k c : ℕ) : ℕ :=
+  if k % 2 = 1 ∧ c = 0 then (if k / 2 < l0Hs z then b + l0N z + 4 * (k / 2) + 1 else pr)
+  else if k % 2 = 0 ∧ c = 8 ∧ k / 2 < l0Hs z then b + l0N z + 4 * (k / 2)
+  else if 17 * k / 2 + c + 1 = l0N z ∧ l0Lanes z % 2 = 1 ∧ ¬ l0Low z then l0Q z b
+  else if 17 * k / 2 + c < l0N z then b + (17 * k / 2 + c) else pr
 
 /-- The cells block `k` adds a value to among its first eight, a prefix: all eight except in the last block. -/
 def l0E (z k : ℕ) : ℕ :=
   if k + 1 < l0Bk z then 8 else min 8 (l0N z + (if l0Lanes z % 2 = 0 then 1 else 0) - 17 * k / 2)
 
-/-- The values block `k ≥ 1` sets before its cell `8`'s: one for each of its first four cells it adds to,
-and the run of the tail cells `4` to `7` when it adds to one. -/
-def l0Sv (z k : ℕ) : ℕ := if 4 < l0E z k then 8 else l0E z k
-
 /-- Cell `c` of the state block `k` writes: block `0`'s from `kL`, a later one's after its sums. -/
 def l0Out (z kL k c : ℕ) : ℕ :=
-  if k = 0 then kL + c else oqBs kL k + l0Sv z k + (if l0Has z (17 * k / 2 + 8) then 1 else 2) + c
+  if k = 0 then kL + c else oqBs kL k + l0E z k + (if l0Has z (17 * k / 2 + 8) then 1 else 2) + c
 
 /-- The cells block `k` writes: the state's thirteen, the last block the digest's two. -/
 def l0OutN (z k : ℕ) : ℕ := if k + 1 = l0Bk z then 2 else 13
 
-/-- Block `k ≥ 1`'s input cell `c < 9`: a sum, a tail cell's copy, the state cell itself, or cell `8`'s sum. -/
+/-- Block `k ≥ 1`'s input cell `c < 9`: a sum, the state cell itself, or cell `8`'s sum. -/
 def l0In (z kL k c : ℕ) : ℕ :=
   if c < 8 then
-    (if c < l0E z k ∨ (4 ≤ c ∧ 4 < l0E z k) then oqBs kL k + c else l0Out z kL (k - 1) c)
-  else oqBs kL k + l0Sv z k + (if l0Has z (17 * k / 2 + 8) then 0 else 1)
+    (if c < l0E z k then oqBs kL k + c else l0Out z kL (k - 1) c)
+  else oqBs kL k + l0E z k + (if l0Has z (17 * k / 2 + 8) then 0 else 1)
 
-/-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
-the next block's layout, the last block the digest's two cells. -/
-def l0Flags (z k : ℕ) : KeccakFlags :=
-  if k + 1 = l0Bk z then ⟨{ odd := Keccak.inLayout k, two := true }, by
-    simp [KeccakFlagBits.valid]⟩
-  else ⟨{ odd := Keccak.inLayout k, state := true, outOdd := Keccak.inLayout (k + 1) }, by
-    simp [KeccakFlagBits.valid]⟩
-
-/-- Block `k ≥ 1`'s sums: the state's cell plus the value of each of the first four cells it adds to, the
-tail run when it adds to a tail cell (a sum or a copy each), and cell `8`'s, the `0x80` constant set
-when no value holds it. -/
+/-- Block `k ≥ 1`'s sums: the state's cell plus the value of each of the first eight cells it adds to, and cell `8`'s,
+the `0x80` constant set when no value holds it. -/
 def l0XorT (z b pr kL k : ℕ) : List Stmt :=
-  ((List.range (min 4 (l0E z k))).map fun c ↦ Stmt.atom (.add (.n (oqBs kL k + c))
-      (.n (l0Out z kL (k - 1) c)) (.n (l0V z b pr (17 * k / 2 + c))))) ⧺
-    (if 4 < l0E z k then
-      (List.range 4).map fun j ↦
-        if l0Has z (17 * k / 2 + 4 + j) then
-          Stmt.atom (.add (.n (oqBs kL k + 4 + j)) (.n (l0Out z kL (k - 1) (4 + j)))
-            (.n (l0V z b pr (17 * k / 2 + 4 + j))))
-        else .atom (.copy (.n (oqBs kL k + 4 + j)) (.n (l0Out z kL (k - 1) (4 + j))))
-    else []) ⧺
+  ((List.range (l0E z k)).map fun c ↦ Stmt.atom (.add (.n (oqBs kL k + c))
+      (.n (l0Out z kL (k - 1) c)) (.n (l0V z b pr k c)))) ⧺
     (if l0Has z (17 * k / 2 + 8) then
-      [.atom (.add (.n (oqBs kL k + l0Sv z k)) (.n (l0Out z kL (k - 1) 8))
-        (.n (l0V z b pr (17 * k / 2 + 8))))]
+      [.atom (.add (.n (oqBs kL k + l0E z k)) (.n (l0Out z kL (k - 1) 8)) (.n (l0V z b pr k 8)))]
     else
-      [.atom (.const (.n (oqBs kL k + l0Sv z k)) (l0W z)),
-        .atom (.add (.n (oqBs kL k + l0Sv z k + 1)) (.n (l0Out z kL (k - 1) 8)) (.n (oqBs kL k + l0Sv z k)))])
+      [.atom (.const (.n (oqBs kL k + l0E z k)) (l0W z)),
+        .atom (.add (.n (oqBs kL k + l0E z k + 1)) (.n (l0Out z kL (k - 1) 8)) (.n (oqBs kL k + l0E z k)))])
 
-/-- Block `k` of the leaf hash: block `0` reads the leaf's first nine cells over the zero capacity
-(the run's cells `1` to `4`), a later block its sums over the previous output's capacity; both with
-zero value slots. -/
+/-- Block `k` of the leaf hash: block `0` reads the leaf's first nine words over the zero capacity
+(the run's cells `1` to `4`), a later block its sums over the previous output's capacity. -/
 def l0BlockT (z b pr kL k : ℕ) : List Stmt :=
   if k = 0 then
-    [.atom (.keccak (((List.range 9).map fun c ↦ V.n (b + c)) ++
-        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] ++ oqZeroSlots pr)
-      ((List.range (l0OutN z 0)).map fun c ↦ .n (l0Out z kL 0 c)) (l0Flags z 0))]
+    [.atom (.keccak (((List.range 9).map fun c ↦ V.n (l0V z b pr 0 c)) ++
+        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
+      ((List.range (l0OutN z 0)).map fun c ↦ .n (l0Out z kL 0 c)) (absorbFlags 8 (l0Bk z) 0))]
   else
     l0XorT z b pr kL k ⧺
       [.atom (.keccak (((List.range 9).map fun c ↦ V.n (l0In z kL k c)) ++
-          ((List.range 4).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))) ++ oqZeroSlots pr)
-        ((List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)) (l0Flags z k))]
+          ((List.range 4).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))))
+        ((List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)) (absorbFlags 8 (l0Bk z) k))]
 
 /-- The leaf hash of the leaf hinted from `b`, the zero/padding run at `pr`, from `kL`. -/
 def l0LeafT (z b pr kL : ℕ) : List Stmt := ((List.range (l0Bk z)).map (l0BlockT z b pr kL)).flatten

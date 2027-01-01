@@ -2,6 +2,7 @@ module
 
 public import Elf.Arm.Sym
 public import Bridge.NativeRustcVmArm.Code.Vm.KeccakPhase
+import NativeRustcVm.Tables.Rep
 public meta import Bridge.NativeRustcVmArm.Code.Vm.KeccakPhase
 
 /-!
@@ -13,11 +14,12 @@ Region 0 is the six table evaluations, at X2. The tail call leaves SP unchanged.
 namespace NativeRustcVmArm.KeccakGkr.KeccakPhase
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.KeccakPhase
+open NativeRustcVm.Tables (tableEvalsBytes)
 
 @[expose] public section
 
 /-- The table evaluations at X2. -/
-def entryS : SState := init [(24144, false)] .sp [(.X2, .ptr 0 0)]
+def entryS : SState := init [(lit% tableEvalsBytes, false)] .sp [(.X2, .ptr 0 0)]
 
 end
 

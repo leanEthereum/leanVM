@@ -73,11 +73,6 @@ private theorem call_dot {m : MachineData} {st : MachineState} {ev : Env} {next 
   rw [hf.keep_slice hst ho hw' hap', weight_prefix m n hn, slice_of_ewsAt hxs (hnum.trans hlen.symm)] at hd
   exact cont st' hp hr hd (e1 ▸ hc) hsv
 
-private theorem output_pair {d : DataMem} {a : BitVec 64} {x y : EW}
-    (hx : EWAt d a x) (hy : EWAt d (off a 24) y) : EWsAt d a [x,y] := by
-  rw [← off_zero (b := a)] at hx ⊢
-  exact append_ew hx (append_ew hy (empty_ews _ _))
-
 private theorem read_words {m d : MachineData} {rs : List (BitVec 64 × Nat)} {r j : Nat}
     {a : BitVec 64} {n : Nat} (hr : (env m d rs).regions[r]? = some (a,n)) {x : EW}
     (hx : EWAt d.dmem (off a j) x) :

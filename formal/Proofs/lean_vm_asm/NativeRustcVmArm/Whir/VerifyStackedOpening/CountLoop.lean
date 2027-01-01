@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Whir.VerifyStackedOpening.Entry
 /-!
 # `verify_stacked_opening`: a step of the counting loop
 
-`cnt_step`: at the loop's head before claim `i`, `b3` reads its column; below `208`, `b2` adds
+`cnt_step`: at the loop's head before claim `i`, `b3` reads its column; below `262`, `b2` adds
 its placement's `present` bit, else `b4` adds nothing; then the head before claim `i + 1`, or `b5`
 after the last claim with every placed claim counted (`AtB5`).
 -/
@@ -15,7 +15,7 @@ namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedOpening
-open NativeRustcVm.Layout (LayoutWAt ClaimsWAt ColumnClaimAt PlacementWAt)
+open NativeRustcVm.Layout (LayoutWAt ClaimsWAt ColumnClaimAt PlacementWAt layoutBytes columnCountW layoutBytes_eq)
 
 @[expose] public section
 
@@ -144,14 +144,14 @@ theorem cnt_step (hp : Placed code k)
       m0.regs.X5.toBitVec + BitVec.ofNat 64 (8 + 904 * (i + 1)) := by
     rw [hc.x10, BitVec.add_assoc, ← BitVec.ofNat_add,
       show 8 + 904 * i + 904 = 8 + 904 * (i + 1) by omega]
-  by_cases hle : cs[i].column ≤ 207
+  by_cases hle : cs[i].column ≤ lit% (columnCountW - 1)
   · -- `b2`: the placement's `present` bit
-    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 207)) ||
-        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 207)) = true := by
+    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 lit% (columnCountW - 1))) ||
+        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 lit% (columnCountW - 1))) = true := by
       rw [toBitVec_ult_ofNat (by decide), hcolN]
-      by_cases hstrict : cs[i].column < 207
+      by_cases hstrict : cs[i].column < lit% (columnCountW - 1)
       · simp [hstrict]
-      · have : cs[i].column = 207 := by omega
+      · have : cs[i].column = lit% (columnCountW - 1) := by omega
         rw [this]
         rfl
     simp only [hc1, ↓reduceIte] at hpc3
@@ -159,9 +159,9 @@ theorem cnt_step (hp : Placed code k)
       at hpc3
     have hlin := h.in_ok hf3 mem_lay
     simp only at hlin
-    have hlb : NativeRustcVm.Layout.layoutBytes = 5120 := rfl
+    have hlb := layoutBytes_eq
     rw [hlb] at hlin
-    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, 5120)]
+    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, lit% layoutBytes)]
     have hwf2 : env2.WF :=
       Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
     have hx12 : env2.regs .X12 = BitVec.ofNat 64 cs[i].column := by
@@ -173,7 +173,8 @@ theorem cnt_step (hp : Placed code k)
         ⟨by
           show (st3.data.regs.getXReg .X9).toBitVec = _
           rw [k3 .X9 rfl, hc.x9]; simp [Sym.eval], trivial⟩ trivial
-        ⟨by show ((t3 .X12).eval env2).toNat < 622; rw [t3_eval hx12 (by omega)]; omega, trivial⟩
+        ⟨by show ((t3 .X12).eval env2).toNat < lit% (3 * columnCountW - 2); rw [t3_eval hx12 (by omega)]; omega,
+          trivial⟩
         trivial
     have hk2 : b2.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
     refine exec_at hk2 run_b2 hwf2 hpc3 hm2 fun st2 hm2' hpc2 ↦ ?_
@@ -197,7 +198,7 @@ theorem cnt_step (hp : Placed code k)
       rw [Ring.load_eq_wordOf]
       exact congrArg UInt64.toBitVec (h.place_word hf3 (by omega))
     have hsome := onStack_isSome h.lay cs[i]
-    simp only [show decide (cs[i].column < 208) = true from decide_eq_true (by omega),
+    simp only [show decide (cs[i].column < lit% columnCountW) = true from decide_eq_true (by omega),
       Bool.true_and] at hsome
     have hidx2 : (BitVec.ofInt 64 (BitVec.apply_mem_extend (env2.regs .X12 + env2.regs .X12 <<< 1)
         ⟨.UXTX, .E3⟩)).toNat = 24 * cs[i].column := by
@@ -259,11 +260,11 @@ theorem cnt_step (hp : Placed code k)
       · simp only [he, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
         exact .inl ⟨hpc2, by omega⟩
   · -- `b4`: not placed
-    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 207)) ||
-        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 207)) = false := by
+    have hc1 : ((cs[i].column.toUInt64.toBitVec.ult (BitVec.ofNat 64 lit% (columnCountW - 1))) ||
+        (cs[i].column.toUInt64.toBitVec == BitVec.ofNat 64 lit% (columnCountW - 1))) = false := by
       rw [toBitVec_ult_ofNat (by decide), hcolN]
-      have h1 : ¬cs[i].column < 207 := by omega
-      have h2 : cs[i].column.toUInt64.toBitVec ≠ BitVec.ofNat 64 207 := fun he ↦ by
+      have h1 : ¬cs[i].column < lit% (columnCountW - 1) := by omega
+      have h2 : cs[i].column.toUInt64.toBitVec ≠ BitVec.ofNat 64 lit% (columnCountW - 1) := fun he ↦ by
         have := congrArg BitVec.toNat he
         rw [UInt64.toNat_toBitVec, hcolN] at this
         simp at this
@@ -278,7 +279,7 @@ theorem cnt_step (hp : Placed code k)
         exact (rv hm4 rfl).trans rfl
     have hns : (cs[i].onStack layout).isSome = false := by
       rw [onStack_isSome h.lay cs[i]]
-      simp only [show decide (cs[i].column < 208) = false from decide_eq_false (by omega),
+      simp only [show decide (cs[i].column < lit% columnCountW) = false from decide_eq_false (by omega),
         Bool.false_and]
     have hx11 : (st3.data.regs.getXReg .X11).toBitVec = (st.regs.getXReg .X11).toBitVec := by
       rw [k3 .X11 rfl]

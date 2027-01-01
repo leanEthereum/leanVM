@@ -55,7 +55,7 @@ theorem keepTs [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 
     {N : Nat} {sj : TState} {R : BitVec 64 → Prop} (hn : 3648 + N ≤ verifyKeccakStack)
     (hts : TStateAt m.dmem (tA m0) a sj) (hs : SameOutside m.dmem st.dmem R) (hk : Kept m.dmem st.dmem)
     (hr : ∀ q, R q → InRange (stackBelow m N) N q ∨ InRange (base m0 3648) 3648 q ∨
-      InRange (wordWeightsA m0) 1512 q) : TStateAt st.dmem (tA m0) a sj := by
+      InRange (wordWeightsA m0) 3936 q) : TStateAt st.dmem (tA m0) a sj := by
   have ha := mainAreas hp
   have it : (⟨tA m0, tstateBytes⟩ : Region) ∈ outputs m0 := by simp [outputs]
   have ia : a ∈ inputs a inst values m0 := by simp [inputs]
@@ -73,7 +73,7 @@ theorem keepTs [Labels] (hp : VerifyKeccakPre a s inst values m0) (hb : Body m0 
     have hsn := base_noWrap hp.1.2.1
     exact ⟨fun h ↦ NativeRustcVm.Apart.not_inRange (KeccakGkr.Areas.apart_stack ha it) ht hsn h hq,
       fun h ↦ NativeRustcVm.Apart.not_inRange (KeccakGkr.Areas.stack_rs ha ia).symm hap hsn h hq⟩
-  · have hq' := NativeRustcVm.InRange.of_sub hq hc (by decide : wordWeightsOff + 1512 ≤ scratchBytes)
+  · have hq' := NativeRustcVm.InRange.of_sub hq hc (by decide : wordWeightsOff + 3936 ≤ scratchBytes)
     have htc : Apart (tA m0) tstateBytes (scA m0) scratchBytes :=
       KeccakGkr.Areas.apart_ws ha (i := 0) (j := 1) (by simp [outputs]) (by simp [outputs]) (by decide)
     exact ⟨fun h ↦ NativeRustcVm.Apart.not_inRange htc ht hc h hq',

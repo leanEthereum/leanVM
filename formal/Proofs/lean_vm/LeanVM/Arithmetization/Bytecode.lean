@@ -7,7 +7,8 @@
 
 module
 
-public import Spec.LeanIsa
+public import LeanVM.Facts.KeccakWords
+public import Spec.Verifier.Layout
 import LeanVM.Parameters.Isa
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.FinCases
@@ -23,18 +24,18 @@ Transcribed from:
   `K` slots, the opcode in slot 3, the operands, immediate lanes and flags after it, zero
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
-  twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
-  three limbs, `KECCAK`'s ten offsets and flag word, unused slots zero; `Program::from` stacks
+  twelve operand slots, offsets as g-powers, a `SET` immediate as its
+  three limbs, `KECCAK`'s eleven offsets and flag word, unused slots zero; `Program::from` stacks
   them at slots `3..16` (`OPCODE_SLOT = 3`);
-* `crates/isa/src/lib.rs` (`KeccakFlags::word`): `KECCAK`'s flags as the bits of one word
-  (`keccakFlagWord`).
+* `crates/verifier/src/layout.rs` (`KeccakFlags::word`): `KECCAK`'s input layout and output layout as
+  the bits of one word (`keccakFlagWord`).
 
 `entry i` is the bus entry of an instruction, the row `encode` gives; `instructionSlots i` is
 its sixteen-slot row, the entry at slots 3 to 15. Both are defined in `Spec.LeanIsa`, since
 the verifier receives a program through them; `decode`, here, consumes a thirteen-coordinate
 entry. It is exact: `decode v = some i ↔ v = entry i` (`decode_eq_some_iff`). Unknown opcodes,
-`KECCAK` flag words that are no valid combination's (`keccakFlags?`), and nonzero spare entry
-coordinates decode to `none`. These results establish the canonical entry boundary.
+`KECCAK` flag words that name no input layout and output layout (`keccakFlags?`), and nonzero spare
+entry coordinates decode to `none`. These results establish the canonical entry boundary.
 
 `Program` already contains typed `LeanIsaInstruction` values, and `LeanIsaProgram.fetch` looks them
 up by address; it does not invoke this decoder. `instructionSlots` constructs sixteen-slot vectors,
@@ -44,12 +45,10 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 ## Wrong readings excluded
 
 * `SET_CONSTANT`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry;
-  `KECCAK`'s eleven operands ride slots 4 to 14 and its slot 15 is a spare zero (`decode_entry`
-  on every constructor).
-* A `KECCAK` flag word is a valid combination's word: a word with a bit from the thirteenth on,
-  two placed writes, or flags that are no valid combination (not exactly one write mode among
-  `state`, `two` and a placed write, `outOdd` without `state`, `val` with `odd`) decode to nothing
-  (`keccakFlags?`).
+  `KECCAK`'s eleven offsets and flag word ride slots 4 to 15 (`decode_entry` on every
+  constructor).
+* A `KECCAK` flag word sets two bits, one of an input layout and one of an output layout: any other word
+  decodes to nothing (`keccakFlags?`).
 * A nonzero spare entry coordinate is not ignored. Each opcode table's bytecode tuple carries
   literal zeros in its spare coordinates (`flushes_*`, `crates/verifier/src/layout.rs`),
   and `decode` rejects a tuple that violates that opcode's canonical entry shape. This is a
@@ -77,26 +76,12 @@ def opcode? (a : K) : Option Opcode :=
 /-- A flag word's bits: bit `k` of the word's number `n`. -/
 def wordBit (n k : ℕ) : Bool := n / 2 ^ k % 2 = 1
 
-/-- One of eight bits from bit `k` of `n`: `none` if none is set, `some (some s)` if bit `k + s`
-alone is. -/
-def oneOf? (n k : ℕ) : Option (Option (Fin 8)) :=
-  let b := n / 2 ^ k % 256
-  if b = 0 then some none else ((List.finRange 8).find? fun s ↦ b = 2 ^ s.val).map some
-
-/-- The flags a word's bits name (`keccakFlagWord`'s bit order), if each one-of-eight field has at
-most one bit set. -/
-def flagBitsOf? (w : K) : Option KeccakFlagBits := do
-  let n := w.lane.toNat
-  let place ← oneOf? n 5
-  pure ⟨wordBit n 0, wordBit n 1, wordBit n 2, wordBit n 3, wordBit n 4, place⟩
-
-/-- The `KECCAK` flags whose word `w` is, if any (`keccakFlagWord`): the flags its bits name, if
-they are a valid combination whose word is `w`. -/
+/-- The `KECCAK` flags whose word `w` is, if any (`keccakFlagWord`): the first input layout and the
+first output layout whose bits are set, if their word is `w`. -/
 def keccakFlags? (w : K) : Option KeccakFlags := do
-  let bits ← flagBitsOf? w
-  if h : bits.valid = true then
-    if keccakFlagWord ⟨bits, h⟩ = w then some ⟨bits, h⟩ else none
-  else none
+  let input ← KeccakInputLayout.all.find? fun l ↦ wordBit w.lane.toNat l.val
+  let output ← KeccakOutputLayout.all.find? fun m ↦ wordBit w.lane.toNat (8 + m.val)
+  if keccakFlagWord ⟨input, output⟩ = w then some ⟨input, output⟩ else none
 
 /-- The spare coordinates `5..12` of an entry are zero. -/
 def Spare5 (v : Vector K 13) : Prop :=
@@ -105,8 +90,7 @@ def Spare5 (v : Vector K 13) : Prop :=
 instance (v : Vector K 13) : Decidable (Spare5 v) := by unfold Spare5; infer_instance
 
 /-- Read an entry back as an instruction: the exact inverse of `entry` (`decode_eq_some_iff`);
-`none` on an unknown opcode, on a flag word that is no valid combination's word, or on a nonzero
-spare slot. -/
+`none` on an unknown opcode, on a word that is no flags' word, or on a nonzero spare slot. -/
 def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   match opcode? v[0] with
   | some .xor => if v[4] = 0 ∧ Spare5 v then some (.xor v[1] v[2] v[3]) else none
@@ -116,25 +100,17 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   | some .deref => if v[4] = 0 ∧ Spare5 v then some (.deref v[1] v[2] v[3]) else none
   | some .jump => if v[4] = 0 ∧ Spare5 v then some (.jump v[1] v[2] v[3]) else none
   | some .keccak =>
-      match keccakFlags? v[11] with
-      | some flags =>
-        if v[12] = 0 then
-          some (.keccak (quad v[1] v[2] v[3] v[4]) v[5] v[6] v[7] v[8] (pair v[9] v[10]) flags)
-        else none
-      | none => none
+      (keccakFlags? v[12]).map fun flags ↦
+        .keccak #v[v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]] v[10] v[11] flags
   | none => none
 
 /-! ## Proof helpers -/
 
-/-- A four-vector is its four entries. -/
-private theorem quad_self (om : Fin 4 → K) : quad (om 0) (om 1) (om 2) (om 3) = om := by
-  funext i
-  fin_cases i <;> rfl
-
-/-- A two-vector is its two entries. -/
-private theorem pair_self (ox : Fin 2 → K) : pair (ox 0) (ox 1) = ox := by
-  funext i
-  fin_cases i <;> rfl
+/-- A nine-vector is its nine entries. -/
+private theorem nine_self (os : Vector K 9) :
+    #v[os[0], os[1], os[2], os[3], os[4], os[5], os[6], os[7], os[8]] = os := by
+  refine Vector.ext fun i hi ↦ ?_
+  interval_cases i <;> rfl
 
 /-! ## Load-bearing lemmas -/
 
@@ -155,135 +131,59 @@ theorem opcode?_eq_some_iff {a : K} {o : Opcode} : opcode? a = some o ↔ a = o.
 theorem entry_getElem_zero (i : LeanIsaInstruction) : (busEntry i)[0] = i.opcode.busCode := by
   cases i <;> rfl
 
-/-- A bit as a number. -/
-def bitNat (b : Bool) : ℕ := if b then 1 else 0
+/-! ### The flag word -/
 
-/-- One of eight bits as a number. -/
-def oneNat : Option (Fin 8) → ℕ
-  | some s => 2 ^ s.val
-  | none => 0
+/-- Bit `k` of the flag word of the flags `f`: set for their layout's bit and their output layout's. -/
+def keccakFlagBit (f : KeccakFlags) (k : ℕ) : Bool :=
+  k = f.input.val || k = 8 + f.output.val
 
-private theorem bitNat_le (b : Bool) : bitNat b ≤ 1 := by cases b <;> decide
+/-- **The bits of a flag word** are its layout's and its output layout's. -/
+theorem wordBit_keccakFlagWord (f : KeccakFlags) (k : ℕ) :
+    wordBit (keccakFlagWord f).lane.toNat k = keccakFlagBit f k := by
+  have hr := f.input.isLt
+  have hw := f.output.isLt
+  have hlt : 2 ^ f.input.val < 2 ^ (8 + f.output.val) := Nat.pow_lt_pow_right (by decide) (by omega)
+  have hn : (keccakFlagWord f).lane.toNat = 2 ^ (8 + f.output.val) ||| 2 ^ f.input.val := by
+    have hw : 2 ^ (8 + f.output.val) ≤ 2 ^ 22 := Nat.pow_le_pow_right (by decide) (by omega)
+    have h := Nat.two_pow_add_eq_or_of_lt hlt 1
+    rw [mul_one] at h
+    rw [← h, Nat.add_comm]
+    exact UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 23) (by omega) (by decide))
+  rw [wordBit, hn, ← Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_or, Nat.testBit_two_pow,
+    Nat.testBit_two_pow, keccakFlagBit, Bool.or_comm]
+  simp only [eq_comm]
 
-private theorem oneNat_lt (o : Option (Fin 8)) : oneNat o < 256 := by
-  rcases o with _ | s
-  · decide
-  · exact lt_of_lt_of_le (Nat.pow_lt_pow_right (by decide) s.isLt) (by decide)
+/-- The bit of a layout is set for it alone. -/
+theorem keccakFlagBit_input (f : KeccakFlags) (l : KeccakInputLayout) :
+    keccakFlagBit f l.val = decide (l = f.input) := by
+  have := l.isLt
+  rw [keccakFlagBit, show decide (l.val = 8 + f.output.val) = false by simp; omega, Bool.or_false,
+    decide_eq_decide]
+  exact Fin.val_inj
 
-private theorem toNat_bitNat (b : Bool) : b.toNat = bitNat b := by cases b <;> rfl
+/-- The bit of an output layout is set for it alone. -/
+theorem keccakFlagBit_output (f : KeccakFlags) (m : KeccakOutputLayout) :
+    keccakFlagBit f (8 + m.val) = decide (m = f.output) := by
+  have := f.input.isLt
+  rw [keccakFlagBit, show decide (8 + m.val = f.input.val) = false by simp; omega, Bool.false_or,
+    decide_eq_decide, Nat.add_left_cancel_iff]
+  exact Fin.val_inj
 
-private theorem place_oneNat (o : Option (Fin 8)) :
-    (o.map fun c ↦ 2 ^ (5 + c.val)).getD 0 = 2 ^ 5 * oneNat o := by
-  rcases o with _ | s <;> simp [oneNat, pow_add]
+/-- In a list that holds `a`, the first element equal to `a` is `a`. -/
+private theorem find?_decide_eq {α : Type} [DecidableEq α] {a : α} {xs : List α} (h : a ∈ xs) :
+    xs.find? (fun x ↦ decide (x = a)) = some a := by
+  obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp
+    (List.find?_isSome.mpr ⟨a, h, decide_eq_true rfl⟩ :
+      (xs.find? fun x ↦ decide (x = a)).isSome = true)
+  have hba : b = a := by simpa using List.find?_some hb
+  rw [hb, hba]
 
-private theorem wordBit_of {n k : ℕ} {b : Bool} (h : n / 2 ^ k % 2 = bitNat b) : wordBit n k = b := by
-  cases b <;> simp [wordBit, bitNat] at h ⊢ <;> omega
-
-private theorem oneOf?_oneNat (o : Option (Fin 8)) {n k : ℕ} (h : n / 2 ^ k % 256 = oneNat o) :
-    oneOf? n k = some o := by
-  unfold oneOf?
-  rw [h]
-  rcases o with _ | s
-  · rfl
-  · fin_cases s <;> rfl
-
-/-- The number a combination's flag word is (`keccakFlagWord`). -/
-def flagNat (f : KeccakFlagBits) : ℕ :=
-  2 ^ 0 * bitNat f.odd + 2 ^ 1 * bitNat f.outOdd + 2 ^ 2 * bitNat f.val +
-    2 ^ 3 * bitNat f.state + 2 ^ 4 * bitNat f.two + 2 ^ 5 * oneNat f.place
-
-theorem keccakFlagWord_toNat (f : KeccakFlags) :
-    (keccakFlagWord f).lane.toNat = flagNat f.toKeccakFlagBits := by
-  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, -⟩ := f
-  have := bitNat_le odd; have := bitNat_le outOdd; have := bitNat_le val
-  have := bitNat_le state; have := bitNat_le two
-  have h1 := oneNat_lt place
-  rcases place with _ | s <;>
-  · simp only [oneNat] at h1
-    simp only [keccakFlagWord, flagNat, K.ofBits, toNat_bitNat, place_oneNat, oneNat]
-    refine (UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 13) ?_ (by decide))).trans ?_ <;>
-      omega
-
-/-- **A combination's word names its bits.** -/
-theorem flagBitsOf?_word (f : KeccakFlags) :
-    flagBitsOf? (keccakFlagWord f) = some f.toKeccakFlagBits := by
-  have hn := keccakFlagWord_toNat f
-  obtain ⟨⟨odd, outOdd, val, state, two, place⟩, hv⟩ := f
-  simp only [flagNat] at hn
-  have := bitNat_le odd; have := bitNat_le outOdd; have := bitNat_le val
-  have := bitNat_le state; have := bitNat_le two; have := oneNat_lt place
-  simp only [flagBitsOf?, hn]
-  rw [oneOf?_oneNat place (by omega)]
-  simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq]
-  rw [wordBit_of (b := odd) (by omega), wordBit_of (b := outOdd) (by omega),
-    wordBit_of (b := val) (by omega), wordBit_of (b := state) (by omega),
-    wordBit_of (b := two) (by omega)]
-
-/-- Bit `k` of a combination's flag word (`keccakFlagWord`): `0` `odd`, `1` `outOdd`, `2`
-`val`, `3` `state`, `4` `two`, `5 + c` the placed write at `c`. -/
-def keccakFlagBit (f : KeccakFlagBits) : ℕ → Bool
-  | 0 => f.odd
-  | 1 => f.outOdd
-  | 2 => f.val
-  | 3 => f.state
-  | 4 => f.two
-  | k => if 5 ≤ k ∧ k < 13 then f.place.any (·.val = k - 5) else false
-
-/-- A combination's flag word's thirteen bits, bit `k` at `k`. -/
-def flagBitList (f : KeccakFlagBits) : List Bool :=
-  [f.odd, f.outOdd, f.val, f.state, f.two] ++
-    (List.range 8).map (fun j ↦ f.place.any (·.val = j))
-
-/-- The number of a list of bits, the first the lowest. -/
-def bitsNat : List Bool → ℕ
-  | [] => 0
-  | b :: bs => b.toNat + 2 * bitsNat bs
-
-private theorem bitsNat_div (bs : List Bool) (k : ℕ) :
-    bitsNat bs / 2 ^ k % 2 = (bs.getD k false).toNat := by
-  induction bs generalizing k with
-  | nil => simp [bitsNat]
-  | cons b bs ih =>
-    have hb : b.toNat ≤ 1 := by cases b <;> decide
-    cases k with
-    | zero => simp [bitsNat]; omega
-    | succ k =>
-      rw [List.getD_cons_succ, ← ih k, pow_succ', ← Nat.div_div_eq_div_mul, bitsNat,
-        show (b.toNat + 2 * bitsNat bs) / 2 = bitsNat bs by omega]
-
-private theorem oneNat_eq : ∀ o : Option (Fin 8),
-    oneNat o = bitsNat ((List.range 8).map fun j ↦ o.any (·.val = j)) := by
-  intro o
-  rcases o with _ | s
-  · rfl
-  · fin_cases s <;> rfl
-
-private theorem bitNat_eq (b : Bool) : bitNat b = b.toNat := by cases b <;> rfl
-
-private theorem bitsNat_append (a b : List Bool) :
-    bitsNat (a ++ b) = bitsNat a + 2 ^ a.length * bitsNat b := by
-  induction a with
-  | nil => simp [bitsNat]
-  | cons x xs ih => simp only [List.cons_append, bitsNat, ih, List.length_cons, pow_succ]; ring
-
-theorem flagNat_eq (f : KeccakFlagBits) : flagNat f = bitsNat (flagBitList f) := by
-  simp only [flagNat, flagBitList, bitsNat_append, ← oneNat_eq, bitNat_eq, List.length_cons,
-    List.length_nil]
-  simp only [bitsNat]
-  ring
-
-/-- **The bits of a combination's flag word** are its flags. -/
-theorem wordBit_keccakFlagWord (f : KeccakFlags) {k : ℕ} (hk : k < 13) :
-    wordBit (keccakFlagWord f).lane.toNat k = keccakFlagBit f.toKeccakFlagBits k := by
-  have e : ∀ b : Bool, decide (b.toNat = 1) = b := by decide
-  rw [keccakFlagWord_toNat, flagNat_eq, wordBit, bitsNat_div, e]
-  interval_cases k <;> rfl
-
-/-- A combination's word decodes to it. -/
+/-- The word of flags decodes to them. -/
 theorem keccakFlags?_word (f : KeccakFlags) : keccakFlags? (keccakFlagWord f) = some f := by
-  unfold keccakFlags?
-  rw [flagBitsOf?_word]
-  simp only [Option.bind_eq_bind, Option.bind_some, f.valid, ↓reduceDIte, ↓reduceIte]
+  simp only [keccakFlags?, wordBit_keccakFlagWord, keccakFlagBit_input, keccakFlagBit_output, KeccakInputLayout.all,
+    KeccakOutputLayout.all]
+  rw [find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some,
+    find?_decide_eq (List.mem_finRange _), Option.bind_eq_bind, Option.bind_some, ite_eq_left rfl]
 
 /-- A word decodes to flags exactly when it is their word. -/
 theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
@@ -291,8 +191,8 @@ theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
   constructor
   · intro h
     simp only [keccakFlags?, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨bits, -, h⟩ := h
-    split_ifs at h with hv hw
+    obtain ⟨read, -, write, -, h⟩ := h
+    split_ifs at h with hw
     cases h
     exact hw.symm
   · rintro rfl
@@ -301,8 +201,8 @@ theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
 /-- Every instruction's entry decodes to it. -/
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
-  | keccak om otail ob8 ocap oout ox flags =>
-    simp [decode, busEntry, opcode?_code, quad_self, pair_self, keccakFlags?_word]
+  | keccak os o9 oout flags =>
+    simp [decode, busEntry, opcode?_code, nine_self, keccakFlags?_word]
   | _ => simp [decode, busEntry, opcode?_code, ofLimbs_limb, Spare5]
 
 /-- `decode` is the exact inverse of `entry`: a vector decodes to an instruction only when it is
@@ -319,13 +219,10 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
       rw [opcode?_eq_some_iff] at hop
       cases op <;> dsimp only at h
       case keccak =>
-        rcases h11 : keccakFlags? v[11] with _ | flags <;> rw [h11] at h <;> try cases h
-        dsimp only at h
-        split_ifs at h with h12
-        cases h
-        rw [keccakFlags?_eq_some_iff] at h11
+        obtain ⟨flags, hf, rfl⟩ := Option.map_eq_some_iff.mp h
+        rw [keccakFlags?_eq_some_iff] at hf
         refine Vector.ext fun j hj ↦ ?_
-        interval_cases j <;> simp [busEntry, hop, h11, h12, quad, pair]
+        interval_cases j <;> simp [busEntry, hop, hf]
       all_goals
         split_ifs at h with hz
         cases h

@@ -196,7 +196,7 @@ theorem leanPcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.State
     leanPcsAt rd p s = st := by
   have hl : (LeanPcs.leanPcsWritten st).length = 3 := by
     rw [LeanPcs.leanPcsWritten_eq]
-    simp [LeanVM.Guest.Prover.cellsOfBytes]
+    simp [LeanVM.Guest.Prover.cellsOfBytes_eq]
   have e : (claimAt rd p s).toList =
       LeanPcs.leanPcsWritten st ++ [cellAt rd p (slotLen * s + 3), cellAt rd p (slotLen * s + 4)] := by
     refine List.ext_getElem (by simp [hl]) fun i h1 h2 ↦ ?_
@@ -346,18 +346,6 @@ noncomputable def nDirect (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[
 noncomputable def dvClaim (σ : Val) : DaClaim :=
   ⟨LeanPcs.nodeOfCells (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1")))
       (σ (.n (val% «main» "root_2"))), σ (.n (val% «main» "z"))⟩
-
-/-- The bytes the direct DA check hashes, the root's three cells then `z`'s low limbs and its top limb
-past the first `8`, are those `daClaimDigest` hashes. -/
-theorem daBytes_eq (root : LeanPcs.Digest320) (z : E) :
-    (Value.Keccak.cellsBytes (LeanPcs.digestOdd root ++ [E.ofLimbs (z.limb 0) (z.limb 1) 0, ofK (z.limb 2)])).drop 8 =
-      LeanPcs.digestBytes root ++ E.toBytes z ++ List.replicate 8 0 := by
-  obtain ⟨⟨l⟩, hl⟩ := root
-  match l, hl with
-  | [_, _, _, _, _], _ =>
-    simp [LeanPcs.digestOdd, Value.Keccak.cellsBytes, Value.Keccak.cellBytes, E.toBytes, LeanPcs.digestBytes,
-      List.append_assoc]
-    rfl
 
 /-- **The slot of the raw leanPCS statement `j`**: the slot of the leanPCS region holding its mark
 `n_raw_x + n_raw_s + j`, relative to the region (`main_loop5` writes the mark

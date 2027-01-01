@@ -13,8 +13,8 @@ the tool cannot read, `F` a function, a family `f__L` (every specialization of `
 F` for a list whose positions are `F`'s body's; `--suggest` lists the candidates and their evidence)
 and classifies every integer literal outside comments:
 
-* `value`: the argument of `.n`/`V.n`, a numeral or a sum of numerals: written `val% «f» "name"`,
-  the value's name in `scripts/val-names/names.tsv` (one without a name is flagged: `gen.py --name`
+* `value`: the argument of `.n`/`V.n`, a numeral or a sum of numerals: written `val% «f» "name"`
+  (`v% "name"` under `set_option guest.valFn "f"`, which also names the file's function), the value's name in `scripts/val-names/names.tsv` (one without a name is flagged: `gen.py --name`
   gives it one); `value (family)`: in a
   template tied to up to six specializations of one source function (`f__L…`) that all name the
   value alike, `val% «f__L0» «f__L1» "name"`;
@@ -327,6 +327,12 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
     filefs = functions(code, cnames)
     spans = decls(code)
 
+    def val_fn(i):
+        """What `v%` names the values of at `i` (`set_option guest.valFn`), as `fn_at` gives it, or `None`."""
+        last = re.findall(r'\bset_option\s+guest\.valFn\s+"([^"]+)"', src[:i])
+        if not last: return None
+        return ("family", last[-1]) if last[-1] in families else tuple(last[-1].split()) if " " in last[-1] else last[-1]
+
     # frame maps (`FrameMap`, a callee's frame by call): a declaration that reads one, by a variable
     # of that type or a definition taking one (`dvBlobV σ Vm i (.n 4)`), may spell frame cells, not
     # core values: its literals are flagged
@@ -374,7 +380,8 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
                     if not fs:
                         return None, "templates of different functions: " + ",".join(sorted(set.union(*sets))[:3]) + ",…"
                 break
-        # the map's function for the file, where the declaration's own evidence names none
+        # the file's function, where the declaration's own evidence names none: `v%`'s, or the map's
+        if not fs and val_fn(i): return val_fn(i), None
         if not fs and "" in overrides: return chosen(overrides[""])
         # no fallback to the file's functions: a declaration that names no tied template and no body
         # (a lemma on a renumbered arm, `σ (.n 139)` of `rtTwo`) may be in another numbering
@@ -417,14 +424,14 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
         if len(ns) > 1: return None, f"{kind}: its names differ in " + ",".join(fs)
         return ns.pop(), None
 
-    def cite(f, name):
-        if f[0:1] == ("family",):
-            used.add(f[1])
-            base, suffix = f[1].split("__L", 1)
-            return f'valf% «{base}» ' + (f"«{suffix}» " if suffix else "") + f'"{name}"'
-        fs = f if isinstance(f, tuple) else (f,)
+    def cite(f, name, i):
+        fs = (f,) if isinstance(f, str) else (f[1],) if f[0] == "family" else f
         used.update(fs)
-        return "val% " + " ".join(f"«{g}»" for g in fs) + f' "{name}"'
+        if f == val_fn(i): return f'v% "{name}"'
+        if f[0] == "family":
+            base, suffix = f[1].split("__L", 1)
+            return f'(valf% «{base}» ' + (f"«{suffix}» " if suffix else "") + f'"{name}")'
+        return "(val% " + " ".join(f"«{g}»" for g in fs) + f' "{name}")'
 
     rows, edits, claimed, used = [], [], set(), set()
 
@@ -444,7 +451,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
         if not name:
             rows.append((line(a), "flagged", m.group(2), why)); continue
         rows.append((line(a), "value" if isinstance(f, str) else "value (family)", m.group(2), name))
-        edits.append((a, b, "(" + cite(f, name) + ")"))
+        edits.append((a, b, cite(f, name, a)))
     # values: `.n (...)`
     for m in VALP.finditer(code):
         o = m.end() - 1
@@ -461,7 +468,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
             if not name:
                 rows.append((line(o), "flagged", inner.strip(), why)); continue
             rows.append((line(o), "value" if isinstance(f, str) else "value (family)", inner.strip(), name))
-            edits.append((o, c + 1, "(" + cite(f, name) + ")"))
+            edits.append((o, c + 1, cite(f, name, o)))
             continue
         # a parametric index: when every other summand is a numeral times a variable, its additive
         # numeral is a value's number (the index at zero), a numeral next to `*` a stride, which the
@@ -479,7 +486,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
                 name, why = name_of(f, int(x), "base value")
                 if name:
                     rows.append((line(a), "base value", x, name))
-                    edits.append((a, a + len(x), "(" + cite(f, name) + ")"))
+                    edits.append((a, a + len(x), cite(f, name, a)))
                     continue
         for a, x in lits:
             j = a - (o + 1)
@@ -503,7 +510,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
             if not name:
                 rows.append((line(a), "flagged", t, why)); continue
             rows.append((line(a), "argument value", t, name))
-            edits.append((a, b, "(" + cite(f, name) + ")"))
+            edits.append((a, b, cite(f, name, a)))
     # literals in argument places that hold a value's number (`Completes C rd lo hi`, `AgreeBelow k`,
     # a template's base `(b := k)`, `NBv k`, `∀ k < n, σ …`)
     for pat in ARGS:
@@ -519,7 +526,7 @@ def classify(path, src, overrides, vals, stmts, cnames, ties, families, where, a
                 if not name:
                     rows.append((line(a), "flagged", m.group(gi), why)); continue
                 rows.append((line(a), "argument value", m.group(gi), name))
-                edits.append((a, b, "(" + cite(f, name) + ")"))
+                edits.append((a, b, cite(f, name, a)))
     aligned = aligned or {}
     spos = {f: {**SPATH.get(f, {}), **{n: k for k, n in t.items()}} for f, t in stmts.items()}
     for f, t in stmts.items():
@@ -669,8 +676,8 @@ def add_imports(src, fs):
     imps = ["import LeanVM.Guest.ValRef"] + [f"import LeanVM.Guest.Data.ValNames.«{f}»" for f in sorted(fs)]
     lines = src.split("\n")
     last = max((i for i, l in enumerate(lines) if re.match(r'(public |meta )*import ', l)), default=None)
-    have = set(l.strip() for l in lines)
-    new = [x for x in imps if x not in have]
+    have = {re.sub('[«»]', '', l.strip()) for l in lines}
+    new = [x for x in imps if re.sub('[«»]', '', x) not in have]
     if last is None or not new: return src
     return "\n".join(lines[:last + 1] + new + lines[last + 1:])
 

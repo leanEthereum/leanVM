@@ -155,9 +155,7 @@ theorem claimAt_tops {p : E} {o : ℕ} {cl : Claim} (hc : Canonical cl) (h : Sig
 /-- The cells a raw leanPCS check writes are cells of bytes: their top limbs are zero. -/
 theorem leanPcsWritten_tops (st : LeanPcs.Statement) : ∀ x ∈ LeanPcs.leanPcsWritten st, x.limb 2 = 0 := by
   rw [LeanPcs.leanPcsWritten_eq]
-  intro x hx
-  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
-  rfl
+  exact Prover.cellsOfBytes_top _
 
 /-- **The five claim cells of a raw leanPCS statement's slot have zero top limbs**: the three its check
 writes, and the two zeros its iteration writes. -/

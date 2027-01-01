@@ -102,6 +102,10 @@ impl Shape {
     }
 }
 
+/// The number of extents that hold the written blocks. One allocation of them all finds no freed range to reuse. An
+/// eighth of them is smaller than a level of one of the bus's trees, which leanVM frees before it rebuilds the witness.
+const EXTENTS: usize = 8;
+
 /// A run of blocks, round after round: block `first + i` of round `r` (the input state being
 /// round 0) is at word `(r * blocks + i) * BLOCK_LEN`.
 pub struct Extent {
@@ -130,8 +134,22 @@ impl Extent {
         Self { first, blocks, words }
     }
 
+    /// Extents for blocks `0 .. blocks`, consecutive and of one size, the last perhaps shorter.
+    fn split(blocks: usize) -> Vec<Self> {
+        let size = blocks.div_ceil(EXTENTS).max(1);
+        (0..blocks)
+            .step_by(size)
+            .map(|first| Self::new(first, size.min(blocks - first)))
+            .collect()
+    }
+
     pub fn end(&self) -> usize {
         self.first + self.blocks
+    }
+
+    /// The slots of its blocks, in order.
+    fn slots(&mut self) -> impl Iterator<Item = Slot> {
+        (self.first..self.end()).map(|g| self.slot(g))
     }
 
     /// The slot of block `g`, which must be one of this extent's. Slots of distinct blocks
@@ -368,19 +386,19 @@ impl<'a> Column<'a> {
 }
 
 /// Run every instance of `inputs`, padded with all-zero inputs, writing the committed lanes into `committed` as
-/// [`Witness::generate`] lays them out and, with `extent`, each block's rounds into its slot. `padding` holds the
+/// [`Witness::generate`] lays them out and, with `extents`, each block's rounds into its slot. `padding` holds the
 /// padding block's lanes, if blocks follow the inputs.
 fn run(
     shape: Shape,
     inputs: &[[u64; STATE_LANES]],
     committed: &mut [MaybeUninit<F64>],
-    extent: Option<&mut Extent>,
+    extents: Option<&mut [Extent]>,
     padding: Option<&[u64]>,
 ) {
     assert!(inputs.len() <= shape.n());
     let column = Column::new(shape, committed);
     let written = inputs.len().div_ceil(BLOCK);
-    let slots: Option<Vec<Slot>> = extent.map(|extent| (0..written).map(|g| extent.slot(g)).collect());
+    let slots: Option<Vec<Slot>> = extents.map(|extents| extents.iter_mut().flat_map(Extent::slots).collect());
     parallel::for_each(shape.n_blocks(), |g| {
         // SAFETY: block `g` owns its slot and its instances' words of every committed lane.
         unsafe {
@@ -410,16 +428,16 @@ impl Witness {
     pub fn generate(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [MaybeUninit<F64>]) -> Self {
         let written = inputs.len().div_ceil(BLOCK);
         let padding = padding(shape, written);
-        let mut extent = Extent::new(0, written);
+        let mut extents = Extent::split(written);
         run(
             shape,
             inputs,
             committed,
-            Some(&mut extent),
+            Some(&mut extents),
             padding.as_ref().map(|(_, lanes)| &lanes[..]),
         );
-        // SAFETY: the blocks below `written` were run into `extent` just above.
-        unsafe { Self::from_extents(shape, vec![extent], written, padding.map(|(extent, _)| extent)) }
+        // SAFETY: the blocks below `written` were run into `extents` just above.
+        unsafe { Self::from_extents(shape, extents, written, padding.map(|(extent, _)| extent)) }
     }
 
     /// Write the committed lanes of `inputs`, padded with all-zero steps, into `committed`, laid out as `generate`
@@ -438,8 +456,8 @@ impl Witness {
         let n = shape.n();
         assert!(instances <= n && committed.len() >= STATE_LANES * n);
         let written = instances.div_ceil(BLOCK);
-        let mut extent = Extent::new(0, written);
-        let slots: Vec<Slot> = (0..written).map(|g| extent.slot(g)).collect();
+        let mut extents = Extent::split(written);
+        let slots: Vec<Slot> = extents.iter_mut().flat_map(Extent::slots).collect();
         parallel::for_each(written, |g| {
             // Slot `l` holds lane `l` of every input, a word per instance. A step past the last
             // input reads the all-zero input the block pads with. Read a slot at a time: the slots are
@@ -454,14 +472,14 @@ impl Witness {
             unsafe { block(shape.depth, &inputs, Some(slots[g]), |_, _, _| {}) };
         });
         let padding = padding(shape, written).map(|(extent, _)| extent);
-        // SAFETY: the blocks below `written` were run into `extent` just above, and the padding
+        // SAFETY: the blocks below `written` were run into `extents` just above, and the padding
         // block into its own.
-        unsafe { Self::from_extents(shape, vec![extent], written, padding) }
+        unsafe { Self::from_extents(shape, extents, written, padding) }
     }
 
     /// The witness of extents whose first `written` blocks [`block`] wrote: consecutive from
-    /// block 0, the batch's remaining blocks all being `padding`, a one-block extent of no
-    /// instance.
+    /// block 0 and of one size, the last perhaps shorter, the batch's remaining blocks all
+    /// being `padding`, a one-block extent of no instance.
     ///
     /// # Safety
     /// [`block`] has written blocks `0 .. written` of `extents`, and `padding`'s one block.
@@ -472,8 +490,11 @@ impl Witness {
         padding: Option<Extent>,
     ) -> Self {
         let mut end = 0;
-        for extent in &extents {
-            assert_eq!(extent.first, end, "extents are consecutive");
+        for (i, extent) in extents.iter().enumerate() {
+            assert!(
+                extent.first == end && end == i * extents[0].blocks,
+                "extents are consecutive and of one size"
+            );
             end = extent.end();
         }
         assert!(written <= end && written <= shape.n_blocks());
@@ -500,7 +521,7 @@ impl Witness {
             // SAFETY: `from_extents` was told the padding's one block is written.
             return unsafe { padding.round(round, padding.first) };
         }
-        let extent = self.extents.iter().find(|e| g < e.end()).expect("a written block");
+        let extent = &self.extents[g / self.extents[0].blocks];
         // SAFETY: `from_extents` was told the blocks below `written` are written.
         unsafe { extent.round(round, g) }
     }

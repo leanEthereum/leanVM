@@ -64,14 +64,14 @@ def toI (q : Column (verifierLayout prog s).stackLog) : Column (leanIsaμ prog s
 
 /-! ## Reading a claim of the program -/
 
-/-- The `KECCAK` table's derived column `k`: the output words, then the input words. -/
+/-- The `KECCAK` table's virtual column `k`: the output words, then the input words. -/
 def derivedCol (k : Fin lit% nVirtualCols) : Col :=
   ⟨opIdx 5, ⟨lit% keccakOut + k, by rw [width_keccak]; omega⟩⟩
 
 /-- **A claim of the program, read on a candidate** (the wire's reading): a claim on a `KECCAK`
-derived column, which the layout does not place, is read as the claim on the instance's derived
-column it names (`column − keccakOutAt`, at the point, on `τ_KECCAK` variables); every other claim on the
-stack, at its placement (`ColumnClaim.onStack`). -/
+virtual column, which the layout does not place, is read as the claim on the instance's virtual
+column it names (`column − keccakOutAt`, at the point, on `τ_KECCAK` variables); every other claim
+on the stack, at its placement (`ColumnClaim.onStack`). -/
 def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).stackLog) : Prop :=
   if c.column ∈ keccakVirtualColumns then
     ∃ hl : c.point.length = s.τ 5,
@@ -81,7 +81,7 @@ def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).sta
         (algebraMap K E) (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
   else StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q
 
-/-- A claim off the derived columns is read on the stack. -/
+/-- A claim off the virtual columns is read on the stack. -/
 theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ keccakVirtualColumns)
     (q : Column (verifierLayout prog s).stackLog) :
     WireHolds prog s c q ↔
@@ -89,15 +89,15 @@ theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ kecca
   unfold WireHolds
   rw [ite_eq_right hc]
 
-/-- A derived column is `derivedCol` of its index. -/
-theorem eq_derivedCol_of_isDerived {c : Col} (h : IsDerived c) :
+/-- A virtual column is `derivedCol` of its index. -/
+theorem eq_derivedCol_of_isVirtual {c : Col} (h : IsVirtual c) :
     c = derivedCol
       ⟨(refCol c - lit% keccakOutAt) % lit% nVirtualCols, Nat.mod_lt _ (by norm_num)⟩ := by
-  obtain ⟨-, -, -, hv⟩ := refCol_lanes c
-  have hp := hv h.isVirtual
+  obtain ⟨-, hv⟩ := refCol_virtual c
+  have hp := hv h
   obtain ⟨j, i⟩ := c
-  obtain ⟨hj, h1, h2⟩ := h
-  simp only at hj h1 h2 hp
+  obtain ⟨hj, h1⟩ := h
+  simp only at hj h1 hp
   subst hj
   simp only [derivedCol, Sigma.mk.injEq, heq_eq_eq, true_and]
   ext
@@ -106,14 +106,14 @@ theorem eq_derivedCol_of_isDerived {c : Col} (h : IsDerived c) :
 
 /-- **The wire's reading of a claim on an instance column is the instance's claim**: the program's
 claim on global column `refCol col` at `z` holds of a candidate exactly when the instance's claim on
-`col` holds of its reading, derived columns included. -/
+`col` holds of its reading, virtual columns included. -/
 theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     (q : Column (verifierLayout prog s).stackLog) :
     WireHolds prog s ⟨refCol col, z.toList, v⟩ q ↔
       (⟨col, z, v⟩ : LeanVM.Protocol.ColumnClaim (leanIsaInstance prog s)).Holds (toI prog s q) := by
-  by_cases ho : IsDerived col
+  by_cases ho : IsVirtual col
   · have hm : refCol col ∈ keccakVirtualColumns := (mem_keccakVirtualColumns_pyCol col).mpr ho
-    have he := eq_derivedCol_of_isDerived ho
+    have he := eq_derivedCol_of_isVirtual ho
     unfold WireHolds
     rw [ite_eq_left hm]
     simp only

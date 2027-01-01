@@ -10,15 +10,12 @@ meta import Fast.FieldCopy
 # Tests: the bytecode encoding
 
 One instruction per constructor, laid out by `entry` and read back by `decode` under compiled
-evaluation. The slot positions are
-pinned against the table of specification §8.1 (`08-end-to-end-protocol.tex`):
-`SET_CONSTANT`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s ten offsets at slots 4
-to 13
-(`o_{m₀..m₃}, o_tail, o_b8, o_cap, o_out, o_{x₀}, o_{x₁}`), its flag word at slot 14 and slot 15
-spare. The flag word's bits and the opcode words are pinned against the specification's tables.
-The mutations at the end reject a `KECCAK` flag word of no valid combination, an unknown opcode,
-and a nonzero spare slot, `DEREF`'s slot 7 and `KECCAK`'s slot 15 too; `DEREF`'s is also derived
-from `decode_eq_none_iff`, so the rejection is a theorem and not only an evaluation.
+evaluation. The slot positions are pinned against the table of specification §8.1
+(`08-end-to-end-protocol.tex`): `SET_CONSTANT`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven
+offsets at slots 4 to 14 (`o_0, …, o_8, o_9, o_out`) and its flag word at slot 15. So are the flag word's bits and the
+opcode words. The mutations at the end reject a `KECCAK` flag word that names no flags, an unknown opcode and a
+nonzero spare slot; `DEREF`'s slot 7 is also derived from `decode_eq_none_iff`, so the rejection is a theorem and not
+only an evaluation.
 
 Vector equalities are stated on word lists (`Vector.toList`), because core's `DecidableEq` for
 `Vector` is not exposed to module-system importers.
@@ -26,7 +23,7 @@ Vector equalities are stated on word lists (`Vector.toList`), because core's `De
 
 namespace LeanVMTests.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Verifier
 
 public section
 
@@ -39,17 +36,7 @@ def setI : LeanIsaInstruction :=
 def derefI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def keccakI : LeanIsaInstruction :=
-  .keccak (quad (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 6) (addressOfIndex 7))
-    (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17)
-    (pair (addressOfIndex 19) (addressOfIndex 21))
-    (KeccakFlags.mk { val := true, place := some 3 })
-
-/-- Flag combinations, each layout, output and placed write. -/
-def sampleFlags : List KeccakFlags :=
-  [{ state := true }, { odd := true, state := true }, { outOdd := true, state := true },
-    { two := true }, { val := true, two := true }, { odd := true, outOdd := true, state := true },
-    { place := some 0 }, { odd := true, place := some 7 }, { val := true, state := true },
-    { val := true, place := some 3 }]
+  .keccak (.ofFn fun c ↦ addressOfIndex (6 + c.val)) (addressOfIndex 15) (addressOfIndex 19) ⟨2, 13⟩
 
 /-! ## The codes -/
 
@@ -76,23 +63,24 @@ def sampleFlags : List KeccakFlags :=
     0, 0, 0, 0, 0, 0, 0, 0, 0]
 #guard (busEntry jumpI).toList = [Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
--- `val` sets bit `2`, the placed write at byte `6` bit `5 + 3`: the word `0b100000100`.
+-- Input layout `2` is bit `2`, output layout `13` bit `8 + 13`.
 #guard (busEntry keccakI).toList =
-  [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7,
-      addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17, addressOfIndex 19,
-      addressOfIndex 21, K.ofBits 0b100000100, 0]
--- The flags' bits: `odd` `0`, `outOdd` `1`, `val` `2`, `state` `3`, `two` `4`, `place c` `5 + c`.
-#guard (sampleFlags.map keccakFlagWord) = [K.ofBits 8, K.ofBits 9, K.ofBits 10, K.ofBits 16,
-    K.ofBits 20, K.ofBits 11, K.ofBits 32, K.ofBits (1 + 2 ^ 12), K.ofBits 12, K.ofBits 0b100000100]
+  [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 9,
+      addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
+      addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
+-- Every flag word: bit `i` for input layout `i`, bit `8 + j` for output layout `j`.
+#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 15
+#guard KeccakInputLayout.all.zipIdx.all fun (input, i) ↦ KeccakOutputLayout.all.zipIdx.all fun (output, j) ↦
+  keccakFlagWord ⟨input, output⟩ = K.ofBits (2 ^ i + 2 ^ (8 + j))
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
   [0, 0, 0, Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 0, 0,
       0, 0, 0, 0, 0, 0]
 #guard (instructionSlots keccakI).toList =
-  [0, 0, 0, Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
-      addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-      addressOfIndex 19, addressOfIndex 21, K.ofBits 0b100000100, 0]
+  [0, 0, 0, Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 9,
+      addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
+      addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
 
 /-- Slot 3 is the opcode, through `encodeSlots_getElem` and `entry_getElem_zero`. -/
 example : (instructionSlots setI)[3] = Opcode.setConstant.busCode := by
@@ -111,9 +99,9 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry derefI) = some derefI
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
--- The sample combinations round-trip through their words, and are distinct.
-#guard sampleFlags.all fun f ↦ keccakFlags? (keccakFlagWord f) == some f
-#guard (sampleFlags.map (·.toKeccakFlagBits)).Nodup
+-- Every layout with every output layout round-trips through its word.
+#guard KeccakInputLayout.all.all fun input ↦ KeccakOutputLayout.all.all fun output ↦
+  keccakFlags? (keccakFlagWord ⟨input, output⟩) == some ⟨input, output⟩
 
 /-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/
 example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9,
@@ -144,25 +132,15 @@ example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.
     1, 0, 0, 0, 0, 0] = none
 #guard decode #v[Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0,
     0, 0, 0, 1, 0, 0] = none
--- A `KECCAK` flag word must be a valid combination's: no write mode (`0`, `val` alone), two modes
--- (`state` and `two`, `state` and a placed write, `two` and a placed write, two placed writes),
--- `outOdd` without `state`, `val` with `odd`, and a bit from the thirteenth on are none.
+-- A `KECCAK` flag word names one input layout and one output layout, no more: none, no output layout, no input
+-- layout, two input layouts, two output layouts, and a bit past the flags are no flags' word.
 #guard keccakFlags? 0 = none
-#guard keccakFlags? (K.ofBits 0b100) = none
-#guard keccakFlags? (K.ofBits 0b11000) = none
-#guard keccakFlags? (K.ofBits 0b101000) = none
-#guard keccakFlags? (K.ofBits 0b110000) = none
-#guard keccakFlags? (K.ofBits 0b1100000) = none
-#guard keccakFlags? (K.ofBits 0b10010) = none
-#guard keccakFlags? (K.ofBits 0b1101) = none
-#guard keccakFlags? (K.ofBits (2 ^ 13 + 8)) = none
-#guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
-    addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-    addressOfIndex 19, addressOfIndex 21, K.ofBits 0b11000, 0] = none
--- `KECCAK`'s spare slot 15 must be zero.
-#guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
-    addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-    addressOfIndex 19, addressOfIndex 21, K.ofBits 0b100000100, 1] = none
+#guard keccakFlags? (K.ofBits (2 ^ 2)) = none
+#guard keccakFlags? (K.ofBits (2 ^ 15)) = none
+#guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 1 + 2 ^ 15)) = none
+#guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 8 + 2 ^ 15)) = none
+#guard keccakFlags? (K.ofBits (2 ^ 0 + 2 ^ 15 + 2 ^ keccakFlagCount)) = none
+#guard decode ((busEntry keccakI).set 12 (K.ofBits (2 ^ 2 + 2 ^ 3 + 2 ^ 20))) = none
 
 /-- As a theorem: a `DEREF` entry's slot 7 is a spare zero, so the vector is no instruction's
 entry. -/

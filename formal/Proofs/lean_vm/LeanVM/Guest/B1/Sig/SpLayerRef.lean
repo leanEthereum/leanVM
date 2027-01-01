@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsRef
-public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.SphNames
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -16,29 +15,23 @@ import LeanVM.Guest.Data.Consts
 /-!
 # `sp_layer`, from its source
 
-`spLayerRef` is `sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w)` of
-`LeanVM/Guest/Program/`, a function the leanSPHINCS check calls once a layer, with its `inline_fn`
-helpers (`byte_value`, `sp_digit`, `wots_chain`, `stream_hash`) expanded, as commands on named words
-(`LeanVM.Guest.Ref.Lang`): one WOTS+C key on the slot `(signed0, signed1)` the hash below wrote.
+`spLayerRef` is `sp_layer(c0, t, signed, ctr)` of `LeanVM/Guest/Program/`, a function the
+leanSPHINCS check calls once a layer, with its `inline_fn` helpers (`sp_digit`, `wots_chain`,
+`stream_hash`) expanded, as commands on named words (`LeanVM.Guest.Ref.Lang`): one WOTS+C key on the
+word `signed` the hash below wrote.
 
-* The T cell `t` is the layer's hashes' cell 1, `kp` the key pair's address cell.
-* The counter's four bytes are hinted in the exponent, each range checked and read in the byte
-  table (`byte_value`); the counter slot is `[counter + 2^32, 0]`, the padding byte at slot byte 4.
-* The encoding's row hashes the signed slot and the counter slot into `enc` (`place_0`).
-* The key's stream `grid` is hinted but its last cell, `last_lo + y (last_w + x^16)`.
-* The 40 digits are hinted in the exponent, then every chain's start (`starts`), the digits range
-  checked below `16` and dispatched one at a time (`sp_digit`): chain `i` from its digit to its end
-  (`wotsChain`) from its start `starts[2 i..2 i + 2]`, the digit folded into the product in the
-  exponent and into the encoding's nibble. The encoding's two cells are the nibbles, the product the
-  target sum.
-* The key's blocks (`stream_hash`, `slKey`): block `0` over the first two values `vals` and the
-  grid's first four cells; block `b` the grid's nine cells from `17 b / 2 - 5` XORed into the
-  previous state's rate, in the layout of `b`'s parity; the last, even, the closing byte over the
-  previous state, writing the leaf into the slot `leaf` (`place_0`).
+* `t` is the layer's hashes' word 1, the key pair's.
+* The encoding's row hashes the signed value and the counter's four bytes `ctr`, the padding's first
+  byte after them (`slEncCmd`).
+* The key's stream `stream` is hinted, then the 40 digits in the exponent, then every chain's start;
+  the digits are range checked below `16`, their product the target sum in the exponent, and
+  dispatched one at a time (`sp_digit`): chain `i` from its digit to its end (`wotsChain`), the digit
+  folded into the encoding's nibble. The encoding's word is the nibbles.
+* The key's blocks (`stream_hash`, `slKey`) hash the stream into the leaf.
 
 A hint is a name; constants and the words computed from names are terms; each `match` arm assigns
-the words every arm writes (the product, the encoding's cell) by `Cmd.eq`, as does a store into a
-cell already written. What the compiler folds is folded here.
+the word every arm writes (the encoding's) by `Cmd.eq`, as does a store into a cell already written.
+What the compiler folds is folded here.
 
 The commands are not trusted: the link (`B1/Sig/SpLayerLinks*.lean`) ties `sp_layer`'s statements
 to them.
@@ -50,70 +43,31 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 
 @[expose] public section
 
-/-- `g^255`, the bound of a range check below `256`. -/
-def bound256W : E := word 9223372036854810629 0
-
 /-! ## Constants -/
-
-/-- `y`, the tower's generator (`Y_TOWER`). -/
-def yW : E := wordN (guest_const% Y_TOWER)
-
-theorem yW_eq : yW = y := rfl
 
 /-- `g^k` for `k < 64`, the word of `x^k`. -/
 abbrev gk {X : Type} (k : ℕ) : Tm X := kn (2 ^ k)
 
-/-- `g^15`, the bound of a range check below `16`. -/
-def bound16W : E := word (2 ^ 15) 0
-
-/-- `g^375`, leanSPHINCS's target sum in the exponent (`SP_TARGET_SUM`). -/
-def spTargetW : E := word 15384296327097657512 0
+/-- leanSPHINCS's target sum in the exponent (`SP_TARGET_SUM`). -/
+def spTargetW : E := ofK (addressOfIndex (guest_const% SP_TARGET_SUM))
 
 /-- The address types of the encoding and the key (`SP_ENC_TYPE`, `SP_PK_TYPE`). -/
 abbrev spEncType : ℕ := guest_const% SP_ENC_TYPE
 abbrev spPkType : ℕ := guest_const% SP_PK_TYPE
 
-/-- The digits (`SP_V`), a chain's steps (`SP_CHAIN_STEPS`), the stream's last cell
-(`SP_LAST`) and the key's blocks (`SP_WOTS_BLOCKS`). -/
+/-- The digits (`SP_V`) and a chain's steps (`SP_CHAIN_STEPS`). -/
 abbrev spV : ℕ := guest_const% SP_V
 abbrev spSteps : ℕ := guest_const% SP_CHAIN_STEPS
-abbrev spLast : ℕ := guest_const% SP_LAST
-abbrev spBlocks : ℕ := guest_const% SP_WOTS_BLOCKS
-
-/-- The digits of the encoding's low cell. -/
-def spLoDigits : ℕ := 32
 
 /-! ## The commands -/
 
 /-- A name of `sp_layer`. -/
 abbrev lv (x : LName) : Tm LName := .v x
 
-/-- `t + ty`, the T cell of an address type (`ty = 0`: `t` itself, the chains'). -/
-def slT (ty : ℕ) : Tm LName := if ty = 0 then lv .t else .add (lv .t) (cn ty)
-
-/-- `byte_value(tabs, ctr[j])`: the range check below `256`, then the window table's word. -/
-def slByte (j : ℕ) : List (Cmd LName) :=
-  [.range (lv (.ctr j)) (lv (.rcc j 0)) (lv (.rcc j 1)) (lv (.rcc j 2)) (.const bound256W),
-    .load (lv (.cbyte j)) (.mul (lv .bb) (lv (.ctr j))) 0]
-
-/-- The counter, its bytes' word: `b0 + b1 g^8`, then `+ b2 g^16 + b3 g^24`. -/
-def slCounter : Tm LName :=
-  .add (.add (.add (lv (.cbyte 0)) (.mul (lv (.cbyte 1)) (gk 8))) (.mul (lv (.cbyte 2)) (gk 16)))
-    (.mul (lv (.cbyte 3)) (gk 24))
-
-/-- The encoding's row: `EP0`, `t + SP_ENC_TYPE`, `kp`, zeros, `CLOSE`; the signed slot and the
-counter slot `[counter + 2^32, 0]`; `place_0` into `enc`. -/
+/-- The encoding's row: the signed value, then the counter's four bytes and the padding, `ctr + 2^32`,
+under the address type of the encoding, into `enc`. -/
 def slEncCmd : Cmd LName :=
-  .keccak (thIns (lv .c0) (slT spEncType) (lv .kp) zeroRun [lv (.m 0), lv (.m 1)]
-      [.add slCounter (kn (2 ^ 32)), kn 0])
-    [lv (.enc 0), lv (.enc 1)] (thFlags 0)
-
-/-- Grid cell `k`: the zero cell `0`, the hinted cells, the last `last_lo + y (last_w + x^16)`. -/
-def slSt (k : ℕ) : Tm LName :=
-  if k = 0 then kn 0
-  else if k = spLast - gridStart then
-    .add (lv .lo) (.mul (cn (guest_const% Y_TOWER)) (.add (lv .lw) (gk 16)))
-  else lv (.st k)
+  thRow (lv .c0) (.add (lv .t) (cn spEncType)) (kn 0) (lv .m) (.add (lv .ctr) (kn (2 ^ 32))) (kn 0) [lv .enc] 0
 
 /-- The digit product after digit `i` (`digit_product`): the first digit alone, then each digit times the
 product before. -/
@@ -123,57 +77,42 @@ def slProdTerm (i : ℕ) : Tm LName :=
 /-- The digits' range checks below `16`, each followed by its factor of the product. -/
 def slRanges : List (Cmd LName) :=
   unroll 0 spV fun i =>
-    .range (lv (.dig i)) (lv (.rc i 0)) (lv (.rc i 1)) (lv (.rc i 2)) (.const bound16W) ::
+    .range (lv (.dig i)) (lv (.rc i 0)) (lv (.rc i 1)) (lv (.rc i 2)) (.const (rangeBound 16)) ::
       (if i = 0 then [] else [.eq (lv (.prod i)) (slProdTerm i)])
 
-/-- The encoding's constant of digit `i` at `v`: the nibble of byte `i / 2 mod 16`, the high one at
-an even `i`. -/
-def slEncConst (i v : ℕ) : ℕ := v * 2 ^ (8 * (i / 2 % 16) + 4 * (1 - i % 2))
+/-- The encoding's constant of digit `i` at `v`: the nibble of byte `i / 2`, the high one at an even
+`i`. -/
+def slEncConst (i v : ℕ) : ℕ := v * 2 ^ (8 * (i / 2) + 4 * (1 - i % 2))
 
-/-- Whether digit `i` starts an encoding cell's sum. -/
-def slEncFirst (i : ℕ) : Bool := i == 0 || i == spLoDigits
-
-/-- The encoding's cell after digit `i` at `v`. -/
-def slEncTerm (i v : ℕ) : Tm LName :=
-  if slEncFirst i then cn (slEncConst i v)
-  else if v = 0 then lv (.encd (i - 1))
-  else .add (lv (.encd (i - 1))) (cn (slEncConst i v))
-
-/-- Chain `i`'s slot cell `u` in arm `v`: its start `starts[2 i + u]` at `u = 0, 1`, then each
-step's fresh slot. -/
-def slSlot (i v u : ℕ) : Tm LName := if u < 2 then lv (.start (2 * i + u)) else lv (.cv i v u)
-
-/-- A chain step's address cell `ja[j]` plus the chain's word (`chainStepAddr`). -/
-abbrev slAddr (i j : ℕ) : Tm LName := chainStepAddr (lv .kp) i j
+/-- Chain `i`'s value after `u` steps in arm `v`: its hinted start, then what each step writes. -/
+def slVal (i v u : ℕ) : Tm LName := if u = 0 then lv (.start i) else lv (.cv i v u)
 
 /-- **Chain `i` from digit `d` to its end** (`wots_chain`, the shared `wotsChain`). -/
 def slChain (i d : ℕ) : List (Cmd LName) :=
-  wotsChain (lv .c0) (slT 0) (lv .kp) (slSlot i d) (fun k => lv (.vals k)) slSt i d spSteps
+  wotsChain (lv .c0) (lv .t) (slVal i d) (fun k => lv (.st k)) i d spSteps
 
 /-- **Arm `v` of digit `i`** (`sp_digit`): chain `i` from `v`, then the encoding. -/
 def slDigit (i v : ℕ) : List (Cmd LName) :=
-  slChain i v ++ [.eq (lv (.encd i)) (slEncTerm i v)]
+  slChain i v ++ [.eq (lv (.encd i)) (encodeTerm .encd slEncConst i v)]
 
-/-- The digits' dispatches, then the encoding's cells and the target sum. -/
+/-- The digits' dispatches, then the encoding's word. -/
 def slDigits : List (Cmd LName) :=
   unroll 0 spV (fun i => [.match_ (lv (.dig i)) ((List.range 16).map (slDigit i))]) ++
-  [.eq (lv (.enc 0)) (lv (.encd (spLoDigits - 1))), .eq (lv (.enc 1)) (lv (.encd (spV - 1)))]
+  [.eq (lv .enc) (lv (.encd (spV - 1)))]
 
-/-- **The key's blocks** (`stream_hash`): the leaf into `leaf`. -/
+/-- **The key's blocks** (`stream_hash`): the leaf. -/
 def slKey : List (Cmd LName) :=
-  streamHash (lv .c0) (slT spPkType) (lv .kp) (fun k => lv (.vals k)) slSt (fun j => lv (.state j))
-    [lv (.leaf 0), lv (.leaf 1)] spLast spBlocks
+  streamHash (lv .c0) (.add (lv .t) (cn spPkType)) (fun k => lv (.st k)) (fun j => lv (.state j)) (lv .leaf) spV
 
 /-- The names the function's parameters are. -/
-def spLayerParams : List LName := [.c0, .t, .kp, .m 0, .m 1, .bb, .lo, .lw]
+def spLayerParams : List LName := [.c0, .t, .m, .ctr]
 
-/-- **`sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w)`'s reference function**: the
-counter, the encoding, the digits' range checks and dispatches, the key's blocks; it returns the
-leaf's slot. -/
+/-- **`sp_layer(c0, t, signed, ctr)`'s reference function**: the encoding, the digits' range checks and
+dispatches, the key's blocks; it returns the leaf. -/
 def spLayerRef : Func LName where
   params := spLayerParams
-  body := (unroll 0 4 slByte ++ [slEncCmd]) ++ slRanges ++ [.eq (lv (.prod (spV - 1))) (.const spTargetW)] ++ slDigits ++ slKey
-  rets := [lv (.leaf 0), lv (.leaf 1)]
+  body := [slEncCmd] ++ slRanges ++ [.eq (lv (.prod (spV - 1))) (.const spTargetW)] ++ slDigits ++ slKey
+  rets := [lv .leaf]
 
 /-- `sp_layer`'s relation, for the call command. -/
 def spLayerR (rd : Reader) (args rets : List E) : Prop := Func.Sem rd spLayerRef args rets

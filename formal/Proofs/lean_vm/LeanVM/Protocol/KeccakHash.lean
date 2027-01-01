@@ -8,6 +8,7 @@ module
 
 import LeanVM.Semantics.Lemmas
 public import Spec.Field
+import Common.KBits
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.NormNum
 
@@ -72,6 +73,9 @@ theorem wordBytes_injective : Function.Injective wordBytes := by
     Nat.mul_zero, Nat.mul_one] at h0 h1 h2 h3 h4 h5 h6 h7
   norm_num at h0 h1 h2 h3 h4 h5 h6 h7 ha hb
   omega
+
+theorem kBytes_injective : Function.Injective K.toBytes := fun _ _ h ↦
+  K.lane_injective (wordBytes_injective h)
 
 theorem digestBytes_length (d : Digest256) : (digestBytes d).length = 32 := by
   obtain ⟨⟨l⟩, hl⟩ := d

@@ -20,7 +20,7 @@ word count. -/
 abbrev ctxWords : Nat := 10
 
 /-- The words of the working area the verifier uses (`native_vm::WORK_WORDS`). -/
-abbrev workWords : Nat := 100196
+abbrev workWords : Nat := 133000
 
 /-- The stack bytes `leanvm_verify` and its callees use below the entry RSP on x86-64. -/
 abbrev leanvmStackSizeX64 : Nat := 18768

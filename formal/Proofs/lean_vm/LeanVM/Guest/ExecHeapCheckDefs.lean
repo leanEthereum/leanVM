@@ -163,6 +163,28 @@ def kSeq {β : Type} (m : VMap Unit) (k : VMap Unit → β) : β := m.t.seq fun 
 theorem kSeq_eq {β : Type} (m : VMap Unit) (k : VMap Unit → β) : kSeq m k = k m := by
   rw [kSeq, Trie.seq_eq]
 
+/-- `k` of the pointers the atoms `sp` pin by `f`, added to a map: by the recursor, the map evaluated at each pointer,
+so that the kernel's recursion does not deepen with the atoms. -/
+noncomputable def pinSeq {β : Type} (f : Atom → Option V) (k : VMap Unit → β) (sp : List Atom) : VMap Unit → β :=
+  List.rec (motive := fun _ ↦ VMap Unit → β) k (fun a _ ih m ↦ match f a with
+    | some p => kSeq (m.insert p ()) ih
+    | none => ih m) sp
+
+theorem pinSeq_eq {β : Type} (f : Atom → Option V) (k : VMap Unit → β) (sp : List Atom) :
+    pinSeq f k sp {} = k (pinSet f sp) := by
+  rw [pinSet]
+  generalize ({} : VMap Unit) = m
+  induction sp generalizing m with
+  | nil => rfl
+  | cons a sp ih =>
+    rw [List.foldl_cons, ← ih]
+    show (match f a with
+      | some p => kSeq (m.insert p ()) (pinSeq f k sp)
+      | none => pinSeq f k sp m) = _
+    cases f a with
+    | none => rfl
+    | some p => exact kSeq_eq _ _
+
 theorem pinSet_mem {f : Atom → Option V} {p : V} : ∀ (sp : List Atom) (m : VMap Unit),
     (sp.foldl (fun m a ↦ match f a with
       | some p => m.insert p ()
@@ -228,15 +250,15 @@ theorem heapRunB_of_S {sp : List Atom} {a : Atom}
     simp only [hd, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
     exact ⟨h.1, h.2.imp_left fun hp ↦ ptrOk_of_pins hp.1 hp.2⟩
 
-/-- **A function's heap runs, for the kernel**: its spine evaluated once (`Exec.listSeq`), its pinned
-pointers in two maps built once, its atoms walked by the recursor. -/
+/-- **A function's heap runs, for the kernel**: its spine's pinned pointers in two maps built once, its atoms walked by
+the recursor. -/
 noncomputable def heapRunsFn (fn : Fn) : Bool :=
-  Exec.listSeq (Bridge.spine fn.body) fun sp ↦
-    kSeq (pinSet pinK sp) fun pk ↦ kSeq (pinSet pin0 sp) fun p0 ↦ Bridge.blockAll (heapRunS pk p0) fn.body
+  pinSeq pinK (fun pk ↦ pinSeq pin0 (fun p0 ↦ Bridge.blockAll (heapRunS pk p0) fn.body) (Bridge.spine fn.body) {})
+    (Bridge.spine fn.body) {}
 
 theorem heapRunsFn_sound {fn : Fn} (h : heapRunsFn fn = true) :
     (blockAtoms fn.body).all (heapRunB (Bridge.spine fn.body)) = true := by
-  rw [heapRunsFn, Exec.listSeq_eq, kSeq_eq, kSeq_eq, blockAll_atoms] at h
+  rw [heapRunsFn, pinSeq_eq, pinSeq_eq, blockAll_atoms] at h
   exact List.all_eq_true.mpr fun a ha ↦ heapRunB_of_S (List.all_eq_true.mp h a ha)
 
 end

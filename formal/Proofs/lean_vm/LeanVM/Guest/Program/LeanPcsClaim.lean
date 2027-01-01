@@ -23,23 +23,6 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- Keccak-f over the first `blocks` whole blocks, one at least, of the message cells `msg`, cell i its bytes 16 i to 16 i + 16, with no padding added: block k reads the nine cells from 17 k / 2 in the layout of its parity, XORed into the state the block before it wrote. Returns the last state, written in the odd layout if `last` is 1, where its first three cells are lanes 0 to 4, else in the even one. -/
-inline_fn spongeBlocks (msg : List V) (blocks last : Nat) : List V := do
-  let mut st : List V := []
-  for k in [0:blocks] do
-    let at_ := 17 * k / 2
-    let nxt ← B.stackBuf KECCAK_STATE
-    let out := if k + 1 = blocks then last else (k + 1) % 2
-    if k = 0 then
-      keccak_row msg[0:9] nxt (out_odd := out) (state := 1)
-    else
-      let tail ← B.stackBuf 4
-      for j in [0:4] do
-        tail[j] := st[4 + j] + msg[at_ + 4 + j]
-      keccak_row [st[0] + msg[at_], st[1] + msg[at_ + 1], st[2] + msg[at_ + 2], st[3] + msg[at_ + 3], tail[0], tail[1], tail[2], tail[3], st[8] + msg[at_ + 8]] nxt (cap := st[9:13]) (odd := k % 2) (out_odd := out) (state := 1)
-    st := nxt
-  return st
-
 /-- Two blocks, the 17 cells at `blk`, absorbed from the state at `st` into the next record. -/
 guest_fn leanPcsAbsorbPair (blk st : Word) : Unit := do
   let nxt : Shifted := ⟨st, KECCAK_STATE⟩
@@ -54,40 +37,43 @@ guest_fn leanPcsAbsorb (msg pairsG : Word) : Ex × Ex := do
     leanPcsAbsorbPair.call (msg * xq ^ 17) (chain * xq ^ KECCAK_STATE)
   return (chain * pairsG ^ KECCAK_STATE, msg * pairsG ^ 17)
 
-/-- The last block: the state's rate cells `st`, a pointer to them after an even count of whole blocks and the frame run the block before wrote after an odd one, plus the message cells 0 to j at `blk`, with `pad` added to cell j and the padding's last byte, 0x80 at byte 135 of the block, to cell 8. Returns the block's nine cells. -/
-inline_fn leanPcsLastBlock (st : Sponge) (blk : Shifted) (j : Nat) (pad : Word) : List V := do
+/-- The last block's nine words: words 0 to 8 of the state `st`, a pointer to it after an even count of whole blocks and the frame run the block before wrote after an odd one, plus the message's words 0 to j, with `pad` added to word j and the padding's last byte, 0x80 at byte 135 of the block, to word 8. The message's words are the cells at `blk`, but after an odd count the first is `half`, the high half of the cell there. If the message ends in that half, `pad` is in its cell's high limb, and moves to the word's low one. If it ends in the low half of an even block's last cell, the block pins the cell to that half. -/
+inline_fn leanPcsLastBlock (st : Sponge) (half : Option Word) (blk : Shifted) (j : Nat) (pad : Word) : List V := do
   let out ← B.stackBuf 9
   for i in [0:9] do
-    let (cell, odd) ← match st with
+    let (word, odd) ← match st with
       | .ptr p => do pure (← val p[GEN ^ i], 0)
       | .state s => pure (s[i], 1)
-    let mut v : Word := cell
+    let mut v : Word := word
     if i / (j + 1) = 0 then
-      v ← val (v + blk[GEN ^ i])
+      v ← match i, half with
+        | 0, some hi => val (v + hi)
+        | _, _ => val (v + blk[GEN ^ i])
     if i = j then
-      v ← val (v + pad)
+      v ← if i = 0 ∧ half.isSome then val (v + pad * Y_INV) else val (v + pad)
     if i = 8 then
       v ← val (v + (2 ^ (63 + 64 * odd) : Nat))
     out[i] := v
   return out
 
-/-- Where a tail's last block starts, the whole block pairs absorbed in the state at `st` and `blk` the message cells after them: with no whole block left (`odd` 0), that state and those cells; with one (`odd` 1), the state it leaves, absorbed here into a frame run, and the cells after it. Returns the sponge, its capacity cells and a pointer to the last block's cells. -/
-inline_fn leanPcsTailStart (odd : Nat) (st blk : Word) : Sponge × Cells × Shifted := do
+/-- Where a tail's last block starts, the whole block pairs absorbed in the state at `st` and `blk` the message cells after them: with no whole block left (`odd` 0), that state and those cells; with one (`odd` 1), the state it leaves, absorbed here into a frame run, and the cells from the one it shares with the last block, each reading one of its halves (`B.splitHalves`). Returns the sponge, its words 9 to 12, that cell's high half and a pointer to the last block's cells. -/
+inline_fn leanPcsTailStart (odd : Nat) (st blk : Word) : Sponge × Cells × Option Word × Shifted := do
   if odd = 0 then
-    return (.ptr st, st[9:13], Shifted.of blk)
+    return (.ptr st, st[9:13], none, Shifted.of blk)
   else
     let prev ← B.stackBuf KECCAK_STATE
-    keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + blk[GEN ^ 8]] prev (cap := st[9:13]) (out_odd := 1) (state := 1)
-    return (.state prev, prev[9:13], ⟨blk, 8⟩)
+    let (lo, hi) ← B.splitHalves (← val blk[GEN ^ 8])
+    keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + lo] prev (cap := st[9:13]) (output := 1)
+    return (.state prev, prev[9:13], some hi, ⟨blk, 8⟩)
 
 /-- SHAKE256 of the message whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them and `pad` the padding's first byte, 0x1F, added to the cell after the message's last byte, a statement's count byte before it: one byte 0x9F with the last block's 0x80 when the message ends one byte short of a block. Returns the first three cells of its state. -/
 guest_fn leanPcsShakeTail (sel : Nat) (st blk pad : Word) : Word × Word × Word := do
   let j := sel % 9
   let odd := sel / 9
   let out ← B.stackBuf KECCAK_STATE
-  let (sponge, cap, last) ← leanPcsTailStart odd st blk
-  let x ← leanPcsLastBlock sponge last j pad
-  keccak_row x out (cap := cap) (odd := odd) (state := 1)
+  let (sponge, cap, half, last) ← leanPcsTailStart odd st blk
+  let x ← leanPcsLastBlock sponge half last j pad
+  keccak_row x out (cap := cap) (input := odd) (output := 0)
   return (out[0], out[1], out[2])
 
 /-- SHAKE256 (`lean_pcs_shake_tail`) of the message cells at `msg`, whose whole blocks are 2 log(pairs_g) and the parity in `sel`. Returns the first three cells of its state: the five lanes of its first 40 bytes, lanes 0 to 3 two a cell and lane 4 with lane 5. -/

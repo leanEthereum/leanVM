@@ -23,22 +23,24 @@ public import LeanVM.Core.Memory.Atoms
 # `verify_sub`'s node
 
 `verify_sub` hands three sponge states to callees as runs in its frame: the out-of-domain
-permutation to `squeeze_point_from` (`frameAddr (.n 366)`, cells from the certificate's cell of `.n 349`),
-the bus challenges' state to `verify_bus_gkr` (`.n 524`, from `.n 508`) and the batching squeeze's permutation to
-`open_stacked` (`sumcheck_target~1`, from `.n 1365`). `vsRunsAt cert fp`: those runs' first cells at frame pointer `fp`;
-`ChildSegs.lfr`: the runs on an honest child. They fit the frame by `Lift.RunsFit` (`lfr_within`) and are
-disjoint when the certificate places them apart (`VsRunsApart`, `lfr_disj`), and their cells lie in the
-path's runs on any valuation (`lfr_runs`).
+permutation to `squeeze_point_from` (`fs0@1~1`, cells from the certificate's cell of `ood_run`),
+the bus challenges' state to `verify_bus_gkr` (`fs0@2~4`, from `beta_run`) and the batching squeeze's permutation to
+`open_stacked` (`sumcheck_target~1`, from `lambda_run`). `vsRunsAt cert fp`: those runs' first cells at frame pointer
+`fp`; `ChildSegs.lfr`: the runs on an honest child. They fit the frame by `Lift.RunsFit` (`lfr_within`) and are disjoint
+when the certificate places them apart (`VsRunsApart`, `lfr_disj`), and their cells lie in the path's runs on any
+valuation (`lfr_runs`).
 
 `VsObl`: `completeAt_flatDepRBPRA`'s obligations on `verify_sub`'s callees `S.kids` at the own buffers' bases,
 the runs `lfr` and slots `Q`: the callees' regions and reads, and a valuation of the body with every
 fact the lift needs (`Qn` among them). `verify_sub_completeA`: from the callees within their bounds by trees of
 their predicates (`KidsDepBPR`) and `VsObl` (the allocations' sizes are static, `vs_allocSizes`; the
-allocations' values and the three `frameAddr`s' pointers are `VsObl`'s equations), `verify_sub` is complete within its frame, its buffers and its
-callees' bounds, by a node of flat shape on those predicates whose valuation satisfies `Qn`.
+allocations' values and the three `frameAddr`s' pointers are `VsObl`'s equations), `verify_sub` is complete within its
+frame, its buffers and its callees' bounds, by a node of flat shape on those predicates whose valuation satisfies `Qn`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
@@ -48,20 +50,20 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **`verify_sub`'s frame runs' first cells** at frame pointer `fp`: the certificate's cells of `.n 349`,
-`.n 508`, `.n 1365`. -/
+/-- **`verify_sub`'s frame runs' first cells** at frame pointer `fp`: the certificate's cells of `ood_run`,
+`beta_run`, `lambda_run`. -/
 def vsRunsAt (cert : FnId → V → ℕ) (fp : ℕ) : ℕ × ℕ × ℕ :=
-  (fp + cert fn_idx% «verify_sub» (.n 349), fp + cert fn_idx% «verify_sub» (.n 508),
-    fp + cert fn_idx% «verify_sub» (.n 1365))
+  (fp + cert fn_idx% «verify_sub» (.n v% "ood_run"), fp + cert fn_idx% «verify_sub» (.n v% "beta_run"),
+    fp + cert fn_idx% «verify_sub» (.n v% "lambda_run"))
 
 /-- **The certificate places `verify_sub`'s three runs of thirteen cells apart.** -/
 def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
-  (cert fn_idx% «verify_sub» (.n 349) + 13 ≤ cert fn_idx% «verify_sub» (.n 508) ∨
-      cert fn_idx% «verify_sub» (.n 508) + 13 ≤ cert fn_idx% «verify_sub» (.n 349)) ∧
-    (cert fn_idx% «verify_sub» (.n 349) + 13 ≤ cert fn_idx% «verify_sub» (.n 1365) ∨
-      cert fn_idx% «verify_sub» (.n 1365) + 13 ≤ cert fn_idx% «verify_sub» (.n 349)) ∧
-    (cert fn_idx% «verify_sub» (.n 508) + 13 ≤ cert fn_idx% «verify_sub» (.n 1365) ∨
-      cert fn_idx% «verify_sub» (.n 1365) + 13 ≤ cert fn_idx% «verify_sub» (.n 508))
+  (cert fn_idx% «verify_sub» (.n v% "ood_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "beta_run") ∨
+      cert fn_idx% «verify_sub» (.n v% "beta_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "ood_run")) ∧
+    (cert fn_idx% «verify_sub» (.n v% "ood_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "lambda_run") ∨
+      cert fn_idx% «verify_sub» (.n v% "lambda_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "ood_run")) ∧
+    (cert fn_idx% «verify_sub» (.n v% "beta_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "lambda_run") ∨
+      cert fn_idx% «verify_sub» (.n v% "lambda_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "beta_run"))
 
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body is an atom of its body. -/
 private theorem vs_runAtom {p r : V} {rs : List V} {n : ℕ}
@@ -77,14 +79,17 @@ private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} 
   hfit _ _ find_vs p r rs (vs_runAtom h)
 
 /-- The three runs, by their positions in the body. -/
-private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n 366) (.n 349 :: (List.range 12).map fun i ↦ .n (350 + i)))]
-    ((vsCPre.drop 328).take 1) = true := by decide +kernel
+private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n v% "fs0@1~1")
+    (.n v% "ood_run" :: (List.range 12).map fun i ↦ .n (v% "ood_run[1]" + i)))]
+    ((vsCPre.drop (pos% «verify_sub» "fs0@1~1")).take 1) = true := by decide +kernel
 
-private theorem vs_run505 : stmtsEqb [.atom (.frameAddr (.n 524) (.n 508 :: (List.range 12).map fun i ↦ .n (509 + i)))]
-    ((vsCPre.drop 459).take 1) = true := by decide +kernel
+private theorem vs_run505 : stmtsEqb [.atom (.frameAddr (.n v% "fs0@2~4")
+    (.n v% "beta_run" :: (List.range 12).map fun i ↦ .n (v% "beta_run[1]" + i)))]
+    ((vsCPre.drop (pos% «verify_sub» "fs0@2~4")).take 1) = true := by decide +kernel
 
 private theorem vs_run1363 :
-    stmtsEqb [.atom (.frameAddr (.n (val% «verify_sub» "sumcheck_target~1")) (.n 1365 :: (List.range 12).map fun i ↦ .n (1366 + i)))]
+    stmtsEqb [.atom (.frameAddr (.n v% "sumcheck_target~1") (.n v% "lambda_run" :: (List.range 12).map fun i ↦
+        .n (v% "lambda_run[1]" + i)))]
       ((vsCPre.drop (pos% «verify_sub» "sumcheck_target~1")).take 1) = true := by decide +kernel
 
 /-- **Cells holding one value each place `verify_sub`'s three runs apart**: their values are disjoint. -/
@@ -161,9 +166,9 @@ theorem vs_allocVals (σ : Val) :
 
 /-- **The `frameAddr`s point at their runs** when the three pointers do. -/
 theorem vs_addrs_of {σ : Val} {fp : ℕ}
-    (h : σ (.n 366) = ofK (addressOfIndex (vsRunsAt cert fp).1) ∧
-      σ (.n 524) = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
-      σ (.n (val% «verify_sub» "sumcheck_target~1")) = ofK (addressOfIndex (vsRunsAt cert fp).2.2)) :
+    (h : σ (.n v% "fs0@1~1") = ofK (addressOfIndex (vsRunsAt cert fp).1) ∧
+      σ (.n v% "fs0@2~4") = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
+      σ (.n v% "sumcheck_target~1") = ofK (addressOfIndex (vsRunsAt cert fp).2.2)) :
     ∀ q ∈ vsCPre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert fn_idx% «verify_sub» q.2)) := by
   rw [vs_caddrs]
   simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -198,9 +203,9 @@ def VsObl {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs byteco
       Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «verify_sub»).body False (fun r => r = []) ∧
       vsAllocVars.map (fun a => σ (.n a)) =
         (bases (fp + fs fn_idx% «verify_sub») vsSizes).map (fun b => ofK (addressOfIndex b)) ∧
-      (σ (.n (val% «verify_sub» "fs0@1~1")) = ofK (addressOfIndex (vsRunsAt cert fp).1) ∧
-        σ (.n (val% «verify_sub» "fs0@2~4")) = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
-        σ (.n (val% «verify_sub» "sumcheck_target~1")) = ofK (addressOfIndex (vsRunsAt cert fp).2.2)) ∧
+      (σ (.n v% "fs0@1~1") = ofK (addressOfIndex (vsRunsAt cert fp).1) ∧
+        σ (.n v% "fs0@2~4") = ofK (addressOfIndex (vsRunsAt cert fp).2.1) ∧
+        σ (.n v% "sumcheck_target~1") = ofK (addressOfIndex (vsRunsAt cert fp).2.2)) ∧
       CallsMatch σ ((vsCPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
         (kidsAt (vsKidsAt S fs cert sqE Q fp) [] outs) outs ∧
       ∀ q ∈ vsCPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧

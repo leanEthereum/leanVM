@@ -30,6 +30,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -88,7 +89,7 @@ theorem OsSt.spHeld_agree {st : OsSt} (hb : st.Below) {rd : Reader} {σ σ' : Va
 
 /-! ## A permutation's output run in memory -/
 
-/-- **The memory holds the state `S`'s run at `p`**: its thirteen cells in the even layout at
+/-- **The memory holds the state `S`'s run at `p`**: its thirteen cells in layout `0` at
 `p·g^k`, `k < 13`. -/
 def RunHeld (rd : Reader) (p : E) (S : KeccakState) : Prop :=
   ∀ k (hk : k < 13), LoadHolds rd p k (cellsOfState S false ⟨k, hk⟩)

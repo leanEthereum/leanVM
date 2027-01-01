@@ -19,6 +19,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.PushClaim.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ReadAnnouncedSizes.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ReadOod.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets.Names
+import NativeVm.Math.Layout
 
 /-!
 # The contracts of `layout.rs`'s and `stack.rs`'s functions and `whir.rs`'s `ladder` on x86-64
@@ -39,7 +40,7 @@ memory arguments, which their callers' stack and arguments satisfy (the callers'
 contain the callee's stack). The results are the model's (`NativeVm.Model`):
 
 - `form_terms(form)` (RDI): the slice (RAX, RDX) of `formAt form`'s terms, inside `TERMS`
-  (`InTerms`).
+  (`InTerms`) for a form of the data.
 - `evaluate(out, terms, row)` (RDI; RSI, RDX; RCX, R8): `FormW.evaluate` at `out`.
 - `FormBuf::add_term(self, t, c)` (RDI, RSI, RDX, with `c` by address): `FormW.addTerm`, AL = `0`
   past `formCap`.
@@ -50,10 +51,10 @@ contain the callee's stack). The results are the model's (`NativeVm.Model`):
 - `stack_point`: its contract is `NativeRustcVmX64.Spec.Ring`'s (`StackPointPre`,
   `StackPointPost`).
 - `insertion_sort(order, |i, j| …)` (RDI, RSI; the closure's `sizes` RDX, RCX): `insertionSort`.
-- `stack_offsets(sizes, offsets)` (RDI, RSI; RDX, RCX; rustc dropped `n ≤ 106`): `stackOffsets`
+- `stack_offsets(sizes, offsets)` (RDI, RSI; RDX, RCX; rustc dropped `n ≤ 98`): `stackOffsets`
   (RAX = 1, the bit length RDX), or RAX = 0 when `offsets` is shorter or the blocks do not fit a
   `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 208]`; RSI; RDX;
+- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 262]`; RSI; RDX;
   RCX): `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at RDI; RSI,
   RDX; every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the
@@ -76,6 +77,7 @@ namespace NativeRustcVmX64
 open NativeRustcX64 NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open LeanVM.Parameters
 open NativeRustcVm (wordsOf ewOf EWsAt EWAt WordsAt WordAt)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -94,18 +96,18 @@ def formBufAddScaledStack : Nat := 80 + max ewMulStack formBufAddTermStack
 def layoutWPlacementStack : Nat := 0
 /-- The stack `insertion_sort` uses: 2 pushes. -/
 def insertionSortStack : Nat := 16
-/-- The stack `stack_offsets` uses: 6 pushes, its 856-byte frame (the `order` array), the return
+/-- The stack `stack_offsets` uses: 6 pushes, its 792-byte frame (the `order` array), the return
 address and stack of `insertion_sort` or `bit_length` (`memset` uses none). -/
-def stackOffsetsStack : Nat := 912 + max insertionSortStack bitLengthStack
-/-- The stack `column_kappas` uses: 4 pushes, a 1672-byte frame, and the return address of
+def stackOffsetsStack : Nat := 848 + max insertionSortStack bitLengthStack
+/-- The stack `column_kappas` uses: 4 pushes, a 2104-byte frame, and the return address of
 `memset` or `memcpy`. -/
-def columnKappasStack : Nat := 1712
-/-- The stack `placements_of` uses: 6 pushes, its 4232-byte frame, and `stack_offsets`' return
+def columnKappasStack : Nat := 2144
+/-- The stack `placements_of` uses: 6 pushes, its 4472-byte frame, and `stack_offsets`' return
 address and stack (`memset` uses none). -/
-def placementsOfStack : Nat := 4288 + stackOffsetsStack
-/-- The stack `build_layout` uses: 6 pushes, its 1720-byte frame (`kappas`, `placements_of`'s
+def placementsOfStack : Nat := 4528 + stackOffsetsStack
+/-- The stack `build_layout` uses: 6 pushes, its 2152-byte frame (`kappas`, `placements_of`'s
 result), and the return address and stack of its callees. -/
-def buildLayoutStack : Nat := 1776 + max placementsOfStack (max bitLengthStack columnKappasStack)
+def buildLayoutStack : Nat := 2208 + max placementsOfStack (max bitLengthStack columnKappasStack)
 /-- The stack `read_announced_sizes` uses: 5 pushes, its 240-byte frame, the return address and
 stack of `read_scalars` or `build_layout` (`memset` uses none). -/
 def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
@@ -132,9 +134,9 @@ abbrev maxStackLog : Nat := stackCap
 section
 variable [Labels]
 
-/-- The `n` terms from `a` are inside `TERMS`, or none. -/
+/-- The `n` terms from `a`, a term's address, are inside `TERMS`. -/
 def InTerms (a : BitVec 64) (n : Nat) : Prop :=
-  n = 0 ∨ ∃ k, k + n ≤ NativeRustcVm.Data.terms.length ∧
+  ∃ k < NativeRustcVm.Data.terms.length, k + n ≤ NativeRustcVm.Data.terms.length ∧
     a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k)
 
 /-! ## Forms -/
@@ -146,7 +148,8 @@ def FormTermsPre (m : MachineData) : Prop := StackOk m formTermsStack ∧ Rodata
 def FormTermsPost (m m' : MachineData) : Prop :=
   let f := formAt (reg m .rdi).toNat
   (reg m' .rdx).toNat = f.size ∧ TermsAt m'.dmem (reg m' .rax) f ∧
-    InTerms (reg m' .rax) f.size ∧ SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
+    ((reg m .rdi).toNat < NativeRustcVm.Data.allForms.length → InTerms (reg m' .rax) f.size) ∧
+    SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
 /-- `evaluate`'s precondition: the terms (RSI, RDX) represent `f`; the result is at RDI. -/
 def EvaluatePre (f : FormW) (m : MachineData) : Prop :=
@@ -221,12 +224,12 @@ def InsertionSortPost (m m' : MachineData) : Prop :=
       (natsOf m (reg m .rdi) (reg m .rsi).toNat))) ∧
     Changes m m' insertionSortStack o (8 * (reg m .rsi).toNat) ∧ Saved m m'
 
-/-- `stack_offsets`' precondition: at most `106` sizes (RDI, RSI), the offsets (RDX, RCX)
+/-- `stack_offsets`' precondition: at most `98` sizes (RDI, RSI), the offsets (RDX, RCX)
 apart. -/
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := reg m .rdi; let n := 8 * (reg m .rsi).toNat
   let o := reg m .rdx; let k := 8 * (reg m .rcx).toNat
-  StackOk m stackOffsetsStack ∧ (reg m .rsi).toNat ≤ 106 ∧ Readable m a n ∧
+  StackOk m stackOffsetsStack ∧ (reg m .rsi).toNat ≤ lit% stackedCount ∧ Readable m a n ∧
     OffStack m a n stackOffsetsStack ∧ Readable m o k ∧ OffStack m o k stackOffsetsStack ∧
     Apart a n o k ∧ GotAt m stackOffsetsStack [(a, n), (o, k)] ["memset"]
 
@@ -240,7 +243,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else reg m' .rax = 0#64) ∧
     Changes m m' stackOffsetsStack o (8 * (reg m .rcx).toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `208` words at RDI, the six heights at RCX, the
+/-- `column_kappas`' precondition: the output's `262` words at RDI, the six heights at RCX, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let h := reg m .rcx; let s := columnKappasStack
@@ -261,7 +264,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at RDI, the `208` log-sizes at RSI, each at most
+/-- `placements_of`'s precondition: the result at RDI, the `262` log-sizes at RSI, each at most
 `36`, the placements at RDX. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let k := reg m .rsi; let p := reg m .rdx; let s := placementsOfStack
@@ -285,7 +288,7 @@ def PlacementsOfPost (m m' : MachineData) : Prop :=
       InRange o placementsRetBytes q ∨ InRange (stackBelow m placementsOfStack) placementsOfStack q) ∧
     Saved m m'
 
-/-! ## Phase 1 -/
+/-! ## The announced sizes and the layout -/
 
 /-- `build_layout`'s precondition: RDI the bytecode's length, the six row counts at RDX, the
 layout at RCX. -/
@@ -326,7 +329,7 @@ def ReadAnnouncedSizesPost (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : T
     SameOutside m.dmem m'.dmem (fun q ↦ InRange l layoutBytes q ∨ InRange t tstateBytes q ∨
       InRange (stackBelow m readAnnouncedSizesStack) readAnnouncedSizesStack q) ∧ Saved m m'
 
-/-! ## Phase 2 -/
+/-! ## The stack's commitment -/
 
 /-- `ladder`'s precondition: its 184-byte result at RDI, apart from the stack its pushes and frame
 use. -/

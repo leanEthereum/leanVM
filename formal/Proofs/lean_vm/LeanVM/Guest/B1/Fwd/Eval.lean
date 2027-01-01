@@ -70,7 +70,7 @@ def chkA (c : Nat) : Atom → Option Nat
       else if oldB c x && oldB c y && isN c t1 && isN (c + 1) t2 && isN (c + 2) k then some (c + 3)
       else none
   | .keccak ins outs _ =>
-      if ins.length == 17 && decide (outs.length ≤ 13) && ins.all (oldB c) && runB c outs then
+      if ins.length == 13 && decide (outs.length ≤ 13) && ins.all (oldB c) && runB c outs then
         some (c + outs.length)
       else none
   | .frameAddr p run => if isN c p && run.all (oldB (c + 1)) then some (c + 1) else none
@@ -135,13 +135,10 @@ def limbAt (x : E) (j : Nat) : E := if h : j < 3 then ofK (x.limb ⟨j, h⟩) el
 /-- The oracle's words of `n` values from `.n c`. -/
 def orc (w : Nat → E) (c n : Nat) : List E := (List.range n).map fun j => w (c + j)
 
-/-- Output word `c` of a `KECCAK` with the flags `f` reading the words `ws`: the output's cell `c` in
-the layout `outOdd` when its input exists and it writes no placed value, else the oracle's `o`. -/
+/-- Output word `c` of a `KECCAK` with the flags `f` reading the words `ws`: the word it writes when its input exists,
+else the oracle's `o`. -/
 def kecOut (ws : List E) (f : KeccakFlags) (o : E) (c : Nat) : E :=
-  match f.place with
-  | some _ => o
-  | none => (keccakInput f (cellsOf ws)).elim o fun input ↦
-      if h : c < 13 then cellsOfState (keccakF1600 input) f.outOdd ⟨c, h⟩ else 0
+  (keccakInput f.input (cellsOf ws)).elim o fun input ↦ (keccakWritten f.output (keccakF1600 input)).getD c 0
 
 /-- The words an atom defines, after the words `l`. -/
 noncomputable def newA (rd : Reader) (w : Nat → E) (l : List E) (a : Atom) : List E :=
@@ -196,7 +193,7 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .assertNe x i p => σ i = (σ x)⁻¹ ∧ σ p = σ x * σ i
   | .rangeCheck x y t1 t2 k => σ t1 = rdAt rd (σ x) 0 ∧ σ t2 = rdAt rd (σ y) 0 ∧
       (if k.idx < y.idx then σ y = σ k * (σ x)⁻¹ else σ k = σ x * σ y)
-  | .keccak ins outs f => ins.length = 17 ∧ outs.length ≤ 13 ∧
+  | .keccak ins outs f => ins.length = 13 ∧ outs.length ≤ 13 ∧
       ∀ j (hj : j < outs.length), σ outs[j] = kecOut (ins.map σ) f (w outs[j].idx) j
   | .frameAddr p _ => σ p = w p.idx
   | .touch t p => σ t = rdAt rd (σ p) 0
@@ -209,11 +206,9 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .hint (.log2Ceil _ _ _ d) | .hint (.alloc d _) | .hint (.allocDyn d _) => σ d = w d.idx
   | .hint _ => True
 
-/-- The side condition of a `KECCAK`: its output count when its input exists and it writes no placed value, else
-its relation. An `if`, not a `match` on `keccakInput`, so that `Side`'s equations never reduce the input. -/
-def KecSide (rd : Reader) (σ : Val) (ins outs : List V) (f : KeccakFlags) : Prop :=
-  if (keccakInput f (cellsOf (ins.map σ))).isSome ∧ f.place = none then outs.length = keccakOutCount f
-  else Atom.Holds rd σ (.keccak ins outs f)
+/-- The side condition of a `KECCAK`: its input exists, and its output run is as long as its output layout's. -/
+def KecSide (σ : Val) (ins outs : List V) (f : KeccakFlags) : Prop :=
+  (keccakInput f.input (cellsOf (ins.map σ))).isSome ∧ outs.length = keccakOutCount f
 
 /-- **The side condition of an atom**: what its relation asks beyond `Good`. -/
 def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop
@@ -229,7 +224,7 @@ def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop
         (rd ((σ y).limb 0 * addressOfIndex 0)).isSome ∧ (if k.idx < y.idx then σ x ≠ 0 else True)
   | .frameAddr p run => Atom.Holds rd σ (.frameAddr p run)
   | .touch _ p => IsInK (σ p) ∧ (rd ((σ p).limb 0 * addressOfIndex 0)).isSome
-  | .keccak ins outs f => KecSide rd σ ins outs f
+  | .keccak ins outs f => KecSide σ ins outs f
   | _ => True
 
 theorem load_of_rdAt {rd : Reader} {p d : E} {off : Nat} (hd : d = rdAt rd p off) (hp : IsInK p)
@@ -282,19 +277,13 @@ theorem holds_of_good {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {
   | assertInK x y => exact hs
   | keccak ins outs f =>
     obtain ⟨h1, -, h3⟩ := hg
-    rcases hk : keccakInput f (cellsOf (ins.map σ)) with _ | input <;>
-      rcases hp : f.place with _ | pc <;>
-      simp [Side, KecSide, hk, hp] at hs
-    · exact hs
-    · exact hs
-    · refine ⟨h1, hs, input, hk, ?_⟩
-      simp only [KeccakWrites, hp]
-      intro c hc
-      have hcl : c.val < outs.length := by rw [hs]; exact hc
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hcl), Option.getD_some,
-        List.getElem_map, h3 c hcl]
-      simp [kecOut, hk, hp, c.isLt]
-    · exact hs
+    obtain ⟨hi, ho⟩ := hs
+    obtain ⟨input, hk⟩ := Option.isSome_iff_exists.mp hi
+    refine ⟨h1, ho, input, hk, fun c hc ↦ ?_⟩
+    have hcl : c.val < outs.length := by rw [ho]; rwa [length_keccakWritten] at hc
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hcl), Option.getD_some,
+      List.getElem_map, h3 c hcl, kecOut, hk]
+    rfl
   | frameAddr p run => exact hs
   | hint h => trivial
   | touch t p => exact load_of_rdAt hg hs.1 hs.2
@@ -358,6 +347,17 @@ def GoodS (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Stmt → Pr
   | .atom a => Good rd S w σ a
   | .call _ _ rets | .dispatch _ _ _ rets => ∀ v ∈ rets, σ v = w v.idx
   | _ => True
+
+/-- **A product's equation**, its factors' numbers below its own. -/
+theorem good_mul {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {d x y : V}
+    (h : x.idx < d.idx ∧ y.idx < d.idx) (hg : Good rd S w σ (.mul d x y)) : σ d = σ x * σ y := by
+  simp only [Good, h.1, h.2, and_self, ↓reduceIte] at hg
+  exact hg
+
+/-- `good_mul` on numbered values. -/
+theorem good_mulN {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {d x y : Nat} (hx : x < d) (hy : y < d)
+    (h : Good rd S w σ (.mul (.n d) (.n x) (.n y))) : σ (.n d) = σ (.n x) * σ (.n y) :=
+  good_mul ⟨hx, hy⟩ h
 
 theorem good_mono {rd : Reader} {S S' : List Atom} {w : Nat → E} {σ : Val} {a : Atom}
     (hS : ∀ b ∈ S, b ∈ S') (h : Good rd S w σ a) : Good rd S' w σ a := by

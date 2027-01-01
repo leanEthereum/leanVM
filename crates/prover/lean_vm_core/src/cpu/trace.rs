@@ -52,20 +52,16 @@ pub(crate) struct Jrow {
     pub(crate) bytecode_read: u32,
 }
 
-/// `KECCAK` row: the per-cell memory access counts, in the order the table flushes them (`verifier::layout`'s KECCAK
-/// flushes): the nine message cells, the four capacity cells, the value slots' four, then the thirteen written cells,
-/// zero for one the row does not access. The input lanes are the committed states', the output lanes their permutation.
+/// `KECCAK` row: the per-word memory access counts, in the order the table flushes them (`verifier::layout`'s KECCAK
+/// flushes): the thirteen words read, then the thirteen written, zero for one the row does not access. The input lanes
+/// are the committed states', the output lanes their permutation.
 #[derive(Clone, Copy)]
 #[cfg_attr(test, derive(PartialEq))]
 pub(crate) struct Krow {
     pub(crate) pc: u32,
     pub(crate) fp: u32,
-    pub(crate) r: [u32; crate::keccak::ROW_CELLS],
+    pub(crate) r: [u32; verifier::layout::KECCAK_COUNTS],
     pub(crate) bytecode_read: u32,
-    /// The read limb with no lane.
-    pub(crate) fill: u64,
-    /// A placed write's `fill_b`, `part_b`, `part_a` and `fill_a` (`isa::place_value`), zero without one.
-    pub(crate) placed: [u64; 4],
 }
 
 /// A row's place in the bus: its pc, how often that pc ran before it, and the access counts it read, in order.

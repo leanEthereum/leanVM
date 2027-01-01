@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.VerifySub.NodePops
 
-  The witness-stream entries a valid call instance of `verify_sub`, `certify_placement` or `verify_tables` pops: its own hints' words, its noisy callees' entries spliced in.
+  The witness-stream entries a valid call instance of `verify_sub`, `certify_placement` or `verify_tables` pops: its own
+  hints' words, its noisy callees' entries spliced in.
 -/
 
 module
@@ -20,8 +21,10 @@ import LeanVM.Guest.B1.Common.PopsSeg
 
 * `heap_words`: a heap hint's words, read where the memory holds a run;
 * `cp_pops`: `certify_placement` pops its group order's buffer (`col_group_order`);
-* `vt_pops`: `verify_tables` pops its block group order's buffer (`block_group_order`), then its round count (`zc_tau_max`);
-* `vs_pops`: `verify_sub` pops its stream's buffer (`stream`) and `dims_g`'s heights (`table_logs`), then its `certify_placement`'s, `verify_tables`' and `open_stacked`'s entries; every other callee pops nothing (`noWitS_mute`).
+* `vt_pops`: `verify_tables` pops its block group order's buffer (`block_group_order`), then its round count
+  (`zc_tau_max`);
+* `vs_pops`: `verify_sub` pops its stream's buffer (`stream`) and `dims_g`'s heights (`table_logs`), then its
+  `certify_placement`'s, `verify_tables`' and `open_stacked`'s entries; every other callee pops nothing (`noWitS_mute`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -84,7 +87,7 @@ theorem vt_pops (hv : (Memory.Tree.node fn_idx% «verify_tables» σ bufs kids).
   have h0 := Memory.Tree.retKids hv find_vt
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
-  obtain ⟨k2, p2, h0, e2, -⟩ := h0.dropAtom (a := 12) (stmtAt_sound h2)
+  obtain ⟨k2, p2, h0, e2, -⟩ := h0.dropAtom (a := pos% «verify_tables» "group_order" + 1) (stmtAt_sound h2)
   obtain ⟨k3, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h3)
   obtain ⟨k4, p4, h0, e4, -⟩ := h0.dropAtom (a := pos% «verify_tables» "g_zc_n") (stmtAt_sound h4)
   rw [e2, e4, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h5)]
@@ -103,7 +106,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
       tvt.Valid coreProgram rd
         (([val% «verify_sub» "fs0@2", val% «verify_sub» "cursor@1", val% «verify_sub» "pi_0", val% «verify_sub» "pi_1",
           val% «verify_sub» "zeta", val% «verify_sub» "g_bus_mu", val% «verify_sub» "dims_g", val% «verify_sub» "table_rows",
-          val% «verify_sub» "g_squares", val% «verify_sub» "fs0@3~7", val% «verify_sub» "challenge@6",
+          val% «verify_sub» "g_squares", val% «verify_sub» "fp_w", val% «verify_sub» "beta",
           val% «verify_sub» "claim_pool", val% «verify_sub» "chi", val% «verify_sub» "idx_tab",
           val% «verify_sub» "gkr_leaves", val% «verify_sub» "stream"].map V.n).map σ)
         (((List.range 6).map fun k => V.n ((val% «verify_sub» "fs0@3") + k)).map σ) ∧
@@ -121,9 +124,9 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
   have h0 := Memory.Tree.retKids hv find_vsub
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨q1, h0, m1⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
-  obtain ⟨q2, p2, h0, e2, m2⟩ := h0.dropAtom (a := 8) (stmtAt_sound h2)
+  obtain ⟨q2, p2, h0, e2, m2⟩ := h0.dropAtom (a := pos% «verify_sub» "stream" + 1) (stmtAt_sound h2)
   obtain ⟨q3, h0, m3⟩ := h0.dropMute noWitS_mute (segOk_parts h3)
-  obtain ⟨q4, p4, h0, e4, m4⟩ := h0.dropAtom (a := 111) (stmtAt_sound h4)
+  obtain ⟨q4, p4, h0, e4, m4⟩ := h0.dropAtom (a := pos% «verify_sub» "kappa_base" - 1) (stmtAt_sound h4)
   obtain ⟨q5, h0, m5⟩ := h0.dropMute noWitS_mute (segOk_parts h5)
   obtain ⟨tcp, qa, p6, ncp, vcp, h0, e6, icp, m6⟩ := h0.dropCall (a := pos% «verify_sub» "g_total") (stmtAt_sound h6)
   obtain ⟨q6, h0, m7⟩ := h0.dropMute noWitS_mute (segOk_parts h7)

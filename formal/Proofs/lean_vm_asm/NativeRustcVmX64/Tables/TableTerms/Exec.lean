@@ -8,6 +8,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Evaluate.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadScalars.Names
+import NativeRustcVm.Tables.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.TableTerms
 public meta import NativeRustcVmX64.Rodata
 
@@ -26,6 +27,8 @@ namespace NativeRustcVmX64.Tables.TableTerms
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.TableTerms
 open NativeRustcVmX64.Transcript NativeRustcVmX64.Tables.Body
+open NativeRustcVm.Layout (formBufBytes)
+open NativeRustcVm.Tables (tableEvalBytes)
 
 @[expose] public section
 
@@ -45,10 +48,11 @@ def tabS : SState :=
   init [280, 32] [(.rsp, .ptr 0 8)] [] [] [(.bin .add .W64 (.reg .rsi) (.label tablesL), 1, 0)]
 
 /-- Table `i`'s evaluations' entry, at R13. -/
-def evS : SState := init [280, 4024] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 0)]
+def evS : SState := init [280, lit% tableEvalBytes] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 0)]
 
 /-- Table `i`'s three forms, RBX past the first two and the third's length. -/
-def formS : SState := init [280, 23736] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, 15832)]
+def formS : SState := init [280, lit% (3 * formBufBytes)] [(.rsp, .ptr 0 8)] [] []
+    [(.reg .rbx, 1, lit% (2 * formBufBytes + 8))]
 
 /-- RBX at the frame's second form value. -/
 def valS : SState := init [280] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 0, 176)]

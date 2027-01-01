@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.VerifySub.CompleteA
 public import LeanVM.Guest.B1.VerifySub.C.Oracle
 public import LeanVM.Guest.Exact.Defs
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The obligations on the oracle
@@ -27,6 +29,8 @@ are the oracle's (`vs_oracle_static`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
@@ -48,7 +52,7 @@ noncomputable def vsσAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (args :
 out-of-domain value's), each the limb of its product. -/
 def vsLimbHints : List Atom :=
   (List.range 9).map fun k ↦
-    .hint (.limbs (.n (if k < 8 then vsRB k + 2 else 370)) [.n (if k < 8 then vsRB k + 3 else 371)])
+    .hint (.limbs (.n (if k < 8 then vsRB k + 2 else v% "x@11~1")) [.n (if k < 8 then vsRB k + 3 else v% "x@11_hi")])
 
 /-- **`verify_sub`'s node's valuation**: the oracle's at some frame pointer, words and callees' results
 satisfying their `Out`s, on a memory holding the frame runs and the own buffers. -/
@@ -74,8 +78,8 @@ theorem vsQnV_limbExact {bytecode : List K} {iv : Digest256} {c : Child} {S : Ch
 
 /-- **The body's facts on the oracle's valuation**: on callees' results satisfying their `Out`s and a
 memory holding the frame runs, the own buffers, the caller's words and the callees' buffers, some words
-`kw` make the dispatches resolve, the limb hints exact, the body hold, the frames match the callees and every load read the
-caller's words, the frame runs, the own buffers or a callee's buffer. -/
+`kw` make the dispatches resolve, the limb hints exact, the body hold, the frames match the callees and every load read
+the caller's words, the frame runs, the own buffers or a callee's buffer. -/
 def VsBodyOk {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) (fs : FnId → ℕ)
     (cert : FnId → V → ℕ) (κ : ℕ) (sqE : ℕ) (Q : ℕ → VsKidSlots) (own : ℕ → List (List E)) (Lin : Main.Layout)
     (args : List E) : Prop :=

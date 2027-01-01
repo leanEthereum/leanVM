@@ -45,9 +45,9 @@ variable {cert : FnId → V → ℕ}
 
 /-- Lane `i` of a root, read off a claim's bytes. -/
 theorem claim_root_lane (v nb : UInt8) (root : Digest320) (rest : Bytes) {i : ℕ} (hi : i < 5) :
-    LeanVM.Guest.Prover.lowBytesWord
-        (((v :: nb :: (digestBytes root ++ rest)).drop (2 + 8 * i)).take 8) =
+    E.ofBytes (((v :: nb :: (digestBytes root ++ rest)).drop (2 + 8 * i)).take 8) =
       word ((rootNats root).getD i 0) 0 := by
+  rw [LeanVM.Guest.Prover.ofBytes_low (by simp)]
   have e1 : (v :: nb :: (digestBytes root ++ rest)).drop (2 + 8 * i) =
       (digestBytes root ++ rest).drop (8 * i) := by
     rw [show 2 + 8 * i = 8 * i + 1 + 1 by omega, List.drop_succ_cons, List.drop_succ_cons]
@@ -309,8 +309,8 @@ omit hsz hrs in
 theorem claimRec_value :
     (claimRecOf claim).cells =
       digestLanes claim.commitment.root ++ [claim.value] ++
-        (digestEven (claimRecOf claim).seed ++ digestLanes (claimRecOf claim).hash) := by
-  rw [ClaimRec.cells, List.append_assoc _ (digestEven _)]
+        (digestCells0 (claimRecOf claim).seed ++ digestLanes (claimRecOf claim).hash) := by
+  rw [ClaimRec.cells, List.append_assoc _ (digestCells0 _)]
   rfl
 
 /-- **The last three cells of a claim of an even size**, as `lean_pcs_odd_value` writes them from

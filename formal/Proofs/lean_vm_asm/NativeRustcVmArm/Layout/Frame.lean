@@ -93,6 +93,35 @@ theorem Frame.of_block [Labels] {m0 st st' : MachineData} {F S : Nat} {slots : L
     exact hb.regs r hr' hn
   · rw [hst p fun h ↦ hp (Or.inr (frame_in_stack hS hF h))]; exact hb.same p hp
 
+/-- **A block writing only into region 0** (`b`, `len`), inside the outputs or the stack and apart
+from the slots, keeps a frame. -/
+theorem Frame.of_region [Labels] {m0 st st' : MachineData} {F S : Nat} {sl : List (Nat × XReg)}
+    {R : BitVec 64 → Prop} {b : BitVec 64} {len : Nat} {rs : List (BitVec 64 × Nat)}
+    {S₀ S₁ : SState} (hb : Frame m0 F S sl R st)
+    (hm₀ : Match (Env.ofMachine st ((b, len) :: rs)) S₀ st)
+    (hm : Match (Env.ofMachine st ((b, len) :: rs)) S₁ st')
+    (hwf : (Env.ofMachine st ((b, len) :: rs)).WF)
+    (hk : keepsAll S₀ { S₁ with mem := [] } (calleeRegs.filter fun r ↦ !inSlots sl r) = true)
+    (hw : ∀ w ∈ S₁.mem, w.r = 0 ∧ w.off + w.n ≤ len)
+    (hR : ∀ p, InRange b len p → R p ∨ InRange (stackBelow m0 S) S p)
+    (hslot : ∀ q ∈ sl, ∀ i < 8,
+      ¬InRange b len (fbase m0 F + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 i)) :
+    Frame m0 F S sl R st' := by
+  simp only [keepsAll, Bool.and_eq_true, List.all_eq_true, beq_iff_eq, List.isEmpty_iff] at hk
+  obtain ⟨⟨hr, hsp⟩, -⟩ := hk
+  have hsame := same_of_region hm hwf (r := 0) rfl hw
+  refine ⟨?_, fun q hq i hi ↦ ?_, fun r hr' hn ↦ ?_, fun p hp ↦ ?_,
+    fun p hp ↦ hm.kept hwf _ (hb.kept p hp)⟩
+  · rw [Match.sp_eq hm₀ hm hsp]; exact hb.sp
+  · simp only [List.length_map, List.length_range] at hi
+    rw [hsame _ (hslot q hq i (by simpa using hi))]; exact hb.frame q hq i hi
+  · obtain ⟨hs, he⟩ := hr r (List.mem_filter.mpr ⟨mem_calleeRegs hr', by
+      rw [inSlots_false hn]; rfl⟩)
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hs
+    rw [Match.reg_eq hm₀ hm hv (he.trans hv)]
+    exact hb.regs r hr' hn
+  · rw [hsame p fun h ↦ hp (hR p h)]; exact hb.same p hp
+
 /-- **A call** keeping the callee-saved registers, SP and the mapped bytes, changing memory only
 where `Rc` holds: in the outputs or the stack, but not the slots. -/
 theorem Frame.call {m0 st st' : MachineData} {F S : Nat} {slots : List (Nat × XReg)}
@@ -299,8 +328,9 @@ theorem rodataAt_callee [Labels] {m0 st : MachineData} {F S n' : Nat} {R : BitVe
 /-- **A block writing in the frame below `lo`** (region 0) changes nothing outside the frame nor
 the slots above `lo`. -/
 theorem frame_write [Labels] {m0 st st' : MachineData} {F S lo : Nat} {S1 : SState}
-    (hS : StackOk m0 S) (hF : F ≤ S) (hm : Match (Env.ofMachine st [(fbase m0 F, F)]) S1 st')
-    (hwf : (Env.ofMachine st [(fbase m0 F, F)]).WF) (hw : ∀ w ∈ S1.mem, w.r = 0 ∧ w.off + w.n ≤ lo)
+    {rs : List (BitVec 64 × Nat)}
+    (hS : StackOk m0 S) (hF : F ≤ S) (hm : Match (Env.ofMachine st ((fbase m0 F, F) :: rs)) S1 st')
+    (hwf : (Env.ofMachine st ((fbase m0 F, F) :: rs)).WF) (hw : ∀ w ∈ S1.mem, w.r = 0 ∧ w.off + w.n ≤ lo)
     (hlo : lo ≤ F) {slots : List (Nat × XReg)} (hsl : ∀ q ∈ slots, lo ≤ q.1 ∧ q.1 + 8 ≤ F) :
     (∀ p, ¬InRange (fbase m0 F) F p → st'.dmem.get? p = st.dmem.get? p) ∧
     (∀ q ∈ slots, ∀ i < 8, st'.dmem.get? (fbase m0 F + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 i) =

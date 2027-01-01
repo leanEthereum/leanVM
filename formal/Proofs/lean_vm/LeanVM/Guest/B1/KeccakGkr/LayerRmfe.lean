@@ -8,7 +8,8 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.keccak_layer__L
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 public import LeanVM.Guest.B1.KeccakGkr.Lib
 public import LeanVM.Protocol.Keccak.Rmfe
 import LeanVM.Core.Value.Bits
@@ -18,8 +19,8 @@ import Mathlib.Data.Nat.Bitwise
 /-!
 # The instance weights
 
-The two specializations of `keccak_layer` share this block up to an offset `o` of their values
-(`LayOff`: `127` for `__L0`, `142` for `__L1`; `s` the value `o + 482`, `out` the parameter `8`): the powers `s^0 .. s^5`, the eight factors
+The two specializations of `keccak_layer` share this block up to the value it starts from, the point `s` (`LayS`): the
+powers `s^0 .. s^5`, the eight factors
 (`KECCAK_FAC_START`, `KECCAK_FAC_IDX`), their products (`KECCAK_EMB_A`, `KECCAK_EMB_B`), the
 embeddings stored (`KECCAK_EMB_OUT`) and summed. Its values are binary polynomials in `s` (`Mask`); by
 kernel evaluation (`rmfeCheck`) the sixteen stored at `out[6 + i]` are the embeddings
@@ -31,8 +32,8 @@ kernel evaluation (`rmfeCheck`) the sixteen stored at `out[6 + i]` are the embed
 # Polynomials in `s` over the bits
 
 The instance weights of a layer are sums of powers of the challenge `s`, combined at
-compile time by `x·` (a product with `s`), `+` and products of such polynomials. A polynomial over `GF(2)` is a bit mask `m`;
-its value at `s` is `pe m s = Σ_b [bit b of m] s^b`, and `+` is `xor` (characteristic two) and `s·`
+compile time by `x·` (a product with `s`), `+` and products of such polynomials. A polynomial over `GF(2)` is a bit
+mask `m`; its value at `s` is `pe m s = Σ_b [bit b of m] s^b`, and `+` is `xor` (characteristic two) and `s·`
 a shift (`pe_xor`, `pe_shl`), a product of two a carry-less product (`clmul`, `pe_clmul`).
 
 `maskRun sv st block` walks a block of constants `1`, additions, products with the value `sv` or
@@ -288,6 +289,8 @@ end LeanVM.Guest.B1.VerifySub
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "keccak_layer__L1"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
@@ -296,135 +299,135 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-/-- The block from `s = o + 482` (`o` the specialization's offset). -/
-def rmfeBlockT (o : ℕ) : List Stmt :=
-  [.atom (.const (.n (o + 483)) (word 1 0)),
-    .atom (.copy (.n (o + 484)) (.n (o + 482))),
-    .atom (.mul (.n (o + 485)) (.n (o + 484)) (.n (o + 482))),
-    .atom (.mul (.n (o + 486)) (.n (o + 485)) (.n (o + 482))),
-    .atom (.mul (.n (o + 487)) (.n (o + 486)) (.n (o + 482))),
-    .atom (.mul (.n (o + 488)) (.n (o + 487)) (.n (o + 482))),
-    .atom (.copy (.n (o + 489)) (.n (o + 484))),
-    .atom (.add (.n (o + 490)) (.n (o + 483)) (.n (o + 484))),
-    .atom (.copy (.n (o + 491)) (.n (o + 490))),
-    .atom (.add (.n (o + 492)) (.n (o + 483)) (.n (o + 484))),
-    .atom (.add (.n (o + 493)) (.n (o + 492)) (.n (o + 485))),
-    .atom (.copy (.n (o + 494)) (.n (o + 493))),
-    .atom (.add (.n (o + 495)) (.n (o + 483)) (.n (o + 484))),
-    .atom (.add (.n (o + 496)) (.n (o + 495)) (.n (o + 486))),
-    .atom (.copy (.n (o + 497)) (.n (o + 496))),
-    .atom (.add (.n (o + 498)) (.n (o + 483)) (.n (o + 485))),
-    .atom (.add (.n (o + 499)) (.n (o + 498)) (.n (o + 486))),
-    .atom (.copy (.n (o + 500)) (.n (o + 499))),
-    .atom (.add (.n (o + 501)) (.n (o + 483)) (.n (o + 485))),
-    .atom (.add (.n (o + 502)) (.n (o + 501)) (.n (o + 488))),
-    .atom (.copy (.n (o + 503)) (.n (o + 502))),
-    .atom (.add (.n (o + 504)) (.n (o + 483)) (.n (o + 486))),
-    .atom (.add (.n (o + 505)) (.n (o + 504)) (.n (o + 488))),
-    .atom (.copy (.n (o + 506)) (.n (o + 505))),
-    .atom (.add (.n (o + 507)) (.n (o + 483)) (.n (o + 484))),
-    .atom (.add (.n (o + 508)) (.n (o + 507)) (.n (o + 485))),
-    .atom (.add (.n (o + 509)) (.n (o + 508)) (.n (o + 486))),
-    .atom (.add (.n (o + 510)) (.n (o + 509)) (.n (o + 488))),
-    .atom (.copy (.n (o + 511)) (.n (o + 510))),
-    .atom (.mul (.n (o + 512)) (.n (o + 489)) (.n (o + 491))),
-    .atom (.mul (.n (o + 513)) (.n (o + 497)) (.n (o + 500))),
-    .atom (.mul (.n (o + 514)) (.n (o + 503)) (.n (o + 512))),
-    .atom (.mul (.n (o + 515)) (.n (o + 506)) (.n (o + 511))),
-    .atom (.mul (.n (o + 516)) (.n (o + 491)) (.n (o + 513))),
-    .atom (.mul (.n (o + 517)) (.n (o + 489)) (.n (o + 514))),
-    .atom (.mul (.n (o + 518)) (.n (o + 513)) (.n (o + 515))),
-    .atom (.mul (.n (o + 519)) (.n (o + 516)) (.n (o + 517))),
-    .atom (.mul (.n (o + 520)) (.n (o + 497)) (.n (o + 515))),
-    .atom (.mul (.n (o + 521)) (.n (o + 489)) (.n (o + 506))),
-    .atom (.mul (.n (o + 522)) (.n (o + 489)) (.n (o + 518))),
-    .atom (.mul (.n (o + 523)) (.n (o + 491)) (.n (o + 500))),
-    .atom (.mul (.n (o + 524)) (.n (o + 491)) (.n (o + 511))),
-    .atom (.mul (.n (o + 525)) (.n (o + 494)) (.n (o + 514))),
-    .atom (.mul (.n (o + 526)) (.n (o + 515)) (.n (o + 523))),
-    .atom (.mul (.n (o + 527)) (.n (o + 519)) (.n (o + 521))),
-    .atom (.mul (.n (o + 528)) (.n (o + 489)) (.n (o + 527))),
-    .atom (.mul (.n (o + 529)) (.n (o + 491)) (.n (o + 514))),
-    .atom (.mul (.n (o + 530)) (.n (o + 491)) (.n (o + 527))),
-    .atom (.mul (.n (o + 531)) (.n (o + 503)) (.n (o + 515))),
-    .atom (.mul (.n (o + 532)) (.n (o + 503)) (.n (o + 522))),
-    .atom (.mul (.n (o + 533)) (.n (o + 506)) (.n (o + 513))),
-    .atom (.mul (.n (o + 534)) (.n (o + 511)) (.n (o + 519))),
-    .atom (.mul (.n (o + 535)) (.n (o + 512)) (.n (o + 516))),
-    .atom (.mul (.n (o + 536)) (.n (o + 512)) (.n (o + 518))),
-    .atom (.mul (.n (o + 537)) (.n (o + 512)) (.n (o + 522))),
-    .atom (.mul (.n (o + 538)) (.n (o + 514)) (.n (o + 516))),
-    .atom (.mul (.n (o + 539)) (.n (o + 514)) (.n (o + 518))),
-    .atom (.mul (.n (o + 540)) (.n (o + 514)) (.n (o + 520))),
-    .atom (.mul (.n (o + 541)) (.n (o + 516)) (.n (o + 531))),
-    .atom (.mul (.n (o + 542)) (.n (o + 517)) (.n (o + 526))),
-    .atom (.mul (.n (o + 543)) (.n (o + 519)) (.n (o + 524))),
-    .atom (.mul (.n (o + 544)) (.n (o + 520)) (.n (o + 525))),
-    .atom (.mul (.n (o + 545)) (.n (o + 520)) (.n (o + 535))),
-    .atom (.mul (.n (o + 546)) (.n (o + 524)) (.n (o + 538))),
-    .atom (.mul (.n (o + 547)) (.n (o + 525)) (.n (o + 533))),
-    .atom (.mul (.n (o + 548)) (.n (o + 526)) (.n (o + 529))),
-    .atom (.load (.n (o + 541)) (.n (valf% «keccak_layer» "out")) 6),
-    .atom (.load (.n (o + 532)) (.n (valf% «keccak_layer» "out")) 7),
-    .atom (.add (.n (o + 549)) (.n (o + 541)) (.n (o + 532))),
-    .atom (.load (.n (o + 548)) (.n (valf% «keccak_layer» "out")) 8),
-    .atom (.add (.n (o + 550)) (.n (o + 549)) (.n (o + 548))),
-    .atom (.load (.n (o + 542)) (.n (valf% «keccak_layer» "out")) 9),
-    .atom (.add (.n (o + 551)) (.n (o + 550)) (.n (o + 542))),
-    .atom (.load (.n (o + 544)) (.n (valf% «keccak_layer» "out")) 10),
-    .atom (.add (.n (o + 552)) (.n (o + 551)) (.n (o + 544))),
-    .atom (.load (.n (o + 540)) (.n (valf% «keccak_layer» "out")) 11),
-    .atom (.add (.n (o + 553)) (.n (o + 552)) (.n (o + 540))),
-    .atom (.load (.n (o + 536)) (.n (valf% «keccak_layer» "out")) 12),
-    .atom (.add (.n (o + 554)) (.n (o + 553)) (.n (o + 536))),
-    .atom (.load (.n (o + 545)) (.n (valf% «keccak_layer» "out")) 13),
-    .atom (.add (.n (o + 555)) (.n (o + 554)) (.n (o + 545))),
-    .atom (.load (.n (o + 537)) (.n (valf% «keccak_layer» "out")) 14),
-    .atom (.add (.n (o + 556)) (.n (o + 555)) (.n (o + 537))),
-    .atom (.load (.n (o + 546)) (.n (valf% «keccak_layer» "out")) 15),
-    .atom (.add (.n (o + 557)) (.n (o + 556)) (.n (o + 546))),
-    .atom (.load (.n (o + 534)) (.n (valf% «keccak_layer» "out")) 16),
-    .atom (.add (.n (o + 558)) (.n (o + 557)) (.n (o + 534))),
-    .atom (.load (.n (o + 543)) (.n (valf% «keccak_layer» "out")) 17),
-    .atom (.add (.n (o + 559)) (.n (o + 558)) (.n (o + 543))),
-    .atom (.load (.n (o + 530)) (.n (valf% «keccak_layer» "out")) 18),
-    .atom (.add (.n (o + 560)) (.n (o + 559)) (.n (o + 530))),
-    .atom (.load (.n (o + 528)) (.n (valf% «keccak_layer» "out")) 19),
-    .atom (.add (.n (o + 561)) (.n (o + 560)) (.n (o + 528))),
-    .atom (.load (.n (o + 547)) (.n (valf% «keccak_layer» "out")) 20),
-    .atom (.add (.n (o + 562)) (.n (o + 561)) (.n (o + 547))),
-    .atom (.load (.n (o + 539)) (.n (valf% «keccak_layer» "out")) 21),
-    .atom (.add (.n (o + 563)) (.n (o + 562)) (.n (o + 539))),
-    .atom (.load (.n (o + 563)) (.n (valf% «keccak_layer» "out")) 1)]
+/-- The block from the value `s`, the point. -/
+def rmfeBlockT (s : ℕ) : List Stmt :=
+  [.atom (.const (.n (s + 1)) (word 1 0)),
+    .atom (.copy (.n (s + 2)) (.n s)),
+    .atom (.mul (.n (s + 3)) (.n (s + 2)) (.n s)),
+    .atom (.mul (.n (s + 4)) (.n (s + 3)) (.n s)),
+    .atom (.mul (.n (s + 5)) (.n (s + 4)) (.n s)),
+    .atom (.mul (.n (s + 6)) (.n (s + 5)) (.n s)),
+    .atom (.copy (.n (s + 7)) (.n (s + 2))),
+    .atom (.add (.n (s + 8)) (.n (s + 1)) (.n (s + 2))),
+    .atom (.copy (.n (s + 9)) (.n (s + 8))),
+    .atom (.add (.n (s + 10)) (.n (s + 1)) (.n (s + 2))),
+    .atom (.add (.n (s + 11)) (.n (s + 10)) (.n (s + 3))),
+    .atom (.copy (.n (s + 12)) (.n (s + 11))),
+    .atom (.add (.n (s + 13)) (.n (s + 1)) (.n (s + 2))),
+    .atom (.add (.n (s + 14)) (.n (s + 13)) (.n (s + 4))),
+    .atom (.copy (.n (s + 15)) (.n (s + 14))),
+    .atom (.add (.n (s + 16)) (.n (s + 1)) (.n (s + 3))),
+    .atom (.add (.n (s + 17)) (.n (s + 16)) (.n (s + 4))),
+    .atom (.copy (.n (s + 18)) (.n (s + 17))),
+    .atom (.add (.n (s + 19)) (.n (s + 1)) (.n (s + 3))),
+    .atom (.add (.n (s + 20)) (.n (s + 19)) (.n (s + 6))),
+    .atom (.copy (.n (s + 21)) (.n (s + 20))),
+    .atom (.add (.n (s + 22)) (.n (s + 1)) (.n (s + 4))),
+    .atom (.add (.n (s + 23)) (.n (s + 22)) (.n (s + 6))),
+    .atom (.copy (.n (s + 24)) (.n (s + 23))),
+    .atom (.add (.n (s + 25)) (.n (s + 1)) (.n (s + 2))),
+    .atom (.add (.n (s + 26)) (.n (s + 25)) (.n (s + 3))),
+    .atom (.add (.n (s + 27)) (.n (s + 26)) (.n (s + 4))),
+    .atom (.add (.n (s + 28)) (.n (s + 27)) (.n (s + 6))),
+    .atom (.copy (.n (s + 29)) (.n (s + 28))),
+    .atom (.mul (.n (s + 30)) (.n (s + 7)) (.n (s + 9))),
+    .atom (.mul (.n (s + 31)) (.n (s + 15)) (.n (s + 18))),
+    .atom (.mul (.n (s + 32)) (.n (s + 21)) (.n (s + 30))),
+    .atom (.mul (.n (s + 33)) (.n (s + 24)) (.n (s + 29))),
+    .atom (.mul (.n (s + 34)) (.n (s + 9)) (.n (s + 31))),
+    .atom (.mul (.n (s + 35)) (.n (s + 7)) (.n (s + 32))),
+    .atom (.mul (.n (s + 36)) (.n (s + 31)) (.n (s + 33))),
+    .atom (.mul (.n (s + 37)) (.n (s + 34)) (.n (s + 35))),
+    .atom (.mul (.n (s + 38)) (.n (s + 15)) (.n (s + 33))),
+    .atom (.mul (.n (s + 39)) (.n (s + 7)) (.n (s + 24))),
+    .atom (.mul (.n (s + 40)) (.n (s + 7)) (.n (s + 36))),
+    .atom (.mul (.n (s + 41)) (.n (s + 9)) (.n (s + 18))),
+    .atom (.mul (.n (s + 42)) (.n (s + 9)) (.n (s + 29))),
+    .atom (.mul (.n (s + 43)) (.n (s + 12)) (.n (s + 32))),
+    .atom (.mul (.n (s + 44)) (.n (s + 33)) (.n (s + 41))),
+    .atom (.mul (.n (s + 45)) (.n (s + 37)) (.n (s + 39))),
+    .atom (.mul (.n (s + 46)) (.n (s + 7)) (.n (s + 45))),
+    .atom (.mul (.n (s + 47)) (.n (s + 9)) (.n (s + 32))),
+    .atom (.mul (.n (s + 48)) (.n (s + 9)) (.n (s + 45))),
+    .atom (.mul (.n (s + 49)) (.n (s + 21)) (.n (s + 33))),
+    .atom (.mul (.n (s + 50)) (.n (s + 21)) (.n (s + 40))),
+    .atom (.mul (.n (s + 51)) (.n (s + 24)) (.n (s + 31))),
+    .atom (.mul (.n (s + 52)) (.n (s + 29)) (.n (s + 37))),
+    .atom (.mul (.n (s + 53)) (.n (s + 30)) (.n (s + 34))),
+    .atom (.mul (.n (s + 54)) (.n (s + 30)) (.n (s + 36))),
+    .atom (.mul (.n (s + 55)) (.n (s + 30)) (.n (s + 40))),
+    .atom (.mul (.n (s + 56)) (.n (s + 32)) (.n (s + 34))),
+    .atom (.mul (.n (s + 57)) (.n (s + 32)) (.n (s + 36))),
+    .atom (.mul (.n (s + 58)) (.n (s + 32)) (.n (s + 38))),
+    .atom (.mul (.n (s + 59)) (.n (s + 34)) (.n (s + 49))),
+    .atom (.mul (.n (s + 60)) (.n (s + 35)) (.n (s + 44))),
+    .atom (.mul (.n (s + 61)) (.n (s + 37)) (.n (s + 42))),
+    .atom (.mul (.n (s + 62)) (.n (s + 38)) (.n (s + 43))),
+    .atom (.mul (.n (s + 63)) (.n (s + 38)) (.n (s + 53))),
+    .atom (.mul (.n (s + 64)) (.n (s + 42)) (.n (s + 56))),
+    .atom (.mul (.n (s + 65)) (.n (s + 43)) (.n (s + 51))),
+    .atom (.mul (.n (s + 66)) (.n (s + 44)) (.n (s + 47))),
+    .atom (.load (.n (s + 59)) (.n v% "out") 6),
+    .atom (.load (.n (s + 50)) (.n v% "out") 7),
+    .atom (.add (.n (s + 67)) (.n (s + 59)) (.n (s + 50))),
+    .atom (.load (.n (s + 66)) (.n v% "out") 8),
+    .atom (.add (.n (s + 68)) (.n (s + 67)) (.n (s + 66))),
+    .atom (.load (.n (s + 60)) (.n v% "out") 9),
+    .atom (.add (.n (s + 69)) (.n (s + 68)) (.n (s + 60))),
+    .atom (.load (.n (s + 62)) (.n v% "out") 10),
+    .atom (.add (.n (s + 70)) (.n (s + 69)) (.n (s + 62))),
+    .atom (.load (.n (s + 58)) (.n v% "out") 11),
+    .atom (.add (.n (s + 71)) (.n (s + 70)) (.n (s + 58))),
+    .atom (.load (.n (s + 54)) (.n v% "out") 12),
+    .atom (.add (.n (s + 72)) (.n (s + 71)) (.n (s + 54))),
+    .atom (.load (.n (s + 63)) (.n v% "out") 13),
+    .atom (.add (.n (s + 73)) (.n (s + 72)) (.n (s + 63))),
+    .atom (.load (.n (s + 55)) (.n v% "out") 14),
+    .atom (.add (.n (s + 74)) (.n (s + 73)) (.n (s + 55))),
+    .atom (.load (.n (s + 64)) (.n v% "out") 15),
+    .atom (.add (.n (s + 75)) (.n (s + 74)) (.n (s + 64))),
+    .atom (.load (.n (s + 52)) (.n v% "out") 16),
+    .atom (.add (.n (s + 76)) (.n (s + 75)) (.n (s + 52))),
+    .atom (.load (.n (s + 61)) (.n v% "out") 17),
+    .atom (.add (.n (s + 77)) (.n (s + 76)) (.n (s + 61))),
+    .atom (.load (.n (s + 48)) (.n v% "out") 18),
+    .atom (.add (.n (s + 78)) (.n (s + 77)) (.n (s + 48))),
+    .atom (.load (.n (s + 46)) (.n v% "out") 19),
+    .atom (.add (.n (s + 79)) (.n (s + 78)) (.n (s + 46))),
+    .atom (.load (.n (s + 65)) (.n v% "out") 20),
+    .atom (.add (.n (s + 80)) (.n (s + 79)) (.n (s + 65))),
+    .atom (.load (.n (s + 57)) (.n v% "out") 21),
+    .atom (.add (.n (s + 81)) (.n (s + 80)) (.n (s + 57))),
+    .atom (.load (.n (s + 81)) (.n v% "out") 1)]
 
 /-- The values stored at `out[6 + i]`. -/
 def rmfeStores : List ℕ :=
-  [541, 532, 548, 542, 544, 540, 536, 545, 537, 546, 534, 543, 530, 528, 547, 539]
+  [59, 50, 66, 60, 62, 58, 54, 63, 55, 64, 52, 61, 48, 46, 65, 57]
 
 /-- The sum of the embeddings, as a mask. -/
 def embedXor : ℕ := embedLit.foldl (· ^^^ ·) 0
 
-/-- The block's offsets in `keccak_layer`'s two specializations: `352` (`__L1`), `354` (`__L0`). -/
-def LayOff (o : ℕ) : Prop := o = 352 ∨ o = 354
+/-- The point's value `s` in `keccak_layer`'s two specializations. -/
+def LayS (s : ℕ) : Prop := s = val% «keccak_layer__L1» "s" ∨ s = val% «keccak_layer__L0» "s"
 
 /-- The block's masks, checked. -/
-def rmfeCheck (o : ℕ) : Bool :=
-  match maskRun (.n (o + 482)) [(.n (o + 482), 2)] (rmfeBlockT o) with
-  | some st => (List.range 16).all (fun i ↦ st.lookup (.n (o + rmfeStores.getD i 0)) ==
-      some (embedLit.getD i 0)) && st.lookup (.n (o + 563)) == some embedXor
+def rmfeCheck (s : ℕ) : Bool :=
+  match maskRun (.n s) [(.n s, 2)] (rmfeBlockT s) with
+  | some st => (List.range 16).all (fun i ↦ st.lookup (.n (s + rmfeStores.getD i 0)) ==
+      some (embedLit.getD i 0)) && st.lookup (.n (s + 81)) == some embedXor
   | none => false
 
-theorem rmfeCheck_true {o : ℕ} (ho : LayOff o) : rmfeCheck o = true := by
+theorem rmfeCheck_true {s : ℕ} (ho : LayS s) : rmfeCheck s = true := by
   rcases ho with rfl | rfl <;> decide +kernel
 
-theorem rmfeBlock_atoms (o : ℕ) : (rmfeBlockT o).all isAtom = true := rfl
+theorem rmfeBlock_atoms (s : ℕ) : (rmfeBlockT s).all isAtom = true := rfl
 
-theorem rmfeBlock_stores {o : ℕ} (ho : LayOff o) : ∀ i < 16, (rmfeBlockT o).any (fun s ↦ stmtEqb s
-    (.atom (.load (.n (o + rmfeStores.getD i 0)) (.n (valf% «keccak_layer» "out")) (6 + i)))) = true := by
+theorem rmfeBlock_stores {s : ℕ} (ho : LayS s) : ∀ i < 16, (rmfeBlockT s).any (fun t ↦ stmtEqb t
+    (.atom (.load (.n (s + rmfeStores.getD i 0)) (.n v% "out") (6 + i)))) = true := by
   rcases ho with rfl | rfl <;> decide +kernel
 
-theorem rmfeBlock_kappa {o : ℕ} (ho : LayOff o) :
-    (rmfeBlockT o).any (fun s ↦ stmtEqb s (.atom (.load (.n (o + 563)) (.n (valf% «keccak_layer» "out")) 1))) = true := by
+theorem rmfeBlock_kappa {s : ℕ} (ho : LayS s) :
+    (rmfeBlockT s).any (fun t ↦ stmtEqb t (.atom (.load (.n (s + 81)) (.n v% "out") 1))) = true := by
   rcases ho with rfl | rfl <;> decide +kernel
 
 /-! ## The weights as masks -/
@@ -473,16 +476,16 @@ theorem sumE_keccakInstanceWeights (s : E) :
 
 /-- **The instance weights, stored**: if the block holds, the next
 claim's record holds `keccakInstanceWeights s` at `out[6 + i]` and their sum at `out[1]`. -/
-theorem rmfeBlock_holds {o : ℕ} (ho : LayOff o) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ (rmfeBlockT o) next kret) :
-    (∀ i < 16, LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) (6 + i)
-      ((keccakInstanceWeights (σ (.n (o + 482)))).getD i 0)) ∧
-    LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 1 (sumE (keccakInstanceWeights (σ (.n (o + 482))))) := by
+theorem rmfeBlock_holds {s : ℕ} (ho : LayS s) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (rmfeBlockT s) next kret) :
+    (∀ i < 16, LoadHolds rd (σ (.n v% "out")) (6 + i)
+      ((keccakInstanceWeights (σ (.n s))).getD i 0)) ∧
+    LoadHolds rd (σ (.n v% "out")) 1 (sumE (keccakInstanceWeights (σ (.n s)))) := by
   have hc := rmfeCheck_true ho
   unfold rmfeCheck at hc
   split at hc
   · rename_i st hst
-    have hok0 : MaskOk σ (σ (.n (o + 482))) [(.n (o + 482), 2)] := by
+    have hok0 : MaskOk σ (σ (.n s)) [(.n s, 2)] := by
       intro p hp
       rw [List.mem_singleton] at hp
       subst hp
@@ -491,10 +494,10 @@ theorem rmfeBlock_holds {o : ℕ} (ho : LayOff o) {next : Prop} {kret : List E �
     simp only [Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at hc
     obtain ⟨hst16, hk⟩ := hc
     refine ⟨fun i hi ↦ ?_, ?_⟩
-    · have hl := atom_of_block (rmfeBlock_atoms o) h _ (rmfeBlock_stores ho i hi)
+    · have hl := atom_of_block (rmfeBlock_atoms s) h _ (rmfeBlock_stores ho i hi)
       simp only [Atom.Holds] at hl
       rwa [hok.lookup (hst16 i hi), ← keccakInstanceWeights_getD_pe _ hi] at hl
-    · have hl := atom_of_block (rmfeBlock_atoms o) h _ (rmfeBlock_kappa ho)
+    · have hl := atom_of_block (rmfeBlock_atoms s) h _ (rmfeBlock_kappa ho)
       simp only [Atom.Holds] at hl
       rwa [hok.lookup hk, ← sumE_keccakInstanceWeights] at hl
   · cases hc

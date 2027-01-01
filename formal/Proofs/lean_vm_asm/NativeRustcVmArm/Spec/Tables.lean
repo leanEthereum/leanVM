@@ -11,7 +11,7 @@ public import NativeRustcVmArm.Rodata
 public import NativeRustcVm.Tables.Rep
 
 /-!
-# The contracts of `tables.rs`'s functions on AArch64 (phase 4)
+# The contracts of `tables.rs`'s functions on AArch64
 
 Each function uses the stack below SP (`<fn>Stack` bytes, its callees' included; `StackOk` in its
 precondition) and returns with the callee-saved registers and SP kept (`Saved`), no byte changed

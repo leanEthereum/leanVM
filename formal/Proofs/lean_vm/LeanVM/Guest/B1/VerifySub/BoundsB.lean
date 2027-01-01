@@ -16,6 +16,8 @@ public import LeanVM.Guest.B1.Terminal.KidsDepBP
 public import LeanVM.Guest.B1.Placement.CertifyAt
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Budget.Weighs
+import LeanVM.Guest.B1.VerifySub.C.Own
+import LeanVM.Guest.LitRef
 
 /-!
 # `verify_sub`'s bounds
@@ -60,7 +62,7 @@ structure VsWordsOs (fs : FnId → ℕ) extends VsWords fs where
   htl : ∀ f, fs (Memory.tailKey f) ≤ fs f
 
 /-- `verify_sub`'s own buffers' words, `vsSizes`' sum. -/
-abbrev vsOwnBufs : ℕ := 8872
+abbrev vsOwnBufs : ℕ := lit% vsSizes.sum
 
 /-- The buffers `verify_sub` hands `ring_switch_target`, beside its frame. -/
 abbrev rstBufs : ℕ := 72

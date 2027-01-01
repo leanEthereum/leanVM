@@ -67,7 +67,7 @@ Instruction & Operands & Semantics\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1,k_2]$ & $\loc{o}=k_0+k_1y+k_2y^2$\\
 \texttt{DEREF}         & $[o_1,o_2,o_3]$ & $\mem[\loc{o_1}\cdot o_2]=\loc{o_3}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}        & $\begin{array}[t]{@{}l@{}}[o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},\\ \;\:o_{\mathit{cap}},o_{\mathit{out}},o_{x_0},o_{x_1};\,F]\end{array}$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}        & $[o_0,\dots,o_9,o_{\mathit{out}};\,F]$ & one Keccak permutation (see below)\\
 \hline
 \end{tabularx}
 \end{center}
@@ -82,41 +82,41 @@ Instruction & Operands & Semantics\\
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and two value slots (below), and writes, in one write mode, the output state, its first two cells, or its first $20$ bytes placed in two or three cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell \texttt{KECCAK} reads or writes holds $16$ bytes, in its \emph{low limb} $c_0$ and its \emph{high limb} $c_1$, and its top limb $c_2$ is zero.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits.
 
-Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
+\emph{Bytes.} Byte $j$ of a lane is its bits $8j$ to $8j+7$, low bit first, and byte $j$ of a limb its coefficients of $x^{8j}$ to $x^{8j+7}$. A state is $200$ bytes, lane $0$ first. A word is $24$ bytes, limb $c_0$ first. It \emph{holds $n$ bytes} when its bytes after the first $n$ are zero.
+
+\emph{Input.} \texttt{KECCAK} reads the thirteen words that the references below name. The input state is the bytes that they hold, laid end to end. The \emph{input layout} gives the number of bytes that each word holds:
 \begin{center}
-\begin{tabular}{@{}llll@{}}
+\begin{tabular}{@{}l*{13}{c}@{}}
 \hline
-cell $k$ & read at & lanes, even layout & lanes, odd layout\\
+input layout & $o_0$ & $o_1$ & $o_2$ & $o_3$ & $o_4$ & $o_5$ & $o_6$ & $o_7$ & $o_8$ & $o_9$ & $\gen o_9$ & $\gen^{2}o_9$ & $\gen^{3}o_9$\\
 \hline
-$0$ & $\loc{o_{m_0}}$ & $(0,1)$ & $(\cdot,0)$\\
-$1\le k\le3$ & $\loc{o_{m_k}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
-$4\le k\le7$ & $\loc{\gen^{k-4}\cdot o_{\mathit{tail}}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
-$8$ & $\loc{o_{\mathit{b8}}}$ & $(16,\cdot)$ & $(15,16)$\\
-$9\le k\le12$ & $\loc{\gen^{k-9}\cdot o_{\mathit{cap}}}$ & $(2k-1,2k)$ & $(2k-1,2k)$\\
+$0$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$ & $16$ & $16$ & $16$ & $16$\\
+$1$ & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$\\
+$2$ & $16$ & $18$ & $8$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$3$ & $2$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$4$ & $6$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $10$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$5$ & $10$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $6$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$6$ & $14$ & $20$ & $20$ & $20$ & $20$ & $20$ & $20$ & $2$ & $0$ & $16$ & $16$ & $16$ & $16$\\
+$7$ & $18$ & $20$ & $20$ & $20$ & $20$ & $20$ & $18$ & $0$ & $0$ & $16$ & $16$ & $16$ & $16$\\
 \hline
 \end{tabular}
 \end{center}
-Cells $0$ to $8$ are the \emph{message cells}, cells $9$ to $12$ the capacity. The flags, the bits of $F$, choose the rest:
+\texttt{KECCAK} asserts that each word holds its number of bytes.
+
+\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$ They hold the first bytes of the output state, laid end to end, as many each as the \emph{output layout} gives:
 \begin{center}
-\begin{tabularx}{\textwidth}{@{}llX@{}}
+\begin{tabular}{@{}ll@{}}
 \hline
-flag & bit & effect\\
+output layout & bytes held by each word written\\
 \hline
-$\kflag{odd}$ & $0$ & read the message cells in the odd layout (else even)\\
-$\kflag{odd}_{\mathrm{out}}$ & $1$ & write the output in the odd layout (else even)\\
-$\kflag{val}$ & $2$ & read input bytes $42$ to $81$ from the two value slots (value read, below)\\
-$\kflag{state}$ & $3$ & write all thirteen cells\\
-$\kflag{two}$ & $4$ & write cells $0$ and $1$, the output's first $32$ bytes\\
-$\kflag{place}_{2c}$ & $5+c$, $c<8$ & write the output's first $20$ bytes at byte $2c$ of cells $0$ and $1$, or of cells $0$ to $2$ when $2c=14$ (placed write, below)\\
+$j<8$ & as in input layout $j$\\
+$8$ & $16$, $16$\\
+$9$ & $20$\\
+$10+p$, $p<5$ & $2+4p$, $18-4p$\\
 \hline
-\end{tabularx}
+\end{tabular}
 \end{center}
-The \emph{write modes} are $\kflag{state}$, $\kflag{two}$ and the placed writes $\kflag{place}_o$. A valid program (\S\ref{sec:e2e-bc}) sets no bit from $13$ on, exactly one write mode, $\kflag{odd}_{\mathrm{out}}$ only with $\kflag{state}$, and $\kflag{val}$ only with $\kflag{odd}=0$.
 
-The \emph{value slot} at $o_x$ is the two cells $\loc{o_x}$ and $\loc{\gen\cdot o_x}$, $32$ bytes. It holds a $20$-byte value at its bytes $0$ to $19$ (the first cell's two limbs and the low $32$ bits of the second's low limb) and zero at its bytes $20$ to $31$.
-
-\emph{Value read.} Under $\kflag{val}$, the input's bytes $42$ to $61$ are the value of the slot at $o_{x_0}$ and its bytes $62$ to $81$ the value of the slot at $o_{x_1}$. The message cells hold zero at these bytes. Without $\kflag{val}$, the four cells of both slots are zero.
-
-\emph{Placed write.} Under $\kflag{place}_o$, the written cells, three when $o=14$ and two otherwise, hold the output's first $20$ bytes at their bytes $o$ to $o+19$, counting $16$ bytes a cell. Their top limbs are zero, and nothing is asserted about their other bytes: $12$ over two cells, $28$ over three.
+\emph{Flags.} A valid program (\S\ref{sec:e2e-bc}) sets exactly two bits of $F$: bit $i$ for input layout $i$, and bit $8+j$ for output layout $j$.

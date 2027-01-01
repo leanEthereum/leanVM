@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.LeanPcs.PathPlacedMergeParts
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Exact.Free
+import Mathlib.Data.List.Basic
 
 /-!
 # `lean_pcs_path`, placed: a path that parts below the cap
@@ -193,8 +194,8 @@ theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigest
         ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d))) ∧
       [σ (.n (ppMergeY d X.w + 1)), σ (.n (ppMergeY d X.w + 2)), σ (.n (ppMergeY d X.w + 3)),
         σ (.n (ppMergeY d X.w + 4)), σ (.n (ppMergeY d X.w + 5)), σ (.n (ppMergeY d X.w + 6))] =
-        digestOdd ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ++
-          digestEven ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ∧
+        digestCells1 ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ++
+          digestCells0 ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ∧
       (ppB d ≠ 0 → σ (ppPartArg d X.w) = ptr (winNodeE cert (X.path j).leafIndex (P.leafE j)
         (ppI X.w d) (fps.getD (ppI X.w d - 1) 0))) ∧
       (∀ s ∈ mergePre d X.w, DispOk σ s) ∧
@@ -380,7 +381,7 @@ theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigest
         (List.range (X.runs j)).map fun v ↦
           (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v) := by
       rw [← flatMap_single]
-      exact flatMap_congr_mem fun v hv ↦
+      exact List.flatMap_congr fun v hv ↦
         (ite_eq_left (htk v)).trans (congrArg Prod.snd (hout v (List.mem_range.mp hv)).1)
     have e2 : (if (kid (X.runs j)).taken then (outs.getD (X.runs j) ([], [])).2 else []) = [] :=
       (ite_eq_left (htk _)).trans (congrArg Prod.snd hlast.1)
@@ -411,7 +412,7 @@ theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigest
   -- where a callee's node lies
   have hnodeReg : ∀ v ≤ ppI X.w d, ∀ i,
       RegionL [(winNodeE cert (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0),
-        digestOdd ((X.path j).nodes.getD (qw * v) default))] i →
+        digestCells1 ((X.path j).nodes.getD (qw * v) default))] i →
       RegionL L i ∨ ∃ u < v, RegionL (outs.getD u ([], [])).2 i := fun v hv i hi ↦ by
     by_cases h0 : v = 0
     · subst h0

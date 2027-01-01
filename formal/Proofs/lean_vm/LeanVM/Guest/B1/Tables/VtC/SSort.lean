@@ -24,8 +24,8 @@ import Mathlib.Tactic.Ring
 The honest buffers, for the memory's log-size `lm` and the tables' heights `τ` (`vtKg`: a group's
 log-size, `vtGsz`: its size in the exponent): `vtGKeyW` (`group_key`: `g^(RANK_STRIDE κ - b0)`),
 `vtGSizeW` (`group_size`), `vtGOrdW` (`group_order`: each side's groups sorted by `stackLe`,
-`vtOrd`, the push side's at `0 .. 9`, the pull side's at `10 .. 19` in the same order, the count side's at `20 .. 25`), `vtGBaseW` (`group_base`:
-the prefix sums of the sizes in that order, `vtGP`).
+`vtOrd`, the push side's at `0 .. 9`, the pull side's at `10 .. 19` in the same order, the count side's at `20 .. 25`),
+`vtGBaseW` (`group_base`: the prefix sums of the sizes in that order, `vtGP`).
 
 `rank0_ok`, `rank_ok`: a rank's statements hold from its equations and the memory; `boff_ok`: a
 group's block offsets. `vtS_sort`: statements `0 ..< s15.u0.s1#0` hold and every push and count block's
@@ -33,6 +33,8 @@ offset is its side's `stackOffsets` offset.
 -/
 
 namespace LeanVM.Guest.B1.Tables
+
+set_option guest.valFn "verify_tables"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -147,31 +149,31 @@ theorem goodL_iff : ∀ {l : List Stmt}, GoodL rd w σ l ↔ ∀ s ∈ l, GoodS 
 /-- **A side's first rank, honestly.** -/
 theorem rank0_ok (hlow : LowDefB 14 rd) {v R s gi : ℕ} (hv : 30 ≤ v)
     (hg : GoodL rd w σ (vtRank0T v R s))
-    (s0 : Atom.load (.n v) (.n (val% «verify_tables» "group_order")) R ∉ vtSL) (s8 : Atom.load (.n (v + 8)) (.n (v + 7)) 0 ∉ vtSL)
+    (s0 : Atom.load (.n v) (.n v% "group_order") R ∉ vtSL) (s8 : Atom.load (.n (v + 8)) (.n (v + 7)) 0 ∉ vtSL)
     (s12 : Atom.load (.n (v + 12)) (.n (v + 11)) 0 ∉ vtSL)
-    (hord : LoadHolds rd (σ (.n (val% «verify_tables» "group_order"))) R (gen ^ gi)) (hgi : gi ≤ 25)
-    (hside : LoadHolds rd (σ (.n (val% «verify_tables» "g_squares")) * gen ^ gi) 212 (word s 0))
-    {key sz : E} (hkey : LoadHolds rd (σ (.n (val% «verify_tables» "group_key")) * gen ^ gi) 0 key)
-    (hbase : LoadHolds rd (σ (.n (val% «verify_tables» "group_base")) * gen ^ gi) 0 1)
-    (hsz : LoadHolds rd (σ (.n (val% «verify_tables» "group_size")) * gen ^ gi) 0 sz) :
+    (hord : LoadHolds rd (σ (.n v% "group_order")) R (gen ^ gi)) (hgi : gi ≤ 25)
+    (hside : LoadHolds rd (σ (.n v% "g_squares") * gen ^ gi) 212 (word s 0))
+    {key sz : E} (hkey : LoadHolds rd (σ (.n v% "group_key") * gen ^ gi) 0 key)
+    (hbase : LoadHolds rd (σ (.n v% "group_base") * gen ^ gi) 0 1)
+    (hsz : LoadHolds rd (σ (.n v% "group_size") * gen ^ gi) 0 sz) :
     (∀ st ∈ vtRank0T v R s, VSH C rd σ st) ∧ σ (.n v) = gen ^ gi ∧ σ (.n (v + 8)) = key ∧
       σ (.n (v + 12)) = sz ∧ σ (.n (v + 9)) = 1 := by
   simp only [vtRank0T, GoodL, GoodS, fixNe, Good, and_true] at hg
   obtain ⟨g0, g1, g2, g3, g4, -, g6, g7, g8, g9, -, g11, g12⟩ := hg
-  simp only [show (val% «verify_tables» "g_squares") < v + 6 ∧ v < v + 6 from ⟨by omega, by omega⟩,
-    show (val% «verify_tables» "group_key") < v + 7 ∧ v < v + 7 from ⟨by omega, by omega⟩,
-    show (val% «verify_tables» "group_base") < v + 10 ∧ v < v + 10 from ⟨by omega, by omega⟩,
-    show (val% «verify_tables» "group_size") < v + 11 ∧ v < v + 11 from ⟨by omega, by omega⟩,
+  simp only [show v% "g_squares" < v + 6 ∧ v < v + 6 from ⟨by omega, by omega⟩,
+    show v% "group_key" < v + 7 ∧ v < v + 7 from ⟨by omega, by omega⟩,
+    show v% "group_base" < v + 10 ∧ v < v + 10 from ⟨by omega, by omega⟩,
+    show v% "group_size" < v + 11 ∧ v < v + 11 from ⟨by omega, by omega⟩,
     show v + 1 < v + 2 by omega, ↓reduceIte] at g4 g6 g9 g11 g2
   obtain ⟨r1, r2, r3⟩ := g2
   obtain ⟨ev, l0⟩ := read_of (g0.resolve_left s0) hord
   obtain ⟨hrc, -⟩ := rc_holds (κ := 14) hlow r1 r2 r3 ev (by rw [g1, vtWGrp_gen]) hgi
     (by norm_num)
-  have m6 : σ (.n (v + 6)) = σ (.n (val% «verify_tables» "g_squares")) * gen ^ gi := by rw [g4, ev]
-  have m7 : σ (.n (v + 7)) = σ (.n (val% «verify_tables» "group_key")) * gen ^ gi := by rw [g6, ev]
+  have m6 : σ (.n (v + 6)) = σ (.n v% "g_squares") * gen ^ gi := by rw [g4, ev]
+  have m7 : σ (.n (v + 7)) = σ (.n v% "group_key") * gen ^ gi := by rw [g6, ev]
   obtain ⟨e8, l8⟩ := read_of (g7.resolve_left s8) (by rw [m7]; exact hkey)
-  have m10 : σ (.n (v + 10)) = σ (.n (val% «verify_tables» "group_base")) * gen ^ gi := by rw [g9, ev]
-  have m11 : σ (.n (v + 11)) = σ (.n (val% «verify_tables» "group_size")) * gen ^ gi := by rw [g11, ev]
+  have m10 : σ (.n (v + 10)) = σ (.n v% "group_base") * gen ^ gi := by rw [g9, ev]
+  have m11 : σ (.n (v + 11)) = σ (.n v% "group_size") * gen ^ gi := by rw [g11, ev]
   obtain ⟨e12, l12⟩ := read_of (g12.resolve_left s12) (by rw [m11]; exact hsz)
   refine ⟨?_, ev, e8, e12, by rw [g8, word_one]⟩
   simp only [vtRank0T, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
@@ -185,24 +187,24 @@ theorem rank0_ok (hlow : LowDefB 14 rd) {v R s gi : ℕ} (hv : 30 ≤ v)
 /-- **A later rank, honestly**: the previous rank's key `g^(d+1)` times this one's. -/
 theorem rank_ok (hlow : LowDefB 14 rd) {v R s pk gin gi d : ℕ} (hv : 30 ≤ v) (hpk : pk < v)
     (hgin : gin < v) (hg : GoodL rd w σ (vtRankT v R s pk gin))
-    (s0 : Atom.load (.n v) (.n (val% «verify_tables» "group_order")) R ∉ vtSL) (s8 : Atom.load (.n (v + 8)) (.n (v + 7)) 0 ∉ vtSL)
+    (s0 : Atom.load (.n v) (.n v% "group_order") R ∉ vtSL) (s8 : Atom.load (.n (v + 8)) (.n (v + 7)) 0 ∉ vtSL)
     (s18 : Atom.load (.n (v + 18)) (.n (v + 17)) 0 ∉ vtSL)
-    (hord : LoadHolds rd (σ (.n (val% «verify_tables» "group_order"))) R (gen ^ gi)) (hgi : gi ≤ 25)
-    (hside : LoadHolds rd (σ (.n (val% «verify_tables» "g_squares")) * gen ^ gi) 212 (word s 0))
-    {key sz : E} (hkey : LoadHolds rd (σ (.n (val% «verify_tables» "group_key")) * gen ^ gi) 0 key)
-    (hbase : LoadHolds rd (σ (.n (val% «verify_tables» "group_base")) * gen ^ gi) 0 (σ (.n gin)))
-    (hsz : LoadHolds rd (σ (.n (val% «verify_tables» "group_size")) * gen ^ gi) 0 sz)
+    (hord : LoadHolds rd (σ (.n v% "group_order")) R (gen ^ gi)) (hgi : gi ≤ 25)
+    (hside : LoadHolds rd (σ (.n v% "g_squares") * gen ^ gi) 212 (word s 0))
+    {key sz : E} (hkey : LoadHolds rd (σ (.n v% "group_key") * gen ^ gi) 0 key)
+    (hbase : LoadHolds rd (σ (.n v% "group_base") * gen ^ gi) 0 (σ (.n gin)))
+    (hsz : LoadHolds rd (σ (.n v% "group_size") * gen ^ gi) 0 sz)
     (hpkv : σ (.n pk) = gen ^ (d + 1) * key) (hd : d ≤ rankKeyBound - 1) (hk0 : key ≠ 0) :
     (∀ st ∈ vtRankT v R s pk gin, VSH C rd σ st) ∧ σ (.n v) = gen ^ gi ∧
       σ (.n (v + 8)) = key ∧ σ (.n (v + 18)) = sz ∧ σ (.n (v + 19)) = σ (.n gin) * sz := by
   simp only [vtRankT, GoodL, GoodS, fixNe, Good, and_true] at hg
   obtain ⟨g0, g1, g2, g3, g4, -, g6, g7, g8, g9, g10, g11, g12, g13, -, g15, g16, g17⟩ := hg
-  simp only [show (val% «verify_tables» "g_squares") < v + 6 ∧ v < v + 6 from ⟨by omega, by omega⟩,
-    show (val% «verify_tables» "group_key") < v + 7 ∧ v < v + 7 from ⟨by omega, by omega⟩,
+  simp only [show v% "g_squares" < v + 6 ∧ v < v + 6 from ⟨by omega, by omega⟩,
+    show v% "group_key" < v + 7 ∧ v < v + 7 from ⟨by omega, by omega⟩,
     show ¬ (v + 10 < pk ∧ v + 8 < pk) from fun h ↦ by omega,
     show v + 10 < v + 12 ∧ v + 11 < v + 12 from ⟨by omega, by omega⟩,
-    show (val% «verify_tables» "group_base") < v + 16 ∧ v < v + 16 from ⟨by omega, by omega⟩,
-    show (val% «verify_tables» "group_size") < v + 17 ∧ v < v + 17 from ⟨by omega, by omega⟩,
+    show v% "group_base" < v + 16 ∧ v < v + 16 from ⟨by omega, by omega⟩,
+    show v% "group_size" < v + 17 ∧ v < v + 17 from ⟨by omega, by omega⟩,
     show gin < v + 19 ∧ v + 18 < v + 19 from ⟨by omega, by omega⟩,
     show v + 1 < v + 2 by omega, show v + 9 < v + 13 by omega, ↓reduceIte]
     at g4 g6 g9 g11 g13 g15 g17 g2 g12
@@ -210,8 +212,8 @@ theorem rank_ok (hlow : LowDefB 14 rd) {v R s pk gin gi d : ℕ} (hv : 30 ≤ v)
   obtain ⟨ev, l0⟩ := read_of (g0.resolve_left s0) hord
   obtain ⟨hrc, -⟩ := rc_holds (κ := 14) hlow r1 r2 r3 ev (by rw [g1, vtWGrp_gen]) hgi
     (by norm_num)
-  have m6 : σ (.n (v + 6)) = σ (.n (val% «verify_tables» "g_squares")) * gen ^ gi := by rw [g4, ev]
-  have m7 : σ (.n (v + 7)) = σ (.n (val% «verify_tables» "group_key")) * gen ^ gi := by rw [g6, ev]
+  have m6 : σ (.n (v + 6)) = σ (.n v% "g_squares") * gen ^ gi := by rw [g4, ev]
+  have m7 : σ (.n (v + 7)) = σ (.n v% "group_key") * gen ^ gi := by rw [g6, ev]
   obtain ⟨e8, l8⟩ := read_of (g7.resolve_left s8) (by rw [m7]; exact hkey)
   have e10 : σ (.n (v + 10)) = gen ^ (d + 1) := by
     rw [g9, hpkv, e8, mul_assoc, mul_inv_cancel₀ hk0, mul_one]
@@ -221,8 +223,8 @@ theorem rank_ok (hlow : LowDefB 14 rd) {v R s pk gin gi d : ℕ} (hv : 30 ≤ v)
   obtain ⟨q1, q2, q3⟩ := g12
   obtain ⟨hrc12, -⟩ := rc_holds (κ := 14) hlow q1 q2 q3 e12 (by rw [g8, vtWRank_gen]) hd
     (by norm_num)
-  have m16 : σ (.n (v + 16)) = σ (.n (val% «verify_tables» "group_base")) * gen ^ gi := by rw [g13, ev]
-  have m17 : σ (.n (v + 17)) = σ (.n (val% «verify_tables» "group_size")) * gen ^ gi := by rw [g15, ev]
+  have m16 : σ (.n (v + 16)) = σ (.n v% "group_base") * gen ^ gi := by rw [g13, ev]
+  have m17 : σ (.n (v + 17)) = σ (.n v% "group_size") * gen ^ gi := by rw [g15, ev]
   obtain ⟨e18, l18⟩ := read_of (g16.resolve_left s18) (by rw [m17]; exact hsz)
   refine ⟨?_, ev, e8, e18, by rw [g17, e18]⟩
   simp only [vtRankT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
@@ -238,15 +240,15 @@ theorem rank_ok (hlow : LowDefB 14 rd) {v R s pk gin gi d : ℕ} (hv : 30 ≤ v)
 one step on. -/
 theorem boff_ok {kv off gi bv len : ℕ} (hkv : kv + 2 < bv) (h12 : 14 < bv)
     (hg : GoodL rd w σ (vtBoffT kv off gi bv len))
-    (s1 : Atom.load (.n (bv - 1)) (.n (bv - 2)) off ∉ vtSL) (s2 : Atom.load (.n bv) (.n (val% «verify_tables» "group_base")) gi ∉ vtSL)
-    {step base : E} (hst : LoadHolds rd (σ (.n (val% «verify_tables» "g_squares")) * σ (.n kv)) off step)
-    (hb : LoadHolds rd (σ (.n (val% «verify_tables» "group_base"))) gi base) :
+    (s1 : Atom.load (.n (bv - 1)) (.n (bv - 2)) off ∉ vtSL) (s2 : Atom.load (.n bv) (.n v% "group_base") gi ∉ vtSL)
+    {step base : E} (hst : LoadHolds rd (σ (.n v% "g_squares") * σ (.n kv)) off step)
+    (hb : LoadHolds rd (σ (.n v% "group_base")) gi base) :
     (∀ st ∈ vtBoffT kv off gi bv len, VSH C rd σ st) ∧ σ (.n (bv - 1)) = step ∧
       σ (.n bv) = base ∧ ∀ i < len - 1, σ (.n (bv + 1 + i)) = σ (.n (bv + i)) * step := by
   rw [goodL_iff] at hg
-  have h0 := hg (.atom (.mul (.n (bv - 2)) (.n (val% «verify_tables» "g_squares")) (.n kv))) (by simp [vtBoffT])
+  have h0 := hg (.atom (.mul (.n (bv - 2)) (.n v% "g_squares") (.n kv))) (by simp [vtBoffT])
   have h1 := hg (.atom (.load (.n (bv - 1)) (.n (bv - 2)) off)) (by simp [vtBoffT])
-  have h2 := hg (.atom (.load (.n bv) (.n (val% «verify_tables» "group_base")) gi)) (by simp [vtBoffT])
+  have h2 := hg (.atom (.load (.n bv) (.n v% "group_base") gi)) (by simp [vtBoffT])
   simp only [GoodS, fixNe, Good,
     show (8 : ℕ) < bv - 2 ∧ kv < bv - 2 from ⟨by omega, by omega⟩] at h0
   simp only [GoodS, fixNe, Good] at h1 h2
@@ -299,17 +301,17 @@ theorem side_ok (hl : args.length = 16) (hlow : LowDefB 14 rd) {v0 p0 R0 s m : �
     (h0 : stmtsEqb (vtRank0T v0 R0 s) ((vtAt p0).take (vtRank0T v0 R0 s).length) = true)
     (hr : ∀ r < m, 1 ≤ r →
       stmtsEqb (vtRankAt v0 R0 s r) ((vtAt (vtRp p0 r)).take (vtRankAt v0 R0 s r).length) = true)
-    (hS0 : ∀ a ∈ [Atom.load (.n v0) (.n (val% «verify_tables» "group_order")) R0, .load (.n (v0 + 8)) (.n (v0 + 7)) 0,
+    (hS0 : ∀ a ∈ [Atom.load (.n v0) (.n v% "group_order") R0, .load (.n (v0 + 8)) (.n (v0 + 7)) 0,
       .load (.n (v0 + 12)) (.n (v0 + 11)) 0], a ∉ vtSL)
-    (hS : ∀ r < m, 1 ≤ r → ∀ a ∈ [Atom.load (.n (vtRv v0 r)) (.n (val% «verify_tables» "group_order")) (R0 + r),
+    (hS : ∀ r < m, 1 ≤ r → ∀ a ∈ [Atom.load (.n (vtRv v0 r)) (.n v% "group_order") (R0 + r),
       .load (.n (vtRv v0 r + 8)) (.n (vtRv v0 r + 7)) 0,
       .load (.n (vtRv v0 r + 18)) (.n (vtRv v0 r + 17)) 0], a ∉ vtSL)
     (gi : ℕ → ℕ) (key : ℕ → E) (S : ℕ → ℕ)
-    (hord : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_order"))) (R0 + r) (gen ^ gi r)) (hgi : ∀ r < m, gi r ≤ 25)
-    (hside : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "g_squares")) * gen ^ gi r) 212 (word s 0))
-    (hkey : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_key")) * gen ^ gi r) 0 (key r))
-    (hsz : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_size")) * gen ^ gi r) 0 (gen ^ S r))
-    (hbase : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_base")) * gen ^ gi r) 0 (gen ^ ∑ r' ∈ range r, S r'))
+    (hord : ∀ r < m, LoadHolds rd (σv (.n v% "group_order")) (R0 + r) (gen ^ gi r)) (hgi : ∀ r < m, gi r ≤ 25)
+    (hside : ∀ r < m, LoadHolds rd (σv (.n v% "g_squares") * gen ^ gi r) 212 (word s 0))
+    (hkey : ∀ r < m, LoadHolds rd (σv (.n v% "group_key") * gen ^ gi r) 0 (key r))
+    (hsz : ∀ r < m, LoadHolds rd (σv (.n v% "group_size") * gen ^ gi r) 0 (gen ^ S r))
+    (hbase : ∀ r < m, LoadHolds rd (σv (.n v% "group_base") * gen ^ gi r) 0 (gen ^ ∑ r' ∈ range r, S r'))
     (hstep : ∀ r, r + 1 < m → ∃ d ≤ rankKeyBound - 1, key r = gen ^ (d + 1) * key (r + 1))
     (hk0 : ∀ r < m, key r ≠ 0) :
     (∀ st ∈ (vtPre.drop p0).take (13 + 18 * (m - 1)), VSH (coreProgram.Rel rd) rd σv st) ∧

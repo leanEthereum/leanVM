@@ -1,11 +1,11 @@
 //! The constants baked into the guest.
 
 use super::MAX_RECURSIONS;
-use super::cells::{node_cells, pack_16_bytes};
+use super::cells::{bytes_word, node_cells};
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
-use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
+use super::hints::{DIGIT_GROUP, LX_WINDOW};
 use super::lean_pcs_opening_proofs;
 use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
@@ -19,10 +19,9 @@ use primitives::field::{F64, F192, g_pow};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use verifier::QUERY_GRINDING_BITS;
-use verifier::layout::{self, BUS_BITS};
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KeccakColumn, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
-    block_kappa_sources, column_kappa_sources, keccak_column, tables,
+    BUS_BITS, GLOBAL_COLUMN_BASES, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
+    block_kappa_sources, column_kappa_sources, keccak_virtual, tables,
 };
 
 /// Where each range starts when ranges of these lengths are laid end to end from 0.
@@ -121,18 +120,16 @@ impl Placeholders {
 struct ClaimDescriptor {
     buffer: usize,
     column: usize,
-    qkeccak_slot: usize,
     /// The kappa source `(src, adj)` of the claim's low dimension.
     source: (usize, usize),
 }
 
 // The guest's `POINT_BUF_*`, the point a pooled claim is made at: the bus's `zeta`, the table
-// sumcheck's point, that point on a slot of `q_keccak`, and none for a KECCAK output or input
-// word's, which the Keccak reduction takes and the opening never sees.
+// sumcheck's point, and none for a KECCAK output or input word's, which the Keccak reduction takes
+// and the opening never sees.
 const POINT_BUF_ZETA: usize = 0;
 const POINT_BUF_RHO: usize = 1;
-const POINT_BUF_QKECCAK_RHO: usize = 3;
-const POINT_BUF_KECCAK_OUT: usize = 4;
+const POINT_BUF_KECCAK_OUT: usize = 2;
 
 /// A greedy (Paar) straight-line program computing each row's sum, or product where a row repeats an input:
 /// value `inputs + k` is op `k`, the sum or product of two earlier values, the pair most rows share first.
@@ -234,7 +231,7 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     let lean_pcs_shapes = lean_pcs_opening_proofs::all_levels();
     opening_placeholders(&mut ph, kbc, &lean_pcs_shapes);
     lean_pcs_placeholders(&mut ph, &lean_pcs_shapes);
-    bytecode_placeholders(&mut ph, &sides, kbc);
+    bytecode_placeholders(&mut ph, kbc);
     da_placeholders(&mut ph);
     signature_placeholders(&mut ph);
     lean_pcs_claim_placeholders(&mut ph);
@@ -246,7 +243,7 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
 fn constants(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
-    use verifier::keccak::{self, EMBED_BITS, PACK, PRODUCT_BITS};
+    use verifier::keccak::{self, PACK, PRODUCT_BITS};
     // The F192 tower F64[Y]/(Y^3 + Y + 1): Y_TOWER and Y_SQ embed Y and Y^2 for reassembling a word from its limbs;
     // Y_INV = Y^2 + 1 splits a word into its limbs.
     let y_tower = F192::new(0, 1, 0);
@@ -281,12 +278,11 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_SEGMENTS", &shape.segments()),
         ("KECCAK_SEG_LOG", &shape.seg_log()),
         ("KECCAK_PACK", &PACK),
-        ("KECCAK_EMBED_BITS", &EMBED_BITS),
         ("KECCAK_PROD_BITS", &PRODUCT_BITS),
         ("KECCAK_POINT_OFFSET", &F192::from(keccak::POINT_OFFSET)),
         ("KECCAK_PI", &keccak256::PI),
         ("KECCAK_RHO", &keccak256::RHO),
-        ("KECCAK_STATE", &isa::STATE_CELLS),
+        ("KECCAK_STATE", &isa::KECCAK_WORDS),
         ("KECCAK_OUT_WORDS", &keccak::OUTPUT_WORDS),
         ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
         ("KECCAK_N_FLAGS", &verifier::layout::KECCAK_FLAGS),
@@ -311,9 +307,6 @@ fn constants(ph: &mut Placeholders) {
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
         ("CLAIM_HINT", &CLAIM_HINT),
-        ("GRID0", &GRID0),
-        ("LX_LAST", &LX_LAST),
-        ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
@@ -324,11 +317,8 @@ fn constants(ph: &mut Placeholders) {
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
         ("SP_V", &sp::V),
         ("SP_CHAIN_STEPS", &(sp::CHAIN_LEN - 1)),
-        ("SP_LAST", &SP_LAST),
-        ("SP_WOTS_BLOCKS", &SP_WOTS_BLOCKS),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
-        ("SP_ROOTS_LAST", &SP_ROOTS_LAST),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
@@ -473,45 +463,27 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     let qkeccak = compact_col(QKECCAK);
     let claims: Vec<ClaimDescriptor> = (pool.iter())
         .map(|site| match *site {
-            ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), 0, source),
+            ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), source),
+            // An output or input word: the Keccak reduction takes its claim.
+            ClaimSite::TableColumn { column, table } if keccak_virtual(column) => {
+                (POINT_BUF_KECCAK_OUT, qkeccak, (2 + table, 0))
+            }
             // A table column's claim is at its table's chi[..tau].
-            ClaimSite::TableColumn { column, table } => match keccak_column(column) {
-                None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
-                Some(KeccakColumn::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                // An output or input word: the Keccak reduction takes its claim.
-                Some(KeccakColumn::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
-            },
+            ClaimSite::TableColumn { column, table } => (POINT_BUF_RHO, compact_col(column), (2 + table, 0)),
         })
-        .map(|(buffer, column, qkeccak_slot, source)| ClaimDescriptor {
-            buffer,
-            column,
-            qkeccak_slot,
-            source,
-        })
+        .map(|(buffer, column, source)| ClaimDescriptor { buffer, column, source })
         .collect();
     ph.set("N_CLAIMS", claims.len());
     ph.list("CLAIM_POINT_BUF", claims.iter().map(|c| c.buffer));
     ph.list("CLAIM_COMMITTED_COL", claims.iter().map(|c| c.column));
     ph.list("CLAIM_KAPPA_SRC", claims.iter().map(|c| c.source.0));
     ph.list("CLAIM_KAPPA_ADJ", claims.iter().map(|c| c.source.1));
-    ph.list(
-        "CLAIM_QKECCAK_SLOT_BITS",
-        claims
-            .iter()
-            .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
-    );
     // The output words' claims, then the input words', consecutive in the pool: the Keccak reduction's claims.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
         .expect("the output words' claims");
-    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT;
-    const {
-        assert!(
-            layout::KECCAK_INW == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
-                && layout::KECCAK_INW + verifier::keccak::INPUT_WORDS == layout::KECCAK_CNT
-        )
-    };
+    let virtual_words = verifier::keccak::OUTPUT_WORDS + verifier::keccak::INPUT_WORDS;
     assert!(
         (0..claims.len())
             .all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT) == (out_pool..out_pool + virtual_words).contains(&j))
@@ -625,7 +597,7 @@ fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
     };
     assert!((0..STATE_LANES).all(|w| output_word_windows(w) == [whole(w)]));
     let output: Vec<(usize, Window)> = (STATE_LANES..OUTPUT_WORDS)
-        .flat_map(|w| output_word_windows(w).iter().map(move |&win| (w, win)))
+        .flat_map(|w| output_word_windows(w).into_iter().map(move |win| (w, win)))
         .collect();
     assert!(output.iter().all(|(_, w)| w.from % 16 == 0 && w.len % 16 == 0));
     ph.list("KECCAK_OWIN_WORD", output.iter().map(|(w, _)| *w));
@@ -1000,17 +972,11 @@ fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_opening_p
 }
 
 /// The stacked bytecode's claim, the batch's seed, and the statement's layout.
-fn bytecode_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize) {
+fn bytecode_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.set("BYTECODE_LOG", kbc);
     // The stacked bytecode: an encoding column per side for each two public coordinates, aligned with the bus
     // tuple, so their slots span the fingerprint's own bits. The defer region is
     // the claim's point (row, then slot) and its value.
-    let public = sides
-        .iter()
-        .flatten()
-        .flat_map(|b| &b.coords)
-        .filter(|c| matches!(c, Coord::Public(_)));
-    ph.set("BYTECODE_COLS", public.count() / 2);
     let defer_size = kbc + BUS_BITS + 1;
     ph.set("DEFER_SIZE", defer_size);
     ph.set("BYTECODE_VARS", kbc + BUS_BITS);
@@ -1074,8 +1040,8 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     // `h40`'s tags, padded to 32 bytes, two cells.
     for (name, tag) in [("CLAIM", lean_pcs::CLAIM_TAG), ("STATEMENT", lean_pcs::STATEMENT_TAG)] {
         let tag32 = lean_pcs::tag32(tag);
-        ph.set(&format!("LEAN_PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
-        ph.set(&format!("LEAN_PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
+        ph.set(&format!("LEAN_PCS_{name}_TAG_0"), bytes_word(&tag32[..16]));
+        ph.set(&format!("LEAN_PCS_{name}_TAG_1"), bytes_word(&tag32[16..]));
     }
     // The guest reads the claim at the byte offsets of a 40-byte root and 24-byte elements. It puts SHAKE256's padding
     // byte 0x1F in a claim's last cell, at byte 2 + 8 (n % 2): a claim never ends on a cell. It adds a statement's
@@ -1114,7 +1080,7 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ph.set(&format!("{name}_FRAME0"), first);
         ph.set(&format!("{name}_FRAME"), rest);
     }
-    // Each address type where a hash's cell 1 holds it, byte 13: its high limb's bit 40.
+    // Each address type where a hash's word 1 holds it, byte 13: its middle limb's bit 40.
     let type_cell = |t: u8| F192::new(0, u64::from(t) << 40, 0);
     ph.set("LX_LEAF_TYPE", type_cell(lx::ADRS_WOTS_PK));
     ph.set("LX_NODE_TYPE", type_cell(lx::ADRS_TREE));

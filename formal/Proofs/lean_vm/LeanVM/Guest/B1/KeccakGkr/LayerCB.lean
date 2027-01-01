@@ -7,10 +7,10 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # The instance weights and the product at `s`, completely
@@ -23,6 +23,8 @@ import Mathlib.Tactic.IntervalCases
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "keccak_layer__L1"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -38,42 +40,51 @@ def loadB : Stmt → Bool
   | _ => false
 
 /-- The block but its stores. -/
-def rmfePure (o : ℕ) : List Stmt := (rmfeBlockT o).filter fun s ↦ !loadB s
+def rmfePure (s : ℕ) : List Stmt := (rmfeBlockT s).filter fun t ↦ !loadB t
 
-/-- The block's masks, checked on its statements but the loads. -/
-def rmfeCheckP (o : ℕ) : Bool :=
-  match maskRun (.n (o + 482)) [(.n (o + 482), 2)] (rmfePure o) with
-  | some st => (List.range 16).all (fun i ↦ st.lookup (.n (o + rmfeStores.getD i 0)) ==
-      some (embedLit.getD i 0)) && st.lookup (.n (o + 563)) == some embedXor
-  | none => false
+/-- The pass skips the loads. -/
+theorem maskRun_loads (sv : V) : ∀ (l : List Stmt) (st : List (V × ℕ)),
+    maskRun sv st (l.filter fun s ↦ !loadB s) = maskRun sv st l
+  | [], _ => rfl
+  | s :: l, st => by
+    cases hs : loadB s with
+    | true =>
+      have h : maskStep sv st s = some st := by
+        cases s with
+        | atom a => cases a <;> first | rfl | simp [loadB] at hs
+        | _ => simp [loadB] at hs
+      rw [List.filter_cons_of_neg (by simp [hs]), maskRun_loads sv l, maskRun, h]
+    | false =>
+      rw [List.filter_cons_of_pos (by simp [hs]), maskRun, maskRun]
+      split
+      · exact maskRun_loads sv l _
+      · rfl
 
-theorem rmfeCheckP_true {o : ℕ} (ho : LayOff o) : rmfeCheckP o = true := by
-  rcases ho with rfl | rfl <;> decide +kernel
-
-theorem rmfePure_kernel {o : ℕ} (ho : LayOff o) :
-    (rmfePure o).all isAtom = true ∧ resid (atomsL (rmfePure o)) = [] := by
+theorem rmfePure_kernel {s : ℕ} (ho : LayS s) :
+    (rmfePure s).all isAtom = true ∧ resid (atomsL (rmfePure s)) = [] := by
   rcases ho with rfl | rfl <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
-theorem rmfe_kernel {o : ℕ} (ho : LayOff o) : (rmfeBlockT o).all isAtom = true ∧
-    resid (atomsL (rmfeBlockT o)) =
-      (List.range 16).map (fun i ↦ .load (.n (o + rmfeStores.getD i 0)) (.n (valf% «keccak_layer» "out")) (6 + i)) ++
-        [.load (.n (o + 563)) (.n (valf% «keccak_layer» "out")) 1] := by
+theorem rmfe_kernel {s : ℕ} (ho : LayS s) : (rmfeBlockT s).all isAtom = true ∧
+    resid (atomsL (rmfeBlockT s)) =
+      (List.range 16).map (fun i ↦ .load (.n (s + rmfeStores.getD i 0)) (.n v% "out") (6 + i)) ++
+        [.load (.n (s + 81)) (.n v% "out") 1] := by
   rcases ho with rfl | rfl <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
 /-- **The values the block stores**: the instance weights at `s`, and their sum. -/
-theorem rmfe_vals {o : ℕ} (ho : LayOff o) (hσ : ∀ v, σ v = σ (.n v.idx))
-    (hg : ∀ s ∈ rmfeBlockT o, GoodS rd S w σ s) :
-    (∀ i < 16, σ (.n (o + rmfeStores.getD i 0)) =
-      (keccakInstanceWeights (σ (.n (o + 482)))).getD i 0) ∧
-      σ (.n (o + 563)) = sumE (keccakInstanceWeights (σ (.n (o + 482)))) := by
+theorem rmfe_vals {s : ℕ} (ho : LayS s) (hσ : ∀ v, σ v = σ (.n v.idx))
+    (hg : ∀ t ∈ rmfeBlockT s, GoodS rd S w σ t) :
+    (∀ i < 16, σ (.n (s + rmfeStores.getD i 0)) =
+      (keccakInstanceWeights (σ (.n s))).getD i 0) ∧
+      σ (.n (s + 81)) = sumE (keccakInstanceWeights (σ (.n s))) := by
   obtain ⟨hall, hr⟩ := rmfePure_kernel ho
-  have h : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (rmfePure o) True (fun _ ↦ True) :=
-    block_holds hall hσ (fun s hs ↦ hg s (List.mem_filter.mp hs).1) (by rw [hr]; simp) trivial
-  have hc := rmfeCheckP_true ho
-  unfold rmfeCheckP at hc
+  have h : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (rmfePure s) True (fun _ ↦ True) :=
+    block_holds hall hσ (fun t ht ↦ hg t (List.mem_filter.mp ht).1) (by rw [hr]; simp) trivial
+  have hc := rmfeCheck_true ho
+  unfold rmfeCheck at hc
   split at hc
   · rename_i st hst
-    have hok0 : MaskOk σ (σ (.n (o + 482))) [(.n (o + 482), 2)] := by
+    rw [← maskRun_loads] at hst
+    have hok0 : MaskOk σ (σ (.n s)) [(.n s, 2)] := by
       intro p hp
       rw [List.mem_singleton] at hp
       subst hp
@@ -88,13 +99,13 @@ theorem rmfe_vals {o : ℕ} (ho : LayOff o) (hσ : ∀ v, σ v = σ (.n v.idx))
 
 /-- **The instance weights, completely**: with the weights at `s` and their sum in the next
 claim's record, the block holds. -/
-theorem rmfe_complete {o : ℕ} (ho : LayOff o) (hσ : ∀ v, σ v = σ (.n v.idx))
-    (hg : ∀ s ∈ rmfeBlockT o, GoodS rd S w σ s)
-    (hmu : ∀ i < 16, LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) (6 + i)
-      ((keccakInstanceWeights (σ (.n (o + 482)))).getD i 0))
-    (hkap : LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 1 (sumE (keccakInstanceWeights (σ (.n (o + 482)))))) :
+theorem rmfe_complete {s : ℕ} (ho : LayS s) (hσ : ∀ v, σ v = σ (.n v.idx))
+    (hg : ∀ t ∈ rmfeBlockT s, GoodS rd S w σ t)
+    (hmu : ∀ i < 16, LoadHolds rd (σ (.n v% "out")) (6 + i)
+      ((keccakInstanceWeights (σ (.n s))).getD i 0))
+    (hkap : LoadHolds rd (σ (.n v% "out")) 1 (sumE (keccakInstanceWeights (σ (.n s))))) :
     ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (rmfeBlockT o) next kret := by
+      Stmt.HoldsList C rd σ (rmfeBlockT s) next kret := by
   obtain ⟨hall, hr⟩ := rmfe_kernel ho
   obtain ⟨hv, hv625⟩ := rmfe_vals ho hσ hg
   refine block_holds hall hσ hg ?_
@@ -127,7 +138,7 @@ theorem point_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.
 
 /-- The Horner section of a specialization. -/
 def hornerS (first : ℕ) : List Stmt :=
-  hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 834) (layOff first + 916)
+  hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + v% "s") (layOff first + v% "prod_s~0")
 
 theorem horner_kernel {first : ℕ} (hf : first < 2) :
     (hornerS first).all isAtom = true ∧ resid (atomsL (hornerS first)) = [] := by

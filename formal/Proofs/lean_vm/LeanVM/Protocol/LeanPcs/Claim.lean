@@ -42,7 +42,7 @@ theorem elementBytes_length (x : E) : (elementBytes x).length = 24 := by
 
 /-- **An element is read back off its bytes.** -/
 theorem elementOfBytes_elementBytes (x : E) : elementOfBytes (elementBytes x) = x := by
-  simp only [elementOfBytes, elementBytes, List.reverse_reverse, toBytes_eq_flatMap,
+  simp only [elementOfBytes, E.ofBytes, elementBytes, List.reverse_reverse, toBytes_eq_flatMap,
     littleEndianLane_flatMap_wordBytes]
   rfl
 

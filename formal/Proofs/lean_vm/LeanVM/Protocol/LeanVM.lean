@@ -19,13 +19,13 @@ The statements are in the statement's packages: `Spec/` (the ISA, `LeanIsa.lean`
 `CostMachine.lean`; the model, `Probability.lean`), which import no proof; their proofs
 (`LeanVM/Protocol/LeanVMRpm.lean`) go through the two-oracle random-oracle model of
 `LeanVM/Protocol/Rom/Statement.lean`. There, knowledge soundness, `knowledgeSoundnessRomAS`,
-is proved in `LeanVM.Protocol.LeanVMSoundAS`, and its numbers in `LeanVM.Protocol.ErrorBounds`;
+is proved in `LeanVM.Protocol.LeanVMSoundAS`, and its numbers in `LeanVM.Protocol.Errors`;
 this page proves completeness, `completenessRom_holds`, with an explicit honest prover.
 
 **Completeness** (`completenessRom`): for a valid execution whose committed size
-(`Execution.committedSize`: the memory, the bytecode and a table per opcode, each at its height) is at
-most `maxCommitted`, the most the verifier admits, the honest prover
-(`honestProver`), run in the same random-oracle experiment, makes the verifier reject with probability at most
+(`Execution.committedSize`: the memory, the bytecode and a table per opcode, each at its height) is
+at most `maxCommitted`, the most the verifier admits, the honest prover (`honestProver`), run in the
+same random-oracle experiment, makes the verifier reject with probability at most
 `completenessError fuel`, which is below `2^-257` at `grindTries = 2^25` nonces per proof of work
 (`completenessError_le`). The honest prover is a specification, not an implementation.
 

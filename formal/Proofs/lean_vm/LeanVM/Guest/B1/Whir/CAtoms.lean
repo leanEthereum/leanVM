@@ -33,6 +33,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -49,24 +50,16 @@ theorem heap_blk (σ : Val) (e k : ℕ) (p : E) :
   simp only [osHeap, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst]
   exact ⟨e0, trivial⟩
 
-/-- The values `rateIns` reads lie below `out` when the rate's and the four from `z` do. -/
+/-- The values `rateIns` reads lie below `out` when the rate's and the zero `z` do. -/
 theorem rateIns_below {k : ℕ} {rate : List V} {z out : ℕ} (hr : ∀ v ∈ rate, ∃ j < out, v = .n j)
-    (hz : z + 3 < out) : ∀ v ∈ rateIns k rate z, ∃ j < out, v = .n j := by
-  unfold rateIns
-  split <;>
-  · try simp only [List.forall_mem_append, List.forall_mem_cons, List.not_mem_nil,
-      IsEmpty.forall_iff, implies_true, and_true]
-    and_intros <;>
-      first
-      | exact fun v hv ↦ hr v (List.mem_of_mem_take hv)
-      | (refine ⟨_, ?_, rfl⟩; omega)
+    (hz : z < out) : ∀ v ∈ rateIns k rate z, ∃ j < out, v = .n j := fun v hv ↦
+  (mem_rateIns hv).elim (hr v) fun h ↦ ⟨z, hz, h⟩
 
 /-- **A permutation** (`osPerm`), at its values: its output run the cells of the permutation of
-the thirteen words it reads, all values below `out`, its value slots at the padding run's zeros. -/
+the thirteen words it reads, all values below `out`. -/
 theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k ≤ 4)
-    (hxl : xs.length = 2 * k) (hxs : ∀ j ∈ xs, j < out) (hz : z + 3 < out) (hcap : cap + 5 ≤ out)
-    (hz0 : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
-    (htop : ∀ w ∈ (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ, w.limb 2 = 0) :
+    (hxl : xs.length = 2 * k) (hxs : ∀ j ∈ xs, j < out) (hz : z < out) (hcap : cap + 5 ≤ out)
+    (hcells : Cells0 ((rateIns k (xs.map V.n) z ++ osRun cap 5).map σ)) :
     BlkA M H σ out (out + 13) [osPerm k xs z cap out]
       (fun σ' ↦ RunOf σ' (osRun out 13)
         (permOf ((rateIns k (xs.map V.n) z ++ osRun cap 5).map σ))) := by
@@ -85,19 +78,14 @@ theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k 
       exact ha j hj
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hv
       exact ha _ (by simp at hj; omega)
-  have hz0' : σ' (.n z) = 0 ∧ σ' (.n (z + 1)) = 0 :=
-    ⟨by rw [ha _ (by omega)]; exact hz0.1, by rw [ha _ (by omega)]; exact hz0.2⟩
   have hl : (rateIns k (xs.map V.n) z ++ osRun cap 5).length = 13 := by
     rw [List.length_append, length_rateIns hk (by simp [hxl]) z]; simp [osRun]
   refine ⟨?_, fun c hc ↦ ?_⟩
   · simp only [allOk_cons, allOk_nil, and_true, osPerm, permA, stmtOk_atom]
-    rw [holds_keccak_permA hl (by simp [osRun]) hz0', hin]
-    refine ⟨fun c ↦ ?_, fun c ↦ ?_⟩
-    · have hm : (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ' = (rateIns k (xs.map V.n) z ++ osRun cap 5).map σ :=
-        hin
-      exact tops_of_map hl hm htop c
-    · simp only [osRun, List.getElem_map, List.getElem_range]
-      exact hout c.val c.isLt
+    refine holds_keccak_fs_of hl (by simp [osRun]) (by rw [hin]; exact hcells) fun c ↦ ?_
+    rw [hin]
+    simp only [osRun, List.getElem_map, List.getElem_range]
+    exact hout c.val c.isLt
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [osRun]; omega),
       Option.getD_some]
     simp only [osRun, List.getElem_map, List.getElem_range]
@@ -107,8 +95,8 @@ theorem perm_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} (hk : k 
 `ps` waiting, the padding run's zeros and the five words `capOf S`: its output run the carried
 sponge's next state. -/
 theorem permS_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : KeccakState}
-    {ps : List (E × ℕ)} (hk : ps.length = k) (hk4 : k ≤ 4) (hk3 : k ≠ 3) (hxl : xs.length = 2 * k)
-    (hxs : ∀ j ∈ xs, j < out) (hzo : z + 3 < out) (hcap : cap + 5 ≤ out)
+    {ps : List (E × ℕ)} (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
+    (hxs : ∀ j ∈ xs, j < out) (hzo : z < out) (hcap : cap + 5 ≤ out)
     (hx : xs.map (fun j ↦ σ (.n j)) = pendCells ps)
     (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (hc : (osRun cap 5).map σ = capOf S) :
     BlkA M H σ out (out + 13) [osPerm k xs z cap out]
@@ -117,12 +105,8 @@ theorem permS_blk {σ : Val} {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : Ke
   have hr : ((xs.map V.n).take (2 * ps.length)).map σ = pendCells ps := by
     rw [List.take_of_length_le (by simp [hxl]), List.map_map]; exact hx
   have hin : (rateIns ps.length (xs.map V.n) z ++ osRun cap 5).map σ = rateOf ps ++ capOf S := by
-    rw [List.map_append, hc, rateIns_words hk4 hk3 hz hz1 hr]
-  refine (perm_blk hk4 hxl hxs hzo hcap (padRunOk_zeros hz hz1) (by
-    rw [hin]; intro w hw
-    rcases List.mem_append.mp hw with hw | hw
-    · exact rateOf_limb2 ps w hw
-    · exact capOf_limb2 S w hw)).mono fun σ' h ↦ ?_
+    rw [List.map_append, hc, rateIns_words hk4 (hz.zero hz1) hr]
+  refine (perm_blk hk4 hxl hxs hzo hcap (hin ▸ cells0_carried S ps)).mono fun σ' h ↦ ?_
   rwa [hin, permOf_carried] at h
 
 /-- **The five loads through a pointer naming `S`** (`stLoadT`) at their values `capOf S`, the

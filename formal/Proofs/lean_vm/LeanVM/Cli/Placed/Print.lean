@@ -79,11 +79,9 @@ def pHint : LHint → String
 
 def pHints (hs : List LHint) : String := pList (hs.map pHint)
 
-/-- The name of a flag word (`Flags.lean`): its bits, `odd` first, then `place` plus one. -/
+/-- The name of a `KECCAK`'s flags (`Flags.lean`): the numbers of its two layouts. -/
 def flagsName (f : KeccakFlags) : String :=
-  let bit (b : Bool) (n : Nat) : Nat := if b then n else 0
-  s!"kf{bit f.odd 1 + bit f.outOdd 2 + bit f.val 4 + bit f.state 8 + bit f.two 16}_{
-    match f.place with | none => 0 | some c => c.val + 1}"
+  s!"kf{f.input.val}_{f.output.val}"
 
 def pOp : LOp → String
   | .mulNextFrame a b c => s!"(.mulNextFrame {a} {b} {c})"
@@ -94,7 +92,8 @@ def pOp : LOp → String
   | .deref a b c => s!"(.deref {a} {b} {c})"
   | .jump a b c => s!"(.jump {a} {b} {c})"
   | .slot x f d => s!"(.slot {x} {f} {d})"
-  | .keccak a b c d e f g h i j fl => s!"(.keccak {a} {b} {c} {d} {e} {f} {g} {h} {i} {j} {flagsName fl})"
+  | .keccak a b c d e f g h i j k fl =>
+      s!"(.keccak {a} {b} {c} {d} {e} {f} {g} {h} {i} {j} {k} {flagsName fl})"
 
 partial def pStmt : PStmt → String
   | .op h o => s!"(.op {pHints h} {pOp o})"
@@ -126,7 +125,7 @@ def pFills (fl : List (Nat × Nat)) : String := pList (fl.map fun (a, b) => s!"(
 
 mutual
 partial def flagsS (acc : List (String × KeccakFlags)) : PStmt → List (String × KeccakFlags)
-  | .op _ (.keccak _ _ _ _ _ _ _ _ _ _ fl) =>
+  | .op _ (.keccak _ _ _ _ _ _ _ _ _ _ _ fl) =>
       if acc.any (·.1 == flagsName fl) then acc else acc ++ [(flagsName fl, fl)]
   | .ite _ _ _ z _ _ _ n => flagsB (flagsB acc z) n
   | .chain _ _ _ _ _ _ st => st.foldl (fun acc as => as.foldl flagsB acc) acc
@@ -134,13 +133,6 @@ partial def flagsS (acc : List (String × KeccakFlags)) : PStmt → List (String
 partial def flagsB (acc : List (String × KeccakFlags)) (b : List PStmt) : List (String × KeccakFlags) :=
   b.foldl flagsS acc
 end
-
-def pFlagsLit (f : KeccakFlags) : String :=
-  let place := match f.place with
-    | some c => s!"some {c.val}"
-    | none => "none"
-  s!"⟨\{ odd := {f.odd}, outOdd := {f.outOdd}, val := {f.val}, state := {f.state}, two := {f.two}, place := \
-    {place} }, rfl⟩"
 
 /-! ## The places, packed -/
 

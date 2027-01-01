@@ -170,7 +170,8 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
       (∀ h < 128, ∀ c ∈ blobSyms Vm w c0 c1 c2 h, c.limb 2 = 0) ∧
       ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
         dualAt z (128 * h + e) * (blobSyms Vm w c0 c1 c2 h).getD e 0 = 0 ∧
-      [c0, c1, c2] = digestOdd (mRoot 7 fun h => LeanDa.shakeOver keccakF1600 (cellsBytes (blobSyms Vm w c0 c1 c2 h))) := by
+      [c0, c1, c2] =
+        digestCells1 (mRoot 7 fun h => LeanDa.shakeOver keccakF1600 (cellsBytes (blobSyms Vm w c0 c1 c2 h))) := by
   have hok := blob_ok
   unfold blobOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -199,7 +200,7 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
       LoadHolds rd (σ (.n (val% «da_verify_blob» "base"))) (h + (guest_const% DA_SUM + 1)) (a + ∑ e ∈ Finset.range 128, dualAt z (128 * h + e) *
         (blobSyms Vm w c0 c1 c2 h).getD e 0) ∧
       ReadsAt rd (σ (.n (val% «da_verify_blob» "base")) * gen ^ (3 * h))
-        (digestOdd (LeanDa.shakeOver keccakF1600 (cellsBytes (blobSyms Vm w c0 c1 c2 h)))) := by
+        (digestCells1 (LeanDa.shakeOver keccakF1600 (cellsBytes (blobSyms Vm w c0 c1 c2 h)))) := by
     intro h hh
     obtain ⟨hwl, hc, a, ha, has, hd⟩ := L h hh
     obtain ⟨lv, hlv0, hlvv⟩ := hw h hh
