@@ -320,8 +320,8 @@ instance : ToMsg Ex := ⟨fun e => match e.const? with
   | some c => ToMsg.msg c
   | none => do return .cell (← e.lower).v⟩
 
-/-- A Keccak state (`state=`): a thirteen-cell frame run, a heap run, or a pointer to one (the heap run of
-thirteen words from it). -/
+/-- A Keccak state (`state=`): a twelve-cell frame run, a heap run, or a pointer to one (the heap run of
+twelve words from it). -/
 class ToState (α : Type) where
   cells : α → Cells
 
