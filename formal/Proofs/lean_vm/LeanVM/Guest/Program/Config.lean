@@ -438,7 +438,7 @@ def STMT_CELLS : Nat := STMT_DEFER_OFF + 3 * STMT_PAIRS + 2 * (DEFER_STMT_CELLS 
 
 /-! ## The hash -/
 
-/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest (one word in a hash over values, below). A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
+/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into words 0 to 8 of the KECCAK_STATE-cell state its predecessor wrote, and the last output's first two cells are the digest (one word in a hash over values, below). A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
 
 def KECCAK_STATE : Nat := LeanVM.Guest.Placeholders.KECCAK_STATE
 
