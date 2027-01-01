@@ -16,7 +16,7 @@ An aggregate's bytes are the proof only: send its claims (public key, message), 
 | [Zig](zig/README.md) 0.16+ | tarball on each GitHub release | Linux x86_64/aarch64, macOS x86_64/aarch64, Windows x86_64 |
 | [Nim](nim/README.md) 2.4.4+ | `bindings/nim` at tag `bindings-vX.Y.Z` | Linux x86_64/aarch64, macOS x86_64/arm64, Windows x86_64 |
 
-x86_64 needs AVX2 and PCLMULQDQ: outside macOS, loading the library on a CPU that does not report them says so on stderr, before the process dies of an illegal instruction.
+x86_64 needs AVX2 and PCLMULQDQ: outside macOS, loading the library on a CPU that does not report them says so on stderr. On a CPU without them the process then dies of an illegal instruction; under Rosetta 2, which runs them without reporting them, the message is only a warning.
 
 <!-- x-release-please-start-version -->
 ```sh
@@ -59,7 +59,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 
 ## Peak memory
 
-An estimate of the memory one aggregation adds, in GiB: `1` plus each input's cost. Measure your own setup, and leave a margin.
+An estimate of the memory one aggregation adds, in GiB: `1` plus each input's cost. A peak can differ from it by a factor of about 2, with the machine and the thread count: measure your own setup, and leave a comfortable margin.
 
 | rate | per 1,000 leanXMSS | per 1,000 leanSPHINCS | per child | per 1,000 claims children carry | per leanPCS opening proof | per blob |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ An estimate of the memory one aggregation adds, in GiB: `1` plus each input's co
 | 1/8 | 3.1 | 20 | 1.1 | 0.06 | 1.2 | 0.29 |
 | 1/16 | 4.8 | 29 | 2.2 | 0.1 | 2.3 | 0.5 |
 
-A leanPCS opening proof costs the most for the largest polynomials; one of `2^16` words costs about half. Measured peaks were 0.5 to 2 times the estimate (Intel Xeon 6787P, 8 threads). A leanPCS commitment to `2^n` words holds at most `24 * 2^n` bytes until it opens. `set_low_memory(true)` lowers some peaks of about 4 to 8 GiB, by about half.
+The leanPCS column is for polynomials of `2^30` words: one of `2^16` words costs about half. A leanPCS commitment to `2^n` words holds at most `24 * 2^n` bytes until it opens. `set_low_memory(true)` lowers some peaks of about 4 to 8 GiB, by about half.
 
 ## leanPCS
 
