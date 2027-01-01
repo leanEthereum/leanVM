@@ -110,7 +110,7 @@ theorem xh_sibsHint :
       (List.range 32).map fun l ↦ LeanVM.Core.Value.Keccak.valueWord (xdSib sig l) := rfl
 
 theorem xh_qHint : (List.range 48).map (fun k => xHonestAt rd p pk e m sig (.q k)) = lxQ e.val :=
-  map_getD_range _ 0 (by simp [lxQ, lxWindow, LeanXmss.logLifetime, List.range'])
+  map_getD_range _ 0 (by simp [lxQ, windowWords, lxWindow, LeanXmss.logLifetime, List.range_succ])
 
 end Pushes
 
