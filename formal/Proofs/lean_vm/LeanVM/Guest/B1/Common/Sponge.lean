@@ -122,7 +122,7 @@ theorem PtrOf.loads {rd : Reader} {p : E} {S : KeccakState} (h : PtrOf rd p S) {
       Option.getD_some]
 
 /-- **Words `8..11` of a permutation are as layout `0` says**: the first holds eight bytes and the last sixteen; the two
-between hold the twenty-four bytes of any word. -/
+between hold the twenty-four bytes of any word. It is what `Cells0` asks past the rate (`cells0_append`). -/
 def CapHolds (ws : List E) : Prop :=
   (ws.getD 0 0).limb 2 = 0 ∧ (ws.getD 3 0).limb 2 = 0 ∧ (ws.getD 0 0).limb 1 = 0
 

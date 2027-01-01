@@ -28,7 +28,7 @@ its side condition.
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
-open LeanVM.Core.Value.Keccak (cellsOfState)
+open LeanVM.Core.Value.Keccak (cellsOfState topWords map_topWords topsZero_iff_topWords topsZero_cellsOfState)
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
@@ -176,27 +176,10 @@ def fsKecB : Atom → Bool
 
 /-! ## Chains of permutations -/
 
-/-- A state's words of at most sixteen bytes in layout `0`: all but words `9` and `10`. -/
-def lowWords (vs : List V) : List V := vs.take 9 ++ vs.drop 11
-
-theorem mem_lowWords {vs : List V} (hl : vs.length = 12) {v : V} :
-    v ∈ lowWords vs ↔ ∃ c : Fin 12, c.val ≠ 9 ∧ c.val ≠ 10 ∧ vs[c.val]'(by omega) = v := by
-  rw [lowWords, List.mem_append, List.mem_take_iff_getElem, List.mem_drop_iff_getElem]
-  constructor
-  · rintro (⟨j, hj, rfl⟩ | ⟨j, hj, rfl⟩)
-    · exact ⟨⟨j, by omega⟩, by simp; omega, by simp; omega, rfl⟩
-    · exact ⟨⟨11 + j, by omega⟩, by simp; omega, by simp; omega, rfl⟩
-  · rintro ⟨⟨c, hc⟩, h9, h10, rfl⟩
-    simp only at h9 h10
-    rcases Nat.lt_or_ge c 9 with h | h
-    · exact Or.inl ⟨c, by omega, rfl⟩
-    · obtain rfl : c = 11 := by omega
-      exact Or.inr ⟨0, by omega, rfl⟩
-
-/-- The values an atom adds to the known `KECCAK` cells `base`: a `KECCAK`'s outputs of at most sixteen bytes, a copy
+/-- The values an atom adds to the known `KECCAK` cells `base`: a `KECCAK`'s outputs of at most sixteen bytes (`topWords`), a copy
 or a sum of known cells, a constant with a zero top limb, the limbs a hint writes. -/
 def chainAdd (base : List ℕ) : Atom → List ℕ
-  | .keccak _ outs _ => (lowWords outs).map (·.idx)
+  | .keccak _ outs _ => (topWords outs).map (·.idx)
   | .copy d s => if base.contains s.idx then [d.idx] else []
   | .add d x y => if base.contains x.idx && base.contains y.idx then [d.idx] else []
   | .const d e => if decide (e.limb 2 = 0) then [d.idx] else []
@@ -213,7 +196,7 @@ then what each earlier atom adds, `chainAdd`) and its ninth from the known cells
 def kecChainB : List ℕ → List ℕ → List Atom → Bool
   | _, _, [] => true
   | base, base8, a :: as => (match a with
-      | .keccak ins _ _ => fsKecB a && ((lowWords ins).all fun v ↦ base.contains v.idx) &&
+      | .keccak ins _ _ => fsKecB a && ((topWords ins).all fun v ↦ base.contains v.idx) &&
           base8.contains (ins.getD 8 default).idx
       | _ => true) && kecChainB (base ++ chainAdd base a) (base8 ++ chainAdd8 a) as
 
@@ -221,15 +204,13 @@ def kecChainB : List ℕ → List ℕ → List Atom → Bool
 bytes. -/
 theorem fsKec_outs {ins outs : List V} (hi : ins.length = 12) (ho : outs.length = 12)
     (h : (Atom.keccak ins outs fsFlags).Holds rd σ) :
-    (∀ v ∈ lowWords outs, (σ v).limb 2 = 0) ∧ (σ (outs.getD 8 default)).limb 1 = 0 := by
+    (∀ v ∈ topWords outs, (σ v).limb 2 = 0) ∧ (σ (outs.getD 8 default)).limb 1 = 0 := by
   have hc := ((holds_keccak_fs hi ho).mp h).2
-  refine ⟨fun v hv ↦ ?_, ?_⟩
-  · obtain ⟨c, h9, h10, rfl⟩ := (mem_lowWords ho).mp hv
-    rw [hc c]
-    rcases Nat.lt_or_ge c.val 9 with h | h
-    · exact cellsOfState_limb2 _ _ h
-    · obtain rfl : c = 11 := Fin.ext (by omega)
-      rfl
+  refine ⟨fun v hv ↦ (topsZero_iff_topWords (ws := outs.map σ) (by simpa)).mp (fun c h9 h10 ↦ ?_) _
+    (map_topWords σ outs ▸ List.mem_map_of_mem hv), ?_⟩
+  · change ((outs.map σ).getD c.val 0).limb 2 = 0
+    rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, hc c]
+    exact topsZero_cellsOfState _ _ c h9 h10
   · rw [List.getD_eq_getElem _ _ (by omega)]
     exact congrArg (E.limb · 1) (hc ⟨8, by omega⟩)
 
@@ -253,9 +234,9 @@ theorem kecChain_holds (hσ : ∀ v, σ v = σ (.n v.idx)) :
       simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true,
         List.contains_iff_mem] at ha
       obtain ⟨⟨⟨⟨rfl, hi⟩, ho⟩, hin⟩, h8⟩ := ha
-      refine ⟨rfl, hi, ho, keccakA_complete ho hgA ⟨fun c h9 h10 ↦ ?_, ?_⟩⟩
-      · rw [cellsOf, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map]
-        exact hbv _ (hin _ ((mem_lowWords hi).mpr ⟨c, h9, h10, rfl⟩))
+      refine ⟨rfl, hi, ho, keccakA_complete ho hgA ⟨(topsZero_iff_topWords (by simpa)).mpr ?_, ?_⟩⟩
+      · rw [← map_topWords, List.forall_mem_map]
+        exact fun v hv ↦ hbv v (hin v hv)
       · have := hb8 _ h8
         rw [← hσ, List.getD_eq_getElem _ _ (by omega)] at this
         rwa [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map]

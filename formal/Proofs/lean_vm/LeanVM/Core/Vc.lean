@@ -463,7 +463,7 @@ end
 A `KECCAK` atom's condition is its relation (`Core.KeccakHolds`). Its flags are the program's, `KeccakFlags.mk` of
 an input layout and an output layout, whose fields `vc` reduces. The rules below then read its input, the state its
 words hold in the layout (`keccakHolds_0`, `keccakHolds_1`), and give each written word as an equation
-(`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_8`, `keccakWrites_9`), so that `vc` substitutes it: a function of
+(`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_7`, `keccakWrites_8`), so that `vc` substitutes it: a function of
 the words read.
 
 `keccakHolds_block` is the relation of a `KECCAK` that absorbs a block, in any layout, and `keccakHolds_7` that of a
