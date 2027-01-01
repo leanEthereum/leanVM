@@ -48,6 +48,12 @@ const (
 	LeanpcsStatementLen  = 40
 )
 
+// MinLogInvRate and MaxLogInvRate bound logInvRate.
+const (
+	MinLogInvRate = 1
+	MaxLogInvRate = 4
+)
+
 const (
 	statusOK = C.int32_t(0)
 
@@ -61,7 +67,7 @@ const (
 
 func init() {
 	// The ABI revision marker: a library of another revision fails to link here.
-	C.lpq_abi_7()
+	C.lpq_abi_8()
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
@@ -651,17 +657,19 @@ func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 // signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs,
 // which are those of at most one statement, in order. Raw signatures and opening proofs are verified
 // first; children are neither consumed nor closed. At most 32 children, within the size budget.
-func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false)
+// logInvRate (1 to 4) sets the proof's rate to 2^-logInvRate: higher gives a smaller proof but slower
+// proving and more memory.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim, logInvRate uint32) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false, logInvRate)
 }
 
 // AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims
 // and leanPCS statements, in any order, a repeat counting once; each must be one the inputs cover.
-func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, true)
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, logInvRate uint32) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, true, logInvRate)
 }
 
-func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, only bool) (*Aggregate, error) {
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, only bool, logInvRate uint32) (*Aggregate, error) {
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
@@ -697,6 +705,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 				bytesPointer(sphincsClaimRecords), C.size_t(len(sphincsClaims)),
 				bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
 				bytesPointer(leanpcsStatementRecords), C.size_t(len(leanpcsStatements)),
+				C.uint32_t(logInvRate),
 				&output,
 			)
 		}
@@ -705,6 +714,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 			bytesPointer(xmssRecords), C.size_t(len(xmss)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
 			bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
+			C.uint32_t(logInvRate),
 			&output,
 		)
 	}); err != nil {

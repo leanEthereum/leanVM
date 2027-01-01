@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -176,9 +176,9 @@ fn cache_path(scheme: &str, fingerprint: impl Hash) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(name)
 }
 
-/// The first `n` signers of `pool`, extended first from the file at `path`, records of `record` bytes that `load`
-/// reads (given the signers before it, rejecting a stale one and all after it), then by `generate` on the indices
-/// still missing, the file then written anew with `save`.
+/// The first `n` signers of `pool`, extended first from the file at `path`, at most `n` records of `record` bytes that
+/// `load` reads (given the signers before it, rejecting a stale one and all after it), then by `generate` on the
+/// indices still missing, the file then written anew with `save`.
 fn cached<S: Clone>(
     pool: &mut Vec<S>,
     n: usize,
@@ -191,7 +191,12 @@ fn cached<S: Clone>(
     if pool.len() < n {
         let path = path();
         let mut disk = Vec::new();
-        for bytes in fs::read(&path).unwrap_or_default().chunks_exact(record) {
+        let mut bytes = Vec::new();
+        if let Ok(file) = fs::File::open(&path) {
+            // Only the signers asked for: the file can hold far more.
+            let _ = file.take((n * record) as u64).read_to_end(&mut bytes);
+        }
+        for bytes in bytes.chunks_exact(record) {
             let Some(signer) = load(&disk, bytes) else {
                 eprintln!(
                     "warning: signers cache {} is stale at signer {}; regenerating from there",

@@ -44,6 +44,9 @@ const
     ## The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
   MaxAggregateChildren* = 32
     ## The most child aggregates one `LeanPqAggregate.init` call accepts.
+  MinLogInvRate* = 1'u32
+  MaxLogInvRate* = 4'u32
+    ## The bounds of `logInvRate`.
   LeanpcsMinVariables* = 16
   LeanpcsMaxVariables* = 32
     ## A leanPCS commitment binds `2^n` words, `LeanpcsMinVariables <= n <= LeanpcsMaxVariables`.
@@ -589,8 +592,11 @@ proc leanPqSetup*(threads: int): Result[void, string] =
   check(lpqSetup(csize_t(threads)))
 
 doAssert lpqMaxChildren == MaxAggregateChildren, "the header's LPQ_MAX_CHILDREN"
+doAssert lpqMinLogInvRate == cint(MinLogInvRate), "the header's LPQ_MIN_LOG_INV_RATE"
+doAssert lpqMaxLogInvRate == cint(MaxLogInvRate), "the header's LPQ_MAX_LOG_INV_RATE"
 
 proc create(
+    logInvRate: uint32,
     children: openArray[LeanPqAggregate],
     xmss: openArray[XmssSignedMessage],
     sphincs: openArray[SphincsSignedMessage],
@@ -628,6 +634,7 @@ proc create(
       sphincsClaimsPtr, csize_t(sphincsClaims.len),
       bytesPtr(encoded), csize_t(encoded.len),
       statementsPtr, csize_t(leanpcsStatements.len),
+      logInvRate,
       addr handle))
   else:
     ? check(lpqAggregateCreate(
@@ -635,6 +642,7 @@ proc create(
       xmssPtr, csize_t(xmss.len),
       sphincsPtr, csize_t(sphincs.len),
       bytesPtr(encoded), csize_t(encoded.len),
+      logInvRate,
       addr handle))
   if handle.isNil:
     return err("native aggregate is null")
@@ -642,6 +650,7 @@ proc create(
 
 proc init*(
     T: type LeanPqAggregate,
+    logInvRate: uint32,
     children: openArray[LeanPqAggregate] = [],
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
@@ -652,10 +661,14 @@ proc init*(
   ##
   ## `leanpcsOpeningProofs` holds the claims of at most one statement, in order, each with its
   ## opening proof: the result proves their `leanpcsStatement`.
-  create(children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs)
+  ##
+  ## `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but
+  ## slower proving and more memory.
+  create(logInvRate, children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs)
 
 proc initOnly*(
     T: type LeanPqAggregate,
+    logInvRate: uint32,
     children: openArray[LeanPqAggregate] = [],
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
@@ -666,7 +679,9 @@ proc initOnly*(
 ): Result[LeanPqAggregate, string] =
   ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `leanpcsStatements`, in
   ## any order, a repeat counting once; each must be one the inputs cover.
-  create(children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)
+  create(
+    logInvRate, children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, leanpcsOpeningProofs,
+    leanpcsStatements)
 
 proc fromBytes*(
     T: type LeanPqAggregate,

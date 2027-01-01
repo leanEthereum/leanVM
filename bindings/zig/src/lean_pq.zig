@@ -27,6 +27,9 @@ pub const vrf_root_len = 40;
 pub const vrf_proof_len = 1320;
 /// The most child aggregates one `Aggregate.create` call accepts.
 pub const max_children = c.LPQ_MAX_CHILDREN;
+/// The bounds of `log_inv_rate`.
+pub const min_log_inv_rate: u32 = c.LPQ_MIN_LOG_INV_RATE;
+pub const max_log_inv_rate: u32 = c.LPQ_MAX_LOG_INV_RATE;
 /// The fewest and the most variables `n` of a leanPCS commitment, which binds `2^n` words.
 pub const leanpcs_min_variables = c.LPQ_LEANPCS_MIN_VARIABLES;
 pub const leanpcs_max_variables = c.LPQ_LEANPCS_MAX_VARIABLES;
@@ -414,14 +417,16 @@ pub const Aggregate = struct {
     /// and statements and the children's. Children are neither consumed nor retained.
     /// `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
     /// opening proof, or `&.{}` for none: the result proves their `leanpcsStatement`. It is encoded in
-    /// memory of `std.heap.c_allocator`.
+    /// memory of `std.heap.c_allocator`. `log_inv_rate` (1 to 4) sets the proof's rate to
+    /// `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
+        log_inv_rate: u32,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, null);
+        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, null, log_inv_rate);
     }
 
     /// `create`, but the result proves exactly `xmss_claims`, `sphincs_claims` and `leanpcs_statements`,
@@ -434,8 +439,9 @@ pub const Aggregate = struct {
         sphincs_claims: []const Claim,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
         leanpcs_statements: []const LeanpcsStatement,
+        log_inv_rate: u32,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, .{ xmss_claims, sphincs_claims, leanpcs_statements });
+        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, .{ xmss_claims, sphincs_claims, leanpcs_statements }, log_inv_rate);
     }
 
     fn createWith(
@@ -444,6 +450,7 @@ pub const Aggregate = struct {
         sphincs: []const SphincsSignedMessage,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
         only: ?struct { []const Claim, []const Claim, []const LeanpcsStatement },
+        log_inv_rate: u32,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         if (children.len > max_children) return error.TooManyChildren;
         var handles: [max_children]?*c.lpq_aggregate = undefined;
@@ -476,10 +483,11 @@ pub const Aggregate = struct {
                 encoded.items.len,
                 bytesPtr(std.mem.sliceAsBytes(claims[2])),
                 claims[2].len,
+                log_inv_rate,
                 &output,
             ));
         } else {
-            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, opening_proofs_ptr, encoded.items.len, &output));
+            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, opening_proofs_ptr, encoded.items.len, log_inv_rate, &output));
         }
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
@@ -546,7 +554,7 @@ pub const Aggregate = struct {
 /// Called on every status, so linking another ABI revision fails in every optimize mode: a
 /// `comptime` reference would emit no symbol outside Debug.
 fn checkAbi() void {
-    c.lpq_abi_7();
+    c.lpq_abi_8();
 }
 
 fn checkStatus(status: i32) Error!void {

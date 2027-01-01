@@ -6,6 +6,9 @@ use std::time::{Duration, Instant};
 const OK: i32 = 0;
 const ERROR: i32 = 1;
 
+/// The `log_inv_rate` of most proofs here.
+const LOG_INV_RATE: u32 = 2;
+
 /// More than twice what stays resident after an aggregation here, so that the release shows.
 const WARM: usize = 512 << 20;
 
@@ -111,7 +114,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            lpq_abi_7();
+            lpq_abi_8();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
@@ -326,6 +329,7 @@ fn native_abi_signs_verifies_and_aggregates() {
                     1,
                     ptr::null(),
                     0,
+                    LOG_INV_RATE,
                     &mut aggregate
                 ),
                 OK
@@ -379,6 +383,7 @@ fn native_abi_signs_verifies_and_aggregates() {
                     0,
                     ptr::null(),
                     0,
+                    LOG_INV_RATE,
                     &mut only
                 ),
                 OK
@@ -410,6 +415,7 @@ fn native_abi_signs_verifies_and_aggregates() {
                     0,
                     ptr::null(),
                     0,
+                    LOG_INV_RATE,
                     &mut rejected
                 ),
                 ERROR
@@ -465,6 +471,7 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
                     0,
                     ptr::null(),
                     0,
+                    LOG_INV_RATE,
                     &mut aggregate
                 ),
                 OK
@@ -486,6 +493,7 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
                     0,
                     ptr::null(),
                     0,
+                    LOG_INV_RATE,
                     &mut refused
                 ),
                 ERROR
@@ -495,6 +503,35 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
         .expect("test thread starts")
         .join()
         .expect("test thread completes");
+}
+
+// A higher `log_inv_rate` gives a smaller proof: the rate reaches the prover.
+#[test]
+fn native_abi_proves_at_the_rate_asked() {
+    let _prover = prover();
+    let [fast, small] =
+        [lean_pq::MIN_LOG_INV_RATE, lean_pq::MAX_LOG_INV_RATE].map(|log_inv_rate| unsafe {
+            let mut aggregate = ptr::null_mut();
+            let (children, null) = (ptr::null(), ptr::null());
+            let code = lpq_aggregate_create(
+                children,
+                0,
+                null,
+                0,
+                null,
+                0,
+                null,
+                0,
+                log_inv_rate as u32,
+                &mut aggregate,
+            );
+            assert_eq!(code, OK);
+            let mut bytes = LpqBuffer::default();
+            assert_eq!(lpq_aggregate_to_bytes(aggregate, &mut bytes), OK);
+            lpq_aggregate_destroy(aggregate);
+            take(bytes).len()
+        });
+    assert!(small < fast, "{small} >= {fast}");
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -734,6 +771,7 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
                     0,
                     leanpcs_opening_proofs.as_ptr(),
                     leanpcs_opening_proofs.len(),
+                    LOG_INV_RATE,
                     out,
                 )
             };
@@ -803,6 +841,7 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
                 0,
                 statements.as_ptr(),
                 count,
+                LOG_INV_RATE,
                 out,
             )
         };
@@ -873,6 +912,8 @@ fn the_header_states_the_limits_of_the_library() {
     let header = include_str!("../include/lean_pq_native.h");
     for (name, value) in [
         ("LPQ_MAX_CHILDREN", lean_pq::MAX_CHILDREN),
+        ("LPQ_MIN_LOG_INV_RATE", lean_pq::MIN_LOG_INV_RATE),
+        ("LPQ_MAX_LOG_INV_RATE", lean_pq::MAX_LOG_INV_RATE),
         ("LPQ_LEANPCS_MIN_VARIABLES", leanpcs::MIN_VARIABLES),
         ("LPQ_LEANPCS_MAX_VARIABLES", leanpcs::MAX_VARIABLES),
         (
@@ -1046,6 +1087,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                LOG_INV_RATE,
                 &mut aggregate,
             );
             assert_error(code, "leanXMSS records length overflow");
@@ -1059,6 +1101,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             1 << 62,
             ptr::null(),
             0,
+            LOG_INV_RATE,
             &mut aggregate,
         );
         assert_error(code, "leanSPHINCS records length overflow");
@@ -1077,6 +1120,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             0,
             ptr::null(),
             0,
+            LOG_INV_RATE,
             &mut aggregate,
         );
         assert_error(code, "leanXMSS claims length overflow");
@@ -1090,6 +1134,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                LOG_INV_RATE,
                 &mut aggregate,
             );
             assert_error(code, "leanXMSS records length overflow");
@@ -1131,6 +1176,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                LOG_INV_RATE,
                 &mut aggregate,
             );
             assert_error(
@@ -1138,9 +1184,39 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 &lean_pq::Error::TooManyChildren { count, max }.to_string(),
             );
         }
+        // A rate outside the range fails before proving.
+        for log_inv_rate in [lean_pq::MIN_LOG_INV_RATE - 1, lean_pq::MAX_LOG_INV_RATE + 1] {
+            let code = lpq_aggregate_create(
+                ptr::null(),
+                0,
+                null,
+                0,
+                null,
+                0,
+                null,
+                0,
+                log_inv_rate as u32,
+                &mut aggregate,
+            );
+            assert_error(
+                code,
+                &lean_pq::Error::InvalidLogInvRate { log_inv_rate }.to_string(),
+            );
+        }
         // The leanPCS inputs: a null buffer, a statement count whose byte length wraps, and words
         // whose count is refused before any is read.
-        let code = lpq_aggregate_create(ptr::null(), 0, null, 0, null, 0, null, 5, &mut aggregate);
+        let code = lpq_aggregate_create(
+            ptr::null(),
+            0,
+            null,
+            0,
+            null,
+            0,
+            null,
+            5,
+            LOG_INV_RATE,
+            &mut aggregate,
+        );
         assert_error(
             code,
             "leanPCS opening proofs must not be null when its length is non-zero",
@@ -1197,6 +1273,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             0,
             ptr::null(),
             0,
+            LOG_INV_RATE,
             &mut aggregate,
         );
         assert_error(code, "aggregate handle must not be null");

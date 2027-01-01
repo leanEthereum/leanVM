@@ -35,10 +35,13 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_7(void);
+void lpq_abi_8(void);
 
 /* The most children an aggregation takes. */
 #define LPQ_MAX_CHILDREN 32
+/* The bounds of log_inv_rate. */
+#define LPQ_MIN_LOG_INV_RATE 1
+#define LPQ_MAX_LOG_INV_RATE 4
 /* The fewest and the most variables n of a leanPCS commitment, which binds 2^n words. */
 #define LPQ_LEANPCS_MIN_VARIABLES 16
 #define LPQ_LEANPCS_MAX_VARIABLES 32
@@ -149,13 +152,16 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * the caller's stack must hold the larger leanSPHINCS budget stated above when the call takes a
  * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next,
  * as lpq_leanpcs_verify verifies them, and one that does not verify is named by its index.
+ *
+ * log_inv_rate (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof
+ * but slower proving and more memory.
  */
-int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, lpq_aggregate **out);
+int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, uint32_t log_inv_rate, lpq_aggregate **out);
 /*
  * lpq_aggregate_create, but the result proves exactly these claims and these leanPCS statements, given
  * as lpq_aggregate_from_bytes takes them; each must be one the inputs cover.
  */
-int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, lpq_aggregate **out);
+int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, uint32_t log_inv_rate, lpq_aggregate **out);
 /*
  * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
  * | message (40) records in any order, and exactly these leanPCS statements, given as concatenated

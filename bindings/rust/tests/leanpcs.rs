@@ -7,6 +7,9 @@ use std::sync::LazyLock;
 use lean_pq::leanpcs::{self, Claim, Statement};
 use lean_pq::{aggregate, aggregate_only, xmss, Aggregate, Encoding, Error, Message};
 
+/// The `log_inv_rate` of the proofs here.
+const LOG_INV_RATE: usize = 2;
+
 const MESSAGE: Message = [0x33; 40];
 
 /// The commitments, values, opening proof lengths and opening proof hashes (FNV-1a 64 here) the bindings'
@@ -270,7 +273,14 @@ fn aggregates_opening_proofs_alone_with_signatures_and_recursively() {
     let [s12, s21, s1] = [S12, S21, S1].map(statement_of);
 
     // Opening proofs alone: the leaf proves the statement of their claims, not the claims.
-    let leaf = aggregate(&[], &[], &[], &[(c1.clone(), o1.clone()), (c2, o2)]).unwrap();
+    let leaf = aggregate(
+        &[],
+        &[],
+        &[],
+        &[(c1.clone(), o1.clone()), (c2, o2)],
+        LOG_INV_RATE,
+    )
+    .unwrap();
     assert_eq!(leaf.leanpcs_statements(), [s12]);
     assert_eq!(
         (leaf.xmss_claims(), leaf.sphincs_claims()),
@@ -299,7 +309,7 @@ fn aggregates_opening_proofs_alone_with_signatures_and_recursively() {
     // With a signature and a child: the statements are the union, sorted by their bytes.
     let key = xmss::SecretKey::pruned([8; 32], 3).unwrap();
     let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
-    let mixed = aggregate(&[&leaf], &[signed], &[], &[(c1, o1)]).unwrap();
+    let mixed = aggregate(&[&leaf], &[signed], &[], &[(c1, o1)], LOG_INV_RATE).unwrap();
     assert!(s1 < s12);
     assert_eq!(mixed.leanpcs_statements(), [s1, s12]);
     assert_eq!(mixed.xmss_claims(), [(key.public_key(), MESSAGE)]);
@@ -308,13 +318,14 @@ fn aggregates_opening_proofs_alone_with_signatures_and_recursively() {
     assert_eq!(received.leanpcs_statements(), [s1, s12]);
 
     // Only one statement kept, and no signature claim.
-    let kept = aggregate_only(&[&mixed], &[], &[], &[], &[], &[], &[s1, s1]).unwrap();
+    let kept = aggregate_only(&[&mixed], &[], &[], &[], &[], &[], &[s1, s1], LOG_INV_RATE).unwrap();
     assert_eq!(kept.leanpcs_statements(), [s1]);
     assert_eq!(kept.xmss_claims(), []);
     Aggregate::from_bytes(&kept.to_bytes(), &[], &[], &[s1]).unwrap();
 
     // A statement the inputs do not cover.
-    let uncovered = aggregate_only(&[&leaf], &[], &[], &[], &[], &[], &[s1]).unwrap_err();
+    let uncovered =
+        aggregate_only(&[&leaf], &[], &[], &[], &[], &[], &[s1], LOG_INV_RATE).unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
@@ -329,17 +340,18 @@ fn a_repeated_statement_counts_once_and_a_dropped_one_is_still_verified() {
     let second = [(c2, o2)];
 
     // The same statement raw and from a child: once in the result.
-    let child = aggregate(&[], &[], &[], &first).unwrap();
-    let twice = aggregate(&[&child], &[], &[], &first).unwrap();
+    let child = aggregate(&[], &[], &[], &first, LOG_INV_RATE).unwrap();
+    let twice = aggregate(&[&child], &[], &[], &first, LOG_INV_RATE).unwrap();
     assert_eq!(twice.leanpcs_statements(), [s1]);
 
     // `aggregate_only` keeps the statements it is given and drops the others.
-    let kept = aggregate_only(&[&child], &[], &[], &[], &[], &second, &[s2]).unwrap();
+    let kept = aggregate_only(&[&child], &[], &[], &[], &[], &second, &[s2], LOG_INV_RATE).unwrap();
     assert_eq!(kept.leanpcs_statements(), [s2]);
     Aggregate::from_bytes(&kept.to_bytes(), &[], &[], &[s2]).unwrap();
     // A dropped statement's opening proofs are verified all the same.
     let forged = [(c1, tampered(&o1))];
-    let error = aggregate_only(&[&kept], &[], &[], &[], &[], &forged, &[s2]).unwrap_err();
+    let error =
+        aggregate_only(&[&kept], &[], &[], &[], &[], &forged, &[s2], LOG_INV_RATE).unwrap_err();
     assert_eq!(error, Error::InvalidLeanpcsInput { index: 0 });
 }
 
@@ -349,7 +361,7 @@ fn a_full_statement_of_opening_proofs_leaves_no_room_in_the_size_budget() {
     let full = vec![OPENING_PROOFS[0].clone(); leanpcs::MAX_CLAIMS_PER_STATEMENT];
     let key = xmss::SecretKey::pruned([9; 32], 3).unwrap();
     let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
-    let error = aggregate(&[], &[signed], &[], &full).unwrap_err();
+    let error = aggregate(&[], &[signed], &[], &full, LOG_INV_RATE).unwrap_err();
     assert_eq!(
         error.to_string(),
         "aggregation failed: invalid input: the node exceeds the size budget"
@@ -365,7 +377,7 @@ fn rejects_an_invalid_raw_opening_proof_by_its_index() {
     //     leanpcs_opening_proofs[1]    valid
     //     leanpcs_opening_proofs[2]    (c1, o1 with a flipped bit)  -> rejected
     let forged = (c1.clone(), tampered(&o1));
-    let error = aggregate(&[], &[], &[], &[(c1, o1), (c2, o2), forged]).unwrap_err();
+    let error = aggregate(&[], &[], &[], &[(c1, o1), (c2, o2), forged], LOG_INV_RATE).unwrap_err();
     assert_eq!(error, Error::InvalidLeanpcsInput { index: 2 });
     assert_eq!(error.to_string(), "leanPCS opening proof 2 does not verify");
 }
@@ -375,7 +387,7 @@ fn rejects_more_opening_proofs_than_a_statement_takes() {
     // The count is checked before any opening proof is verified.
     let (first, _) = opening_proofs();
     let count = leanpcs::MAX_CLAIMS_PER_STATEMENT + 1;
-    let error = aggregate(&[], &[], &[], &vec![first; count]).unwrap_err();
+    let error = aggregate(&[], &[], &[], &vec![first; count], LOG_INV_RATE).unwrap_err();
     assert_eq!(error, Error::LeanpcsClaimCount { count });
 }
 

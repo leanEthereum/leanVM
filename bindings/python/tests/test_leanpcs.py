@@ -7,6 +7,8 @@ import py_lean_pq as lpq
 import pytest
 
 WORDS_LEN = 1 << 16
+# The log_inv_rate of the proofs here.
+LOG_INV_RATE = 2
 
 COMMITMENTS = {
     1: bytes.fromhex("ecdcd3480e10308e55fc236bb1ee062c154da7b7f67ec513844035b7c5c6be2e2d8222a36a22789b"),
@@ -123,7 +125,7 @@ def test_rejects_malformed_claims(opening_proofs):
         with pytest.raises(lpq.LeanPqError, match=MALFORMED):
             lpq.leanpcs_statement([claim])
         with pytest.raises(lpq.LeanPqError, match=MALFORMED):
-            lpq.aggregate(leanpcs_opening_proofs=[(claim, o1)])
+            lpq.aggregate(leanpcs_opening_proofs=[(claim, o1)], log_inv_rate=LOG_INV_RATE)
 
 
 def test_counts_the_claims_of_a_statement(opening_proofs):
@@ -138,7 +140,7 @@ def test_aggregates_opening_proofs(opening_proofs):
     first, second = opening_proofs[1], opening_proofs[2]
     (c1, o1), (c2, o2) = first, second
 
-    leaf = lpq.aggregate(leanpcs_opening_proofs=[first, second])
+    leaf = lpq.aggregate(leanpcs_opening_proofs=[first, second], log_inv_rate=LOG_INV_RATE)
     assert leaf.leanpcs_statements == [S12]
     assert leaf.xmss_claims == []
     assert leaf.sphincs_claims == []
@@ -155,25 +157,25 @@ def test_aggregates_opening_proofs(opening_proofs):
     message = b"\x44" * 40
     key = lpq.XmssSecretKey.from_seed_pruned(b"\x0a" * 32, 4)
     claim = (key.public_key, message)
-    mixed = lpq.aggregate([leaf], [(*claim, key.sign(message, 0))], leanpcs_opening_proofs=[first])
+    mixed = lpq.aggregate([leaf], [(*claim, key.sign(message, 0))], leanpcs_opening_proofs=[first], log_inv_rate=LOG_INV_RATE)
     assert mixed.leanpcs_statements == [S1, S12]
     assert mixed.xmss_claims == [claim]
     received = lpq.Aggregate.from_bytes(mixed.to_bytes(), [claim], [], [S12, S1])
     assert received.leanpcs_statements == [S1, S12]
 
-    kept = lpq.aggregate([mixed], leanpcs_statements=[S1, S1])
+    kept = lpq.aggregate([mixed], leanpcs_statements=[S1, S1], log_inv_rate=LOG_INV_RATE)
     assert kept.leanpcs_statements == [S1]
     assert kept.xmss_claims == []
     assert lpq.Aggregate.from_bytes(kept.to_bytes(), leanpcs_statements=[S1]).leanpcs_statements == [S1]
     with pytest.raises(lpq.LeanPqError, match="not covered by the inputs"):
-        lpq.aggregate([leaf], leanpcs_statements=[S1])
+        lpq.aggregate([leaf], leanpcs_statements=[S1], log_inv_rate=LOG_INV_RATE)
 
     with pytest.raises(lpq.LeanPqError, match="leanPCS opening proof 2 does not verify"):
-        lpq.aggregate(leanpcs_opening_proofs=[first, second, (c1, flip_last(o1))])
+        lpq.aggregate(leanpcs_opening_proofs=[first, second, (c1, flip_last(o1))], log_inv_rate=LOG_INV_RATE)
 
 
 def test_refuses_more_opening_proofs_than_a_statement_takes(opening_proofs):
     first = opening_proofs[1]
     count = lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1
     with pytest.raises(lpq.LeanPqError, match=claim_count(count)):
-        lpq.aggregate(leanpcs_opening_proofs=[first] * count)
+        lpq.aggregate(leanpcs_opening_proofs=[first] * count, log_inv_rate=LOG_INV_RATE)

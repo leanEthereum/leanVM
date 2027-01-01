@@ -18,6 +18,9 @@ public final class LeanPq {
     public static final int LEANPCS_ELEMENT_LENGTH = 24;
     public static final int LEANPCS_COMMITMENT_LENGTH = 40;
     public static final int LEANPCS_STATEMENT_LENGTH = Native.LEANPCS_STATEMENT_LENGTH;
+    /** The bounds of {@code logInvRate}. */
+    public static final int MIN_LOG_INV_RATE = 1;
+    public static final int MAX_LOG_INV_RATE = 4;
 
     private LeanPq() {}
 
@@ -119,44 +122,48 @@ public final class LeanPq {
         return Native.leanpcsStatement(packed.toByteArray());
     }
 
-    /** {@link #aggregate(List, List, List, List)} with no leanPCS opening proof. */
-    public static Aggregate aggregate(List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs) {
-        return aggregate(children, xmss, sphincs, List.of());
+    /** {@link #aggregate(List, List, List, List, int)} with no leanPCS opening proof. */
+    public static Aggregate aggregate(
+            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs, int logInvRate) {
+        return aggregate(children, xmss, sphincs, List.of(), logInvRate);
     }
 
     /**
      * Proves the union of the children's claims and statements, the raw signatures' claims and the
      * statement ({@link #leanpcsStatement}) of the claims in {@code leanpcsOpeningProofs}, which are
      * those of at most one statement, in order. Raw signatures and opening proofs are verified first;
-     * at most 32 children are accepted, within the size budget.
+     * at most 32 children are accepted, within the size budget. {@code logInvRate} (1 to 4) sets the
+     * proof's rate to {@code 2^-logInvRate}: higher gives a smaller proof but slower proving and more
+     * memory.
      */
     public static Aggregate aggregate(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
-            List<LeanpcsOpenedClaim> leanpcsOpeningProofs) {
-        return prove(children, xmss, sphincs, leanpcsOpeningProofs, null, null, null);
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, int logInvRate) {
+        return prove(children, xmss, sphincs, leanpcsOpeningProofs, null, null, null, logInvRate);
     }
 
-    /** {@link #aggregateOnly(List, List, List, List, List, List, List)} with no leanPCS opening proof or statement. */
+    /** {@link #aggregateOnly(List, List, List, List, List, List, List, int)} with no leanPCS opening proof or statement. */
     public static Aggregate aggregateOnly(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
-            List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims) {
-        return aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, List.of(), List.of());
+            List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims, int logInvRate) {
+        return aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, List.of(), List.of(), logInvRate);
     }
 
     /**
-     * {@link #aggregate(List, List, List, List)}, but the result proves exactly the given claims and
+     * {@link #aggregate(List, List, List, List, int)}, but the result proves exactly the given claims and
      * 40-byte leanPCS statements, in any order, a repeat counting once; each must be one the inputs
      * cover.
      */
     public static Aggregate aggregateOnly(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
             List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims,
-            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, List<byte[]> leanpcsStatements) {
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, List<byte[]> leanpcsStatements, int logInvRate) {
         return prove(
             children, xmss, sphincs, leanpcsOpeningProofs,
             Aggregate.claimRecords(Objects.requireNonNull(xmssClaims, "xmssClaims")),
             Aggregate.claimRecords(Objects.requireNonNull(sphincsClaims, "sphincsClaims")),
-            Aggregate.statementRecords(Objects.requireNonNull(leanpcsStatements, "leanpcsStatements")));
+            Aggregate.statementRecords(Objects.requireNonNull(leanpcsStatements, "leanpcsStatements")),
+            logInvRate);
     }
 
     /**
@@ -165,8 +172,12 @@ public final class LeanPq {
      */
     private static Aggregate prove(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
-            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, byte[] xmssClaims, byte[] sphincsClaims, byte[] leanpcsStatements) {
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, byte[] xmssClaims, byte[] sphincsClaims, byte[] leanpcsStatements,
+            int logInvRate) {
         Objects.requireNonNull(children, "children");
+        if (logInvRate < 0) {
+            throw new IllegalArgumentException("logInvRate must not be negative");
+        }
         byte[] xmssRecords = records(Objects.requireNonNull(xmss, "xmss"), Native.XMSS_SIGNATURE_LENGTH, "leanXMSS");
         byte[] sphincsRecords = records(Objects.requireNonNull(sphincs, "sphincs"), Native.SPHINCS_SIGNATURE_LENGTH, "leanSPHINCS");
         byte[] leanpcsRecords = openingProofRecords(Objects.requireNonNull(leanpcsOpeningProofs, "leanpcsOpeningProofs"));
@@ -180,13 +191,14 @@ public final class LeanPq {
             long xmssCount = xmssRecords.length / (Native.CLAIM_LENGTH + Native.XMSS_SIGNATURE_LENGTH);
             long sphincsCount = sphincsRecords.length / (Native.CLAIM_LENGTH + Native.SPHINCS_SIGNATURE_LENGTH);
             if (xmssClaims == null) {
-                return new Aggregate(Native.aggregate(pointers, xmssRecords, xmssCount, sphincsRecords, sphincsCount, leanpcsRecords));
+                return new Aggregate(Native.aggregate(
+                    pointers, xmssRecords, xmssCount, sphincsRecords, sphincsCount, leanpcsRecords, logInvRate));
             }
             return new Aggregate(Native.aggregateOnly(
                 pointers, xmssRecords, xmssCount, sphincsRecords, sphincsCount,
                 xmssClaims, xmssClaims.length / Native.CLAIM_LENGTH,
                 sphincsClaims, sphincsClaims.length / Native.CLAIM_LENGTH,
-                leanpcsRecords, leanpcsStatements));
+                leanpcsRecords, leanpcsStatements, logInvRate));
         } finally {
             for (int index = borrowed.size() - 1; index >= 0; index--) {
                 borrowed.get(index).close();

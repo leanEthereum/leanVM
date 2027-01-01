@@ -5,8 +5,11 @@ use std::sync::LazyLock;
 
 use lean_pq::{
     aggregate, aggregate_only, setup, sphincs, warm_memory, xmss, Aggregate, Error, Message,
-    MAX_CHILDREN,
+    MAX_CHILDREN, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE,
 };
+
+/// The `log_inv_rate` of most proofs here.
+const LOG_INV_RATE: usize = 2;
 
 /// Two signers, shared by every test so each key is generated once.
 struct Signers {
@@ -21,7 +24,7 @@ static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
 
 /// One proven aggregate over a single leanXMSS claim, shared to prove only once.
 static LEAF: LazyLock<Aggregate> =
-    LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[], &[]).unwrap());
+    LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[], &[], LOG_INV_RATE).unwrap());
 
 const FIRST: Message = [0x11; 40];
 const SECOND: Message = [0x22; 40];
@@ -50,20 +53,23 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
 
     // Fixture state: a two-level tree of proofs.
     //
-    //     LEAF  = { xmss: (key, FIRST) }
-    //     right = { sphincs: (key, SECOND) }
-    //     root  = LEAF + right + { xmss: (key, SECOND), (key, FIRST) again }
-    let right = aggregate(&[], &[], &[sphincs_input(SECOND)], &[]).unwrap();
+    //     LEAF  = { xmss: (key, FIRST) }                                    rate 1/4
+    //     right = { sphincs: (key, SECOND) }                                rate 1/2
+    //     root  = LEAF + right + { xmss: (key, SECOND), (key, FIRST) again }  rate 1/16
+    let right = aggregate(&[], &[], &[sphincs_input(SECOND)], &[], MIN_LOG_INV_RATE).unwrap();
     let root = aggregate(
         &[&LEAF, &right],
         &[xmss_input(SECOND, 1), xmss_input(FIRST, 2)],
         &[],
         &[],
+        MAX_LOG_INV_RATE,
     )
     .unwrap();
 
     // The bytes are the proof alone: the receiver supplies the claims, here in another order
     // and with a duplicate, and decoding verifies the proof against them.
+    // A child at rate 1/2 decodes on its own too.
+    Aggregate::from_bytes(&right.to_bytes(), &[], &[(sphincs_key, SECOND)], &[]).unwrap();
     let bytes = root.to_bytes();
     let received = Aggregate::from_bytes(
         &bytes,
@@ -97,6 +103,7 @@ fn proves_only_the_claims_asked_for() {
         &[],
         &[],
         &[],
+        LOG_INV_RATE,
     )
     .unwrap();
     assert_eq!(only.xmss_claims(), [(xmss_key, FIRST), (xmss_key, SECOND)]);
@@ -115,8 +122,17 @@ fn proves_only_the_claims_asked_for() {
     );
 
     // A claim the inputs do not cover.
-    let uncovered =
-        aggregate_only(&[&LEAF], &[], &[], &[(xmss_key, SECOND)], &[], &[], &[]).unwrap_err();
+    let uncovered = aggregate_only(
+        &[&LEAF],
+        &[],
+        &[],
+        &[(xmss_key, SECOND)],
+        &[],
+        &[],
+        &[],
+        LOG_INV_RATE,
+    )
+    .unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
@@ -165,6 +181,7 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
         &[xmss_input(FIRST, 3), (key, SECOND, forged)],
         &[],
         &[],
+        LOG_INV_RATE,
     )
     .unwrap_err();
     assert_eq!(
@@ -177,7 +194,7 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
 
     // Same mutation on the leanSPHINCS list, at index 0.
     let (key, _, forged) = sphincs_input(FIRST);
-    let error = aggregate(&[], &[], &[(key, SECOND, forged)], &[]).unwrap_err();
+    let error = aggregate(&[], &[], &[(key, SECOND, forged)], &[], LOG_INV_RATE).unwrap_err();
     assert_eq!(error, Error::InvalidSphincsInput { index: 0 });
 }
 
@@ -187,7 +204,7 @@ fn rejects_more_children_than_one_proof_recurses_over() {
     //
     // The count is checked before any proving, so one shared leaf suffices.
     let children = [&*LEAF; MAX_CHILDREN + 1];
-    let error = aggregate(&children, &[], &[], &[]).unwrap_err();
+    let error = aggregate(&children, &[], &[], &[], LOG_INV_RATE).unwrap_err();
     assert_eq!(error, Error::TooManyChildren { count: 33, max: 32 });
     assert_eq!(
         error.to_string(),
@@ -197,9 +214,22 @@ fn rejects_more_children_than_one_proof_recurses_over() {
 
 #[test]
 fn aggregates_no_input() {
-    // No children, no raw signatures or opening proofs: a proof of no claims.
-    let bytes = aggregate(&[], &[], &[], &[]).unwrap().to_bytes();
-    Aggregate::from_bytes(&bytes, &[], &[], &[]).unwrap();
+    // No input: a proof of no claims, at rates 1/2 and 1/16.
+    let [fast, small] = [MIN_LOG_INV_RATE, MAX_LOG_INV_RATE].map(|log_inv_rate| {
+        aggregate(&[], &[], &[], &[], log_inv_rate)
+            .unwrap()
+            .to_bytes()
+    });
+    for bytes in [&fast, &small] {
+        Aggregate::from_bytes(bytes, &[], &[], &[]).unwrap();
+    }
+    // A higher `log_inv_rate` gives a smaller proof: the rate reaches the prover.
+    assert!(
+        small.len() < fast.len(),
+        "{} >= {}",
+        small.len(),
+        fast.len()
+    );
 }
 
 #[test]
@@ -224,7 +254,9 @@ fn aggregates_and_decodes_from_a_thread_with_a_small_stack() {
         std::thread::Builder::new()
             .stack_size(stack)
             .spawn(move || {
-                let bytes = aggregate(&[], &xmss, &sphincs, &[]).unwrap().to_bytes();
+                let bytes = aggregate(&[], &xmss, &sphincs, &[], LOG_INV_RATE)
+                    .unwrap()
+                    .to_bytes();
                 Aggregate::from_bytes(&bytes, &xmss_claims, &sphincs_claims, &[]).unwrap();
             })
             .unwrap()
@@ -252,8 +284,15 @@ fn refused_calls_leave_the_thread_count_to_setup() {
             Err(Error::WarmMemory { bytes: usize::MAX })
         );
     }
+    for log_inv_rate in [MIN_LOG_INV_RATE - 1, MAX_LOG_INV_RATE + 1] {
+        assert_eq!(
+            aggregate(&[], &[], &[], &[], log_inv_rate).unwrap_err(),
+            Error::InvalidLogInvRate { log_inv_rate }
+        );
+    }
     let key = xmss::PublicKey::from_bytes(&[7; 40]).unwrap();
-    let uncovered = aggregate_only(&[], &[], &[], &[(key, FIRST)], &[], &[], &[]).unwrap_err();
+    let uncovered =
+        aggregate_only(&[], &[], &[], &[(key, FIRST)], &[], &[], &[], LOG_INV_RATE).unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"

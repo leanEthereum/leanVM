@@ -31,7 +31,7 @@ internal static unsafe partial class Native
         AbiMarker();
     }
 
-    [LibraryImport(Library, EntryPoint = "lpq_abi_7")]
+    [LibraryImport(Library, EntryPoint = "lpq_abi_8")]
     private static partial void AbiMarker();
 
     /// <summary>
@@ -127,13 +127,14 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create")]
     internal static partial int AggregateCreate(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
-        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, out AggregateHandle output);
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, uint logInvRate, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create_only")]
     internal static partial int AggregateCreateOnly(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
         byte* xmssClaims, nuint xmssClaimCount, byte* sphincsClaims, nuint sphincsClaimCount,
-        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, byte* leanpcsStatements, nuint leanpcsStatementCount, out AggregateHandle output);
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, byte* leanpcsStatements, nuint leanpcsStatementCount, uint logInvRate,
+        out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_from_bytes")]
     internal static partial int AggregateFromBytes(
