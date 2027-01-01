@@ -33,7 +33,8 @@ pub const PROOF_LEN: usize = VALUE_LEN * (TREE_DEPTH + 1);
 /// A slot, the index of a leaf.
 pub type Slot = u32;
 
-/// The seed a tree is derived from.
+/// The seed a tree is derived from: 32 uniformly random bytes that stay secret. The caller must draw
+/// them, and nothing checks them.
 pub type Seed = [u8; SEED_LEN];
 
 /// A secret, a leaf, a node or a surrogate of the tree.

@@ -171,6 +171,10 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[table_sumcheck::Cla
 /// run [`Stats`], or why no proof was made ([`ProveError`]). `log_inv_rate`
 /// selects the PCS rate and is announced in the Fiat-Shamir transcript before
 /// the commitment.
+///
+/// # Panics
+///
+/// As [`public_input_bytes`].
 pub fn prove(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
@@ -348,6 +352,10 @@ pub fn from_scalar(value: verifier::E) -> F192 {
 }
 
 /// The statement as the 32 bytes the `verifier` crate takes: the two low limbs of each half, whose top limb is zero.
+///
+/// # Panics
+///
+/// If the top limb of a half is not zero.
 pub fn public_input_bytes(public_input: &[F192; 2]) -> [u8; 32] {
     assert!(
         public_input.iter().all(|half| half.c2 == 0),
@@ -363,6 +371,10 @@ pub fn public_input_bytes(public_input: &[F192; 2]) -> [u8; 32] {
 
 /// Verify a proof against the public statement (program + public input). The `verifier` crate does it: this only
 /// builds its inputs.
+///
+/// # Panics
+///
+/// As [`public_input_bytes`]: check a statement that comes from outside first.
 pub fn verify(
     program: &Program,
     public_input: &[F192; 2],

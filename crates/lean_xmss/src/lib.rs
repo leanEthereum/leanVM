@@ -37,7 +37,8 @@ pub use scheme::{LeanXmssPublicKey, LeanXmssSignature, verify};
 
 /// The byte count of a [`SecretKey`].
 pub const SECRET_KEY_LEN: usize = 32;
-/// A key's seed `S`, from which every secret of the key derives.
+/// A key's seed `S`, from which every secret of the key derives. The caller must draw it uniformly at random and keep
+/// it secret: nothing checks it.
 pub type SecretKey = [u8; SECRET_KEY_LEN];
 
 /// The start of the key derivation's input ([`key_values`]), so no other scheme derives from the same bytes.

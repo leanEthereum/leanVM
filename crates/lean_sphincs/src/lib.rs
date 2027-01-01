@@ -52,7 +52,7 @@ pub const SIGNATURE_LIMIT: u64 = 130_687;
 
 /// The byte count of a [`SecretKey`].
 pub const SECRET_KEY_LEN: usize = 32;
-/// `SK.seed`, a key's only secret.
+/// `SK.seed`, a key's only secret. The caller must draw it uniformly at random: nothing checks it.
 pub type SecretKey = [u8; SECRET_KEY_LEN];
 
 /// The start of the key derivation's input (`KEYS_PREFIX`), so no other scheme derives from the same bytes.
