@@ -231,7 +231,7 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     let lean_pcs_shapes = lean_pcs_opening_proofs::all_levels();
     opening_placeholders(&mut ph, kbc, &lean_pcs_shapes);
     lean_pcs_placeholders(&mut ph, &lean_pcs_shapes);
-    bytecode_placeholders(&mut ph, &sides, kbc);
+    bytecode_placeholders(&mut ph, kbc);
     da_placeholders(&mut ph);
     signature_placeholders(&mut ph);
     lean_pcs_claim_placeholders(&mut ph);
@@ -243,7 +243,7 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
 fn constants(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
-    use verifier::keccak::{self, EMBED_BITS, PACK, PRODUCT_BITS};
+    use verifier::keccak::{self, PACK, PRODUCT_BITS};
     // The F192 tower F64[Y]/(Y^3 + Y + 1): Y_TOWER and Y_SQ embed Y and Y^2 for reassembling a word from its limbs;
     // Y_INV = Y^2 + 1 splits a word into its limbs.
     let y_tower = F192::new(0, 1, 0);
@@ -278,7 +278,6 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_SEGMENTS", &shape.segments()),
         ("KECCAK_SEG_LOG", &shape.seg_log()),
         ("KECCAK_PACK", &PACK),
-        ("KECCAK_EMBED_BITS", &EMBED_BITS),
         ("KECCAK_PROD_BITS", &PRODUCT_BITS),
         ("KECCAK_POINT_OFFSET", &F192::from(keccak::POINT_OFFSET)),
         ("KECCAK_PI", &keccak256::PI),
@@ -973,17 +972,11 @@ fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_opening_p
 }
 
 /// The stacked bytecode's claim, the batch's seed, and the statement's layout.
-fn bytecode_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize) {
+fn bytecode_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.set("BYTECODE_LOG", kbc);
     // The stacked bytecode: an encoding column per side for each two public coordinates, aligned with the bus
     // tuple, so their slots span the fingerprint's own bits. The defer region is
     // the claim's point (row, then slot) and its value.
-    let public = sides
-        .iter()
-        .flatten()
-        .flat_map(|b| &b.coords)
-        .filter(|c| matches!(c, Coord::Public(_)));
-    ph.set("BYTECODE_COLS", public.count() / 2);
     let defer_size = kbc + BUS_BITS + 1;
     ph.set("DEFER_SIZE", defer_size);
     ph.set("BYTECODE_VARS", kbc + BUS_BITS);

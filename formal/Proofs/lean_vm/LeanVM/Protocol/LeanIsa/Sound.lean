@@ -161,22 +161,6 @@ private theorem keccakCell (x : Fin (s.rows 5)) (i : ℕ) (hi : i < lit% Verifie
   rw [getElem?_pos _ _ (by rw [Array.size_ofFn]; omega), Array.getElem_ofFn, Option.getD_some]
   rfl
 
-/-- A word given by its bits is the word of its lane. -/
-private theorem ofBits_toNat (a : UInt64) : K.ofBits a.toNat = K.ofLane a := by
-  simp [K.ofBits]
-
-/-- The output words of a state, as `K` words. -/
-private theorem outWordsOf_getElem (S : KeccakState) (w : Fin lit% keccakOutputWords) :
-    (outWordsOf S)[w] = outputWordK S w := by
-  rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, ofBits_toNat]
-  rfl
-
-/-- The run words of a row, as `K` words. -/
-private theorem inWordsOf_getElem (S : KeccakState) (F : K) (v : Fin lit% keccakRunWords) :
-    (inWordsOf S F)[v] = runWordK S F v := by
-  rw [inWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, ofBits_toNat]
-  rfl
-
 /-- The `KECCAK` rows of the witness read off a stack, when they number at most `2^64`: the
 stack's executed rows. -/
 private theorem keccakRows_witnessOf_eq (hr : s.rows 5 ≤ UInt64.size) :
@@ -199,7 +183,7 @@ private theorem keccakRow_stack (x : Fin (s.rows 5)) :
     rw [keccakRowAt_lin, keccakCell prog s q x _ (by omega)]
     exact congrArg K.lane (column_inCol prog s q ⟨l, hl⟩ y)
   · rw [keccakRowAt_fword, keccakCell prog s q x lit% keccakFlagAt (by norm_num),
-      show Verifier.flagSlot = wholeSlot (lit% keccakFlagAt - lit% keccakOutputWords) by
+      show Verifier.flagSlot = wholeSlot lit% keccakFlagAt by
         decide]
     exact column_wholeSlot prog s q ⟨opIdx 5, ⟨lit% keccakFlagAt, by rw [width_keccak]; omega⟩⟩
       ⟨rfl, by decide⟩ (by decide) y
@@ -230,9 +214,9 @@ theorem keccakTableValid_witnessOf (h : (leanIsaInstance prog s).aux q) :
   rw [hrowAt p hp]
   refine ⟨fun w ↦ ?_, fun v ↦ ?_⟩
   · rw [keccakRowAt_out, keccakCell prog s q _ _ (by omega), hL]
-    exact (column_outCol_of_aux prog s q h w _).trans (outWordsOf_getElem _ w)
+    exact column_outCol_of_aux prog s q h w _
   · rw [keccakRowAt_inw, keccakCell prog s q _ _ (by omega), hL, hF]
-    exact (column_inwCol prog s q v _).trans (inWordsOf_getElem _ _ v)
+    exact column_inwCol prog s q v _
 
 /-! ## The witness agrees with its stack -/
 

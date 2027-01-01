@@ -159,14 +159,14 @@ theorem state_stackOf (x : Fin (2 ^ s.τ 5)) :
 input lanes. -/
 theorem outCol_stackOf (o : Fin lit% keccakOutputWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (outCol o)).values.get x =
-      (outWordsOf (keccakF1600 (laneState (inLaneOf prog w x))))[o] := by
+      outputWordK (keccakF1600 (laneState (inLaneOf prog w x))) o := by
   rw [column_outCol_of_aux prog s _ (aux_stackOf prog s w), state_stackOf]
 
 /-- Run word `v` of the stack of a witness at step `x`: the word of the row's input lanes and its
 `F` (the `KECCAK` table's column `keccakFlagAt`). -/
 theorem inwCol_stackOf (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (inwCol v)).values.get x =
-      (inWordsOf (laneState (inLaneOf prog w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
+      runWordK (laneState (inLaneOf prog w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt) v := by
   rw [column_inwCol, state_stackOf, word_stackOf prog s w _ (by decide) x,
     keccakWitness_getElem prog s w _ (by decide) _ x.isLt, dite_eq_right (by decide),
     dite_eq_right (by decide),
@@ -180,16 +180,13 @@ theorem wholeSlot_stackOf (c : Col) (h : IsVirtual c) (hc : lit% keccakIn ≤ c.
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h).symm) x) =
       cellOf (tableAt w 5) x c.2 := by
   have hv := h.2
-  have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
-  have hs : Verifier.qkeccakSlots = 50 := by decide
-  have hslot := wholeSlot_lt (c.2.val - lit% keccakOutputWords)
-    (by have : Verifier.keccakInputWords = lit% Verifier.keccakInputWords := by decide
-        omega)
+  obtain ⟨k, hk⟩ : ∃ k, wholeSlot c.2 = k := ⟨_, rfl⟩
   refine (column_wholeSlot prog s _ c h hc x).trans ?_
-  generalize hk : wholeSlot (c.2.val - lit% keccakOutputWords) = k at hslot ⊢
+  rw [hk]
+  unfold wholeSlot at hk
+  have hslot : k < 64 := by split_ifs at hk <;> omega
   refine (word_stackOf prog s w k hslot x).trans
     ((keccakWitness_getElem prog s w k hslot x x.isLt _).trans ?_)
-  simp only [wholeSlot, hr, hs] at hk
   split_ifs at hk
   · rw [dite_eq_left (by omega)]
     exact congrArg (cellOf _ _) (show lit% keccakIn + k = c.2.val by omega)
@@ -274,25 +271,23 @@ include h hs
 word of Keccak-f[1600] of its input lanes. -/
 theorem outWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (o : Fin lit% keccakOutputWords) :
     cellOf (tableAt w 5) x o =
-      (outWordsOf (keccakF1600 (laneState (inLaneOf prog w x))))[o] := by
+      outputWordK (keccakF1600 (laneState (inLaneOf prog w x))) o := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   have hx' : x < (keccakRows w).length := hx
   have hv := (h.keccak_valid x hx').1 o
   rw [keccakRowAt_out, lanes_executed x hx'] at hv
-  rw [cellOf_eq _ hx', hv, outputWordK, outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits,
-    UInt64.ofNat_toNat]
+  rw [cellOf_eq _ hx', hv]
 
 /-- Run word `v` of an executed `KECCAK` row of a witness satisfying the constraint system: the
 word of its input lanes and its `F`. -/
 theorem inWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (v : Fin lit% keccakRunWords) :
     cellOf (tableAt w 5) x (lit% keccakOutputWords + v) =
-      (inWordsOf (laneState (inLaneOf prog w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt))[v] := by
+      runWordK (laneState (inLaneOf prog w x)) (cellOf (tableAt w 5) x lit% keccakFlagAt) v := by
   obtain ⟨hp, rfl⟩ := eq_of_ofWitness hs
   have hx' : x < (keccakRows w).length := hx
   have hv := (h.keccak_valid x hx').2 v
   rw [keccakRowAt_inw, keccakRowAt_fword, lanes_executed x hx'] at hv
-  rw [cellOf_eq _ hx', hv, cellOf_eq _ hx', runWordK, inWordsOf,
-    Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits, UInt64.ofNat_toNat]
+  rw [cellOf_eq _ hx', hv, cellOf_eq _ hx']
 
 end Valid
 
@@ -424,8 +419,7 @@ theorem padRow_of_not_out (j : Fin 6) (i : Fin (width (opIdx j)))
     (h : ¬ (j = 5 ∧ i.val < lit% keccakOutputWords)) : padRow (opIdx j) i = 0 := by
   by_cases hj : j = 5
   · subst hj
-    rw [padRow_keccak, dite_eq_right]
-    exact fun h' ↦ h ⟨rfl, h'⟩
+    rw [padRow_keccak, ite_eq_right fun h' ↦ h ⟨rfl, h'⟩]
   · exact padRow_of_ne_keccak j hj i
 
 variable (hp : 0 < (imageOf w.data).1)
@@ -459,14 +453,7 @@ private theorem padOut_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5))
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
       (outCol o)).values.get x =
         padRow (opIdx 5) ⟨o.val, by have := o.isLt; rw [width_keccak]; omega⟩ := by
-  rw [outCol_stackOf, padLanes_stackOf hp x hx, padRow_keccak, dite_eq_left o.isLt]
-  rfl
-
-omit hp in
-/-- A word of zero slots is zero. -/
-private theorem wordOf_zeros (ws : List Verifier.Window) : Verifier.wordOf ws (fun _ ↦ 0) = 0 := by
-  unfold Verifier.wordOf
-  exact List.foldl_fixed' (fun w ↦ by split <;> simp) ws
+  rw [outCol_stackOf, padLanes_stackOf hp x hx, padRow_keccak, ite_eq_left o.isLt]
 
 /-- Past its rows, the stack's `KECCAK` run words are zero: words of zero lanes and a zero
 `F`. -/
@@ -474,19 +461,8 @@ private theorem padInw_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5))
     (hx : (witnessSizes w hp).rows 5 ≤ x.val) (v : Fin lit% keccakRunWords) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
       (inwCol v)).values.get x = 0 := by
-  rw [inwCol_stackOf, padLanes_stackOf hp x hx, cellOf_of_le (t := tableAt w 5) hx, inWordsOf, Fin.getElem_fin,
-    Vector.getElem_ofFn, Verifier.runWords]
-  have hz : (fun s ↦ if s = Verifier.flagSlot then (0 : K).lane
-      else Keccak.lane (laneState fun _ : Fin 25 ↦ (0 : K)) s) = fun _ ↦ 0 := by
-    funext s
-    split_ifs
-    · rfl
-    · unfold laneState Keccak.lane
-      rw [Vector.toArray_ofFn, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
-      split <;> rfl
-  rw [hz]
-  simp only [wordOf_zeros, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases (List.range Verifier.keccakRunWords)[v.val]? <;> rfl
+  rw [inwCol_stackOf, padLanes_stackOf hp x hx, cellOf_of_le (t := tableAt w 5) hx,
+    laneState_zero, runWordK_zero]
 
 /-- **A padding row of the stack is the padding row**: off the output words both are zero, the
 output words are those of Keccak-f[1600] of the zero state. -/
