@@ -5,7 +5,7 @@ A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
 - Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^3 + y + 1)` (`primitives::field::F192`). A VM word is one `E` element, three `K` limbs.
-- Hash: Ethereum's Keccak-256 (crate `keccak256`), but for leanPCS and LeanDA's commitment, which use SHAKE256 read to 320 bits for 160 bits of collision resistance. The `KECCAK` opcode is one permutation, proven by `keccak_gkr` (Annex C). It reads its input state from twelve words and writes the first bytes of its output state. Its flags name an input layout and an output layout, which give the number of bytes that each word holds (`verifier::layout::KECCAK_INPUT_LAYOUTS`, `KECCAK_OUTPUT_LAYOUTS`). A multi-block hash continues from the state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
+- Hash: Ethereum's Keccak-256 (crate `keccak256`), but for leanPCS and LeanDA's commitment, which use SHAKE256 read to 320 bits for 160 bits of collision resistance. The `KECCAK` opcode is one permutation, proven by `keccak_gkr` (Annex D). It reads its input state from twelve words and writes the first bytes of its output state. Its flags name an input layout and an output layout, which give the number of bytes that each word holds (`verifier::layout::KECCAK_INPUT_LAYOUTS`, `KECCAK_OUTPUT_LAYOUTS`). A multi-block hash continues from the state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
 
 ## Layout
 
@@ -34,7 +34,7 @@ Everything else, leaves first (the shared crates):
 - `bench/`: the benchmark CLI, `leanvm-bench`.
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes, leanPCS and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
-- `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
+- `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `07`, annexes `a` (ring switching), `b` (NTT), `c` (PCS), `d` (Keccak GKR). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
 - `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers and the leanVM verifier, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
 
@@ -126,7 +126,7 @@ A fourth implementation, not a fourth reference: `formal/Bridge/rustc_vm/vm`, a 
 Security and Fiat-Shamir:
 
 - Every verifier message has at most `2^-128` round-by-round error (`SECURITY_BITS`). Outside the PCS an error is `N/|E|`, `N < 2^64` and `|E| = 2^192`, so only the WHIR queries grind (`QUERY_GRINDING_BITS`).
-- The PCS is a plain WHIR: each fold round is a degree-2 sumcheck round folding one lane variable, Annex B. It is binding: one OOD sample follows the root, its claim last among the stacked claims, with no grind.
+- The PCS is a plain WHIR: each fold round is a degree-2 sumcheck round folding one lane variable, Annex C. It is binding: one OOD sample follows the root, its claim last among the stacked claims, with no grind.
 - leanPCS is the same WHIR with its own parameters (`lean_pcs::config`): `2^-160` round-by-round error (its `SECURITY_BITS`), a Merkle tree of SHAKE256-320 and grinds in the fold rounds as well as the queries. Its level 0 is analysed in the unique-decoding regime, so its commitment is the root alone, with no OOD sample, and an opening proof opens the claim alone. A tier's crates cannot depend on `lean_pcs`: its prover passes them its shape, the transcript's seed and the claim as plain values.
 - `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum.
 - `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data read from the proof.

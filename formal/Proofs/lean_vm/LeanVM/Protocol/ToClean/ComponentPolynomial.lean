@@ -21,7 +21,7 @@ public import CompPoly.Multivariate.MvPolyEquiv.Core
 The M3 model reads a table as polynomials in its row's variables: a flush is a side of the bus with
 sixteen coordinate polynomials, a domain separator first. A *constraint* of a table, a polynomial
 that must vanish on every executed row, is pushed under the constraint separator, and the table
-pulls as many zeros there, so the bus balances only if every constraint vanishes (§6, "Constraints",
+pulls as many zeros there, so the bus balances only if every constraint vanishes (§sec:omc, "Constraints",
 `sec:constraints`). Clean writes the same table as a component whose circuit records, per row,
 `assert` expressions and channel interactions. This module is the translation, generic over the
 field, the component and the type of bus sides.
@@ -59,7 +59,7 @@ translation is CompPoly's, proved equal to Clean's.
   interaction. `CountsAreVariables`, which a component's data decides, asks that every counted
   interaction's coordinate `1` be such a variable.
 
-Written from the M3 model of leanVM's specification (§5.1, `sec:m3`, and §6, `sec:constraints`) and
+Written from the M3 model of leanVM's specification (§sec:m3, `sec:m3`, and §sec:omc, `sec:constraints`) and
 Clean's semantics of a flat component at `42fe4b26` (`Clean/Air/FlatComponent.lean`,
 `Clean/Circuit/Operations.lean`), and Clean's polynomial interface
 (`Clean/Circuit/ExpressionPolynomial.lean`).
@@ -294,7 +294,7 @@ def countVar (n : ℕ) (i : AbstractInteraction F) : Option (Fin n) :=
   | some (Expression.var v) => if h : v.index < n then some ⟨v.index, h⟩ else none
   | _ => none
 
-/-- The constraint flushes of the component `c` (§6, "Constraints", `sec:constraints`): none if it
+/-- The constraint flushes of the component `c` (§sec:constraints): none if it
 has no `assert` expression; otherwise a push, on the side `push`, of the separator `consSep` and its
 `assert` expressions, and a pull, on the side `pull`, of `consSep` and zeros. -/
 def _root_.Air.Flat.Component.constraintFlushes (c : Component F) (consSep : F) (push pull : σ) :

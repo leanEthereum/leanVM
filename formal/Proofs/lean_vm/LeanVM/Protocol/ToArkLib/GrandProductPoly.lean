@@ -22,7 +22,7 @@ A tuple is a table on `n` variables, and its fingerprint is its symbolic multili
 multiset `M` of tuples is `grandProductPoly M = Π_{t ∈ M} (X − π_A(t))`, a polynomial in the `n`
 fingerprint variables and one more, `X`, indexed by `none`. A padding leaf is `1 − π_A(d)` for a
 tuple `d` (`padLeafPoly`): what a padding row's leaf becomes when the row holds the tuple `p + d`,
-`p` the public padding row's (`doc/leanvm/body/08-end-to-end-protocol.tex`, Proposition
+`p` the public padding row's (`doc/leanvm/body/06-end-to-end-protocol.tex`, Proposition
 `prop:pad`).
 
 * Over an integral domain the polynomial determines the multiset, multiplicities included

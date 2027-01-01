@@ -116,12 +116,12 @@ theorem prologue : PrologueStmt := by
   have h1 : (1 : K) = addressOfIndex 0 := by rw [addressOfIndex, pow_zero]
   refine ⟨?_, ?_⟩
   · have hwalk : ∀ i ≤ W.slots.early, Core.RunC W.prog L Registers.initial
-        ⟨addressOfIndex i, 1⟩ (fun op => if op = .setConstant then i else 0) := by
+        ⟨addressOfIndex i, 1⟩ (fun op => if op = .set then i else 0) := by
       intro i
       induction i with
       | zero =>
         intro _
-        have e : (fun op : Opcode => if op = .setConstant then 0 else 0) = 0 := by
+        have e : (fun op : Opcode => if op = .set then 0 else 0) = 0 := by
           funext op; split <;> rfl
         rw [e]
         exact RunC.refl _
@@ -130,11 +130,11 @@ theorem prologue : PrologueStmt := by
         have hstep := runC_fallThrough (fp := 1) (hf i (by omega)) (hpc i (by omega)) rfl
           (by rw [h1]; exact hset i (by omega))
         have := (ih (by omega)).trans hstep
-        have e : (fun op : Opcode => if op = .setConstant then i + 1 else 0) =
-            (fun op : Opcode => if op = .setConstant then i else 0) +
+        have e : (fun op : Opcode => if op = .set then i + 1 else 0) =
+            (fun op : Opcode => if op = .set then i else 0) +
               (fun op ↦ if op = (slotSet W i (W.slots.vals.getD i default)).toLeanIsaInstruction.opcode then 1 else 0) := by
           funext op
-          by_cases hop : op = .setConstant <;> simp [hop, slotSet, OffsetInstruction.toLeanIsaInstruction,
+          by_cases hop : op = .set <;> simp [hop, slotSet, OffsetInstruction.toLeanIsaInstruction,
               LeanIsaInstruction.opcode]
         rw [e]
         exact this

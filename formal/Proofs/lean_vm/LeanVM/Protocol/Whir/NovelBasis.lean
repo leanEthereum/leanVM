@@ -13,10 +13,10 @@ import LeanVM.Parameters.Field
 /-!
 # The novel basis and the encoder
 
-The leanVM specification at leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`: Annex B §B.2
+The leanVM specification at leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`: the section
 "Reed-Solomon codes over binary fields" (`sec:binary-rs`,
-`doc/leanvm/body/b-polynomial-commitment-scheme.tex`) and Annex D Definition `def:enc`
-(`doc/leanvm/body/d-novel-basis.tex`; in Annex B until `127510d1`). The
+`doc/leanvm/body/c-polynomial-commitment-scheme.tex`) and Definition `def:enc`
+(`doc/leanvm/body/b-novel-basis.tex`). The
 definitions are the Annex's; the claims of `def:enc` are proved in `NovelSpan` and `NovelCode`.
 
 * Cube points `u : Fin κ → Bool` are read bit `0` first: `bitsToNat u = ⟨u⟩ = Σ_i u_i 2^i`, and

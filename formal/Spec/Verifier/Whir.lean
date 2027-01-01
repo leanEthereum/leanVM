@@ -5,7 +5,7 @@ public import Spec.Verifier.Bus
 /-!
 # The WHIR opening
 
-The WHIR opening of Annex B (`fig:protocol`), with plain multilinear folds: each of a level's fold
+The WHIR opening of Annex C (`fig:protocol`), with plain multilinear folds: each of a level's fold
 rounds is a degree-two sumcheck round over the weight times the oracle, its challenge `α` folding
 the next lane variable of both, lanes `2m` and `2m + 1` becoming `(1 + α)·v_2m + α·v_(2m+1)`, so
 the `α`s are the weight's point. A non-final level then commits the whole folded polynomial, and
@@ -93,7 +93,7 @@ def subspaceAt (mu : Nat) (x : K) : List K :=
   subspaceAtAux ((subspaceRoots mu).map fun root ↦ (root, root⁻¹)) x
 
 /-- `X_c(x) = Π_{c_i = 1} What_i(x)` for every `c < count`, doubling the basis by each `What_i`
-until it has `count` elements (Annex D's novel basis). -/
+until it has `count` elements (Annex B's novel basis). -/
 def novelBasis (what : List K) (count : Nat) : List K :=
   (what.foldl (fun basis value ↦
     if count ≤ basis.length then basis else basis ++ basis.map (· * value)) [1]).take count
@@ -114,7 +114,7 @@ def lanesOf (index fold : Nat) (row : List K) : List E :=
   if index = 0 then row.map ofK ++ List.replicate (2 ^ fold - row.length) 0 else extRow row
 
 /-- The level's batched query claims as one weight at `point`,
-`Σ_q w_q Π_k (1 + p_k (1 + What_k(x_q)))`, the novel-basis column weight of Annex D, Lemma
+`Σ_q w_q Π_k (1 + p_k (1 + What_k(x_q)))`, the novel-basis column weight of Annex B, Lemma
 `lem:colweight`. -/
 def inducedWeight (messageLog : Nat) (queries : List Nat) (queryWeights point : List E) : E :=
   (List.zip queryWeights queries).foldl (fun total (weight, query) ↦

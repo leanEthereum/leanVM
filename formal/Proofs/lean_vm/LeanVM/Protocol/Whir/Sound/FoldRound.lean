@@ -17,7 +17,7 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # A fold round
 
-Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `lem:fold-list` and the proof of
+Annex C (`doc/leanvm/body/c-polynomial-commitment-scheme.tex`), `lem:fold-list` and the proof of
 `thm:rbr`, "Fold challenge", and Protocol `fig:protocol`, step 1: a round of a level with running
 claim `(Φ, σ)` on a word `Q` of `m + 1` lane variables reads a quadratic `q` with
 `q(0) + q(1) = σ` (`QuadOK`, the sumcheck round `sumcheckRoundPoly 3 σ none`), draws `α`, and

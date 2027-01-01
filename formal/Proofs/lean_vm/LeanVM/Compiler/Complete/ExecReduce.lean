@@ -30,8 +30,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 /-- **A run's steps are its instructions**, counted by opcode. -/
 theorem run_steps_le_counts {κ : ℕ} {prog : LeanIsaProgram} {M : MemoryImage κ} :
     ∀ (n : ℕ) (r r' : Registers K), run prog M n r = some r' →
-      n ≤ opcodeCountInRun prog M .xor n r + opcodeCountInRun prog M .mulNative n r +
-        opcodeCountInRun prog M .setConstant n r + opcodeCountInRun prog M .deref n r +
+      n ≤ opcodeCountInRun prog M .xor n r + opcodeCountInRun prog M .gfmul n r +
+        opcodeCountInRun prog M .set n r + opcodeCountInRun prog M .deref n r +
         opcodeCountInRun prog M .jump n r + opcodeCountInRun prog M .keccak n r
   | 0, _, _, _ => Nat.zero_le _
   | n + 1, r, r', h => by
@@ -74,8 +74,8 @@ theorem program_exec_complete_of (hB : HintTableStmt) (hC : ReserveStmt) (hD : H
     have hle := run_steps_le_counts n _ _ hn
     rw [hcn, hcn, hcn, hcn, hcn, hcn] at hle
     have e1 := hcle .xor
-    have e2 := hcle .mulNative
-    have e3 := hcle .setConstant
+    have e2 := hcle .gfmul
+    have e3 := hcle .set
     have e4 := hcle .deref
     have e5 := hcle .jump
     have e6 := hcle .keccak

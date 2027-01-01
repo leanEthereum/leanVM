@@ -76,8 +76,8 @@ noncomputable def childList (op : LeanVM.Parameters.Opcode) : List ℕ := (List.
 
 /-- The largest of `verify_sub`'s instructions of each opcode over its opening arms (`Fits.childMax`). -/
 kernel_lit cmXor : ℕ := B1.lmax (childList .xor)
-kernel_lit cmMul : ℕ := B1.lmax (childList .mulNative)
-kernel_lit cmSet : ℕ := B1.lmax (childList .setConstant)
+kernel_lit cmMul : ℕ := B1.lmax (childList .gfmul)
+kernel_lit cmSet : ℕ := B1.lmax (childList .set)
 kernel_lit cmDeref : ℕ := B1.lmax (childList .deref)
 kernel_lit cmJump : ℕ := B1.lmax (childList .jump)
 kernel_lit cmKeccak : ℕ := B1.lmax (childList .keccak)

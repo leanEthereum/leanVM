@@ -5,8 +5,8 @@ public import Spec.Prover.Script
 /-!
 # The additive NTT and the committed words
 
-The encoder of leanVM's binary Reed-Solomon code in the novel basis (Annex D,
-`doc/leanvm/body/d-novel-basis.tex`: `Enc(g)(x_p) = Σ_u g(u)·X_⟨u⟩(x_p)`,
+The encoder of leanVM's binary Reed-Solomon code in the novel basis (Annex B,
+`doc/leanvm/body/b-novel-basis.tex`: `Enc(g)(x_p) = Σ_u g(u)·X_⟨u⟩(x_p)`,
 `X_j = ∏_i Ŵ_i^{j_i}`, `Ŵ_i` the normalized subspace polynomials, `x_p = K.ofBits p`) for all
 `2^(κ+R)` domain points at once, in `O((κ+R)·2^(κ+R))` operations.
 `Ŵ_i(x_p)` depends only on `p >>> i` (`Ŵ_i` is additive and vanishes on `U_i`), so the transform

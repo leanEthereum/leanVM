@@ -3,8 +3,8 @@
 
   The fingerprint of a bus tuple and the product of one side of the bus at the challenges
   `(a, β)`, with the two facts the bus rests on: the product polynomial determines the multiset
-  of tuples (Lemma 5.2), and unequal multisets of at most `N` tuples give equal products at no
-  more than a `4·N / |E|` fraction of the challenges (Theorem 5.1), padding leaves or not
+  of tuples (Lemma `lem:gp`), and unequal multisets of at most `N` tuples give equal products at no
+  more than a `4·N / |E|` fraction of the challenges (Theorem `th:product_check`), padding leaves or not
   (Proposition `prop:pad`).
 -/
 
@@ -18,7 +18,7 @@ public import Mathlib.Basic.ENNReal.Inv
 /-!
 # Fingerprints and the products of the bus
 
-Specification §5.2 (`doc/leanvm/body/05-arithmetization.tex`, "Fingerprint" to the proof of
+Specification §sec:gp (`doc/leanvm/body/05-proving.tex`, "Fingerprint" to the proof of
 Theorem `th:product_check`; the verifier's `crates/verifier/src/bus.rs`,
 `verify_bus_balance`, and the prover's `crates/lean_vm_core/src/leaf.rs`). A bus tuple is sixteen
 elements of `K`, weighed slot by slot: with weights `α ∈ E^16` a tuple `t` has the fingerprint
@@ -31,10 +31,10 @@ Over the five formal variables `A_0, …, A_3, X` the product at the weights `eq
 polynomial `Π_P = grandProductPoly P` of `LeanVM.Protocol.ToArkLib.GrandProductPoly`, with
 coefficients in `K`; `sideProduct` is its value at `(a, β)` (`sideProduct_eq_eval₂`).
 
-* Lemma 5.2 (`sideProduct_poly_eq_iff`): `Π_P = Π_Q` exactly when `P = Q`, multiplicities
+* Lemma `lem:gp` (`sideProduct_poly_eq_iff`): `Π_P = Π_Q` exactly when `P = Q`, multiplicities
   included: the `eq(A, ι)` are linearly independent, so distinct tuples give distinct, monic,
   degree-one factors in `X`, and unique factorization recovers `P`.
-* Theorem 5.1 (`card_sideProduct_collision_le`): for `P ≠ Q` of at most `N` tuples each, at most
+* Theorem `th:product_check` (`card_sideProduct_collision_le`): for `P ≠ Q` of at most `N` tuples each, at most
   `4·N·|E|^4` of the `|E|^5` challenges give equal products, a `4·N / |E|` fraction: each factor
   `β − π(t)` has total degree at most four in `(a, β)`, `π` being multilinear in the four
   coordinates of `a`. The multisets are fixed before the challenge is drawn.
@@ -50,7 +50,7 @@ coefficients in `K`; `sideProduct` is its value at `(a, β)` (`sideProduct_eq_ev
 
 The count tree is not fingerprinted: it weighs its count cells alone, at `β = 0`
 (`bus.rs`, `N_TREES`), and its root `R_c ≠ 0` forces every executed count to be nonzero whatever
-its padding leaves (`08-end-to-end-protocol.tex`, after Proposition `prop:pad`).
+its padding leaves (`06-end-to-end-protocol.tex`, after Proposition `prop:pad`).
 
 Counts are `Nat.card`s, so no enumeration of `E` is assumed. Written from the specification.
 -/
@@ -65,12 +65,12 @@ open scoped ENNReal
 /-- The fingerprint's weights: `α_ι` for the sixteen slots `ι`, the bits of `ι` low first. -/
 def fingerprintWeights (α : Fin 16 → E) : Vector E 16 := Vector.ofFn α
 
-/-- The fingerprint of a bus tuple (§5.2): `π_α(t) = Σ_{ι<16} α_ι·t_ι`. -/
+/-- The fingerprint of a bus tuple (§sec:gp): `π_α(t) = Σ_{ι<16} α_ι·t_ι`. -/
 def fingerprint (α : Fin 16 → E) (t : Vector K 16) : E :=
   let w := fingerprintWeights α
   ∑ i : Fin 16, w[i.val] * ofK t[i]
 
-/-- The weights the verifier draws (§5.2): slot `ι` weighs `eq(a, ι)`, the bits of `ι` low first,
+/-- The weights the verifier draws (§sec:gp): slot `ι` weighs `eq(a, ι)`, the bits of `ι` low first,
 CompPoly's `lagrangeBasis` at `a`. -/
 def eqWeights (a : Fin 4 → E) : Fin 16 → E := Vector.get (lagrangeBasis (Vector.ofFn a))
 
@@ -146,7 +146,7 @@ theorem padProduct_eq_eval₂ (a : Fin 4 → E) (β : E) (D : Multiset (Vector K
   rw [← elim_ofFn, eval₂_padProductPoly, padProduct]
   exact congrArg Multiset.prod (Multiset.map_congr rfl fun d _ ↦ by rw [fingerprint_eqWeights])
 
-/-- **Lemma 5.2**: the product polynomial determines the multiset of tuples. -/
+/-- **Lemma `lem:gp`**: the product polynomial determines the multiset of tuples. -/
 theorem sideProduct_poly_eq_iff (P Q : Multiset (Vector K 16)) :
     grandProductPoly (n := 4) P = grandProductPoly (n := 4) Q ↔ P = Q :=
   ⟨fun h ↦ grandProductPoly_injective h, congrArg _⟩
@@ -187,7 +187,7 @@ theorem card_paddedSideProduct_collision_le {P Q D D' : Multiset (Vector K 16)} 
     Nat.card_eq_fintype_card, Fintype.card_subtype, Nat.card_eq_fintype_card]
   exact hcount.trans_eq (by norm_num)
 
-/-- **Theorem 5.1, counting form**: two different multisets of at most `N` tuples each have
+/-- **Theorem `th:product_check`, counting form**: two different multisets of at most `N` tuples each have
 equal products at no more than `4·N·|E|^4` challenges `(a, β)`. -/
 theorem card_sideProduct_collision_le {P Q : Multiset (Vector K 16)} (hne : P ≠ Q) {N : ℕ}
     (hP : P.card ≤ N) (hQ : Q.card ≤ N) :
