@@ -436,27 +436,25 @@ def flushesJumpC : FlushesC :=
 def flushesKeccakC : FlushesC :=
   let c := fun name ↦ keccakHeadAt + columnIndexByName keccakHead name
   let fp := c "fp"
-  -- word `k` over `layouts`, pairs of the words' sizes and a flag's bit, lane `0` at column `lanes`
-  let word := fun (lanes firstColumn : ℕ) runs (layouts : List (List ℕ × ℕ)) (k : ℕ) ↦
-    if k < 9 then
-      (List.range 3).map fun i ↦ FormC.sum (layouts.flatMap fun (sizes, bit) ↦
-        (limbColumns firstColumn runs (wordRun sizes k) i).map fun (column, shift) ↦
-          FormC.prod (keccakInw + bit) column shift)
-    else (List.range 3).map fun i ↦
-      let lane := 17 + 3 * (k - 9) + i
-      if lane < 25 then FormC.col (lanes + lane) else FormC.const .zero
+  -- word `k` over `layouts`, pairs of the words' sizes and a flag's bit
+  let word := fun (firstColumn : ℕ) runs (layouts : List (List ℕ × ℕ)) (k : ℕ) ↦
+    (List.range 3).map fun i ↦ FormC.sum <|
+      let limb := fun sizes ↦ limbColumns firstColumn runs (wordRun sizes k) i
+      if k < 9 then layouts.flatMap fun (sizes, bit) ↦ (limb sizes).map fun (column, shift) ↦
+        FormC.prod (keccakInw + bit) column shift
+      else (limb (layouts.headD default).1).map fun (column, shift) ↦ FormC.col column shift
   let f : FlushesC := {}
   let f := f.stateStep (c "pc") fp
   let f := f.bytecode (c "pc") (keccakCnt + keccakCounts) opKeccak
     ((List.range 11).map (fun k ↦ FormC.col (c "o_0" + k)) ++ [FormC.col (c "F")])
   let f := (List.range 12).foldl (fun f k ↦
     f.memory (FormC.prod fp (c "o_0" + min k 9) (k - 9)) (keccakCnt + k)
-      (word keccakIn (keccakInw + keccakFlagCount) inputRuns keccakInputLayouts.zipIdx k)) f
+      (word (keccakInw + keccakFlagCount) inputRuns keccakInputLayouts.zipIdx k)) f
   (List.range 12).foldl (fun f k ↦
     let layouts := (keccakOutputLayouts.zipIdx keccakInputLayouts.length).filter (k < ·.1.length)
     let address := FormC.prod fp (c "o_out") k
     let count := keccakCnt + 12 + k
-    let values := word keccakOut keccakOut outputRuns layouts k
+    let values := word keccakOut outputRuns layouts k
     if k = 0 then f.memory address count values
     else f.memoryIfAny (layouts.map (keccakInw + ·.2)) address count values) f
 
