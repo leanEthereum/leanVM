@@ -17,7 +17,9 @@ static INSTALLED: AtomicBool = AtomicBool::new(false);
 pub struct Counting;
 
 /// What a fresh allocation holds: never zero, so that a read before a write sees garbage, as it may under jemalloc,
-/// and not the zero pages the system allocator often returns.
+/// and not the zero pages the system allocator often returns. Not in a sanitizer build (`leanvm_sanitize`): MSan would
+/// take the poison for a write and miss the read.
+#[cfg(not(leanvm_sanitize))]
 const POISON: u8 = 0xA5;
 
 unsafe impl GlobalAlloc for Counting {
@@ -26,7 +28,10 @@ unsafe impl GlobalAlloc for Counting {
         let p = unsafe { System.alloc(layout) };
         if !p.is_null() {
             // SAFETY: `p` holds `layout.size()` bytes.
-            unsafe { p.write_bytes(POISON, layout.size()) };
+            #[cfg(not(leanvm_sanitize))]
+            unsafe {
+                p.write_bytes(POISON, layout.size())
+            };
             grew(layout.size());
         }
         p
@@ -53,7 +58,10 @@ unsafe impl GlobalAlloc for Counting {
         if !p.is_null() {
             if new_size >= layout.size() {
                 // SAFETY: `p` holds `new_size` bytes, of which the first `layout.size()` are the old block's.
-                unsafe { p.add(layout.size()).write_bytes(POISON, new_size - layout.size()) };
+                #[cfg(not(leanvm_sanitize))]
+                unsafe {
+                    p.add(layout.size()).write_bytes(POISON, new_size - layout.size())
+                };
                 grew(new_size - layout.size());
             } else {
                 LIVE.fetch_sub(layout.size() - new_size, Relaxed);
