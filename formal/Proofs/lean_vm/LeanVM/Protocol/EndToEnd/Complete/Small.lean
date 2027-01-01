@@ -70,13 +70,14 @@ then those of the six opcode tables, `KECCAK`'s its counts. -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
       List.replicate 8 5 ++ List.replicate 13 6 ++ List.replicate 14 7 ++
-        List.replicate 25 8 := by
+        List.replicate (lit% (nStackedCols - keccakBase)) 8 := by
   decide +kernel
 
 /-- **The stacked size**: every committed column at its table's height. -/
 theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks prog s).total =
     4 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 15 * 2 ^ s.τ 0 +
-      15 * 2 ^ s.τ 1 + 8 * 2 ^ s.τ 2 + 13 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 25 * 2 ^ s.τ 5 := by
+      15 * 2 ^ s.τ 1 + 8 * 2 ^ s.τ 2 + 13 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 +
+        lit% (nStackedCols - keccakBase) * 2 ^ s.τ 5 := by
   rw [Blocks.total_eq_sum]
   have h1 : ∑ b : Fin (LeanIsa.blocks prog s).n, 2 ^ (LeanIsa.blocks prog s).size b =
       ((LeanIsa.stackOrder prog s).map fun c ↦ 2 ^ kappa prog s c).sum :=

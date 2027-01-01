@@ -274,7 +274,7 @@ theorem ranges_price_le (layout : KeccakOutputLayout) : rangesC.c0.price layout 
   rw [rangesC.c0.price_eq]
   bound_ops
   split_ifs with h
-  · have := key ⟨layout.val, h⟩
+  · have := key ⟨layout.val, by omega⟩
     kit_omega [run_atoms]
   all_goals kit_omega [run_atoms]
 
