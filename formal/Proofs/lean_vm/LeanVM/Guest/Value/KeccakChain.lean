@@ -98,7 +98,7 @@ theorem KeccakWrites.second (h : KeccakWrites flags O outs) (hw : flags.output =
   rw [digestHalves_digestOf]
   rcases hw with hw | hw
   · have := h 1 (by rw [hw]; exact Nat.one_lt_two)
-    rw [hw] at this
+    rw [hw, keccakWritten_eq_map] at this
     exact this.trans (wordOfBytes_cell O (c := 1) (by decide))
   · exact h.cell_all (odd := false) hw 1
 

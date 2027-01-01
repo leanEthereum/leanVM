@@ -261,9 +261,9 @@ theorem packWordsD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) : ∀ 
 /-- **`keccakInputD` is `keccakInput`.** -/
 theorem keccakInputD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) :
     keccakInputD layout cells (List.finRange 13) = keccakInput layout cells := by
-  simp only [keccakInputD, packWordsD_eq, List.all_eq_true (l := List.finRange 13),
-    List.mem_finRange, true_implies, keccakInput, Option.bind_eq_bind, guard_bind, Option.pure_def,
-    unpackState, littleEndianLane_eq_laneOf]
+  rw [keccakInput_eq, keccakInputD, packWordsD_eq]
+  simp only [List.all_eq_true (l := List.finRange 13), List.mem_finRange, true_implies, unpackState,
+    littleEndianLane_eq_laneOf, KeccakInputLayout.size]
   split_ifs <;> rfl
 
 /-! ## The output -/
@@ -271,6 +271,7 @@ theorem keccakInputD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) :
 /-- Word `k` written of the output `s` holds the bytes `ranges[k]` of its number. -/
 theorem keccakWritten_eq (layout : KeccakOutputLayout) (s : KeccakState) :
     keccakWritten layout s = layout.ranges.map (rangeWordD (packState s)) := by
+  rw [keccakWritten_eq_map]
   refine List.map_congr_left fun r _ ↦ ?_
   rw [← bytesNum_stateBytes, rangeWordD_eq]
 

@@ -80,7 +80,7 @@ theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Vector K 9} 
   obtain ⟨cells, hc, input, hi, u, hg, rfl⟩ := h
   refine ⟨cells, input, hc, hi, rfl, fun k hk ↦ ?_⟩
   have hle := keccakOutput_length_le f.output
-  exact guard_eq_some hg ⟨k, by omega⟩ (by simpa [keccakWritten] using hk)
+  exact guard_eq_some hg ⟨k, by omega⟩ (by simpa [length_keccakWritten, f.output.length_ranges] using hk)
 
 /-- **The row of a step that executes is bound to the image**: if the `KECCAK` at `(pc, fp)`
 executes, its row's flag word is its flags' and every read and write the row names holds of the

@@ -38,7 +38,7 @@ theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakR
   have hwrites : ∀ k : Fin 13, k.val < (keccakWritten f.output (keccakF1600 r.lanes)).length →
       mem.read (r.fp * (g ^ k.val * r.oout)) =
         some ((keccakWritten f.output (keccakF1600 r.lanes)).getD k.val 0) := fun k hk ↦
-    hb.writes k (by simpa [keccakWritten] using hk)
+    hb.writes k (by simpa [length_keccakWritten, f.output.length_ranges] using hk)
   simp only [executeWith_keccak, hcells, hinput, Option.bind_eq_bind, Option.bind_some, guard,
     ite_eq_left hwrites]
   rfl

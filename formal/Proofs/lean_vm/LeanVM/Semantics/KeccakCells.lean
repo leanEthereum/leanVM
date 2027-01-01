@@ -372,7 +372,7 @@ theorem keccakWritten_getD (j : KeccakOutputLayout) (S : KeccakState) {k : ℕ}
     (hk : k < j.words) :
     (keccakWritten j S).getD k 0 = wordOfBytes (stateBytes S) (j.ranges.getD k (0, 0)).1
       (j.ranges.getD k (0, 0)).2 := by
-  rw [keccakWritten, List.getD_eq_getElem _ _ (by simpa [j.length_ranges] using hk), List.getElem_map,
+  rw [keccakWritten_eq_map, List.getD_eq_getElem _ _ (by simpa [j.length_ranges] using hk), List.getElem_map,
     List.getD_eq_getElem _ _ (by rwa [j.length_ranges])]
 
 /-- A limb of written word `k < 9`, of a row whose columns `col` are its output's words, is the sum of

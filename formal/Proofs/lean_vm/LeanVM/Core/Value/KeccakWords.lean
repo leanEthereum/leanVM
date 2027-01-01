@@ -248,22 +248,12 @@ theorem size_le (l : KeccakInputLayout) {c : ℕ} (hc : c < 13) : l.size c ≤ 2
 /-- **A `KECCAK`'s input** exists when its words are as its layout says, and is the state they hold. -/
 theorem keccakInput_eq_some_iff {l : KeccakInputLayout} {cells : Fin 13 → E} {input : KeccakState} :
     keccakInput l cells = some input ↔ ReadsHold l cells ∧ input = stateOfWords l cells := by
-  have checks : (∀ c : Fin 13, (((cells c).toBytes.drop ((l.range c).2 - (l.range c).1)).all (· == 0)) = true) ↔
-      ReadsHold l cells := by
+  have checks : (∀ c : Fin 13, ((cells c).toBytes.drop (l.size c)).all (· == 0) = true) ↔ ReadsHold l cells := by
     refine forall_congr' fun c ↦ ?_
     rw [WordHolds, List.eq_replicate_iff]
-    simp [KeccakInputLayout.size]
-  unfold keccakInput
-  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq]
-  constructor
-  · rintro ⟨_, h, rfl⟩
-    refine ⟨checks.mp ?_, rfl⟩
-    unfold guard at h
-    split at h
-    · assumption
-    · exact absurd h (by simp)
-  · rintro ⟨h, rfl⟩
-    exact ⟨(), ite_eq_left (checks.mpr h), rfl⟩
+    simp
+  rw [keccakInput_eq, Option.ite_none_right_eq_some, checks, Option.some.injEq]
+  exact and_congr_right fun _ ↦ eq_comm
 
 /-! ### The bytes of the ranges -/
 
@@ -432,7 +422,7 @@ theorem stateWord_zero (l : KeccakInputLayout) (c : ℕ) : stateWord l zeroState
 /-- **The state written** in an output layout `o < 8` is its thirteen words. -/
 theorem getD_keccakWritten_asInput (o : KeccakInputLayout) (O : KeccakState) (c : Fin 13) :
     (keccakWritten (.asInput o) O).getD c 0 = stateWord o O c := by
-  rw [keccakWritten, KeccakOutputLayout.ranges_asInput, List.map_map, List.getD_map_range _ c.isLt]
+  rw [keccakWritten_eq_map, KeccakOutputLayout.ranges_asInput, List.map_map, List.getD_map_range _ c.isLt]
   rfl
 
 /-! ## The value an output carries -/

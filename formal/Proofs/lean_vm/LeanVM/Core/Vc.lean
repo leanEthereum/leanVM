@@ -603,7 +603,7 @@ private theorem keccakWrites_pair {w0 w1 : E} (hw : keccakWritten f.output O = [
 theorem keccakWrites_8 (hw : f.output = 8) :
     KeccakWrites f O [y0, y1] ↔ y0 = cellsOfState O false 0 ∧ y1 = cellsOfState O false 1 :=
   keccakWrites_pair (by
-    rw [hw]
+    rw [hw, keccakWritten_eq_map]
     exact congrArg₂ (fun a b ↦ [a, b]) (wordOfBytes_cell O (c := 0) (by decide))
       (wordOfBytes_cell O (c := 1) (by decide)))
 
@@ -622,7 +622,7 @@ theorem keccakWrites_from10 {p : Fin 5} (hw : f.output = .from10 p) :
       y1 = wordOfBytes (outputValue O) (packOffset p) 20 :=
   keccakWrites_pair (by
     rw [hw, outputValue, wordOfBytes_take _ _ (by unfold packOffset keccakValueBytes; omega),
-      wordOfBytes_take _ _ (by decide), keccakWritten, KeccakOutputLayout.ranges_from10]
+      wordOfBytes_take _ _ (by decide), keccakWritten_eq_map, KeccakOutputLayout.ranges_from10]
     rfl)
 
 end Words
