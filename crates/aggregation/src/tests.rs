@@ -464,8 +464,6 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_windows", 0)[25] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_digits", 1)[17] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[0] += F192::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[0] += F192::new(0, 1, 0)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[0] += F192::new(1 << 32, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_junk", 0)[2] *= count(64)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_rand", 0)[0] += F192::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_rand", 0)[1] += F192::new(1 << 15, 0, 0)),
@@ -491,15 +489,6 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_sibs", 1)[2] += F192::new(0, 0, 1 << 16)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_stream", 2)[10] += F192::ONE),
     ];
-    // Each layer's counter out of K, and past its four bytes.
-    for k in 0..3 {
-        forgeries.push(Box::new(move |hints: &mut Hints| {
-            hints.entry_mut("sp_ctr", 0)[k] += F192::new(0, 1, 0)
-        }));
-        forgeries.push(Box::new(move |hints: &mut Hints| {
-            hints.entry_mut("sp_ctr", 0)[k] += F192::new(1 << 32, 0, 0)
-        }));
-    }
     // A layer's chain end, in its stream: a value in one word, one a block boundary cuts, on either side of the cut,
     // and the last.
     for (layer, i, b) in [(0, 2, 0), (1, 20, 9), (1, 4, 13), (1, 4, 14), (2, 39, 19)] {
@@ -518,6 +507,25 @@ fn forged_lean_sphincs_hints_are_rejected() {
     }
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], vec![], signers.clone(), &[]);
+    }
+    // The digest's bytes 27 to 30 and each layer's counter, past their four bytes and out of K: refused where the guest
+    // bounds them, before it hashes them.
+    for (stream, k) in [("sp_junk", 0), ("sp_ctr", 0), ("sp_ctr", 1), ("sp_ctr", 2)] {
+        for (b, function, check) in [
+            (32, "rangeRow", "keccak_row "),
+            (64, "verifyLeanSphincs", "assert_in_k "),
+        ] {
+            let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, 0)[k] += bit(b));
+            let refused = refusal(
+                aggregate_forged(forgery, &[], vec![], signers.clone(), &[]),
+                "a value past its width",
+            );
+            let at = refused_source(&refused);
+            assert!(
+                at.0 == function && at.1.starts_with(check),
+                "{stream} {k}, bit {b}: {refused}"
+            );
+        }
     }
 }
 

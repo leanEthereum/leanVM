@@ -223,6 +223,8 @@ fn prove_execution(
     }
     let cycles = exec.cycles;
     let mut w = crate::stage!("Build witness", || build(program, &exec, layout, keccak_blocks));
+    #[cfg(test)]
+    tests::flip_columns(&mut w);
     let memory_used = exec.mem_used;
     drop(exec);
     let committed_size = w.committed_size();
@@ -473,8 +475,8 @@ mod tests {
         (padded_program(prog, 64, 200), msg)
     }
 
-    /// A message hashed over two blocks through the state in memory is its Keccak-256, and the proof verifies. A row
-    /// whose input is not its cells' is refused.
+    /// A message hashed over two blocks through the state in memory is its Keccak-256, and the proof verifies. The
+    /// verifier refuses a row whose input is not its cells'.
     #[test]
     fn keccak_rows_hash_through_memory() {
         let pi = [w(7), w(11)];
@@ -495,16 +497,41 @@ mod tests {
         primitives::hash::keccak_f(&mut out);
         exec.mem.cell_mut(60).word = F192::new(out[0], out[1], 0);
         exec.mem.cell_mut(61).word = F192::new(out[2], out[3], 0);
-        assert!(refused(&program, exec, blocks, pi), "an input off its cells verifies");
+        assert_unbalanced(&program, exec, blocks, pi, "an input off its cells");
     }
 
-    /// The prover refuses the run (its bus does not balance), or the verifier its proof.
-    fn refused(program: &Program, exec: Execution, blocks: crate::keccak::Blocks, pi: [F192; 2]) -> bool {
-        let prove =
-            std::panic::AssertUnwindSafe(|| prove_execution(program, exec, blocks, pi, crate::pcs::TEST_LOG_INV_RATE));
-        std::panic::catch_unwind(prove).map_or(true, |proved| {
-            proved.map_or(true, |(proof, _)| verify(program, &pi, &proof).is_err())
-        })
+    thread_local! {
+        /// The columns of [`Witness::virt`] whose lowest bit the next proof this thread makes flips in the first row.
+        static FLIPPED_COLUMNS: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// Flip what [`FLIPPED_COLUMNS`] names.
+    pub(super) fn flip_columns(w: &mut Witness) {
+        for column in FLIPPED_COLUMNS.take() {
+            w.virt[column][0] += F64::ONE;
+        }
+    }
+
+    /// The verifier's verdict on the proof of a run, which the prover makes whether or not the bus balances.
+    fn verdict(
+        program: &Program,
+        exec: Execution,
+        blocks: crate::keccak::Blocks,
+        pi: [F192; 2],
+    ) -> Result<(), verifier::VerifierError> {
+        crate::gkr::PROVE_UNBALANCED.set(true);
+        let proved = prove_execution(program, exec, blocks, pi, crate::pcs::TEST_LOG_INV_RATE);
+        crate::gkr::PROVE_UNBALANCED.set(false);
+        verify(program, &pi, &proved.expect("a proof").0).map(drop)
+    }
+
+    /// The verifier refuses the proof of a run at the bus: its push and pull products differ.
+    fn assert_unbalanced(program: &Program, exec: Execution, blocks: crate::keccak::Blocks, pi: [F192; 2], what: &str) {
+        let verdict = verdict(program, exec, blocks, pi);
+        assert!(
+            matches!(verdict, Err(verifier::VerifierError::GkrLayer(_))),
+            "{what}: {verdict:?}"
+        );
     }
 
     /// A run of `program` and the lanes its `KECCAK` steps read.
@@ -531,9 +558,9 @@ mod tests {
         assert_eq!(err.fault, Fault::KeccakInput { cell: o }, "{err}");
     }
 
-    /// A row in each input layout, of a random state held by its words, writing 20 bytes of its output. A proof of the
-    /// run with one input bit flipped, the word written that input's output, is refused: the words read pin every bit
-    /// of the input, here bits on both sides of each word's boundaries.
+    /// A row in each input layout, of a random state held by its words, writing 20 bytes of its output. The verifier
+    /// refuses a proof of the run with one input bit flipped, the word written that input's output: the words read pin
+    /// every bit of the input, here bits on both sides of each word's boundaries.
     #[test]
     fn a_flipped_input_bit_is_refused_in_every_input_layout() {
         let pi = [w(7), w(11)];
@@ -549,7 +576,7 @@ mod tests {
         }
         let program = padded_program(prog, 128, 200);
         let (exec, blocks) = run(&program, pi);
-        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
+        assert_eq!(verdict(&program, exec, blocks, pi), Ok(()));
         for (r, sizes) in KECCAK_INPUT_LAYOUTS.iter().enumerate() {
             // The state's first and last bit, and the bits around the first byte of words 1 to 9.
             let starts = (1..10).map(|c| 8 * sizes[..c].iter().sum::<usize>());
@@ -561,18 +588,15 @@ mod tests {
                 primitives::hash::keccak_f(&mut out);
                 let value = isa::keccak_writes(9, &out).next().unwrap();
                 exec.mem.cell_mut(20 * r + 35).word = F192::from_limbs(value);
-                assert!(
-                    refused(&program, exec, blocks, pi),
-                    "input layout {r}: bit {bit} is free"
-                );
+                assert_unbalanced(&program, exec, blocks, pi, &format!("input layout {r}, bit {bit}"));
             }
         }
     }
 
-    /// A proof of a run is refused if one bit of a word that a `KECCAK` reads or writes is flipped in memory: in each
-    /// word of each layout, in the first and last byte that it holds, in the next byte and in the word's last.
+    /// The verifier refuses a proof of a run if one word that a `KECCAK` reads or writes differs in memory: every word
+    /// of every layout is pinned, those that hold no byte included.
     #[test]
-    fn a_flipped_bit_of_a_word_is_refused_in_every_layout() {
+    fn every_word_of_every_layout_is_pinned() {
         let pi = [w(7), w(11)];
         // Row `r` reads the unwritten, zero cells from `30 r + 20` and writes from `30 r + 35`, in output layout `r`.
         let (inputs, outputs) = (KECCAK_INPUT_LAYOUTS.len(), KECCAK_OUTPUT_LAYOUTS.len());
@@ -587,24 +611,59 @@ mod tests {
             (exec, blocks)
         };
         let (exec, blocks) = run();
-        assert!(!refused(&program, exec, blocks, pi), "the rows verify");
-        let read = (20..)
-            .step_by(30)
-            .zip(KECCAK_INPUT_LAYOUTS.iter().map(|sizes| &sizes[..]));
-        let written = (35..).step_by(30).zip(KECCAK_OUTPUT_LAYOUTS);
-        for (at, sizes) in read.chain(written) {
-            for (cell, &size) in (at..).zip(sizes) {
-                for byte in [0, size.saturating_sub(1), size, 23] {
-                    let (mut exec, blocks) = run();
-                    let mut flip = [0; 3];
-                    flip[byte / 8] = 1 << (8 * (byte % 8));
-                    exec.mem.cell_mut(cell).word += F192::from_limbs(flip);
-                    assert!(
-                        refused(&program, exec, blocks, pi),
-                        "byte {byte} of cell {cell} is free"
-                    );
-                }
+        assert_eq!(verdict(&program, exec, blocks, pi), Ok(()));
+        let read = (0..inputs).flat_map(|r| (30 * r + 20..).take(KECCAK_INPUT_LAYOUTS[r].len()));
+        let written = (0..outputs).flat_map(|r| (30 * r + 35..).take(KECCAK_OUTPUT_LAYOUTS[r].len()));
+        for cell in read.chain(written) {
+            let (mut exec, blocks) = run();
+            exec.mem.cell_mut(cell).word += F192::ONE;
+            assert_unbalanced(&program, exec, blocks, pi, &format!("cell {cell}"));
+        }
+    }
+
+    /// A `KECCAK` row whose flags, run words or output words are not those of `q_keccak` is refused, though the bus
+    /// balances: the row agrees with the memory and the program's `SET`s. Nothing commits these columns, and only the
+    /// Keccak reduction's claims tie them to `q_keccak`.
+    #[test]
+    fn a_balanced_row_off_its_committed_state_is_refused() {
+        use tables::keccakt::{V_INW, V_OUT};
+        use verifier::VerifierError::{KeccakOpening, KeccakProduct};
+        use verifier::layout::{KECCAK_FLAG_OUTPUT, KECCAK_FLAGS};
+        let pi = [w(7), w(11)];
+        let mut rng = StdRng::seed_from_u64(0x5eed_0f0f_7ab1_e000);
+        let state: [u64; 25] = std::array::from_fn(|_| rng.random());
+        // One row, which reads the words `words` from cell 20 and writes from cell 40.
+        let program = |words: Vec<F192>, (input, output): (usize, usize)| {
+            let mut prog: Vec<Op> = (20..).zip(words).map(|(o, word)| set(o, word)).collect();
+            prog.push(keccak(20, 29, 40, input, output));
+            padded_program(prog, 32, 100)
+        };
+        let words = isa::keccak_writes(3, &state).map(F192::from_limbs).collect();
+        let honest = program(words, (3, 3));
+        let (input_flag, output_flag) = (V_INW, V_INW + KECCAK_FLAG_OUTPUT);
+        let (input_run, output_run) = (V_INW + KECCAK_FLAGS, V_OUT + 25);
+        // The layouts the program names for a row that uses (3, 3), then the columns and the cell whose lowest bit is
+        // flipped.
+        let cases = [
+            ((3, 3), vec![], None, Ok(())),
+            ((2, 3), vec![input_flag + 2, input_flag + 3], None, Err(KeccakOpening)),
+            ((3, 9), vec![output_flag + 3, output_flag + 9], None, Err(KeccakOpening)),
+            // Word 0 read, the input's bytes 0 and 1, then word 1, whose first run is bytes 2 to 5.
+            ((3, 3), vec![input_run + 34], Some(20), Err(KeccakOpening)),
+            ((3, 3), vec![input_run], Some(21), Err(KeccakOpening)),
+            // Word 1 written, whose first run is the output's bytes 2 to 5, then word 9, whose first limb is lane 17.
+            ((3, 3), vec![output_run], Some(41), Err(KeccakProduct)),
+            ((3, 3), vec![V_OUT + 17], Some(49), Err(KeccakProduct)),
+        ];
+        for (named, columns, cell, expected) in cases {
+            let what = format!("layouts {named:?}, columns {columns:?}, cell {cell:?}");
+            let (mut exec, blocks) = run(&honest, pi);
+            if let Some(cell) = cell {
+                exec.mem.cell_mut(cell).word += F192::ONE;
             }
+            let program = program((20..33).map(|cell| exec.mem.word(cell)).collect(), named);
+            FLIPPED_COLUMNS.set(columns);
+            assert_eq!(verdict(&program, exec, blocks, pi), expected, "{what}");
         }
     }
 

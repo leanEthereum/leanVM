@@ -331,6 +331,23 @@ fn keccak_row_reading_one_cell_many_times_proves_identically() {
     assert_proves_identically(&program(prog, [], 64).unwrap(), &[], &[1], "aliased reads");
 }
 
+/// A row in input and output layout 2 that reads its word 8, of no bytes, from the cell it writes its word 8 to: the
+/// read and the write each have a count of their own. Every tier proves it alike, and the proof verifies.
+#[test]
+fn keccak_row_reading_and_writing_one_cell_proves_identically() {
+    let flags = KeccakFlags { input: 2, output: 2 };
+    let row = case(&mut Rng(0x5eed_0b8b_8b8b_0002), flags);
+    let out = 20;
+    let mut prog: Vec<Op> = (2..).zip(&row.cells).map(|(o, &word)| set(o, word)).collect();
+    prog.push(set(out + 8, [0; 3]));
+    prog.push(Op::Keccak {
+        o: [2, 3, 4, 5, 6, 7, 8, 9, out + 8, 11],
+        out,
+        flags,
+    });
+    assert_proves_identically(&program(prog, [], 64).unwrap(), &[], &[1], "a read and a write");
+}
+
 /// A `KECCAK` row with two faults, a set top limb in word 0 and a word 10 past the address space, is refused with the
 /// same fault in every tier: every address before any read.
 #[test]
