@@ -116,8 +116,8 @@ theorem mbPre_calls : (dPre mbPre).filterMap Main.Stmt.callS =
 /-- The chain buffer's size, `(bigs · groups · g)^MONO_REC` as the core IR computes it. -/
 def monoSize (b g : E) : E :=
   let x := b * g * word 2 0
-  let y := x * x * x * (x * x * x) * x
-  y * y
+  let y := x * x * x * (x * x * x)
+  y * y * x
 
 /-- **The core values at a valuation of `mbRef`'s names**: their terms' words. -/
 theorem mbσ (ρ : MbName → E) :
