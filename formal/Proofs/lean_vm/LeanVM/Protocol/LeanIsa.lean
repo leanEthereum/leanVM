@@ -63,18 +63,18 @@ global order (`stackOffsets`), and laid end to end at aligned offsets (`Blocks.l
 has `μ = max(⌈log₂ total⌉, 16)` variables. The virtual columns are *derived* (`derived`): output
 word `w` at row `x` is word `w` (`outputWords`) of the last twelve rounds of Keccak-f[1600]
 (`keccakSegment 1`) of the state after twelve rounds that `QKECCAK` commits for step `x` (slots
-`25 … 49`, `midState`); run word `v` is word `v` (`runWords`) of the row's input lanes (slots
-`0 … 24`) and its flag word `F` (slot `flagSlot`); the other input words are whole slots
-(`wholeSlot`): input lane `l` is slot `l`, and column `k` of the head (`keccakHead`) slot `50 + k`,
-cell `x` of the column at slot `k` being cell `x + k · 2^τ_KECCAK` of the region. So a stack carries
-none of them, as the Rust commits none. The Keccak reduction's first claim checks the output words
-against the second segment of the committed middle state and the middle state against the first
-segment of the input, at the point the table sumcheck drew. With the Keccak predicate of `M3Holds`
-(every step's middle state is the first segment of its input), an output word is the word of
-Keccak-f[1600] of the row's input lanes (`keccakF_eq_segments`). The layout is `Layout.piecewise` of
-the blocks and the slices, renamed to the instance's columns: a virtual column is routed to a slice
-of `QKECCAK` (`qSlot`), a reading no one makes, since the instance reads a virtual column through
-`derived`.
+`25 … 49`, `midState`); input word `v` is its windows (`inputWordWindows`) over the slots: a run
+word reads the input lanes (slots `0 … 24`) or the flag word `F` (slot `flagSlot`), and the others
+are whole slots (`wholeSlot`), input lane `l` slot `l` and column `k` of the head (`keccakHead`)
+slot `50 + k`, cell `x` of the column at slot `k` being cell `x + k · 2^τ_KECCAK` of the region. So
+a stack carries none of them, as the Rust commits none. The Keccak reduction's first claim checks
+the output words against the second segment of the committed middle state and the middle state
+against the first segment of the input, at the point the table sumcheck drew. With the Keccak
+predicate of `M3Holds` (every step's middle state is the first segment of its input), an output word
+is the word of Keccak-f[1600] of the row's input lanes (`keccakF_eq_segments`). The layout is
+`Layout.piecewise` of the blocks and the slices, renamed to the instance's columns: a virtual column
+is routed to a slice of `QKECCAK` (`qSlot`), a reading no one makes, since the instance reads a
+virtual column through `derived`.
 
 **The Keccak region** is `QKECCAK`, with `2^τ_KECCAK` steps: `M3Holds` asks of it that every
 step's slots `25 … 49` hold the first twelve rounds of its slots `0 … 24`. Its slots `50 … 63`
@@ -410,10 +410,10 @@ def midState (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : KeccakStat
 def slotWord (q : Column (leanIsaμ prog s)) (slot : ℕ) (x : Fin (2 ^ s.τ 5)) : K :=
   (keccakRegion prog s).word ((layout prog s).read q keccakCol) slot x
 
-/-- Output word `w` of step `x`: that of the last twelve rounds of Keccak-f[1600] (`keccakSegment 1`)
-of the state after twelve rounds committed at step `x` (`midState`). With the Keccak predicate (the
-committed state is the first twelve rounds of the row's input lanes), it is the word of
-Keccak-f[1600] of the input lanes (`keccakF_eq_segments`). -/
+/-- Output word `w` of step `x`: that of the last twelve rounds of Keccak-f[1600]
+(`keccakSegment 1`) of the state after twelve rounds committed at step `x` (`midState`). With the
+Keccak predicate (the committed state is the first twelve rounds of the row's input lanes), it is
+the word of Keccak-f[1600] of the input lanes (`keccakF_eq_segments`). -/
 def outputWord (q : Column (leanIsaμ prog s)) (w : ℕ) (x : Fin (2 ^ s.τ 5)) : K :=
   outputWordK (keccakSegment 1 (midState prog s q x)) w
 
