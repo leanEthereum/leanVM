@@ -50,4 +50,6 @@ tracing = { version = "0.1.26", default-features = false, features = ["std"] }
 default = ["signers-cache"]
 # aggregation's feature: the cached benchmark signers, for the guest-diff cases.
 signers-cache = []
+# aggregation's feature: the `DBG_*` environment variables.
+dbg-env = ["dispatch/dbg-env"]
 
