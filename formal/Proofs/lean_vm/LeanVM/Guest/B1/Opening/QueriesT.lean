@@ -415,7 +415,7 @@ def oqLane (S l : ℕ) : ℕ := S + 10 * (l / 2) + (if l % 2 = 0 then 6 else 9)
 def oqK2 (s : Oq) (b : ℕ) : ℕ := oqK1 s b + 4 * (s.B / 2)
 
 /-- The first value of the leaf hash: after the halves, and the padding run if emitted. -/
-def oqKL (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqK2 s b + (if emit then 5 else 0)
+def oqKL (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqK2 s b + (if emit then 4 else 0)
 
 /-- The padding run's first value. -/
 def oqPr (s : Oq) (b : ℕ) (emit : Bool) (pr : ℕ) : ℕ := if emit then oqK2 s b else pr

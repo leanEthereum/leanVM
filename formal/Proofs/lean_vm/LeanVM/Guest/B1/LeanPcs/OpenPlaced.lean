@@ -90,7 +90,7 @@ theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n 
     rw [openShp, Shp.eval, hvk, Option.map_some, Bool.cond_true]
   refine ⟨_, hev, ?_⟩
   -- the frame run fits the frame
-  have hfit : cert fn_idx% «lean_pcs_open» oSp + 13 ≤ Deployed.fs fn_idx% «lean_pcs_open» :=
+  have hfit : cert fn_idx% «lean_pcs_open» oSp + 12 ≤ Deployed.fs fn_idx% «lean_pcs_open» :=
     hDR.fit _ fn hfind oSpPtr oSp (vRun (val% «lean_pcs_open» "sp" + 1) 12) (mem_blockAtoms (by
       rw [hbody]
       -- the frame pointer, the tenth statement of the sponge's part
@@ -106,7 +106,7 @@ theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n 
     rw [List.nil_append, List.mem_singleton] at hq
     subst hq
     exact ⟨Nat.le_add_right _ _, by
-      show fp + cert fn_idx% «lean_pcs_open» oSp + 13 ≤ fp + Deployed.fs fn_idx% «lean_pcs_open»
+      show fp + cert fn_idx% «lean_pcs_open» oSp + 12 ≤ fp + Deployed.fs fn_idx% «lean_pcs_open»
       omega⟩
   -- the callees' words are the shape's kids'
   have hkB : ∀ fp, kidsOBound Deployed.fs (D.kidsO (adrAt cert sqE crecE pointE fp) n cert)

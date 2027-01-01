@@ -132,10 +132,10 @@ private theorem val11 (h : D.Ok) : D.σA fs cert rd A fp outs (.n v% "pack_g") =
   exact (vkBits_complete (C := fun _ _ _ ↦ True) h.1 h.2.1 (fun s hs hp ↦ σA_good (bits_mem hs) hp)
     σA_params.2.2.1 hbits).1
 
-private theorem w92 : D.w fs cert fp outs 92 = ptr (D.b92 fs fp) := by
+private theorem w92 : D.w fs cert fp outs v% "claims" = ptr (D.b92 fs fp) := by
   simp (config := { decide := true }) [w]
 
-private theorem w53 : D.w fs cert fp outs 53 = ptr (vkB53 fs fp) := by
+private theorem w53 : D.w fs cert fp outs v% "rounds" = ptr (vkB53 fs fp) := by
   simp (config := { decide := true }) [w]
 
 private theorem σ92 : D.σA fs cert rd A fp outs (.n v% "claims") = ptr (D.b92 fs fp) := by

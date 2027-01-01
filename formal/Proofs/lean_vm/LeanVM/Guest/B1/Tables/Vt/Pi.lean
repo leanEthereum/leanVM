@@ -26,7 +26,7 @@ import LeanVM.Core.Pow
 
 `vt_eval`: evaluation `k`'s read at `col_eval_words` (the cursor `cursor@2`), packing and copy, on
 the window `VtF` (`vtEval_inF`, `vtPerm_inF`: the evaluations and permutations lie in it).
-`vt_evals`: from the state `S` whose cells `8 .. 12` the first permutation reads, the words
+`vt_evals`: from the state `S` whose cells `8 .. 11` the first permutation reads, the words
 absorbed up to permutation `j` leave the state permutation `j` reads (`vt_evalFs`: after all of
 them); `vt_ret`: from the table sumcheck's sponge pointer naming `S`, the challenge of
 `keccak_claims` is the squeeze after them, and the returned pointer names the state after it.
@@ -81,14 +81,14 @@ theorem vtNEv_eq : vtNEv = lit% vtNEv := rfl
 
 theorem length_vtRate (k n : ℕ) : (vtRate k n).length = 2 * n := by simp [vtRate, length_vtCells]
 
-theorem length_vtStateIn (j : ℕ) : (vtStateIn j).length = 5 := by simp [vtStateIn]
+theorem length_vtStateIn (j : ℕ) : (vtStateIn j).length = 4 := by simp [vtStateIn]
 
-/-- A permutation's thirteen read values: the rate of at most four evaluations, the state's five. -/
+/-- A permutation's twelve read values: the rate of at most four evaluations, the state's four. -/
 theorem length_vtIns {k n z : ℕ} (hn : n ≤ 4) (j : ℕ) :
-    (rateIns n (vtRate k n) z ++ vtStateIn j).length = 13 := by
+    (rateIns n (vtRate k n) z ++ vtStateIn j).length = 12 := by
   rw [List.length_append, length_rateIns hn (by rw [length_vtRate]) z, length_vtStateIn]
 
-/-- The table sumcheck's sponge pointer's five reads. -/
+/-- The table sumcheck's sponge pointer's four reads. -/
 theorem vt_cap {rd : Reader} {σ : Val} (h : VtF rd σ) : StLoadOk rd σ (.n vtSp) vtCap0 := by
   obtain ⟨_, hs⟩ := h.sliceAt _ _ vtCap_check vtCap_inF
   exact ((holds_stLoadT _ _ _ _).mp hs).1
@@ -124,22 +124,21 @@ theorem vt_four_eq (σ : Val) {j : ℕ} (hj : j < vtNPerm) :
   have : i < 4 := by omega
   interval_cases i <;> rfl
 
-/-- **Permutation `j`**: from the state `S` whose cells `8 .. 12` it reads, its output run is a run
+/-- **Permutation `j`**: from the state `S` whose cells `8 .. 11` it reads, its output run is a run
 of the permutation of `S` with evaluations `4j .. 4j + 3` waiting. -/
 theorem vt_perm_step {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : σ (.n vtZ) = 0) {j : ℕ}
     (hj : j < vtNPerm) {S : KeccakState} (hc : (vtStateIn j).map σ = capOf S) :
-    RunOf σ (vRun (vtPermData.getD j (0, 0)).2 13)
+    RunOf σ (vRun (vtPermData.getD j (0, 0)).2 12)
       (⟨S, (vtEvChunk σ j).map (·, dsObserve)⟩ : Fs).perm := by
   have hj' : 4 * j + 4 ≤ vtNEv := by simp only [vtNPerm] at hj; omega
   obtain ⟨_, hs⟩ := h.sliceAt _ [vtPermT j] (vtPerm_check j hj) (vtPerm_inF j hj)
   rw [vtPermT] at hs
-  have hl := permLimbs_of (length_vtIns (by omega) j) hs
+  have hl := permLimbs_of (length_rateIns (by omega) (by rw [length_vtRate]) _) (length_vtStateIn _) hs
   refine permA_carried (by simp) ?_ (permHolds_of (length_vtIns (by omega) j) hs).1
-  rw [List.map_append, hc, vt_rate h hz (by omega) hj'
-    (fun v hv ↦ hl v (List.mem_append_left _ hv)), vt_four_eq σ hj]
+  rw [List.map_append, hc, vt_rate h hz (by omega) hj' hl, vt_four_eq σ hj]
   rfl
 
-/-- **The evaluations up to permutation `j`**: from the state `S` whose cells `8 .. 12` the first
+/-- **The evaluations up to permutation `j`**: from the state `S` whose cells `8 .. 11` the first
 permutation reads, the first `4(j + 1)` evaluations leave the state permutation `j` reads with the
 last four waiting. -/
 theorem vt_evals {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : σ (.n vtZ) = 0)
@@ -250,16 +249,15 @@ theorem vt_ret {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   obtain ⟨S', hc', he⟩ := vt_evalFs h.toF hz hc
   obtain ⟨_, hk⟩ := h.sliceAt vtLastAt [vtLastT] vtLast_check
   rw [vtLastT] at hk
-  have hl := permLimbs_of (length_vtIns (by decide) _) hk
-  have hr : RunOf σ (vRun vtLastOut 13) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
-    permA_carried (by simp) (by rw [List.map_append, vt_lastRate h.toF hz (fun v hv ↦
-      hl v (List.mem_append_left _ hv)), hc'])
+  have hl := permLimbs_of (length_rateIns (by decide) (by rw [length_vtRate]) _) (length_vtStateIn _) hk
+  have hr : RunOf σ (vRun vtLastOut 12) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
+    permA_carried (by simp) (by rw [List.map_append, vt_lastRate h.toF hz hl, hc'])
       (permHolds_of (length_vtIns (by decide) _) hk).1
   rw [← he] at hr
   obtain ⟨_, hch⟩ := h.sliceAt (pos% «verify_tables» "challenge@2~0")
     (challengeT (.n vtLastOut) (.n (vtLastOut + 1)) v% "challenge@2~0") (by decide +kernel)
   rw [holds_challengeT] at hch
-  have ha := h.atomAt vtPtrAt (.frameAddr (.n vtPtr) (vRun vtLastOut 13)) vtPtr_check
+  have ha := h.atomAt vtPtrAt (.frameAddr (.n vtPtr) (vRun vtLastOut 12)) vtPtr_check
   have hst := addrT_stateAt (by simp) ha hr
   have r0 := h.atomAt (pos% «verify_tables» "s73#0") (.copy (.n v% "s73#0") (.n vtPtr)) (by decide +kernel)
   have c1 := h.atomAt (pos% «verify_tables» "s73#2") (.const (.n v% "s73#2") (word vtGNEv 0)) (by decide +kernel)

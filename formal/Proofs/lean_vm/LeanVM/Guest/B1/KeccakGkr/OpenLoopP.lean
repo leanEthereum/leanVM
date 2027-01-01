@@ -59,7 +59,7 @@ noncomputable def olLin (S : KeccakState) (rounds : List (E × E)) (v e : E) (lp
 /-- The run of the state after the last of `m` rounds, for the iterations from `j` on with their
 first frame at `fp`: in the last iteration's frame. -/
 def olEnd (fs : FnId → ℕ) (cert : FnId → V → ℕ) (m j fp : ℕ) : ℕ :=
-  fp + (m - 1 - j) * fs fn_idx% «verify_keccak_loop0» + cert fn_idx% «verify_keccak_loop0» (.n 40)
+  fp + (m - 1 - j) * fs fn_idx% «verify_keccak_loop0» + cert fn_idx% «verify_keccak_loop0» (.n 38)
 
 /-- **The loop's results**, its frame at `fp`: nothing returned, the run of the final state at
 `tE' = olEnd fs cert m 0 fp` its layout, its demand the `5m` words after the first record, the last
@@ -191,19 +191,19 @@ theorem ol_loop : coreProgram.loop fn_idx% «verify_keccak_loop0» = true := by 
 
 theorem olA_flat : olA.all Stmt.flat = true ∧ olA.all noLoadIte = true := by decide +kernel
 
-theorem olA_addrS : olA.filterMap Main.Stmt.addrS = [(.n 59, .n 40)] := by decide +kernel
+theorem olA_addrS : olA.filterMap Main.Stmt.addrS = [(.n 56, .n 38)] := by decide +kernel
 
 theorem olA_allocSz : olA.filterMap Main.Stmt.allocSz = [] := by decide +kernel
 
 theorem olA_loadS : olA.filterMap Stmt.loadS =
     [(.n 9, 0), (.n 9, 1), (.n 11, 0), (.n 11, 1), (.n 10, 8), (.n 10, 9), (.n 10, 10), (.n 10, 11),
-      (.n 10, 12), (.n 56, 0), (.n 9, 5), (.n 9, 6), (.n 9, 2), (.n 9, 7), (.n 9, 3), (.n 68, 0),
-      (.n 9, 8), (.n 9, 4), (.n 73, 0), (.n 9, 9)] := by decide +kernel
+      (.n 53, 0), (.n 9, 5), (.n 9, 6), (.n 9, 2), (.n 9, 7), (.n 9, 3), (.n 65, 0),
+      (.n 9, 8), (.n 9, 4), (.n 70, 0), (.n 9, 9)] := by decide +kernel
 
-theorem ol_frame : Atom.frameAddr (.n 59) (vRun 40 13) ∈
+theorem ol_frame : Atom.frameAddr (.n 56) (vRun 38 12) ∈
     blockAtoms (fn% «verify_keccak_loop0»).body := by
   rw [openLoop_body]
-  exact List.mem_of_getElem? (i := 44) (by rfl)
+  exact List.mem_of_getElem? (i := 42) (by rfl)
 
 theorem olA_evs (σ : Val) : ∀ l : List Stmt, l.all isAtom = true →
     l.flatMap (flEvs σ) = l.filterMap fun s ↦ match s with
@@ -215,7 +215,7 @@ theorem olA_evs (σ : Val) : ∀ l : List Stmt, l.all isAtom = true →
     rw [List.flatMap_cons, olA_evs σ l h.2]
     cases s <;> simp_all [isAtom, flEvs, Main.slEvs]
 
-theorem olA_runs (σ : Val) : runs (olA.flatMap (flEvs σ)) = [(.n 40, 13)] := by
+theorem olA_runs (σ : Val) : runs (olA.flatMap (flEvs σ)) = [(.n 38, 12)] := by
   rw [olA_evs σ olA olA_atoms]
   decide +kernel
 
@@ -265,15 +265,15 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   set tk := decide (j + 1 < rounds.length) with htkdef
   -- the run of the state after round `j`, in the frame
   set S' := (olRun S rounds v (j + 1)).2.2.state with hS'
-  have hfit' : cert fn_idx% «verify_keccak_loop0» (.n 40) + 13 ≤ fs fn_idx% «verify_keccak_loop0» := by
+  have hfit' : cert fn_idx% «verify_keccak_loop0» (.n 38) + 12 ≤ fs fn_idx% «verify_keccak_loop0» := by
     have := hfit _ _ find_openLoop _ _ _ ol_frame
     simpa using this
   have hT := loop_stepDem (fs := fs) (cert := cert) find_openLoop ol_loop κ
     (fun _ ↦ olLinJ S rounds v e lps pts rE curE zpE lpE ptE j tE) (olArgs rounds.length rE zpE lpE ptE j)
-    (pre := olA) (c0 := .n 79) (args' := [.n 81, .n 1, .n 2, .n 3, .n 4, .n 5]) (vs := [])
+    (pre := olA) (c0 := .n 76) (args' := [.n 78, .n 1, .n 2, .n 3, .n 4, .n 5]) (vs := [])
     (by rw [openLoop_body, ol_split]; rfl) olA_flat.1 olA_flat.2
-    (fun fp _ ↦ if tk then [] else [(fp + cert fn_idx% «verify_keccak_loop0» (.n 40), cellsList S')])
-    (fun fp _ ↦ if tk then [(fp + cert fn_idx% «verify_keccak_loop0» (.n 40), cellsList S')] else [])
+    (fun fp _ ↦ if tk then [] else [(fp + cert fn_idx% «verify_keccak_loop0» (.n 38), cellsList S')])
+    (fun fp _ ↦ if tk then [(fp + cert fn_idx% «verify_keccak_loop0» (.n 38), cellsList S')] else [])
     (fun fp _ q hq ↦ by
       rw [ol_frames, List.mem_singleton] at hq
       subst hq
@@ -282,14 +282,16 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     (fun fp _ ↦ by rw [ol_frames]; exact List.pairwise_singleton _ _)
     (fun _ ↦ []) [] 0 (fun _ _ ↦ True) (fun _ ↦ trivial) (fun _ ↦ le_rfl) tk
     (fun _ _ _ _ ↦ olArgs rounds.length rE zpE lpE ptE (j + 1))
-    (fun fp _ _ _ _ ↦ olLinJ S rounds v e lps pts rE curE zpE lpE ptE (j + 1) (fp + cert fn_idx% «verify_keccak_loop0» (.n 40)))
+    (fun fp _ _ _ _ ↦ olLinJ S rounds v e lps pts rE curE zpE lpE ptE (j + 1)
+        (fp + cert fn_idx% «verify_keccak_loop0» (.n 38)))
     (OlOutJ fs cert S rounds v e lps pts rE curE (j + 1)) (fun _ _ _ _ h ↦ h.1) Bt BdT
     (fun h fp _ _ _ ↦ htail (by simpa [htkdef] using h) _) Bd
     (fun x h1 h2 y hy ↦ by
       obtain rfl : y = 0 := Nat.le_zero.mp hy
       exact hBd x (fun h ↦ h1 (by simpa [htkdef] using h)) (fun h ↦ h2 (by simpa [htkdef] using h)))
     (fun _ _ _ _ _ ↦ [])
-    (fun fp _ _ _ rest ↦ [(rE + 5 * (j + 1), olRec S rounds v e lps pts curE (j + 1) (fp + cert fn_idx% «verify_keccak_loop0» (.n 40)) ++
+    (fun fp _ _ _ rest ↦ [(rE + 5 * (j + 1), olRec S rounds v e lps pts curE (j + 1)
+        (fp + cert fn_idx% «verify_keccak_loop0» (.n 38)) ++
       if tk then (rest.2.headD (0, [])).2 else [])])
     (OlOutJ fs cert S rounds v e lps pts rE curE j) (fun _ _ _ _ ↦ True) ?_
   · exact CompleteAtLRDem.weaken hT (fun _ _ _ ↦ trivial) fun _ h ↦ h
@@ -308,7 +310,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
       ws.drop (5 * (rounds.length - (j + 1) - 1)) = olRec S rounds v e lps pts curE rounds.length tE' := fun h ↦ by
     obtain ⟨r, -, tE', ws, he, h1, h2, h3, h4⟩ := hrest h
     exact ⟨tE', ws, he, h1, h2, h3, h4⟩
-  set t' := fp + cert fn_idx% «verify_keccak_loop0» (.n 40) with ht'
+  set t' := fp + cert fn_idx% «verify_keccak_loop0» (.n 38) with ht'
   set ws0 := olRec S rounds v e lps pts curE (j + 1) t' with hws0
   set tl : List E := if tk then (rest.2.headD (0, [])).2 else [] with htl
   have hws0l : ws0.length = 5 := rfl
@@ -391,7 +393,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     rw [p5, p0, loadHolds_mul_gen_pow, Nat.add_zero]
     have := hpt j (by rw [List.length_take]; omega)
     rwa [List.getElem_take] at this
-  obtain ⟨⟨e9', e10, e11, e56, e68, e73, e59⟩, q1, q2, q3, h79, h81, hH⟩ :=
+  obtain ⟨⟨e9', e10, e11, e53, e65, e70, e56⟩, q1, q2, q3, h76, h78, hH⟩ :=
     olRound_complete (C := fun _ _ _ ↦ True) (rd := rd) (w := fun _ ↦ ptr t') (σ := σ)
       hidx hgood (hrk 0 (by omega)) (hrk 1 (by omega)) (hrk 2 (by omega))
       (hrk 3 (by omega)) (hrk 4 (by omega)) (ptrAt_of_reads hrun) lc0 lc2 llv lpv
@@ -403,19 +405,19 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   have P9 : σ (.n 9) = ptr (rE + 5 * j) := by rw [e9', e10r]
   have P10 : σ (.n 10) = ptr tE := e10
   have P11 : σ (.n 11) = ptr (curE + 2 * j) := by rw [e11, ptr_add]; rfl
-  have P56 : σ (.n 56) = ptr (zpE + j) := by rw [e56, p3, p0, ptr_add]
-  have P68 : σ (.n 68) = ptr (lpE + j) := by rw [e68, p4, p0, ptr_add]
-  have P73 : σ (.n 73) = ptr (ptE + j) := by rw [e73, p5, p0, ptr_add]
-  have P59 : σ (.n 59) = ptr t' := e59
+  have P53 : σ (.n 53) = ptr (zpE + j) := by rw [e53, p3, p0, ptr_add]
+  have P65 : σ (.n 65) = ptr (lpE + j) := by rw [e65, p4, p0, ptr_add]
+  have P70 : σ (.n 70) = ptr (ptE + j) := by rw [e70, p5, p0, ptr_add]
+  have P56 : σ (.n 56) = ptr t' := e56
   -- the stores
   have hst : ∀ k (hk : k < 5), LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) (5 + k) (ws0[k]'(by omega)) :=
     fun k hk ↦ by rw [e10r]; exact readsAt_ptr hnext (by omega) (by ring)
-  have hA : (Atom.frameAddr (.n 59) (vRun 40 13)).Holds rd σ := by
+  have hA : (Atom.frameAddr (.n 56) (vRun 38 12)).Holds rd σ := by
     have hS := stateAt_of_readsAt hrun'
     rw [hS''] at hS
-    refine ⟨by rw [P59]; exact hS.1, fun k hk w' hw' ↦ ?_⟩
-    have hk' : k < 13 := by simpa using hk
-    rw [P59] at hw'
+    refine ⟨by rw [P56]; exact hS.1, fun k hk w' hw' ↦ ?_⟩
+    have hk' : k < 12 := by simpa using hk
+    rw [P56] at hw'
     rw [hS.2 k hk' w' ⟨hS.1, hw'⟩]
     have := q2 k hk'
     rw [List.getD_eq_getElem _ _ hk] at this
@@ -423,33 +425,33 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   have hchs : ∃ rest', (plainRun rounds v ⟨S, []⟩).1 = (olRun S rounds v j).1 ++ sq.1 :: rest' := by
     obtain ⟨rest', h⟩ := chs_split (S := S) (rounds := rounds) (v := v) j
     exact ⟨rest', by rw [h, hsucc]; simp [hsq]⟩
-  have sz : LoadHolds rd (σ (.n 3) * σ (.n 0)) 0 (σ (.n 55)) := by
+  have sz : LoadHolds rd (σ (.n 3) * σ (.n 0)) 0 (σ (.n 52)) := by
     obtain ⟨rest', h⟩ := hchs
     rw [h, readsAt_append, olRun_length hj.le] at hzp
     rw [p3, p0, q1]
     exact hzp.2 0 (by simp)
-  have hcl : ws0[2]'(by omega) = rounds[j].1 + σ (.n 55) *
-      ((olRun S rounds v j).2.1 + (1 + σ (.n 55)) * rounds[j].2) := by
+  have hcl : ws0[2]'(by omega) = rounds[j].1 + σ (.n 52) *
+      ((olRun S rounds v j).2.1 + (1 + σ (.n 52)) * rounds[j].2) := by
     simp only [hws0, olRec, List.getElem_cons_succ, List.getElem_cons_zero, hsucc, q1]
     ring
-  have hep : ws0[3]'(by omega) = eqEval (lps.take j) (olRun S rounds v j).1 * ((1 + σ (.n 55)) + lps[j]) := by
+  have hep : ws0[3]'(by omega) = eqEval (lps.take j) (olRun S rounds v j).1 * ((1 + σ (.n 52)) + lps[j]) := by
     simp only [hws0, olRec, List.getElem_cons_succ, List.getElem_cons_zero, hsucc, q1]
     rw [eqEval_take_succ _ _ _ (by omega) (olRun_length hj.le)]
     ring
   have hei : ws0[4]'(by omega) =
-      e * eqEval (pts.take j) (olRun S rounds v j).1 * ((1 + σ (.n 55)) + pts[j]) := by
+      e * eqEval (pts.take j) (olRun S rounds v j).1 * ((1 + σ (.n 52)) + pts[j]) := by
     simp only [hws0, olRec, List.getElem_cons_succ, List.getElem_cons_zero, hsucc, q1]
     rw [eqEval_take_succ _ _ _ (by omega) (olRun_length hj.le)]
     ring
   have hHold := hH (next := False) (kret := fun r ↦ r = []) sz hA
-    (by rw [P59]; exact hst 0 (by omega))
+    (by rw [P56]; exact hst 0 (by omega))
     (by have := hst 1 (by omega)
         rwa [show ws0[1]'(by omega) = ptr curE * gen ^ (2 * j) * gen ^ 2 by
           simp only [hws0, olRec, List.getElem_cons_succ, List.getElem_cons_zero]; ring] at this)
     (by have := hst 2 (by omega); rwa [hcl] at this)
     (by have := hst 3 (by omega); rwa [hep] at this)
     (by have := hst 4 (by omega); rwa [hei] at this)
-    (by rw [h79, p0, p1]; exact isInK_add (by rw [← pow_succ]; exact gen_pow_isInK _) (gen_pow_isInK _))
+    (by rw [h76, p0, p1]; exact isInK_add (by rw [← pow_succ]; exact gen_pow_isInK _) (gen_pow_isInK _))
     (fun _ ↦ trivial) rfl
   -- regions
   have rIn : ∀ {b off a : ℕ} {xs : List E} {p : V}, σ p = ptr b →
@@ -513,7 +515,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   · intro q hq
     rw [olA_addrS, List.mem_singleton] at hq
     subst hq
-    exact P59
+    exact P56
   · rw [olA_runs]
     intro i hi
     rw [ol_frames] at hi
@@ -523,7 +525,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     rw [cellsList_length] at h2
     exact ⟨_, List.mem_singleton_self _, h1, h2⟩
   · -- the loop's guard
-    rw [h79, p0, p1, ← pow_succ, htkdef]
+    rw [h76, p0, p1, ← pow_succ, htkdef]
     constructor
     · intro h
       by_contra hc
@@ -533,12 +535,12 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     · intro h he
       have h' : j + 1 < rounds.length := by simpa using h
       exact absurd (gen_pow_inj (by omega) (by omega) (e_add_eq_zero_iff.mp he)) (by omega)
-  · simp only [List.map_cons, List.map_nil, olArgs, h81, p0, p1, p2, p3, p4, p5, pow_succ]
+  · simp only [List.map_cons, List.map_nil, olArgs, h78, p0, p1, p2, p3, p4, p5, pow_succ]
   · rw [olA_loadS]
     intro q hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl
+      rfl | rfl | rfl | rfl | rfl
     all_goals dsimp only
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
@@ -548,17 +550,16 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
     · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
     · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
-    · exact rIn P10 mT (by omega) (by rw [cellsList_length]; omega)
-    · exact rIn P56 mZ (by omega) (by rw [hchl]; omega)
+    · exact rIn P53 mZ (by omega) (by rw [hchl]; omega)
     · exact rDem (by omega) (by omega)
     · exact rDem (by omega) (by omega)
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
     · exact rDem (by omega) (by omega)
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
-    · exact rIn P68 mL (by omega) (by rw [List.length_take_of_le hl]; omega)
+    · exact rIn P65 mL (by omega) (by rw [List.length_take_of_le hl]; omega)
     · exact rDem (by omega) (by omega)
     · exact rIn P9 mR (by omega) (by simp only [olRec, List.length_cons, List.length_nil]; omega)
-    · exact rIn P73 mP (by omega) (by rw [List.length_take_of_le hp]; omega)
+    · exact rIn P70 mP (by omega) (by rw [List.length_take_of_le hp]; omega)
     · exact rDem (by omega) (by omega)
 
 /-- **The iterations from `j` on**, `k + 1` of them. -/

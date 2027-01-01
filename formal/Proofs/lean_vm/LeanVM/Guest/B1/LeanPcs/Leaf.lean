@@ -119,7 +119,7 @@ theorem leafHash_chain (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 <
     (hA : ∀ a, Stmt.atom a ∈ leafHashT m B pr kL → a.Holds rd σ) :
     KeccakChain (leafMsg m B σ) (fun j ↦ σ (.n (2 + m + 4 * j))) (fun j ↦ σ (.n (2 + m + 4 * j + 1))) B zeroState 1
       (fun k ↦ (lfIns m B (2 + m) pr kL k).map σ)
-      fun k ↦ ((List.range 13).map fun c ↦ V.n (lfOut m B kL k c)).map σ := by
+      fun k ↦ ((List.range 12).map fun c ↦ V.n (lfOut m B kL k c)).map σ := by
   obtain ⟨P, hP⟩ : ∃ P, P = leafMsg m B σ := ⟨_, rfl⟩
   rw [← hP]
   have hz := (oqPad_values (rd := rd) (σ := σ) (pr := pr) fun a ha ↦ hA a (by
@@ -194,11 +194,11 @@ theorem leafHash_chain (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 <
       · exact hsum k hk hk0 c ‹_›
       · rw [add_zero, show 9 + (c.val - 9) = c.val by omega]
 
-/-- **A leaf's hash**: its last state's thirteen cells hold the state after the padded row, in layout `1`, and the
+/-- **A leaf's hash**: its last state's twelve cells hold the state after the padded row, in layout `1`, and the
 row's cells have zero top limbs. -/
 theorem leafHash_sound (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 < m) (hm' : m + 2 ≤ 17 * B / 2)
     (hA : ∀ a, Stmt.atom a ∈ leafHashT m B pr kL → a.Holds rd σ) :
-    (∀ c : Fin 13, σ (.n (lfOut m B kL (B - 1) c)) =
+    (∀ c : Fin 12, σ (.n (lfOut m B kL (B - 1) c)) =
         cellsOfState (absorbChunks B zeroState (cellsBytes (leafMsg m B σ))) true c) ∧
       ∀ j < m, (σ (.n (2 + j))).limb 2 = 0 := by
   have h := leafHash_chain hB hB2 hm hm' hA
@@ -212,23 +212,23 @@ end Hash
 
 /-! ## The leaf's node behind its address -/
 
-/-- **A state's node behind the address of its cells**: where the thirteen values from `o` hold a
+/-- **A state's node behind the address of its cells**: where the twelve values from `o` hold a
 state's cells in layout `1`, their run's address reads the state's digest as a node. -/
 theorem nodeIf_of_frameAddr {p : V} {o : ℕ} {S : KeccakState}
-    (hF : (Atom.frameAddr p ((List.range 13).map fun c ↦ V.n (o + c))).Holds rd σ)
-    (hS : ∀ c : Fin 13, σ (.n (o + c)) = cellsOfState S true c) :
+    (hF : (Atom.frameAddr p ((List.range 12).map fun c ↦ V.n (o + c))).Holds rd σ)
+    (hS : ∀ c : Fin 12, σ (.n (o + c)) = cellsOfState S true c) :
     NodeIf rd (σ p) (digest320Of S) := by
   obtain ⟨hK, hF⟩ := hF
   refine ⟨hK, fun k hk v hv ↦ ?_⟩
   have hk3 : k < 3 := by simpa [digestCells1] using hk
-  have hi : k < ((List.range 13).map fun c ↦ V.n (o + c)).length := by simp; omega
+  have hi : k < ((List.range 12).map fun c ↦ V.n (o + c)).length := by simp; omega
   rw [hF k hi v hv, List.getElem_map, List.getElem_range, hS ⟨k, by omega⟩,
     digestCells1_digest320Of S ⟨k, by omega⟩ hk3]
   exact List.getD_eq_getElem _ _ hk
 
 /-- A state's digest read off its first three cells in layout `1`. -/
 theorem nodeOfCells_state {o : ℕ} {S : KeccakState}
-    (hS : ∀ c : Fin 13, σ (.n (o + c)) = cellsOfState S true c) :
+    (hS : ∀ c : Fin 12, σ (.n (o + c)) = cellsOfState S true c) :
     nodeOfCells (σ (.n o)) (σ (.n (o + 1))) (σ (.n (o + 2))) = digest320Of S := by
   have h0 := hS 0
   have h1 := hS 1
@@ -274,7 +274,7 @@ private theorem leafRow_zero (σ : Val) : leafRow 0 σ = l0Row 0 2 σ := by
 /-- **`lean_pcs_leaf0`'s hash**: the last state's cells hold the state after the hinted cells and
 the padding, in layout `1`, and the hinted cells' top limbs are zero. -/
 theorem leanPcsLeaf0H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0H → a.Holds rd σ) :
-    (∀ c : Fin 13, σ (.n (val% «lean_pcs_leaf0» "digest" + c)) =
+    (∀ c : Fin 12, σ (.n (val% «lean_pcs_leaf0» "digest" + c)) =
       cellsOfState (absorbChunks 4 zeroState (cellsBytes
         (((List.range 32).map fun j ↦ σ (.n (2 + j))) ++ [padLo, closeHi]))) true c) ∧
       ∀ j < 32, (σ (.n (2 + j))).limb 2 = 0 :=
@@ -295,7 +295,7 @@ theorem leanPcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0A → a.Hol
       (σ (.n (val% «lean_pcs_leaf0» "fold"))) :=
     hA (.load _ _ _) (by simp [leanPcsLeaf0A, leanPcsLeaf0R])
   have hF := hA (.frameAddr (.n (val% «lean_pcs_leaf0» "node"))
-    ((List.range 13).map fun c ↦ .n (val% «lean_pcs_leaf0» "digest" + c)))
+    ((List.range 12).map fun c ↦ .n (val% «lean_pcs_leaf0» "digest" + c)))
     (by simp [leanPcsLeaf0A, leafEnd])
   obtain ⟨hS, htop⟩ := leanPcsLeaf0H_sound
     (sub leanPcsLeaf0H (fun s hs ↦ by simp only [leanPcsLeaf0R, List.mem_append]; tauto))
@@ -349,7 +349,7 @@ theorem leanPcsLeaf1A_atoms : AllAtoms leanPcsLeaf1A :=
 /-- **`lean_pcs_leaf1`'s hash**: the last state's cells hold the state after the hinted cells and
 the padding, in layout `1`, and the hinted cells' top limbs are zero. -/
 theorem leanPcsLeaf1H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf1H → a.Holds rd σ) :
-    (∀ c : Fin 13, σ (.n (val% «lean_pcs_leaf1» "digest" + c)) =
+    (∀ c : Fin 12, σ (.n (val% «lean_pcs_leaf1» "digest" + c)) =
       cellsOfState (absorbChunks 6 zeroState (cellsBytes
         (((List.range 48).map fun j ↦ σ (.n (2 + j))) ++ [padLo, 0, closeHi]))) true c) ∧
       ∀ j < 48, (σ (.n (2 + j))).limb 2 = 0 :=
@@ -369,7 +369,7 @@ theorem leanPcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf1A → a.Hol
       (σ (.n (val% «lean_pcs_leaf1» "fold"))) :=
     hA (.load _ _ _) (by simp [leanPcsLeaf1A, leanPcsLeaf1R])
   have hF := hA (.frameAddr (.n (val% «lean_pcs_leaf1» "node"))
-    ((List.range 13).map fun c ↦ .n (val% «lean_pcs_leaf1» "digest" + c)))
+    ((List.range 12).map fun c ↦ .n (val% «lean_pcs_leaf1» "digest" + c)))
     (by simp [leanPcsLeaf1A, leafEnd])
   obtain ⟨hS, htop⟩ := leanPcsLeaf1H_sound
     (sub leanPcsLeaf1H (fun s hs ↦ by simp only [leanPcsLeaf1R, List.mem_append]; tauto))

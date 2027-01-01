@@ -164,7 +164,7 @@ of `q`, its fold `f` and the leaf's digest in its cells. -/
 theorem walkCells_of {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 3, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
     (hwins : FrameRun rd (σ (.n (oqWp s A))) (qwN (s.pd + cd) cd)
       fun i ↦ gen ^ qwVal (s.pd + cd) cd q i)
     {f : E} (hf : LoadHolds rd (σ query) qFold f)
