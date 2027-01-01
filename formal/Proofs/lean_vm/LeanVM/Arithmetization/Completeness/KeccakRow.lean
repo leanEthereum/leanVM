@@ -17,7 +17,7 @@ import LeanVM.Core.Value.KeccakWords
 # The `KECCAK` row of a step
 
 `keccakRowOf` builds the honest prover's row (`LeanVM.Prover.rowIn`) of a `KECCAK` at `(pc, fp)`
-over the image: the input state of the thirteen words read (`readCells`, `keccakInput`), the output
+over the image: the input state of the twelve words read (`readCells`, `keccakInput`), the output
 words of its permutation and its run words. Its words are its lanes' (`keccakRowOf_valid`), and when
 the step executes (`executeWith`) the row is bound to the image (`keccakRowOf_bound`, then
 `keccak_holds_of` gives every read the circuit makes).
@@ -34,7 +34,7 @@ noncomputable def keccakInputAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (os :
   ((readCells mem.read fp (keccakInputCellOffset os o9)).bind (keccakInput layout)).getD (Vector.replicate 25 0)
 
 /-- **The `KECCAK` row** of the step at `(pc, fp)` over the image with these operands and flags,
-the read counts `cnt 0, …, cnt 25` and the bytecode count `rbc`. -/
+the read counts `cnt 0, …, cnt 23` and the bytecode count `rbc`. -/
 noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (os : Vector K 9)
     (o9 oout : K) (f : KeccakFlags) (cnt : ℕ → K) (rbc : K) : KeccakRow K :=
   let input := keccakInputAt mem fp os o9 f.input

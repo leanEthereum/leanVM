@@ -34,7 +34,7 @@ body and the core body together and keeps, at each instruction, the cells it has
   (by the source map), its destination `d`'s cell and its pointer and offset those of `p`, `off`,
   writes its destination: either `d` is known, so its cell is written, or (a) makes the slot
   written; any other `DEREF` links two cells and writes neither (range checks, touches);
-* `KECCAK` needs its thirteen read cells and writes its output run;
+* `KECCAK` needs its twelve read cells and writes its output run;
 * hints by `HintAt`'s inputs and outputs, a `log2Ceil` over heap bits through written slots or by
   (a) on its core hint; a call's arguments written before it, its returns after it; a `return`
   has its return cells written; at a join, the cells written on every way in.
@@ -370,7 +370,7 @@ def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
   | .jump c d f => need (st.has c && st.has d && st.has f) st
   | .slot x _ dst => need (st.has x) (st.add dst)
   | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
-      need ([o0, o1, o2, o3, o4, o5, o6, o7, o8].all st.has && st.hasRun o9 4) (st.addRun out (keccakOutCount f))
+      need ([o0, o1, o2, o3, o4, o5, o6, o7, o8].all st.has && st.hasRun o9 3) (st.addRun out (keccakOutCount f))
 
 /-! ## The core walk -/
 

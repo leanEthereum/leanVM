@@ -16,7 +16,7 @@ import Mathlib.Tactic.Ring
 # A claim list's frames, one hash
 
 The record chain carries the sponge between frames: record `R` (at `chain · g^(KECCAK_STATE R)`)
-holds the thirteen cells of the state its reader continues, record `0` the zero state
+holds the twelve cells of the state its reader continues, record `0` the zero state
 (`zero_state`), every later one written by the frame before it. `recT R` is that state; every
 reader of record `R` reads it (`recT_eq`), and every frame writes it for the next record
 (`recT_next`). The frames are then one chain from the zero state (`hash_frames`, by
