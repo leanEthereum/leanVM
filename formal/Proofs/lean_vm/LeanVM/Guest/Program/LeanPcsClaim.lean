@@ -37,7 +37,7 @@ guest_fn leanPcsAbsorb (msg pairsG : Word) : Ex × Ex := do
     leanPcsAbsorbPair.call (msg * xq ^ 17) (chain * xq ^ KECCAK_STATE)
   return (chain * pairsG ^ KECCAK_STATE, msg * pairsG ^ 17)
 
-/-- The last block's nine words: its state's rate words `st`, a pointer to them after an even count of whole blocks and the frame run the block before wrote after an odd one, plus the message words 0 to j, with `pad` added to word j and the padding's last byte, 0x80 at byte 135 of the block, to word 8. The message words are the cells at `blk`, but after an odd count the first is `half`, the high half of the cell there. If the message ends in that half, `pad` is in its cell's high limb, and moves to the word's low one. If it ends in the low half of an even block's last cell, the block pins the cell to that half. -/
+/-- The last block's nine words: words 0 to 8 of the state `st`, a pointer to it after an even count of whole blocks and the frame run the block before wrote after an odd one, plus the message's words 0 to j, with `pad` added to word j and the padding's last byte, 0x80 at byte 135 of the block, to word 8. The message's words are the cells at `blk`, but after an odd count the first is `half`, the high half of the cell there. If the message ends in that half, `pad` is in its cell's high limb, and moves to the word's low one. If it ends in the low half of an even block's last cell, the block pins the cell to that half. -/
 inline_fn leanPcsLastBlock (st : Sponge) (half : Option Word) (blk : Shifted) (j : Nat) (pad : Word) : List V := do
   let out ← B.stackBuf 9
   for i in [0:9] do
@@ -56,7 +56,7 @@ inline_fn leanPcsLastBlock (st : Sponge) (half : Option Word) (blk : Shifted) (j
     out[i] := v
   return out
 
-/-- Where a tail's last block starts, the whole block pairs absorbed in the state at `st` and `blk` the message cells after them: with no whole block left (`odd` 0), that state and those cells; with one (`odd` 1), the state it leaves, absorbed here into a frame run, and the cells from the one it shares with the last block, each reading one of its halves (`B.splitHalves`). Returns the sponge, its capacity cells, that cell's high half and a pointer to the last block's cells. -/
+/-- Where a tail's last block starts, the whole block pairs absorbed in the state at `st` and `blk` the message cells after them: with no whole block left (`odd` 0), that state and those cells; with one (`odd` 1), the state it leaves, absorbed here into a frame run, and the cells from the one it shares with the last block, each reading one of its halves (`B.splitHalves`). Returns the sponge, its words 9 to 12, that cell's high half and a pointer to the last block's cells. -/
 inline_fn leanPcsTailStart (odd : Nat) (st blk : Word) : Sponge × Cells × Option Word × Shifted := do
   if odd = 0 then
     return (.ptr st, st[9:13], none, Shifted.of blk)

@@ -61,7 +61,7 @@ def digestOf (S : KeccakState) : Digest256 :=
 
 /-- **An output's value is its digest's first `20` bytes.** -/
 theorem outputValue_eq_take (S : KeccakState) : outputValue S = (digestBytes (digestOf S)).take 20 := by
-  simp [outputValue, stateBytes, keccakValueBytes, digestBytes, digestOf, List.range_succ, wordBytes]
+  simp [outputValue, stateBytes_eq_flatMap_lane, keccakValueBytes, digestBytes, digestOf, List.range_succ, wordBytes]
 
 /-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block,
 `padBytesWith` at `padFirst`. -/

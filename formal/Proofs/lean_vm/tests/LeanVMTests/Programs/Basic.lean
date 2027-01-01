@@ -394,7 +394,7 @@ def keccakStream : TestProgram where
         cuts := cuts ++ [(j, parts)]
     let mut st : List V := []
     for b in [0:blocks] do
-      let mut ws : List RowWord := []
+      let mut ws : List (B Msg) := []
       for c in [0:9] do
         let r := (layout b).range c
         -- the word's constant bytes, and the part of a value across two blocks it is: the first, or block `b`'s word 0
@@ -404,11 +404,11 @@ def keccakStream : TestProgram where
         let sum : List Ex := (if b = 0 then [] else [Ex.w ⟨st.getD c default⟩]) ++
           (if k = 0 then [] else [Ex.c (natWord k)]) ++ (part.map fun v => Ex.w ⟨v⟩).toList
         ws := ws ++ [match sum with
-          | [] => RowWord.zero
-          | e :: es => ToRow.row (es.foldl (· + ·) e)]
+          | [] => pure .zero
+          | e :: es => ToMsg.msg (es.foldl (· + ·) e)]
       let last := b + 1 == blocks
       let dst ← B.stackBuf (if last then 2 else 13)
-      B.keccakRow (.words ws) dst
+      B.keccakRow (.words (← ws.mapM id)) dst
         (input := layout b) (output := if last then 8 else layout (b + 1))
         (cap := if b = 0 then none else some (.frame (st.drop 9)))
       st := dst

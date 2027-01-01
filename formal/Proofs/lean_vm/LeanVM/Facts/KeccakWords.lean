@@ -10,7 +10,9 @@ module
 public import Spec.LeanIsa
 import Mathlib.Data.List.OfFn
 import Mathlib.Data.List.FinRange
+import Mathlib.Data.List.Forall2
 import Mathlib.Data.List.GetD
+import Batteries.Data.List.Lemmas
 
 /-!
 # The words of a `KECCAK`
@@ -26,7 +28,7 @@ Every fact about a layout here is read off the tables by `decide`:
   (`KeccakInputLayout.range_le`), and `stateWord`, the word of a state that holds a range;
 * `flatMap_wordRun`: words laid end to end hold a string's first bytes, in order;
 * a `KECCAK` step on thirteen words `Fin 13 → E`: `readCells` at the offsets `keccakInputCellOffset`, their input
-  `keccakInput`, the words written `keccakWritten`. `executeWith_keccak` states the step with them, and the other
+  `keccakInput`, the words written `keccakWritten`. `executeWith_keccak_iff` states when the step succeeds with them, and the other
   definitions of the statement that run a `KECCAK` go through `mapM_keccakReadOffsets`, `stateOfWords_ofFn` and
   `wordsOfBytes_sizes`.
 -/
@@ -108,10 +110,6 @@ theorem KeccakOutputLayout.ranges_asInput (l : KeccakInputLayout) :
     (KeccakOutputLayout.asInput l).ranges = (List.range 13).map l.range := by
   revert l; decide
 
-theorem KeccakOutputLayout.ranges_8 : KeccakOutputLayout.ranges 8 = [(0, 16), (16, 32)] := by decide
-
-theorem KeccakOutputLayout.ranges_9 : KeccakOutputLayout.ranges 9 = [(0, keccakValueBytes)] := by decide
-
 theorem KeccakOutputLayout.ranges_from10 (p : Fin 5) :
     (KeccakOutputLayout.from10 p).ranges = [(0, packOffset p), (packOffset p, keccakValueBytes)] := by
   revert p; decide
@@ -139,6 +137,15 @@ theorem KeccakOutputLayout.length_ranges (w : KeccakOutputLayout) : w.ranges.len
 
 /-! ## The step, on thirteen words -/
 
+/-- A state's bytes, lane by lane. -/
+theorem stateBytes_eq_flatMap_lane (S : KeccakState) :
+    stateBytes S = (List.range 25).flatMap fun l ↦ wordBytes (Keccak.lane S l) := by
+  have h : S.toList = (List.range 25).map (Keccak.lane S) :=
+    List.ext_getElem (by simp) fun l _ h2 ↦ by
+      have hl : l < 25 := by simpa using h2
+      simp [Keccak.lane, Array.getD_eq_getD_getElem?, hl]
+  rw [stateBytes, h, List.flatMap_map]
+
 /-- The word that holds `[a, b)` of `bytes`, at most `24` bytes. -/
 def wordOfBytes (bytes : List UInt8) (a b : Nat) : E := E.ofBytes ((bytes.take b).drop a)
 
@@ -154,9 +161,20 @@ theorem length_keccakWritten (j : KeccakOutputLayout) (output : KeccakState) :
     (keccakWritten j output).length = j.words := by
   rw [keccakWritten, List.length_map, j.length_ranges]
 
+/-- **`wordsOfBytes`, word by word**: word `k` holds the bytes that `wordRun` gives. -/
+theorem wordsOfBytes_eq_map (sizes : List Nat) (bytes : List UInt8) : wordsOfBytes sizes bytes =
+    (List.range sizes.length).map fun k ↦ wordOfBytes bytes (wordRun sizes k).1 (wordRun sizes k).2 := by
+  induction sizes generalizing bytes with
+  | nil => rfl
+  | cons size sizes ih =>
+    rw [wordsOfBytes, ih, List.length_cons, List.range_succ_eq_map, List.map_cons, List.map_map]
+    refine congrArg₂ List.cons (by simp [wordOfBytes, wordRun]) (List.map_congr_left fun k _ ↦ ?_)
+    simp only [wordOfBytes, wordRun, Function.comp_apply, List.take_succ_cons, List.sum_cons, List.take_drop,
+      List.drop_drop]
+
 theorem wordsOfBytes_sizes (j : KeccakOutputLayout) (output : KeccakState) :
     wordsOfBytes j.sizes (stateBytes output) = keccakWritten j output := by
-  rw [keccakWritten, KeccakOutputLayout.ranges, List.map_map]
+  rw [wordsOfBytes_eq_map, keccakWritten, KeccakOutputLayout.ranges, List.map_map]
   rfl
 
 /-- The offset of read word `c`: `o_c` for `c < 9`, then `g^(c - 9) · o_9`. -/
@@ -178,35 +196,60 @@ def readCells (read : K → Option E) (fp : K) (offset : Fin 13 → K) : Option 
     let rest ← acc
     pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
 
+/-- `readCells`' fold over a list of cells reads each cell of the list; every cell off the list is
+zero. -/
+private theorem readCellsFold_eq_some_iff {n : Nat} (read : K → Option E) (fp : K) (offset : Fin n → K)
+    (l : List (Fin n)) (f : Fin n → E) :
+    l.foldr (fun (c : Fin n) (acc : Option (Fin n → E)) ↦ do
+        let v ← read (fp * offset c)
+        let rest ← acc
+        pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0) = some f ↔
+      (∀ c ∈ l, read (fp * offset c) = some (f c)) ∧ ∀ c ∉ l, f c = 0 := by
+  induction l generalizing f with
+  | nil =>
+    simp only [List.foldr_nil, Option.some.injEq, List.not_mem_nil, false_imp_iff, implies_true,
+      not_false_eq_true, forall_const, true_and]
+    exact ⟨fun h c ↦ by rw [← h], fun h ↦ funext fun c ↦ (h c).symm⟩
+  | cons c l ih =>
+    simp only [List.foldr_cons, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+      Option.some.injEq, List.mem_cons, forall_eq_or_imp, not_or, and_imp]
+    constructor
+    · rintro ⟨v, hv, rest, hrest, rfl⟩
+      obtain ⟨hl, hz⟩ := (ih rest).mp hrest
+      refine ⟨⟨by simpa using hv, fun c' hc' ↦ ?_⟩, fun c' hne hc' ↦ ?_⟩
+      · by_cases h : c' = c
+        · subst h; simpa using hv
+        · simpa [h] using hl c' hc'
+      · simp [hne, hz c' hc']
+    · rintro ⟨⟨hc, hl⟩, hz⟩
+      refine ⟨f c, hc, fun c' ↦ if c' ∈ l then f c' else 0, (ih _).mpr ⟨fun c' hc' ↦ ?_,
+        fun c' hc' ↦ by simp [hc']⟩, funext fun c' ↦ ?_⟩
+      · simpa [hc'] using hl c' hc'
+      · by_cases h : c' = c
+        · subst h; simp
+        · by_cases hm : c' ∈ l
+          · simp [h, hm]
+          · simp [h, hm, hz c' h hm]
+
+/-- **Reading the thirteen words** succeeds with `f` exactly when each word reads its value. -/
+theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 13 → K) (f : Fin 13 → E) :
+    readCells read fp offset = some f ↔ ∀ c, read (fp * offset c) = some (f c) := by
+  unfold readCells
+  exact (readCellsFold_eq_some_iff read fp offset _ f).trans (by simp)
+
 /-- **The words that the statement's step reads** are `readCells`'s. -/
 theorem mapM_keccakReadOffsets (read : K → Option E) (fp : K) (om : Vector K 9) (o9 : K) :
     ((keccakReadOffsets om o9).mapM fun o ↦ read (fp * o)) =
       (readCells read fp (keccakInputCellOffset om o9)).map List.ofFn := by
-  have key : ∀ l : List (Fin 13), l.Nodup →
-      (l.mapM fun c ↦ read (fp * keccakInputCellOffset om o9 c)) =
-        (l.foldr (fun c acc ↦ do
-          let v ← read (fp * keccakInputCellOffset om o9 c)
-          let rest ← acc
-          pure fun c' ↦ if c' = c then v else rest c') (some fun _ : Fin 13 ↦ (0 : E))).map (l.map ·) := by
-    intro l
-    induction l with
-    | nil => intro; rfl
-    | cons c l ih =>
-      intro h
-      obtain ⟨hc, hl⟩ := List.nodup_cons.mp h
-      rw [List.mapM_cons, List.foldr_cons, ih hl]
-      cases read (fp * keccakInputCellOffset om o9 c) with
-      | none => rfl
-      | some v =>
-        cases List.foldr _ _ l with
-        | none => rfl
-        | some rest =>
-          simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some, Option.pure_def, List.map_cons, ite_true,
-            Option.some.injEq, List.cons.injEq, true_and]
-          exact List.map_congr_left fun c' h' ↦ (ite_eq_right fun e : c' = c ↦ hc (e ▸ h')).symm
-  rw [keccakReadOffsets_eq, List.mapM_map]
-  refine (key _ (List.nodup_finRange 13)).trans ?_
-  exact congrArg (Option.map · _) (funext fun _ ↦ List.ofFn_eq_map.symm)
+  refine Option.ext fun words ↦ ?_
+  rw [keccakReadOffsets_eq, List.mapM_map, List.mapM_eq_some_iff_forall₂, List.forall₂_iff_get, Option.map_eq_some_iff]
+  simp only [readCells_eq_some_iff, List.length_finRange]
+  constructor
+  · rintro ⟨hl, h⟩
+    exact ⟨fun c ↦ words[c.val]'(hl ▸ c.isLt), fun c ↦ by simpa using h c.val c.isLt (hl ▸ c.isLt),
+      List.ext_getElem (by simpa using hl) fun _ _ _ ↦ by rw [List.getElem_ofFn]⟩
+  · rintro ⟨cells, hc, rfl⟩
+    exact ⟨by simp, fun c h _ ↦ by simpa [-List.ofFn_succ] using hc ⟨c, h⟩⟩
 
 /-- **The input state of a `KECCAK`** in the input layout `i`: the state that the thirteen words
 `cells` hold, its bytes the first `b − a` of each word, one word after the other; `none` if another byte of a word is
@@ -262,6 +305,25 @@ theorem executeWith_keccak (read : K → Option E) (r : Registers K) (om : Vecto
   cases readCells read r.fp (keccakInputCellOffset om o9) with
   | none => rfl
   | some cells => simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some, stateOfWords_ofFn]
+
+/-- **When a `KECCAK` steps**: the thirteen words it reads hold an input, and the words of its output layout are the
+output's. -/
+theorem executeWith_keccak_iff {read : K → Option E} {r r' : Registers K} {om : Vector K 9} {o9 oout : K}
+    {f : KeccakFlags} : executeWith read r (.keccak om o9 oout f) = some r' ↔
+      ∃ cells input, (∀ c, read (r.fp * keccakInputCellOffset om o9 c) = some (cells c)) ∧
+        keccakInput f.input cells = some input ∧
+        (∀ k < f.output.words, read (r.fp * (g ^ k * oout)) =
+          some ((keccakWritten f.output (keccakF1600 input)).getD k 0)) ∧ r' = r.next := by
+  have hg {p : Prop} [Decidable p] {u : Unit} : (guard p : Option Unit) = some u ↔ p := by
+    unfold guard
+    split <;> simp_all
+  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff, readCells_eq_some_iff, hg,
+    length_keccakWritten, Option.pure_def, Option.some.injEq]
+  constructor
+  · rintro ⟨cells, hc, input, hi, _, hw, rfl⟩
+    exact ⟨cells, input, hc, hi, fun k hk ↦ hw ⟨k, hk.trans_le f.output.words_le⟩ hk, rfl⟩
+  · rintro ⟨cells, input, hc, hi, hw, rfl⟩
+    exact ⟨cells, hc, input, hi, (), fun k hk ↦ hw k hk, rfl⟩
 
 end
 

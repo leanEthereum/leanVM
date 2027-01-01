@@ -268,6 +268,12 @@ def IsVirtual (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < lit% Verifier.kecc
 
 instance (c : Col) : Decidable (IsVirtual c) := inferInstanceAs (Decidable (_ ∧ _))
 
+/-- The slot that input word `v` is whole, past the run words: input lane `l` is slot `l`, and the head's column `k`
+slot `qkeccakSlots + k`. -/
+def wholeSlot (v : ℕ) : ℕ :=
+  if v - Verifier.keccakRunWords < 25 then v - Verifier.keccakRunWords
+  else Verifier.qkeccakSlots + (v - Verifier.keccakRunWords - 25)
+
 /-- The column is a `KECCAK` output word or run word (before `keccakIn`). The other virtual columns,
 the input lanes and the head, are whole slots of `QKECCAK` (`wholeSlot`). -/
 def IsWord (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < lit% keccakIn
@@ -365,7 +371,7 @@ theorem size_keccakBlock : (blocks prog s).size (keccakBlock prog s) = s.τ 5 + 
 /-- The slot of `QKECCAK` a column of the `KECCAK` table is routed to, a reading no one makes
 (`derived`): for an input lane or a column of the head, the slot whose word it is (`wholeSlot`). -/
 def qSlot (c : Col) : Fin 64 :=
-  ⟨Verifier.wholeSlot (c.2.val - lit% keccakOutputWords) % 64, Nat.mod_lt _ (by norm_num)⟩
+  ⟨wholeSlot (c.2.val - lit% keccakOutputWords) % 64, Nat.mod_lt _ (by norm_num)⟩
 
 /-- Where a column is read: a committed column at its block, a virtual one at its slot of
 `QKECCAK`. -/
@@ -441,7 +447,7 @@ def derivedColumn (q : Column (leanIsaμ prog s)) (c : Col) (h : IsVirtual c) :
       (outWords prog s q ⟨x.val, by have := x.isLt; omega⟩)[c.2.val]
     else if hrun : c.2.val < lit% keccakIn then
       (inWords prog s q ⟨x.val, by have := x.isLt; omega⟩)[c.2.val - lit% keccakOutputWords]'(by omega)
-    else slotWord prog s q (Verifier.wholeSlot (c.2.val - lit% keccakOutputWords))
+    else slotWord prog s q (wholeSlot (c.2.val - lit% keccakOutputWords))
       ⟨x.val, by have := x.isLt; omega⟩⟩
 
 /-- The derived columns: the `KECCAK` output words and input words. -/
@@ -491,12 +497,8 @@ def boundary : List (BoundaryBlock (shape prog s)) :=
 `crates/verifier/src/layout.rs`): zero, but for the `KECCAK` output words, which hold those of
 Keccak-f[1600] of the zero state. -/
 def padRowK (t : Verifier.Table) : List K :=
-  let output := Verifier.outputWords (keccakF1600 (Vector.replicate 25 0))
-  (List.range t.width).map fun i ↦
-    if t.opcode = Verifier.opKeccak ∧ Verifier.keccakOut ≤ i ∧
-        i < Verifier.keccakOut + Verifier.keccakOutputWords then
-      K.ofBits (output.getD (i - Verifier.keccakOut) 0).toNat
-    else 0
+  let output := if t.opcode = Verifier.opKeccak then Verifier.outputWords (keccakF1600 (.replicate 25 0)) else []
+  (List.range t.width).map fun i ↦ K.ofBits (output.getD i 0).toNat
 
 theorem padRowK_length (t : Verifier.Table) : (padRowK t).length = t.width := by
   simp [padRowK]
@@ -504,14 +506,9 @@ theorem padRowK_length (t : Verifier.Table) : (padRowK t).length = t.width := by
 /-- The verifier's padding row is `padRowK`, lifted to `E`. -/
 theorem padding_eq_map_ofK (t : Verifier.Table) : t.padding = (padRowK t).map ofK := by
   simp only [Verifier.Table.padding, padRowK, List.map_map]
-  refine List.map_congr_left fun i _ ↦ ?_
-  simp only [Function.comp_apply]
-  split_ifs <;> rfl
+  rfl
 
 /-! ### The `KECCAK` padding row, by column -/
-
-/-- `KECCAK_OUT` is column `0`. -/
-theorem keccakOut_eq : Verifier.keccakOut = 0 := by decide +kernel
 
 /-- The zero state's lanes. -/
 theorem laneState_zero : laneState (fun _ ↦ 0) = Vector.replicate 25 0 := by
@@ -527,13 +524,15 @@ theorem padRowK_keccak_getD (i : ℕ) (hi : i < lit% Verifier.nKeccakCols) :
       if h : i < lit% keccakOutputWords then (outWordsOf (keccakF1600 (laneState fun _ ↦ 0)))[i] else 0 := by
   have hw : (Verifier.tables.getD 5 default).width = lit% Verifier.nKeccakCols := by decide +kernel
   have ho : (Verifier.tables.getD 5 default).opcode = Verifier.opKeccak := rfl
-  have hn : Verifier.keccakOutputWords = lit% keccakOutputWords := rfl
-  rw [padRowK, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega),
-    Option.map_some, Option.getD_some, keccakOut_eq, hn]
-  by_cases h : i < lit% keccakOutputWords
-  · rw [ite_eq_left ⟨ho, Nat.zero_le _, by omega⟩, dite_eq_left h, laneState_zero, outWordsOf,
-      Vector.getElem_ofFn, Nat.sub_zero]
-  · rw [ite_eq_right (fun h' ↦ h (by omega)), dite_eq_right h]
+  rw [padRowK, ho, ite_eq_left rfl, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega),
+    Option.map_some, Option.getD_some, ← laneState_zero]
+  split_ifs with h
+  · rw [outWordsOf, Vector.getElem_ofFn]
+  · have hl (S : KeccakState) : (Verifier.outputWords S).length = lit% keccakOutputWords := by
+      rw [Verifier.outputWords, List.length_map, List.length_range]
+      rfl
+    rw [List.getD_eq_default _ _ (by rw [hl]; omega)]
+    rfl
 
 /-- The public row a padding row holds: the verifier's (`padRowK`) for an opcode table, zero for
 the column groups, which have no padding row. -/

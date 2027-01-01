@@ -180,10 +180,9 @@ starts: the columns of every limb of every word are words of the table that hold
 
 /-- The bytes that the columns of limb `i` of a word hold, each column from the bit it is shifted by: `none` for a
 column that is no word. -/
-def limbBytes (lanesAt runsAt : ℕ) (runs : List (ℕ × ℕ)) (range : ℕ × ℕ) (i : ℕ) : Option (List ℕ) := do
-  let bytes ← (limbColumns lanesAt runsAt runs range i).mapM fun (column, shift) ↦ do
-    let (a, b) ← if column < runsAt then some (8 * (column - lanesAt), 8 * (column - lanesAt) + 8)
-      else runs[column - runsAt]?
+def limbBytes (runs : List (ℕ × ℕ)) (range : ℕ × ℕ) (i : ℕ) : Option (List ℕ) := do
+  let bytes ← (limbColumns 0 runs range i).mapM fun (column, shift) ↦ do
+    let (a, b) ← runs[column]?
     return (List.range' a (b - a)).zipIdx.map fun (byte, k) ↦ (byte, shift / 8 + k)
   let bytes := bytes.flatten
   if bytes.map (·.2) = List.range bytes.length then return bytes.map (·.1) else none
@@ -192,10 +191,9 @@ def limbBytes (lanesAt runsAt : ℕ) (runs : List (ℕ × ℕ)) (range : ℕ × 
 def wordLimb (range : ℕ × ℕ) (i : ℕ) : List ℕ :=
   ((List.range' range.1 (range.2 - range.1)).drop (8 * i)).take 8
 
--- The lanes are placed at `0` and the runs past them: `limbColumns` is given both places.
 #guard KeccakInputLayout.all.all fun layout ↦ (List.range 13).all fun c ↦ (List.range 3).all fun i ↦
-  limbBytes 0 25 inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
+  limbBytes inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
 #guard KeccakOutputLayout.all.all fun layout ↦ layout.ranges.all fun range ↦ (List.range 3).all fun i ↦
-  limbBytes 0 25 outputRuns range i = some (wordLimb range i)
+  limbBytes outputRuns range i = some (wordLimb range i)
 
 end LeanVMTests.Protocol.EndToEnd.Front.Layout

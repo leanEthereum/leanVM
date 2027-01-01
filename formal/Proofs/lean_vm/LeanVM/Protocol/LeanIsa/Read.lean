@@ -193,13 +193,7 @@ theorem column_inwCol (v : Fin lit% keccakRunWords) (x : Fin (2 ^ s.τ 5)) :
   simp [inwCol, inWords, inState_eq, slotWord_eq, h1, h2]
 
 /-- A whole-slot input word's slot is one of `q_keccak`'s. -/
-theorem wholeSlot_lt {v : ℕ} (hv : v < Verifier.keccakInputWords) :
-    Verifier.wholeSlot v < 64 := by
-  have : Verifier.keccakRunWords = lit% keccakRunWords ∧ Verifier.keccakInputWords = lit% Verifier.keccakInputWords ∧
-      Verifier.qkeccakSlots = 50 := by decide
-  unfold Verifier.wholeSlot
-  split_ifs
-  all_goals omega
+theorem wholeSlot_lt : ∀ v < Verifier.keccakInputWords, wholeSlot v < 64 := by decide +kernel
 
 /-- **A whole-slot input word is its slot**: cell `x` of a virtual column past the run words
 (`keccakIn ≤ c`) is word `x` of its slot (`wholeSlot`) of the Keccak region. -/
@@ -208,7 +202,7 @@ theorem column_wholeSlot (c : Col) (h : IsVirtual c) (hrun : lit% keccakIn ≤ c
     ((leanIsaInstance prog s).column q c).values.get
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h).symm) x) =
       (keccakRegion prog s).word ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q)
-        (Verifier.wholeSlot (c.2.val - lit% keccakOutputWords)) x := by
+        (wholeSlot (c.2.val - lit% keccakOutputWords)) x := by
   refine (column_derived prog s q c h _).trans ?_
   refine (Vector.get_ofFn _ _).trans ?_
   have h1 : ¬ c.2.val < lit% keccakOutputWords := by omega
@@ -223,9 +217,9 @@ theorem column_inCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
       (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) l x := by
   have hl : IsVirtual (inCol l) := ⟨rfl, by have := l.isLt; simp only [inCol]; omega⟩
-  have hw : Verifier.wholeSlot ((inCol l).2.val - lit% keccakOutputWords) = l.val := by
+  have hw : wholeSlot ((inCol l).2.val - lit% keccakOutputWords) = l.val := by
     have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
-    simp only [inCol, Verifier.wholeSlot, hr]
+    simp only [inCol, wholeSlot, hr]
     split_ifs
     all_goals omega
   rw [← hw]
