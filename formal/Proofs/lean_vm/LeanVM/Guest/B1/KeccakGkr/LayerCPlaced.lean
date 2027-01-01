@@ -284,7 +284,7 @@ theorem beta_run_mem {first : ℕ} :
 theorem runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ pre) :
     (V.n r, 12) ∈ runs (pre.flatMap (flEvs σ)) :=
   List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 12)),
-    List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [vRun_13]; rfl⟩
+    List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [vRun_12]; rfl⟩
 
 theorem inR0 {L : Main.Layout} {b : ℕ} {ws : List E} (hq : (b, ws) ∈ L) {off : ℕ} (h : off < ws.length) :
     ∃ i, (ptr b).limb 0 * addressOfIndex off = addressOfIndex i ∧ RegionL L i :=
@@ -354,7 +354,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
   have apart : cert (layerName first) (.n (layOff first + v% "s_run")) + 12 ≤ cert (layerName first)
       (.n (tW first + 5)) ∨
       cert (layerName first) (.n (tW first + 5)) + 12 ≤ cert (layerName first) (.n (layOff first + v% "s_run")) := by
-    rw [vRun_13] at mS mB
+    rw [vRun_12] at mS mB
     by_contra hc
     rcases le_total (cert (layerName first) (.n (layOff first + v% "s_run")))
         (cert (layerName first) (.n (tW first + 5)))
@@ -362,14 +362,14 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mS) (mem_blockAtoms mB)
         (cert (layerName first) (.n (tW first + 5)) - cert (layerName first) (.n (layOff first + v% "s_run")))
         (by simp; omega) 0 (by simp) (by omega)
-      rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
+      rw [vRun12_get _ _ (by omega), vRun12_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
     · have e := hri _ _ hfind _ _ _ _ _ _ (mem_blockAtoms mB) (mem_blockAtoms mS)
         (cert (layerName first) (.n (layOff first + v% "s_run")) - cert (layerName first) (.n (tW first + 5)))
         (by simp; omega) 0 (by simp) (by omega)
-      rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
+      rw [vRun12_get _ _ (by omega), vRun12_get _ _ (by omega)] at e
       have := congrArg V.idx e
       simp only at this
       omega
