@@ -168,18 +168,17 @@ def byteWindows (run : Nat × Nat) : List Window :=
 /-- The runs of bytes that are whole slots. -/
 def slotRuns (slots : List Nat) : List (Nat × Nat) := slots.map fun s ↦ (8 * s, 8 * s + 8)
 
-/-- The runs `[a, b)` of a state's bytes that a limb of either side can be made of beside the lanes
+/-- The runs `[a, b)` of a state's bytes that a limb can be made of beside the lanes
 (`sec:tab-keccak`, "Limbs"): the chunks, `[2 + 4i, 6 + 4i)`, the last one cut at byte `136`, where
-word `9` starts, then three heads, two bytes each. A `20`-byte word starts at a byte that is `2`
+word `9` starts, then two bytes from each of `heads`. A `20`-byte word starts at a byte that is `2`
 modulo `4`, but for output layout `8`'s at byte `0`, so each of its limbs is one or two chunks; a
 head completes a limb that starts or ends at another byte. -/
-def keccakRuns : List (Nat × Nat) :=
-  (List.range 34).map (fun i ↦ (2 + 4 * i, min (6 + 4 * i) 136)) ++
-    [(0, 2), (8, 10), (16, 18)]
+def keccakRuns (heads : List Nat) : List (Nat × Nat) :=
+  (List.range 34).map (fun i ↦ (2 + 4 * i, min (6 + 4 * i) 136)) ++ heads.map fun a ↦ (a, a + 2)
 
-/-- The output words, runs of the output's bytes: its lanes, `keccakRuns`, then `[18, 20)`, which
-ends the word of output layout `8`. -/
-def outputRuns : List (Nat × Nat) := slotRuns (List.range 25) ++ keccakRuns ++ [(18, 20)]
+/-- The output words, runs of the output's bytes: its lanes, then `keccakRuns`, the head
+at `18` ending the word of output layout `8`. -/
+def outputRuns : List (Nat × Nat) := slotRuns (List.range 25) ++ keccakRuns [0, 8, 16, 18]
 
 /-- The number of output words, which a claim on the output weighs. -/
 def keccakOutputWords : Nat := outputRuns.length
@@ -211,10 +210,10 @@ def keccakHead : List String :=
 def flagSlot : Nat := qkeccakSlots + columnIndexByName keccakHead "F"
 
 /-- The input words past the flags, runs of the bytes of `q_keccak`'s slots: `keccakRuns` of the
-input, `[32, 34)`, which ends word `1` of input layout `7`, then its lanes and the head
-(`keccakHead`), whole slots. -/
+input, the head at `32` ending word `1` of input layout `7`, then its lanes and the columns of
+`keccakHead`, whole slots. -/
 def inputRuns : List (Nat × Nat) :=
-  keccakRuns ++ [(32, 34)] ++ slotRuns (List.range 25 ++ List.range' qkeccakSlots qkeccakSpare)
+  keccakRuns [0, 8, 16, 32] ++ slotRuns (List.range 25 ++ List.range' qkeccakSlots qkeccakSpare)
 
 /-- The number of input words: the flags, bits of `F`, then `inputRuns`. -/
 def keccakInputWords : Nat := keccakFlagCount + inputRuns.length
@@ -224,9 +223,9 @@ def inputWordWindows (v : Nat) : List Window :=
   if v < keccakFlagCount then [⟨flagSlot, v, 1, 0⟩]
   else byteWindows (inputRuns.getD (v - keccakFlagCount) (0, 0))
 
-/-- The run words, the input words that are not a whole slot: the flags, `keccakRuns`, then
-`[32, 34)`. -/
-def keccakRunWords : Nat := keccakFlagCount + keccakRuns.length + 1
+/-- The run words, the input words that are not a whole slot: the flags, then
+`keccakRuns`. -/
+def keccakRunWords : Nat := keccakInputWords - 25 - qkeccakSpare
 
 /-- A row's run words, from its input lanes and its flag word. -/
 def runWords (lanes : KeccakState) (flags : UInt64) : List UInt64 :=
@@ -420,34 +419,32 @@ def limbColumns (firstColumn : Nat) (runs : List (Nat × Nat)) (range : Nat × N
 offsets and the flag word `F`); the word read `k` at `fp·o_k`, for `k > 9` at `g^(k − 9)·fp·o_9`;
 and the word written `k` at `g^k·fp·o_out`. A limb of a word `k < 9` is `Σ flag · limb` over the
 layouts that have it, the limb in each layout under the layout's flag. Words `9` to `11` are the
-same in every layout that has them, and take no flag: lanes `17` to `24`, three a word. The write
-of word `k ≥ 1` is gated by the flags of the output layouts that have it (`memoryIfAny`); every one
-has word `0`. A valid program sets one flag of each sum (`keccakFlagWord`), so these are the limbs
-in the two layouts that `F` names. -/
+same in every layout that has them, and take no flag. The write of word `k ≥ 1` is gated by the
+flags of the output layouts that have it (`memoryIfAny`); every one has word `0`. A valid program
+sets one flag of each sum (`keccakFlagWord`), so these are the limbs in the two layouts that `F`
+names. -/
 def flushesKeccak : Flushes :=
   let c := fun name ↦ keccakHeadAt + columnIndexByName keccakHead name
   let fp := c "fp"
-  -- word `k` over `layouts`, pairs of the words' sizes and a flag's bit, lane `0` at column `lanes`
-  let word := fun (lanes firstColumn : Nat) runs (layouts : List (List Nat × Nat)) (k : Nat) ↦
-    if k < 9 then
-      (List.range 3).map fun i ↦ Form.sum (layouts.flatMap fun (sizes, bit) ↦
-        (limbColumns firstColumn runs (wordRun sizes k) i).map fun (column, shift) ↦
-          Form.prod (keccakInw + bit) column shift)
-    else (List.range 3).map fun i ↦
-      let lane := 17 + 3 * (k - 9) + i
-      if lane < 25 then Form.col (lanes + lane) else Form.const 0
+  -- word `k` over `layouts`, pairs of the words' sizes and a flag's bit
+  let word := fun (firstColumn : Nat) runs (layouts : List (List Nat × Nat)) (k : Nat) ↦
+    (List.range 3).map fun i ↦ Form.sum <|
+      let limb := fun sizes ↦ limbColumns firstColumn runs (wordRun sizes k) i
+      if k < 9 then layouts.flatMap fun (sizes, bit) ↦ (limb sizes).map fun (column, shift) ↦
+        Form.prod (keccakInw + bit) column shift
+      else (limb (layouts.headD default).1).map fun (column, shift) ↦ Form.col column shift
   let f : Flushes := {}
   let f := f.stateStep (c "pc") fp
   let f := f.bytecode (c "pc") (keccakCnt + keccakCounts) opKeccak
     ((List.range 11).map (fun k ↦ Form.col (c "o_0" + k)) ++ [Form.col (c "F")])
   let f := (List.range 12).foldl (fun f k ↦
     f.memory (Form.prod fp (c "o_0" + min k 9) (k - 9)) (keccakCnt + k)
-      (word keccakIn (keccakInw + keccakFlagCount) inputRuns keccakInputLayouts.zipIdx k)) f
+      (word (keccakInw + keccakFlagCount) inputRuns keccakInputLayouts.zipIdx k)) f
   (List.range 12).foldl (fun f k ↦
     let layouts := (keccakOutputLayouts.zipIdx keccakInputLayouts.length).filter (k < ·.1.length)
     let address := Form.prod fp (c "o_out") k
     let count := keccakCnt + 12 + k
-    let values := word keccakOut keccakOut outputRuns layouts k
+    let values := word keccakOut outputRuns layouts k
     if k = 0 then f.memory address count values
     else f.memoryIfAny (layouts.map (keccakInw + ·.2)) address count values) f
 
