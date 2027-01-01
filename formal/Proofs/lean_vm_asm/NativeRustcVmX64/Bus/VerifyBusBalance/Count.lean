@@ -84,7 +84,8 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have x2 : reg st.data .rdx = off (reg m0 .rcx) busScratchOff := (hm.regs .rdx _ hdx).trans hi.scratch
   have x3 : (reg st.data .rcx).toNat = 2 := congrArg BitVec.toNat (hm.regs .rcx _ hcx)
   have x4 : reg st.data .r8 = rodataAddr .countBlocks := hm.regs .r8 _ h8
-  have x5 : (reg st.data .r9).toNat = (sideBlocks 2).length := congrArg BitVec.toNat (hm.regs .r9 _ h9)
+  have x5 : (reg st.data .r9).toNat = (sideBlocks 2).length :=
+    (congrArg BitVec.toNat (hm.regs .r9 _ h9)).trans side2_len.symm
   have h1 : EWAt st.data.dmem (rodataAddr .one) 1 :=
     show NativeRustcVm.BytesAt st.data.dmem (rodataAddr .one) (NativeRustcVm.ewBytes 1) from
       (cal_ro h hf (by decide) le_acc NativeRustcVm.Data.Item.one).1

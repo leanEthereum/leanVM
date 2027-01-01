@@ -175,7 +175,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (reg_ptr (x := .X0) 3376 hm1 rfl)
     (by rw [show st1.data.regs.X3 = st1.data.regs.getXReg .X3 from rfl, hm1.regs .X3 _ rfl]; rfl)
     (by rw [show st1.data.regs.X4 = st1.data.regs.getXReg .X4 from rfl,
-      ← UInt64.toNat_toBitVec, hm1.regs .X4 _ rfl]; rfl)
+      ← UInt64.toNat_toBitVec, hm1.regs .X4 _ rfl]; exact side0_len.symm)
     (by rw [show st1.data.regs.X5 = st1.data.regs.getXReg .X5 from rfl]
         exact UInt64.toBitVec_inj.mp (by rw [hm1.regs .X5 _ rfl, eval_ptr_off rfl]; simp))
     fun m2 hfr2 ho2 hk2 hcs2 hs2 ↦ ?_
@@ -268,7 +268,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (reg_ptr (x := .X0) 3376 hm6 rfl)
     (by rw [show st6.data.regs.X3 = st6.data.regs.getXReg .X3 from rfl, hm6.regs .X3 _ rfl]; rfl)
     (by rw [show st6.data.regs.X4 = st6.data.regs.getXReg .X4 from rfl,
-      ← UInt64.toNat_toBitVec, hm6.regs .X4 _ rfl]; rfl)
+      ← UInt64.toNat_toBitVec, hm6.regs .X4 _ rfl]; exact side1_len.symm)
     ((reg_of hm6 (r := .X5) (r' := .X20) rfl).trans ((R6 .X20 (by simp)).symm.trans
       ((RA .X20 (by simp)).trans e20)))
     fun m7 hfr7 ho7 hk7 hcs7 hs7 ↦ ?_
@@ -339,7 +339,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     (by rw [show st11.data.regs.X3 = st11.data.regs.getXReg .X3 from rfl,
       hm11.regs .X3 _ rfl]; rfl)
     (by rw [show st11.data.regs.X4 = st11.data.regs.getXReg .X4 from rfl,
-      ← UInt64.toNat_toBitVec, hm11.regs .X4 _ rfl]; rfl)
+      ← UInt64.toNat_toBitVec, hm11.regs .X4 _ rfl]; exact side2_len.symm)
     ((reg_of hm11 (r := .X5) (r' := .X20) rfl).trans ((R11 .X20 (by simp)).symm.trans
       ((RB .X20 (by simp)).trans ((RA .X20 (by simp)).trans e20))))
     fun m12 hfr12 ho12 hk12 hcs12 hs12 ↦ ?_
