@@ -42,7 +42,7 @@ theorem placementAt_transfer {d d' : DataMem} {a b : BitVec 64} {n o : Nat} {p :
 
 /-- **A side's layout moved** with its 920 bytes. -/
 theorem busLayoutWAt_transfer {d d' : DataMem} {a b : BitVec 64} {BL : BusLayoutW}
-    (htr : ∀ i < 920, ∀ x, d.get? (off a i) = some x → d'.get? (off b i) = some x)
+    (htr : ∀ i < lit% busLayoutBytes, ∀ x, d.get? (off a i) = some x → d'.get? (off b i) = some x)
     (h : BusLayoutWAt d a BL) : BusLayoutWAt d' b BL := by
   obtain ⟨hdl, hd, ⟨hfs, hfl, hfi⟩, ⟨hts, htl, hti⟩⟩ := h
   refine ⟨hdl, ?_, ⟨hfs, wordAt_transfer htr (by omega) hfl, fun i hi ↦ ?_⟩,

@@ -3,6 +3,7 @@ module
 public import NativeRustcVmArm.Top.VerifyExecution.Eval
 public import NativeRustcVmArm.Spec.Whir
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyStackedOpening.Names
+import NativeRustcVm.Top.Work
 
 /-! `verify_execution`'s stacked opening, followed on success by the bytecode claim. -/
 
@@ -11,7 +12,8 @@ namespace NativeRustcVmArm.Top.VerifyExecution
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 open NativeRustcVm (Region)
 open NativeRustcVm.Transcript NativeVm.Model
-open NativeRustcVm.Top (walkBytecode run_bind_eq)
+open NativeRustcVm.Top (walkBytecode run_bind_eq workOodOff workAreaBytes workClaimsOff
+  workKeccakOff workRingOff workScalesOff workWhirOff BytecodeClaimAt workBytecodePointOff)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt layoutBytes claimsBytes eqClaimBytes)
 open NativeRustcVm.Ring (RingWAt ringWBytes)
 open NativeRustcVm.KeccakGkr (KeccakOutAt outBytes)
@@ -23,7 +25,7 @@ variable [Host] {k : Nat}
 
 /-- A working-area range a callee writes, as `WhirOut`. -/
 private theorem At.whirOut {a : Region} {m0 st : MachineData} (h : At m0 st) (g : Geo a m0)
-    {o n N : Nat} (ho : o < 1064000) (hn : o + n ≤ 1064000) (hN : N ≤ 17984) :
+    {o n N : Nat} (ho : o < lit% workAreaBytes) (hn : o + n ≤ lit% workAreaBytes) (hN : N ≤ 17984) :
     WhirOut st m0.regs.X0.toBitVec a (off m0.regs.X4.toBitVec o) n N :=
   ⟨h.outOk g ho hn hN, g.rodataApart ho hn⟩
 
@@ -37,15 +39,15 @@ theorem call10 (hp : Placed code k)
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b15Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
-    (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = 598784)
-    (h25 : st.data.regs.X25 = 454136) (h26 : st.data.regs.X26 = 6416)
-    (h27 : st.data.regs.X27 = 601192) {s : TState}
+    (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = lit% workKeccakOff)
+    (h25 : st.data.regs.X25 = lit% workClaimsOff) (h26 : st.data.regs.X26 = lit% workOodOff)
+    (h27 : st.data.regs.X27 = lit% workRingOff) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) {target : EW} {coeffs : Array EW}
-    (hring : RingWAt st.data.dmem (off m0.regs.X4.toBitVec 601192) target coeffs)
-    {kp ks : Array EW} (hko : KeccakOutAt st.data.dmem (off m0.regs.X4.toBitVec 598784) kp ks)
-    {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec 454136) cs)
-    {ood : StackClaimW} (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 6416) ood)
+    (hring : RingWAt st.data.dmem (off m0.regs.X4.toBitVec lit% workRingOff) target coeffs)
+    {kp ks : Array EW} (hko : KeccakOutAt st.data.dmem (off m0.regs.X4.toBitVec lit% workKeccakOff) kp ks)
+    {cs : Array ColumnClaimW} (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec lit% workClaimsOff) cs)
+    {ood : StackClaimW} (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec lit% workOodOff) ood)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
       ((verifyStackedOpening L.stackLog rate (#[ringSwitchClaim L target kp coeffs] ++
@@ -72,7 +74,7 @@ theorem call10 (hp : Placed code k)
     rw [verifyExecutionStack_eq, stackBelow, inRange_below hs]
     omega
   have hs1 := hm1'.sameOutside hwf
-  have hsW : ∀ {o n : Nat}, o < 1064000 → o + n ≤ 1064000 →
+  have hsW : ∀ {o n : Nat}, o < lit% workAreaBytes → o + n ≤ lit% workAreaBytes →
       NativeRustcVm.Layout.Same st.data.dmem st1.data.dmem (off m0.regs.X4.toBitVec o) n :=
     fun ho hn ↦ g.sameW hs1 ho hn fun q hq ↦ by
       have := hWr q hq
@@ -86,31 +88,32 @@ theorem call10 (hp : Placed code k)
   have r2 : st1.data.regs.X2.toNat = rate := by
     rw [show st1.data.regs.X2 = st.data.regs.X23 from UInt64.toBitVec_inj.mp (hm1.regs .X2 (.reg .X23) rfl)]
     exact h23
-  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 601192 := by
+  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec lit% workRingOff := by
     refine (hm1.regs .X3 (.bin .add .W64 (.ptr 1 0) (.reg .X27)) rfl).trans ?_
     rw [eval_addW]
     show _ + st.data.regs.X27.toBitVec = _
     rw [h27]; rfl
-  have r4 : st1.data.regs.X4.toBitVec = off m0.regs.X4.toBitVec 598784 := by
+  have r4 : st1.data.regs.X4.toBitVec = off m0.regs.X4.toBitVec lit% workKeccakOff := by
     refine (hm1.regs .X4 (.bin .add .W64 (.ptr 1 0) (.reg .X24)) rfl).trans ?_
     rw [eval_addW]
     show _ + st.data.regs.X24.toBitVec = _
     rw [h24]; rfl
-  have r5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec 454136 := by
+  have r5 : st1.data.regs.X5.toBitVec = off m0.regs.X4.toBitVec lit% workClaimsOff := by
     refine (hm1.regs .X5 (.bin .add .W64 (.ptr 1 0) (.reg .X25)) rfl).trans ?_
     rw [eval_addW]
     show _ + st.data.regs.X25.toBitVec = _
     rw [h25]; rfl
-  have r6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec 6416 := by
+  have r6 : st1.data.regs.X6.toBitVec = off m0.regs.X4.toBitVec lit% workOodOff := by
     have he := hm1.regs .X6 _ rfl
     rw [eval_addW] at he
     refine he.trans ?_
     show _ + st.data.regs.X26.toBitVec = _
     rw [h26]; rfl
-  have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec 602752 := hm1.regs .X7 (.ptr 1 602752) rfl
-  have harg : (whirStackArg st1.data 0).toBitVec = off m0.regs.X4.toBitVec 606648 := by
+  have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec lit% workScalesOff :=
+    hm1.regs .X7 (.ptr 1 lit% workScalesOff) rfl
+  have harg : (whirStackArg st1.data 0).toBitVec = off m0.regs.X4.toBitVec lit% workWhirOff := by
     have hb := Match.bytesAt_write hm1' (r := 0) (o := 0) (n := 8) rfl (by decide)
-      (v := .ptr 1 606648) fun i hi ↦ by rw [Nat.zero_add]; exact b15_arg i hi
+      (v := .ptr 1 lit% workWhirOff) fun i hi ↦ by rw [Nat.zero_add]; exact b15_arg i hi
     rw [eval_ptrW, ← wordBytes_byteOf (UInt64.ofBitVec _)] at hb
     unfold whirStackArg
     rw [h1.body.sp, NativeRustcVm.wordOf_of_wordAt hb]
@@ -133,11 +136,11 @@ theorem call10 (hp : Placed code k)
   have hcl1 := NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (by decide) (by decide))
   obtain ⟨z, hz, hood1⟩ := NativeRustcVm.Top.OodAt.of_same hood (hsW (by decide) (by decide))
   have hpre : VerifyStackedOpeningPre a s L target coeffs kp ks cs z ood.value st1.data := by
-    have hin : ∀ {o n : Nat}, o < 1064000 → o + n ≤ 602752 →
+    have hin : ∀ {o n : Nat}, o < lit% workAreaBytes → o + n ≤ lit% workScalesOff →
         WhirIn st1.data (off m0.regs.X4.toBitVec o) n verifyStackedOpeningStack ∧
         NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n m0.regs.X0.toBitVec tstateBytes ∧
-        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 606648) whirBytes ∧
-        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec 602752) scalesBytes :=
+        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec lit% workWhirOff) whirBytes ∧
+        NativeRustcVm.Apart (off m0.regs.X4.toBitVec o) n (off m0.regs.X4.toBitVec lit% workScalesOff) scalesBytes :=
       fun ho hn ↦ ⟨⟨h1.readable g ho (by omega), h1.offStack g ho (by omega) hN⟩,
         g.apartWT ho (by omega), g.apartW ho (by decide) (Or.inl (by omega)),
         g.apartW ho (by decide) (Or.inl hn)⟩
@@ -163,8 +166,8 @@ theorem call10 (hp : Placed code k)
     rfl
   simp only [r0, r2, hclaims] at hnext hx0
   have hch' : SameOutside st1.data.dmem st2.data.dmem (fun q ↦
-      NativeRustcVm.InRange (off m0.regs.X4.toBitVec 606648) whirBytes q ∨
-      NativeRustcVm.InRange (off m0.regs.X4.toBitVec 602752) scalesBytes q ∨
+      NativeRustcVm.InRange (off m0.regs.X4.toBitVec lit% workWhirOff) whirBytes q ∨
+      NativeRustcVm.InRange (off m0.regs.X4.toBitVec lit% workScalesOff) scalesBytes q ∨
       NativeRustcVm.InRange m0.regs.X0.toBitVec tstateBytes q ∨
       InRange (stackBelow st1.data verifyStackedOpeningStack) verifyStackedOpeningStack q) := by
     simpa only [ChangesIn, harg, r7, r0, NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil,
@@ -176,7 +179,7 @@ theorem call10 (hp : Placed code k)
     · exact wr_t g hq
     · exact wr_stk h1 g hN hq
   have hbus2 := (hbus.of_same (hsW (by decide) (by decide))).of_same
-    (g.sameW hch' (by decide) (by decide) fun q hq ↦ by
+    (g.sameW (o := lit% workBytecodePointOff) hch' (by decide) (by decide) fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · have := g.inW (by decide) (by decide) hq; omega
       · have := g.inW (by decide) (by decide) hq; omega

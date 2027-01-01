@@ -34,7 +34,7 @@ structure I4 (m0 : MachineData) (j : Nat) (d : MachineData) : Prop where
   rax : (reg d .rax).toNat = max 16 (log2Ceil (sumF (κ m0) 0))
   rbx : reg d .rbx = oo m0
   sizes : SizesAt m0 d.dmem
-  pl : ∀ c < 262, PlacementWAt d.dmem (off (pp m0) (24 * c)) (plF (κ m0) c)
+  pl : ∀ c < lit% columnCountW, PlacementWAt d.dmem (off (pp m0) (24 * c)) (plF (κ m0) c)
 
 end
 
@@ -73,7 +73,7 @@ theorem sub6_eval (x : BitVec 64) (h : 6 ≤ x.toNat) :
   rfl
 
 /-- The stack's log-size, at most `45`: the stacked columns fit `2^45` words. -/
-theorem log2Ceil_le_45 (κ : Nat → Nat) (hk : ∀ c < 262, κ c ≤ 36) :
+theorem log2Ceil_le_45 (κ : Nat → Nat) (hk : ∀ c < lit% columnCountW, κ c ≤ 36) :
     log2Ceil (sumF κ 0) ≤ 45 := by
   have := sumF_le κ 0 hk
   unfold log2Ceil
@@ -107,7 +107,8 @@ theorem stepS (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState
 
 /-- **`b30`**: the stack's log-size, `8 n`, the sum's start. -/
 theorem to4 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset)) (hI : I3 m0 262 262 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset))
+      (hI : I3 m0 lit% columnCountW lit% columnCountW st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b31Offset) ∧
       I4 m0 0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL
@@ -169,7 +170,7 @@ theorem turn4 (hp : Placed code k) (hF : Facts m0) {j : Nat} {st : MachineState}
   have hj' : j < 98 := by have := hI.le; omega
   have hbl : j < blockList.length := by rw [blockList_length]; exact hj'
   set c := blockList[j] with hc
-  have hclt : c < 262 := lt_of_mem_blockList (List.getElem_mem _)
+  have hclt : c < lit% columnCountW := lt_of_mem_blockList (List.getElem_mem _)
   have hκ := hF.κ_le hclt
   -- `b31`: `block_sizes[j]`
   have hm2 : Match (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0) sizS st1.data :=

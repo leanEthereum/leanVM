@@ -34,7 +34,7 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b13Offset) ∧ TableAt h 0 st.data)
       ⟨m, Host.addrOf (k + b11Offset)⟩ := by
   let args := (rspOf m0 + 8#64, 80)
-  let side := (stackArg m0 1, 920)
+  let side := (stackArg m0 1, lit% busLayoutBytes)
   let e := envRo m0 m [args, side] 0
   have hwf : e.WFRo := wfRo h hf.fr.kept fun p hp' ↦ by
     rcases (show p = args ∨ p = side by simpa using hp') with rfl | rfl
@@ -50,7 +50,8 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
   have hhi : bl.length ≤ 52 := h.sl_size ▸ h.tb.1
   have hc : e.load 2 80 8 = BitVec.ofNat 64 bl.length := by
     rw [← h.sl_size]
-    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := 920) (by simp [off, side]) (by decide) h.tb.2
+    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := lit% busLayoutBytes) (by simp [off, side])
+      (by decide) h.tb.2
   have ha : e.load 0 64 8 = BitVec.ofNat 64 bl.length :=
     (hf.hd.load (r := 0) (o := 64) (i := 0) (by decide)).trans (bv_eq h.count)
   have hdec : capDec.eval e = BitVec.ofNat 64 (bl.length - 1) := by
@@ -73,7 +74,7 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     (D' := frontDone) (o' := 8) rfl (infix_of b11_in_code (by simp [b11]) hp)
     hstep nofun hf.fr hf.same (hf.hd.reg0 (by decide) rfl) (by decide) hwf hm
     (by rw [after_eq run_b11]; decide +kernel) (by rw [after_eq run_b11]; decide +kernel)
-    (by decide) (by change trackOk [296, 80, 920] _ _ _ = true; rw [after_eq run_b11]; decide +kernel)
+    (by decide) (by change trackOk [296, 80, lit% busLayoutBytes] _ _ _ = true; rw [after_eq run_b11]; decide +kernel)
     fun st hmatch hpc hf' _ ↦ ?_
   change PcOk e (.cond capTest ".LAccumulateSide_8") (Host.addrOf (k + b11Offset + b11.length)) st at hpc
   simp only [PcOk, hguard, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b11_next] at hpc
@@ -125,10 +126,11 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     · exact hs.hd (Lw 120, 13) (by decide)
     · exact hs.hd (Lw 128, 5) (by decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) 21672#64) (e'.load 0 144 8) = _
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) (BitVec.ofNat 64 lit% formBufBytes))
+        (e'.load 0 144 8) = _
       rw [h16, h136]
       simp only [BinOp.apply, low_W64, ext_W64, TV, formSide, UInt64.toBitVec_ofBitVec, off]
-      rw [BitVec.add_comm, show formBufBytes = 21672 from rfl, BitVec.ofNat_mul]
+      rw [BitVec.add_comm, formBufBytes_eq, BitVec.ofNat_mul]
       simp [BitVec.mul_comm]
     · exact hs.hd (Lw 144, 1) (by decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)

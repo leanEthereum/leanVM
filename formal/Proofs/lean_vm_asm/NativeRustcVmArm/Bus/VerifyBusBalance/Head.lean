@@ -46,7 +46,7 @@ theorem KeepIv.word {ivs : List (Nat × Nat)} {d d' : Mem 64} (hk : KeepIv ivs m
 
 /-- A side's layout in the frame kept. -/
 theorem KeepIv.blw {ivs : List (Nat × Nat)} {d d' : Mem 64} (hk : KeepIv ivs m0 d d')
-    {lo hi o : Nat} (hm : (lo, hi) ∈ ivs) (h1 : lo ≤ o) (h2 : o + 920 ≤ hi) {BL : BusLayoutW}
+    {lo hi o : Nat} (hm : (lo, hi) ∈ ivs) (h1 : lo ≤ o) (h2 : o + lit% busLayoutBytes ≤ hi) {BL : BusLayoutW}
     (hb : BusLayoutWAt d (loc m0 o) BL) : BusLayoutWAt d' (loc m0 o) BL :=
   BusLayoutWAt.of_same hb (hk.sameIn hm h1 h2)
 
@@ -121,12 +121,12 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   obtain ⟨rows, -, -, -, hrows⟩ := hlay.rows
   have hob : optBusLayoutBytes = 928 := rfl
   -- `b0`: the prologue, the framework sizes; `bus_layout` of the push side.
-  have hwf0 : (Env.ofMachine m0 [(base m0 7184, 7184), (m0.regs.X1.toBitVec, 6416)]).WF :=
+  have hwf0 : (Env.ofMachine m0 [(base m0 7184, 7184), (m0.regs.X1.toBitVec, lit% layoutBytes)]).WF :=
     Bus.wf_frame2 hS N_ge (fun _ h ↦ h) hlo.1 hlo.2
-  have hm0 : Match (Env.ofMachine m0 [(base m0 7184, 7184), (m0.regs.X1.toBitVec, 6416)])
+  have hm0 : Match (Env.ofMachine m0 [(base m0 7184, 7184), (m0.regs.X1.toBitVec, lit% layoutBytes)])
       entryS m0 :=
-    match_ofMachine (sregions := [(7184, true), (6416, false)])
-      (regions := [(base m0 7184, 7184), (m0.regs.X1.toBitVec, 6416)])
+    match_ofMachine (sregions := [(7184, true), (lit% layoutBytes, false)])
+      (regions := [(base m0 7184, 7184), (m0.regs.X1.toBitVec, lit% layoutBytes)])
       ⟨rfl, fun _ ↦ Bus.base_aligned hS N_ge rfl, rfl, nofun, trivial⟩
       (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
             Option.getD_some]
@@ -298,11 +298,11 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     fun st9 hfr9 hd9 hm9 hpc9 ↦ ?_)
   have R9 : RegsEq csK st8.data st9.data := regsEq_block hm9 (by decide)
   simp only [PcOk] at hpc9
-  refine mc_call h hmc hfr9 hpc9 (dst := 1152) (src := 3480) (n := 920) (by omega) (by omega)
+  refine mc_call h hmc hfr9 hpc9 (dst := 1152) (src := 3480) (n := lit% busLayoutBytes) (by omega) (by omega)
     (by omega) (reg_ptr (x := .X0) 1152 hm9 rfl)
     (reg_add (x := .X1) (o := 3472) (c := 8) hm9 rfl h21)
     (by rw [show st9.data.regs.X2 = st9.data.regs.getXReg .X2 from rfl, ← UInt64.toNat_toBitVec,
-      reg_lit hm9 (r := .X2) (n := 920) rfl]; rfl)
+      reg_lit hm9 (r := .X2) (n := lit% busLayoutBytes) rfl]; rfl)
     fun m10 hfr10 hb10 hk10 hcs10 hs10 ↦ ?_
   have hQ10 : BusLayoutWAt m10.dmem (loc m0 1152) (pullL L) :=
     BusLayout.busLayoutWAt_transfer (get_of_copy hb10) (by rw [hd9, hd8]; exact hQ7)
@@ -372,11 +372,11 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     fun st14 hfr14 hd14 hm14 hpc14 ↦ ?_)
   have R14 : RegsEq csK st13.data st14.data := regsEq_block hm14 (by decide)
   simp only [PcOk] at hpc14
-  refine mc_call h hmc hfr14 hpc14 (dst := 2072) (src := 3480) (n := 920) (by omega) (by omega)
+  refine mc_call h hmc hfr14 hpc14 (dst := 2072) (src := 3480) (n := lit% busLayoutBytes) (by omega) (by omega)
     (by omega) (reg_ptr (x := .X0) 2072 hm14 rfl)
     (reg_add (x := .X1) (o := 3472) (c := 8) hm14 rfl i21)
     (by rw [show st14.data.regs.X2 = st14.data.regs.getXReg .X2 from rfl,
-      ← UInt64.toNat_toBitVec, reg_lit hm14 (r := .X2) (n := 920) rfl]; rfl)
+      ← UInt64.toNat_toBitVec, reg_lit hm14 (r := .X2) (n := lit% busLayoutBytes) rfl]; rfl)
     fun m15 hfr15 hb15 hk15 hcs15 hs15 ↦ ?_
   have hC15 : BusLayoutWAt m15.dmem (loc m0 2072) (countL L) :=
     BusLayout.busLayoutWAt_transfer (get_of_copy hb15) (by rw [hd14, hd13]; exact hC12)

@@ -1,6 +1,7 @@
 module
 
 public import NativeVm.Math.Layout
+import NativeRustcVm.Layout.Rep
 
 /-!
 # `build_layout`'s model facts
@@ -68,7 +69,7 @@ theorem cols_lt {lm lb : Nat} {rows : Array Nat} (hrs : rows.size = 6) (hlm : lm
     ∀ x ∈ columnKappas lm lb (heightsF rows), x ≤ 36 := by
   intro x hx
   obtain ⟨i, hi, rfl⟩ := Array.getElem_of_mem hx
-  have hi' : i < 262 := by rw [columnKappas_size'] at hi; exact hi
+  have hi' : i < lit% columnCountW := by rw [columnKappas_size'] at hi; exact hi
   rw [getElem_getD hi, columnKappas_getD _ _ _ hi']
   exact kapF_le hlm hlb (fun t ht ↦ heights_le hrs hr ht) i
 

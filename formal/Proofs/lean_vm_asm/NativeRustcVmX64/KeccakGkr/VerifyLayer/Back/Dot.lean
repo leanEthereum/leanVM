@@ -4,7 +4,7 @@ public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.Factors
 public import Bridge.NativeRustcVmX64.Code.Vm.Dot.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 
-/-! `b54` initializes the three cubic accumulator limbs. The loop (`b55`–`b57`) calls
+/-! `b54` initializes the three cubic accumulator limbs. The loop (`b55` to `b57`) calls
 `dot` on each 64-element lane, scales by the lane's factor, and XORs the three limbs. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
@@ -13,6 +13,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Mode
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVm.Transcript (TStateAt tstateBytes off off_off)
 open NativeRustcVm (EWAt EWsAt WordAt)
+open NativeRustcVm.KeccakGkr (scratchBytes)
 
 @[expose] public section
 
@@ -82,7 +83,7 @@ private theorem old_lane_ok (hpre : VerifyLayerPre a s c m) {d : MachineData} (h
       else NativeRustcVm.KeccakGkr.weightsOff) ≤ 38400 := by split <;> decide
   exact scratch_slice_ok hpre (front_outs hpre) hb (n := 1536) (by decide) (by omega) (by omega)
 
-private theorem dot_apart (hpre : VerifyLayerPre a s c m) {o : Nat} (ho : o + 1536 ≤ 169824) :
+private theorem dot_apart (hpre : VerifyLayerPre a s c m) {o : Nat} (ho : o + 1536 ≤ lit% scratchBytes) :
     Apart (backLoc m 16) 24 (off (sA m) o) 1536 := by
   have g := geo_of hpre
   have := g.hss

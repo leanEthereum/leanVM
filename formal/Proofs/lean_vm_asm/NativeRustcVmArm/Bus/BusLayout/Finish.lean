@@ -92,16 +92,16 @@ theorem finish (hp : Placed code k)
     rw [Env.ofMachine_regs, hE.x19]
   have e1 : st1.data.regs.X1.toBitVec = fa m0 904 := by
     rw [show st1.data.regs.X1 = st1.data.regs.getXReg .X1 from rfl, hm1.regs .X1 _ rfl]; rfl
-  have e2 : st1.data.regs.X2.toNat = 920 := by
+  have e2 : st1.data.regs.X2.toNat = lit% busLayoutBytes := by
     rw [show st1.data.regs.X2 = st1.data.regs.getXReg .X2 from rfl, ← UInt64.toNat_toBitVec,
       hm1.regs .X2 _ rfl]; rfl
-  have hout8 : ∀ q, InRange (m0.regs.X0.toBitVec + BitVec.ofNat 64 8) 920 q → outs m0 q := by
+  have hout8 : ∀ q, InRange (m0.regs.X0.toBitVec + BitVec.ofNat 64 8) lit% busLayoutBytes q → outs m0 q := by
     intro q hq
     show InRange m0.regs.X0.toBitVec optBusLayoutBytes q
     rw [Sym.inRange_iff (by rw [ho8]; omega), ho8] at hq
     rw [hOB, Sym.inRange_iff (by omega)]
     omega
-  refine Fr.callW hfr1 keep_callee hmc (W := InRange (m0.regs.X0.toBitVec + BitVec.ofNat 64 8) 920)
+  refine Fr.callW hfr1 keep_callee hmc (W := InRange (m0.regs.X0.toBitVec + BitVec.ofNat 64 8) lit% busLayoutBytes)
     (fun m' h ↦ ⟨by rw [← e0, ← e2]; exact h.2.2.1, h.2.2.2⟩)
     (fun q hq ↦ .inr (hout8 q hq))
     (fun p hp' i hi hq ↦ outs_frame hpre _ (hout8 _ hq) (by
@@ -121,7 +121,7 @@ theorem finish (hp : Placed code k)
       by unfold NoWrap; rw [e1, e2, h872]; omega,
       by unfold Apart; rw [e0, e1, e2, ho8, h872]; omega⟩ fun m2 hfr2 hq2 hcs2 ↦ ?_
   have hcp : NativeRustcVm.BytesAt m2.dmem (m0.regs.X0.toBitVec + BitVec.ofNat 64 8)
-      (NativeRustcArm.bytesOf st1.data.dmem (fa m0 904) 920) := by
+      (NativeRustcArm.bytesOf st1.data.dmem (fa m0 904) lit% busLayoutBytes) := by
     rw [← e0, ← e1, ← e2]; exact hq2.2.1
   have hBL2 : ∀ rows, BusLayoutWAt m2.dmem (m0.regs.X0.toBitVec + BitVec.ofNat 64 8)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := fun rows ↦

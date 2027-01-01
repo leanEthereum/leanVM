@@ -15,7 +15,7 @@ namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedOpening
-open NativeRustcVm.Layout (LayoutWAt ClaimsWAt ColumnClaimAt PlacementWAt)
+open NativeRustcVm.Layout (LayoutWAt ClaimsWAt ColumnClaimAt PlacementWAt layoutBytes columnCountW layoutBytes_eq)
 
 @[expose] public section
 
@@ -159,9 +159,9 @@ theorem cnt_step (hp : Placed code k)
       at hpc3
     have hlin := h.in_ok hf3 mem_lay
     simp only at hlin
-    have hlb : NativeRustcVm.Layout.layoutBytes = 6416 := rfl
+    have hlb := layoutBytes_eq
     rw [hlb] at hlin
-    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, 6416)]
+    let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, lit% layoutBytes)]
     have hwf2 : env2.WF :=
       Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
     have hx12 : env2.regs .X12 = BitVec.ofNat 64 cs[i].column := by
@@ -197,7 +197,7 @@ theorem cnt_step (hp : Placed code k)
       rw [Ring.load_eq_wordOf]
       exact congrArg UInt64.toBitVec (h.place_word hf3 (by omega))
     have hsome := onStack_isSome h.lay cs[i]
-    simp only [show decide (cs[i].column < 262) = true from decide_eq_true (by omega),
+    simp only [show decide (cs[i].column < lit% columnCountW) = true from decide_eq_true (by omega),
       Bool.true_and] at hsome
     have hidx2 : (BitVec.ofInt 64 (BitVec.apply_mem_extend (env2.regs .X12 + env2.regs .X12 <<< 1)
         ⟨.UXTX, .E3⟩)).toNat = 24 * cs[i].column := by
@@ -278,7 +278,7 @@ theorem cnt_step (hp : Placed code k)
         exact (rv hm4 rfl).trans rfl
     have hns : (cs[i].onStack layout).isSome = false := by
       rw [onStack_isSome h.lay cs[i]]
-      simp only [show decide (cs[i].column < 262) = false from decide_eq_false (by omega),
+      simp only [show decide (cs[i].column < lit% columnCountW) = false from decide_eq_false (by omega),
         Bool.false_and]
     have hx11 : (st3.data.regs.getXReg .X11).toBitVec = (st.regs.getXReg .X11).toBitVec := by
       rw [k3 .X11 rfl]

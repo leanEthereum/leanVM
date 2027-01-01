@@ -16,12 +16,12 @@ mod stats;
 mod text;
 
 pub use disassemble::disassemble;
-pub use keccak::{KeccakOp, Limbs, keccak_input, keccak_writes};
+pub use keccak::{Limbs, keccak_input, keccak_writes};
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use stats::Stats;
 use std::collections::HashMap;
-pub use verifier::layout::{KECCAK_O9, KECCAK_WORDS};
+pub use verifier::layout::{KECCAK_O9, KECCAK_WORDS, KeccakFlags};
 use verifier::{E, K};
 
 /// Frame-relative offset operand.
@@ -109,35 +109,14 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes the thirteen words read hold, the nine at
-    /// the offsets `o` and the four from `o9` on, as the input layout says. The words from `out` on hold the first
-    /// bytes of its output, as the output layout says. The prover proves the relation by its Keccak reduction.
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes the thirteen words read hold, those at
+    /// the ten offsets `o` and the three after the last, as the input layout says. The words from `out` on hold the
+    /// first bytes of its output, as the output layout says. The prover proves the relation by its Keccak reduction.
     Keccak {
-        o: [u32; KECCAK_O9],
-        o9: u32,
+        o: [u32; KECCAK_O9 + 1],
         out: u32,
         flags: KeccakFlags,
     },
-}
-
-/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAGS`): its input layout, a row of
-/// `verifier::layout::KECCAK_INPUT_LAYOUTS`, and its output layout, a row of `KECCAK_OUTPUT_LAYOUTS`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct KeccakFlags {
-    pub input: usize,
-    pub output: usize,
-}
-
-impl KeccakFlags {
-    /// The bytecode word, or `None` for a number that is no layout.
-    pub fn word(&self) -> Option<u64> {
-        verifier::layout::keccak_flag_word(self.input, self.output)
-    }
-
-    /// The flags a flag word names, or `None` for a word the verifier refuses.
-    pub fn of_word(word: u64) -> Option<Self> {
-        verifier::layout::keccak_layouts(word).map(|(input, output)| Self { input, output })
-    }
 }
 
 /// Where a computed-advice bit buffer lives. Frame cells are ordinary memory, so

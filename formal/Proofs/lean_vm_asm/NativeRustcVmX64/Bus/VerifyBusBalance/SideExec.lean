@@ -5,6 +5,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.Fingerprints.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.AccumulateSide.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.BufEW63Extend.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Kpow.Names
+import NativeRustcVm.Bus.Rep
 public meta import NativeRustcVmX64.Bus.VerifyBusBalance.Exec
 
 /-! Exact blocks for the three accumulation calls and the final bus output writes. -/
@@ -13,11 +14,13 @@ namespace NativeRustcVmX64.Bus.VerifyBusBalance
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyBusBalance
 open NativeRustcVmX64.Transcript NativeRustcVmX64.Bus
+open NativeRustcVm.Bus (busBytecodePointOff busBytes busPointOff busScratchOff busTotalsOff)
+open NativeRustcVm.Layout (formBufBytes)
 
 @[expose] public section
 
 /-- The blocks that load the bus pointer out of its saved slot. -/
-def sideBusS : SState := init [7080, 415000] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
+def sideBusS : SState := init [7080, lit% busBytes] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
 
 /-- Byte ranges of the persistent side inputs in the local frame. -/
 abbrev sideIv : List (Nat × Nat) :=
@@ -61,7 +64,7 @@ abbrev countWords : List (Nat × Sym) :=
     (80, .ptr 0 2336)]
 
 abbrev totalsWords : List (Nat × Sym) :=
-  totalCopy 391616 240 ++ totalCopy 391640 264 ++ totalCopy 391664 288
+  totalCopy lit% busTotalsOff 240 ++ totalCopy lit% (busTotalsOff + 24) 264 ++ totalCopy lit% (busTotalsOff + 48) 288
 end
 
 set_option Elab.async false
@@ -84,12 +87,12 @@ public section
 theorem exit_b50 : exec b50 sideBusS = some (after b50 sideBusS, .call NativeRustcVmX64.Vm.Kpow.entryLabel) :=
   run_b50.trans (by rw [after_eq run_b50])
 
-theorem ok_b50 : Mid 80 (after b50 sideBusS) ∧ W01 80 120 0 390096 (after b50 sideBusS) ∧
+theorem ok_b50 : Mid 80 (after b50 sideBusS) ∧ W01 80 120 0 lit% busPointOff (after b50 sideBusS) ∧
     MissIv sideIv (after b50 sideBusS) ∧ Wrote 0 [(112, .reg .rax)] (after b50 sideBusS) ∧
-    Wrote 1 ((List.range 18).map fun i ↦ (21672 * i, .lit 0)) (after b50 sideBusS) ∧
+    Wrote 1 ((List.range 18).map fun i ↦ (lit% formBufBytes * i, .lit 0)) (after b50 sideBusS) ∧
     (after b50 sideBusS).reg .rdi = some (.lit 1) ∧
     (after b50 sideBusS).reg .r15 = some (.load 0 104 8) ∧
-    (after b50 sideBusS).reg .rbx = some (.bin .add .W64 (.load 0 104 8) (.lit 393328)) ∧
+    (after b50 sideBusS).reg .rbx = some (.bin .add .W64 (.load 0 104 8) (.lit lit% busScratchOff)) ∧
     Keeps [.rbp, .r12, .r13, .r14] (after b50 sideBusS) := by
   decide +kernel
 
@@ -191,9 +194,9 @@ theorem exit_b59 : exec b59 sideBusS =
     some (after b59 sideBusS, .call NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) :=
   run_b59.trans (by rw [after_eq run_b59])
 
-theorem ok_b59 : Mid 80 (after b59 sideBusS) ∧ W01 80 312 390096 390104 (after b59 sideBusS) ∧
+theorem ok_b59 : Mid 80 (after b59 sideBusS) ∧ W01 80 312 lit% busPointOff lit% (busPointOff + 8) (after b59 sideBusS) ∧
     MissIv (sideIv ++ [(240, 288)]) (after b59 sideBusS) ∧
-    Wrote 0 (totalCopy 288 424) (after b59 sideBusS) ∧ Wrote 1 [(390096, .lit 0)] (after b59 sideBusS) := by
+    Wrote 0 (totalCopy 288 424) (after b59 sideBusS) ∧ Wrote 1 [(lit% busPointOff, .lit 0)] (after b59 sideBusS) := by
   decide +kernel
 
 theorem exit_b60 : exec b60 (fS 88) = some (after b60 (fS 88), .cond alZ lF) :=
@@ -204,7 +207,7 @@ theorem ok_b60 : TestOk (after b60 (fS 88)) := by decide +kernel
 theorem exit_b61 : exec b61 sideBusS = some (after b61 sideBusS, .jump label_29) :=
   run_b61.trans (by rw [after_eq run_b61])
 
-theorem ok_b61 : Mid 88 (after b61 sideBusS) ∧ W01 0 0 391616 391688 (after b61 sideBusS) ∧
+theorem ok_b61 : Mid 88 (after b61 sideBusS) ∧ W01 0 0 lit% busTotalsOff lit% busBytecodePointOff (after b61 sideBusS) ∧
     Wrote 1 totalsWords (after b61 sideBusS) := by decide +kernel
 
 end

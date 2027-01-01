@@ -31,7 +31,7 @@ structure It [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (f
   cw : FW m0 m (cws m0)
   x26 : rg m .X26 = BitVec.ofNat 64 (8 + 32 * i)
   x20 : rg m .X20 = wp m0 + BitVec.ofNat 64 (24 * i)
-  x21 : rg m .X21 = rg m0 .X6 + BitVec.ofNat 64 (65016 * i)
+  x21 : rg m .X21 = rg m0 .X6 + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i)
   x22 : rg m .X22 = rg m0 .X5 + BitVec.ofNat 64 (8 * i)
   x27 : rg m .X27 = evi m0 i
   x28 : m.regs.X28.toNat = (tb i).width
@@ -99,7 +99,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
   {m0 : MachineData}
 
 theorem e728_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
-    (hq : InRange (evi m0 i) 728 q) : InRange (evi m0 i) 5320 q :=
+    (hq : InRange (evi m0 i) 728 q) : InRange (evi m0 i) lit% tableEvalBytes q :=
   NativeRustcVm.InRange.mono hq (NativeRustcVm.NoWrap.mono (evi_noWrap h hi) (by omega))
     (evi_noWrap h hi) le_rfl (by omega)
 
@@ -108,7 +108,7 @@ theorem not_e728 (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 
     ¬InRange (evi m0 i) 728 (evi m0 i + BitVec.ofNat 64 728 + BitVec.ofNat 64 j) := by
   rw [NativeRustcVm.addr_add_add]
   have := NativeRustcVm.not_inRange_sub (a := evi m0 i) (o := 0) (m := 728) (evi_noWrap h hi)
-    (by omega) (show 728 + j < 5320 by omega) (.inr (by omega))
+    (by omega) (show 728 + j < lit% tableEvalBytes by omega) (.inr (by omega))
   rwa [NativeRustcVm.addr_add_zero] at this
 
 /-- **The memory of table `i`** across a change of the stack and entry `i`'s first `728` bytes:
@@ -128,7 +128,7 @@ theorem keep_mem (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
   refine ⟨ts_keep h hi hk hs hch ts, ?_, fun j hj ↦ ?_⟩
   · refine BufEWAt.of_same vals (n := 4592) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
     rcases hW _ hq with hq | hq
-    · have hin : InRange (evi m0 i) 5320 (evi m0 i + BitVec.ofNat 64 728 + BitVec.ofNat 64 j) := by
+    · have hin : InRange (evi m0 i) lit% tableEvalBytes (evi m0 i + BitVec.ofNat 64 728 + BitVec.ofNat 64 j) := by
         rw [NativeRustcVm.addr_add_add]
         exact NativeRustcVm.inRange_add (by omega) (by norm_num)
       exact NativeRustcVm.Apart.not_inRange (evi_out h hi).2.2.2.2.1 (evi_noWrap h hi)

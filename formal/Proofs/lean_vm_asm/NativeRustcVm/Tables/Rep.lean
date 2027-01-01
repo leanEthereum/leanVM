@@ -43,6 +43,9 @@ def tableEvalBytes : Nat := valuesOff + (8 + 24 * widthCap)
 /-- The bytes of the `N_TABLES` entries. -/
 def tableEvalsBytes : Nat := nTables * tableEvalBytes
 
+theorem tableEvalBytes_eq : tableEvalBytes = lit% tableEvalBytes := rfl
+theorem tableEvalsBytes_eq : tableEvalsBytes = lit% tableEvalsBytes := by decide +kernel
+
 /-- The `TableEvalW` at `p` holds the table's point `e.1` and evaluations `e.2`. -/
 def TableEvalAt (d : Mem 64) (p : BitVec 64) (e : Array EW × Array EW) : Prop :=
   BufEWAt d p tablePointCap e.1.toList ∧
