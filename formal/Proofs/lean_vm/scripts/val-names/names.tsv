@@ -3316,7 +3316,6 @@ main	da	0	e94101062590	87977bf9c8da
 main	da_cap0	0	ff2a6dc40498	066d1ae6d002
 main	da_cap1	0	983cdcb3133d	260294095f1a
 main	da_cap2	0	15b28dd14a4d	9915d8a31643
-main	da_cap3	0	cc2c3929ccd0	e4f409074ab4
 main	da_close	0	d0492f65ae88	983cdcb3133d
 main	da_digests	0	4e09db9c6488	5278dbab2695
 main	da_digests_size	0	2711de6b6812	e253b81f5ad1:9/18
