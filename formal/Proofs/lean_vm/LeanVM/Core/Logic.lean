@@ -71,13 +71,12 @@ def Holds (fp : K) : OffsetInstruction → Prop
   | .deref o1 o2 o3 => ∃ p v3, L.read (fp * addressOfIndex o1) = some p ∧ IsInK p ∧
       L.read (fp * addressOfIndex o3) = some v3 ∧ L.read (p.limb 0 * addressOfIndex o2) = some v3
   | .jump .. => False
-  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f => ∃ cells : Fin 13 → E,
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f => ∃ cells : Fin 13 → E,
       (∀ c : Fin 13,
-        L.read (fp * addressOfIndex (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.val)) = some (cells c)) ∧
+        L.read (fp * addressOfIndex (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c.val)) = some (cells c)) ∧
       ∃ input, keccakInput f.input cells = some input ∧
-        ∀ k : Fin 13, k.val < (keccakWritten f.output (keccakF1600 input)).length →
-          L.read (fp * addressOfIndex (out + k.val)) =
-            some ((keccakWritten f.output (keccakF1600 input)).getD k.val 0)
+        ∀ k < f.output.words, L.read (fp * addressOfIndex (out + k)) =
+          some ((keccakWritten f.output (keccakF1600 input)).getD k 0)
 
 /-- What a `JUMP fp[oc], fp[od], fp[of]` at `(g^pc, fp)` checks, and where it goes. -/
 def JumpsTo (pc : ℕ) (fp : K) (oc od of : ℕ) (r : Registers K) : Prop :=
@@ -168,12 +167,11 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
       exact ⟨⟨p, v3, hp, hpK, h3, hv ▸ h2⟩, rfl⟩
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
-  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
-    simp only [execute, executeWith_keccak, OffsetInstruction.toLeanIsaInstruction, Holds, Option.bind_eq_bind,
-      Option.bind_eq_some_iff, guard_eq_some_iff, readCells_eq_some_iff, keccakInputCellOffset_gpow,
-      keccakOutOffset_gpow, hnext, Option.pure_def, Option.some.injEq, exists_const]
-    simp only [exists_and_right, ← and_assoc]
-    exact and_congr_right fun _ ↦ eq_comm
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
+    simp only [execute, executeWith_keccak_iff, OffsetInstruction.toLeanIsaInstruction, Holds,
+      keccakInputCellOffset_gpow, keccakOutOffset_gpow, hnext]
+    exact ⟨fun ⟨cells, input, hc, hi, hw, hr⟩ ↦ ⟨⟨cells, hc, input, hi, hw⟩, hr⟩,
+      fun ⟨⟨cells, hc, input, hi, hw⟩, hr⟩ ↦ ⟨cells, input, hc, hi, hw, hr⟩⟩
 
 /-- A `JUMP` executes exactly when its reads are in `K`, to where `JumpsTo` says. -/
 theorem execute_jump_iff {pc : ℕ} {fp : K} {oc od of : ℕ} {r : Registers K} :

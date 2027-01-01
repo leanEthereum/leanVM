@@ -35,7 +35,7 @@ def plain (o : LOp) : Bool :=
   | .jump .. => false
   | _ => true
 
-/-- Two `KECCAK`s have the same flags: the flag words set the same bits. -/
+/-- Two `KECCAK`s have the same flags: the same two layouts. -/
 def sameFlags (f g : KeccakFlags) : Bool :=
   Nat.beq f.input.val g.input.val && Nat.beq f.output.val g.output.val
 
@@ -241,9 +241,9 @@ def miOp (f : Facts) (m : Mi) (o : LOp) : Bool :=
       | _ => false
   | .frame _ _ => false
   | .kec ins outs fl => match o with
-      | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl' =>
+      | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl' =>
           decide (fl' = fl) &&
-          (cellsAre F f ins [o0, o1, o2, o3, o4, o5, o6, o7, o8, cap, cap + 1, cap + 2, cap + 3] &&
+          (cellsAre F f ins [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o9 + 1, o9 + 2, o9 + 3] &&
           (Nat.beq outs.length (keccakOutCount fl) && runAt F outs out))
       | _ => false
 

@@ -231,10 +231,10 @@ inductive OpOf : LOp → Op → Prop
   | deref {o1 o2 o3 : ℕ} : OpOf (.deref o1 o2 o3) (.deref o1 o2 o3)
   | jump {c d f : ℕ} : OpOf (.jump c d f) (.jump c d f)
   | slot {x first dst o2 : ℕ} : OpOf (.slot x first dst) (.deref x o2 dst)
-  | keccak {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {f : KeccakFlags} {ins : Array ℕ} :
+  | keccak {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ} {f : KeccakFlags} {ins : Array ℕ} :
       (∀ c : Fin 13, ins.getD c.val 0 ∈ [o0, o1, o2, o3, o4, o5, o6, o7, o8] ∨
-        (cap ≤ ins.getD c.val 0 ∧ ins.getD c.val 0 < cap + 4)) →
-      OpOf (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f) (.keccak ins out f)
+        (o9 ≤ ins.getD c.val 0 ∧ ins.getD c.val 0 < o9 + 4)) →
+      OpOf (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f) (.keccak ins out f)
 
 /-- **An instruction the check accepts runs on the track**, and the track after it holds the
 check's state after it. -/
@@ -336,15 +336,15 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       have hw := hslot x first dst o2 rfl rfl b hbm hb'
       exact ⟨_, ⟨hI.S _ hb, b, hb', hbm, rfl⟩,
         hI.add (grows_add _ _) (Or.inr ⟨Or.inl hw, Or.inr rfl⟩)⟩
-  | @keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f ins hins =>
+  | @keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f ins hins =>
       obtain ⟨hb, rfl⟩ := need_some h
       simp only [Bool.and_eq_true, List.all_eq_true, MSt.hasRun_iff] at hb
       refine ⟨_, ⟨fun c => ?_, rfl⟩, hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨k, hk, rfl⟩⟩
       unfold LeanVM.Prover.Exec.kCell
       rcases hins c with hi | ⟨i1, i2⟩
       · exact hI.S _ (hb.1 _ hi)
-      · have := hb.2 (ins.getD c.val 0 - cap) (by omega)
-        rw [show cap + (ins.getD c.val 0 - cap) = ins.getD c.val 0 by omega] at this
+      · have := hb.2 (ins.getD c.val 0 - o9) (by omega)
+        rw [show o9 + (ins.getD c.val 0 - o9) = ins.getD c.val 0 by omega] at this
         exact hI.S _ this
 
 /-! ## Hints -/

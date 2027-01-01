@@ -152,14 +152,14 @@ theorem environment_data {w : EnsembleWitness (leanIsaEnsemble prog κ)} {t : Ai
 
 /-! ## The records of the rows -/
 
-/-- What the rows of the six tables are: each sends its record, reads at most thirty cells,
+/-- What the rows of the six tables are: each sends its record, reads at most twenty-six cells,
 has gates that are bits under its table's assumptions and an instruction's entry, emits on the six
 channels only, and is a step under its table's assumptions, constraints and pull guarantees. -/
 def OpRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K × Array K → RowRec) :
     Prop :=
   ∀ p ∈ opPairs w,
     (∀ n, chanOf n (rowSends p.1.component (p.1.environment p.2)) = chanOf n (f p).sends) ∧
-      (f p).reads.length + (f p).gated.length ≤ 30 ∧
+      (f p).reads.length + (f p).gated.length ≤ 26 ∧
       (∀ i ∈ p.1.component.rowOperations.interactions.map
           (AbstractInteraction.eval (p.1.environment p.2)),
         i.channel.name = MemPull.name → i.mult = 1 →
@@ -469,14 +469,14 @@ theorem opPairs_length_le {input : PublicInput} {w : EnsembleWitness (leanIsaEns
   calc _ ≤ (w.tables.take 6).length * 2 ^ 30 := hsum
     _ ≤ 6 * 2 ^ 30 := Nat.mul_le_mul_right _ h6
 
-/-- The rows of the six tables read at most `30 · 6 · 2^30` cells, so with the verifier's two
+/-- The rows of the six tables read at most `26 · 6 · 2^30` cells, so with the verifier's two
 reads there are fewer than `2^64 - 1`: the read bound of specification Lemma 6.3, derived from
 the caps. -/
 theorem opReads_length_lt {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
     ((opPairs w).flatMap fun p ↦ (f p).real).length + 2 < 2 ^ 64 - 1 := by
   rw [List.length_flatMap]
-  have hb : ∀ x ∈ (opPairs w).map fun p ↦ (f p).real.length, x ≤ 30 := by
+  have hb : ∀ x ∈ (opPairs w).map fun p ↦ (f p).real.length, x ≤ 26 := by
     intro x hx
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
     have h1 : (((f p).gated.filter fun y ↦ y.1 = 1).map (·.2)).length ≤ (f p).gated.length := by

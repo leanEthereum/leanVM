@@ -32,7 +32,7 @@ statements) and the trace's allocations:
   window of the padding run, a buffer's run) are named otherwise than as one cell read, so they
   stay, and stay consecutive;
 * every other statement names it only as one cell it reads (an operand, a pointer, a branch's
-  condition, a selector, a call's argument, a KECCAK message word), never as a
+  condition, a selector, a call's argument, a word a KECCAK reads), never as a
   destination, a cell of a run, a returned value or a parameter, nor as the source of a copy into
   a sponge run (`Kind.joined`), whose copies are dropped only when their sources lie in
   consecutive cells;

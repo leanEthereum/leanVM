@@ -137,9 +137,9 @@ def atomI (e : Env) (ss : List Stmt) (st : CSt) (a : Atom) (ps : List PStmt) : O
       | none => none
     | .keccak ins outs f =>
       match o with
-      | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out g =>
+      | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out g =>
         ife (sameFlags g f &. atCells e st ins [o0, o1, o2, o3, o4, o5, o6, o7, o8,
-            cap, Nat.add cap 1, Nat.add cap 2, Nat.add cap 3])
+            o9, Nat.add o9 1, Nat.add o9 2, Nat.add o9 3])
           (andThen ps (putRun e ss outs out st)) none
       | _ => none
     | _ => none
@@ -619,9 +619,9 @@ def opB (size : Nat) : LOp → Bool
   | .deref a _ c => lt3 size a c c
   | .jump a b c => lt3 size a b c
   | .slot x _ d => lt3 size x d d
-  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
     lt3 size o0 o1 o2 &. (lt3 size o3 o4 o5 &. (lt3 size o6 o7 o8 &.
-      (Nat.blt (Nat.add cap 3) size &. Nat.ble (Nat.add out (keccakOutCount f)) size)))
+      (Nat.blt (Nat.add o9 3) size &. Nat.ble (Nat.add out (keccakOutCount f)) size)))
 
 mutual
 /-- The cells of a statement's instructions but `SET`s are below `size`, the cell `selfFp` its jumps and its stores of

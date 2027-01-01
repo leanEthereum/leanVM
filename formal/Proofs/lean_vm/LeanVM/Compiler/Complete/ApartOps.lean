@@ -166,7 +166,7 @@ theorem opW_ok (o : LOp) : Runs (fun M k => opW T o M k) (Acc T [o]) := by
         by_cases e : c = d
         · subst e; simp [h3]
         · simp [e, Ne.symm e]
-  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
     obtain ⟨h1, h2⟩ := ife_ne hz h
     simp only [band_iff, off_lor, off_shr] at h1
     obtain ⟨⟨⟨⟨a0, a1⟩, a2, a3⟩, ⟨a4, a5⟩, ⟨a6, a7⟩, a8⟩, hc, ho⟩ := h1
