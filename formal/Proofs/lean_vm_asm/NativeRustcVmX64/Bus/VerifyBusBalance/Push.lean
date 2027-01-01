@@ -29,7 +29,7 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
     (hfP : EWsAt d.dmem (loc m0 2192) (fpOf L pub w pt mem value (gpow 0) (gpow 1) 1 1).toList) :
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b52Offset)⟩ := by
   have hS := pre_stack h
-  let E := frameEnv m0 d 7072 [] (fun _ ↦ 0) (Host.addrOf (k + b52Offset + b52.length)).toBitVec
+  let E := frameEnv m0 d 6976 [] (fun _ ↦ 0) (Host.addrOf (k + b52Offset + b52.length)).toBitVec
   have hwf : E.WF := wf0 h fr.frame.kept
   refine exec_then (infix_of b52_in_code (by simp [b52]) hp) exit_b52 hwf (fun _ _ ↦ rfl)
     (match_fS fr) fun st hm hpc ↦ ?_
@@ -63,7 +63,7 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
   change OptEWAt m.dmem (loc m0 152) (some (acc0 L pub w beta pt tv mem value).2) at ho
   change FormsAt m.dmem (reg m0 .rcx) (acc0 L pub w beta pt tv mem value).1 at hF
   change FitsUpTo (acc0 L pub w beta pt tv mem value).1 1 at ht
-  have hk' := keep_acc_call h hfr.frame.sp (by decide : 152 + 32 ≤ 7072) hsame
+  have hk' := keep_acc_call h hfr.frame.sp (by decide : 152 + 32 ≤ 6976) hsame
     (ivs := sideIv ++ [(112, 120)]) (by decide) (by decide) (by decide)
   have A'' := A'.of_keep (keep_side_append hk')
   have hout'' := acc_outputs h hfr.frame.sp (by decide) hout' hke hsame
@@ -90,7 +90,7 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b50Offset)⟩ := by
   have hS := pre_stack h
   have hb := pre_bus h
-  let E := frameEnv m0 d 7072 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) (Host.addrOf (k + b50Offset + b50.length)).toBitVec
+  let E := frameEnv m0 d 6976 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) (Host.addrOf (k + b50Offset + b50.length)).toBitVec
   have hwf : E.WF := wfBus h hi.fr.frame.kept
   refine exec_then (infix_of b50_in_code (by simp [b50]) hp) exit_b50 hwf (fun _ _ ↦ rfl)
     (match_sideBus hi.fr hi.locals.busPtr) fun st hm hpc ↦ ?_
@@ -166,15 +166,15 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     ((ht.regs .rdi _ hdi).trans (eval_loc _)) ((ht.regs .rsi _ hsi).trans (eval_loc _))
     ((ht.regs .rdx _ hdx).trans (eval_loc _)) ((ht.regs .rcx _ hcx).trans (eval_loc _))
     ((ht.regs .r8 _ h8).trans (eval_loc _)) ((ht.regs .r9 _ h9).trans (eval_loc _))
-  have pb {o : Nat} {v : Sym} {x : UInt64} (hI : (o,v) ∈ pushConstWords) (hL : o + 8 ≤ 7080)
-      (he : v.eval (frameEnv m0 m1 7072 [] (fun _ ↦ 0)
+  have pb {o : Nat} {v : Sym} {x : UInt64} (hI : (o,v) ∈ pushConstWords) (hL : o + 8 ≤ 6984)
+      (he : v.eval (frameEnv m0 m1 6976 [] (fun _ ↦ 0)
         (Host.addrOf (k + b51Offset + b51.length)).toBitVec) = x.toBitVec) :
       WordAt t.data.dmem (loc m0 o) x :=
     write_loc ht hL (hwr.find (List.mem_append_right _ hI)) he
-  have zw {o : Nat} (hI : (o, Sym.lit 0) ∈ pushConstWords) (hL : o + 8 ≤ 7080) :
+  have zw {o : Nat} (hI : (o, Sym.lit 0) ∈ pushConstWords) (hL : o + 8 ≤ 6984) :
       WordAt t.data.dmem (loc m0 o) 0 := pb hI hL rfl
   have one {o : Nat} (h0 : (o, Sym.lit 1) ∈ pushConstWords) (h1 : (o + 8, Sym.lit 0) ∈ pushConstWords)
-      (h2 : (o + 16, Sym.lit 0) ∈ pushConstWords) (hl : o + 24 ≤ 7080) : EWAt t.data.dmem (loc m0 o) 1 := by
+      (h2 : (o + 16, Sym.lit 0) ∈ pushConstWords) (hl : o + 24 ≤ 6984) : EWAt t.data.dmem (loc m0 o) 1 := by
     refine NativeRustcVm.ewAt_iff.mpr ⟨pb (x := 1) h0 (by omega) rfl, ?_, ?_⟩
     · rw [off_add (i := 8)]; exact zw h1 (by omega)
     · rw [off_add (i := 16)]; exact zw h2 hl

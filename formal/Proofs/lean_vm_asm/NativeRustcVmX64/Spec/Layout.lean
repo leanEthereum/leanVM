@@ -51,10 +51,10 @@ contain the callee's stack). The results are the model's (`NativeVm.Model`):
 - `stack_point`: its contract is `NativeRustcVmX64.Spec.Ring`'s (`StackPointPre`,
   `StackPointPost`).
 - `insertion_sort(order, |i, j| …)` (RDI, RSI; the closure's `sizes` RDX, RCX): `insertionSort`.
-- `stack_offsets(sizes, offsets)` (RDI, RSI; RDX, RCX; rustc dropped `n ≤ 98`): `stackOffsets`
+- `stack_offsets(sizes, offsets)` (RDI, RSI; RDX, RCX; rustc dropped `n ≤ 96`): `stackOffsets`
   (RAX = 1, the bit length RDX), or RAX = 0 when `offsets` is shorter or the blocks do not fit a
   `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 262]`; RSI; RDX;
+- `column_kappas(out, log_memory, log_bytecode, heights)` (RDI the `[usize; 258]`; RSI; RDX;
   RCX): `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at RDI; RSI,
   RDX; every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the
@@ -98,16 +98,16 @@ def layoutWPlacementStack : Nat := 0
 def insertionSortStack : Nat := 16
 /-- The stack `stack_offsets` uses: 6 pushes, its 792-byte frame (the `order` array), the return
 address and stack of `insertion_sort` or `bit_length` (`memset` uses none). -/
-def stackOffsetsStack : Nat := 848 + max insertionSortStack bitLengthStack
-/-- The stack `column_kappas` uses: 4 pushes, a 2104-byte frame, and the return address of
+def stackOffsetsStack : Nat := 832 + max insertionSortStack bitLengthStack
+/-- The stack `column_kappas` uses: 4 pushes, a 2072-byte frame, and the return address of
 `memset` or `memcpy`. -/
-def columnKappasStack : Nat := 2144
-/-- The stack `placements_of` uses: 6 pushes, its 4472-byte frame, and `stack_offsets`' return
+def columnKappasStack : Nat := 2112
+/-- The stack `placements_of` uses: 6 pushes, its 4392-byte frame, and `stack_offsets`' return
 address and stack (`memset` uses none). -/
-def placementsOfStack : Nat := 4528 + stackOffsetsStack
-/-- The stack `build_layout` uses: 6 pushes, its 2152-byte frame (`kappas`, `placements_of`'s
+def placementsOfStack : Nat := 4448 + stackOffsetsStack
+/-- The stack `build_layout` uses: 6 pushes, its 2120-byte frame (`kappas`, `placements_of`'s
 result), and the return address and stack of its callees. -/
-def buildLayoutStack : Nat := 2208 + max placementsOfStack (max bitLengthStack columnKappasStack)
+def buildLayoutStack : Nat := 2176 + max placementsOfStack (max bitLengthStack columnKappasStack)
 /-- The stack `read_announced_sizes` uses: 5 pushes, its 240-byte frame, the return address and
 stack of `read_scalars` or `build_layout` (`memset` uses none). -/
 def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
@@ -224,7 +224,7 @@ def InsertionSortPost (m m' : MachineData) : Prop :=
       (natsOf m (reg m .rdi) (reg m .rsi).toNat))) ∧
     Changes m m' insertionSortStack o (8 * (reg m .rsi).toNat) ∧ Saved m m'
 
-/-- `stack_offsets`' precondition: at most `98` sizes (RDI, RSI), the offsets (RDX, RCX)
+/-- `stack_offsets`' precondition: at most `96` sizes (RDI, RSI), the offsets (RDX, RCX)
 apart. -/
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := reg m .rdi; let n := 8 * (reg m .rsi).toNat
@@ -243,7 +243,7 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else reg m' .rax = 0#64) ∧
     Changes m m' stackOffsetsStack o (8 * (reg m .rcx).toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `262` words at RDI, the six heights at RCX, the
+/-- `column_kappas`' precondition: the output's `258` words at RDI, the six heights at RCX, the
 keccak table's `+ qkeccakSlotBits` not wrapping. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let h := reg m .rcx; let s := columnKappasStack
@@ -264,7 +264,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at RDI, the `262` log-sizes at RSI, each at most
+/-- `placements_of`'s precondition: the result at RDI, the `258` log-sizes at RSI, each at most
 `36`, the placements at RDX. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let k := reg m .rsi; let p := reg m .rdx; let s := placementsOfStack
