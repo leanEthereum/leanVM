@@ -35,7 +35,7 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hnf3 : nf m0 ≤ 4 := hpre.2.1
   have hn := pre_n hpre
   have hlt := hI.lt
-  have hbl51 : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hbl : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   -- `b18`: the tables' count.
   have hwf := Bus.wf_frame (F := 1904) hS hF hI.fr.kept
   have hm := Bus.match_frame (m := st.data) hS hF rfl hI.fr.sp
@@ -57,7 +57,7 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
     sym_simp
     rw [hld, ult_toNat, UInt64.toNat_toBitVec, hcnt, BitVec.toNat_ofNat]
     simp only [Bool.not_eq_eq_eq_not, Bool.not_false, decide_eq_true_eq]
-    have : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+    have : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
     omega)
   -- `b19`: the placement at `992 + 16 (j - nf)`, the count plus one.
   have hwf2 := Bus.wf_frame (F := 1904) hS hF hfr1.kept
@@ -68,8 +68,8 @@ theorem push_tb (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
       ⟨by show (st1.data.regs.getXReg .X11).toBitVec = _; rw [K1 .X11 (by simp), hI.x11]; rfl,
         trivial⟩ trivial
       ⟨by
-        show (st1.data.regs.getXReg .X14).toBitVec.toNat < 52
-        have : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+        show (st1.data.regs.getXReg .X14).toBitVec.toNat < lit% maxBlocks
+        have : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
         rw [UInt64.toNat_toBitVec, hx14]; omega, trivial⟩ trivial
   refine exec_at (infix_of b19_in_code (by simp [b19]) hp) run_b19 hwf2 hpc1' hm2
     fun st2 hm2' hpc2 ↦ ?_

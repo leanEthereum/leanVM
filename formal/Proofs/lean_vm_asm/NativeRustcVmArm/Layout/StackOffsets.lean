@@ -26,6 +26,7 @@ open NativeVm.Model NativeRustcVm.Layout
 open NativeRustcVm.Layout.StackOffsets
 open NativeRustcVmArm.Arrays (regs_eq_of savedRegs mem_savedRegs)
 open NativeRustcVm (WordAt WordsAt wordOf)
+open NativeVm.Math.Layout (stackedCount)
 
 public section
 
@@ -43,7 +44,7 @@ theorem not_in_low {m0 : MachineData} (hS : StackOk m0 848) {lo c : Nat} (hc : l
   rwa [NativeRustcVm.addr_add_zero] at this
 
 /-- The slots are past the order array. -/
-theorem slots_not_low {m0 : MachineData} (hS : StackOk m0 848) {lo : Nat} (hlo : lo ≤ 784) :
+theorem slots_not_low {m0 : MachineData} (hS : StackOk m0 848) {lo : Nat} (hlo : lo ≤ lit% (8 * stackedCount)) :
     ∀ q ∈ slots, ∀ i < 8, ¬InRange (fb m0) lo (fbase m0 848 + BitVec.ofNat 64 q.1 +
       BitVec.ofNat 64 i) := fun q hq i hi ↦ by
   obtain ⟨h1, h2⟩ := slots_bounds q hq
@@ -158,7 +159,7 @@ theorem sorted (hp : Placed code k)
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) ∧ Loop m0 0 s.data) st := by
   obtain ⟨hpc, hR⟩ := h
   have hS : StackOk m0 848 := hpre.1
-  have hn : n m0 ≤ 98 := hpre.2.1
+  have hn : n m0 ≤ lit% stackedCount := hpre.2.1
   have hrs := hpre.2.2.1
   have hsoff : OffStack m0 m0.regs.X0.toBitVec (8 * m0.regs.X1.toNat) 848 := hpre.2.2.2.1
   have hro := hpre.2.2.2.2.1
@@ -246,7 +247,7 @@ theorem stackOffsets_spec (hp : Placed code k)
     Spec (label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost := by
   intro m0 hpre
   have hS : StackOk m0 848 := hpre.1
-  have hn : n m0 ≤ 98 := hpre.2.1
+  have hn : n m0 ≤ lit% stackedCount := hpre.2.1
   have hcapd : cap m0 = m0.regs.X3.toNat := rfl
   have hnd : n m0 = m0.regs.X1.toNat := rfl
   rw [lbl_entry hp]
@@ -301,15 +302,15 @@ theorem stackOffsets_spec (hp : Placed code k)
       show (st2.data.regs.getXReg .X0).toBitVec = _
       rw [hm2.regs .X0 _ rfl]
       simp [Sym.eval]
-    have hx2 : st2.data.regs.X2.toNat = 784 := by
+    have hx2 : st2.data.regs.X2.toNat = lit% (8 * stackedCount) := by
       show (st2.data.regs.getXReg .X2).toBitVec.toNat = _
       rw [hm2.regs .X2 _ rfl]
       rfl
     have hpre2 : MemsetPre st2.data := by
       unfold MemsetPre
       rw [hx0, hx2]
-      change Readable st2.data (fbase m0 848) 784
-      have hr := frame_readable hS (Nat.le_refl _) hfr2 (o := 0) (k := 784) (by omega)
+      change Readable st2.data (fbase m0 848) lit% (8 * stackedCount)
+      have hr := frame_readable hS (Nat.le_refl _) hfr2 (o := 0) (k := lit% (8 * stackedCount)) (by omega)
       rw [NativeRustcVm.addr_add_zero] at hr
       exact hr
     simp only [NativeRustcVmArm.Vm.StackOffsets.b2_length, NativeRustcVmArm.Vm.StackOffsets.b2Length] at hpc2

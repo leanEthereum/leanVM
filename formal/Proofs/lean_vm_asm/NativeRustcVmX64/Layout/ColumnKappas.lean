@@ -8,9 +8,9 @@ public import Bridge.Elf.X64.Spec.Mem
 /-!
 # `column_kappas` on x86-64
 
-The scalar stores and the eight-at-a-time loop fill a local array, with its first 71 entries
-from the framework and the non-KECCAK tables, and the remaining 191 from KECCAK. The array
-is copied to the output, and only the output and the frame may change.
+**`columnKappas_spec`**: the function fills a `[usize; COLUMN_COUNT]` in its frame and copies it out. Column `c`'s
+log-size comes from its source `srcOf c` (`colSym`): the first 71 columns are stored one by one (`start`), the `KECCAK`
+table's, all of its height, eight at a time (`loop`), then `memcpy` copies the array (`finish`).
 -/
 
 namespace NativeRustcVmX64.Layout.ColumnKappas
@@ -19,42 +19,29 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ColumnKappas NativeVm
 open NativeVm.Math.Layout (kapF columnKappas_getD columnKappas_size')
 open NativeRustcVm (wordOf wordsOf WordAt WordsAt)
 open NativeRustcVm.Transcript NativeRustcVmX64.Transcript NativeRustcVmX64.Layout.BuildFrame
-open NativeRustcVm.Layout (kappasBytes natWords)
+open NativeRustcVm.Layout (kappasBytes natWords columnCountW srcOf srcNat kapF_eq srcOf_le kapF_keccak)
 
 public section
 
-private def srcNat (lm lb : Nat) (hs : Array Nat) : Nat → Nat
-  | 0 => lm
-  | 1 => lb
-  | 2 => hs.getD 5 0 + 6
-  | s => hs.getD (s - 3) 0
-
-private theorem kapF_eq (lm lb : Nat) (hs : Array Nat) (c : Nat) :
-    kapF lm lb hs c = srcNat lm lb hs (srcOf c) := by
-  simp only [kapF, srcOf, show LeanVM.Protocol.Verifier.bytecodeFinalCounters = 4 from rfl,
-    show LeanVM.Protocol.Verifier.qkeccak = 5 from rfl]
-  split_ifs <;> rfl
-
-private theorem srcOf_le (c : Nat) : srcOf c ≤ 8 := by
-  unfold srcOf
-  split_ifs <;> decide
-
+/-- The output's address, the heights' and the frame's. -/
 private abbrev out (m : MachineData) := reg m .rdi
 private abbrev ht (m : MachineData) := reg m .rcx
 private abbrev fb (m : MachineData) := stackBelow m F
+/-- The six heights. -/
 private abbrev hs (m : MachineData) := natsOf m (ht m) nTables
+/-- Column `c`'s log-size. -/
 private abbrev w (m : MachineData) (c : Nat) := (kapF (reg m .rsi).toNat (reg m .rdx).toNat (hs m) c).toUInt64
+/-- The body, RSP at byte `o` of the frame: nothing but the output and the frame is written. -/
 private abbrev bdy (m : MachineData) (o : Nat) (d : MachineData) :=
   Bd m F F slots (NativeRustcVm.InRange (out m) kappasBytes) o d
 
+/-- The first `n` columns are in the frame. -/
 private def Filled (m d : MachineData) (n : Nat) : Prop :=
   ∀ c < n, WordAt d.dmem (off (fb m) (16 + 8 * c)) (w m c)
 
 private theorem tail_value (m : MachineData) {c : Nat} (hc : 71 ≤ c) :
-    w m c = ((hs m).getD 5 0).toUInt64 := by
-  unfold w
-  rw [kapF_eq, show srcOf c = 8 by unfold srcOf; split_ifs <;> omega]
-  rfl
+    w m c = ((hs m).getD 5 0).toUInt64 :=
+  congrArg Nat.toUInt64 (kapF_keccak _ _ _ hc)
 
 private theorem ht_keep [Labels] {m d : MachineData} {o : Nat} (h : ColumnKappasPre m) (hb : bdy m o d)
     {t : Nat} (hT : t < 6) : wordOf d.dmem (off (ht m) (8 * t)) = wordOf m.dmem (off (ht m) (8 * t)) := by
@@ -110,14 +97,14 @@ private theorem fill_value {d : MachineData} (h : ColumnKappasPre m) (hb : bdy m
     rw [height_load h hb (by decide), UInt64.ofBitVec_toBitVec]
 
 omit [Host] in
-private theorem filled_copy {d d' : MachineData} (h : Filled m d 262)
-    (hc : NativeRustcX64.BytesAt d'.dmem (out m) (NativeRustcX64.bytesOf d.dmem (off (fb m) 16) 2096)) :
+private theorem filled_copy {d d' : MachineData} (h : Filled m d lit% columnCountW)
+    (hc : NativeRustcX64.BytesAt d'.dmem (out m) (NativeRustcX64.bytesOf d.dmem (off (fb m) 16) lit% kappasBytes)) :
     WordsAt d'.dmem (out m) (natWords (columnKappas (reg m .rsi).toNat (reg m .rdx).toNat (hs m))) := by
   unfold natWords
   rw [NativeRustcVm.wordsAt_iff]
   intro c hc'
   have hsz := columnKappas_size' (reg m .rsi).toNat (reg m .rdx).toNat (hs m)
-  have hc'': c < 262 := by simpa [hsz] using hc'
+  have hc'': c < lit% columnCountW := by simpa [hsz] using hc'
   have hca : c < (columnKappas (reg m .rsi).toNat (reg m .rdx).toNat (hs m)).size := by omega
   have he := columnKappas_getD (reg m .rsi).toNat (reg m .rdx).toNat (hs m) hc''
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hca, Option.getD_some] at he
@@ -138,7 +125,7 @@ omit [Host] in
 /-- **A block that writes RAX to the `n` columns from `a`** fills them. -/
 private theorem filled_step [Labels] {m : MachineData} (hst : StackOk m F) {d d' : MachineData}
     {sy : SState} (hwf : (frameEnv m d F [] (fun _ ↦ 0) 0).WF)
-    (hm : Match (frameEnv m d F [] (fun _ ↦ 0) 0) sy d') {a n : Nat} (ha : 71 ≤ a) (hn : a + n ≤ 262)
+    (hm : Match (frameEnv m d F [] (fun _ ↦ 0) 0) sy d') {a n : Nat} (ha : 71 ≤ a) (hn : a + n ≤ lit% columnCountW)
     (hax : reg d .rax = ((hs m).getD 5 0).toUInt64.toBitVec)
     (hmem : ∀ w ∈ sy.mem, w.r = 0 ∧ 16 + 8 * a ≤ w.off ∧ w.off + w.n ≤ 16 + 8 * (a + n))
     (hwrite : ∀ c < n, ∀ i < 8, findWrite 0 (16 + 8 * (a + c) + i) sy.mem = some (.reg .rax, i))
@@ -173,7 +160,7 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
     (hax : reg st.data .rax = ((hs m).getD 5 0).toUInt64.toBitVec)
     (hbx : reg st.data .rbx = out m) (hf : Filled m st.data (71 + 8 * j)) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b4Offset) ∧
-      bdy m 8 s.data ∧ reg s.data .rbx = out m ∧ Filled m s.data 262) st := by
+      bdy m 8 s.data ∧ reg s.data .rbx = out m ∧ Filled m s.data lit% columnCountW) st := by
   let j' : Fin 24 := ⟨j, hj⟩
   have hwf : (frameEnv m st.data F [] (fun _ ↦ 0) 0).WF := fr_wf0 hb hst le_rfl
   have hm : Match (frameEnv m st.data F [] (fun _ ↦ 0) 0) (loopS j') st.data :=
@@ -210,15 +197,16 @@ private theorem loop (hp : Placed code k) (hst : StackOk m F) {st : MachineState
     (fun c hc ↦ hf2 c (by omega))
 termination_by 24 - j
 
-/-- `column_kappas` computes every column's log-size and changes only the result and its stack. -/
-theorem columnKappas_spec (hp : Placed code k)
+/-- **The prologue, `memset` and the first 71 columns** (`b0`, `b1`), to the loop's head. -/
+private theorem start (hp : Placed code k)
     (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
-    Spec (Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost := by
-  intro m h
-  have h' := h
-  obtain ⟨hst, hro, hoo, hrh, hoh, hap, _, hg⟩ := h'
-  rw [nTables_eq_six] at hrh hoh hap
+    (h : ColumnKappasPre m) :
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b2Offset) ∧ bdy m 8 s.data ∧
+        reg s.data .rcx = BitVec.ofNat 64 78 ∧ reg s.data .rax = ((hs m).getD 5 0).toUInt64.toBitVec ∧
+        reg s.data .rbx = out m ∧ Filled m s.data 71)
+      ⟨m, Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel⟩ := by
+  have ⟨hst, _, _, hrh, hoh, _, _, hg⟩ := h
+  rw [nTables_eq_six] at hrh hoh
   have hNW : NativeRustcVm.NoWrap (fb m) 2152 := frame_noWrap hst le_rfl
   have hSP := off_fb_toNat hst (F := F) le_rfl (j := 584) (by decide)
   let E0 := frameEnv m m F [(gotAddr "memset", 8)] (fun _ ↦ 0)
@@ -285,9 +273,19 @@ theorem columnKappas_spec (hp : Placed code k)
     exact hw
   simp only [PcOk] at hpc2
   rw [Nat.add_assoc, b1_next] at hpc2
-  refine Eventually.bind (loop hp hst (j := 0) (by decide) hpc2 hb2 (hm2.regs .rcx _ hcx2)
-    ((hm2.regs .rax _ hax2).trans (height_load h hb1 (t := 5) (by decide)))
-    ((keeps_reg hm2 hk2 (by simp)).trans hbx1) hf2) fun st3 ⟨hpc3, hb3, hbx3, hf3⟩ ↦ ?_
+  exact .done _ ⟨hpc2, hb2, hm2.regs .rcx _ hcx2,
+    (hm2.regs .rax _ hax2).trans (height_load h hb1 (t := 5) (by decide)),
+    (keeps_reg hm2 hk2 (by simp)).trans hbx1, hf2⟩
+
+/-- **`memcpy` and the epilogue** (`b4`, `b5`): the filled array goes out. -/
+private theorem finish (hp : Placed code k)
+    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (h : ColumnKappasPre m) {st3 : MachineState} (hpc3 : st3.pc = Host.addrOf (k + b4Offset))
+    (hb3 : bdy m 8 st3.data) (hbx3 : reg st3.data .rbx = out m) (hf3 : Filled m st3.data lit% columnCountW) :
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+      ColumnKappasPost m s.data) st3 := by
+  obtain ⟨hst, hro, hoo, -, -, -, -, hg⟩ := h
+  have hNW : NativeRustcVm.NoWrap (fb m) 2152 := frame_noWrap hst le_rfl
   let E3 := frameEnv m st3.data F [(gotAddr "memcpy", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   have hmcM : "memcpy" ∈ (["memcpy", "memset"] : List Label) := by simp
@@ -312,10 +310,10 @@ theorem columnKappas_spec (hp : Placed code k)
     (fun a ha ↦ ⟨(hw4 a ha).1, (hw4 a ha).2.trans (by decide)⟩)
   have edi4 : reg st4.data .rdi = out m := (hm4.regs .rdi _ hdi4).trans hbx3
   have esi4 : reg st4.data .rsi = off (fb m) 16 := (hm4.regs .rsi _ hsi4).trans (eval_ptr0 16)
-  have edx4 : (reg st4.data .rdx).toNat = 2096 := by
+  have edx4 : (reg st4.data .rdx).toNat = lit% kappasBytes := by
     show (st4.data.regs.get64 .rdx).toNat = _
     rw [hm4.regs .rdx _ hdx4]; rfl
-  have hf4 : Filled m st4.data 262 := by
+  have hf4 : Filled m st4.data lit% columnCountW := by
     intro c hc
     refine NativeRustcVm.BytesAt.of_sameOutside (hf3 c hc)
       (sameOutside_low hwf3 hm4 rfl (by decide) hw4) ?_
@@ -362,6 +360,16 @@ theorem columnKappas_spec (hp : Placed code k)
       unfold Changes
       rw [hm6]
       exact hb5.same, hsv6⟩)
+
+/-- **`column_kappas` meets its contract.** -/
+theorem columnKappas_spec (hp : Placed code k)
+    (hms : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmc : Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) :
+    Spec (Labels.label NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost := by
+  intro m h
+  refine Eventually.bind (start hp hms h) fun _ ⟨hpc, hb, hcx, hax, hbx, hf⟩ ↦ ?_
+  refine Eventually.bind (loop hp h.1 (j := 0) (by decide) hpc hb hcx hax hbx hf) fun _ ⟨hpc, hb, hbx, hf⟩ ↦ ?_
+  exact finish hp hmc h hpc hb hbx hf
 
 end
 

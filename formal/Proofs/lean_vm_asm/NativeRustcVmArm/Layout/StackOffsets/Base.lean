@@ -22,6 +22,7 @@ namespace NativeRustcVmArm.Layout.StackOffsets
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Layout
 open NativeRustcVmArm.Arrays (calleeRegs inSlots keepsAll regs_eq_of mem_calleeRegs inSlots_false)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -60,7 +61,7 @@ theorem mem_nil_of_keepsAll {S₀ S₁ : SState} {rs : List XReg} (h : keepsAll 
 theorem with_mem_nil {S₁ : SState} (h : S₁.mem = []) : { S₁ with mem := [] } = S₁ := by
   cases S₁; cases h; rfl
 
-theorem slots_bounds : ∀ q ∈ slots, 784 ≤ q.1 ∧ q.1 + 8 ≤ 848 := by decide
+theorem slots_bounds : ∀ q ∈ slots, lit% (8 * stackedCount) ≤ q.1 ∧ q.1 + 8 ≤ 848 := by decide
 
 theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 848) : NativeRustcVm.NoWrap (fb m0) 848 :=
   (Arrays.frame_ok hS (Nat.le_refl _)).2.1
@@ -68,7 +69,7 @@ theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 848) : NativeRustcVm.NoWra
 /-- **A block writing only into the order array** (`len` bytes from its byte `o`) keeps the
 frame. -/
 theorem Fr.of_ords [Labels] {m0 st st' : MachineData} (hS : StackOk m0 848) {o len : Nat}
-    (hol : o + len ≤ 784) {S₀ S₁ : SState} (hb : Fr m0 st)
+    (hol : o + len ≤ lit% (8 * stackedCount)) {S₀ S₁ : SState} (hb : Fr m0 st)
     (hm₀ : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₀ st)
     (hm : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₁ st')
     (hwf : (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]).WF)
@@ -138,15 +139,15 @@ theorem fb_add {m0 : MachineData} (hS : StackOk m0 848) {c : Nat} (hc : c < 848)
   have := fb_toNat hS
   exact Arrays.toNat_add_ofNat' (by omega)
 
-theorem ob_noWrap {m0 : MachineData} (hS : StackOk m0 848) : NativeRustcVm.NoWrap (ob m0) 784 :=
+theorem ob_noWrap {m0 : MachineData} (hS : StackOk m0 848) : NativeRustcVm.NoWrap (ob m0) lit% (8 * stackedCount) :=
   (fb_noWrap hS).mono (by decide)
 
-theorem ob_add {m0 : MachineData} (hS : StackOk m0 848) {c : Nat} (hc : c ≤ 784) :
+theorem ob_add {m0 : MachineData} (hS : StackOk m0 848) {c : Nat} (hc : c ≤ lit% (8 * stackedCount)) :
     (ob m0 + BitVec.ofNat 64 c).toNat = (ob m0).toNat + c := by
   exact fb_add hS (by omega)
 
 theorem ord_readable {m0 st : MachineData} (hS : StackOk m0 848) (hfr : Fr m0 st)
-    {o k : Nat} (h : o + k ≤ 784) : Readable st (ob m0 + BitVec.ofNat 64 o) k := by
+    {o k : Nat} (h : o + k ≤ lit% (8 * stackedCount)) : Readable st (ob m0 + BitVec.ofNat 64 o) k := by
   exact frame_readable hS (Nat.le_refl _) hfr (o := o) (k := k) (by omega)
 
 theorem lit_toNat {c : Nat} (h : c < 2 ^ 64) : (BitVec.ofNat 64 c).toNat = c :=

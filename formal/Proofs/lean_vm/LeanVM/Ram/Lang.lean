@@ -45,7 +45,8 @@ def MachineValue.toList? : MachineValue → Option (List MachineValue)
   | .constructor 1 [x, xs] => (MachineValue.toList? xs).map (x :: ·)
   | _ => none
 
-/-- A number's 64-bit limbs, the statement's `CostMachine.limbs`, under the name the cost proofs use. -/
+/-- A number's 64-bit limbs, the statement's `CostMachine.limbs`, under the name the cost proofs
+use. -/
 abbrev limbCount (n : ℕ) : ℕ := CostMachine.limbs n
 
 /-- A word-sized number is one limb. -/

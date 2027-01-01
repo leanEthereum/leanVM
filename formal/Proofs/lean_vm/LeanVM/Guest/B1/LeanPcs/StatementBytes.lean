@@ -180,9 +180,9 @@ of SHAKE256's state of the padded tag and `x`: its cells `0` and `1`, and the lo
 cell `2`. -/
 theorem slotCells_eq (tag x : Bytes) :
     LeanVM.Guest.Prover.cellsOfBytes (h40 tag x ++ List.replicate 8 0) =
-      [cellN (spongeState 0x1F (tag32 tag ++ x)) false 0,
-        cellN (spongeState 0x1F (tag32 tag ++ x)) false 1,
-        ofK ((cellN (spongeState 0x1F (tag32 tag ++ x)) false 2).limb 0)] := by
+      [cellN (spongeState 0x1F (tag32 tag ++ x)) 0,
+        cellN (spongeState 0x1F (tag32 tag ++ x)) 1,
+        ofK ((cellN (spongeState 0x1F (tag32 tag ++ x)) 2).limb 0)] := by
   rw [LeanPcs.h40_eq, shake256_320_eq_spongeState]
   generalize spongeState 0x1F (tag32 tag ++ x) = A
   have e : LeanPcs.digestBytes (LeanPcs.digest320Of A) ++ List.replicate 8 0 =

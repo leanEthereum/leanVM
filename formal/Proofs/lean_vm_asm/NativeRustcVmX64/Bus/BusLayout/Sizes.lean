@@ -55,7 +55,7 @@ theorem odd_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hrsp := hst.1
   have htop := hst.2.1
   have hn54 := pre_n hpre'
-  have hmb : bl.length ≤ 52 := hblmax
+  have hmb : bl.length ≤ lit% maxBlocks := hblmax
   have hbase : (fb m0).toNat = (rspOf m0).toNat - 1872 := stackBelow_toNat (by omega)
   have hnwF := frame_noWrap hst hN
   have hblk : (reg m0 .rcx).toNat + 16 * bl.length ≤ 2 ^ 64 := hBok.1.2
