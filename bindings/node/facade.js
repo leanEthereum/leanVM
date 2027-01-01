@@ -55,10 +55,12 @@ Aggregate.fromBytes = async function fromBytes(data, claims) {
   return native.aggregateFromBytes(data, xmss, sphincs, leanpcsStatements)
 }
 async function aggregate(input) {
-  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], only } = input ?? {}
-  if (only == null) return native.aggregate(children, xmss, sphincs, null, null, leanpcsOpeningProofs)
+  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], only, logInvRate } = input ?? {}
+  // Required: the native side would report a missing one as a failed conversion.
+  if (logInvRate == null) throw new TypeError('aggregate takes logInvRate, from MIN_LOG_INV_RATE to MAX_LOG_INV_RATE')
+  if (only == null) return native.aggregate(children, xmss, sphincs, logInvRate, null, null, leanpcsOpeningProofs)
   const { xmss: onlyXmss = [], sphincs: onlySphincs = [], leanpcsStatements = [] } = only
-  return native.aggregate(children, xmss, sphincs, onlyXmss, onlySphincs, leanpcsOpeningProofs, leanpcsStatements)
+  return native.aggregate(children, xmss, sphincs, logInvRate, onlyXmss, onlySphincs, leanpcsOpeningProofs, leanpcsStatements)
 }
 
 // One assignment per name: Node's CommonJS-to-ESM interop finds named exports only in this form, so
@@ -73,6 +75,8 @@ module.exports.SphincsSecretKey = SphincsSecretKey
 module.exports.sphincsVerify = native.sphincsVerify
 module.exports.VrfKey = VrfKey
 module.exports.vrfVerify = native.vrfVerify
+module.exports.MIN_LOG_INV_RATE = native.MIN_LOG_INV_RATE
+module.exports.MAX_LOG_INV_RATE = native.MAX_LOG_INV_RATE
 module.exports.LEANPCS_MIN_VARIABLES = native.LEANPCS_MIN_VARIABLES
 module.exports.LEANPCS_MAX_VARIABLES = native.LEANPCS_MAX_VARIABLES
 module.exports.LEANPCS_MAX_CLAIMS_PER_STATEMENT = native.LEANPCS_MAX_CLAIMS_PER_STATEMENT

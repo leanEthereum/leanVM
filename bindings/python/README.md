@@ -44,14 +44,16 @@ lpq.sphincs_verify(sphincs_key.public_key, message, sphincs_sig)
 leaf = lpq.aggregate(
     xmss=[(xmss_key.public_key, message, xmss_sig)],
     sphincs=[(sphincs_key.public_key, message, sphincs_sig)],
+    log_inv_rate=1,  # rate 1/2: faster
 )
-root = lpq.aggregate(children=[leaf])
+root = lpq.aggregate(children=[leaf], log_inv_rate=4)  # rate 1/16: smaller
 proof = root.to_bytes()
 
 received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims)
 ```
 
-- `aggregate(children=(), xmss=(), sphincs=(), leanpcs_opening_proofs=())` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `leanpcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `aggregate(children=(), xmss=(), sphincs=(), leanpcs_opening_proofs=(), *, log_inv_rate)` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `leanpcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `log_inv_rate` (1 to 4), required, sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory.
 - `to_bytes()` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate.from_bytes(data, xmss_claims=(), sphincs_claims=(), leanpcs_statements=())` accepts exactly those `(public_key, message)` claims and statements, in any order, and raises `LeanPqError` otherwise. `xmss_claims`, `sphincs_claims` and `leanpcs_statements` are sorted lists.
 - `setup` raises `LeanPqError` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
@@ -73,7 +75,7 @@ claim, opening_proof = committed.open(point)
 lpq.leanpcs_verify(claim, opening_proof)
 
 statement = lpq.leanpcs_statement([claim])  # 40 bytes
-node = lpq.aggregate(leanpcs_opening_proofs=[(claim, opening_proof)])
+node = lpq.aggregate(leanpcs_opening_proofs=[(claim, opening_proof)], log_inv_rate=2)
 assert node.leanpcs_statements == [statement]
 received = lpq.Aggregate.from_bytes(node.to_bytes(), leanpcs_statements=[statement])
 ```

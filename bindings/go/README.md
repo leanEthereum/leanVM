@@ -138,12 +138,13 @@ leaf, err := leanpq.AggregateSignatures(
     []leanpq.XmssSignedMessage{{PublicKey: xmssPublicKey, Message: message, Signature: xmssSignature}},
     []leanpq.SphincsSignedMessage{{PublicKey: sphincsPublicKey, Message: message, Signature: sphincsSignature}},
     nil,
+    1, // rate 1/2: faster
 )
 if err != nil {
     log.Fatal(err)
 }
 defer leaf.Close()
-root, err := leanpq.AggregateSignatures([]*leanpq.Aggregate{leaf}, nil, nil, nil)
+root, err := leanpq.AggregateSignatures([]*leanpq.Aggregate{leaf}, nil, nil, nil, 4) // rate 1/16: smaller
 if err != nil {
     log.Fatal(err)
 }
@@ -165,7 +166,8 @@ if err != nil {
 defer received.Close()
 ```
 
-- The last arguments of `AggregateSignatures`, `AggregateSignaturesOnly` and `AggregateFromBytes` are the [leanPCS](#leanpcs) opening proofs and statements: pass `nil` for none.
+- The last arguments of `AggregateFromBytes`, and those just before `logInvRate` in `AggregateSignatures` and `AggregateSignaturesOnly`, are the [leanPCS](#leanpcs) opening proofs and statements: pass `nil` for none.
+- The last argument, `logInvRate` (1 to 4), sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and more memory.
 - `AggregateSignatures` verifies raw signatures and opening proofs first and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
 - `AggregateSignaturesOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
 - `Bytes()` is the proof alone: send the claims (`XmssClaims()`, `SphincsClaims()`) and the statements (`LeanpcsStatements()`) alongside it.
@@ -202,7 +204,7 @@ statement, err := leanpq.LeanpcsStatement([][]byte{claim})
 if err != nil {
     log.Fatal(err)
 }
-proof, err := leanpq.AggregateSignatures(nil, nil, nil, []leanpq.LeanpcsOpenedClaim{{Claim: claim, OpeningProof: openingProof}})
+proof, err := leanpq.AggregateSignatures(nil, nil, nil, []leanpq.LeanpcsOpenedClaim{{Claim: claim, OpeningProof: openingProof}}, 2)
 if err != nil {
     log.Fatal(err)
 }

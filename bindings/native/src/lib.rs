@@ -152,7 +152,7 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
 
 /// The ABI revision marker, declared in the header: bump its name with every record or signature change.
 #[no_mangle]
-pub extern "C" fn lpq_abi_7() {}
+pub extern "C" fn lpq_abi_8() {}
 
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
@@ -675,6 +675,7 @@ pub unsafe extern "C" fn lpq_aggregate_create(
     sphincs_count: usize,
     leanpcs_opening_proofs_data: *const u8,
     leanpcs_opening_proofs_len: usize,
+    log_inv_rate: u32,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -689,8 +690,14 @@ pub unsafe extern "C" fn lpq_aggregate_create(
         )?;
         let leanpcs_opening_proofs =
             leanpcs_opening_proofs(leanpcs_opening_proofs_data, leanpcs_opening_proofs_len)?;
-        let aggregate = lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs)
-            .map_err(|e| e.to_string())?;
+        let aggregate = lean_pq::aggregate(
+            &children,
+            &xmss,
+            &sphincs,
+            &leanpcs_opening_proofs,
+            log_inv_rate as usize,
+        )
+        .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })
@@ -712,6 +719,7 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
     leanpcs_opening_proofs_len: usize,
     leanpcs_statement_records: *const u8,
     leanpcs_statement_count: usize,
+    log_inv_rate: u32,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -742,6 +750,7 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
             &sphincs_claims,
             &leanpcs_opening_proofs,
             &leanpcs_statements,
+            log_inv_rate as usize,
         )
         .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));

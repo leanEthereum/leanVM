@@ -65,14 +65,16 @@ A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tr
 const leaf = await lpq.aggregate({
   xmss: [{ publicKey: xmssKey.publicKey, message, signature: xmssSig }],
   sphincs: [{ publicKey: sphincsKey.publicKey, message, signature: sphincsSig }],
+  logInvRate: 1, // rate 1/2: faster
 })
-const root = await lpq.aggregate({ children: [leaf] })
+const root = await lpq.aggregate({ children: [leaf], logInvRate: 4 }) // rate 1/16: smaller
 const proof = root.toBytes()
 
 const received = await lpq.Aggregate.fromBytes(proof, { xmss: root.xmssClaims, sphincs: root.sphincsClaims })
 ```
 
-- `aggregate({ children, xmss, sphincs, leanpcsOpeningProofs })` verifies raw signatures and raw leanPCS opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements ([leanPCS](#leanpcs)), or with `only: { xmss, sphincs, leanpcsStatements }` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `aggregate({ children, xmss, sphincs, leanpcsOpeningProofs, logInvRate })` verifies raw signatures and raw leanPCS opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements ([leanPCS](#leanpcs)), or with `only: { xmss, sphincs, leanpcsStatements }` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `logInvRate` (1 to 4), required, sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and more memory.
 - `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
 - `Aggregate.fromBytes(data, { xmss, sphincs, leanpcsStatements })` accepts exactly those `{ publicKey, message }` claims and statements, in any order, and rejects otherwise; an omitted list means none. `xmssClaims`, `sphincsClaims` and `leanpcsStatements` are sorted.
 - `setup` rejects if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
@@ -91,7 +93,7 @@ const { claim, openingProof } = await committed.open(point) // the value is clai
 lpq.leanpcsVerify(claim, openingProof)
 
 const statement = lpq.leanpcsStatement([claim]) // 40 bytes
-const proven = await lpq.aggregate({ leanpcsOpeningProofs: [{ claim, openingProof }] })
+const proven = await lpq.aggregate({ leanpcsOpeningProofs: [{ claim, openingProof }], logInvRate: 2 })
 await lpq.Aggregate.fromBytes(proven.toBytes(), { leanpcsStatements: [statement] })
 ```
 

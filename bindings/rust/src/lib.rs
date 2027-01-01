@@ -21,7 +21,7 @@ pub mod xmss;
 #[cfg(feature = "aggregation")]
 pub use aggregate::{
     aggregate, aggregate_only, set_low_memory, setup, warm_memory, Aggregate, MAX_CHILDREN,
-    PROTOCOL_VERSION,
+    MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, PROTOCOL_VERSION,
 };
 pub use error::{Encoding, Error};
 

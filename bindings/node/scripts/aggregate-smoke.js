@@ -7,7 +7,7 @@ async function main() {
   const key = await lpq.xmssSecretKeyFromSeedPruned(Buffer.alloc(32), 3)
   const claim = { publicKey: key.publicKey, message }
   const signature = await key.sign(message, 7)
-  const aggregate = await lpq.aggregate([], [{ ...claim, signature }], [])
+  const aggregate = await lpq.aggregate([], [{ ...claim, signature }], [], 2)
   const received = await lpq.aggregateFromBytes(aggregate.toBytes(), [claim], [])
   assert.deepEqual(received.xmssClaims, [claim])
 }

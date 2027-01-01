@@ -112,12 +112,14 @@ const
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
-proc lpqAbi7() {.importc: "lpq_abi_7", header: lpqHeader.}
+proc lpqAbi8() {.importc: "lpq_abi_8", header: lpqHeader.}
   ## The ABI revision marker: a library of another revision fails to link here.
-lpqAbi7()
+lpqAbi8()
 
 let
   lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
+  lpqMinLogInvRate* {.importc: "LPQ_MIN_LOG_INV_RATE", header: lpqHeader.}: cint
+  lpqMaxLogInvRate* {.importc: "LPQ_MAX_LOG_INV_RATE", header: lpqHeader.}: cint
   lpqLeanpcsMinVariables* {.importc: "LPQ_LEANPCS_MIN_VARIABLES", header: lpqHeader.}: cint
   lpqLeanpcsMaxVariables* {.importc: "LPQ_LEANPCS_MAX_VARIABLES", header: lpqHeader.}: cint
   lpqLeanpcsMaxClaimsPerStatement* {.importc: "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
@@ -189,6 +191,7 @@ proc lpqAggregateCreate*(
   xmss: ptr byte, xmssCount: csize_t,
   sphincs: ptr byte, sphincsCount: csize_t,
   leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
+  logInvRate: uint32,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create", header: lpqHeader.}
 proc lpqAggregateCreateOnly*(
@@ -199,6 +202,7 @@ proc lpqAggregateCreateOnly*(
   sphincsClaims: ptr byte, sphincsClaimCount: csize_t,
   leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
   leanpcsStatements: ptr byte, leanpcsStatementCount: csize_t,
+  logInvRate: uint32,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create_only", header: lpqHeader.}
 proc lpqAggregateFromBytes*(
