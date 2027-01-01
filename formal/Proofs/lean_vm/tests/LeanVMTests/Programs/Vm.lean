@@ -27,7 +27,7 @@ def duplexStep (heap : Bool) : TestProgram :=
   bare (if heap then "duplex_step_heap" else "duplex_step") do
     let s0 := seedLane 0 + 2 ^ 64 * seedLane 1
     let s1 := seedLane 2 + 2 ^ 64 * seedLane 3
-    let seed ← B.stackBuf 13
+    let seed ← B.stackBuf 12
     keccak_cells [s0, s1, 0, 0] seed (final := false)
     let x ← val (5 + 6 * 2 ^ 64 + 7 * 2 ^ 128 : Nat)
     let limbs ← B.stackBuf 3
@@ -39,15 +39,15 @@ def duplexStep (heap : Bool) : TestProgram :=
     rate[0] := limbs[0] + (2 ^ 64 : Nat) * limbs[1]
     rate[1] := limbs[2] + (2 ^ 64 : Nat) * tag
     assert x == rate[0] + (2 ^ 128 : Nat) * limbs[2]
-    let nxt ← B.stackBuf 13
+    let nxt ← B.stackBuf 12
     let first ← if heap then do
-        let sp ← B.heap 13
-        keccak rate[0:2] [0, 0] sp[0:13] (state := seed)
+        let sp ← B.heap 12
+        keccak rate[0:2] [0, 0] sp[0:12] (state := seed)
         let first ← val (sp[GEN ^ 0] + (2 ^ 128 : Nat) * sp[GEN])
         keccak [0, 0] [0, 0] nxt (state := sp.p)
         pure first
       else do
-        let sp ← B.stackBuf 13
+        let sp ← B.stackBuf 12
         keccak rate[0:2] [0, 0] sp (state := seed)
         let first ← val (sp[0] + (2 ^ 128 : Nat) * sp[1])
         keccak [0, 0] [0, 0] nxt (state := sp)
@@ -143,7 +143,7 @@ def keccakSelfHash : TestProgram :=
     keccak a a c
     publish c[0] c[1]
 
-/-- A 17-cell block pair absorbed unpadded into a 13-cell state, then a final block continuing it: the state in the heap (`heap`) or in frame cells. -/
+/-- A 17-cell block pair absorbed unpadded into a 12-cell state, then a final block continuing it: the state in the heap (`heap`) or in frame cells. -/
 def keccakState (name : String) (heap : Bool) : TestProgram :=
   bare name do
     let pair ← B.stackBuf 17
@@ -154,10 +154,10 @@ def keccakState (name : String) (heap : Bool) : TestProgram :=
       keccak_cells [18, 19] digest (state := st)
       publish digest[0] digest[1]
     if heap then
-      let h ← B.heap 13
-      go h[0:13] h[0:13]
+      let h ← B.heap 12
+      go h[0:12] h[0:12]
     else
-      let r ← B.stackBuf 13
+      let r ← B.stackBuf 12
       go r r
 
 /-- `n` chained self-hashes of the cells `[5, 7]`: a `KECCAK` table of `n` rows. -/
