@@ -165,6 +165,23 @@ impl FiatShamirState {
         Ok(Some(nonce))
     }
 
+    /// The smallest nonce from `from` on, below `end`, that passes a `bits` grind from this state.
+    #[cfg(feature = "fuzzing")]
+    #[doc(hidden)]
+    pub fn __next_nonce(&self, bits: u32, from: u64, end: u64) -> Option<u64> {
+        let mut base = self.clone();
+        base.absorb(F192::ZERO, DS_POW_NONCE);
+        let (base, lane) = (base.state, 4 * (base.n_pending - 1));
+        keccak256::first_nonce(&base, lane, from..end, 3, (1 << bits) - 1)
+    }
+
+    /// Binds `nonce` as a grind does.
+    #[cfg(feature = "fuzzing")]
+    #[doc(hidden)]
+    pub fn __bind(&mut self, nonce: u64) {
+        self.bind_nonce(F192::new(nonce, 0, 0));
+    }
+
     /// Binds a grinding nonce and draws the challenge it grinds, kept for the next [`Self::sample`].
     fn bind_nonce(&mut self, nonce: F192) {
         self.absorb(nonce, DS_POW_NONCE);

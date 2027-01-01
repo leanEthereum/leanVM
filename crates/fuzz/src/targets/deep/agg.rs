@@ -43,6 +43,12 @@ pub static TARGETS: &[&Target] = &[
         cost: Cost::Heavy,
         run: openings,
     },
+    &Target {
+        name: "deep-agg-ties",
+        about: "a child whose queries tie in a drawn way at a drawn WHIR level, under a grind nonce chosen for it, which the native verifier accepts: the parent's run accepts it",
+        cost: Cost::Heavy,
+        run: ties,
+    },
 ];
 
 /// The most a node weighs (`NODE_BUDGET`).
@@ -126,14 +132,20 @@ fn stack_log(log_memory: usize, rows: [usize; N_TABLES]) -> usize {
     layout_of(log_bytecode(), log_memory, rows).shape.mu
 }
 
+/// Whether proving a node of `weight` at `rate` fits the worker's memory. A node of signatures peaks at several times
+/// [`crate::node_peak_bytes`], which is fitted to nodes of children: up to these bytes for each unit of weight.
+fn fits(weight: usize, rate: usize) -> bool {
+    const PER_WEIGHT: [usize; 4] = [150 << 10, 190 << 10, 310 << 10, 440 << 10];
+    crate::fits_memory((1 << 30) + weight * PER_WEIGHT[rate.clamp(1, PER_WEIGHT.len()) - 1])
+}
+
 /// The node's run in the guest: the stack it gives, or the finding that an honest node does not run or outgrows the
-/// prover's caps. Notes the loops the run dispatched as parallel segments.
+/// prover's caps. Notes the loops the run dispatched as parallel segments, and proves the node if one did not merge.
 fn run(ctx: &Ctx, inputs: &Inputs, what: &str) -> Result<usize, Finding> {
     let detail = |why: String| format!("{}, {}: {why}", inputs.describe(), crate::pick::case_env());
     lean_vm_core::cpu::__take_segment_loops();
     aggregation::fuzzing::execute_next();
     let refused = crate::catch(|| inputs.aggregate())?;
-    // A loop whose segments do not merge runs again serially: the run must be the same.
     let (dispatched, merged, _) = lean_vm_core::cpu::__take_segment_loops();
     ctx.note(format!("segment loops {dispatched}, merged {merged}"));
     let (stats, memory) = match (refused, aggregation::fuzzing::take_run()) {
@@ -151,15 +163,19 @@ fn run(ctx: &Ctx, inputs: &Inputs, what: &str) -> Result<usize, Finding> {
         memory.trailing_zeros() as usize,
         stack_log(memory.trailing_zeros() as usize, stats.table_heights),
     );
-    let fits = mu <= MAX_STACKED_LOG
+    let within = mu <= MAX_STACKED_LOG
         && log_memory <= MAX_LOG_MEMORY
         && stats.table_heights.iter().all(|&rows| rows <= 1 << MAX_TABLE_LOG);
-    if !fits {
+    if !within {
         let why = format!("stack 2^{mu}, memory 2^{log_memory}, {stats:?}");
         return Err(Finding::high(
             format!("liveness: {what} outgrows the prover's caps"),
             detail(why),
         ));
+    }
+    // A loop whose segments did not merge sent the run back to a serial one, which is rare: its proof must verify.
+    if dispatched > merged && fits(inputs.weight(), inputs.rate) {
+        prove(ctx, inputs, what)?;
     }
     Ok(mu)
 }
@@ -364,12 +380,22 @@ fn shapes(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
 }
 
-/// The nodes this process proved, for later cases to take as children.
-static PROVED: Mutex<Vec<Node>> = Mutex::new(Vec::new());
+/// Small nodes for a case's nodes to take as children, each drawn from its index over those before it, so that
+/// every process proves the same ones and a case replays alone.
+fn earlier(ctx: &Ctx) -> Result<Vec<Node>, Finding> {
+    static EARLIER: Mutex<Vec<Node>> = Mutex::new(Vec::new());
+    let mut earlier = EARLIER.lock().unwrap_or_else(|e| e.into_inner());
+    while earlier.len() < 8 {
+        let inputs = draw(&mut Source::from_seed(earlier.len() as u64), 0, &earlier);
+        let node = prove(ctx, &inputs, "a small honest node")?;
+        earlier.push(node);
+    }
+    Ok(earlier.clone())
+}
 
-/// A node led by one kind of input, over some of `proved`.
-fn draw(src: &mut Source, ctx: &Ctx, proved: &[Node]) -> Inputs {
-    let (most_xmss, most_sphincs, most_openings, vars_span) = match ctx.depth {
+/// A node led by one kind of input, over some of `proved`, its size capped by `depth`.
+fn draw(src: &mut Source, depth: u8, proved: &[Node]) -> Inputs {
+    let (most_xmss, most_sphincs, most_openings, vars_span) = match depth {
         0 => (32, 4, 1, 0),
         1 => (4096, 512, 8, 3),
         _ => (25_000, 4000, lean_pcs::MAX_CLAIMS_PER_STATEMENT, 8),
@@ -419,9 +445,9 @@ fn draw(src: &mut Source, ctx: &Ctx, proved: &[Node]) -> Inputs {
 }
 
 fn children(src: &mut Source, ctx: &Ctx) -> Outcome {
-    let proved = PROVED.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let inputs = draw(src, ctx, &proved);
-    if !inputs.fits_memory() {
+    let proved = earlier(ctx)?;
+    let inputs = draw(src, ctx.depth, &proved);
+    if !inputs.fits_memory() || !fits(inputs.weight(), inputs.rate) {
         ctx.note("past the memory limit");
         return Ok(());
     }
@@ -461,13 +487,6 @@ fn children(src: &mut Source, ctx: &Ctx) -> Outcome {
     ctx.note(format!("parent of {}", parent.children.len().next_power_of_two()));
     let parent_mu = run(ctx, &parent, "a parent of honest children")?;
     ctx.note(format!("parent stack 2^{parent_mu}"));
-    let mut proved = PROVED.lock().unwrap_or_else(|e| e.into_inner());
-    if proved.len() < 12 {
-        proved.push(child);
-    } else {
-        let at = src.below(proved.len());
-        proved[at] = child;
-    }
     Ok(())
 }
 
@@ -479,7 +498,7 @@ fn leaf_of(ctx: &Ctx, n: usize) -> Result<Option<Node>, Finding> {
     if let Some((_, leaf)) = leaves.iter().find(|(claims, _)| *claims == n) {
         return Ok(Some(leaf.clone()));
     }
-    if !crate::fits_memory(crate::node_peak_bytes(16 * n, 0, [], 1)) {
+    if !fits(16 * n, 1) {
         return Ok(None);
     }
     let inputs = Inputs {
@@ -652,4 +671,92 @@ fn signatures(src: &mut Source, ctx: &Ctx) -> Outcome {
         prove(ctx, &inputs, "a leaf of honest signatures")?;
     }
     Ok(())
+}
+
+/// Leaves whose WHIR level walks one to four windows: leanXMSS claims, rate, level. The last two take 20 and 60 GiB.
+const WALKS: [(usize, usize, usize); 6] = [
+    (1, 1, 2),
+    (1, 4, 0),
+    (50, 4, 0),
+    (120, 4, 1),
+    (5000, 4, 0),
+    (9000, 4, 1),
+];
+
+/// The positions a level's queries take from `state`, a grind's nonce bound (`verifier`'s `sample_queries`).
+fn positions(mut state: fiat_shamir_prover::FiatShamirState, depth: usize, queries: usize) -> Vec<u64> {
+    let mut positions = Vec::with_capacity(queries);
+    while positions.len() < queries {
+        let sample = state.sample();
+        let limbs = [sample.c0, sample.c1, sample.c2, 0];
+        for chunk in 0..(192 / depth).min(queries - positions.len()) {
+            let (limb, shift) = (chunk * depth / 64, chunk * depth % 64);
+            let window = (u128::from(limbs[limb]) | u128::from(limbs[limb + 1]) << 64) >> shift;
+            positions.push(window as u64 & ((1 << depth) - 1));
+        }
+    }
+    positions
+}
+
+fn ties(src: &mut Source, ctx: &Ctx) -> Outcome {
+    let (claims, rate, level) = WALKS[src.below(if ctx.depth >= 2 { 6 } else { 4 })];
+    let inputs = Inputs {
+        xmss: xmss(claims),
+        rate,
+        ..Inputs::default()
+    };
+    if !fits(inputs.weight(), rate) {
+        ctx.note("past the memory limit");
+        return Ok(());
+    }
+    let mu = run(ctx, &inputs, "a leaf of leanXMSS claims")?;
+    let config = verifier::derive_config(mu, rate).expect("a stack the prover takes");
+    let (depth, walked, queries) = walk_of(&config, level);
+    let tie = src.range(2, walked + 2);
+    ctx.note(format!("tie {tie} of {} windows at level {}", walked / 6, level.min(1)));
+    // The least nonce of the level's grind, from a drawn one, under which two queries tie so: the pool searches a
+    // window of nonces per thread.
+    let from = src.below(1 << 16) as u64;
+    fiat_shamir_prover::tamper::arm_nonce(Box::new(move |grind, bits, state, honest| {
+        if grind != level {
+            return honest;
+        }
+        let window = |w: u64| (from + w) << 26..(from + w + 1) << 26;
+        let first = |w: u64| {
+            let mut nonces = window(w);
+            while let Some(nonce) = state.__next_nonce(bits, nonces.start, nonces.end) {
+                let mut bound = state.clone();
+                bound.__bind(nonce);
+                if ties_of(positions(bound, depth, queries), walked).contains(&tie) {
+                    return Some(nonce);
+                }
+                nonces.start = nonce + 1;
+            }
+            None
+        };
+        let threads = crate::pick::threads() as u64;
+        (0..)
+            .find_map(|sweep| {
+                let found = lean_vm::__map_collect(threads as usize, |thread| first(sweep * threads + thread as u64));
+                found.into_iter().flatten().min()
+            })
+            .expect("a nonce")
+    }));
+    let child = prove(ctx, &inputs, "a leaf under a chosen grind nonce");
+    fiat_shamir_prover::tamper::disarm();
+    let child = child?;
+    let read = summary(&child).expect("a proof that verifies is walked");
+    let paths = read.read.openings[level].iter().map(|path| path.leaf_index);
+    if !ties_of(paths.collect(), walked).contains(&tie) {
+        return Err(Finding::low(
+            "fuzzer: the chosen nonce does not give the tie",
+            inputs.describe(),
+        ));
+    }
+    let parent = Inputs {
+        children: vec![child],
+        rate: 1,
+        ..Inputs::default()
+    };
+    run(ctx, &parent, "a parent of a child under a chosen grind nonce").map(drop)
 }

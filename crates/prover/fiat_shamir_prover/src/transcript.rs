@@ -126,6 +126,15 @@ impl ProverState {
         #[cfg(feature = "fuzzing")]
         let unground = self.fs.clone();
         if let Some(nonce) = self.fs.grind(bits)? {
+            #[cfg(feature = "fuzzing")]
+            let nonce = {
+                let chosen = crate::tamper::choose(bits, &unground, nonce);
+                if chosen != nonce {
+                    self.fs = unground.clone();
+                    self.fs.__bind(chosen);
+                }
+                chosen
+            };
             let nonce = F192::new(nonce, 0, 0);
             #[cfg(feature = "fuzzing")]
             let nonce = match &mut self.tamper {
