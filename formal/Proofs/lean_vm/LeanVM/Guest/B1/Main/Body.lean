@@ -285,7 +285,7 @@ theorem daKeccak_sound {a b c d e o0 o1 : E}
   have hbytes : firstBytes 8 a ++ cellsBytes [b, c, d, e] =
       (cellsBytes [E.ofLimbs 0 (a.limb 0) 0, b, c, d, e]).drop 8 := by
     rw [firstBytes_eight]
-    simp [cellsBytes, cellBytes]
+    simp [cellsBytes, cellBytes, List.drop_left' (kBytes_length _)]
   rw [hbytes]
   set msg := (cellsBytes [E.ofLimbs 0 (a.limb 0) 0, b, c, d, e]).drop 8 with hmsg
   have hlen : msg.length = 72 := by simp [hmsg]
