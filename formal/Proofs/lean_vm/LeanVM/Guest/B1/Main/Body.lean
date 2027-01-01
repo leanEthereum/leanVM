@@ -258,7 +258,7 @@ def daMsg (r0 r1 r2 z : E) : List UInt8 :=
   firstBytes 8 r0 ++ cellsBytes [r1, r2, E.ofLimbs (z.limb 0) (z.limb 1) 0, ofK (z.limb 2)]
 
 private theorem firstBytes_eight (a : E) : firstBytes 8 a = K.toBytes (a.limb 0) := by
-  rw [firstBytes, E.toBytes, List.append_assoc, List.take_left' (length_kToBytes _)]
+  rw [firstBytes, E.toBytes, List.append_assoc, List.take_left' (kBytes_length _)]
 
 /-- **A claim's digest is of `daMsg`** at its root's words and its challenge. -/
 theorem daMsg_digestCells1 (root : LeanPcs.Digest320) (z : E) :

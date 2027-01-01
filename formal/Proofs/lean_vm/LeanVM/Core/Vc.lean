@@ -477,7 +477,7 @@ variable {f : KeccakFlags} {ins outs : List E} {O : KeccakState}
 
 /-- **A `KECCAK`**: its words are as its layout says, and the output is Keccak-f[1600] of the state they hold. -/
 theorem keccakHolds_words {l : KeccakInputLayout} (hr : f.input = l) : KeccakHolds f ins outs ↔
-    ReadsHold l (cellsOf ins) ∧ KeccakWrites f (keccakF1600 (stateOfWords l (cellsOf ins))) outs := by
+    ReadsHold l (cellsOf ins) ∧ KeccakWrites f (keccakF1600 (heldState l (cellsOf ins))) outs := by
   subst hr
   simp only [KeccakHolds, keccakInput_eq_some_iff, and_assoc, exists_and_left, exists_eq_left]
 
@@ -486,7 +486,7 @@ that holds eight bytes, and the output is Keccak-f[1600] of the state they hold.
 theorem keccakHolds_cells {odd : Bool} (hr : f.input = cellLayout odd) : KeccakHolds f ins outs ↔
     (TopsZero (cellsOf ins) ∧ (cellsOf ins (halfCell odd)).limb 1 = 0) ∧
       KeccakWrites f (keccakF1600 (stateOfCells (cellsOf ins) odd)) outs := by
-  rw [keccakHolds_words hr, readsHold_cells, stateOfWords_cells]
+  rw [keccakHolds_words hr, readsHold_cells, heldState_cells]
 
 private theorem forall_fin_thirteen {P : Fin 13 → Prop} : (∀ c, P c) ↔
     P 0 ∧ P 1 ∧ P 2 ∧ P 3 ∧ P 4 ∧ P 5 ∧ P 6 ∧ P 7 ∧ P 8 ∧ P 9 ∧ P 10 ∧ P 11 ∧ P 12 := by

@@ -135,7 +135,7 @@ def ThHolds (c0 t a : E) : Prop := WordHolds 16 c0 ∧ WordHolds 18 t ∧ WordHo
 
 /-! ## The value written -/
 
-theorem packAt_firstWordBytes (p : Fin 5) : packAt (firstWordBytes p) = p := by revert p; decide
+theorem cutIndex_firstWordBytes (p : Fin 5) : cutIndex (firstWordBytes p) = p := by revert p; decide
 
 /-- **A row that writes its value**, whole or cut at a `firstWordBytes`, writes `cutWords`. -/
 theorem keccakWrites_cutWords {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) {O : KeccakState}
@@ -148,7 +148,7 @@ theorem keccakWrites_cutWords {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut =
   · have h0 : firstWordBytes p ≠ 0 := by simp [firstWordBytes]
     rw [ite_eq_right h0] at ho
     obtain ⟨o0, o1, rfl⟩ := List.length_eq_two.mp ho
-    refine (keccakWrites_from10 (p := p) (by rw [thFlags, ite_eq_right h0, packAt_firstWordBytes])).trans ?_
+    refine (keccakWrites_from10 (p := p) (by rw [thFlags, ite_eq_right h0, cutIndex_firstWordBytes])).trans ?_
     simp [cutWords, h0]
 
 /-! ## The rows -/

@@ -11,7 +11,7 @@ module
 public import LeanVM.Protocol.KeccakAbsorb
 public import LeanVM.Facts.KeccakWords
 public import LeanVM.Semantics.KeccakBytes
-import LeanVM.Protocol.KeccakHash
+public import LeanVM.Protocol.KeccakHash
 import LeanVM.Facts.Lanes
 import LeanVM.Core.Value.Tower
 import LeanVM.ToMathlib.List
@@ -58,9 +58,7 @@ def WordHolds (n : ℕ) (x : E) : Prop := (E.toBytes x).drop n = List.replicate 
 instance (n : ℕ) (x : E) : Decidable (WordHolds n x) :=
   inferInstanceAs (Decidable ((E.toBytes x).drop n = List.replicate (24 - n) 0))
 
-@[simp] theorem length_kToBytes (a : K) : (K.toBytes a).length = 8 := by simp [K.toBytes, wordBytes]
-
-@[simp] theorem length_eToBytes (x : E) : (E.toBytes x).length = 24 := by simp [E.toBytes]
+attribute [simp] kBytes_length length_toBytes
 
 theorem length_firstBytes {n : ℕ} (hn : n ≤ 24) (x : E) : (firstBytes n x).length = n := by
   simp [firstBytes, hn]
@@ -87,7 +85,7 @@ theorem wordHolds_zero_iff {x : E} : WordHolds 0 x ↔ x = 0 := by
 /-- **The word that holds `[a, b)` holds `b - a` bytes.** -/
 theorem wordHolds_wordOfBytes (bs : List UInt8) (a b : ℕ) : WordHolds (b - a) (wordOfBytes bs a b) := by
   refine List.ext_getD 0 (by simp) fun k hk ↦ ?_
-  simp only [List.length_drop, length_eToBytes] at hk
+  simp only [List.length_drop, length_toBytes] at hk
   rw [List.getD_drop, getD_toBytes_wordOfBytes _ _ _ (by omega), ite_eq_right (by omega), List.getD_eq_getElem?_getD,
     List.getElem?_replicate]
   split <;> rfl
@@ -238,7 +236,7 @@ def bytesOfWords (l : KeccakInputLayout) (cells : Fin 13 → E) : List UInt8 :=
   (List.finRange 13).flatMap fun (c : Fin 13) ↦ firstBytes (l.size c) (cells c)
 
 /-- The state that thirteen words hold in the input layout `l` (`keccakInput`). -/
-def stateOfWords (l : KeccakInputLayout) (cells : Fin 13 → E) : KeccakState :=
+def heldState (l : KeccakInputLayout) (cells : Fin 13 → E) : KeccakState :=
   Vector.ofFn fun i ↦ littleEndianLane (bytesOfWords l cells) i
 
 theorem size_le (l : KeccakInputLayout) {c : ℕ} (hc : c < 13) : l.size c ≤ 24 := by
@@ -248,7 +246,7 @@ theorem size_le (l : KeccakInputLayout) {c : ℕ} (hc : c < 13) : l.size c ≤ 2
 
 /-- **A `KECCAK`'s input** exists when its words are as its layout says, and is the state they hold. -/
 theorem keccakInput_eq_some_iff {l : KeccakInputLayout} {cells : Fin 13 → E} {input : KeccakState} :
-    keccakInput l cells = some input ↔ ReadsHold l cells ∧ input = stateOfWords l cells := by
+    keccakInput l cells = some input ↔ ReadsHold l cells ∧ input = heldState l cells := by
   have checks : (∀ c : Fin 13, ((cells c).toBytes.drop (l.size c)).all (· == 0) = true) ↔ ReadsHold l cells := by
     refine forall_congr' fun c ↦ ?_
     rw [WordHolds, List.eq_replicate_iff]
@@ -294,19 +292,19 @@ theorem bytesOfWords_stateWord (l : KeccakInputLayout) (S : KeccakState) :
   exact List.flatMap_congr fun c _ ↦
     firstBytes_wordOfBytes ((l.range_le c c.isLt).2.2.1.trans (by simp)) (size_le l c.isLt)
 
-theorem stateOfWords_stateWord (l : KeccakInputLayout) (S : KeccakState) :
-    stateOfWords l (fun c ↦ stateWord l S c) = S := by
+theorem heldState_stateWord (l : KeccakInputLayout) (S : KeccakState) :
+    heldState l (fun c ↦ stateWord l S c) = S := by
   apply Vector.ext
   intro i hi
-  rw [stateOfWords, bytesOfWords_stateWord, Vector.getElem_ofFn, littleEndianLane_stateBytes S hi]
+  rw [heldState, bytesOfWords_stateWord, Vector.getElem_ofFn, littleEndianLane_stateBytes S hi]
   simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
 
 /-- The bytes of the state that thirteen words hold are the words'. -/
-theorem stateBytes_stateOfWords (l : KeccakInputLayout) (cells : Fin 13 → E) :
-    stateBytes (stateOfWords l cells) = bytesOfWords l cells := by
+theorem stateBytes_heldState (l : KeccakInputLayout) (cells : Fin 13 → E) :
+    stateBytes (heldState l cells) = bytesOfWords l cells := by
   refine List.ext_getD 0 (by simp) fun p hp ↦ ?_
   have hp : p < 200 := by simpa using hp
-  rw [getD_stateBytes _ hp, stateOfWords, Keccak.lane, Array.getD_eq_getD_getElem?,
+  rw [getD_stateBytes _ hp, heldState, Keccak.lane, Array.getD_eq_getD_getElem?,
     Array.getElem?_eq_getElem (by simp; omega), Option.getD_some, Vector.getElem_toArray, Vector.getElem_ofFn,
     byteOf_littleEndianLane_at _ _ (by omega), Nat.div_add_mod]
 
@@ -329,19 +327,20 @@ theorem keccakInput_eq_some_iff_stateWord {l : KeccakInputLayout} {cells : Fin 1
   constructor
   · rintro ⟨h, rfl⟩ c
     refine (h c).ext (hS c) (flatMap_inj_on (cs := List.finRange 13)
-      (f := fun c : Fin 13 ↦ firstBytes (l.size c) (cells c)) (g := fun c : Fin 13 ↦ firstBytes (l.size c) (stateWord l (stateOfWords l cells) c)) (fun c ↦ ?_) ?_ c
+      (f := fun c : Fin 13 ↦ firstBytes (l.size c) (cells c))
+      (g := fun c : Fin 13 ↦ firstBytes (l.size c) (stateWord l (heldState l cells) c)) (fun c ↦ ?_) ?_ c
       (List.mem_finRange c))
     · rw [length_firstBytes (size_le l c.isLt), length_firstBytes (size_le l c.isLt)]
-    · exact (stateBytes_stateOfWords l cells).symm.trans (bytesOfWords_stateWord l _).symm
+    · exact (stateBytes_heldState l cells).symm.trans (bytesOfWords_stateWord l _).symm
   · intro h
     obtain rfl : cells = fun c : Fin 13 ↦ stateWord l input c := funext h
-    exact ⟨hS, (stateOfWords_stateWord l input).symm⟩
+    exact ⟨hS, (heldState_stateWord l input).symm⟩
 
 /-- **Words `0` to `8` of a state plus a block's nine words**, and its words `9` to `12`: they are as the layout says
 exactly when the block's are, and hold the state with the block's bytes XORed into its rate. -/
-theorem stateOfWords_block {l : KeccakInputLayout} {S : KeccakState} {blk : Fin 9 → E} {I : Fin 13 → E}
+theorem heldState_block {l : KeccakInputLayout} {S : KeccakState} {blk : Fin 9 → E} {I : Fin 13 → E}
     (hI : ∀ c : Fin 13, I c = stateWord l S c + if h : c.val < 9 then blk ⟨c.val, h⟩ else 0) :
-    (ReadsHold l I ↔ l.Holds blk) ∧ stateOfWords l I = xorRate S (l.rate blk) := by
+    (ReadsHold l I ↔ l.Holds blk) ∧ heldState l I = xorRate S (l.rate blk) := by
   let B : Fin 13 → E := fun c ↦ if h : c.val < 9 then blk ⟨c.val, h⟩ else 0
   have hS : ∀ c : Fin 13, WordHolds (l.size c) (stateWord l S c) := fun _ ↦ wordHolds_wordOfBytes _ _ _
   constructor
@@ -387,7 +386,7 @@ theorem stateOfWords_block {l : KeccakInputLayout} {S : KeccakState} {blk : Fin 
         exact hz k
     apply Vector.ext
     intro i hi
-    simp only [stateOfWords, xorRate, Vector.getElem_ofFn]
+    simp only [heldState, xorRate, Vector.getElem_ofFn]
     rw [hx, littleEndianLane_zipWith_xor (by simp), littleEndianLane_stateBytes S hi, hB]
     split
     · congr 1
@@ -405,7 +404,7 @@ an input exactly when the block's words are as the layout says: `S` with their b
 theorem keccakInput_block {l : KeccakInputLayout} {S : KeccakState} {blk : Fin 9 → E} {I : Fin 13 → E}
     (hI : ∀ c : Fin 13, I c = stateWord l S c + if h : c.val < 9 then blk ⟨c.val, h⟩ else 0) {input : KeccakState} :
     keccakInput l I = some input ↔ l.Holds blk ∧ input = xorRate S (l.rate blk) := by
-  rw [keccakInput_eq_some_iff, (stateOfWords_block hI).1, (stateOfWords_block hI).2]
+  rw [keccakInput_eq_some_iff, (heldState_block hI).1, (heldState_block hI).2]
 
 /-- The zero state's words are zero, in every layout. -/
 theorem stateWord_zero (l : KeccakInputLayout) (c : ℕ) : stateWord l zeroState c = 0 := by

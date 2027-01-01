@@ -63,9 +63,9 @@ theorem KeccakHolds.of_block (hr : flags.input = cellLayout odd) {S : KeccakStat
     KeccakHolds flags ins outs := by
   have hI' : ∀ c : Fin 13, cellsOf ins c = stateWord (cellLayout odd) S c +
       if h : c.val < 9 then blockWord odd blk c else 0 := fun c ↦ by rw [hI, stateWord_cells]; rfl
-  refine (keccakHolds_words hr).mpr ⟨(stateOfWords_block (blk := fun c ↦ blockWord odd blk c) hI').1.mpr
+  refine (keccakHolds_words hr).mpr ⟨(heldState_block (blk := fun c ↦ blockWord odd blk c) hI').1.mpr
     (holds_blockWord hb), ?_⟩
-  rwa [stateOfWords_cells, keccak_block hI]
+  rwa [heldState_cells, keccak_block hI]
 
 /-- **The duplex step is the sponge's `duplex`**: a block in layout `0` whose rate cells
 `0..7` are the waiting scalars' rate cells and whose cells `8..12` are those of `S`. -/
@@ -181,7 +181,7 @@ theorem reads_state (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < 
 are. -/
 theorem word_holds (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) :
     (cellLayout (inLayout k)).Holds fun c ↦ chainWord P L H B k c :=
-  (stateOfWords_block (S := chainPrev S0 (outState is) k) (blk := fun c ↦ chainWord P L H B k c) fun c ↦ by
+  (heldState_block (S := chainPrev S0 (outState is) k) (blk := fun c ↦ chainWord P L H B k c) fun c ↦ by
     rw [h.reads_state hk, stateWord_cells]; rfl).1.mp ((keccakHolds_words rfl).mp (h.holds k hk)).1
 
 /-- Word `8` of an even block holds eight bytes. -/

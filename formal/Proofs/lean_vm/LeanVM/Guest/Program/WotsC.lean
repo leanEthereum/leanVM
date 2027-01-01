@@ -13,7 +13,7 @@ public import LeanVM.Guest.Program.FiatShamir
 
 A raw signature's check builds its claim's cells, its message digest's input cells, its hashes' first cell and its key's root from one hint h (`claim_cells`): P's five 32-bit words P[0..4] to P[16..20], the root's last four bytes, its limbs root[0..8] and root[8..16], and the message's five limbs. The digest's input is R | P | root | FRAME | M | tail, 16 bytes a cell: P and the root sit 20 bytes past the claim's, so P's words are a limb's halves and the root's limbs whole, and the message fills cells 5 to 7 from their start. Every hinted piece is in K (`assert_in_k`), and P's words and R's last four bytes are below 2^32 (`range_row`), so every cell holds the bytes it names. The root is also one word, its limbs root[0..8], root[8..16] and root[16..20]: the top node of the signature's path writes it, so the signature is the key's, and the root's last four bytes are below 2^32.
 
-Every other hash of either scheme is the first 20 bytes of Th(P, A, x) = Keccak-256(P | A | x), its first block a `keccak_row` in input layout 2: word 0 is P[0..16]; word 1 the next 18 bytes, P[16..20], the layer, the tree, the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a constant of the hash's place; words 3 to 6 the values, twenty bytes a word, or the padding after them; word 7 the block's last fourteen bytes, the closing byte CLOSE_HEAD of a hash of one block. A value is one word, which a hash writes whole (output layout 9).
+Every other hash of either scheme is the first 20 bytes of Th(P, A, x) = Keccak-256(P | A | x), its first block a `keccak_row` in input layout 2: word 0 is P[0..16]; word 1 the next 18 bytes, P[16..20], the layer, the tree, the type and the key pair, whose last two bytes are its top limb; word 2 the address words w2 and w3, eight bytes, a constant of the hash's place; words 3 to 6 the values, twenty bytes a word, or the padding after them; word 7 the block's last fourteen bytes, the closing byte CLOSE_TH of a hash of one block. A value is one word, which a hash writes whole (output layout 9).
 
 A key's input of n values is a stream of words (`stream_hash`): a value a word, but a value across two blocks two words, its bytes in the first block then the rest (`stream_cut`), which the hash making it writes side by side (`value_output`, output layouts 10 to 14). Block 0 reads the stream's words 0 to 4 in input layout 2, block b > 0 the words from `stream_first` in the input layout, 3 to 7, of its first word's bytes (`stream_layout`).
 -/
@@ -30,7 +30,7 @@ structure ThCells where
 
 /-- `p` with the padding's two cells. -/
 inline_fn thCells (p : Word) : ThCells := do
-  return ⟨p, ← val (1 : Ex), ← val (CLOSE_HEAD : Ex)⟩
+  return ⟨p, ← val (1 : Ex), ← val (CLOSE_TH : Ex)⟩
 
 /-- Ends a run of chained `match`es: the next `match` does not chain from the one before. -/
 def noChain : B Unit := modify fun st => { st with lastMatch := none }

@@ -196,11 +196,16 @@ def xorByte (block : List Msg) (odd : Bool) (pos v : Nat) : B (List Msg) := do
         pure (.cell dst)
   return block.set i c
 
+/-- A `KECCAK` in the input and the output layout of these numbers. A number that is no layout gives a `KECCAK` writing
+nothing, which the back end refuses. -/
+def keccakAtom (ins out : List V) (input output : Nat) : Atom :=
+  if h : input < 8 ∧ output < 15 then .keccak ins out ⟨⟨input, h.1⟩, ⟨output, h.2⟩⟩ else .keccak ins [] ⟨0, 0⟩
+
 /-- The `KECCAK` atoms of a message's blocks, the first, read in input layout `1` if `odd`, else `0`, into `state` (the
 zero state if `none`), each later one into the state the block before it wrote. Each block but the last writes its
 state, in a fresh run, in the next one's layout; the last writes `out`, a thirteen-cell one in output layout `output`,
 else the digest (output layout 8), two cells: the back end refuses an `out` of another length. -/
-def absorbBlocks (out : List V) (output : LeanVM.Semantics.KeccakOutputLayout) :
+def absorbBlocks (out : List V) (output : Nat) :
     List (List Msg) → Bool → Option (List V) → B Unit
   | [], _, _ => pure ()
   | block :: rest, odd, state => do
@@ -214,15 +219,14 @@ def absorbBlocks (out : List V) (output : LeanVM.Semantics.KeccakOutputLayout) :
     let (c, layout) ←
       if !rest.isEmpty then pure (← B.freshRun stateCells, if odd then 0 else 1)
       else pure (out, if out.length == stateCells then output else 8)
-    B.atom (.keccak (m ++ cap) c ⟨if odd then 1 else 0, layout⟩)
+    B.atom (keccakAtom (m ++ cap) c (if odd then 1 else 0) layout)
     absorbBlocks out output rest (!odd) (some c)
 
 /-- The `KECCAK` atoms absorbing `cells` into `state` (the zero state if `none`), the last writing the cells `out`
 (`absorbBlocks`). With `finalLen` the message is the cells' first `finalLen` bytes, padded, the padding's first byte
 `padFirst`, in `finalLen / rate + 1` blocks; without, the cells zero-extended to whole blocks. -/
 def absorb (cells : List Msg) (finalLen : Option Nat) (state : Option (List V)) (out : List V)
-    (padFirst : Nat := Protocol.KeccakHash.padFirst.toNat)
-    (output : LeanVM.Semantics.KeccakOutputLayout := 0) : B Unit := do
+    (padFirst : Nat := Protocol.KeccakHash.padFirst.toNat) (output : Nat := 0) : B Unit := do
   let rate := Protocol.KeccakHash.rate
   let bytes := finalLen.getD (16 * cells.length)
   let count := if finalLen.isSome then bytes / rate + 1 else (bytes + rate - 1) / rate
@@ -290,7 +294,7 @@ given; `final := false` absorbs the cells zero-extended to whole blocks, unpadde
 byte (`0x1F` for SHAKE256), and a thirteen-cell `out` takes the state in output layout `output`. -/
 def keccakCells (cells : Operand) (out : Cells) (state : Option Cells := none)
     (len : Option Nat := none) (final : Bool := true) (padFirst : Nat := Protocol.KeccakHash.padFirst.toNat)
-    (output : LeanVM.Semantics.KeccakOutputLayout := 0) : B Unit := do
+    (output : Nat := 0) : B Unit := do
   let cs ← resolve cells
   let finalLen := if final then some (len.getD (16 * cs.length)) else none
   let st ← match state with
@@ -302,8 +306,7 @@ def keccakCells (cells : Operand) (out : Cells) (state : Option Cells := none)
 
 /-- One `KECCAK` with every operand named and no padding: `words` its words 0 to 8 (the zero word past the operand's),
 `cap` the run of its words 9 to 12 (zeros by default, a heap run through a fresh run), the frame run `out` of the words
-written, and the numbers of the input and output layouts. A number that is no layout gives a `KECCAK` writing nothing,
-which the back end refuses. -/
+written, and the numbers of the input and output layouts (`keccakAtom`). -/
 def keccakRow (words : Operand) (out : List V) (input : Nat := 0) (output : Nat) (cap : Option Cells := none) :
     B Unit := do
   let m ← blockOperands (← resolve words)
@@ -311,8 +314,7 @@ def keccakRow (words : Operand) (out : List V) (input : Nat := 0) (output : Nat)
     | some (.frame vs) => pure vs
     | some (.heap ptr lo _) => loadRun ptr lo capCells
     | none => zeroCap
-  if h : input < 8 ∧ output < 15 then atom (.keccak (m ++ capRun) out ⟨⟨input, h.1⟩, ⟨output, h.2⟩⟩)
-  else atom (.keccak (m ++ capRun) [] ⟨0, 0⟩)
+  atom (keccakAtom (m ++ capRun) out input output)
 
 end B
 

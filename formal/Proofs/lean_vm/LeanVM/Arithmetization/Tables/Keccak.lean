@@ -31,9 +31,8 @@ the table has no constraints.
 **The row** `KeccakRow` is the column list: the output words (`out`), the run words (`inw`:
 the flags, bits of `F`, then the runs of the input's bytes), the 25 input lanes (`lin`); `pc,
 fp`, the flag word `F` (`fword`); the offsets `o_0, …, o_8` (`os`), `o_9` and `o_out`; a memory count
-per word (`cnt`: the thirteen words read, then the thirteen words
-written) and the bytecode count `rbc`. The input lanes and the head's first fourteen columns are
-input words too, each a whole slot of `q_keccak`: they equal themselves.
+per word (`cnt`: the thirteen words read, then the thirteen words written) and the bytecode count `rbc`. The input lanes
+and the head's fourteen columns are input words too, each a whole slot of `q_keccak`: they equal themselves.
 
 **The flushes** are `flushesKeccak`'s: the state step, the bytecode read, and twenty-six gated reads
 (`keccakRead`), the words read at gate `1` and then the words written, word `k` gated by the flags

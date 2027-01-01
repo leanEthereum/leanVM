@@ -64,8 +64,8 @@ def rangeBound (n : ℕ) : E := ofK (addressOfIndex (n - 1))
 /-- The closing byte `0x80` in layout `0`'s word `8` (`CLOSE`). -/
 abbrev kClose : Tm X := kn (2 ^ 63)
 
-/-- The closing byte `0x80` in word `7` of input layout `2` (`CLOSE_HEAD`), byte `13` of it. -/
-abbrev kCloseHead : Tm X := cn (2 ^ 111)
+/-- The closing byte `0x80` in word `7` of input layout `2` (`CLOSE_TH`), byte `13` of it. -/
+abbrev kCloseTh : Tm X := cn (2 ^ 111)
 
 /-- The four zero words of the compiler's zero run: words `9` to `12` of a fresh block. -/
 def zeroRun : List (Tm X) := [kn 0, kn 0, kn 0, kn 0]
@@ -73,16 +73,16 @@ def zeroRun : List (Tm X) := [kn 0, kn 0, kn 0, kn 0]
 /-! ## An addressed hash's row -/
 
 /-- The `p` with `firstWordBytes p = s`, `s` one of `2`, `6`, `10`, `14`, `18`. -/
-def packAt (s : ℕ) : Fin 5 := ⟨(s - 2) / 4 % 5, Nat.mod_lt _ (by decide)⟩
+def cutIndex (s : ℕ) : Fin 5 := ⟨(s - 2) / 4 % 5, Nat.mod_lt _ (by decide)⟩
 
 /-- An addressed hash's flags: it reads a first block and writes its value, cut at `cut` when
 `cut > 0`. -/
-def thFlags (cut : ℕ) : KeccakFlags := ⟨2, if cut = 0 then 9 else .from10 (packAt cut)⟩
+def thFlags (cut : ℕ) : KeccakFlags := ⟨2, if cut = 0 then 9 else .from10 (cutIndex cut)⟩
 
 /-- An addressed hash's row: the header's words `c0`, `t`, `a`, the words `x`, `y`, `z`, a zero word,
 the closing byte, then five zero words. -/
 def thRow (c0 t a x y z : Tm X) (outs : List (Tm X)) (cut : ℕ) : Cmd X :=
-  .keccak ([c0, t, a, x, y, z, kn 0, kCloseHead, kn 0] ++ zeroRun) outs (thFlags cut)
+  .keccak ([c0, t, a, x, y, z, kn 0, kCloseTh, kn 0] ++ zeroRun) outs (thFlags cut)
 
 /-- **`th_value(c0, t, a, src, ...)`**: the hash of the value `x`, then the padding. -/
 def thValue (c0 t a x : Tm X) (outs : List (Tm X)) (cut : ℕ) : Cmd X :=

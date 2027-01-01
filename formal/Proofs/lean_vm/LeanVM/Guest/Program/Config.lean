@@ -464,10 +464,10 @@ def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 
-/-! The first block of a hash Th (`WotsC.lean`) has the public parameter and the address before its values, which start at byte STREAM_HEAD, VALUE_BYTES each. The padding's closing byte is byte 7 of word 8 in input layout 0, CLOSE, and byte 13 of word 7 in input layout 2, CLOSE_HEAD. -/
+/-! The first block of a hash Th (`WotsC.lean`) has the public parameter and the address before its values, which start at byte STREAM_HEAD, VALUE_BYTES each. The padding's closing byte is byte 7 of word 8 in input layout 0, CLOSE, and byte 13 of word 7 in input layout 2, CLOSE_TH. -/
 
 def CLOSE : Nat := 2 ^ 63
-def CLOSE_HEAD : Nat := 2 ^ 111
+def CLOSE_TH : Nat := 2 ^ 111
 def KECCAK_RATE : Nat := 136
 def STREAM_HEAD : Nat := 42
 def VALUE_BYTES : Nat := 20

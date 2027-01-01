@@ -383,14 +383,14 @@ def keccakStream : TestProgram where
     let h0 := le header 0 16
     let h1 := le header 16 34
     let h2 := le header 34 42
-    let closeHead : Nat := 0x80 * 2 ^ (8 * 13)
+    let closeTh : Nat := 0x80 * 2 ^ (8 * 13)
     -- the values across two blocks: value `j`'s two words, cut after its bytes in the earlier block
     let mut cuts : List (Nat × List V) := []
     for j in [0:count] do
       if across j then
         let x := le (seed j) 0 20
         let parts ← B.stackBuf 2
-        keccak_row [h0, h1, h2, x, 1, 0, 0, closeHead] parts (input := 2) (output := 10 + (136 - start j % 136) / 4)
+        keccak_row [h0, h1, h2, x, 1, 0, 0, closeTh] parts (input := 2) (output := 10 + (136 - start j % 136) / 4)
         cuts := cuts ++ [(j, parts)]
     let mut st : List V := []
     for b in [0:blocks] do

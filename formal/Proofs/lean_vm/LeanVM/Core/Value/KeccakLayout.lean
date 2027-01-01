@@ -34,7 +34,7 @@ that same layout, XORs the block's seventeen lanes into the rate (`stateOfCells_
 `absorbBlock` (`keccak_block`).
 
 * `leLane_cellsBytes`: lane `l` of the bytes of cells is limb `l % 2` of cell `l / 2`;
-* `stateOfWords_cells`, `stateWord_cells`: the two layouts' instances of the words of any layout
+* `heldState_cells`, `stateWord_cells`: the two layouts' instances of the words of any layout
   (`KeccakWords.lean`);
 * `keccak_block`: a `KECCAK` whose inputs are a state's cells plus a block's is `absorbBlock`;
 * `keccakInput_cells`: a `KECCAK`'s input in either layout, the state its thirteen cells hold.
@@ -222,7 +222,7 @@ def highHalf (c : E) : E := E.ofLimbs (c.limb 1) 0 0
 /-- A cell's halves hold eight bytes. -/
 theorem wordHolds_lowHalf (c : E) : WordHolds 8 (lowHalf c) := by
   rw [WordHolds, lowHalf, E.toBytes, ofLimbs_limb1, ofLimbs_limb2, List.append_assoc,
-    List.drop_left' (length_kToBytes _)]
+    List.drop_left' (kBytes_length _)]
   rfl
 
 @[inherit_doc wordHolds_lowHalf]
@@ -232,7 +232,7 @@ theorem wordHolds_highHalf (c : E) : WordHolds 8 (highHalf c) := wordHolds_lowHa
 theorem WordHolds.eq_lowHalf {x : E} (hx : WordHolds 8 x) : x = lowHalf x := by
   refine hx.ext (wordHolds_lowHalf x) ?_
   rw [firstBytes, firstBytes, E.toBytes, E.toBytes, List.append_assoc, List.append_assoc,
-    List.take_left' (length_kToBytes _), List.take_left' (length_kToBytes _)]
+    List.take_left' (kBytes_length _), List.take_left' (kBytes_length _)]
   rfl
 
 /-- **A cell split into its halves**: two words of eight bytes that sum to the cell, the second times `y`. -/
@@ -328,11 +328,11 @@ theorem bytesOfWords_cells (odd : Bool) (cells : Fin 13 → E) :
   cases odd <;> kernel_rfl
 
 /-- **The state thirteen words hold in either layout of cells.** -/
-theorem stateOfWords_cells (odd : Bool) (cells : Fin 13 → E) :
-    stateOfWords (cellLayout odd) cells = stateOfCells cells odd := by
+theorem heldState_cells (odd : Bool) (cells : Fin 13 → E) :
+    heldState (cellLayout odd) cells = stateOfCells cells odd := by
   apply Vector.ext
   intro i hi
-  rw [stateOfWords, stateOfCells, Vector.getElem_ofFn, Vector.getElem_ofFn, bytesOfWords_cells,
+  rw [heldState, stateOfCells, Vector.getElem_ofFn, Vector.getElem_ofFn, bytesOfWords_cells,
     littleEndianLane_flatMap (fun l ↦ ((cells (Fin.ofNat 13 (laneCellIdx odd l))).limb (laneLimb odd l)).lane) hi]
   have : Fin.ofNat 13 (laneCellIdx odd i) = laneCell odd ⟨i, hi⟩ := Fin.ext (Nat.mod_eq_of_lt (laneCellIdx_lt odd hi))
   rw [this]
@@ -411,7 +411,7 @@ zero, and limb `1` of the one that holds eight bytes. -/
 theorem keccakInput_cells {odd : Bool} {cells : Fin 13 → E} {input : KeccakState} :
     keccakInput (cellLayout odd) cells = some input ↔
       (TopsZero cells ∧ (cells (halfCell odd)).limb 1 = 0) ∧ input = stateOfCells cells odd := by
-  rw [keccakInput_eq_some_iff, readsHold_cells, stateOfWords_cells]
+  rw [keccakInput_eq_some_iff, readsHold_cells, heldState_cells]
 
 /-- The words of a block of cells are as the block's layout says. -/
 theorem holds_blockWord {odd : Bool} {blk : List E} (h : ∀ c < 9, (blk.getD c 0).limb 2 = 0) :
