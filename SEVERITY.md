@@ -8,6 +8,8 @@ In scope: leanVM, which aggregates signatures, leanPCS opening proofs, blobs and
 
 leanXMSS, leanSPHINCS, leanPCS and LeanDA will eventually move to their own repositories. An attack directly on them (not involving leanVM's aggregation) is out of scope.
 
+CI (the GitHub workflows, the release process and the repository settings) is out of scope for now.
+
 ## Forgery
 
 A forgery is an accepted proof of a claim that is false, or whose witness (a signature, a leanPCS opening proof, the blobs) the adversary does not know. For example, a signature by an honest key of a message that key never signed.
