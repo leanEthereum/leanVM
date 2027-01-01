@@ -39,7 +39,7 @@ decoder tests need.
 
 /-! ### A program -/
 
-def i0 : LeanIsaInstruction := .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0 0)
+def i0 : LeanIsaInstruction := .set (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0 0)
 def i1 : LeanIsaInstruction := .xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def i2 : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def i3 : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
@@ -58,11 +58,11 @@ example : prog.fetch 0 = none := prog.fetch_zero
 
 /-! ### Opcodes -/
 
-#guard i0.opcode = .setConstant
+#guard i0.opcode = .set
 #guard i1.opcode = .xor
 #guard i2.opcode = .deref
 #guard i3.opcode = .jump
-#guard (LeanIsaInstruction.mulNative 1 g (addressOfIndex 2)).opcode = .mulNative
+#guard (LeanIsaInstruction.gfmul 1 g (addressOfIndex 2)).opcode = .gfmul
 
 /-! ### Equality -/
 
@@ -70,7 +70,7 @@ example : prog.fetch 0 = none := prog.fetch_zero
 def msg : Vector K 9 := .ofFn fun c ↦ addressOfIndex c.val
 
 /-- A block in layout `0`, writing two words. -/
-def flagsA : KeccakFlags := ⟨0, 8⟩
+def flagsA : KeccakFlags := ⟨0, 7⟩
 
 /-- A `KECCAK` with fixed `o_9` and `o_out`. -/
 def kc (os : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
@@ -79,16 +79,16 @@ def kc (os : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
 #guard ∀ c : Fin 9, kc msg flagsA ≠ kc (msg.set c (addressOfIndex 17)) flagsA
-#guard kc msg flagsA ≠ kc msg ⟨1, 8⟩
-#guard kc msg flagsA ≠ kc msg ⟨0, 9⟩
-#guard kc msg ⟨3, 8⟩ ≠ kc msg ⟨4, 8⟩
+#guard kc msg flagsA ≠ kc msg ⟨1, 7⟩
+#guard kc msg flagsA ≠ kc msg ⟨0, 8⟩
+#guard kc msg ⟨3, 7⟩ ≠ kc msg ⟨4, 7⟩
 #guard kc msg ⟨2, 0⟩ ≠ kc msg ⟨2, 1⟩
 #guard kc msg ⟨2, 3⟩ ≠ kc msg ⟨2, 10⟩
 #guard kc msg flagsA ≠ .keccak msg (addressOfIndex 10) (addressOfIndex 13) flagsA
 #guard kc msg flagsA ≠ .keccak msg (addressOfIndex 9) (addressOfIndex 14) flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 3)
-#guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4) 0)
+#guard LeanIsaInstruction.set 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.set 1 (E.ofLimbs 1 (K.ofBits 4) 0)
 
 /-! ### The bytecode cap -/
 

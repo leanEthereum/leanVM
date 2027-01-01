@@ -22,7 +22,7 @@ import Mathlib.Algebra.Polynomial.FieldDivision
 /-!
 # Polynomial tuples and their claims
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`,
+Annex C of the leanVM specification (`doc/leanvm/body/c-polynomial-commitment-scheme.tex`,
 Definition `def:interleaved`), for the deployed code: the
 domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed by the cube points of
 `m` lane variables, a word `Q : (Fin m → Bool) → Fin n → E`.
@@ -124,7 +124,7 @@ noncomputable def tclaim {m : ℕ} (κ : ℕ) (Φ : List E → E) (U : (Fin m �
 
 /-- **The invariant**, relativised to the predicate `B`: every tuple of degree at most `d`
 agreeing with `Q` on at least `a` columns and satisfying `B` violates `(Φ, σ)`. With `B` true it
-is Annex B's; the agreement-set extractor takes `B` "the tuple's descent is bad". -/
+is Annex C's; the agreement-set extractor takes `B` "the tuple's descent is bad". -/
 def TViol {m : ℕ} (κ : ℕ) (dom : Fin n ↪ E) (Q : (Fin m → Bool) → Fin n → E) (Φ : List E → E)
     (σ : E) (a d : ℕ) (B : ((Fin m → Bool) → E[X]) → Prop) : Prop :=
   ∀ U : (Fin m → Bool) → E[X], DegLE d U → a ≤ (agreeT dom U Q).card → B U → tclaim κ Φ U ≠ σ

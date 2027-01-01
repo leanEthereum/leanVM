@@ -1,11 +1,12 @@
 % !TeX root = ../drafts/01-introduction.tex
 \section{Introduction}\label{sec:intro}
 
-Ethereum's consensus layer currently uses BLS signatures, its execution layer ECDSA, and its data availability layer KZG. All three are based on elliptic curves, which do not survive a quantum computer~\cite{shor}. Hash-based cryptography, both signatures and snarks (the hash-based ones are sometimes called STARKs~\cite{stark}), is a promising candidate for Ethereum's post-quantum transition:
+Ethereum's consensus layer currently uses BLS signatures, its execution layer ECDSA, its data availability layer KZG, and applications verify their proofs onchain with pairing-based SNARKs. All four are based on elliptic curves, which do not survive a quantum computer~\cite{shor}. Hash-based cryptography, both signatures and snarks (the hash-based ones are sometimes called STARKs~\cite{stark}), is a promising candidate for Ethereum's post-quantum transition:
 \begin{itemize}[itemsep=1pt,topsep=3pt]
 \item BLS $\to$ XMSS~\cite{rfc8391} (using each Ethereum epoch as the nonce, statefulness is no longer an issue when attesting: double signing is already a slashable offense). But XMSS has no native aggregation, unlike BLS, so we need a STARK to handle it.
 \item ECDSA $\to$ SPHINCS+~\cite{sphincs}. Drawback: dozens of times bigger. Again, STARK-based aggregation is a natural solution to mitigate signature size increase.
 \item KZG $\to$ Reed-Solomon encode each blob, and provide the Merkle root of the codeword. A STARK guarantees that the root commits to a correct encoding.
+\item Pairing-based SNARKs $\to$ leanPCS~\cite{leanPCS}, a hash-based polynomial commitment (\S\ref{sec:lean-pcs-statements}). The polynomial IOP runs in the EVM, and leanVM aggregates the opening proofs offchain.
 \end{itemize}
 
 \vspace{4mm}

@@ -33,9 +33,9 @@ after the row's twelve columns.
 ## Wrong readings excluded
 
 * The sends of a row are not its columns: the third read of an `XOR` row carries the sums
-  `v_A + v_B`, the `MUL_NATIVE` row's the nine limb products folded by `y^3 = y + 1`; neither is
+  `v_A + v_B`, the `GFMUL` row's the nine limb products folded by `y^3 = y + 1`; neither is
   a column.
-* The pull of a bus read carries the count `r`, the push `g·r` (specification §6.2): a message
+* The pull of a bus read carries the count `r`, the push `g·r` (specification §sec:lookup): a message
   is `(addr, count, v)`, never `(addr, v, count)`.
 * The local witnesses of a `JUMP` row are in the raw row, after the columns: reading the
   successor at a row without them would read `0` and push the fall-through for a taken jump.
@@ -162,16 +162,16 @@ theorem xor_sends_gen (x : Var XorRow K) (env : Environment K) (n : ℕ) (r : Xo
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, -BitVec.reduceNeg]
 
-/-- The sends of the `MUL_NATIVE` row circuit, in closed form. -/
+/-- The sends of the `GFMUL` row circuit, in closed form. -/
 theorem mul_sends_gen (x : Var MulRow K) (env : Environment K) (n : ℕ) (r : MulRow K)
     (hx : eval env x = r) :
     (((mulTable.main x).operations n).interactionValues env).map
       (fun i ↦ (i.channel.name, i.msg)) =
       [(StatePull.name, #[r.pc, r.fp]), (StatePush.name, #[g * r.pc, r.fp]),
        (BytecodePull.name,
-        #[r.pc, r.rbc, Opcode.mulNative.busCode, r.oA, r.oB, r.oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        #[r.pc, r.rbc, Opcode.gfmul.busCode, r.oA, r.oB, r.oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
        (BytecodePush.name,
-        #[r.pc, g * r.rbc, Opcode.mulNative.busCode, r.oA, r.oB, r.oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        #[r.pc, g * r.rbc, Opcode.gfmul.busCode, r.oA, r.oB, r.oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
        (MemPull.name, #[r.fp * r.oA, r.rA, r.vA[0], r.vA[1], r.vA[2]]),
        (MemPush.name, #[r.fp * r.oA, g * r.rA, r.vA[0], r.vA[1], r.vA[2]]),
        (MemPull.name, #[r.fp * r.oB, r.rB, r.vB[0], r.vB[1], r.vB[2]]),
@@ -192,16 +192,16 @@ theorem mul_sends_gen (x : Var MulRow K) (env : Environment K) (n : ℕ) (r : Mu
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, -BitVec.reduceNeg]
 
-/-- The sends of the `SET_CONSTANT` row circuit, in closed form. -/
+/-- The sends of the `SET` row circuit, in closed form. -/
 theorem set_sends_gen (x : Var SetRow K) (env : Environment K) (n : ℕ) (r : SetRow K)
     (hx : eval env x = r) :
     (((setTable.main x).operations n).interactionValues env).map
       (fun i ↦ (i.channel.name, i.msg)) =
       [(StatePull.name, #[r.pc, r.fp]), (StatePush.name, #[g * r.pc, r.fp]),
        (BytecodePull.name,
-        #[r.pc, r.rbc, Opcode.setConstant.busCode, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0, 0, 0, 0, 0]),
+        #[r.pc, r.rbc, Opcode.set.busCode, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0, 0, 0, 0, 0]),
        (BytecodePush.name,
-        #[r.pc, g * r.rbc, Opcode.setConstant.busCode, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0,
+        #[r.pc, g * r.rbc, Opcode.set.busCode, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0,
             0, 0, 0, 0]),
        (MemPull.name, #[r.fp * r.o, r.r, r.k[0], r.k[1], r.k[2]]),
        (MemPush.name, #[r.fp * r.o, g * r.r, r.k[0], r.k[1], r.k[2]])] := by

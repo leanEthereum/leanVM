@@ -70,7 +70,7 @@
 //! Every step loses at most a polynomial's degree over the field size: 92 for step 2, where `U`
 //! has degree 46 and `s` has degree two in `t`, three per round of steps 3 and 4, two for step 5.
 //! The segment challenges add one per variable, the opening two for its batching challenge and
-//! two per round of its sumcheck, one round per step and slot variable: `doc/leanvm` Annex C
+//! two per round of its sumcheck, one round per step and slot variable: `doc/leanvm` Annex D
 //! (`keccak:soundness`).
 //!
 //! # Prover

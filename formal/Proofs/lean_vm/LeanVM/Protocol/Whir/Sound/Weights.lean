@@ -32,7 +32,7 @@ namespace LeanVM.Protocol.Whir.Sound
 /-!
 ## The code of a level
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
+Annex C of the leanVM specification (`doc/leanvm/body/c-polynomial-commitment-scheme.tex`),
 `sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes, each the
 encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
 folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). Its rounds, and the list
@@ -113,7 +113,7 @@ What the round-by-round analysis needs of each:
 * `eqEval z` (the out-of-domain claim's weight) is multiaffine (`isMultiaffine_eqEval`), and its
   inner product with a message is the message's multilinear extension at `z`
   (`sum_eqEval_vec`, `Sound/Novel.lean`);
-* the verifier's `inducedWeight` (`induced_weight`) is the column-weight sum of Annex D
+* the verifier's `inducedWeight` (`induced_weight`) is the column-weight sum of Annex B
   `lem:colweight` (`inducedWeight_eq_sum`; the verifier's `subspaceRoots` is the Annex's roots,
   `verifier_subspaceRoots_eq`), hence
   multiaffine (`isMultiaffine_inducedWeight`), and its inner product with a message is the batched

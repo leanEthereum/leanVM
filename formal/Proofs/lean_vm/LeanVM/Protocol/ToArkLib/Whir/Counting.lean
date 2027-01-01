@@ -16,7 +16,7 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 /-!
 # Counting lemmas for WHIR
 
-Count forms of the elementary steps of the proof of Annex B, `thm:rbr`, of the leanVM
+Count forms of the elementary steps of the proof of Annex C, `thm:rbr`, of the leanVM
 specification (leanVM `127510d1`, `doc/leanvm/body/b-polynomial-commitment-scheme.tex`):
 
 * `card_forall_mem`, `card_forall_mem_fin`: the query step. Of the `|ι|^t` query vectors

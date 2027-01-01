@@ -17,7 +17,7 @@ import Mathlib.Tactic.SplitIfs
 # Keccak-f on bits
 
 The GKR reduction of `verifyKeccak` (`crates/verifier/src/keccak.rs` at leanVM `40f877dc`,
-`doc/leanvm/body/c-keccak-gkr.tex`,
+`doc/leanvm/body/d-keccak-gkr.tex`,
 §`keccak:perm`) speaks of a state as `1600` bits, position `j = z + 64ℓ` being bit `z` (the
 *slice*) of lane `ℓ`. A round maps a state `a` to
 

@@ -72,7 +72,7 @@ theorem xor_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp <
 
 theorem mul_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp < maxCells)
     (hpc : s.pc < C.ops.size) (e : runOp C s (.mul a b c) = .ok s') :
-    OpSpec (.mulNative (g ^ a) (g ^ b) (g ^ c)) C.ops.size s s' := by
+    OpSpec (.gfmul (g ^ a) (g ^ b) (g ^ c)) C.ops.size s s' := by
   simp only [runOp, bind_ok] at e
   obtain ⟨ca, hca, cb, hcb, cc, hcc, s1, hs1, e⟩ := e
   simp only [pure_ok] at e; subst e
@@ -103,7 +103,7 @@ theorem mul_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp <
 
 theorem set_spec {C : Ctx} {s s' : St} {a : ℕ} {k : E} (hs : s.Good) (hfp : s.fp < maxCells)
     (hpc : s.pc < C.ops.size) (e : runOp C s (.set a k) = .ok s') :
-    OpSpec (.setConstant (g ^ a) k) C.ops.size s s' := by
+    OpSpec (.set (g ^ a) k) C.ops.size s s' := by
   simp only [runOp, bind_ok] at e
   obtain ⟨ca, hca, s1, hs1, e⟩ := e
   simp only [pure_ok] at e; subst e

@@ -13,7 +13,7 @@ Nothing here evaluates `addressIndex?`: every fetch and read is `LeanIsaProgram.
 Fixtures: a product of two words with all three limbs (`mulX`, `mulY`, `mulXY`) as a
 `ValidExecution`; from leanVM's executor tests, `halts_in_the_final_state` (`cpu/mod.rs`):
 the machine halts in the final state `(g^(N_prog - 1), 1)`, so a `JUMP` in the last slot, reached
-in another frame, is a step of a valid execution, and a `SET_CONSTANT` there leaves no valid
+in another frame, is a step of a valid execution, and a `SET` there leaves no valid
 execution, whatever the memory. Also a taken `JUMP`; a `DEREF`;
 the rejections of failed reads, a step from the final state, the last slot reached with a wrong
 frame pointer, an out-of-range `DEREF` cell, a `JUMP` destination outside `K`. The `KECCAK` step
@@ -82,10 +82,10 @@ def mulXY : E :=
 /-- The statement's product of the two words is the Rust's. -/
 example : mulX * mulY = mulXY := by decide +kernel
 
-/-- The bytecode: two `SET_CONSTANT`s, the `MUL_NATIVE`, and the never-executed last slot. -/
+/-- The bytecode: two `SET`s, the `GFMUL`, and the never-executed last slot. -/
 def mulProg : LeanIsaProgram :=
-  ⟨2, by decide, ![.setConstant (addressOfIndex 2) mulX, .setConstant (addressOfIndex 3) mulY,
-    .mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), .xor 1 1 1]⟩
+  ⟨2, by decide, ![.set (addressOfIndex 2) mulX, .set (addressOfIndex 3) mulY,
+    .gfmul (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4), .xor 1 1 1]⟩
 
 /-- The public input `[w(1), w(2)]`. -/
 def mulInput : PublicInput := ⟨![1, 0, K.ofBits 2, 0]⟩
@@ -106,19 +106,19 @@ def mulTrace : Execution mulProg := ⟨16, mulImage, 3⟩
 
 theorem mul_step0 : step mulProg mulImage ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one mulProg)]
-  show execute mulImage ⟨1, 1⟩ (.setConstant (addressOfIndex 2) mulX) = _
+  show execute mulImage ⟨1, 1⟩ (.set (addressOfIndex 2) mulX) = _
   simp only [execute, executeWith, one_mul, read_lit mulImage 2]
   decide +kernel
 
 theorem mul_step1 : step mulProg mulImage ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_lit mulProg 1)]
-  show execute mulImage ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) mulY) = _
+  show execute mulImage ⟨addressOfIndex 1, 1⟩ (.set (addressOfIndex 3) mulY) = _
   simp only [execute, executeWith, one_mul, read_lit mulImage 3]
   decide +kernel
 
 theorem mul_step2 : step mulProg mulImage ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_lit mulProg 2)]
-  show execute mulImage ⟨addressOfIndex 2, 1⟩ (.mulNative (addressOfIndex 2) (addressOfIndex 3)
+  show execute mulImage ⟨addressOfIndex 2, 1⟩ (.gfmul (addressOfIndex 2) (addressOfIndex 3)
       (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_lit mulImage 2, read_lit mulImage 3, read_lit mulImage 4]
   decide +kernel
@@ -356,9 +356,9 @@ The machine halts in the final state `(g^7, 1)`, not at the last slot: leanVM's 
 sets cell `2` to `1`, cell `3` to `g^7` and cell `4` to `g`, jumps to `(g^7, g)`, the last slot in
 the frame `g`, and executes the instruction there like any other. With a `JUMP` there (reading
 cells `2`, `3`, `2` in that frame) it lands in the final state: a valid execution of five steps,
-three `SET_CONSTANT`s and two `JUMP`s (leanVM's row counts), which leanVM proves and its verifier
+three `SET`s and two `JUMP`s (leanVM's row counts), which leanVM proves and its verifier
 accepts. With a
-`SET_CONSTANT` there it falls through to `g^8`, no slot: no valid execution, whatever the
+`SET` there it falls through to `g^8`, no slot: no valid execution, whatever the
 memory. -/
 
 /-- The words `1`, `g^7` (the last slot's counter) and `g` (a frame pointer other than
@@ -369,8 +369,8 @@ def wFp : E := E.ofLimbs g 0 0
 
 /-- leanVM's program with `last` in its last slot. -/
 def finalProg (last : LeanIsaInstruction) : LeanIsaProgram :=
-  ⟨3, by decide, ![.setConstant (addressOfIndex 2) wOne, .setConstant (addressOfIndex 3) wLast,
-    .setConstant (addressOfIndex 4) wFp, .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex
+  ⟨3, by decide, ![.set (addressOfIndex 2) wOne, .set (addressOfIndex 3) wLast,
+    .set (addressOfIndex 4) wFp, .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex
         4), .xor 1 1 1, .xor 1 1 1,
     .xor 1 1 1, last]⟩
 
@@ -378,8 +378,8 @@ def finalProg (last : LeanIsaInstruction) : LeanIsaProgram :=
 abbrev jumpLast : LeanIsaProgram := finalProg (.jump (addressOfIndex 1) (addressOfIndex 2)
     (addressOfIndex 1))
 
-/-- The last slot a `SET_CONSTANT` of cell `5` of its frame. -/
-abbrev setLast : LeanIsaProgram := finalProg (.setConstant (addressOfIndex 5) wOne)
+/-- The last slot a `SET` of cell `5` of its frame. -/
+abbrev setLast : LeanIsaProgram := finalProg (.set (addressOfIndex 5) wOne)
 
 /-- The public input `[w(7), w(11)]`. -/
 def finalInput : PublicInput := ⟨![K.ofBits 7, 0, K.ofBits 11, 0]⟩
@@ -397,21 +397,21 @@ def finalImage : MemoryImage 16 := fun i ↦
 theorem final_step0 (last : LeanIsaInstruction) :
     step (finalProg last) finalImage Registers.initial = some ⟨addressOfIndex 1, 1⟩ := by
   rw [step_of_fetch_eq_some (r := Registers.initial) (fetch_one _)]
-  show execute finalImage ⟨1, 1⟩ (.setConstant (addressOfIndex 2) wOne) = _
+  show execute finalImage ⟨1, 1⟩ (.set (addressOfIndex 2) wOne) = _
   simp only [execute, executeWith, one_mul, read_lit finalImage 2]
   decide +kernel
 
 theorem final_step1 (last : LeanIsaInstruction) :
     step (finalProg last) finalImage ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_lit (finalProg last) 1 (show _ < 2 ^ 3 by decide))]
-  show execute finalImage ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) wLast) = _
+  show execute finalImage ⟨addressOfIndex 1, 1⟩ (.set (addressOfIndex 3) wLast) = _
   simp only [execute, executeWith, one_mul, read_lit finalImage 3]
   decide +kernel
 
 theorem final_step2 (last : LeanIsaInstruction) :
     step (finalProg last) finalImage ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_lit (finalProg last) 2 (show _ < 2 ^ 3 by decide))]
-  show execute finalImage ⟨addressOfIndex 2, 1⟩ (.setConstant (addressOfIndex 4) wFp) = _
+  show execute finalImage ⟨addressOfIndex 2, 1⟩ (.set (addressOfIndex 4) wFp) = _
   simp only [execute, executeWith, one_mul, read_lit finalImage 4]
   decide +kernel
 
@@ -469,12 +469,12 @@ theorem jumpLast_valid : ValidExecution jumpLast finalInput ⟨16, finalImage, 5
   · show finalImage.read (addressOfIndex 1) = some (finalImage ⟨1, by decide⟩)
     exact read_lit finalImage 1
 
-/-! The `SET_CONSTANT` in the last slot: no valid execution, whatever the memory. -/
+/-! The `SET` in the last slot: no valid execution, whatever the memory. -/
 
-/-- A step through a `SET_CONSTANT` that succeeds falls through, and the cell holds the
+/-- A step through a `SET` that succeeds falls through, and the cell holds the
 constant. -/
 theorem set_step {κ : ℕ} {L : MemoryImage κ} {r r' : Registers K} {o : K} {k : E}
-    (h : execute L r (.setConstant o k) = some r') : L.read (r.fp * o) = some k ∧ r' = r.next := by
+    (h : execute L r (.set o k) = some r') : L.read (r.fp * o) = some k ∧ r' = r.next := by
   simp only [execute, executeWith, Option.bind_eq_bind] at h
   cases hv : L.read (r.fp * o) with
   | none => rw [hv] at h; cases h
@@ -486,16 +486,16 @@ theorem set_step {κ : ℕ} {L : MemoryImage κ} {r r' : Registers K} {o : K} {k
       simpa [guard, eq_comm] using h
     · simp [guard, hk] at h
 
-/-- From the last slot in the frame `g`, the `SET_CONSTANT` falls through to `g^8`, no slot: no
+/-- From the last slot in the frame `g`, the `SET` falls through to `g^8`, no slot: no
 number of steps reaches the final state, whatever the memory. -/
 theorem setLast_from_last {κ : ℕ} (L : MemoryImage κ) :
     ∀ n, run setLast L n ⟨addressOfIndex 7, g⟩ ≠ some (Registers.final setLast)
   | 0 => by
     rw [run_zero]
-    exact fun h ↦ lastInG_ne_final (.setConstant (addressOfIndex 5) wOne) (Option.some.inj h)
+    exact fun h ↦ lastInG_ne_final (.set (addressOfIndex 5) wOne) (Option.some.inj h)
   | n + 1 => by
     intro h
-    rw [run_succ_of_ne_final (lastInG_ne_final (.setConstant (addressOfIndex 5) wOne)),
+    rw [run_succ_of_ne_final (lastInG_ne_final (.set (addressOfIndex 5) wOne)),
       step_of_fetch_eq_some (r := ⟨addressOfIndex 7, g⟩) (fetch_lit setLast 7)] at h
     obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨-, rfl⟩ := set_step (r := ⟨addressOfIndex 7, g⟩) hr
@@ -514,17 +514,17 @@ theorem setLast_from_last {κ : ℕ} (L : MemoryImage κ) :
               (by decide) (by decide), Option.map_none])] at h
       cases h
 
-/-- **With a `SET_CONSTANT` in the last slot there is no valid execution**, on any memory: the
+/-- **With a `SET` in the last slot there is no valid execution**, on any memory: the
 first three steps fix cells `2`, `3`, `4`, the `JUMP` then goes to the last slot in the frame `g`,
 and from there no run reaches the final state; no state before it is the final state. -/
 theorem setLast_no_run {κ : ℕ} (L : MemoryImage κ) (n : ℕ) :
     run setLast L n Registers.initial ≠ some (Registers.final setLast) := by
   intro h
-  have hne := main_ne_final (.setConstant (addressOfIndex 5) wOne)
+  have hne := main_ne_final (.set (addressOfIndex 5) wOne)
   -- step 0
   rcases n with _ | n
   · exact initial_ne_final _ (Option.some.inj h)
-  rw [run_succ_of_ne_final (initial_ne_final (.setConstant (addressOfIndex 5) wOne)),
+  rw [run_succ_of_ne_final (initial_ne_final (.set (addressOfIndex 5) wOne)),
     step_of_fetch_eq_some (r := Registers.initial) (fetch_one setLast)] at h
   obtain ⟨r1, he, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨h2, rfl⟩ := set_step (r := Registers.initial) he
@@ -548,7 +548,7 @@ theorem setLast_no_run {κ : ℕ} (L : MemoryImage κ) (n : ℕ) :
   obtain ⟨h4, rfl⟩ := set_step (r := ⟨addressOfIndex 2, 1⟩) he
   have e3 : Registers.next ⟨addressOfIndex 2, 1⟩ = ⟨addressOfIndex 3, 1⟩ := by decide +kernel
   rw [e3] at h
-  -- step 3, the `JUMP`, on the cells the `SET_CONSTANT`s fixed
+  -- step 3, the `JUMP`, on the cells the `SET`s fixed
   rcases n with _ | n
   · exact hne 3 (by decide) (Option.some.inj h)
   rw [run_succ_of_ne_final (hne 3 (by decide)),

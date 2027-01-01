@@ -41,14 +41,14 @@ table's rows (`1` for no row), and at least `2^9` for the `KECCAK` table (`table
 `Verifier/Layout.lean`). The memory has four columns of `2^κ` rows (its three limbs and its final
 counts), and the bytecode's counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table
 of one row per instruction of that opcode, with `15, 15, 8, 13, 14, 25` committed columns for `XOR`,
-`MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (the `KECCAK` table's output and input words
+`GFMUL`, `SET`, `DEREF`, `JUMP`, `KECCAK` (the `KECCAK` table's output and input words
 are not committed, `keccakVirtualColumns`); and `q_keccak` has `2^6` rows per row of the
 `KECCAK` table. -/
 def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
   let height (op : Opcode) : Nat := 2 ^ log2Ceil (count op)
   let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
   4 * 2 ^ κ + 2 ^ logSize +
-    15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 13 * height .deref +
+    15 * height .xor + 15 * height .gfmul + 8 * height .set + 13 * height .deref +
     14 * height .jump + 25 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-- **The committed size of an execution**: `committedSizeOf` at its program's and its memory's
