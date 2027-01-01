@@ -181,21 +181,6 @@ theorem acc_top {w : ℕ} (hw : w < 3) :
   · simp only [h0, ↓reduceIte] at this
     exact this
 
-/-- **The `q` cells a window above pins**, at the honest words. -/
-theorem topQ_pin {w b z : ℕ} (hw : w ≠ 0) (hw3 : w < 3) (hP : topPart (shTop pk m σ) w = b * 2 ^ (7 * w))
-    (hz1 : 1 ≤ z) (hz : z ≤ spTopLo w) :
-    sphHonest pk m σ rd bb p (.q ((w - 1) * 7 + z - 1)) = Prover.indexWord (b * 2 ^ (spTopLo w - z)) := by
-  show qH (shTop pk m σ) _ = _
-  unfold qH
-  have hlo : spTopLo w = 7 * w := rfl
-  obtain rfl | rfl : w = 1 ∨ w = 2 := by omega
-  · rw [ite_eq_left (by omega), hP, mul_two_pow_div (by omega)]
-    congr 3
-    omega
-  · rw [ite_eq_right (by omega), hP, mul_two_pow_div (by omega)]
-    congr 3
-    omega
-
 /-- **A top window's arm holds** at its window of the top leaf. -/
 theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) (spTopArm w (shWin pk m σ (w + 2))) := by
@@ -219,12 +204,12 @@ theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
     intro r _ hr
     simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
     have hr' : r < 7 - w / 2 := hn ▸ hr
-    have ha := topA (ρ := sphHonest pk m σ rd bb p) (top := shTop pk m σ) (w := w) (r := r) (b := b)
-      (z := spTopLo w + r + 1) hw hr' ht hb rfl
+    have ha := spTopAddr_eval (ρ := sphHonest pk m σ rd bb p) (top := shTop pk m σ) (w := w) (r := r)
+      (z := spTopLo w + r + 1) hw hr' ht rfl
       (fun u hu hu3 => qH_eq (by omega) hu3 (by omega) (by omega))
     have hbit : b / 2 ^ r % 2 = shLeafL pk m σ 2 / 2 ^ (spTopLo w + r + 1 - 1) % 2 := by
       rw [shLeafL_two, show spTopLo w + r + 1 - 1 = 7 * w + r by omega, hb, topPart_bit hr']
-    rw [← shLeafL_two] at ha
+    rw [← hb, ← shLeafL_two] at ha
     refine pathNode_row (l := 2) (by norm_num) hk (by omega) (by omega) ha hbit ?_
     split_ifs with h20
     · rw [h20, h.root]
@@ -253,7 +238,8 @@ theorem topArm_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
       rw [Cmd.satList_unroll]
       intro z hz1 hz2
       simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
-      exact (topQ_pin h0 hw hP hz1 (by omega)).trans (indexWord_eq _)
+      rw [hb]
+      exact qH_eq (by omega) hw hz1 (by omega)
 
 /-! ## The hypertree -/
 
