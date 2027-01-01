@@ -316,7 +316,7 @@ theorem an_sigma {Lin : Layout} {eP L n c0 : ℕ} {o : ℕ → ℕ} {cells : Lis
   have v7 : σ (.n (val% «child_claim_list_any» "chain~7")) = gen ^ (keccakState * frames n) := by
     rw [s_c7]
     show chSize (gen ^ a) (gen ^ b) = _
-    have hx : ∀ x : E, x * x * x * (x * x * x) * (x * x * x * (x * x * x)) * x = x ^ 13 := fun x => by ring
+    have hx : ∀ x : E, x * x * x * (x * x * x) * (x * x * x * (x * x * x)) = x ^ 12 := fun x => by ring
     simp only [chSize, hx, word_gen]
     rw [show gen ^ a * gen ^ b * gen = gen ^ (a + b + 1) by rw [pow_succ, pow_add], ← pow_mul, hfr, Nat.mul_comm]
   have hL64 : keccakState * frames n < 2 ^ 64 - 1 := by rw [hfr]; simp only [keccakState]; omega
