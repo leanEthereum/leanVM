@@ -69,11 +69,13 @@ pub(crate) const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
 /// then the path.
 pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
 
-/// The scheme's parameters and building blocks, for the aggregation guest and the tests. Not the API: that is the
-/// crate root.
+/// The scheme's parameters and building blocks, for the aggregation guest, key generators and the tests. Not the API:
+/// that is the crate root.
 pub mod internals {
     pub use crate::hash::*;
-    pub use crate::tree::{node, node_adrs};
+    pub use crate::tree::{CACHED_LEVEL, node, node_adrs};
+    #[cfg(feature = "std")]
+    pub use crate::tree::{subtree, surrogate};
     pub use crate::wots::*;
     use crate::{LOG_LIFETIME, LeanXmssPublicKey, LeanXmssSignature, Randomizer};
 
