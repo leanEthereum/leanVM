@@ -69,7 +69,7 @@ def keccakI : LeanIsaInstruction :=
       addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
       addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
 -- Every flag word: bit `i` for input layout `i`, bit `8 + j` for output layout `j`.
-#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 15
+#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 14
 #guard KeccakInputLayout.all.zipIdx.all fun (input, i) ↦ KeccakOutputLayout.all.zipIdx.all fun (output, j) ↦
   keccakFlagWord ⟨input, output⟩ = K.ofBits (2 ^ i + 2 ^ (8 + j))
 

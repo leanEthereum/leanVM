@@ -954,7 +954,7 @@ def f : Fn where
   body := [.atom (.hint (.witness "w" (.stack [.n 2]))), .atom (.const (.n 3) (word 2 0)),
     .atom (.rangeCheck (.n 2) (.n 4) (.n 5) (.n 6) (.n 3)),
     .match_ (.n 2) [[.atom (.copy (.n 7) (.n 0))], [.atom (.copy (.n 7) (.n 1))]],
-    .atom (.keccak (.n 7 :: List.replicate 12 (.n 0)) [.n 8, .n 9] ⟨0, 8⟩),
+    .atom (.keccak (.n 7 :: List.replicate 11 (.n 0)) [.n 8, .n 9] ⟨0, 7⟩),
     .atom (.assertEq (.n 8) (.n 1)), .ret [.n 8]]
 
 /-- Its reference function. -/
@@ -962,7 +962,7 @@ def r : Func N where
   params := [.a, .b]
   body := [.range (.v .x) (.v .y) (.v .t1) (.v .t2) (.const (word 2 0)),
     .match_ (.v .x) [[.eq (.v .m) (.v .a)], [.eq (.v .m) (.v .b)]],
-    .keccak (.v .m :: List.replicate 12 (.v .a)) [.v .o, .v .o2] ⟨0, 8⟩,
+    .keccak (.v .m :: List.replicate 11 (.v .a)) [.v .o, .v .o2] ⟨0, 7⟩,
     .eq (.v .o) (.v .b)]
   rets := [.v .o]
 
@@ -1008,7 +1008,7 @@ example : Linked f (mutant (List.map fun
 example : Linked f (mutant List.dropLast) = false := by decide +kernel
 
 example : Linked f (mutant (List.map fun
-    | .keccak ms os _ => .keccak ms os ⟨1, 8⟩
+    | .keccak ms os _ => .keccak ms os ⟨1, 7⟩
     | c => c)) = false := by decide +kernel
 
 example : Linked f (mutant (List.map fun
@@ -1029,7 +1029,7 @@ example : Linked (fm fun b => b.take 6 ++ [.atom (.const (.n 0) (word 7 0))] ++ 
     false := by decide +kernel
 
 example : Linked f (mutant (List.map fun
-    | .keccak ms os _ => .keccak ms os ⟨0, 10⟩
+    | .keccak ms os _ => .keccak ms os ⟨0, 9⟩
     | c => c)) = false := by decide +kernel
 
 /-- The assertion's second operand changed. -/
@@ -1139,22 +1139,22 @@ instance : Coded SN where
     | .msg i => 4 * i | .tk j => 4 * j + 1 | .sp j => 4 * j + 2 | .o j => 4 * j + 3
 
 /-- `keccak_cells(msg, out)`, nine cells into two, lowered as the compiler lowers it: cell `8` in two halves,
-`lo + y · hi`; block `0` reads the first eight cells, `lo` and the zero capacity (the padding run `[0x01, 0, 0, 0, 0]`)
+`lo + y · hi`; block `0` reads the first eight cells, `lo` and the zero capacity (the padding run `[0x01, 0, 0, 0]`)
 and writes its state, in layout `1`; block `1` reads `hi` and the padding (`0x01` at byte `144`, `0x80` at byte `271`)
 added to the state's rate words, the state's capacity, and writes the digest. -/
 def f (pad : E := word 0 9223372036854775808) : Fn where
   id := 0
   params := (List.range 9).map .n
   body := [.atom (.const (.n 9) (word 1 0)), .atom (.const (.n 10) 0), .atom (.const (.n 11) 0),
-    .atom (.const (.n 12) 0), .atom (.const (.n 13) 0),
+    .atom (.const (.n 12) 0),
     .atom (.hint (.limbs (.n 8) [.n 14, .n 15])), .atom (.const (.n 16) (word 0 1)),
     .atom (.mul (.n 17) (.n 16) (.n 15)), .atom (.add (.n 8) (.n 14) (.n 17)),
-    .atom (.keccak ((List.range 8).map .n ++ [.n 14, .n 10, .n 11, .n 12, .n 13])
-      ((List.range 13).map (.n <| · + 18)) ⟨0, 1⟩),
+    .atom (.keccak ((List.range 8).map .n ++ [.n 14, .n 10, .n 11, .n 12])
+      ((List.range 12).map (.n <| · + 18)) ⟨0, 1⟩),
     .atom (.add (.n 31) (.n 18) (.n 15)), .atom (.add (.n 32) (.n 19) (.n 9)),
     .atom (.const (.n 33) pad), .atom (.add (.n 34) (.n 26) (.n 33)),
-    .atom (.keccak [.n 31, .n 32, .n 20, .n 21, .n 22, .n 23, .n 24, .n 25, .n 34, .n 27, .n 28, .n 29, .n 30]
-      [.n 35, .n 36] ⟨1, 8⟩),
+    .atom (.keccak [.n 31, .n 32, .n 20, .n 21, .n 22, .n 23, .n 24, .n 25, .n 34, .n 27, .n 28, .n 29]
+      [.n 35, .n 36] ⟨1, 7⟩),
     .ret [.n 35, .n 36]]
 
 /-- Its reference function, the outputs `o0`, `o1`. -/
@@ -1187,7 +1187,7 @@ statement, cut in the branches and the arms. Cut at every statement, a let-bound
 the body or type, and a rule whose proof needs a let-variable's value, give the expected condition;
 and cuts that would tell apart two terms of one word (so `vc` computes without generalizing) give
 the same condition as no cuts. Two `KECCAK`s chained through a state: the first writes its
-thirteen words, the second reads them.
+twelve words, the second reads them.
 -/
 
 namespace LeanVMTests.Guest.Vc
@@ -1207,8 +1207,8 @@ noncomputable def body : List Stmt := [
   .atom (.assertInK (.n 2) (.n 3)),
   .atom (.frameAddr (.n 11) [.n 2, .n 5]),
   .atom (.touch (.n 12) (.n 11)),
-  .atom (.keccak [.n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 1, .n 1, .n 1, .n 1, .n 1] [.n 13, .n 14]
-    ⟨0, 8⟩),
+  .atom (.keccak [.n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 2, .n 3, .n 1, .n 1, .n 1, .n 1] [.n 13, .n 14]
+    ⟨0, 7⟩),
   .callIf (.n 13) 2 [.n 2],
   .dispatch (.n 14) [3, 4] [.n 2] [.n 15],
   .ite (.n 5) [.atom (.const (.n 16) 0)] [.atom (.mul (.n 16) (.n 5) (.n 6))],
@@ -1216,7 +1216,7 @@ noncomputable def body : List Stmt := [
 
 /-- The `KECCAK`'s output, the permuted state of the cells it reads. -/
 noncomputable abbrev bodyOut (x2 a : E) : KeccakState :=
-  keccakF1600 (stateOfCells (cellsOf [x2, word 1 0, x2, word 1 0, x2, word 1 0, x2, word 1 0, a, a, a, a, a])
+  keccakF1600 (stateOfCells (cellsOf [x2, word 1 0, x2, word 1 0, x2, word 1 0, x2, word 1 0, a, a, a, a])
     false)
 
 example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
@@ -1228,7 +1228,7 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets : List E) :
             ∃ x12, LoadHolds rd x11 0 x12 ∧
               x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧ x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧
               x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧ x2.limb 2 = 0 ∧ (word 1 0).limb 2 = 0 ∧
-              a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 1 = 0 ∧
+              a.limb 2 = 0 ∧ a.limb 2 = 0 ∧ a.limb 1 = 0 ∧
               IsInK (cellsOfState (bodyOut x2 a) false 0) ∧ (cellsOfState (bodyOut x2 a) false 0 ≠ 0 → C 2 [x2] []) ∧
               ∃ x15, (∃ j, cellsOfState (bodyOut x2 a) false 1 = ofK (addressOfIndex j) ∧
                   ∃ (_ : j < 2), C [3, 4][j] [x2] [x15]) ∧
@@ -1301,29 +1301,27 @@ example (C : CallRel) (rd : Reader) (p a : E) (rets rets' : List E) (h : rets = 
   same_cond
 
 noncomputable def sponge : List Stmt := [
-  .atom (.keccak [.n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0]
-    [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13] ⟨0, 1⟩),
-  .atom (.keccak [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13]
-    [.n 14, .n 16] ⟨1, 8⟩),
+  .atom (.keccak [.n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0]
+    [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12] ⟨0, 1⟩),
+  .atom (.keccak [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12]
+    [.n 14, .n 16] ⟨1, 7⟩),
   .ret [.n 14]]
 
 /-- The first `KECCAK`'s output cells, in layout `1`. -/
-noncomputable abbrev spongeSt (p : E) : Fin 13 → E :=
-  cellsOfState (keccakF1600 (stateOfCells (cellsOf [p, p, p, p, p, p, p, p, p, p, p, p, p]) false)) true
+noncomputable abbrev spongeSt (p : E) : Fin 12 → E :=
+  cellsOfState (keccakF1600 (stateOfCells (cellsOf [p, p, p, p, p, p, p, p, p, p, p, p]) false)) true
 
 example (C : CallRel) (rd : Reader) (p : E) (rets : List E) :
     Fn.Sem C rd ⟨0, [.n 0], sponge⟩ [p] rets ↔
       p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧
-      p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧
-      p.limb 2 = 0 ∧ p.limb 1 = 0 ∧
+      p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 2 = 0 ∧ p.limb 1 = 0 ∧
       (spongeSt p 0).limb 2 = 0 ∧ (spongeSt p 1).limb 2 = 0 ∧ (spongeSt p 2).limb 2 = 0 ∧
       (spongeSt p 3).limb 2 = 0 ∧ (spongeSt p 4).limb 2 = 0 ∧ (spongeSt p 5).limb 2 = 0 ∧
       (spongeSt p 6).limb 2 = 0 ∧ (spongeSt p 7).limb 2 = 0 ∧ (spongeSt p 8).limb 2 = 0 ∧
-      (spongeSt p 9).limb 2 = 0 ∧ (spongeSt p 10).limb 2 = 0 ∧ (spongeSt p 11).limb 2 = 0 ∧
-      (spongeSt p 12).limb 2 = 0 ∧ (spongeSt p 0).limb 1 = 0 ∧
+      (spongeSt p 11).limb 2 = 0 ∧ (spongeSt p 0).limb 1 = 0 ∧
       [cellsOfState (keccakF1600 (stateOfCells (cellsOf [spongeSt p 0, spongeSt p 1, spongeSt p 2,
         spongeSt p 3, spongeSt p 4, spongeSt p 5, spongeSt p 6, spongeSt p 7, spongeSt p 8, spongeSt p 9,
-        spongeSt p 10, spongeSt p 11, spongeSt p 12]) true)) false 0] = rets := by
+        spongeSt p 10, spongeSt p 11]) true)) false 0] = rets := by
   vc
   with_reducible exact Iff.rfl
 
@@ -1516,7 +1514,7 @@ def pending : List (E × ℕ) :=
   [(E.ofLimbs (K.ofBits 5) (K.ofBits 6) 0, 1),
     (E.ofLimbs (K.ofBits 8) 0 0, 4)]
 
--- `stateOfCells_duplex`: the rate cells in layout `0`, `s1`'s cells `8..12`.
+-- `stateOfCells_duplex`: the rate cells in layout `0`, `s1`'s cells `8..11`.
 #guard stateOfCells (duplexCells s1 pending) false = Compile.duplexInput ⟨s1, pending, none⟩
 -- `rateCell_scalar`: a scalar's cells are the scalar and its tag in the `y` limb.
 #guard (rateCell pending 2, rateCell pending 3) = scalarCells (pending.getD 1 (0, 0)).1 4
@@ -1534,18 +1532,18 @@ open LeanVM.Core in
 -- `keccak([a0, a1], [b0, b1], out)`: one fresh block, the 64 bytes, the padding's `0x01`, zeros,
 -- the ninth word the constant `0x80 << 56`, the zero capacity.
 example {a0 a1 b0 b1 o0 o1 : E}
-    (hK : KeccakHolds ⟨0, 8⟩ [a0, a1, b0, b1, LeanVM.Core.word 1 0, 0, 0, 0,
-      LeanVM.Core.word 9223372036854775808 0, 0, 0, 0, 0] [o0, o1]) :
+    (hK : KeccakHolds ⟨0, 7⟩ [a0, a1, b0, b1, LeanVM.Core.word 1 0, 0, 0, 0,
+      LeanVM.Core.word 9223372036854775808 0, 0, 0, 0] [o0, o1]) :
     (o0, o1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) :=
   LeanVM.Guest.Ref.hash2_pair ⟨rfl, rfl, hK⟩
 
 open LeanVM.Core in
--- `fs_pack(rate, 0, x, DS_OBSERVE)` then the duplex step over the state `S`, its cells `8..12` kept.
+-- `fs_pack(rate, 0, x, DS_OBSERVE)` then the duplex step over the state `S`, its cells `8..11` kept.
 example {S : KeccakState} {x : E} {outs : List E}
     (hK : KeccakHolds ⟨0, 0⟩ [E.ofLimbs (x.limb 0) (x.limb 1) 0,
       E.ofLimbs (x.limb 2) (K.ofBits 1) 0, 0, 0, 0, 0, 0, 0,
-      cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10, cellsOfState S false 11,
-      cellsOfState S false 12] outs) :
+      cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10, cellsOfState S false 11]
+      outs) :
     KeccakWrites ⟨0, 0⟩ (keccakF1600 (Compile.duplexInput ⟨S, [(x, 1)], none⟩)) outs := by
   have h01 := rateCell_scalar [(x, 1)] 0 (by simp)
   simp only [Nat.mul_zero, Nat.zero_add, List.getElem_cons_zero, scalarCells, Prod.mk.injEq] at h01

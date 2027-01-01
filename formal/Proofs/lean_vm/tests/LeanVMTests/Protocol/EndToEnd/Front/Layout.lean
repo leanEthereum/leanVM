@@ -191,7 +191,7 @@ def limbBytes (runs : List (ℕ × ℕ)) (range : ℕ × ℕ) (i : ℕ) : Option
 def wordLimb (range : ℕ × ℕ) (i : ℕ) : List ℕ :=
   ((List.range' range.1 (range.2 - range.1)).drop (8 * i)).take 8
 
-#guard KeccakInputLayout.all.all fun layout ↦ (List.range 13).all fun c ↦ (List.range 3).all fun i ↦
+#guard KeccakInputLayout.all.all fun layout ↦ (List.range 12).all fun c ↦ (List.range 3).all fun i ↦
   limbBytes inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
 #guard KeccakOutputLayout.all.all fun layout ↦ layout.ranges.all fun range ↦ (List.range 3).all fun i ↦
   limbBytes outputRuns range i = some (wordLimb range i)

@@ -219,7 +219,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [15, 15, 8, 13, 14, 191, 5, 15] := by decide +kernel
+example : components.map Component.width = [15, 15, 8, 13, 14, 187, 5, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their `assert` expressions' widths are checked below. The memory and
@@ -266,13 +266,13 @@ example : [opcodeComponent xorTable, opcodeComponent mulTable, opcodeComponent s
     bytecodeComponent prog0].all fun c ↦ decide (UnitMultiplicities c) := by
   decide +kernel
 
--- `KECCAK`'s are too, but for the twelve gated pulls (Clean's `pullIf`, multiplicity the gate): the
--- writes of output words `1` to `12`. The M3 table flushes them unconditionally, as the Rust does.
--- Fifty-six interactions in all: the state step, the bytecode, thirteen reads and thirteen
+-- `KECCAK`'s are too, but for the eleven gated pulls (Clean's `pullIf`, multiplicity the gate): the
+-- writes of output words `1` to `11`. The M3 table flushes them unconditionally, as the Rust does.
+-- Fifty-two interactions in all: the state step, the bytecode, twelve reads and twelve
 -- writes, each a pair. Compiled: the kernel does not unfold the `KECCAK` table's interactions.
 #guard ((opcodeComponent keccakTable).rowOperations.interactions.filter fun i ↦
-    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 12
-#guard (opcodeComponent keccakTable).rowOperations.interactions.length = 56
+    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 11
+#guard (opcodeComponent keccakTable).rowOperations.interactions.length = 52
 example : (opcodeComponent xorTable).rowOperations.interactions.all fun i ↦
     decide (i.mult.constValue = some 1) := by
   decide +kernel
