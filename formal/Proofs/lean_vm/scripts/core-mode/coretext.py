@@ -214,7 +214,7 @@ def _word(e):
 def core_atom(e, env):
     """An atom as `Core.Atom`, values by number: `('const', x, word)`, `('add'|'mul', x, a, b)`, `('copy', x, a)`,
     `('load', p, o, w)`, `('assertEq', a, b)`, `('assertNe', a, b, c)`, `('rangeCheck', ...)`, `('assertInK', a, b)`,
-    `('keccak', ins, outs)` (`ins` the thirteen read values, `outs` the words written; the flags, which no generator
+    `('keccak', ins, outs)` (`ins` the twelve read values, `outs` the words written; the flags, which no generator
     reads, left out), `('frameAddr', x, xs)`, `('hint', core_hint)`, `('touch', p, o)`."""
     h, a = head(e)
     k = h[1:]
