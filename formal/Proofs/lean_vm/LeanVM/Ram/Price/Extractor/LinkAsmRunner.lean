@@ -27,9 +27,6 @@ A table read's price depends on the value it reads (`gLogD` decrements it), so t
 tables hold small values (`TableBelow`): from an empty table, `powTableD` writes indices.
 -/
 
--- the packed words' numbers go up to `2^2560`
-set_option exponentiation.threshold 4096
-
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor LeanVM.Ram
@@ -342,6 +339,7 @@ theorem sum_range_len (layout : KeccakInputLayout) :
   have h13 : layout.sizes.take 13 = layout.sizes := List.take_of_length_le (by revert layout; decide)
   exact (congrArg List.sum (layout.sizes_eq.symm.trans h13.symm)).trans layout.sum_sizes.2
 
+set_option exponentiation.threshold 2560 in
 /-- **The words, packed**, at most thirteen: each read twice at a price of at most `P`, its range,
 its number and its place in the number. -/
 theorem packWordsD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
@@ -398,6 +396,7 @@ theorem packWordsD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) 
     simp only [fetch, put, A] at *
     split_ifs <;> kit_omega [run_atoms]
 
+set_option exponentiation.threshold 1600 in
 /-- **A `KECCAK`'s input**: its words packed, then the number's lanes. -/
 theorem keccakInputD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
     {P : ℕ} (hp : ∀ c, pcells c ≤ P) :
@@ -422,6 +421,7 @@ theorem eqSomeB_price_le (o : Option E) (x : E) : eqSomeB.c0.price o x ≤ 300 :
   rw [eqSomeB.c0.price_eq]
   cases o <;> dsimp only <;> (try split_ifs) <;> kit_omega [run_atoms]
 
+set_option exponentiation.threshold 1600 in
 /-- A word written, off the output's number. -/
 theorem rangeWordD_price_le {n : ℕ} (hn : n < 2 ^ (64 * 25)) {r : ℕ × ℕ} (h1 : r.1 ≤ 200)
     (h2 : r.2 ≤ 200) (hr : r.2 - r.1 ≤ 24) : rangeWordD.c0.price n r ≤ 1200 := by
