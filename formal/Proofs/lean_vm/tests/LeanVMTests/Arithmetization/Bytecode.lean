@@ -10,13 +10,12 @@ meta import Fast.FieldCopy
 # Tests: the bytecode encoding
 
 One instruction per constructor, laid out by `entry` and read back by `decode` under compiled
-evaluation. The slot positions are
-pinned against the table of specification §8.1 (`08-end-to-end-protocol.tex`):
-`SET_CONSTANT`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven offsets at slots 4 to
-14 (`o_0, …, o_8, o_9, o_out`) and its flag word at slot 15. The flag word's bits and the opcode words are pinned against the specification's tables.
-The mutations at the end reject a `KECCAK` flag word of no valid combination, an unknown opcode,
-and a nonzero spare slot; `DEREF`'s slot 7 is also derived
-from `decode_eq_none_iff`, so the rejection is a theorem and not only an evaluation.
+evaluation. The slot positions are pinned against the table of specification §8.1
+(`08-end-to-end-protocol.tex`): `SET_CONSTANT`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven
+offsets at slots 4 to 14 (`o_0, …, o_8, o_9, o_out`) and its flag word at slot 15. So are the flag word's bits and the
+opcode words. The mutations at the end reject a `KECCAK` flag word that names no flags, an unknown opcode and a
+nonzero spare slot; `DEREF`'s slot 7 is also derived from `decode_eq_none_iff`, so the rejection is a theorem and not
+only an evaluation.
 
 Vector equalities are stated on word lists (`Vector.toList`), because core's `DecidableEq` for
 `Vector` is not exposed to module-system importers.
@@ -69,9 +68,10 @@ def keccakI : LeanIsaInstruction :=
   [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 9,
       addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
       addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
--- The flags' bits: `i` for input layout `i`, `8 + j` for output layout `j`.
-#guard ([0, 1, 2, 3, 4, 5, 6, 7].map fun input ↦ keccakFlagWord ⟨input, 8⟩) = (List.range 8).map fun k ↦ K.ofBits (2 ^ k + 2 ^ 16)
-#guard ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map fun output ↦ keccakFlagWord ⟨0, output⟩) = (List.range' 8 15).map fun k ↦ K.ofBits (1 + 2 ^ k)
+-- Every flag word: bit `i` for input layout `i`, bit `8 + j` for output layout `j`.
+#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 15
+#guard KeccakInputLayout.all.zipIdx.all fun (input, i) ↦ KeccakOutputLayout.all.zipIdx.all fun (output, j) ↦
+  keccakFlagWord ⟨input, output⟩ = K.ofBits (2 ^ i + 2 ^ (8 + j))
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
@@ -100,7 +100,6 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
 -- Every layout with every output layout round-trips through its word.
-#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 15
 #guard KeccakInputLayout.all.all fun input ↦ KeccakOutputLayout.all.all fun output ↦
   keccakFlags? (keccakFlagWord ⟨input, output⟩) == some ⟨input, output⟩
 

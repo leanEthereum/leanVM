@@ -195,7 +195,7 @@ def wordLimb (range : ℕ × ℕ) (i : ℕ) : List ℕ :=
 -- The lanes are placed at `0` and the runs past them: `limbColumns` is given both places.
 #guard KeccakInputLayout.all.all fun layout ↦ (List.range 13).all fun c ↦ (List.range 3).all fun i ↦
   limbBytes 0 25 inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
-#guard KeccakOutputLayout.all.all fun mode ↦ mode.ranges.all fun range ↦ (List.range 3).all fun i ↦
+#guard KeccakOutputLayout.all.all fun layout ↦ layout.ranges.all fun range ↦ (List.range 3).all fun i ↦
   limbBytes 0 25 outputRuns range i = some (wordLimb range i)
 
 end LeanVMTests.Protocol.EndToEnd.Front.Layout

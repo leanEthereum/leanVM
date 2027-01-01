@@ -66,13 +66,13 @@ example : prog.fetch 0 = none := prog.fetch_zero
 
 /-! ### Equality -/
 
-/-- The nine message offsets of a `KECCAK`. -/
+/-- The offsets `o_0` to `o_8` of a `KECCAK`. -/
 def msg : Vector K 9 := .ofFn fun c ↦ addressOfIndex c.val
 
 /-- A block in layout `0`, writing two words. -/
 def flagsA : KeccakFlags := ⟨0, 8⟩
 
-/-- A `KECCAK` with fixed capacity and output offsets. -/
+/-- A `KECCAK` with fixed `o_9` and `o_out`. -/
 def kc (om : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
   .keccak om (addressOfIndex 9) (addressOfIndex 13) flags
 
