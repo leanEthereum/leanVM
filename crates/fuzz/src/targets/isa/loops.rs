@@ -90,6 +90,12 @@ fn build(src: &mut Source, ctx: &Ctx) -> (Case, bool) {
     (finish(src, prog, main, public_input, false), alike)
 }
 
+/// Whether a call of function `f` runs a loop, its own or a callee's.
+fn runs_loop(prog: &Prog, f: usize) -> bool {
+    let run = &prog.funcs[f].per_run;
+    !run.loops.is_empty() || run.calls.iter().any(|&g| runs_loop(prog, g))
+}
+
 /// A loop run from `host`, which goes on past it: in `main`, its entries drawn here; in a function (`in_fn`), whose
 /// every call runs it, what one run pops. It calls functions below `funcs`.
 pub fn one_loop(
@@ -321,10 +327,10 @@ pub fn one_loop(
         if body.full() {
             break;
         }
-        // A call allocates its frame, and the nested loop's, per iteration: not in a long loop, whose memory would
-        // pass `MAX_TOUCH`.
-        if funcs > 0 && n < 1000 && src.chance(1, 8) {
-            let f = src.below(funcs);
+        // A call allocates its frame, and a nested loop's frames, per iteration: not in a long loop, whose memory
+        // would pass `MAX_TOUCH`.
+        let f = (funcs > 0 && n < 1000 && src.chance(1, 8)).then(|| src.below(funcs));
+        if let Some(f) = f.filter(|&f| n < 32 || !runs_loop(prog, f)) {
             body.call(src, prog, f, None);
         } else {
             body.step(src, prog);

@@ -111,8 +111,8 @@ impl Read {
 /// - a Merkle cap's node whose parent is not hashed (`verifyMerkleCap`, `MerklePaths.lean`; `leanPcsCap`), and node 0;
 ///   a cap flag no path reaches: cells 0 and 1, an unflagged cap leaf under a hashed parent; and a flagged internal
 ///   node's flag set to another nonzero value, since the guest reads a flag only as zero or not.
-/// - `wots_chain`: the start of a chain past the first two whose digit is the top one (`wotsChain`, `WotsC.lean`, reads
-///   it only for chains 0 and 1; the end rides the key's stream).
+/// - `wots_chain`: the start, a word a chain, of a chain whose digit is the top one: the chain is its own end, which
+///   rides the key's stream (`wotsChain`, `WotsC.lean`).
 /// - `child_mono`: another value than `g` for one that is not `g`, the guest reading it only as `g` or not
 ///   (`childClaimListDigest`, `StatementsAndClaimLists.lean`).
 /// - `da_pick`: without blobs, another slot holding the same DA digest, which the statement publishes alike: a child's
@@ -131,7 +131,7 @@ fn free(streams: &[(String, Vec<Vec<F192>>)], read: &Read, name: &str, e: usize,
         // Three cells a node from node 1; flags from node 2.
         "lean_pcs_caps" => entry("lean_pcs_cap_active").is_some_and(|flags| cap_node_free(&shifted(flags), 1 + c / 3)),
         "lean_pcs_cap_active" => entry(name).is_some_and(|flags| cap_flag_free(&shifted(flags), c + 2, new)),
-        "wots_chain" => c / 2 >= 2 && top_digits(streams, e).is_some_and(|top| top.get(c / 2) == Some(&true)),
+        "wots_chain" => top_digits(streams, e).is_some_and(|top| top.get(c) == Some(&true)),
         "child_mono" => {
             let g = F192::from(g_pow(1));
             entry(name).is_some_and(|mono| mono[c] != g && new != g)

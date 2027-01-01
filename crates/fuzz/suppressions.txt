@@ -2,3 +2,8 @@
 # `*` stands for any run of characters. A matching finding is still recorded, under `findings/suppressed/`, and does not
 # count toward `report --fail-on` or `replay --fail-on`. A campaign can add its own in `<out>/suppressions.txt`. Say why,
 # in a comment, above each line.
+
+# A mutated program can recurse without bound: the executor's memory image, dense to the highest touched cell, grows
+# toward `MAX_CELLS` (2^30 cells) until `StepLimit`, past the campaigns' `--mem-limit-mb`. Linear in the cells touched,
+# within the executor's bound; an honest prove in this target is capped at 2^20 cells.
+isa-random memory: resident set over

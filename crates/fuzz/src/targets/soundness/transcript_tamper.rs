@@ -4,12 +4,13 @@
 //! program's run, or one public input, under another statement's transcript, so only the checks that bind the
 //! statement can. The hook is in the build's own prover, so these proofs are made in the base tier. The prover may
 //! refuse or panic on its own forgery: a malicious prover owes nothing. A proof it gives must be rejected, by
-//! `verify_execution` for a leanVM proof and by `lean_pcs::verify` for a leanPCS opening.
+//! `verify_execution` for a leanVM proof and by `lean_pcs::verify` for a leanPCS opening, but when it forged nonces
+//! only: another nonce that passes the grind, which one in `2^bits` does, gives a valid proof of the true statement.
 
 use super::{draw, in_base, prove_in_base};
 use crate::honest::fixtures;
 use crate::mutate_proof::{Part, judge_forgery};
-use crate::{Ctx, Finding, Outcome, Source, catch};
+use crate::{Ctx, Finding, Outcome, Severity, Source, catch};
 use aggregation::OutputClaims;
 use aggregation::signers_cache::get_lean_sphincs_signers;
 use fiat_shamir_prover::tamper;
@@ -120,7 +121,12 @@ fn lean_vm(src: &mut Source, ctx: &Ctx) -> Outcome {
     let Some(honest) = draw(src, ctx)? else {
         return Ok(());
     };
-    let (forged, fired) = forgeries(src, &regions(honest));
+    let aims = regions(honest);
+    let (forged, fired) = forgeries(src, &aims);
+    // The last region is the nonces.
+    let nonces_only = forged
+        .iter()
+        .all(|f| aims.last().is_some_and(|nonces| nonces.indices.contains(&f.0)));
     let context = format!("{} at rate {}, forged {forged:?}", honest.name, honest.log_inv_rate);
     arm(forged, fired.clone());
     let proved = match honest.fixture {
@@ -158,12 +164,17 @@ fn lean_vm(src: &mut Source, ctx: &Ctx) -> Outcome {
         return Ok(());
     }
     match proof {
-        Proof::Vm(proof) => {
-            let error = judge_forgery(honest.program.bytecode(), &honest.public_input, &proof, &context)?;
-            ctx.note(format!("forged leanVM proof rejected {error:?}"));
-        }
+        Proof::Vm(proof) => match judge_forgery(honest.program.bytecode(), &honest.public_input, &proof, &context) {
+            Ok(error) => ctx.note(format!("forged leanVM proof rejected {error:?}")),
+            Err(f) if nonces_only && f.severity == Severity::Critical => ctx.note("forged nonces pass the grind"),
+            Err(f) => return Err(f),
+        },
         Proof::Aggregate(claims, proof) => {
             if catch(|| proof.verify(&claims)).map_err(|f| f.in_context(&context))? {
+                if nonces_only {
+                    ctx.note("forged nonces pass the grind");
+                    return Ok(());
+                }
                 return Err(Finding::critical("soundness: a forged guest proof verifies", context));
             }
             ctx.note("forged guest proof rejected");
@@ -199,6 +210,7 @@ fn lean_pcs(src: &mut Source, ctx: &Ctx) -> Outcome {
         },
     ];
     let (forged, fired) = forgeries(src, &aims);
+    let nonces_only = forged.iter().all(|f| sent[f.0] == Part::Nonce);
     let context = format!("leanPCS opening of 2^{n} words, forged {forged:?}");
     arm(forged, fired.clone());
     let opened = in_base(|| lean_pcs::open(lean_pcs::commit(words), &point));
@@ -212,6 +224,10 @@ fn lean_pcs(src: &mut Source, ctx: &Ctx) -> Outcome {
         return Ok(());
     }
     if catch(|| lean_pcs::verify(&claim, &proof)).map_err(|f| f.in_context(&context))? {
+        if nonces_only {
+            ctx.note("forged nonces pass the grind");
+            return Ok(());
+        }
         return Err(Finding::critical(
             "soundness: a forged leanPCS opening verifies",
             context,
