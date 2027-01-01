@@ -43,9 +43,9 @@ variable {rd : Reader} {σ : Val}
 /-- The padding run a walk emits, at its cells. -/
 theorem WV.pad_of_vals {W : WV} {A : ℕ}
     (hv : ∀ o < W.len true, σ (.n (A + o)) = W.val true o) :
-    σ (.n (oqBd W.s A + 4)) = word 1 0 ∧ ∀ i < 4, σ (.n (oqBd W.s A + 4 + 1 + i)) = word 0 0 := by
-  have h : ∀ k < 5, σ (.n (oqBd W.s A + 4 + k)) =
-      [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
+    σ (.n (oqBd W.s A + 4)) = word 1 0 ∧ ∀ i < 3, σ (.n (oqBd W.s A + 4 + 1 + i)) = word 0 0 := by
+  have h : ∀ k < 4, σ (.n (oqBd W.s A + 4 + k)) =
+      [word 1 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
     rw [show oqBd W.s A + 4 + k = A + (W.mid + (7 + k)) by rw [W.oqBd_eq]; omega,
       hv _ (by simp only [WV.len, WV.tieAt, WV.hoAt, padN]; omega), WV.val,
       ite_neg' (by omega), ite_pos' (by simp only [WV.hoAt, padN]; omega),

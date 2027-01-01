@@ -244,7 +244,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 3 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw] ⊆ _
       simp [List.subset_def]
-    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 26 MemPull.toRaw ++
+    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 24 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw] ⊆ _
       simp [List.subset_def]
     · show [MemPull.toRaw] ++ [MemPush.toRaw] ⊆ _

@@ -47,7 +47,7 @@ def LpAtOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop
     (∀ fp, ∀ k < S * (192 / d), RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
     (∀ fp, ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧
       RegionL (Lin fp) i) →
-    (∀ fp, ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧
+    (∀ fp, ∀ o, 8 ≤ o → o < 12 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧
       RegionL (Lin fp) i) →
     (∀ fp rd, LowDef κ rd → MemL rd (Lin fp) → PtrAt rd t0 S0 ∧
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd) →

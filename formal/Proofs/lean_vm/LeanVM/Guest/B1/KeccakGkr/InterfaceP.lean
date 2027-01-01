@@ -30,7 +30,7 @@ Its callees:
 | `verify_keccak` | `verifyKeccak`, then the full queue permuted |
 
 A sponge travels as one word, a pointer to its last permutation's state (`PtrOf`). The meaning of
-`keccak_plain_rounds` is its relation, its first permutation continuing the sponge of the five
+`keccak_plain_rounds` is its relation, its first permutation continuing the sponge of the four
 words it loads (`CapAt`, `Fs.ofWords`), and `MeaningPlainRounds.sound` gives the specification's
 rounds through a pointer naming the carried sponge. The meanings of `keccak_layer` and
 `verify_keccak` are their soundness through such a pointer.
@@ -133,7 +133,7 @@ theorem plainRun_pend (c : E × E) (rest : List (E × E)) (v : E) (s : Fs) :
       ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze.2
 
 /-- **`keccak_plain_rounds(fs0, cursor, value, point, n)`**, `n ≥ 1`: the `n` rounds'
-words `c₀`, `c₂` at the cursor, from the sponge of the five words loaded through `fs0` and the
+words `c₀`, `c₂` at the cursor, from the sponge of the four words loaded through `fs0` and the
 claim `value` (`plainRun`), the challenges stored at `point`; it returns a pointer to the final
 state, the cursor `2n` words on and the final claim. -/
 def MeaningPlainRounds (n : ℕ) (rd : Reader) : List E → List E → Prop

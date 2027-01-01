@@ -16,7 +16,7 @@ mod stats;
 mod text;
 
 pub use disassemble::disassemble;
-pub use keccak::{Limbs, keccak_input, keccak_writes};
+pub use keccak::{Limbs, keccak_input, keccak_writes, state_words};
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use stats::Stats;
@@ -109,8 +109,8 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes the thirteen words read hold, those at
-    /// the ten offsets `o` and the three after the last, as the input layout says. The words from `out` on hold the
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes the twelve words read hold, those at
+    /// the ten offsets `o` and the two after the last, as the input layout says. The words from `out` on hold the
     /// first bytes of its output, as the output layout says. The prover proves the relation by its Keccak reduction.
     Keccak {
         o: [u32; KECCAK_O9 + 1],

@@ -35,7 +35,7 @@ import Mathlib.Tactic.FinCases
   `seedState_eq`: it is `Batch.batchSeed`;
 * row `0`'s rate cells (the count and three zeros, `fs_pack_cell`) and the guarded loop
   `aggregate_claims_loop0`;
-* the last row (`AggRowV`): its waiting cells permuted over the five words loaded through its
+* the last row (`AggRowV`): its waiting cells permuted over the four words loaded through its
   pointer;
 * `λ = cell₀ + y²·cell₁` of that permutation (`challenge_from_state`), record `0` of `bc_chain`,
   the guarded loop `aggregate_claims_loop1`, `batch_sumcheck__L23` from the address of that
@@ -60,16 +60,16 @@ noncomputable def aggFn : Fn :=
     params := (fn% «aggregate_claims»).params ++
       [.n (val% «aggregate_claims» "bc_msgs"), .n (val% «aggregate_claims» "bytecode_star")] }
 
-/-- The seed's thirteen cells: the batching label digest's two cells, then zeros. -/
+/-- The seed's twelve cells: the batching label digest's two cells, then zeros. -/
 def seedWords : List E :=
   [word 3225554803577962359 10440387594429029835, word 3141269080130101615 2858618447650156248,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 /-- The state the seed's permutation writes (`keccak_cells(..., final=0)`, the state written
 whole). -/
 def seedState : KeccakState := keccakF1600 (stateOfCells (cellsOf seedWords) false)
 
-/-- The last absorbing row at `P` permuted (its pointer, its eight cells, the five words loaded
+/-- The last absorbing row at `P` permuted (its pointer, its eight cells, the four words loaded
 through the pointer), its state given to `K`. -/
 def AggRowV (rd : Reader) (P : E) (K : KeccakState → Prop) : Prop :=
   ∃ q, LoadHolds rd P 0 q ∧

@@ -25,7 +25,7 @@ list `vals`, piece by piece as `oqLoop0A` numbers them:
 
 * the row's cells (`cell`: `E.ofLimbs` of two words, the top limb zero);
 * the halves of the cells the leaf hash's blocks share (`halfL`);
-* the padding run `1, 0, 0, 0, 0` when emitted;
+* the padding run `1, 0, 0, 0` when emitted;
 * the leaf hash: per block the XORed inputs and the permutation's output (`leafV`);
 * the lanes (`splitVals`): per pair of lanes the ten values of `oqSplitT` (`splitL`);
 * the dot product with the eq table (`dotVals`): the entries, the products and the sums, the last
@@ -142,7 +142,7 @@ def halfL (j : ℕ) : List E :=
 def halfVals : List E := (List.range (d.s.B / 2)).flatMap d.halfL
 
 /-- The padding run's values, when emitted. -/
-def padVals : List E := if d.emit then [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0] else []
+def padVals : List E := if d.emit then [word 1 0, word 0 0, word 0 0, word 0 0] else []
 
 /-! ### The leaf hash -/
 
@@ -158,32 +158,32 @@ def W (k c : ℕ) : E :=
   else d.P (17 * k / 2 + c)
 
 /-- The leaf hash's state before block `k`, as the cells block `k - 1` writes (`leafOutCell`). -/
-def leafO : ℕ → Fin 13 → E
+def leafO : ℕ → Fin 12 → E
   | 0, _ => 0
-  | k + 1, c => leafOutCell (absorbFlags 8 d.s.B k) (keccakF1600 (stateOfCells (fun c' ↦
+  | k + 1, c => leafOutCell (absorbFlags 7 d.s.B k) (keccakF1600 (stateOfCells (fun c' ↦
       if k = 0 then (if c'.val < 9 then d.W 0 c'.val else 0)
       else if c'.val < 9 then leafO k c' + d.W k c'.val else leafO k c')
       (inLayout k))) c.val
 
 /-- The cells the leaf's block `k` reads. -/
-def leafI (k : ℕ) (c : Fin 13) : E :=
+def leafI (k : ℕ) (c : Fin 12) : E :=
   if k = 0 then (if c.val < 9 then d.W 0 c.val else 0)
   else if c.val < 9 then d.leafO k c + d.W k c.val else d.leafO k c
 
 /-- The leaf hash's value at offset `i`: block `0`'s outputs, then per block the XORed inputs (the
 last's padding constant before its cell `8`) and the outputs. -/
 def leafV (i : ℕ) : E :=
-  if i < 13 then d.leafO 1 (Fin.ofNat 13 i)
+  if i < 12 then d.leafO 1 (Fin.ofNat 12 i)
   else
-    let k := min ((i - 13) / 22 + 1) (d.s.B - 1)
-    let r := i - (13 + (k - 1) * 22)
+    let k := min ((i - 12) / 21 + 1) (d.s.B - 1)
+    let r := i - (12 + (k - 1) * 21)
     if k + 1 = d.s.B then
-      (if r < 8 then d.leafI k (Fin.ofNat 13 r)
+      (if r < 8 then d.leafI k (Fin.ofNat 12 r)
         else if r = 8 then d.P d.s.lc
         else if r = 9 then d.leafI k 8
-        else d.leafO (k + 1) (Fin.ofNat 13 (r - 10)))
+        else d.leafO (k + 1) (Fin.ofNat 12 (r - 10)))
     else
-      (if r < 9 then d.leafI k (Fin.ofNat 13 r) else d.leafO (k + 1) (Fin.ofNat 13 (r - 9)))
+      (if r < 9 then d.leafI k (Fin.ofNat 12 r) else d.leafO (k + 1) (Fin.ofNat 12 (r - 9)))
 
 /-- The leaf hash's values. -/
 def leafVals : List E := (List.range d.s.chainLen).map d.leafV
@@ -258,7 +258,7 @@ theorem halfL_length (j : ℕ) : (d.halfL j).length = 4 := rfl
 theorem halfVals_length : d.halfVals.length = 4 * (d.s.B / 2) :=
   length_flatMap_const _ d.halfL_length _
 
-theorem padVals_length : d.padVals.length = if d.emit then 5 else 0 := by
+theorem padVals_length : d.padVals.length = if d.emit then 4 else 0 := by
   unfold padVals; split <;> rfl
 
 theorem leafVals_length : d.leafVals.length = d.s.chainLen := by simp [leafVals]
@@ -299,9 +299,9 @@ theorem val_half {j r : ℕ} (hj : j < d.s.B / 2) (hr : r < 4) : d.val (d.k1 + 4
     vals_eq, List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left, List.getD_append _ _ _ _ (by omega)]
   exact getD_flatMap_const _ d.halfL_length 0 hj hr
 
-theorem val_pad (he : d.emit = true) {i : ℕ} (hi : i < 5) :
-    d.val (d.k2 + i) = [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD i 0 := by
-  have hl : d.padVals.length = 5 := by rw [padVals_length, he]; rfl
+theorem val_pad (he : d.emit = true) {i : ℕ} (hi : i < 4) :
+    d.val (d.k2 + i) = [word 1 0, word 0 0, word 0 0, word 0 0].getD i 0 := by
+  have hl : d.padVals.length = 4 := by rw [padVals_length, he]; rfl
   rw [k2_eq, k1_eq, show d.b + d.rowVals.length + d.halfVals.length + i =
       d.b + (d.rowVals.length + (d.halfVals.length + i)) by omega, val_add, vals_eq,
     List.getD_append_right _ _ _ _ (by omega), Nat.add_sub_cancel_left,

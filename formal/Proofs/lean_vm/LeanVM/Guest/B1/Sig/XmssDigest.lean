@@ -95,18 +95,18 @@ theorem digest_row (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg.b
     rw [hb] at this
     rw [length_bigEndian]
     exact this.trans (congrArg _ (by decide))
-  have hrow := digestRow_iff c.words c.ok c.rn_lt (w := 9) (outs := [ρ .dig]) (r0 := ρ (.rnd 0))
+  have hrow := digestRow_iff c.words c.ok c.rn_lt (w := 8) (outs := [ρ .dig]) (r0 := ρ (.rnd 0))
     (frame := wordN (guest_const% LX_FRAME)) (f := xFrameF) (D := D) (by decide +kernel) (by omega) (by decide +kernel)
     htl (by rw [xFrame_bytes, hD, xDigestInput, LeanXmss.framedMessage, hm]; simp only [List.append_assoc])
   have hins : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] ++ zeroRun).map
       (Tm.eval ρ) = digestWords (fun i ↦ ρ (.h i)) (ρ (.rnd 0)) (ρ (.rnd 1)) (word (2 ^ 32 * xFrameF) 0)
-        (wordN (guest_const% LX_FRAME)) (word (be4 e + 2 ^ 32) 0) ++ [0, 0, 0, 0] := by
+        (wordN (guest_const% LX_FRAME)) (word (be4 e + 2 ^ 32) 0) ++ [0, 0, 0] := by
     rw [← xFrame0_word, ← c.tail_eval]
     rfl
   refine (and_iff_right rfl).trans ((and_iff_right rfl).trans ?_)
   rw [hins]
   refine hrow.trans (and_congr_right fun _ ↦ ?_)
-  rw [keccakWrites_9 rfl, outputValue_eq_take, ← keccak256_one _ hlen]
+  rw [keccakWrites_8 rfl, outputValue_eq_take, ← keccak256_one _ hlen]
   rfl
 
 end XmssWords

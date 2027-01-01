@@ -104,14 +104,14 @@ def cmlRef (k : ℕ) : Func CmName where
   params := [.rcd, .ent, .mark, .limit]
   body := if k = 0 then
       recLoads .rc (.v .rcd) 0 ++ absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 8 ++
+          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 7 ++
         [.load (.v .slot0) (.v .rcd) keccakState] ++ cmlEnd (.v .slot0)
     else
       [.load (.v .slot0) (.v .rcd) keccakState] ++
         unroll 0 k cmlClaim ++ recLoads .rc (.v .rcd) 0 ++
         absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
           (appR (cmlMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k))
-          [.v (.out 0), .v (.out 1)] 8 ++
+          [.v (.out 0), .v (.out 1)] 7 ++
         cmlEnd (.mul (cmlSlot k) (.const (word (slotStep k) 0)))
   rets := [.v (.out 0), .v (.out 1)]
 
@@ -136,11 +136,11 @@ gaps `gaps` (`MonoClaimAt`), whose `CLAIM_CELLS · k` cells are hashed from `ini
 def MonoLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [rec, ent, mark, limit], [d0, d1] => ∃ init, RecAt rd rec init ∧ ∃ slot0,
       LoadHolds rd rec keccakState slot0 ∧
-      if k = 0 then ChainR init (padCells [0] 0) 1 8 [d0, d1] ∧
+      if k = 0 then ChainR init (padCells [0] 0) 1 7 [d0, d1] ∧
         ∃ q, slot0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
       else ∃ gaps cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd slot0 mark gaps j cells) ∧
-        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8
+        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7
           [d0, d1] ∧
         ∃ q, slotW slot0 gaps k * word (slotStep k) 0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
   | _, _ => False
@@ -205,7 +205,7 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
       ∃ cells : List E, cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd (ρ .slot0) (ρ .mark) (gapsOf ρ k) j cells) ∧
         ChainR ((recTms .rc).map (Tm.eval ρ)) (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k))
-          8 [ρ (.out 0), ρ (.out 1)] ∧
+          7 [ρ (.out 0), ρ (.out 1)] ∧
         ∃ q, slotW (ρ .slot0) (gapsOf ρ k) k * word (slotStep k) 0 = q * ρ .ent ∧ RangeChecked rd q (ρ .limit ^ slotCells) := by
   simp only [cmlRef, ite_eq_right hk] at hb
   have hG : ∀ j, j < k → ρ (.gap j) = (gapsOf ρ k).getD j 0 := fun j hj => (gapsOf_getD ρ hj).symm
@@ -241,11 +241,11 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
 def MonoLastAt (k : ℕ) (rd : Reader) (gaps : List E) : List E → List E → Prop
   | [rec, ent, mark, limit], [d0, d1] => ∃ init, RecAt rd rec init ∧ ∃ slot0,
       LoadHolds rd rec keccakState slot0 ∧
-      if k = 0 then ChainR init (padCells [0] 0) 1 8 [d0, d1] ∧
+      if k = 0 then ChainR init (padCells [0] 0) 1 7 [d0, d1] ∧
         ∃ q, slot0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
       else ∃ cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd slot0 mark gaps j cells) ∧
-        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8
+        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7
           [d0, d1] ∧
         ∃ q, slotW slot0 gaps k * word (slotStep k) 0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
   | _, _ => False

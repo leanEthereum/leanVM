@@ -227,12 +227,12 @@ theorem adrsW_holds {z : ℕ} (hz : z < 256) (v : ℕ) : WordHolds 8 (wordN (adr
 theorem adrsW_bytes {z : ℕ} (hz : z < 256) (v : ℕ) :
     firstBytes 8 (wordN (adrsW z v)) = HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 v := (adrsW_word hz v).2
 
-/-- **The hint `indexWord v` is `adrs_words(0, v)`.** -/
-theorem indexWord_eq (v : ℕ) : Prover.indexWord v = wordN (adrsW 0 v) := by
-  rw [wordN_eq, adrsW_eq, Nat.zero_mul, Nat.zero_add, Prover.indexWord_low, lowBytesWord_eq_leNat,
-    List.take_of_length_le (by simp), leNat_append, leNat_bigEndian_four, List.length_replicate,
-    show leNat (List.replicate 4 0) = 0 from rfl, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num, zero_add,
-    word_eq0 (by have := be4_lt v; omega)]
+/-- **The hint `addressWord z v` is `adrs_words(z, v)`.** -/
+theorem addressWord_eq {z : ℕ} (hz : z < 256) (v : ℕ) : Prover.addressWord z v = wordN (adrsW z v) := by
+  have h1 := be4_lt v
+  rw [wordN_eq, adrsW_eq, Prover.addressWord_low, lowBytesWord_eq_leNat, List.take_of_length_le (by simp), leNat_append,
+    leNat_bigEndian_four, leNat_bigEndian_four, length_bigEndian, be4_small hz, show (256 : ℕ) ^ 4 = 2 ^ 32 by norm_num,
+    word_eq0 (by omega), Nat.mul_comm z]
 
 /-- **A node's address words are linear in the second**: an arm's constant and the hinted words that the
 other arms pin add up to the node's. -/
@@ -240,6 +240,11 @@ theorem wordN_adrsW_add {z : ℕ} (hz : z < 256) (a b : ℕ) :
     wordN (adrsW z a) + wordN (adrsW 0 b) = wordN (adrsW z (a ^^^ b)) := by
   rw [wordN_add, adrsW_eq, adrsW_eq, adrsW_eq, xor_nested (by omega) (by norm_num), be4_xor, Nat.zero_mul,
     Nat.xor_zero]
+
+/-- `wordN_adrsW_add`, `z` in the second part. -/
+theorem wordN_adrsW_add' {z : ℕ} (hz : z < 256) (a b : ℕ) :
+    wordN (adrsW 0 a) + wordN (adrsW z b) = wordN (adrsW z (a ^^^ b)) := by
+  rw [add_comm, wordN_adrsW_add hz, Nat.xor_comm]
 
 /-- **A row's prefix from its words' numbers**: word `0` is `P`'s first sixteen bytes, word `1` its last
 four and the address up to the key pair, word `2` the address words. The words hold their bytes. -/
@@ -318,15 +323,6 @@ theorem idx_xor {k0 k1 k2 k3 : ℕ} (h0 : k0 < 256) (h1 : k1 < 256) (h2 : k2 < 2
   rw [Nat.mul_comm k1, Nat.mul_comm k2, Nat.mul_comm k3, xor_lt_mul (s := 8 * 1) (q := k1) (by omega),
     xor_lt_mul (s := 8 * 2) (q := k2) (by omega), xor_lt_mul (s := 8 * 3) (q := k3) (by omega)]
 
-/-- A number at bit `k`, shifted right by `z ≤ k`. -/
-theorem mul_two_pow_div {c k z : ℕ} (h : z ≤ k) : c * 2 ^ k / 2 ^ z = c * 2 ^ (k - z) := by
-  rw [show c * 2 ^ k = c * 2 ^ (k - z) * 2 ^ z by rw [mul_assoc, ← pow_add, Nat.sub_add_cancel h]]
-  exact Nat.mul_div_cancel _ (Nat.two_pow_pos z)
-
-/-- A number at bit `k`, shifted right past it. -/
-theorem mul_two_pow_div_add (c k s : ℕ) : c * 2 ^ k / 2 ^ (k + s) = c / 2 ^ s := by
-  rw [pow_add, Nat.mul_comm c, Nat.mul_div_mul_left _ _ (Nat.two_pow_pos _)]
-
 /-- Window `m`'s bits, shifted past a node above them: nothing. -/
 theorem div_low {k m z : ℕ} (hk : k < 256) (hmz : 8 * m + 8 ≤ z) : k * 2 ^ (8 * m) / 2 ^ z = 0 := by
   apply Nat.div_eq_of_lt
@@ -334,35 +330,36 @@ theorem div_low {k m z : ℕ} (hk : k < 256) (hmz : 8 * m + 8 ≤ z) : k * 2 ^ (
     _ = 2 ^ (8 * m + 8) := by rw [← pow_add, Nat.add_comm]
     _ ≤ 2 ^ z := Nat.pow_le_pow_right (by norm_num) hmz
 
-/-- **A node's address word.** For node `z = 8 w + s` (`s ≤ 8`), the leaf index `e` given as its windows
-`b u = (e >> 8 u) % 256`, the arm's constant `adrs_words(z, b w >> s)` and the cells `q u` of the windows
-above, each pinned to `adrs_words(0, b u 2^(8 u - z))`, add up to the word of `adrs_words(z, e >> z)`. -/
-theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w s : ℕ} (hw : w < 4) (hs : s ≤ 8)
-    {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (adrsW 0 (b u * 2 ^ (8 * u - (8 * w + s))))) :
-    wordN (adrsW (8 * w + s) (b w / 2 ^ s)) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
-      wordN (adrsW (8 * w + s)
-        ((b 0 + 2 ^ 8 * b 1 + 2 ^ 16 * b 2 + 2 ^ 24 * b 3) / 2 ^ (8 * w + s))) := by
-  have hz : 8 * w + s < 256 := by omega
-  have h0 := hb 0 (by omega); have h1 := hb 1 (by omega); have h2 := hb 2 (by omega)
-  have hlow : 8 ≤ 8 * w + s → b 0 / 2 ^ (8 * w + s) = 0 := fun hz ↦ by simpa using div_low (m := 0) h0 hz
-  rw [idx_xor h0 h1 h2]
+/-- **A node's address word.** For node `z` of window `w`, `8 w < z ≤ 8 w + 8`, the leaf index `e` given as its windows
+`b u = (e >> 8 u) % 256`, the parts of window `w`, the arm's constant, and of the windows above, the cells `q u`, add
+up to the word of `adrs_words(z, e >> z)`. -/
+theorem nodeAddr_word {b : ℕ → ℕ} (hb : ∀ u, u < 4 → b u < 256) {w z : ℕ} (hw : w < 4) (h1 : 8 * w < z)
+    (h8 : z ≤ 8 * w + 8) {q : ℕ → E} (hq : ∀ u, w < u → u < 4 → q u = wordN (windowPart 4 8 u (b u) z)) :
+    wordN (windowPart 4 8 w (b w) z) + ∑ u ∈ Finset.Ico (w + 1) 4, q u =
+      wordN (adrsW z ((b 0 + 2 ^ 8 * b 1 + 2 ^ 16 * b 2 + 2 ^ 24 * b 3) / 2 ^ z)) := by
+  have hz : z < 256 := by omega
+  have h0 := hb 0 (by omega); have h1' := hb 1 (by omega); have h2 := hb 2 (by omega)
+  -- the parts of the windows below are shifted out
+  have hlow : ∀ u < w, b u * 2 ^ (8 * u) / 2 ^ z = 0 := fun u hu ↦ div_low (hb u (by omega)) (by omega)
+  rw [idx_xor h0 h1' h2, show b 0 = b 0 * 2 ^ (8 * 0) by simp]
   simp only [Nat.xor_div_two_pow]
   interval_cases w
-  · simp only [Finset.sum_Ico_eq_sum_range, Finset.sum_range_succ, Finset.sum_range_zero, zero_add, Nat.reduceSub,
-      Nat.reduceAdd]
-    rw [hq 1 (by omega) (by omega), hq 2 (by omega) (by omega), hq 3 (by omega) (by omega), ← add_assoc,
-      ← add_assoc, wordN_adrsW_add hz, wordN_adrsW_add hz, wordN_adrsW_add hz, mul_two_pow_div (by omega),
-      mul_two_pow_div (by omega), mul_two_pow_div (by omega), show 8 * 0 + s = s by omega]
-  · simp only [Finset.sum_Ico_eq_sum_range, Finset.sum_range_succ, Finset.sum_range_zero, zero_add, Nat.reduceSub,
-      Nat.reduceAdd]
-    rw [hq 2 (by omega) (by omega), hq 3 (by omega) (by omega), ← add_assoc, wordN_adrsW_add hz, wordN_adrsW_add hz,
-      hlow (by omega), mul_two_pow_div_add, mul_two_pow_div (by omega), mul_two_pow_div (by omega), Nat.zero_xor]
-  · simp only [Finset.sum_Ico_eq_sum_range, Finset.sum_range_succ, Finset.sum_range_zero, zero_add, Nat.reduceSub,
-      Nat.reduceAdd]
-    rw [hq 3 (by omega) (by omega), wordN_adrsW_add hz, hlow (by omega), div_low h1 (by omega), mul_two_pow_div_add,
-      mul_two_pow_div (by omega), Nat.zero_xor, Nat.zero_xor]
-  · rw [Finset.Ico_self, Finset.sum_empty, add_zero, hlow (by omega), div_low h1 (by omega), div_low h2 (by omega),
-      mul_two_pow_div_add, Nat.zero_xor, Nat.zero_xor, Nat.zero_xor]
+  · rw [show Finset.Ico (0 + 1) 4 = {1, 2, 3} by decide, Finset.sum_insert (by decide), Finset.sum_insert (by decide),
+      Finset.sum_singleton, hq 1 (by omega) (by omega), hq 2 (by omega) (by omega), hq 3 (by omega) (by omega),
+      ← add_assoc, ← add_assoc]
+    simp only [windowPart, Nat.reduceAdd, Nat.reduceEqDiff, ↓reduceIte]
+    rw [wordN_adrsW_add (by norm_num), wordN_adrsW_add (by norm_num), wordN_adrsW_add' hz]
+  · rw [show Finset.Ico (1 + 1) 4 = {2, 3} by decide, Finset.sum_insert (by decide), Finset.sum_singleton,
+      hq 2 (by omega) (by omega), hq 3 (by omega) (by omega), ← add_assoc, hlow 0 (by omega), Nat.zero_xor]
+    simp only [windowPart, Nat.reduceAdd, Nat.reduceEqDiff, ↓reduceIte]
+    rw [wordN_adrsW_add (by norm_num), wordN_adrsW_add' hz]
+  · rw [show Finset.Ico (2 + 1) 4 = {3} by decide, Finset.sum_singleton, hq 3 (by omega) (by omega),
+      hlow 0 (by omega), hlow 1 (by omega), Nat.zero_xor, Nat.zero_xor]
+    simp only [windowPart, Nat.reduceAdd, Nat.reduceEqDiff, ↓reduceIte]
+    rw [wordN_adrsW_add' hz]
+  · rw [Finset.Ico_self, Finset.sum_empty, add_zero, hlow 0 (by omega), hlow 1 (by omega), hlow 2 (by omega),
+      Nat.zero_xor, Nat.zero_xor, Nat.zero_xor]
+    rfl
 
 /-! ## leanXMSS's word `1` -/
 

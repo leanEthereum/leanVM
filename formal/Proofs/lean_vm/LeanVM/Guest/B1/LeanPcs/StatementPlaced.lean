@@ -360,7 +360,7 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
   have hsat := snRef_sat (rd := rd) fn_idx% «lean_pcs_pack» fn_idx% «lean_pcs_shake»
     (fun rd ↦ coreProgram.Rel rd fn_idx% «lean_pcs_pack»)
     (fun rd ↦ coreProgram.Rel rd fn_idx% «lean_pcs_shake») (last := last) h1 h16 hr htag hr' hpack hite
-    hkRel (limb2_cellN _ _) hsl
+    hkRel (limb2_cellN _ (by decide)) hsl
   obtain ⟨hp', -, hh⟩ := Map.checkC_bwd_at (m := snMap) (pos := []) (kret := fun r ↦ r = [])
     sn_linked rfl hsat rfl (sn_callsOk rd)
   have hdo : ∀ s ∈ snSel (k - 1), DispOk σ s := dispOk_of hnd

@@ -75,18 +75,18 @@ abbrev osCp (d s : ℕ) : Stmt := .atom (.copy (.n d) (.n s))
 /-- Values `k .. k + n - 1`. -/
 def osRun (k n : ℕ) : List V := (List.range n).map fun j ↦ .n (k + j)
 
-/-- The sponge's permutation (`fs_perm`) writing `out .. out + 12`: the `k` waiting scalars' rate
-cells `xs`, the padding run's zero `z` past them (`rateIns`), then the state's five cells
-`cap .. cap + 4`. -/
+/-- The sponge's permutation (`fs_perm`) writing `out .. out + 11`: the `k` waiting scalars' rate
+cells `xs`, the padding run's zero `z` past them (`rateIns`), then the state's four cells
+`cap .. cap + 3`. -/
 def osPerm (k : ℕ) (xs : List ℕ) (z cap out : ℕ) : Stmt :=
-  permA (rateIns k (xs.map V.n) z ++ osRun cap 5) (osRun out 13)
+  permA (rateIns k (xs.map V.n) z ++ osRun cap 4) (osRun out 12)
 
 /-- The padding run a frame's first permutation that reads a zero sets, at its
 first use: the statements, its first cell (its zeros follow) and the next free value. -/
 def osPad (pad : Option ℕ) (k : ℕ) : List Stmt × ℕ × ℕ :=
   match pad with
   | some p => ([], p, k)
-  | none => (padRunT k, k, k + 5)
+  | none => (padRunT k, k, k + 4)
 
 /-- `HeapBuf(g^e)` at `k`: its size `k`, its pointer `k + 1`. -/
 def osHeap (e k : ℕ) : List Stmt :=
@@ -393,15 +393,15 @@ def osHead (c : OsCfg) : List Stmt × OsSt :=
     osLanesChk c))))))))))),
    { k := osHeadK c, sp := 1, cb := osCur, co := 0, claim := 2, pad := none, mats := [] })
 
-/-- The sponge's state cells `8 .. 12` at `b .. b + 4`: under `run` copies of the run's cells, else
+/-- The sponge's state cells `8 .. 11` at `b .. b + 3`: under `run` copies of the run's cells, else
 loads through the pointer `sp`. -/
 def osStIn (run : Bool) (sp b : ℕ) : List Stmt :=
-  if run then (List.range 5).map fun j ↦ osCp (b + j) (sp + 8 + j) else stLoadT (.n sp) b
+  if run then (List.range 4).map fun j ↦ osCp (b + j) (sp + 8 + j) else stLoadT (.n sp) b
 
 /-- The sponge as a pointer value (`fs_ptr` materialized at a use): a run's address at the next free
 value, read through it from then on, or the pointer. -/
 def osPtr (s : OsSt) : List Stmt × OsSt :=
-  (if s.run then [addrT s.k (osRun s.sp 13)] else [],
+  (if s.run then [addrT s.k (osRun s.sp 12)] else [],
    { s with k := if s.run then s.k + 1 else s.k, sp := if s.run then s.k else s.sp, run := false })
 
 /-- `Y_SQ = y^2`, the challenge's weight of a permutation's second cell. -/
@@ -448,11 +448,11 @@ def osPackTop (cb co tag y : ℕ) : List Stmt :=
     osAdd (y + 6) y (y + 5), osCst (y + 7) (word 0 tag), osAdd (y + 8) (y + 3) (y + 7)]
 
 /-- The challenge and the proof-of-work lane of the permutation output at `J` (`challenge_lanes`),
-from `J + 13`: lane `3` (`split_limbs` of cell `1`) at `J + 16`, the challenge at `J + 19`. -/
+from `J + 12`: lane `3` (`split_limbs` of cell `1`) at `J + 15`, the challenge at `J + 18`. -/
 def osLanes2 (J : ℕ) : List Stmt :=
-  [.atom (.hint (.limbs (.n (J + 1)) [.n (J + 13)])), osAdd (J + 14) (J + 1) (J + 13), osCst (J + 15) yInvW,
-    osMul (J + 16) (J + 14) (J + 15), .atom (.assertInK (.n (J + 13)) (.n (J + 16))), osCst (J + 17) ySqW,
-    osMul (J + 18) (J + 17) (J + 1), osAdd (J + 19) J (J + 18)]
+  [.atom (.hint (.limbs (.n (J + 1)) [.n (J + 12)])), osAdd (J + 13) (J + 1) (J + 12), osCst (J + 14) yInvW,
+    osMul (J + 15) (J + 13) (J + 14), .atom (.assertInK (.n (J + 12)) (.n (J + 15))), osCst (J + 16) ySqW,
+    osMul (J + 17) (J + 16) (J + 1), osAdd (J + 18) J (J + 17)]
 
 /-- A non-final level's next commitment: the root's halves read at the cursor (`fs_next_cell`) into
 `level_roots`, permuted from the state's cells, the OOD point's first coordinate that output's
@@ -463,28 +463,28 @@ def osCommit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt 
   let b := s.k
   let cb := s.cb
   let co := s.co
-  let pd := osPad s.pad (b + 11)
+  let pd := osPad s.pad (b + 10)
   let z := pd.2.1 + 1
   let P := pd.2.2
-  let o0 := osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) { s with k := P + 17, pad := some pd.2.1 }
+  let o0 := osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) { s with k := P + 16, pad := some pd.2.1 }
   let q := o0.2.2.k
   let y := q + 1
   let n := y + 9
-  let J := n + 14
+  let J := n + 13
   ([osLd b cb co, osCp (b + 1) b, osCst (b + 2) (word 0 1),
       osLd (b + 3) cb (co + 1), osCp (b + 4) (b + 3), osCst (b + 5) (word 0 1),
       osLd b (osRoots c) (2 * lvl + 2), osLd (b + 3) (osRoots c) (2 * lvl + 3)] ⧺
     (osStIn s.run s.sp (b + 6) ⧺ (pd.1 ⧺
     ([osPerm 2 [b + 1, b + 2, b + 4, b + 5] z (b + 6) P,
-      osCst (P + 13) ySqW, osMul (P + 14) (P + 13) (P + 1), osAdd (P + 15) P (P + 14),
-      addrT (P + 16) (osRun P 13)] ⧺
+      osCst (P + 12) ySqW, osMul (P + 13) (P + 12) (P + 1), osAdd (P + 14) P (P + 13),
+      addrT (P + 15) (osRun P 12)] ⧺
     (o0.1 ⧺
-    ([.call (spfName lv.logCols) [.n (P + 16), .n (P + 15), .n o0.2.1] [.n q]] ⧺
+    ([.call (spfName lv.logCols) [.n (P + 15), .n (P + 14), .n o0.2.1] [.n q]] ⧺
     (osPackTop cb (co + 2) 1 y ⧺ (osPackTop cb (co + 3) 4 n ⧺
     (stLoadT (.n q) (n + 9) ⧺
     (osPerm 2 [y + 6, y + 8, n + 6, n + 8] z (n + 9) J :: osLanes2 J))))))))),
-   { o0.2.2 with k := J + 20, sp := J, run := true, cb := cb, co := co + 4,
-                 word0 := J + 19, pow0 := J + 16, ys := [y] })
+   { o0.2.2 with k := J + 19, sp := J, run := true, cb := cb, co := co + 4,
+                 word0 := J + 18, pow0 := J + 15, ys := [y] })
 
 /-- `QUERY_GRIND_BITS`. -/
 abbrev queryGrind : ℕ := guest_const% QUERY_GRIND_BITS
@@ -534,14 +534,14 @@ state loaded through the sponge's pointer, `λ` its challenge (`challenge_from_s
 `1/(λ + is_zero(λ))`; the output's pointer (`fs_ptr`) is materialized at its next use. -/
 def osLam (s : OsSt) : List Stmt × OsSt :=
   let k := s.k
-  let pd := osPad s.pad (k + 5)
+  let pd := osPad s.pad (k + 4)
   let j := pd.2.2
   (osStIn s.run s.sp k ⧺ (pd.1 ⧺
     [osPerm 0 [] (pd.2.1 + 1) k j,
-      osCst (j + 13) ySqW, osMul (j + 14) (j + 13) (j + 1), osAdd (j + 15) j (j + 14),
-      osCst (j + 16) (word 1 0), .call fn_idx% «is_zero» [.n (j + 15)] [.n (j + 17)],
-      osAdd (j + 18) (j + 15) (j + 17), osMul (j + 16) (j + 19) (j + 18)]),
-   { s with k := j + 20, sp := j, run := true, pad := some pd.2.1, lam := j + 15, lamInv := j + 19 })
+      osCst (j + 12) ySqW, osMul (j + 13) (j + 12) (j + 1), osAdd (j + 14) j (j + 13),
+      osCst (j + 15) (word 1 0), .call fn_idx% «is_zero» [.n (j + 14)] [.n (j + 16)],
+      osAdd (j + 17) (j + 14) (j + 16), osMul (j + 15) (j + 18) (j + 17)]),
+   { s with k := j + 19, sp := j, run := true, pad := some pd.2.1, lam := j + 14, lamInv := j + 18 })
 
 /-- A final polynomial's coefficient scaled: loaded from `src·g^i`, times its normalizer `sc` (no
 product when it is `1`), stored at `dst·g^o`. -/
@@ -876,17 +876,17 @@ the shape of `level_residual`'s batches' loop chains `resBatch` queries' induced
 `μ = 1/λ` an iteration. -/
 
 /-- The squeeze loop's body, at `xs, bound, sqz, queries, tabs` (values `0 .. 4`): the row `sqz·xs`,
-its pointer loaded and the state's cells through it, one squeeze (the padding run at `12`) and its
+its pointer loaded and the state's cells through it, one squeeze (the padding run at `11`) and its
 challenge, the output's pointer stored in the next row, the challenge's positions and windows decoded into the
 records at `queries·xs^(192/depth)`, then the loop's tail. -/
 def sqLoopBody (lv : OsLv) (name : FnId) : List Stmt :=
-  let pw := osPowSteps 0 (osPowDigits (192 / lv.depth)) 0 34
-  let e := 34 + osPowLen (192 / lv.depth)
-  [osMul 5 2 0, osLd 6 5 0] ⧺ (stLoadT (.n 6) 7 ⧺ (padRunT 12 ⧺
-    ([osPerm 0 [] 13 7 17, osCst 30 ySqW, osMul 31 30 18, osAdd 32 17 31, addrT 33 (osRun 17 13),
-      osLd 33 5 1] ⧺
+  let pw := osPowSteps 0 (osPowDigits (192 / lv.depth)) 0 31
+  let e := 31 + osPowLen (192 / lv.depth)
+  [osMul 5 2 0, osLd 6 5 0] ⧺ (stLoadT (.n 6) 7 ⧺ (padRunT 11 ⧺
+    ([osPerm 0 [] 12 7 15, osCst 27 ySqW, osMul 28 27 16, osAdd 29 15 28, addrT 30 (osRun 15 12),
+      osLd 30 5 1] ⧺
     (pw.1 ⧺ ([osMul e 3 pw.2] ⧺
-    ([.call (dqwName lv.depth lv.capDepth) [.n 32, .n e, .n 4] []] ⧺
+    ([.call (dqwName lv.depth lv.capDepth) [.n 29, .n e, .n 4] []] ⧺
     osLoopTail name 5 (e + 1)))))))
 
 end

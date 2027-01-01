@@ -44,7 +44,7 @@ def opCells : LOp → List Cell
   | .jump oc od of => [oc, od, of]
   | .slot x _ dst => [x, dst]
   | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
-      [o0, o1, o2, o3, o4, o5, o6, o7, o8] ++ (List.range 4).map (o9 + ·) ++
+      [o0, o1, o2, o3, o4, o5, o6, o7, o8] ++ (List.range 3).map (o9 + ·) ++
         (List.range (keccakOutCount f)).map (out + ·)
 
 /-- The cell a place is read from. -/

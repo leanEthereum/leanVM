@@ -25,7 +25,7 @@ import LeanVM.Facts.Layout
 
 `open_stacked_completeAtBPE_Spec`: `open_stacked` complete within its bound by trees popping its levels' entries
 (`OsPopsT`), their callees within their bounds (`OsWithin`), exact at every node, the sponge entering at the
-pointer `fs0` naming the state `S` (`PtrAt`) on every memory holding the caller's words, the cells `8` to `12` it
+pointer `fs0` naming the state `S` (`PtrAt`) on every memory holding the caller's words, the cells `8` to `11` it
 points at among them; `open_stacked_completeAtBPE` proves it.
 -/
 
@@ -53,7 +53,7 @@ def open_stacked_completeAtBPE_Spec : Prop :=
         Whir.StepsAgree μ r (committedLanes placed μ) target S xs os root →
         ∀ Lin : Main.Layout, (∀ rd, LowDef κ rd → Main.MemL rd Lin →
             ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ PtrAt rd fs0 S) →
-          (∀ o, 8 ≤ o → o < 13 → ∃ i, fs0.limb 0 * addressOfIndex o = addressOfIndex i ∧ Main.RegionL Lin i) →
+          (∀ o, 8 ≤ o → o < 12 → ∃ i, fs0.limb 0 * addressOfIndex o = addressOfIndex i ∧ Main.RegionL Lin i) →
           ∀ etabs : ℕ, Arm.SplitAt κ Lin tabs etabs →
           (∀ rd, Main.MemL rd Lin → Main.MemL rd (log2Lin sqE)) →
           (∀ i, Main.RegionL (log2Lin sqE) i → Main.RegionL Lin i) →

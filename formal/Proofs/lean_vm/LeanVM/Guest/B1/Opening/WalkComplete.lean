@@ -202,7 +202,7 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
   obtain ⟨m0, m1⟩ := hat.node (l := l + 1) hl
   rw [halfOf_zero] at n0 s0 m0
   rw [halfOf_one] at n1 s1 m1
-  have hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0 := fun i hi ↦ by rw [hat.zeros i hi, word_zero]
+  have hz : ∀ i < 3, σ (.n (pr + 1 + i)) = 0 := fun i hi ↦ by rw [hat.zeros i hi, word_zero]
   have hnext : qwNode W.w (l + 1) =
       if W.w.1 / 2 ^ l % 2 = 0 then hashPair (qwNode W.w l) (W.w.2.2.getD l default)
       else hashPair (W.w.2.2.getD l default) (qwNode W.w l) :=
@@ -577,19 +577,18 @@ theorem At.walk_block {ld : Bool} (hat : W.At σ pad A (oqAt A ld) d0 pr prevV)
   · -- the padding run
     cases pad
     · exact blockOkQ_nil
-    · have p : ∀ k < 5, σ (.n (oqBd W.s (oqAt A ld) + 4 + k)) =
-          [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
+    · have p : ∀ k < 4, σ (.n (oqBd W.s (oqAt A ld) + 4 + k)) =
+          [word 1 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
         rw [Nat.add_assoc, hat.bdv (by simp only [padN]; omega)]
         interval_cases k <;> rfl
       refine blockOkQ_of_quiet rfl fun a ha ↦ ?_
       simp only [↓reduceIte, oqPadT, List.mem_cons, List.not_mem_nil, or_false,
         Stmt.atom.injEq] at ha
-      rcases ha with rfl | rfl | rfl | rfl | rfl
+      rcases ha with rfl | rfl | rfl | rfl
       · exact p 0 (by omega)
       · exact p 1 (by omega)
       · exact p 2 (by omega)
       · exact p 3 (by omega)
-      · exact p 4 (by omega)
   · exact blockOkQ_cons.mpr ⟨atomOkQ_of_quiet hat.ho rfl, blockOkQ_nil⟩
   · -- the windows' dispatches
     refine blockOkQ_map.mpr fun i hi ↦ ?_

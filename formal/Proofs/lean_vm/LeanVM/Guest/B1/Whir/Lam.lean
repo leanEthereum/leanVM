@@ -54,18 +54,18 @@ theorem osLam_sound {st : OsSt} (hp : PadOk σ st.pad) {S : KeccakState}
   simp only [allOk_append] at hok
   obtain ⟨hst, hpd, hok⟩ := hok
   have hz := osPad_ok hp hpd
-  obtain ⟨ss, p, j, e⟩ : ∃ ss p j, osPad st.pad (st.k + 5) = (ss, p, j) := ⟨_, _, _, rfl⟩
+  obtain ⟨ss, p, j, e⟩ : ∃ ss p j, osPad st.pad (st.k + 4) = (ss, p, j) := ⟨_, _, _, rfl⟩
   simp only [e] at hz hok ⊢
   have hz' : PadRunOk σ (p + 1 - 1) := by simpa using hz
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_const, holds_mul,
     holds_add, osCst, osMul, osAdd] at hok
-  obtain ⟨hK, c13, m14, a15, one, hiz0, hadd, hinv⟩ := hok
+  obtain ⟨hK, c12, m13, a14, one, hiz0, hadd, hinv⟩ := hok
   have rK := osPerm_run (ps := []) rfl (by simp) rfl (by simp [pendCells]) hz' (by omega)
     (osStIn_cap hst ht) hK
-  refine ⟨challengeT_value (s0 := .n j) (s1 := .n (j + 1)) (b := j + 13) ⟨c13, m14, a15⟩
+  refine ⟨challengeT_value (s0 := .n j) (s1 := .n (j + 1)) (b := j + 12) ⟨c12, m13, a14⟩
       (by simpa using runOf_osRun rK 0 (by omega)) (by simpa using runOf_osRun rK 1 (by omega)), rK,
     fun _ h ↦ by cases Option.some.inj h; exact hz, ?_, rfl, rfl, rfl, rfl⟩
-  show σ (.n (j + 15)) ≠ 0 → σ (.n (j + 15)) * σ (.n (j + 19)) = 1
+  show σ (.n (j + 14)) ≠ 0 → σ (.n (j + 14)) * σ (.n (j + 18)) = 1
   intro h0
   have hz0 := zeroOf_of_meaning (hiz _ _ (by simpa using hiz0))
   simp only [zeroOf, h0, ↓reduceIte] at hz0

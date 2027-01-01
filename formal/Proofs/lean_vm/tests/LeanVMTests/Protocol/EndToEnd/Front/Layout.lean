@@ -118,7 +118,7 @@ def rejects (s : Sizes) (ρ : ℕ) : Bool :=
 #guard readsTo s₂ 4 23
 #guard readsTo s₃ 4 23
 #guard readsTo ⟨16, by decide, ![65536, 8, 65536, 16, 65536, 2]⟩ 2 22
-#guard readsTo ⟨1, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2 24
+#guard readsTo ⟨1, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2 23
 #guard rejects ⟨31, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2
 #guard rejects ⟨16, by decide, ![65536, 8, 2 ^ 30 + 1, 16, 65536, 65536]⟩ 2
 #guard rejects s₁ 5
@@ -191,7 +191,7 @@ def limbBytes (runs : List (ℕ × ℕ)) (range : ℕ × ℕ) (i : ℕ) : Option
 def wordLimb (range : ℕ × ℕ) (i : ℕ) : List ℕ :=
   ((List.range' range.1 (range.2 - range.1)).drop (8 * i)).take 8
 
-#guard KeccakInputLayout.all.all fun layout ↦ (List.range 13).all fun c ↦ (List.range 3).all fun i ↦
+#guard KeccakInputLayout.all.all fun layout ↦ (List.range 12).all fun c ↦ (List.range 3).all fun i ↦
   limbBytes inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
 #guard KeccakOutputLayout.all.all fun layout ↦ layout.ranges.all fun range ↦ (List.range 3).all fun i ↦
   limbBytes outputRuns range i = some (wordLimb range i)

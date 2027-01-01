@@ -69,7 +69,7 @@ public theorem exit_b0 : exec b0 entryS = some (after b0 entryS, .cond
       (.lit 0)).not label_4) :=
   run_b0.trans (by rw [after_eq run_b0])
 public theorem exit_b1 : exec b1 entryS = some (after b1 entryS, .cond
-    (SBool.cmp .ult .W64 (.load 1 72 8) (.lit 133000)) label_4) :=
+    (SBool.cmp .ult .W64 (.load 1 72 8) (.lit 129000)) label_4) :=
   run_b1.trans (by rw [after_eq run_b1])
 public theorem exit_b2 : exec b2 entryS = some (after b2 entryS, .cond (areaBad .rcx .rax 64)
     label_3) :=

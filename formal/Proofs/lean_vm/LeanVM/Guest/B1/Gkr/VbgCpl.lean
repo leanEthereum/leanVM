@@ -346,7 +346,7 @@ theorem tb_lsz (depth : ℕ) :
 
 /-- **`verify_bus_gkr`'s pinned condition holds at the honest pins**, its calls granted (`hgls`,
 `hloop`): at `1 ≤ depth ≤ 32`, an accepting run of `gkrPhase depth` from `⟨S, []⟩` reading `xs`,
-`fs0`'s cells `8..12` the capacity of `S`, the words `xs` at the cursor, the memory defined at
+`fs0`'s cells `8..11` the capacity of `S`, the words `xs` at the cursor, the memory defined at
 `g^depth` and `g^(32 - depth)` (the range check), holding the buffers' honest words (`vbgLay`) and
 at the root-most slot's pointer a run of the state it names; it returns the last slot's pointer,
 the cursor past `xs` and the leaves' buffer. -/
@@ -421,7 +421,7 @@ theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ de
   · show LoadHolds rd (ofK (addressOfIndex eS) * gen ^ depth) 33 (vbgSizesW.getD (depth + 33) 0)
     rw [loadHolds_mul_gen_pow]
     exact hsz (depth + 33) (by omega)
-  -- the combiner, from the five words loaded through `fs0`
+  -- the combiner, from the four words loaded through `fs0`
   refine (permFrom_scalarRate (xs := [xs.getD 0 0, xs.getD 1 0]) (ls := topsOf [xs.getD 0 0, xs.getD 1 0])
     rfl (by simp [topsOf, ofK_isInK]) _ _).mpr ⟨rfl, ?_⟩
   rw [List.map_cons, List.map_cons, List.map_nil,

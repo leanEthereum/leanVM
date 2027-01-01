@@ -39,7 +39,7 @@ import Mathlib.Tactic.IntervalCases
 # `sumcheck_round4`
 
 `sumcheck_round4` is inlined into its caller: the record's pointer, cursor and claim loaded, the
-three stream words read and packed, the pointer's five state cells loaded, the permutation, its
+three stream words read and packed, the pointer's four state cells loaded, the permutation, its
 challenge (`challenge_from_state`), its address stored as the next record's pointer, and the fold,
 in the guest's Horner form (`round4_eval`).
 -/
@@ -75,7 +75,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- `verify_tables_loop0`'s atoms, `sumcheck_round4` inlined on the record `rounds·x^3` (value `7`):
 the record's cursor (`8`), claim (`9`) and pointer (`10`), the three words read and packed (`fsNextT`),
-the pointer's five state cells (`stLoadT`), the padding run, the permutation, its challenge
+the pointer's four state cells (`stLoadT`), the padding run, the permutation, its challenge
 (`challengeT`), its address stored as the next record's pointer. -/
 def l10Atoms : List Stmt :=
   [.atom (.mul (.n v% "x3~0") (.n v% "xk") (.n v% "xk")), .atom (.mul (.n v% "x3") (.n v% "x3~0") (.n v% "xk")),
@@ -85,9 +85,9 @@ def l10Atoms : List Stmt :=
   fsNextT (.n v% "cursor") 0 v% "c0" ⧺ fsNextT (.n v% "cursor") 1 v% "c2" ⧺ fsNextT (.n v% "cursor") 2 v% "c3" ⧺
   stLoadT (.n v% "fs0") v% "cap" ⧺ padRunT v% "pad[0]" ⧺
   [permA (rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]", .n v% "c2_cell[1]",
-      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++ vRun v% "cap" 5) (vRun v% "run" 13)] ⧺
+      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] v% "zero" ++ vRun v% "cap" 4) (vRun v% "run" 12)] ⧺
   challengeT (.n v% "run") (.n v% "run[1]") v% "r~0" ⧺
-  [addrT v% "run_addr" (vRun v% "run" 13), .atom (.load (.n v% "run_addr") (.n v% "rec") 3),
+  [addrT v% "run_addr" (vRun v% "run" 12), .atom (.load (.n v% "run_addr") (.n v% "rec") 3),
     .atom (.const (.n v% "r_neg~0") (word 1 0)), .atom (.add (.n v% "r_neg") (.n v% "r_neg~0") (.n v% "r")),
     .atom (.mul (.n v% "next~0") (.n v% "r_neg") (.n v% "c3")),
     .atom (.add (.n v% "next~1") (.n v% "c2") (.n v% "next~0")),
@@ -163,22 +163,15 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   simp only [Atom.Holds] at m5 m6 m7 l8 l9 l10 hrec c65 a66 m67 a68 m69 a70 m71 a72 m73 lrk c74 m75
   simp only [Atom.Holds] at lnc lncl m76 lcp m78 m79 lcp1 c80 m81 a82 c83 m84
   -- the permutation: its words are `KECCAK` cells, its output the next state
+  have hl := rate_limb2 (by simp [rateIns]) (by simp) hk
   rw [holds_keccak_fs (by simp [rateIns]) (by simp)] at hk
   obtain ⟨⟨hlimb, h8⟩, hout⟩ := hk
-  have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]",
-      .n v% "c2_cell[1]", .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++
-      vRun v% "cap" 5)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
-  have z17 := hl 0 (by omega)
-  have z26 := hl 2 (by omega)
-  have z35 := hl 4 (by omega)
-  simp only [rateIns, List.cons_append, List.nil_append, List.take, vRun, List.getElem_cons_zero,
-    List.getElem_cons_succ] at z17 z26 z35
-  have c0 := fsPackT_cells p0 z17
-  have c1 := fsPackT_cells p1 z26
-  have c2 := fsPackT_cells p2 z35
-  set ws : List E := [σ (.n v% "cap"), σ (.n 39), σ (.n 40), σ (.n 41), σ (.n 42)] with hws
+  have c0 := fsPackT_cells p0 (hl _ (by simp [rateIns]))
+  have c1 := fsPackT_cells p1 (hl _ (by simp [rateIns]))
+  have c2 := fsPackT_cells p2 (hl _ (by simp [rateIns]))
+  set ws : List E := (vRun v% "cap" 4).map σ with hws
   have hrate : (rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]", .n v% "c2_cell[1]",
-      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++ vRun v% "cap" 5).map σ =
+      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] v% "zero" ++ vRun v% "cap" 4).map σ =
       rateOf [(σ (.n v% "c0"), dsObserve), (σ (.n v% "c2"), dsObserve), (σ (.n v% "c3"), dsObserve)] ++ ws := by
     rw [List.map_append]
     refine congrArg₂ (· ++ ·) (rateIns_words (ps := [(σ (.n v% "c0"), dsObserve), (σ (.n v% "c2"), dsObserve),
@@ -187,17 +180,9 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
       ← c0, ← c1, ← c2]
     rfl
   have hrun := permA_loaded (by simp) hrate (fun c ↦ hout c)
-  have hcap : CapAt rd (σ (.n v% "fs0")) ws := by
-    have hw : ∀ j < 5, (σ (.n (38 + j))).limb 2 = 0 := fun j hj ↦ by
-      interval_cases j
-      · exact hl 8 (by omega)
-      · exact hl 9 (by omega)
-      · exact hl 10 (by omega)
-      · exact hl 11 (by omega)
-      · exact hl 12 (by omega)
-    refine capAt_iff.mpr ⟨_, _, _, _, _, rfl, hst 0 (by omega), hst 1 (by omega), hst 2 (by omega),
-      hst 3 (by omega), hst 4 (by omega), hw 0 (by omega), hw 1 (by omega), hw 2 (by omega),
-      hw 3 (by omega), hw 4 (by omega), h8⟩
+  have hcap : CapAt rd (σ (.n v% "fs0")) ws :=
+    capAt_iff.mpr ⟨_, _, _, _, rfl, hst 0 (by omega), hst 1 (by omega), hst 2 (by omega), hst 3 (by omega),
+      hlimb 8 (by decide) (by decide), hlimb 11 (by decide) (by decide), h8⟩
   have hsq : ((Fs.ofWords ws).absorbAll [σ (.n v% "c0"), σ (.n v% "c2"), σ (.n v% "c3")] dsObserve).squeeze =
       (challengeOf (⟨ofCap ws, [(σ (.n v% "c0"), dsObserve), (σ (.n v% "c2"), dsObserve),
         (σ (.n v% "c3"), dsObserve)]⟩ : Fs).perm, ⟨(⟨ofCap ws, [(σ (.n v% "c0"), dsObserve),

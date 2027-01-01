@@ -106,11 +106,11 @@ structure KConsts where
   pi : Array ℕ
   /-- Each lane's rotation (`rhoTable`). -/
   rho : Array ℕ
-  /-- The thirteen words a step reads (`List.finRange 13`). -/
-  cells : List (Fin 13)
+  /-- The twelve words a step reads (`List.finRange 12`). -/
+  cells : List (Fin 12)
 
 /-- The tables. -/
-def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 13⟩
+def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 12⟩
 
 /-- The memory word at address `a`: its index from table `tagMem`, then the vector. -/
 def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
@@ -119,8 +119,8 @@ def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
   | none => none
 
 /-- `readCells`, from `readD`, over the cells `cs`. -/
-def readCellsD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 13 → K) :
-    List (Fin 13) → Option (Fin 13 → E)
+def readCellsD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 12 → K) :
+    List (Fin 12) → Option (Fin 12 → E)
   | [] => some fun _ ↦ 0
   | c :: cs =>
     match readD d κ mem (fp * offset c), readCellsD d κ mem fp offset cs with
@@ -128,9 +128,9 @@ def readCellsD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K) (offset 
     | _, _ => none
 
 theorem readCellsD_foldr (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
-    (offset : Fin 13 → K) : ∀ cs : List (Fin 13),
+    (offset : Fin 12 → K) : ∀ cs : List (Fin 12),
     readCellsD d κ mem fp offset cs =
-      cs.foldr (fun c (acc : Option (Fin 13 → E)) ↦ do
+      cs.foldr (fun c (acc : Option (Fin 12 → E)) ↦ do
         let v ← readD d κ mem (fp * offset c)
         let rest ← acc
         pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
@@ -140,7 +140,7 @@ theorem readCellsD_foldr (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K
     cases readD d κ mem (fp * offset c) <;> cases readCellsD d κ mem fp offset cs <;> rfl
 
 theorem readCellsD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
-    (offset : Fin 13 → K) :
+    (offset : Fin 12 → K) :
     readCellsD d κ mem fp offset KConsts.std.cells = readCells (readD d κ mem) fp offset :=
   readCellsD_foldr d κ mem fp offset _
 
@@ -174,9 +174,9 @@ theorem keccakOutD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout 
 theorem keccakOutD_written (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
     (layout : KeccakOutputLayout) (s : KeccakState) :
     keccakOutD d κ mem fp oout (packState s) 0 layout.ranges = true ↔
-      ∀ k : Fin 13, k.val < (keccakWritten layout s).length →
+      ∀ k : Fin 12, k.val < (keccakWritten layout s).length →
         readD d κ mem (fp * (g ^ k.val * oout)) = some ((keccakWritten layout s).getD k.val 0) := by
-  have h13 := layout.length_ranges.trans_le layout.words_le
+  have h12 := layout.length_ranges.trans_le layout.words_le
   simp only [keccakOutD_iff, keccakWritten_eq, List.length_map, Nat.zero_add]
   exact ⟨fun h k hk ↦ h k.val hk, fun h i hi ↦ h ⟨i, by omega⟩ hi⟩
 
@@ -264,7 +264,7 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     | none => rfl
     | some cells =>
       simp only [Option.bind_some]
-      cases keccakInputD f.input cells (List.finRange 13) with
+      cases keccakInputD f.input cells (List.finRange 12) with
       | none => rfl
       | some input =>
         simp only [Option.bind_some, keccakFD_eq, guard_bind, keccakOutD_written,

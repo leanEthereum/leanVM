@@ -83,12 +83,12 @@ def cclRef (k : ℕ) : Func CcName where
   params := [.st, .ent, .marks, .lastg]
   body := if k = 0 then
       recLoads .rc (.v .st) 0 ++ absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 8
+          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 7
     else
       unroll 0 k cclClaim ++ recLoads .rc (.v .st) 0 ++
         absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
           (appR (cclMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k))
-          [.v (.out 0), .v (.out 1)] 8
+          [.v (.out 0), .v (.out 1)] 7
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- Claim `j` of a child's list, at the offset `o`: `o` passes the range check against `last_g`,
@@ -105,7 +105,7 @@ def ChildLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, ent, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ offs cells : List E,
       offs.length = k ∧ cells.length = claimCells * k ∧
       (∀ j < k, ChildClaimAt rd ent marks lastg j (offs.getD j 0) cells) ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8 [d0, d1]
+      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7 [d0, d1]
   | _, _ => False
 
 variable {rd : Reader}
@@ -130,8 +130,8 @@ theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
 
 /-- The chain over no claim cells is the chain over one zero-padded block. -/
 theorem chain_zero {init : List E} {out : List E} :
-    ChainR init (padCells [0] 0) 1 8 out ↔
-      ChainR init (padCells [] (16 * (claimCells * 0))) (blocks (claimCells * 0)) 8 out :=
+    ChainR init (padCells [0] 0) 1 7 out ↔
+      ChainR init (padCells [] (16 * (claimCells * 0))) (blocks (claimCells * 0)) 7 out :=
   Iff.rfl
 
 theorem cclMark_eval (ρ : CcName → E) (j : ℕ) : (cclMark j).eval ρ = ρ .marks * gen ^ j := by
@@ -198,7 +198,7 @@ theorem cclRef_fwd {k : ℕ} {args rets : List E} (h : (cclRef k).Sem rd args re
 def ChildLastAt (k : ℕ) (rd : Reader) (offs cells : List E) : List E → List E → Prop
   | [st, ent, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ offs.length = k ∧
       cells.length = claimCells * k ∧ (∀ j < k, ChildClaimAt rd ent marks lastg j (offs.getD j 0) cells) ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8 [d0, d1]
+      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7 [d0, d1]
   | _, _ => False
 
 theorem ChildLastM.at {k : ℕ} {args rets : List E} (hm : ChildLastM k rd args rets) :

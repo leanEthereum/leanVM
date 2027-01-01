@@ -85,9 +85,9 @@ for n, (a, b) in enumerate(SLICES):
             used.add(nm)
             continue
         if s.startswith('.atom (.keccak '):
-            # a Fiat-Shamir permutation: thirteen words
+            # a Fiat-Shamir permutation: a state's words
             ins = [f'.n {x}' for x in re.findall(r'\.n (\d+)', s[:s.index('] [')])]
-            assert len(ins) == 13, (k, s)
+            assert len(ins) == const('KECCAK_STATE'), (k, s)
             rate, cap = ', '.join(ins[:8]), ', '.join(ins[8:])
             proofs.append(f'vtB_keccakAt (rate := [{rate}]) (cap := [{cap}]) hl {k} (by decide +kernel) rfl rfl hr{k} hc{k}')
             khyps.append((k, rate, cap))

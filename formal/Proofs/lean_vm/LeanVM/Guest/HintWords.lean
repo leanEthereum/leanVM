@@ -83,7 +83,8 @@ theorem randomizerHint_eq {r : List UInt8} (h : r.length ≤ 20) :
     randomizerHint r = [cellOfBytes (r.take 16), lowBytesWord (r.drop 16)] := by
   rw [randomizerHint, ofBytes_cell (by simp), ofBytes_low (by simp; omega)]
 
-theorem indexWord_low (v : ℕ) : indexWord v = lowBytesWord (List.replicate 4 0 ++ HashSig.bigEndian 4 v) :=
+theorem addressWord_low (w2 w3 : ℕ) :
+    addressWord w2 w3 = lowBytesWord (HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :=
   ofBytes_low (by simp [HashSig.bigEndian])
 
 theorem treeWord_low (v : ℕ) : treeWord v = lowBytesWord (0 :: HashSig.bigEndian 4 v) :=

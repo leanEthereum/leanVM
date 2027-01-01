@@ -10,8 +10,7 @@ meta import Fast.FieldCopy
 # Tests: the bytecode encoding
 
 One instruction per constructor, laid out by `entry` and read back by `decode` under compiled
-evaluation. The slot positions are pinned against the table of specification §sec:e2e-bc
-(`06-end-to-end-protocol.tex`): `SET`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven
+evaluation. The slot positions are pinned against the table of specification §sec:e2e-bc: `SET`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven
 offsets at slots 4 to 14 (`o_0, …, o_8, o_9, o_out`) and its flag word at slot 15. So are the flag word's bits and the
 opcode words. The mutations at the end reject a `KECCAK` flag word that names no flags, an unknown opcode and a
 nonzero spare slot; `DEREF`'s slot 7 is also derived from `decode_eq_none_iff`, so the rejection is a theorem and not
@@ -69,7 +68,7 @@ def keccakI : LeanIsaInstruction :=
       addressOfIndex 10, addressOfIndex 11, addressOfIndex 12, addressOfIndex 13, addressOfIndex 14,
       addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
 -- Every flag word: bit `i` for input layout `i`, bit `8 + j` for output layout `j`.
-#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 15
+#guard KeccakInputLayout.all.length = 8 ∧ KeccakOutputLayout.all.length = 14
 #guard KeccakInputLayout.all.zipIdx.all fun (input, i) ↦ KeccakOutputLayout.all.zipIdx.all fun (output, j) ↦
   keccakFlagWord ⟨input, output⟩ = K.ofBits (2 ^ i + 2 ^ (8 + j))
 

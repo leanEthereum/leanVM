@@ -113,7 +113,7 @@ def maxCommitted : Nat := 2 ^ Whir.maxLogStack
 def wordIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) : E :=
   (readIn memIdx img a).getD 0
 
-/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s thirteen
+/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s twelve
 words read, then the words from `[o_out]` that its output layout gives (the count of a word it does
 not write is `1`). -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :

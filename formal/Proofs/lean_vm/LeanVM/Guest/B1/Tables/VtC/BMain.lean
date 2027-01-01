@@ -473,7 +473,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
   have h1231 := vsh_store (d := .n v% "x@5") (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
   obtain ⟨Sc, hcapS⟩ := hcap
-  have rdc : ∀ i < 5, σv (.n
+  have rdc : ∀ i < 4, σv (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) (.n
@@ -497,8 +497,6 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
           (by decide +kernel) (by decide +kernel)
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]")
           (by decide +kernel) (by decide +kernel)
-    · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")
-          (by decide +kernel) (by decide +kernel)
   have pk1 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n v% "x@1") (b := v% "x@1" + 1) (t := dsObserve)
       (pos := (pos% «verify_tables» "x@1") + 1)
     (by simp) (by decide +kernel)
@@ -519,14 +517,14 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
     exacts [pk1.1, pk1.2, pk2.1, pk2.2, pk3.1, pk3.2, pk4.1, pk4.2]
   have hc1220 : (vRun (val% «verify_tables»
-      "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") 5).map σv = capOf Sc :=
+      "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") 4).map σv = capOf Sc :=
     List.ext_getElem (by simp [capOf]) fun i hi hi' ↦ by
       simpa [vRun, List.getD_eq_getElem?_getD, hi'] using (rdc i (by simpa using hi)).1
   have g772 := vtB_glue3 hl hc6 I1 h848 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
   have g1176 := vtB_glue5 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
-    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
+    (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
   -- every statement
   refine vtB_cover (vtBCuts.take 12) (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
   replace hi : i < 12 := hi
@@ -587,7 +585,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
         blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (4 + i) D.point) ∧
       (∀ i < lit% nCountBlocks, σv (.n (vtCountPadData.getD i default).2.2.1) =
         blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point) ∧
-      ∃ S, (vRun v% "nxt[8]@1" 5).map σv = capOf S := by
+      ∃ S, (vRun v% "nxt[8]@1" 4).map σv = capOf S := by
   obtain ⟨hl, hlow, hml, hlmμ, h19, h1p, hpi, hr, hτμ, hmu, hz, hwl, hW, hxl, hcur, hpool, hll,
     hleaves, hidxc, hcap, ekb, eoP, eoC, eSh, e699, eSp, hpw, hz1, hrun, hidxB, hfitP,
     hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI, hbc⟩ := H
@@ -689,7 +687,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   have h1231 := vsh_store (d := .n v% "x@5") (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
   obtain ⟨Sc, hcapS⟩ := hcap
-  have rdc : ∀ i < 5, σv (.n
+  have rdc : ∀ i < 4, σv (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) (.n
@@ -713,8 +711,6 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
           (by decide +kernel) (by decide +kernel)
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]")
           (by decide +kernel) (by decide +kernel)
-    · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")
-          (by decide +kernel) (by decide +kernel)
   have pk1 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n v% "x@1") (b := v% "x@1" + 1) (t := dsObserve)
       (pos := (pos% «verify_tables» "x@1") + 1)
     (by simp) (by decide +kernel)
@@ -735,22 +731,22 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
     exacts [pk1.1, pk1.2, pk2.1, pk2.2, pk3.1, pk3.2, pk4.1, pk4.2]
   have hc1220 : (vRun (val% «verify_tables»
-      "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") 5).map σv = capOf Sc :=
+      "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0") 4).map σv = capOf Sc :=
     List.ext_getElem (by simp [capOf]) fun i hi hi' ↦ by
       simpa [vRun, List.getD_eq_getElem?_getD, hi'] using (rdc i (by simpa using hi)).1
   have g772 := vtB_glue3 hl hc6 I1 h848 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
   have g1176 := vtB_glue5 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
-    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
+    (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
   -- the first permutation's outputs, a state's cells
   obtain ⟨Sx, hSx⟩ := vtB_keccakRun (rd := rd) (wo := wo) hl (pos% «verify_tables» "nxt[0]@1")
     (rate := [.n v% "rate[0]@1", .n v% "rate[1]@1",
       .n v% "rate[2]@1", .n v% "rate[3]@1",
       .n v% "rate[4]@1", .n v% "rate[5]@1",
       .n v% "rate[6]@1", .n v% "rate[7]@1"])
-    (outs := vRun v% "nxt[0]@1" 13) (by decide +kernel) rfl (by simp) hr1220 hc1220
-  have hst : (vRun v% "nxt[8]@1" 5).map σv = capOf Sx := by
+    (outs := vRun v% "nxt[0]@1" 12) (by decide +kernel) rfl (by simp) hr1220 hc1220
+  have hst : (vRun v% "nxt[8]@1" 4).map σv = capOf Sx := by
     have := hSx.cap_eq (by simp)
     rwa [vRun_drop8] at this
   -- the bytecode's value

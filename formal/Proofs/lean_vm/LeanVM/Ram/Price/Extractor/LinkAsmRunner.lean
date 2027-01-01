@@ -19,7 +19,7 @@ form (`AsmRunner.lean`): `runStepM` per step, `memPerM` per memory word,
 `codePerM` per instruction, `candBaseM` (**`candidateD_price_le`**), hence `runPerM` a stack word with
 the layout's bounds (`RunShape`, from the sizes' check: **`runShape_of_decSizesL`**).
 
-A `KECCAK` step is the dearest (**`execD_price_le`**): its thirteen words read and kept as an
+A `KECCAK` step is the dearest (**`execD_price_le`**): its twelve words read and kept as an
 array, packed into its input's number (`packWordsD_price_le`), Keccak-f
 (`keccakFD_price_le_rounds`), and the words written checked (`keccakOutD_price_le`).
 
@@ -213,7 +213,7 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
 /-! ### The cells -/
 
 /-- Cell `c`'s offset (`keccakInputCellOffset`): an operand, or a power of `g` times one. -/
-theorem cellOffset_price_le (os : Vector K 9) (o9 : K) (c : Fin 13) :
+theorem cellOffset_price_le (os : Vector K 9) (o9 : K) (c : Fin 12) :
     keccakInputCellOffset.c0.price os o9 c ≤ 3600 := by
   have hc := c.isLt
   have h1 := powSq_price_le g 4 (c.val - 9) (by omega) (by omega)
@@ -225,9 +225,9 @@ theorem cellOffset_price_le (os : Vector K 9) (o9 : K) (c : Fin 13) :
 
 /-- **A `KECCAK` step's cells** over `cs`: each read, the cells rebuilt as an array. -/
 theorem readCellsD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
-    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 13 → K)
-    {poffset : Fin 13 → ℕ} {P : ℕ} (hp : ∀ c, poffset c ≤ P) :
-    ∀ cs : List (Fin 13), readCellsD.c0.price d κ mem fp offset poffset cs ≤
+    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 12 → K)
+    {poffset : Fin 12 → ℕ} {P : ℕ} (hp : ∀ c, poffset c ≤ P) :
+    ∀ cs : List (Fin 12), readCellsD.c0.price d κ mem fp offset poffset cs ≤
       cs.length * (P + 14000) + 10000
   | [] => by
     rw [readCellsD.c0.price_eq, length_ofFnFrom]
@@ -250,7 +250,7 @@ theorem readCellsD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 /-! ### The words' ranges -/
 
 /-- The bytes a word holds in a layout. -/
-theorem range_price_le (l : KeccakInputLayout) {c : ℕ} (hc : c < 13) : rangeC.c0.price l c ≤ 1200 := by
+theorem range_price_le (l : KeccakInputLayout) {c : ℕ} (hc : c < 12) : rangeC.c0.price l c ≤ 1200 := by
   have hl := l.isLt
   rw [rangeC.c0.price_eq]
   bound_ops
@@ -264,17 +264,17 @@ theorem ranges_bounds (layout : KeccakOutputLayout) :
 /-- The words written, listed. -/
 theorem ranges_price_le (layout : KeccakOutputLayout) : rangesC.c0.price layout ≤ 30000 := by
   have hw := layout.isLt
-  have h13 := rangeLoop_le 13 [] (by norm_num)
+  have h12 := rangeLoop_le 12 [] (by norm_num)
   have key (l : KeccakInputLayout) := map_le (rangeC l) (fun c ↦ rangesC.c0.lam0.price l c + capture 1) (c := 1300)
-    (List.range 13) fun c hc ↦ add_capture_le (by
+    (List.range 12) fun c hc ↦ add_capture_le (by
       have := range_price_le l (List.mem_range.mp hc)
       rw [rangesC.c0.lam0.price_eq]
       kit_omega [run_atoms])
-  simp only [List.length_range, loop] at h13 key
+  simp only [List.length_range, loop] at h12 key
   rw [rangesC.c0.price_eq]
   bound_ops
   split_ifs with h
-  · have := key ⟨layout.val, h⟩
+  · have := key ⟨layout.val, by omega⟩
     kit_omega [run_atoms]
   all_goals kit_omega [run_atoms]
 
@@ -313,9 +313,9 @@ theorem wordNumD_price_le (x : E) : wordNumD.c0.price x ≤ 300 := by
   kit_omega [run_atoms]
 
 /-- The packed words are the number of as many bytes as the words hold. -/
-theorem packWordsD_lt {layout : KeccakInputLayout} {cells : Fin 13 → E} {cs : List (Fin 13)} {n : ℕ}
+theorem packWordsD_lt {layout : KeccakInputLayout} {cells : Fin 12 → E} {cs : List (Fin 12)} {n : ℕ}
     (h : packWordsD layout cells cs = some n) :
-    n < 2 ^ (8 * (cs.map fun c : Fin 13 ↦ (layout.range c).2 - (layout.range c).1).sum) := by
+    n < 2 ^ (8 * (cs.map fun c : Fin 12 ↦ (layout.range c).2 - (layout.range c).1).sum) := by
   rw [packWordsD_eq] at h
   split at h
   · cases h
@@ -325,8 +325,8 @@ theorem packWordsD_lt {layout : KeccakInputLayout} {cells : Fin 13 → E} {cs : 
     exact List.sum_le_sum fun c _ ↦ List.length_take_le _ _
   · cases h
 
-theorem sum_range_len_le (layout : KeccakInputLayout) : ∀ cs : List (Fin 13),
-    (cs.map fun c : Fin 13 ↦ (layout.range c).2 - (layout.range c).1).sum ≤ 24 * cs.length
+theorem sum_range_len_le (layout : KeccakInputLayout) : ∀ cs : List (Fin 12),
+    (cs.map fun c : Fin 12 ↦ (layout.range c).2 - (layout.range c).1).sum ≤ 24 * cs.length
   | [] => le_rfl
   | c :: cs => by
     have := range_len_le layout c
@@ -335,15 +335,15 @@ theorem sum_range_len_le (layout : KeccakInputLayout) : ∀ cs : List (Fin 13),
     omega
 
 theorem sum_range_len (layout : KeccakInputLayout) :
-    ((List.finRange 13).map fun c : Fin 13 ↦ (layout.range c).2 - (layout.range c).1).sum = 200 := by
-  have h13 : layout.sizes.take 13 = layout.sizes := List.take_of_length_le (by revert layout; decide)
-  exact (congrArg List.sum (layout.sizes_eq.symm.trans h13.symm)).trans layout.sum_sizes.2
+    ((List.finRange 12).map fun c : Fin 12 ↦ (layout.range c).2 - (layout.range c).1).sum = 200 := by
+  have h12 : layout.sizes.take 12 = layout.sizes := List.take_of_length_le (by revert layout; decide)
+  exact (congrArg List.sum (layout.sizes_eq.symm.trans h12.symm)).trans layout.sum_sizes.2
 
 set_option exponentiation.threshold 2560 in
-/-- **The words, packed**, at most thirteen: each read twice at a price of at most `P`, its range,
+/-- **The words, packed**, at most twelve: each read twice at a price of at most `P`, its range,
 its number and its place in the number. -/
-theorem packWordsD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
-    {P : ℕ} (hp : ∀ c, pcells c ≤ P) : ∀ cs : List (Fin 13), cs.length ≤ 13 →
+theorem packWordsD_price_le (layout : KeccakInputLayout) (cells : Fin 12 → E) {pcells : Fin 12 → ℕ}
+    {P : ℕ} (hp : ∀ c, pcells c ≤ P) : ∀ cs : List (Fin 12), cs.length ≤ 12 →
       packWordsD.c0.price layout cells pcells cs ≤ cs.length * (P + 3000) + 100
   | [], _ => by
     rw [packWordsD.c0.price_eq]
@@ -398,13 +398,13 @@ theorem packWordsD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) 
 
 set_option exponentiation.threshold 1600 in
 /-- **A `KECCAK`'s input**: its words packed, then the number's lanes. -/
-theorem keccakInputD_price_le (layout : KeccakInputLayout) (cells : Fin 13 → E) {pcells : Fin 13 → ℕ}
+theorem keccakInputD_price_le (layout : KeccakInputLayout) (cells : Fin 12 → E) {pcells : Fin 12 → ℕ}
     {P : ℕ} (hp : ∀ c, pcells c ≤ P) :
-    keccakInputD.c0.price layout cells pcells (List.finRange 13) ≤ 13 * P + 54000 := by
-  have := packWordsD_price_le layout cells hp (List.finRange 13) (by simp)
+    keccakInputD.c0.price layout cells pcells (List.finRange 12) ≤ 12 * P + 54000 := by
+  have := packWordsD_price_le layout cells hp (List.finRange 12) (by simp)
   simp only [List.length_finRange] at this
   rw [keccakInputD.c0.price_eq]
-  rcases hn : packWordsD layout cells (List.finRange 13) with _ | n
+  rcases hn : packWordsD layout cells (List.finRange 12) with _ | n
   · dsimp only
     kit_omega [run_atoms]
   · have hlt := packWordsD_lt hn
@@ -474,11 +474,11 @@ theorem rangeWordD_price_le {n : ℕ} (hn : n < 2 ^ (64 * 25)) {r : ℕ × ℕ} 
   simp only [fetch, put, A] at *
   kit_omega [run_atoms]
 
-/-- **The words written checked**, from word `k` on, at most thirteen: each a power of `g`, a read,
+/-- **The words written checked**, from word `k` on, at most twelve: each a power of `g`, a read,
 the output's bytes and a comparison. -/
 theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (fp oout : K) {n : ℕ} (hn : n < 2 ^ (64 * 25)) :
-    ∀ (rs : List (ℕ × ℕ)) (k : ℕ), k + rs.length ≤ 13 →
+    ∀ (rs : List (ℕ × ℕ)) (k : ℕ), k + rs.length ≤ 12 →
       (∀ r ∈ rs, r.1 ≤ 200 ∧ r.2 ≤ 200 ∧ r.2 - r.1 ≤ 24) →
       keccakOutD.c0.price d κ mem fp oout n k rs ≤ rs.length * 7000 + 100
   | [], k, _, _ => by
@@ -506,7 +506,7 @@ theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 /-- A `KECCAK` step: its words read, its input, Keccak-f, the words written checked. -/
 theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (os : Vector K 9) (o9 oout : K)
-    (flags : KeccakFlags) (cells : Fin 13 → E) (s : KeccakState) :
+    (flags : KeccakFlags) (cells : Fin 12 → E) (s : KeccakState) :
     readCellsD.c0.price d κ mem r.fp (keccakInputCellOffset os o9)
           (fun c ↦ execDC.lam0.price os o9 c + capture 2) KConsts.std.cells ≤ 250000 ∧
       keccakInputD.c0.price flags.input cells (fun a ↦ execDC.lam1.price cells a + capture 1)
@@ -523,7 +523,7 @@ theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
       (poffset := fun c ↦ execDC.lam0.price os o9 c + capture 2) (P := 3900)
       (fun c ↦ by
         have := cellOffset_price_le os o9 c
-        simp only [execDC.lam0.price_eq]; kit_omega [run_atoms]) (List.finRange 13)
+        simp only [execDC.lam0.price_eq]; kit_omega [run_atoms]) (List.finRange 12)
     simp only [List.length_finRange] at h
     exact h.trans (by norm_num)
   · have h := keccakInputD_price_le flags.input cells

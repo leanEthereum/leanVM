@@ -20,9 +20,10 @@ Word `1` of a hash of `verify_lean_sphincs` sums the claim's hint, constants and
 index. When the pieces are an index's (`IdxHx`: its two lower leaves and the parts of its top leaf), it is
 the number `addrWord1` of the layer, the tree and the key pair (`tc0_eval`, `tk0_eval` and the like), so that words
 `0` and `1` are a layer's at its position in the index (`layer_key_words`, `layer_tree_words`). Word `2` of a node is
-its arm's constant plus the hinted words of the windows above: `forsLow_a` for a FORS tree, `topA` for the top layer's
-path. A digest cell's accumulator is the sum of the steps' constants (`spAccTerm_eval`). Both directions read these: a
-verifying run's pieces are an index's (`sp_hx_idx`), and so are an honest prover's (`shHx_idx`).
+its arm's constant plus the hinted words of the windows above: `spForsAddr_eval` for a FORS tree, `spTopAddr_eval` for
+the top layer's path. A digest cell's accumulator is the sum of the steps' constants (`spAccTerm_eval`). Both
+directions read these: a verifying run's pieces are an index's (`sp_hx_idx`), and so are an honest prover's
+(`shHx_idx`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -44,7 +45,7 @@ theorem y_mul_eOfNat192 {N : ℕ} (h : N < 2 ^ 64) : y * eOfNat192 N = eOfNat192
 
 /-! ## The index's pieces -/
 
-/-- Top window `w`'s bits of the top leaf, at their place in it (`spTopBits`). -/
+/-- Top window `w`'s bits of the top leaf, at their place in it (`Prover.windowBits`). -/
 def topPart (top w : ℕ) : ℕ := top / 2 ^ (7 * w) % 2 ^ (7 - w / 2) * 2 ^ (7 * w)
 
 /-- The top leaf's three windows' bits, disjoint, make it. -/
@@ -314,38 +315,20 @@ theorem spAccTerm_eval {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s
 
 /-! ## A node's address words -/
 
-/-- Three pieces: a multiple of `2^s`, a value below it, and the tree's high part. -/
-theorem xor_pieces {s t h ch y : ℕ} (hy : y < 2 ^ s) (hh : h < 2 ^ (t - s)) (hst : s ≤ t) :
-    2 ^ s * h ^^^ (2 ^ t * ch + y) = 2 ^ t * ch + 2 ^ s * h + y := by
-  have hyt : y < 2 ^ t := lt_of_lt_of_le hy (Nat.pow_le_pow_right (by norm_num) hst)
-  have h2 : 2 ^ s * (h + 1) ≤ 2 ^ t := by
-    rw [show t = s + (t - s) by omega, pow_add]; exact Nat.mul_le_mul_left _ hh
-  rw [Nat.mul_succ] at h2
-  have e1 : 2 ^ t * ch + y = 2 ^ t * ch ^^^ y := (two_pow_mul_xor hyt).symm
-  have e2 : 2 ^ s * h ^^^ y = 2 ^ s * h + y := two_pow_mul_xor hy
-  rw [e1, show 2 ^ s * h ^^^ (2 ^ t * ch ^^^ y) = 2 ^ t * ch ^^^ (2 ^ s * h ^^^ y) by ac_rfl, e2,
-    two_pow_mul_xor (by omega)]
-  ring
-
 theorem spHeight_eq : spHeight = 10 := rfl
 
 theorem spHalf_eq : spHalf = 5 := rfl
 
-/-- **A FORS tree's low half and the high half's part**: node `z`'s index is the pieces' `XOR`. -/
-theorem fors_xor {ch z b h : ℕ} (hz : z ≤ 5) (hb : b < 32) (hh : h < 32) :
-    32 * h / 2 ^ z ^^^ (ch * 2 ^ (10 - z) + b / 2 ^ z) = ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z := by
-  have hpos : 0 < 2 ^ z := Nat.two_pow_pos z
-  have e32 : 32 * h = 2 ^ z * (2 ^ (5 - z) * h) := by
-    rw [← Nat.mul_assoc, ← pow_add, show z + (5 - z) = 5 by omega]
-    norm_num
-  have hbz : b / 2 ^ z < 2 ^ (5 - z) := by
-    rw [Nat.div_lt_iff_lt_mul hpos, ← pow_add, show 5 - z + z = 5 by omega]
-    omega
-  have hhz : h < 2 ^ (10 - z - (5 - z)) := by
-    rw [show 10 - z - (5 - z) = 5 by omega]; omega
-  rw [e32, Nat.mul_div_cancel_left _ hpos, Nat.mul_add_div hpos, Nat.mul_comm ch,
-    xor_pieces hbz hhz (by omega)]
-  ring
+/-- **A FORS tree's low node's index**: the high half's part and the low half's bits. -/
+theorem fors_low_index {ch z b h : ℕ} (hz : z ≤ 5) (hb : b < 32) :
+    (ch * 2 ^ 10 + h * 2 ^ 5) / 2 ^ z ^^^ b / 2 ^ z = ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z := by
+  rw [← Nat.xor_div_two_pow, show ch * 2 ^ 10 + h * 2 ^ 5 = 2 ^ 5 * (32 * ch + h) by ring, two_pow_mul_xor (s := 5) hb]
+  interval_cases z <;> omega
+
+/-- **A FORS tree's high node's index** is the high half's part. -/
+theorem fors_high_index {ch z b h : ℕ} (h5 : 5 ≤ z) (hz : z ≤ 10) (hb : b < 32) :
+    (ch * 2 ^ 10 + h * 2 ^ 5) / 2 ^ z = ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z := by
+  interval_cases z <;> omega
 
 /-- A high-half node's index, from the high half alone. -/
 theorem fors_high_div {z b h : ℕ} (hz : 5 ≤ z) (hb : b < 32) :
@@ -355,18 +338,21 @@ theorem fors_high_div {z b h : ℕ} (hz : 5 ≤ z) (hb : b < 32) :
   omega
 
 /-- **A FORS low node's address words**: the high half's part and the arm's constant. -/
-theorem forsLow_a {ch z b h : ℕ} (hz : z ≤ 5) (hb : b < 32) (hh : h < 32)
-    (hfq : ρ (.fq ch z) = Prover.indexWord (32 * h / 2 ^ z)) :
-    (Tm.add (sv (.fq ch z)) (cn (adrsW z (ch * 2 ^ (spHeight - z) + b / 2 ^ z))) : Tm SphName).eval ρ =
-      wordN (adrsW z (ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z)) := by
-  rw [spHeight_eq]
-  show ρ (.fq ch z) + wordN _ = _
-  rw [hfq, indexWord_eq, add_comm, wordN_adrsW_add (by omega), Nat.xor_comm, fors_xor hz hb hh]
+theorem spForsAddr_eval {ch z b h : ℕ} (hz : z ≤ 5) (hb : b < 32) (hfq : ρ (.fq ch z) = wordN (spForsPart ch h z)) :
+    (spForsAddr ch b z).eval ρ = wordN (adrsW z (ch * 2 ^ (10 - z) + (32 * h + b) / 2 ^ z)) := by
+  have e : (spForsAddr ch b z).eval ρ = ρ (.fq ch z) + wordN (adrsW 0 (b / 2 ^ z)) := by
+    unfold spForsAddr
+    split_ifs with h0
+    · rw [h0, show wordN 0 = 0 from rfl, add_zero]
+      rfl
+    · rfl
+  rw [e, hfq, spForsPart, spHeight_eq, spHalf_eq, wordN_adrsW_add (by omega), fors_low_index hz hb]
 
 /-- The hinted `Q` cells of the top windows (`sp_top_q`): cell `k` is window `1`'s part of the
-nodes' indices `1` to `7`, then window `2`'s `1` to `14`. -/
+nodes' address words `1` to `7`, then window `2`'s `1` to `14`. -/
 def qH (top k : ℕ) : E :=
-  Prover.indexWord (if k < 7 then topPart top 1 / 2 ^ (k + 1) else topPart top 2 / 2 ^ (k - 6))
+  if k < 7 then Prover.addressWord 0 (topPart top 1 / 2 ^ (k + 1))
+  else Prover.addressWord (k - 6) (topPart top 2 / 2 ^ (k - 6))
 
 /-- The top leaf's windows, shifted, `XOR` to the top leaf shifted. -/
 theorem top_div {top : ℕ} (ht : top < 2 ^ 20) (z : ℕ) :
@@ -382,37 +368,42 @@ theorem topPart_bit {top w r : ℕ} (hr : r < 7 - w / 2) :
     top / 2 ^ (7 * w) % 2 ^ (7 - w / 2) / 2 ^ r % 2 = top / 2 ^ (7 * w + r) % 2 := by
   rw [top_bit (by omega) hr, Nat.div_div_eq_div_mul, ← pow_add]
 
-/-- The `Q` cell of window `u` for node `z`: the address word of its part of the node's index. -/
+/-- The `Q` cell of window `u` for node `z`: the window's part of the node's address words. -/
 theorem qH_eq {top u z : ℕ} (h1 : 1 ≤ u) (h3 : u < 3) (hz1 : 1 ≤ z) (hz : z ≤ 7 * u) :
-    qH top ((u - 1) * 7 + z - 1) = wordN (adrsW 0 (topPart top u / 2 ^ z)) := by
-  rw [← indexWord_eq, qH]
+    qH top ((u - 1) * 7 + z - 1) = wordN (spTopPart u (top / 2 ^ (7 * u) % 2 ^ (7 - u / 2)) z) := by
+  rw [qH]
   obtain rfl | rfl : u = 1 ∨ u = 2 := by omega
-  · rw [ite_eq_left (by omega), show (1 - 1) * 7 + z - 1 + 1 = z by omega]
-  · rw [ite_eq_right (by omega), show (2 - 1) * 7 + z - 1 - 6 = z by omega]
+  · rw [ite_eq_left (by omega), show (1 - 1) * 7 + z - 1 + 1 = z by omega, addressWord_eq (by norm_num)]
+    rfl
+  · rw [ite_eq_right (by omega), show (2 - 1) * 7 + z - 1 - 6 = z by omega, addressWord_eq (by omega)]
+    rfl
 
-/-- **A top window's node's address words**: `adrs_words(z, b >> (r + 1))` plus the `Q` cells of the
-windows above. -/
-theorem topA {top w r b z : ℕ} (hw : w < 3) (hr : r < 7 - w / 2) (ht : top < 2 ^ 20)
-    (hb : b = top / 2 ^ (7 * w) % 2 ^ (7 - w / 2)) (hz : z = spTopLo w + r + 1)
-    (hq : ∀ u, w < u → u < 3 → ρ (.q ((u - 1) * 7 + z - 1)) = wordN (adrsW 0 (topPart top u / 2 ^ z))) :
-    ((List.range' (w + 1) (2 - w)).foldl
-      (fun acc u => Tm.add acc (sv (.q ((u - 1) * 7 + z - 1)))) (cn (adrsW z (b / 2 ^ (r + 1)))) :
-        Tm SphName).eval ρ = wordN (adrsW z (top / 2 ^ z)) := by
-  have hz' : z = 7 * w + (r + 1) := hz
+/-- **A top window's node's address words**: the parts of window `w`, the arm's, and of the windows above, the `Q`
+cells. -/
+theorem spTopAddr_eval {top w r z : ℕ} (hw : w < 3) (hr : r < 7 - w / 2) (ht : top < 2 ^ 20) (hz : z = 7 * w + r + 1)
+    (hq : ∀ u, w < u → u < 3 →
+      ρ (.q ((u - 1) * 7 + z - 1)) = wordN (spTopPart u (top / 2 ^ (7 * u) % 2 ^ (7 - u / 2)) z)) :
+    (spTopAddr w (top / 2 ^ (7 * w) % 2 ^ (7 - w / 2)) z).eval ρ = wordN (adrsW z (top / 2 ^ z)) := by
   have hz20 : z < 256 := by omega
-  have hY : b / 2 ^ (r + 1) = topPart top w / 2 ^ z := by rw [topPart, ← hb, hz', mul_two_pow_div_add]
   -- the parts of the windows below are shifted out
   have hlow : ∀ u < w, topPart top u / 2 ^ z = 0 := fun u hu => by
     have h : topPart top u < 2 ^ (7 * w) := by unfold topPart; interval_cases w <;> interval_cases u <;> omega
     exact Nat.div_eq_of_lt (h.trans_le (Nat.pow_le_pow_right (by norm_num) (by omega)))
-  rw [hY, ← top_div ht z]
+  have hp : ∀ u, wordN (spTopPart u (top / 2 ^ (7 * u) % 2 ^ (7 - u / 2)) z) =
+      wordN (adrsW (if u + 1 = 3 then z else 0) (topPart top u / 2 ^ z)) := fun _ => rfl
+  rw [spTopAddr, eval_constPlus, hp, ← top_div ht z]
   interval_cases w
-  · show wordN _ + ρ (.q ((1 - 1) * 7 + z - 1)) + ρ (.q ((2 - 1) * 7 + z - 1)) = _
-    rw [hq 1 (by omega) (by omega), hq 2 (by omega) (by omega), wordN_adrsW_add hz20, wordN_adrsW_add hz20]
-  · show wordN _ + ρ (.q ((2 - 1) * 7 + z - 1)) = _
-    rw [hq 2 (by omega) (by omega), wordN_adrsW_add hz20, hlow 0 (by omega), Nat.zero_xor]
-  · show wordN _ = _
-    rw [hlow 0 (by omega), hlow 1 (by omega), Nat.zero_xor, Nat.zero_xor]
+  · show wordN _ + (ρ (.q ((1 - 1) * 7 + z - 1)) + (ρ (.q ((2 - 1) * 7 + z - 1)) + 0)) = _
+    rw [hq 1 (by omega) (by omega), hq 2 (by omega) (by omega), hp, hp, add_zero, ← add_assoc]
+    simp only [Nat.reduceAdd, Nat.reduceEqDiff, ↓reduceIte]
+    rw [wordN_adrsW_add (by norm_num), wordN_adrsW_add' hz20]
+  · show wordN _ + (ρ (.q ((2 - 1) * 7 + z - 1)) + 0) = _
+    rw [hq 2 (by omega) (by omega), hp, add_zero, hlow 0 (by omega), Nat.zero_xor]
+    simp only [Nat.reduceAdd, Nat.reduceEqDiff, ↓reduceIte]
+    rw [wordN_adrsW_add' hz20]
+  · show wordN _ + 0 = _
+    rw [add_zero, hlow 0 (by omega), hlow 1 (by omega), Nat.zero_xor, Nat.zero_xor]
+    rfl
 
 end
 end LeanVM.Guest.B1.Sig

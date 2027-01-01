@@ -72,14 +72,14 @@ where
 
 /-- **An address naming `S`'s run** (`fs_ptr`): with the run's values `S`'s cells, an
 `addr` of them holds. -/
-theorem frameAddr_of_stateAt {p : V} {run : List V} {T : KeccakState} (hl : run.length = 13)
+theorem frameAddr_of_stateAt {p : V} {run : List V} {T : KeccakState} (hl : run.length = 12)
     (hS : StateAt rd (σ p) T)
-    (hc : ∀ k (hk : k < 13), σ (run[k]'(by omega)) = cellsOfState T false ⟨k, hk⟩) :
+    (hc : ∀ k (hk : k < 12), σ (run[k]'(by omega)) = cellsOfState T false ⟨k, hk⟩) :
     (Atom.frameAddr p run).Holds rd σ :=
   ⟨hS.1, fun k hk v hv ↦ by rw [hS.2 k (by omega) v ⟨hS.1, hv⟩, hc k (by omega)]⟩
 
-theorem runOf_cells {o : ℕ} {T : KeccakState} (h : RunOf σ (vRun o 13) T) :
-    ∀ k (hk : k < 13), σ ((vRun o 13)[k]'(by simp; omega)) = cellsOfState T false ⟨k, hk⟩ :=
+theorem runOf_cells {o : ℕ} {T : KeccakState} (h : RunOf σ (vRun o 12) T) :
+    ∀ k (hk : k < 12), σ ((vRun o 12)[k]'(by simp; omega)) = cellsOfState T false ⟨k, hk⟩ :=
   fun k hk ↦ by
     have := h k hk
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega),
@@ -122,7 +122,7 @@ theorem packRound_mem {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
     (∀ s ∈ fsNextT cu (2 * q) (b + 1), s ∈ packRoundT pp cu pt q b c pre cap z cl) ∧
     (∀ s ∈ fsNextT cu (2 * q + 1) (b + 10), s ∈ packRoundT pp cu pt q b c pre cap z cl) ∧
     (∀ s ∈ pre, s ∈ packRoundT pp cu pt q b c pre cap z cl) ∧
-    (∀ s ∈ challengeT (.n c) (.n (c + 1)) (c + 13), s ∈ packRoundT pp cu pt q b c pre cap z cl) := by
+    (∀ s ∈ challengeT (.n c) (.n (c + 1)) (c + 12), s ∈ packRoundT pp cu pt q b c pre cap z cl) := by
   refine ⟨fun s hs ↦ ?_, fun s hs ↦ ?_, fun s hs ↦ ?_, fun s hs ↦ ?_⟩ <;>
     simp only [packRoundT, List.mem_append]
   · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hs)))))
@@ -140,14 +140,14 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
     (hpre : ∀ a, Stmt.atom a ∈ pre → a.Holds rd σ) (hz : σ (.n z) = 0)
     {T : KeccakState} (hcap : CapV σ cap T)
     (s1 : Atom.load (.n b) pp q ∉ S) (s2 : Atom.load (.n (b + 1)) cu (2 * q) ∉ S)
-    (s3 : Atom.load (.n (b + 10)) cu (2 * q + 1) ∉ S) (s4 : Atom.load (.n (c + 15)) pt q ∈ S)
+    (s3 : Atom.load (.n (b + 10)) cu (2 * q + 1) ∉ S) (s4 : Atom.load (.n (c + 14)) pt q ∈ S)
     {r g1 g2 : E} (lr : LoadHolds rd (σ pp) q r) (lg1 : LoadHolds rd (σ cu) (2 * q) g1)
     (lg2 : LoadHolds rd (σ cu) (2 * q + 1) g2)
     (lch : LoadHolds rd (σ pt) q (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1) :
     (∀ a, Stmt.atom a ∈ packRoundT pp cu pt q b c pre cap z cl → a.Holds rd σ) ∧
-      σ (.n (c + 15)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1 ∧
-      σ (.n (c + 22)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).2.1 ∧
-      RunOf σ (vRun c 13) (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).2.2.state := by
+      σ (.n (c + 14)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1 ∧
+      σ (.n (c + 21)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).2.1 ∧
+      RunOf σ (vRun c 12) (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).2.2.state := by
   obtain ⟨m1, m2, m3, m4⟩ := packRound_mem (pp := pp) (cu := cu) (pt := pt) (q := q) (b := b)
     (c := c) (pre := pre) (cap := cap) (z := z) (cl := cl)
   have g0 : Good rd S w σ (.load (.n b) pp q) := hg (.atom (.load (.n b) pp q)) (by simp [packRoundT])
@@ -170,15 +170,15 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
       exacts [c1.1, c1.2, c2.1, c2.2]
     · exact zero_limb2 hz
   -- the permutation
-  have gk : Good rd S w σ (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags) :=
-    hg (.atom (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags))
+  have gk : Good rd S w σ (.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags) :=
+    hg (.atom (.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags))
       (by simp [packRoundT, permA])
-  have hk := keccakA_complete (by simp [rate2, rateIns, hcap.length]) (by simp) gk
+  have hk := keccakA_complete (by simp) gk
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
   -- `challenge_from_state`
-  have gc : ∀ x, Stmt.atom x ∈ challengeT (.n c) (.n (c + 1)) (c + 13) → Good rd S w σ x :=
+  have gc : ∀ x, Stmt.atom x ∈ challengeT (.n c) (.n (c + 1)) (c + 12) → Good rd S w σ x :=
     fun x hx ↦ hg (.atom x) (m4 _ hx)
-  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n c) (.n (c + 1)) (c + 13) → a.Holds rd σ := by
+  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n c) (.n (c + 1)) (c + 12) → a.Holds rd σ := by
     intro a ha
     simp only [challengeT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl
@@ -186,11 +186,11 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
     · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gc _ (by simp [challengeT]))
     · exact holds_of_pure rfl (gc _ (by simp [challengeT]))
   -- the challenge's value
-  have v15 : σ (.n (c + 15)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1 := by
+  have v14 : σ (.n (c + 14)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1 := by
     have p1 : FsPackOk σ (.n (b + 1)) (b + 1 + 1) dsObserve := (fsNextT_facts (rd := rd) (σ := σ) H1').2
     have p2 : FsPackOk σ (.n (b + 10)) (b + 10 + 1) dsObserve := (fsNextT_facts (rd := rd) (σ := σ) H2').2
     obtain ⟨q1, -, -⟩ := sq2_run (b := b) (z := z) (c := c) p1 p2 hz hcap hk (challengeT_facts HC)
-    rw [show c + 15 = c + 13 + 2 by omega, q1, e1, e2]
+    rw [show c + 14 = c + 12 + 2 by omega, q1, e1, e2]
     rfl
   -- every atom
   have H : ∀ a, Stmt.atom a ∈ packRoundT pp cu pt q b c pre cap z cl → a.Holds rd σ := by
@@ -207,18 +207,18 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
       subst ha
       exact hk
     · exact HC a ha
-    · have gt : ∀ x, Stmt.atom x ∈ [Stmt.atom (.load (.n (c + 15)) pt q),
-          .atom (.add (.n (c + 16)) (.n b) (.n (c + 15))),
-          .atom (.mul (.n (c + 17)) (.n (c + 16)) (.n (b + 1))),
-          .atom (.add (.n (c + 18)) cl (.n (c + 17))),
-          .atom (.mul (.n (c + 19)) (.n (c + 15)) (.n (c + 15))),
-          .atom (.add (.n (c + 20)) (.n b) (.n (c + 19))),
-          .atom (.mul (.n (c + 21)) (.n (c + 20)) (.n (b + 10))),
-          .atom (.add (.n (c + 22)) (.n (c + 18)) (.n (c + 21)))] → Good rd S w σ x :=
+    · have gt : ∀ x, Stmt.atom x ∈ [Stmt.atom (.load (.n (c + 14)) pt q),
+          .atom (.add (.n (c + 15)) (.n b) (.n (c + 14))),
+          .atom (.mul (.n (c + 16)) (.n (c + 15)) (.n (b + 1))),
+          .atom (.add (.n (c + 17)) cl (.n (c + 16))),
+          .atom (.mul (.n (c + 18)) (.n (c + 14)) (.n (c + 14))),
+          .atom (.add (.n (c + 19)) (.n b) (.n (c + 18))),
+          .atom (.mul (.n (c + 20)) (.n (c + 19)) (.n (b + 10))),
+          .atom (.add (.n (c + 21)) (.n (c + 17)) (.n (c + 20)))] → Good rd S w σ x :=
         fun x hx ↦ hg (.atom x) (by simp only [packRoundT, List.mem_append]; exact Or.inr hx)
       simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact VerifySub.holds_store s4 (gt _ (by simp)) (by rw [v15]; exact lch)
+      · exact VerifySub.holds_store s4 (gt _ (by simp)) (by rw [v14]; exact lch)
       · exact holds_of_pure rfl (gt _ (by simp))
       · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gt _ (by simp))
       · exact holds_of_pure rfl (gt _ (by simp))
@@ -226,7 +226,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
       · exact holds_of_pure rfl (gt _ (by simp))
       · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gt _ (by simp))
       · exact holds_of_pure rfl (gt _ (by simp))
-  refine ⟨H, v15, ?_⟩
+  refine ⟨H, v14, ?_⟩
   obtain ⟨-, -, -, -, F⟩ := packRound_run H
   obtain ⟨-, f2, f3, -⟩ := F hz T hcap
   have er : σ (.n b) = r := loadHolds_unique (H (.load (.n b) pp q) (by simp [packRoundT])) lr
@@ -250,19 +250,19 @@ def Pack8Hon (rd : Reader) (rec pp pt x tN : E) : Prop :=
 
 /-- The eight-round loop's stores: the challenges, the next record. -/
 def pack8S : List Atom :=
-  ((List.range 8).map fun q ↦ Atom.load (.n (pkC q + 15)) (.n 13) q) ++
-    [.load (.n 363) (.n 5) 1, .load (.n 365) (.n 5) 12, .load (.n 362) (.n 5) 23]
+  ((List.range 8).map fun q ↦ Atom.load (.n (pkC q + 14)) (.n 13) q) ++
+    [.load (.n 353) (.n 5) 1, .load (.n 355) (.n 5) 12, .load (.n 352) (.n 5) 23]
 
-theorem pack8_chk : Fwd.chk 5 pack8Pre = some 371 := by decide +kernel
+theorem pack8_chk : Fwd.chk 5 pack8Pre = some 361 := by decide +kernel
 
 theorem pack8_stores : storesOf 5 pack8Pre = pack8S := by decide +kernel
 
 theorem pack8S_round : ∀ q < 8, Atom.load (.n (pkB q)) (.n 9) q ∉ pack8S ∧
     Atom.load (.n (pkB q + 1)) (.n 15) (2 * q) ∉ pack8S ∧
     Atom.load (.n (pkB q + 10)) (.n 15) (2 * q + 1) ∉ pack8S ∧
-    Atom.load (.n (pkC q + 15)) (.n 13) q ∈ pack8S ∧ pkB q + 18 < pkC q := by decide +kernel
+    Atom.load (.n (pkC q + 14)) (.n 13) q ∈ pack8S ∧ pkB q + 18 < pkC q := by decide +kernel
 
-theorem pack8S_head : ∀ j < 5, Atom.load (.n (36 + j)) (.n 14) (8 + j) ∉ pack8S := by decide +kernel
+theorem pack8S_head : ∀ j < 4, Atom.load (.n (36 + j)) (.n 14) (8 + j) ∉ pack8S := by decide +kernel
 
 theorem pk8_mem_roundS {q : ℕ} (hq : q < 8) : ∀ s ∈ pkRound q, s ∈ pack8Pre := fun _ ha ↦
   List.mem_append_left _ (List.mem_append_right _
@@ -277,13 +277,13 @@ theorem list_eq_range' {α : Type} (d : α) {l : List α} {n : ℕ} (hl : l.leng
 
 /-- **The eight-round loop's block, completely**: an honest iteration at `x`, and an oracle giving
 the next record's address `tN`, make every atom of the block's honest valuation hold. -/
-theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 = tN)
+theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 353 = tN)
     (hs : Pack8Hon rd rec pp pt x tN) :
     ∃ σ : Val, [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4)] = [x, N, rec, pp, pt] ∧
       (∀ a, Stmt.atom a ∈ pack8Pre → a.Holds rd σ) ∧
       σ (.n 5) = rec * x ∧ σ (.n 9) = pp * x ^ 8 ∧ σ (.n 13) = pt * x ^ 8 ∧
       LoadHolds rd (rec * x) 0 (σ (.n 14)) ∧ LoadHolds rd (rec * x) 11 (σ (.n 15)) ∧
-      σ (.n 363) = tN ∧ σ (.n 368) = x * gen + N ∧ σ (.n 370) = x * gen := by
+      σ (.n 353) = tN ∧ σ (.n 358) = x * gen + N ∧ σ (.n 360) = x * gen := by
   obtain ⟨t, cur, claim, T, rs, ms, ⟨L0, L11, L22⟩, hpa, hrl, hml, hrs, hms, hchs, hst,
     ⟨L1, L12, L23⟩⟩ := hs
   simp only [krCap, Nat.zero_add, Nat.reduceMul, Nat.reduceAdd] at L11 L22 L12 L23
@@ -334,41 +334,40 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
   -- the first round's loads and padding run
   have g0 : ∀ s ∈ pkPre 0, GoodS rd pack8S w σ s := fun s hs ↦
     g s (pk8_mem_roundS (q := 0) (by norm_num) s (packRound_mem.2.2.1 s hs))
-  have hload : ∀ j < 5, LoadHolds rd (σ (.n 14)) (8 + j) ((capOf T).getD j 0) := by
+  have hload : ∀ j < 4, LoadHolds rd (σ (.n 14)) (8 + j) ((capOf T).getD j 0) := by
     intro j hj; rw [v14]; exact hpa j hj
-  have ecap : ∀ j < 5, σ (.n (36 + j)) = (capOf T).getD j 0 := fun j hj ↦
+  have ecap : ∀ j < 4, σ (.n (36 + j)) = (capOf T).getD j 0 := fun j hj ↦
     load_val (w := w) (g0 (.atom (.load (.n (36 + j)) (.n 14) (8 + j)))
       (by interval_cases j <;> simp [pkPre, stLoadT])) (pack8S_head j hj) (hload j hj)
-  have hz : σ (.n 42) = 0 := by
-    simpa [GoodS, Good] using g0 (.atom (.const (.n 42) 0)) (by simp [pkPre, padRunT])
+  have hz : σ (.n 41) = 0 := by
+    simpa [GoodS, Good] using g0 (.atom (.const (.n 41) 0)) (by simp [pkPre, padRunT])
   have gP : ∀ a, Stmt.atom a ∈ pkPre 0 → Good rd pack8S w σ a := fun a ha ↦ g0 (.atom a) ha
   have hpre : ∀ k < 8, ∀ a, Stmt.atom a ∈ pkPre k → a.Holds rd σ := by
     intro k _ a ha
     rcases Nat.eq_zero_or_pos k with rfl | hk
     · simp only [pkPre, ↓reduceIte, stLoadT, padRunT, List.cons_append, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-      rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact VerifySub.holds_read (pack8S_head 0 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 0 (by norm_num))
       · exact VerifySub.holds_read (pack8S_head 1 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 1 (by norm_num))
       · exact VerifySub.holds_read (pack8S_head 2 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 2 (by norm_num))
       · exact VerifySub.holds_read (pack8S_head 3 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 3 (by norm_num))
-      · exact VerifySub.holds_read (pack8S_head 4 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 4 (by norm_num))
       all_goals exact holds_of_pure rfl (gP _ (by simp [pkPre, padRunT]))
     · simp [pkPre, show k ≠ 0 by omega] at ha
   -- the rounds
   have key : ∀ k ≤ 8, CapV σ (pkCap k) (eqChain R G1 G2 claim T k).2 ∧
       σ (.n (pkCl k)) = (eqChain R G1 G2 claim T k).1 ∧
-      (0 < k → RunOf σ (vRun (pkC (k - 1)) 13) (eqChain R G1 G2 claim T k).2) ∧
+      (0 < k → RunOf σ (vRun (pkC (k - 1)) 12) (eqChain R G1 G2 claim T k).2) ∧
       ∀ q < k, ∀ a, Stmt.atom a ∈ pkRound q → a.Holds rd σ := by
     intro k hk
     induction k with
     | zero =>
       refine ⟨?_, by simp [pkCl, v16, eqChain], fun h ↦ absurd h (by omega),
         fun q hq ↦ absurd hq (Nat.not_lt_zero _)⟩
-      show (vRun 36 5).map σ = capOf T
+      show (vRun 36 4).map σ = capOf T
       apply List.ext_getElem (by simp [capOf])
       intro j h1 h2
-      have hj : j < 5 := by simpa using h1
+      have hj : j < 4 := by simpa using h1
       simp only [List.getElem_map, getElem_vRun]
       rw [ecap j hj, List.getD_eq_getElem _ _ h2]
     | succ k ih =>
@@ -386,7 +385,7 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
         simpa [eqChainCh, List.getElem_range'] using this
       obtain ⟨Hk, -, ecl, erun⟩ := packRound_complete (rd := rd) (S := pack8S) (w := w) (σ := σ)
         (pp := .n 9) (cu := .n 15) (pt := .n 13) (q := k) (b := pkB k) (c := pkC k)
-        (pre := pkPre k) (cap := pkCap k) (z := 42) (cl := .n (pkCl k)) hbc
+        (pre := pkPre k) (cap := pkCap k) (z := 41) (cl := .n (pkCl k)) hbc
         (fun s hs ↦ g s (pk8_mem_roundS hk8 s hs)) (hpre k hk8) hz ec n1 n2 n3 n4 lr
         (by rw [v15]; exact lg1) (by rw [v15]; exact lg2) lch
       rw [el] at ecl erun
@@ -400,24 +399,24 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
         · exact Hk a ha
   obtain ⟨-, kl, kr, kq⟩ := key 8 le_rfl
   replace kr := kr (by norm_num)
-  rw [show pkCl 8 = 362 from rfl] at kl
+  rw [show pkCl 8 = 352 from rfl] at kl
   rw [show pkC (8 - 1) = lit% pkRunV from rfl] at kr
   -- the tail
-  have e363 : σ (.n 363) = tN := by
-    have := gT (.frameAddr (.n 363) (vRun lit% pkRunV 13)) (by simp [pk8Tail, addrT])
+  have e353 : σ (.n 353) = tN := by
+    have := gT (.frameAddr (.n 353) (vRun lit% pkRunV 12)) (by simp [pk8Tail, addrT])
     simpa [Good, hw] using this
-  have e364 : σ (.n 364) = word 65536 0 := gT (.const (.n 364) (word 65536 0)) (by simp [pk8Tail])
-  have e365 : σ (.n 365) = σ (.n 15) * σ (.n 364) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
-  have v365 : σ (.n 365) = cur * gen ^ 16 := by
-    rw [e365, e364, v15, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)]
-  have e366 : σ (.n 366) = word 2 0 := gT (.const (.n 366) (word 2 0)) (by simp [pk8Tail])
-  have e367 : σ (.n 367) = σ (.n 0) * σ (.n 366) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
-  have e368 : σ (.n 368) = σ (.n 367) + σ (.n 1) := gT (.add (.n 368) (.n 367) (.n 1)) (by simp [pk8Tail])
-  have e369 : σ (.n 369) = word 2 0 := gT (.const (.n 369) (word 2 0)) (by simp [pk8Tail])
-  have e370 : σ (.n 370) = σ (.n 0) * σ (.n 369) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
+  have e354 : σ (.n 354) = word 65536 0 := gT (.const (.n 354) (word 65536 0)) (by simp [pk8Tail])
+  have e355 : σ (.n 355) = σ (.n 15) * σ (.n 354) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
+  have v365 : σ (.n 355) = cur * gen ^ 16 := by
+    rw [e355, e354, v15, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)]
+  have e356 : σ (.n 356) = word 2 0 := gT (.const (.n 356) (word 2 0)) (by simp [pk8Tail])
+  have e357 : σ (.n 357) = σ (.n 0) * σ (.n 356) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
+  have e358 : σ (.n 358) = σ (.n 357) + σ (.n 1) := gT (.add (.n 358) (.n 357) (.n 1)) (by simp [pk8Tail])
+  have e359 : σ (.n 359) = word 2 0 := gT (.const (.n 359) (word 2 0)) (by simp [pk8Tail])
+  have e360 : σ (.n 360) = σ (.n 0) * σ (.n 359) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
   refine ⟨σ, by rw [p0, p1, p2, p3, p4], ?_, v5, v9, v13, by rw [v14]; exact L0,
-    by rw [v15]; exact L11, e363, by rw [e368, e367, e366, p0, p1, word_gen],
-    by rw [e370, e369, p0, word_gen]⟩
+    by rw [v15]; exact L11, e353, by rw [e358, e357, e356, p0, p1, word_gen],
+    by rw [e360, e359, p0, word_gen]⟩
   intro a ha
   rcases List.mem_append.1 ha with ha | ha
   · rcases List.mem_append.1 ha with ha | ha
@@ -442,16 +441,16 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
   · have hm := ha
     simp only [pk8Tail, addrT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact frameAddr_of_stateAt (by simp) (by rw [e363]; exact hst) (runOf_cells kr)
-    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, e363]; exact L1)
-    · exact e364
+    · exact frameAddr_of_stateAt (by simp) (by rw [e353]; exact hst) (runOf_cells kr)
+    · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, e353]; exact L1)
+    · exact e354
     · exact holds_mul (by decide) (gT _ hm)
     · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, v365]; exact L12)
     · exact VerifySub.holds_store (by decide) (gT _ hm) (by rw [v5, kl]; exact L23)
-    · exact e366
+    · exact e356
     · exact holds_mul (by decide) (gT _ hm)
-    · exact e368
-    · exact e369
+    · exact e358
+    · exact e359
     · exact holds_mul (by decide) (gT _ hm)
 
 /-! ## The remainder loop's block -/
@@ -469,25 +468,25 @@ def PackRemHon (rd : Reader) (rec pp pt x tN : E) : Prop :=
 
 /-- The remainder loop's stores: the challenge, the next record. -/
 def packRemS : List Atom :=
-  [.load (.n 53) (.n 54) 0, .load (.n 56) (.n 5) 1, .load (.n 58) (.n 5) 12,
-    .load (.n 65) (.n 5) 23]
+  [.load (.n 50) (.n 51) 0, .load (.n 53) (.n 5) 1, .load (.n 55) (.n 5) 12,
+    .load (.n 62) (.n 5) 23]
 
-theorem packRem_chk : Fwd.chk 5 packRemPre = some 71 := by decide +kernel
+theorem packRem_chk : Fwd.chk 5 packRemPre = some 68 := by decide +kernel
 
 theorem packRem_stores : storesOf 5 packRemPre = packRemS := by decide +kernel
 
-theorem packRemS_head : ∀ j < 5, Atom.load (.n (28 + j)) (.n 8) (8 + j) ∉ packRemS := by
+theorem packRemS_head : ∀ j < 4, Atom.load (.n (28 + j)) (.n 8) (8 + j) ∉ packRemS := by
   decide +kernel
 
 /-- **The remainder loop's block, completely**: an honest iteration at `x`, and an oracle giving
 the next record's address `tN`, make every atom of the block's honest valuation hold. -/
-theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 = tN)
+theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 53 = tN)
     (hs : PackRemHon rd rec pp pt x tN) :
     ∃ σ : Val, [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4)] = [x, N, rec, pp, pt] ∧
       (∀ a, Stmt.atom a ∈ packRemPre → a.Holds rd σ) ∧
-      σ (.n 5) = rec * x ∧ σ (.n 6) = pp * x ∧ σ (.n 54) = pt * x ∧
+      σ (.n 5) = rec * x ∧ σ (.n 6) = pp * x ∧ σ (.n 51) = pt * x ∧
       LoadHolds rd (rec * x) 0 (σ (.n 8)) ∧ LoadHolds rd (rec * x) 11 (σ (.n 9)) ∧
-      σ (.n 56) = tN ∧ σ (.n 68) = x * gen + N ∧ σ (.n 70) = x * gen := by
+      σ (.n 53) = tN ∧ σ (.n 65) = x * gen + N ∧ σ (.n 67) = x * gen := by
   obtain ⟨t, cur, claim, T, r, g1, g2, ⟨L0, L11, L22⟩, hpa, lr, lg1, lg2, lch, hst,
     ⟨L1, L12, L23⟩⟩ := hs
   simp only [krCap, Nat.zero_add, Nat.reduceMul, Nat.reduceAdd] at L11 L22 L12 L23
@@ -520,7 +519,7 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   have m2 : ∀ s ∈ fsNextT (.n 9) 1 19, s ∈ packRemPre := fun s hs ↦ by
     simp only [packRemPre, List.mem_append]
     exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hs)))))
-  have mc : ∀ s ∈ challengeT (.n lit% remRunV) (.n 39) 51, s ∈ packRemPre := fun s hs ↦ by
+  have mc : ∀ s ∈ challengeT (.n lit% remRunV) (.n 37) 48, s ∈ packRemPre := fun s hs ↦ by
     simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inr hs)
   obtain ⟨v10, -, H1⟩ := fsNext_complete (C := fun _ _ _ ↦ True) (fun s hs ↦ g s (m1 s hs))
     (by decide) (by rw [v9]; exact lg1)
@@ -534,68 +533,68 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
     fun s hs ↦ g s (m1 s (List.mem_cons_of_mem _ hs))
   have c2 := fsPack_cells_limb2 (x := .n 19) (b := 20) (t := dsObserve) (by simp)
     fun s hs ↦ g s (m2 s (List.mem_cons_of_mem _ hs))
-  have hload : ∀ j < 5, LoadHolds rd (σ (.n 8)) (8 + j) ((capOf T).getD j 0) := by
+  have hload : ∀ j < 4, LoadHolds rd (σ (.n 8)) (8 + j) ((capOf T).getD j 0) := by
     intro j hj; rw [v8]; exact hpa j hj
-  have ecap : ∀ j < 5, σ (.n (28 + j)) = (capOf T).getD j 0 := fun j hj ↦
+  have ecap : ∀ j < 4, σ (.n (28 + j)) = (capOf T).getD j 0 := fun j hj ↦
     load_val (w := w) (gA (.load (.n (28 + j)) (.n 8) (8 + j))
       (by interval_cases j <;> simp [packRemPre, stLoadT])) (packRemS_head j hj) (hload j hj)
-  have hcap : CapV σ (vRun 28 5) T := by
-    show (vRun 28 5).map σ = capOf T
+  have hcap : CapV σ (vRun 28 4) T := by
+    show (vRun 28 4).map σ = capOf T
     apply List.ext_getElem (by simp [capOf])
     intro j h1 h2
-    have hj : j < 5 := by simpa using h1
+    have hj : j < 4 := by simpa using h1
     simp only [List.getElem_map, getElem_vRun]
     rw [ecap j hj, List.getD_eq_getElem _ _ h2]
-  have hz : σ (.n 34) = 0 := gA (.const (.n 34) 0) (by simp [packRemPre, padRunT])
-  have hins : ∀ v ∈ rate2 9 34, (σ v).limb 2 = 0 := by
+  have hz : σ (.n 33) = 0 := gA (.const (.n 33) 0) (by simp [packRemPre, padRunT])
+  have hins : ∀ v ∈ rate2 9 33, (σ v).limb 2 = 0 := by
     intro v hv
     rcases mem_rateIns hv with h | rfl
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl | rfl
       exacts [c1.1, c1.2, c2.1, c2.2]
     · exact zero_limb2 hz
-  have gk : Good rd packRemS w σ (.keccak (rate2 9 34 ++ vRun 28 5) (vRun lit% remRunV 13)
+  have gk : Good rd packRemS w σ (.keccak (rate2 9 33 ++ vRun 28 4) (vRun lit% remRunV 12)
       fsFlags) := gA _ (by simp [packRemPre, permA])
-  have hk := keccakA_complete (by simp [rate2, rateIns]) (by simp) gk
+  have hk := keccakA_complete (by simp) gk
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
-  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n lit% remRunV) (.n 39) 51 → a.Holds rd σ := by
+  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n lit% remRunV) (.n 37) 48 → a.Holds rd σ := by
     intro a ha
     have hm := mc _ ha
     simp only [challengeT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl <;> exact holds_of_pure (by decide) (gA _ hm)
-  obtain ⟨q1, q2, -⟩ := sq2_run (b := 9) (z := 34) (c := lit% remRunV) pk1 pk2 hz hcap hk (challengeT_facts HC)
+  obtain ⟨q1, q2, -⟩ := sq2_run (b := 9) (z := 33) (c := lit% remRunV) pk1 pk2 hz hcap hk (challengeT_facts HC)
   rw [show (9 + 1 : ℕ) = 10 from rfl, show (9 + 10 : ℕ) = 19 from rfl, v10, v19] at q1 q2
-  replace q1 : σ (.n 53) = _ := q1
+  replace q1 : σ (.n 50) = _ := q1
   -- the round's arithmetic and the next record
-  have e54 : σ (.n 54) = σ (.n 4) * σ (.n 0) := good_mul (by decide) (gA _ (by simp [packRemPre]))
-  have v54 : σ (.n 54) = pt * x := by rw [e54, p4, p0]
-  have e55 : σ (.n 55) = σ (.n 7) + σ (.n 53) := gA (.add (.n 55) (.n 7) (.n 53)) (by simp [packRemPre])
-  have e56 : σ (.n 56) = tN := by
-    have := gA (.frameAddr (.n 56) (vRun lit% remRunV 13)) (by simp [packRemPre, addrT])
+  have e51 : σ (.n 51) = σ (.n 4) * σ (.n 0) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have v54 : σ (.n 51) = pt * x := by rw [e51, p4, p0]
+  have e52 : σ (.n 52) = σ (.n 7) + σ (.n 50) := gA (.add (.n 52) (.n 7) (.n 50)) (by simp [packRemPre])
+  have e53 : σ (.n 53) = tN := by
+    have := gA (.frameAddr (.n 53) (vRun lit% remRunV 12)) (by simp [packRemPre, addrT])
     simpa [Good, hw] using this
-  have e57 : σ (.n 57) = word 4 0 := gA (.const (.n 57) (word 4 0)) (by simp [packRemPre])
-  have e58 : σ (.n 58) = σ (.n 9) * σ (.n 57) := good_mul (by decide) (gA _ (by simp [packRemPre]))
-  have v58 : σ (.n 58) = cur * gen ^ 2 := by
-    rw [e58, e57, v9, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)]
-  have v59 : σ (.n 59) = claim := load_val (gA (.load (.n 59) (.n 5) 22) (by simp [packRemPre]))
+  have e54 : σ (.n 54) = word 4 0 := gA (.const (.n 54) (word 4 0)) (by simp [packRemPre])
+  have e55 : σ (.n 55) = σ (.n 9) * σ (.n 54) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have v58 : σ (.n 55) = cur * gen ^ 2 := by
+    rw [e55, e54, v9, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)]
+  have v59 : σ (.n 56) = claim := load_val (gA (.load (.n 56) (.n 5) 22) (by simp [packRemPre]))
     (by decide) (by rw [v5]; exact L22)
-  have e60 : σ (.n 60) = σ (.n 55) * σ (.n 10) := good_mul (by decide) (gA _ (by simp [packRemPre]))
-  have e61 : σ (.n 61) = σ (.n 59) + σ (.n 60) := gA (.add (.n 61) (.n 59) (.n 60)) (by simp [packRemPre])
-  have e62 : σ (.n 62) = σ (.n 53) * σ (.n 53) := good_mul (by decide) (gA _ (by simp [packRemPre]))
-  have e63 : σ (.n 63) = σ (.n 7) + σ (.n 62) := gA (.add (.n 63) (.n 7) (.n 62)) (by simp [packRemPre])
-  have e64 : σ (.n 64) = σ (.n 63) * σ (.n 19) := good_mul (by decide) (gA _ (by simp [packRemPre]))
-  have e65 : σ (.n 65) = σ (.n 61) + σ (.n 64) := gA (.add (.n 65) (.n 61) (.n 64)) (by simp [packRemPre])
-  have v65 : σ (.n 65) = (eqRound ⟨T, []⟩ g1 g2 r claim).2.1 := by
-    rw [e65, e64, e63, e62, e61, e60, e55, v59, v7, v10, v19, q1]
+  have e57 : σ (.n 57) = σ (.n 52) * σ (.n 10) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e58 : σ (.n 58) = σ (.n 56) + σ (.n 57) := gA (.add (.n 58) (.n 56) (.n 57)) (by simp [packRemPre])
+  have e59 : σ (.n 59) = σ (.n 50) * σ (.n 50) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e60 : σ (.n 60) = σ (.n 7) + σ (.n 59) := gA (.add (.n 60) (.n 7) (.n 59)) (by simp [packRemPre])
+  have e61 : σ (.n 61) = σ (.n 60) * σ (.n 19) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e62 : σ (.n 62) = σ (.n 58) + σ (.n 61) := gA (.add (.n 62) (.n 58) (.n 61)) (by simp [packRemPre])
+  have v65 : σ (.n 62) = (eqRound ⟨T, []⟩ g1 g2 r claim).2.1 := by
+    rw [e62, e61, e60, e59, e58, e57, e52, v59, v7, v10, v19, q1]
     rfl
+  have e63 : σ (.n 63) = word 2 0 := gA (.const (.n 63) (word 2 0)) (by simp [packRemPre])
+  have e64 : σ (.n 64) = σ (.n 0) * σ (.n 63) := good_mul (by decide) (gA _ (by simp [packRemPre]))
+  have e65 : σ (.n 65) = σ (.n 64) + σ (.n 1) := gA (.add (.n 65) (.n 64) (.n 1)) (by simp [packRemPre])
   have e66 : σ (.n 66) = word 2 0 := gA (.const (.n 66) (word 2 0)) (by simp [packRemPre])
   have e67 : σ (.n 67) = σ (.n 0) * σ (.n 66) := good_mul (by decide) (gA _ (by simp [packRemPre]))
-  have e68 : σ (.n 68) = σ (.n 67) + σ (.n 1) := gA (.add (.n 68) (.n 67) (.n 1)) (by simp [packRemPre])
-  have e69 : σ (.n 69) = word 2 0 := gA (.const (.n 69) (word 2 0)) (by simp [packRemPre])
-  have e70 : σ (.n 70) = σ (.n 0) * σ (.n 69) := good_mul (by decide) (gA _ (by simp [packRemPre]))
   refine ⟨σ, by rw [p0, p1, p2, p3, p4], ?_, v5, v6, v54, by rw [v8]; exact L0,
-    by rw [v9]; exact L11, e56, by rw [e68, e67, e66, p0, p1, word_gen],
-    by rw [e70, e69, p0, word_gen]⟩
+    by rw [v9]; exact L11, e53, by rw [e65, e64, e63, p0, p1, word_gen],
+    by rw [e67, e66, p0, word_gen]⟩
   intro a ha
   have hm := ha
   simp only [packRemPre, List.mem_append] at ha
@@ -610,14 +609,13 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   · exact H1' a ha
   · exact H2' a ha
   · simp only [stLoadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl
+    rcases ha with rfl | rfl | rfl | rfl
     · exact VerifySub.holds_read (packRemS_head 0 (by norm_num)) (gA _ hm) (hload 0 (by norm_num))
     · exact VerifySub.holds_read (packRemS_head 1 (by norm_num)) (gA _ hm) (hload 1 (by norm_num))
     · exact VerifySub.holds_read (packRemS_head 2 (by norm_num)) (gA _ hm) (hload 2 (by norm_num))
     · exact VerifySub.holds_read (packRemS_head 3 (by norm_num)) (gA _ hm) (hload 3 (by norm_num))
-    · exact VerifySub.holds_read (packRemS_head 4 (by norm_num)) (gA _ hm) (hload 4 (by norm_num))
   · simp only [padRunT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl <;> exact holds_of_pure rfl (gA _ hm)
+    rcases ha with rfl | rfl | rfl | rfl <;> exact holds_of_pure rfl (gA _ hm)
   · simp only [permA, List.mem_singleton, Stmt.atom.injEq] at ha
     subst ha
     exact hk
@@ -627,8 +625,8 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals try exact holds_of_pure (by decide) (gA _ hm)
     · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v54, q1]; exact lch)
-    · exact frameAddr_of_stateAt (by simp) (by rw [e56]; exact hst) (runOf_cells q2)
-    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, e56]; exact L1)
+    · exact frameAddr_of_stateAt (by simp) (by rw [e53]; exact hst) (runOf_cells q2)
+    · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, e53]; exact L1)
     · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, v58]; exact L12)
     · exact VerifySub.holds_read (by decide) (gA _ hm) (by rw [v5]; exact L22)
     · exact VerifySub.holds_store (by decide) (gA _ hm) (by rw [v5, v65]; exact L23)

@@ -225,7 +225,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (25, "b85233e49b0998ff7539812e48d10409c2266f18beced22cdc48a5318c1e69eb"),
+        (26, "6edd9a18d1c9306bc9d4825d93362940e1d0efb84ea4e8fdab2907a37d9c2216"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -452,8 +452,10 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_q", 3)[0] += F192::new(1 << 32, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_q", 12)[5] += F192::new(1 << 56, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_q", 0)[2] += F192::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_q", 7)[5] += F192::new(1 << 24, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_top_q", 0)[0] += F192::new(1 << 32, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_top_q", 0)[13] += F192::new(1 << 56, 0, 0)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_top_q", 0)[20] += F192::new(1 << 24, 0, 0)),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_fors").swap(1, 2)),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_fors_sibs").swap(0, 1)),
         Box::new(|hints: &mut Hints| hints.stream_mut("sp_sibs").swap(0, 1)),
@@ -582,6 +584,7 @@ fn forged_lean_xmss_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[7] += F192::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[8] += F192::new(1 << 56, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[23] += F192::new(1 << 32, 0, 0)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[47] += F192::new(1 << 24, 0, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_sibs", 0)[8] += F192::new(0, 1 << 60, 0)),
         Box::new(move |hints: &mut Hints| hints.entry_mut("lx_sibs", 0)[31] += top),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_stream", 0)[40] += F192::new(0, 1 << 60, 0)),

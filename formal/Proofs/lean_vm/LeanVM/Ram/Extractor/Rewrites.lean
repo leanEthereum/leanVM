@@ -81,23 +81,23 @@ theorem flagIndex?_iff : ∀ {n b i : ℕ}, flagIndex? n b = some i ↔ i < n �
 /-- `keccakFlags?` written out: the word's low byte is an input layout's flag, and the rest an
 output layout's. -/
 def keccakFlagsC (w : K) : Option KeccakFlags :=
-  match flagIndex? 8 (w.lane.toNat % 256), flagIndex? 15 (w.lane.toNat / 256) with
-  | some i, some j => if h : i < 8 ∧ j < 15 then some ⟨⟨i, h.1⟩, ⟨j, h.2⟩⟩ else none
+  match flagIndex? 8 (w.lane.toNat % 256), flagIndex? 14 (w.lane.toNat / 256) with
+  | some i, some j => if h : i < 8 ∧ j < 14 then some ⟨⟨i, h.1⟩, ⟨j, h.2⟩⟩ else none
   | _, _ => none
 
 /-- A flag word's number: its two flags. -/
-theorem keccakFlagWord_lt (f : KeccakFlags) : 2 ^ f.input.val + 2 ^ (8 + f.output.val) < 2 ^ 24 := by
+theorem keccakFlagWord_lt (f : KeccakFlags) : 2 ^ f.input.val + 2 ^ (8 + f.output.val) < 2 ^ 23 := by
   have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show f.input.val ≤ 7 by omega)
-  have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show 8 + f.output.val ≤ 22 by omega)
+  have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show 8 + f.output.val ≤ 21 by omega)
   omega
 
 theorem keccakFlagsC_iff {w : K} {f : KeccakFlags} :
     keccakFlagsC w = some f ↔ w.lane.toNat = 2 ^ f.input.val + 2 ^ (8 + f.output.val) := by
   obtain ⟨⟨i, hi⟩, ⟨j, hj⟩⟩ := f
   have h : keccakFlagsC w = some ⟨⟨i, hi⟩, ⟨j, hj⟩⟩ ↔
-      flagIndex? 8 (w.lane.toNat % 256) = some i ∧ flagIndex? 15 (w.lane.toNat / 256) = some j := by
+      flagIndex? 8 (w.lane.toNat % 256) = some i ∧ flagIndex? 14 (w.lane.toNat / 256) = some j := by
     unfold keccakFlagsC
-    cases flagIndex? 8 (w.lane.toNat % 256) <;> cases flagIndex? 15 (w.lane.toNat / 256) <;>
+    cases flagIndex? 8 (w.lane.toNat % 256) <;> cases flagIndex? 14 (w.lane.toNat / 256) <;>
       simp only [reduceCtorEq, false_and, and_false, Option.some.injEq]
     split_ifs with h
     · simp
@@ -122,33 +122,33 @@ theorem keccakFlagsWritten (w : K) : keccakFlags? w = keccakFlagsC w := by
 
 /-! ### The bytes of a `KECCAK`'s words, without the tables -/
 
-/-- `KeccakInputLayout.range`, by arithmetic on the row `l` of the table: from `l = 3` on, word `0`
-holds `4 l - 10` bytes. -/
+/-- `KeccakInputLayout.range`, by arithmetic on the row `l` of the table: word `0` of row `l`,
+`2 ≤ l ≤ 6`, holds `4 l - 6` bytes. -/
 def rangeC (l : KeccakInputLayout) (c : ℕ) : ℕ × ℕ :=
-  if 9 ≤ c then (min (16 * c - 8) 200, min (16 * c + 8) 200)
+  if 9 ≤ c then (min (24 * c - 80) 200, min (24 * c - 56) 200)
   else if l.val = 0 then (16 * c, min (16 * c + 16) 136)
   else if l.val = 1 then (16 * c - 8, 16 * c + 8)
-  else if l.val = 2 then
+  else if l.val = 7 then
     if c = 0 then (0, 16) else if c = 1 then (16, 34) else if c = 2 then (34, 42)
     else (min (20 * c - 18) 136, min (20 * c + 2) 136)
-  else if c = 0 then (0, 4 * l.val - 10)
-  else (min (4 * l.val + 20 * c - 30) 136, min (4 * l.val + 20 * c - 10) 136)
+  else if c = 0 then (0, 4 * l.val - 6)
+  else (min (4 * l.val + 20 * c - 26) 136, min (4 * l.val + 20 * c - 6) 136)
 
 theorem range_eq_rangeC (l : KeccakInputLayout) (c : ℕ) : l.range c = rangeC l c := by
-  by_cases hc : c < 13
-  · have key : ∀ l : KeccakInputLayout, ∀ c < 13, l.range c = rangeC l c := by decide
+  by_cases hc : c < 12
+  · have key : ∀ l : KeccakInputLayout, ∀ c < 12, l.range c = rangeC l c := by decide
     exact key l c hc
-  · have hl : l.sizes.length = 13 ∧ l.sizes.sum = 200 := by revert l; decide
+  · have hl : l.sizes.length = 12 ∧ l.sizes.sum = 200 := by revert l; decide
     rw [KeccakInputLayout.range, wordRun, List.take_of_length_le (by omega), List.take_of_length_le (by omega), hl.2,
       rangeC, ite_eq_left (by omega), min_eq_right (by omega), min_eq_right (by omega)]
 
 /-- `KeccakOutputLayout.ranges`, by arithmetic on the row `w` of the table: the state in input
-layout `w < 8`, and from `w = 10` on twenty bytes cut at byte `4 w - 38`. -/
+layout `w < 7`, and from `w = 9` on twenty bytes cut at byte `4 w - 34`. -/
 def rangesC (w : KeccakOutputLayout) : List (ℕ × ℕ) :=
-  if h : w.val < 8 then (List.range 13).map (rangeC ⟨w.val, h⟩)
-  else if w.val = 8 then [(0, 16), (16, 32)]
-  else if w.val = 9 then [(0, 20)]
-  else [(0, 4 * w.val - 38), (4 * w.val - 38, 20)]
+  if h : w.val < 7 then (List.range 12).map (rangeC ⟨w.val, by omega⟩)
+  else if w.val = 7 then [(0, 16), (16, 32)]
+  else if w.val = 8 then [(0, 20)]
+  else [(0, 4 * w.val - 34), (4 * w.val - 34, 20)]
 
 theorem ranges_eq_rangesC (w : KeccakOutputLayout) : w.ranges = rangesC w := by revert w; decide
 

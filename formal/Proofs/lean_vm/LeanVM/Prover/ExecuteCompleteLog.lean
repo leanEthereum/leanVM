@@ -337,7 +337,7 @@ theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
   | keccak os o9 oout flags =>
     obtain ⟨hin, hout⟩ := h
     obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (optMapM_isSome
-      (offOf ∘ keccakInputCellOffset os o9) (List.finRange 13)
+      (offOf ∘ keccakInputCellOffset os o9) (List.finRange 12)
       fun c _ ↦ Option.isSome_iff_exists.mpr (offOf_complete (hin c)))
     obtain ⟨k, hk⟩ := offOf_complete hout
     exact ⟨_, by

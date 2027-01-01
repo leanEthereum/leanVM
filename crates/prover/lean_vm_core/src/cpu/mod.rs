@@ -445,9 +445,9 @@ mod tests {
 
     /// A two-block hash through the state in memory. The message is 200 bytes, padded: the first block's nine words in
     /// cells 2..11, as input layout 0 reads them, the second's in cells 11..20, as input layout 1 does, and cells
-    /// 20..24 are zero. The first block, its words 9 to 12 the zeros, writes its state at 30..43 in output layout 1,
+    /// 20..23 are zero. The first block, its words 9 to 11 the zeros, writes its state at 30..42 in output layout 1,
     /// nine `XOR`s add the second block's words to the state's first nine (cells 50..59), and the second block, its
-    /// words 9 to 12 cells 39..43, writes the digest at 60 and 61.
+    /// words 9 to 11 cells 39..42, writes the digest at 60 and 61.
     fn sponge_program() -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST, RATE, STATE_LANES};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
@@ -463,7 +463,7 @@ mod tests {
             }
             words.extend(isa::keccak_writes(layout, &lanes).take(9).map(F192::from_limbs));
         }
-        words.extend([F192::ZERO; 4]);
+        words.extend([F192::ZERO; 3]);
         let mut prog: Vec<Op> = (2..).zip(words).map(|(o, word)| set(o, word)).collect();
         prog.push(keccak(2, 20, 30, 0, 1));
         prog.extend((0..9).map(|c| Op::Xor {
@@ -471,7 +471,7 @@ mod tests {
             b: 11 + c,
             c: 50 + c,
         }));
-        prog.push(keccak(50, 39, 60, 1, 8));
+        prog.push(keccak(50, 39, 60, 1, 7));
         (padded_program(prog, 64, 200), msg)
     }
 
@@ -492,7 +492,7 @@ mod tests {
         verify(&program, &pi, &proof).expect("a two-block hash verifies");
         // The second block's input with a bit of word 10 flipped, its digest that input's.
         let (mut exec, mut blocks) = run(&program, pi);
-        blocks.0[1][20] ^= 1;
+        blocks.0[1][20] ^= 1; // word 10 is lanes 20 to 22
         let mut out = blocks.0[1];
         primitives::hash::keccak_f(&mut out);
         exec.mem.cell_mut(60).word = F192::new(out[0], out[1], 0);
@@ -565,14 +565,14 @@ mod tests {
     fn a_flipped_input_bit_is_refused_in_every_input_layout() {
         let pi = [w(7), w(11)];
         let mut rng = StdRng::seed_from_u64(0x9e37_79b9_7f4a_7c15);
-        // Row `r` reads its thirteen words at `20 r + 20` and writes at `20 r + 35`.
+        // Row `r` reads its twelve words at `20 r + 20` and writes at `20 r + 35`.
         let mut prog = Vec::new();
         for r in 0..KECCAK_INPUT_LAYOUTS.len() {
             let at = 20 * r as u32 + 20;
             let state: [u64; 25] = std::array::from_fn(|_| rng.random());
-            let words = isa::keccak_writes(r, &state);
+            let words = isa::state_words(&KECCAK_INPUT_LAYOUTS[r], &state);
             prog.extend(words.zip(at..).map(|(word, o)| set(o, F192::from_limbs(word))));
-            prog.push(keccak(at, at + 9, at + 15, r, 9));
+            prog.push(keccak(at, at + 9, at + 15, r, 8));
         }
         let program = padded_program(prog, 128, 200);
         let (exec, blocks) = run(&program, pi);
@@ -586,7 +586,7 @@ mod tests {
                 blocks.0[r][bit / 64] ^= 1 << (bit % 64);
                 let mut out = blocks.0[r];
                 primitives::hash::keccak_f(&mut out);
-                let value = isa::keccak_writes(9, &out).next().unwrap();
+                let value = isa::keccak_writes(8, &out).next().unwrap();
                 exec.mem.cell_mut(20 * r + 35).word = F192::from_limbs(value);
                 assert_unbalanced(&program, exec, blocks, pi, &format!("input layout {r}, bit {bit}"));
             }
@@ -638,22 +638,22 @@ mod tests {
             prog.push(keccak(20, 29, 40, input, output));
             padded_program(prog, 32, 100)
         };
-        let words = isa::keccak_writes(3, &state).map(F192::from_limbs).collect();
-        let honest = program(words, (3, 3));
+        let words = isa::keccak_writes(2, &state).map(F192::from_limbs).collect();
+        let honest = program(words, (2, 2));
         let (input_flag, output_flag) = (V_INW, V_INW + KECCAK_FLAG_OUTPUT);
         let (input_run, output_run) = (V_INW + KECCAK_FLAGS, V_OUT + 25);
-        // The layouts the program names for a row that uses (3, 3), then the columns and the cell whose lowest bit is
+        // The layouts the program names for a row that uses (2, 2), then the columns and the cell whose lowest bit is
         // flipped.
         let cases = [
-            ((3, 3), vec![], None, Ok(())),
-            ((2, 3), vec![input_flag + 2, input_flag + 3], None, Err(KeccakOpening)),
-            ((3, 9), vec![output_flag + 3, output_flag + 9], None, Err(KeccakOpening)),
+            ((2, 2), vec![], None, Ok(())),
+            ((3, 2), vec![input_flag + 2, input_flag + 3], None, Err(KeccakOpening)),
+            ((2, 8), vec![output_flag + 2, output_flag + 8], None, Err(KeccakOpening)),
             // Word 0 read, the input's bytes 0 and 1, then word 1, whose first run is bytes 2 to 5.
-            ((3, 3), vec![input_run + 34], Some(20), Err(KeccakOpening)),
-            ((3, 3), vec![input_run], Some(21), Err(KeccakOpening)),
+            ((2, 2), vec![input_run + 34], Some(20), Err(KeccakOpening)),
+            ((2, 2), vec![input_run], Some(21), Err(KeccakOpening)),
             // Word 1 written, whose first run is the output's bytes 2 to 5, then word 9, whose first limb is lane 17.
-            ((3, 3), vec![output_run], Some(41), Err(KeccakProduct)),
-            ((3, 3), vec![V_OUT + 17], Some(49), Err(KeccakProduct)),
+            ((2, 2), vec![output_run], Some(41), Err(KeccakProduct)),
+            ((2, 2), vec![V_OUT + 17], Some(49), Err(KeccakProduct)),
         ];
         for (named, columns, cell, expected) in cases {
             let what = format!("layouts {named:?}, columns {columns:?}, cell {cell:?}");
@@ -661,7 +661,7 @@ mod tests {
             if let Some(cell) = cell {
                 exec.mem.cell_mut(cell).word += F192::ONE;
             }
-            let program = program((20..33).map(|cell| exec.mem.word(cell)).collect(), named);
+            let program = program((20..32).map(|cell| exec.mem.word(cell)).collect(), named);
             FLIPPED_COLUMNS.set(columns);
             assert_eq!(verdict(&program, exec, blocks, pi), expected, "{what}");
         }

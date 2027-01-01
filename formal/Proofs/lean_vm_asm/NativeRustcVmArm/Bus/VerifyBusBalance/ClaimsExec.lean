@@ -14,10 +14,10 @@ open NativeRustcVm.Bus (busBytes)
 
 @[expose] public section
 
-abbrev localS : SState := init [(7184, true)] (.ptr 0 0)
-abbrev claimS : SState := init [(7184, true), (144648, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
-abbrev pointS : SState := init [(7184, true)] (.ptr 0 0) [(.X23, .ptr 0 3552)]
-abbrev busS : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+abbrev localS : SState := init [(7088, true)] (.ptr 0 0)
+abbrev claimS : SState := init [(7088, true), (144648, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
+abbrev pointS : SState := init [(7088, true)] (.ptr 0 0) [(.X23, .ptr 0 3456)]
+abbrev busS : SState := init [(7088, true), (lit% busBytes, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 

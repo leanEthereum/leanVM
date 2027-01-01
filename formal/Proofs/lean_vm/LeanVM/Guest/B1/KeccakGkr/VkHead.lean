@@ -22,7 +22,7 @@ import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 With the table's height `τ` (`tau_g = g^τ`), `pack_g = g^(τ - 4)` and `y_g = g^(τ - 3)`; the
 hinted bits of `y = τ - 3`, pinned boolean, give `step_g = g^(y / 8)` and `rem_g = g^(y % 8)`,
-which `assert step_g⁸·rem_g = y_g` ties back to `y`. Then the segment's squeeze from the five
+which `assert step_g⁸·rem_g = y_g` ties back to `y`. Then the segment's squeeze from the four
 words loaded through the pointer and the committed outputs' value.
 -/
 
@@ -140,7 +140,7 @@ theorem vkRounds_holds {next : Prop} {kret : List E → Prop}
   simp only [vkRoundsT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   exact h.2.2.2.2.2.2
 
-/-- **The segment** and the committed outputs' value, from a pointer naming `S`: the five words
+/-- **The segment** and the committed outputs' value, from a pointer naming `S`: the four words
 loaded through it (`seg_cap`), the padding run at `pad[0]`, the permutation (its run from `seg_run`), the segment
 coordinate its challenge (`seg_r`), stored at `rho·g^4·pack_g` (`segment`); the value `committed` read at the
 cursor, packed from `committed~0`. -/
@@ -148,7 +148,7 @@ theorem vkSeg_holds {S : KeccakState} (ht : PtrOf rd (σ (.n v% "fs0")) S) {next
     {kret : List E → Prop} (h : Stmt.HoldsList C rd σ vkSegT next kret) :
     σ (.n v% "segment") = σ (.n v% "rho") * gen ^ 4 * σ (.n v% "pack_g") ∧ PadRunOk σ v% "pad[0]" ∧
       (⟨S, []⟩ : Fs).squeeze = (σ (.n v% "seg_r"), ⟨(⟨S, []⟩ : Fs).perm, []⟩) ∧
-      RunOf σ (vRun v% "seg_run" 13) (⟨S, []⟩ : Fs).perm ∧
+      RunOf σ (vRun v% "seg_run" 12) (⟨S, []⟩ : Fs).perm ∧
       LoadHolds rd (σ (.n v% "segment")) 0 (σ (.n v% "seg_r")) ∧
       (LoadHolds rd (σ (.n v% "cursor@1")) 0 (σ (.n v% "committed")) ∧
           FsPackOk σ (.n v% "committed") v% "committed~0" dsObserve) ∧ next := by
@@ -163,7 +163,7 @@ theorem vkSeg_holds {S : KeccakState} (ht : PtrOf rd (σ (.n v% "fs0")) S) {next
   obtain ⟨hch, l82, h⟩ := (holds_challengeT _ _ _ _ _).1 h
   obtain ⟨⟨l83, p83⟩, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S, []⟩ : Fs).pend :=
-    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := v% "pad[1]") (by simp) hpad.2.1
       rfl
   have hrun := permV (s := ⟨S, []⟩) hr (capV_of_load hst ht) hk
   have c82 := Tables.runOf_challenge hrun hch
@@ -178,7 +178,7 @@ theorem vkHeadT_holds {S : KeccakState} (ht : PtrOf rd (σ (.n v% "fs0")) S) {τ
     σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep) ∧ σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep) ∧
     σ (.n v% "segment") = σ (.n v% "rho") * gen ^ τ ∧ PadRunOk σ v% "pad[0]" ∧
     (⟨S, []⟩ : Fs).squeeze = (σ (.n v% "seg_r"), ⟨(⟨S, []⟩ : Fs).perm, []⟩) ∧
-    RunOf σ (vRun v% "seg_run" 13) (⟨S, []⟩ : Fs).perm ∧
+    RunOf σ (vRun v% "seg_run" 12) (⟨S, []⟩ : Fs).perm ∧
     LoadHolds rd (σ (.n v% "segment")) 0 (σ (.n v% "seg_r")) ∧
     (LoadHolds rd (σ (.n v% "cursor@1")) 0 (σ (.n v% "committed")) ∧
         FsPackOk σ (.n v% "committed") v% "committed~0" dsObserve) ∧ next := by

@@ -93,28 +93,29 @@ def PublicInput.word1 (p : PublicInput) : E := E.ofLimbs (p.lanes 2) (p.lanes 3)
 An operand `o` names the word at `fp · o`, written `[o]`. -/
 
 /-- The number of bytes that each word a `KECCAK` reads holds, a row an *input layout* (§sec:vm): the words
-that `o_0, …, o_9, g·o_9, g²·o_9, g³·o_9` name. -/
+that `o_0, …, o_9, g·o_9, g²·o_9` name. -/
 def keccakInputLayouts : List (List Nat) :=
-  [[16, 16, 16, 16, 16, 16, 16, 16, 8, 16, 16, 16, 16],
-    [8, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16],
-    [16, 18, 8, 20, 20, 20, 20, 14, 0, 16, 16, 16, 16],
-    [2, 20, 20, 20, 20, 20, 20, 14, 0, 16, 16, 16, 16],
-    [6, 20, 20, 20, 20, 20, 20, 10, 0, 16, 16, 16, 16],
-    [10, 20, 20, 20, 20, 20, 20, 6, 0, 16, 16, 16, 16],
-    [14, 20, 20, 20, 20, 20, 20, 2, 0, 16, 16, 16, 16],
-    [18, 20, 20, 20, 20, 20, 18, 0, 0, 16, 16, 16, 16]]
+  [[16, 16, 16, 16, 16, 16, 16, 16, 8, 24, 24, 16],
+    [8, 16, 16, 16, 16, 16, 16, 16, 16, 24, 24, 16],
+    [2, 20, 20, 20, 20, 20, 20, 14, 0, 24, 24, 16],
+    [6, 20, 20, 20, 20, 20, 20, 10, 0, 24, 24, 16],
+    [10, 20, 20, 20, 20, 20, 20, 6, 0, 24, 24, 16],
+    [14, 20, 20, 20, 20, 20, 20, 2, 0, 24, 24, 16],
+    [18, 20, 20, 20, 20, 20, 18, 0, 0, 24, 24, 16],
+    [16, 18, 8, 20, 20, 20, 20, 14, 0, 24, 24, 16]]
 
-/-- The number of bytes that each word a `KECCAK` writes holds, a row an *output layout* (§sec:vm): the
-first eight are the input layouts. -/
+/-- The number of bytes that each word a `KECCAK` writes holds, a row an *output layout*
+(§sec:vm): the first seven are input layouts `0` to `6`, and no output layout writes the state in
+input layout `7`. -/
 def keccakOutputLayouts : List (List Nat) :=
-  keccakInputLayouts ++
+  keccakInputLayouts.take 7 ++
     [[16, 16], [20], [2, 18], [6, 14], [10, 10], [14, 6], [18, 2]]
 
 /-- An input layout: `i` is row `i` of `keccakInputLayouts`. -/
 abbrev KeccakInputLayout : Type := Fin 8
 
 /-- An output layout: `j` is row `j` of `keccakOutputLayouts`. -/
-abbrev KeccakOutputLayout : Type := Fin 15
+abbrev KeccakOutputLayout : Type := Fin 14
 
 /-- The number of bytes that each word read holds in an input layout. -/
 def KeccakInputLayout.sizes (i : KeccakInputLayout) : List Nat := keccakInputLayouts[i.val]'i.isLt
@@ -140,8 +141,8 @@ inductive LeanIsaInstruction
   | deref (o1 o2 o3 : K)
   /-- `[o_c]`, `[o_d]`, `[o_f]` are in `K`; jump to `([o_d], [o_f])` if `[o_c] ≠ 0`. -/
   | jump (oc od of : K)
-  /-- One Keccak-f[1600] permutation: the words `[o_0], …, [o_9], [g·o_9], [g²·o_9], [g³·o_9]` hold
-  the bytes of its input state, laid end to end, as many a word as the input layout gives
+  /-- One Keccak-f[1600] permutation: the words `[o_0], …, [o_9], [g·o_9], [g²·o_9]` hold the
+  bytes of its input state, laid end to end, as many a word as the input layout gives
   (`stateOfWords`); the words from `[o_out]` on hold the first bytes of its output state, as many a
   word as the output layout gives (`wordsOfBytes`). -/
   | keccak (os : Vector K 9) (o9 oout : K) (flags : KeccakFlags)
@@ -192,10 +193,9 @@ def stateOfWords (sizes : List Nat) (words : List E) : Option KeccakState := do
   let bytes := words.flatMap fun (bytes, size) ↦ bytes.take size
   pure (Vector.ofFn fun l ↦ Protocol.KeccakHash.littleEndianLane bytes l)
 
-/-- The offsets of the thirteen words that a `KECCAK` reads:
-`o_0, …, o_9, g·o_9, g²·o_9, g³·o_9`. -/
+/-- The offsets of the twelve words that a `KECCAK` reads: `o_0, …, o_9, g·o_9, g²·o_9`. -/
 def keccakReadOffsets (os : Vector K 9) (o9 : K) : List K :=
-  os.toList ++ (List.range 4).map (g ^ · * o9)
+  os.toList ++ (List.range 3).map (g ^ · * o9)
 
 /-! ## One step -/
 

@@ -7,7 +7,7 @@ public import NativeRustcVm.Layout.Values
 /-!
 # `placements_of`'s model facts
 
-- The stacked columns `blockList` (`98` of them), those below `c` (`below c`).
+- The stacked columns `blockList` (`96` of them), those below `c` (`below c`).
 - `KECCAK_VIRTUAL`'s bytes at column `c` (`virtual_get`): `1` for a virtual column (`virtualF`).
 - The offsets `stack_offsets` gives the stacked columns' sizes (`ow_getD`, `ow_snd`) and their
   bounds (`sumF_le`, `fit`).

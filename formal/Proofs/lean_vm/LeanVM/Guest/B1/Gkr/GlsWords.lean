@@ -292,11 +292,11 @@ theorem gw_f2_map {α β : Type} {R : α → β → Prop} {F : ℕ → α} {G : 
 /-! ## `gkr_layer__L{p}_L{o}` -/
 
 /-- The value the loop's guard adds `x_m` to (`1`). -/
-def glOne (p : ℕ) : ℕ := if p = 0 then 60 else 62 + 132 * p
+def glOne (p : ℕ) : ℕ := if p = 0 then 57 else 59 + 130 * p
 
 /-- The loop's arguments past the start and end. -/
 def glLRest (p : ℕ) : List V :=
-  if p = 0 then [.n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n 64] else [.n (valf% «gkr_layer» "head"), .n (glOne p + 4), .n (glOne p + 6)]
+  if p = 0 then [.n (valf% «gkr_layer» "head"), .n (valf% «gkr_layer» "point_row"), .n 61] else [.n (valf% «gkr_layer» "head"), .n (glOne p + 4), .n (glOne p + 6)]
 
 /-- `gkr_layer__L{p}_L{o}`. -/
 noncomputable def glFn : ℕ → ℕ → Fn

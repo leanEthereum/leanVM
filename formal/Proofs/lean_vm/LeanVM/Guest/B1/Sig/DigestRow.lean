@@ -15,7 +15,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # A message digest's row
 
-A message digest reads, in input layout `0`, the nine words `digestWords` that `claim_cells` builds and four zero
+A message digest reads, in input layout `0`, the nine words `digestWords` that `claim_cells` builds and three zero
 words: eight of sixteen bytes, then the block's last eight bytes, `CLOSE`. Their bytes are the digest's input
 `R ‖ P ‖ root ‖ FRAME ‖ M ‖ tl`, `tl` what a scheme hashes after the message, and its padding (`digestRow_iff`).
 -/
@@ -29,7 +29,7 @@ open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash L
 /-- **A fresh row in input layout `0`**: eight cells and a word of eight bytes, and its output one permutation of the
 bytes they hold. -/
 theorem keccakHolds_fresh_0 {w : KeccakOutputLayout} {x0 x1 x2 x3 x4 x5 x6 x7 x8 : E} {outs : List E} :
-    KeccakHolds ⟨0, w⟩ [x0, x1, x2, x3, x4, x5, x6, x7, x8, 0, 0, 0, 0] outs ↔
+    KeccakHolds ⟨0, w⟩ [x0, x1, x2, x3, x4, x5, x6, x7, x8, 0, 0, 0] outs ↔
       ((∀ x ∈ [x0, x1, x2, x3, x4, x5, x6, x7], x.limb 2 = 0) ∧ WordHolds 8 x8) ∧
         KeccakWrites ⟨0, w⟩ (keccakF1600 (xorRate zeroState
           (cellsBytes [x0, x1, x2, x3, x4, x5, x6, x7] ++ firstBytes 8 x8))) outs := by
@@ -60,7 +60,7 @@ theorem digestRow_iff {h : Hint} {hv : ℕ → E} {r : E} {rn : ℕ} (hw : h.Wor
     (htl : leBytes T 8 = tl ++ 1 :: List.replicate (7 - tl.length) 0)
     (hD : D = cellBytes r0 ++ leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++ (leBytes f 4 ++ cellBytes frame) ++
       h.msgBytes ++ tl) :
-    KeccakHolds ⟨0, w⟩ (digestWords hv r0 r (word (2 ^ 32 * f) 0) frame (word T 0) ++ [0, 0, 0, 0]) outs ↔
+    KeccakHolds ⟨0, w⟩ (digestWords hv r0 r (word (2 ^ 32 * f) 0) frame (word T 0) ++ [0, 0, 0]) outs ↔
       r0.limb 2 = 0 ∧ KeccakWrites ⟨0, w⟩ (keccakF1600 (xorRate zeroState (padBlock D))) outs := by
   have ht : tl.length ≤ 7 := by
     have := congrArg List.length htl

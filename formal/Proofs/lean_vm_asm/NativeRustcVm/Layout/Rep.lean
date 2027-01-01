@@ -14,9 +14,9 @@ the model's values (`NativeVm/Model/Layout.lean`, `Claims.lean`):
 | struct | bytes | fields | represents |
 |---|---|---|---|
 | `TermW` | `32` | `degree` `0`, `cols[2]` `2`, `coeff` `8` | `TermW` (`TermWAt`): the monomial's columns, at most two |
-| `FormBuf` | `21672` | `len` `0`, `terms[677]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
+| `FormBuf` | `20008` | `len` `0`, `terms[625]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
 | `PlacementAt` | `24` | `present` `0`, `variable_count` `8`, `index` `16` | `Option Placement` (`PlacementWAt`) |
-| `LayoutW` | `6416` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[262]` `128` | `LayoutW` (`LayoutWAt`) |
+| `LayoutW` | `6320` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[258]` `128` | `LayoutW` (`LayoutWAt`) |
 | `ColumnClaimW` | `904` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `880` | `ColumnClaimW` (`ColumnClaimAt`) |
 | `ClaimsW = Buf<ColumnClaimW, 160>` | `144648` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
 | `EqClaimW` | `800` | `z: Buf<EW, 32>` `0`, `value` `776` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
@@ -38,7 +38,13 @@ open NativeRustcVm.Transcript (off)
 /-- `TermW`'s bytes. -/
 def termBytes : Nat := 32
 /-- `FORM_CAP`: the most terms of a `FormBuf`. -/
-def formCap : Nat := 677
+def formCap : Nat := 625
+/-- The forms of every bus tuple, the length of `FORMS`. -/
+def formCount : Nat := 651
+/-- `FORMS`' bytes: `16` a span. -/
+def formSpansBytes : Nat := 16 * formCount
+/-- The terms of every form, the length of `TERMS`. -/
+def termCount : Nat := 1602
 /-- `FormBuf`'s bytes. -/
 def formBufBytes : Nat := 8 + termBytes * formCap
 /-- `PlacementAt`'s bytes. -/

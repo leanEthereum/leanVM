@@ -33,8 +33,8 @@ public section
 
 /-- The run holds that cell, at six levels or fewer. -/
 theorem shRun_sib {k levels r j : ℕ} (hl : levels ≤ 6) (hr : r < levels) (hj : j < 3) :
-    (shRun k levels)[16 * r + 13 + j]? = some (.n (shC k r + j)) := by
-  have hi : 16 * r + 13 + j < 109 := by omega
+    (shRun k levels)[15 * r + 12 + j]? = some (.n (shC k r + j)) := by
+  have hi : 15 * r + 12 + j < 102 := by omega
   simp only [shRun, List.getElem?_map, List.getElem?_range hi, Option.map_some, shRunCell_sib k hr hj]
 
 /-- Level `r`'s hint of its sibling's three cells is a statement of the body. -/
@@ -97,15 +97,15 @@ theorem shake_semF {rd : Reader} {Cf : CFun} {σ : Val} {k levels : ℕ} (hl : l
     rw [hpar] at hy
     obtain ⟨r, hr, j, hj, rfl⟩ := hy
     refine .inr
-        (.inr ⟨hfa, .inl ⟨.n (shA k levels), shRun k levels, 16 * r + 13 + j, .n (shC k r + j),
+        (.inr ⟨hfa, .inl ⟨.n (shA k levels), shRun k levels, 15 * r + 12 + j, .n (shC k r + j),
       atom_mem_slEvs (mem_shakeLevelsA_addr k levels), shRun_sib hl hr hj,
       ⟨.hint (.witness "lean_pcs_siblings" (.stack [.n (shC k r), .n (shC k r + 1), .n (shC k r + 2)])),
         atom_mem_slEvs (mem_shakeLevelsA_hint hr), ?_⟩, ?_⟩⟩)
     · show V.n (shC k r + j) ∈ [V.n (shC k r), .n (shC k r + 1), .n (shC k r + 2)]
       have hj' : j = 0 ∨ j = 1 ∨ j = 2 := by omega
       rcases hj' with rfl | rfl | rfl <;> simp
-    · show (σ (.n (shRet k levels))).limb 0 * addressOfIndex (16 * r + 13 + j) =
-        (σ (.n (shA k levels))).limb 0 * addressOfIndex (16 * r + 13 + j)
+    · show (σ (.n (shRet k levels))).limb 0 * addressOfIndex (15 * r + 12 + j) =
+        (σ (.n (shA k levels))).limb 0 * addressOfIndex (15 * r + 12 + j)
       rw [hcopy]
 
 end

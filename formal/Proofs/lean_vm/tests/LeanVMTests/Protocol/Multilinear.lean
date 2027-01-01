@@ -323,8 +323,8 @@ example (w : Vector E 4) : eval₂Mle (bytecodeColumn singletonColumnProgram).va
 def flagsA : KeccakFlags := ⟨1, 1⟩
 
 /-- The flags of the second: a signature hash's first block, writing a value cut at byte `14`, flag
-word `2^2 + 2^(18 + 3) = 2097156`. -/
-def flagsB : KeccakFlags := ⟨2, 13⟩
+word `2^7 + 2^(17 + 3) = 1048704`. -/
+def flagsB : KeccakFlags := ⟨7, 12⟩
 
 /-- Sixteen instructions of the six kinds, with distinct operands among `K.ofBits 1` to
 `K.ofBits 67` in order of appearance (`K.ofBits 10`, `37` and `64` unused), three `DEREF`s
@@ -408,7 +408,7 @@ def slot13 : List K := [0, 0, 0, 0, 0, K.ofBits 26, 0, 0, 0, 0, 0, 0, K.ofBits 5
 def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 27, 0, 0, 0, 0, 0, 0, K.ofBits 57, 0, 0, 0]
 
 /-- Slot 15: `KECCAK`'s flag word. -/
-def slot15 : List K := [0, 0, 0, 0, 0, K.ofBits 514, 0, 0, 0, 0, 0, 0, K.ofBits 2097156, 0, 0, 0]
+def slot15 : List K := [0, 0, 0, 0, 0, K.ofBits 514, 0, 0, 0, 0, 0, 0, K.ofBits 1048704, 0, 0, 0]
 
 /-- The table `Program::new` builds (`crates/isa/src/program.rs`, its `encode`): sixteen slots of
 `2 ^ κ_bc` cells, the cell `(slot << κ_bc) + i` holding column `slot` at instruction `i`; the

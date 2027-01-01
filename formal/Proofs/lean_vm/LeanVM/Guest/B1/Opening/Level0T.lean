@@ -171,8 +171,8 @@ def l0E (z k : ℕ) : ℕ :=
 def l0Out (z kL k c : ℕ) : ℕ :=
   if k = 0 then kL + c else oqBs kL k + l0E z k + (if l0Has z (17 * k / 2 + 8) then 1 else 2) + c
 
-/-- The cells block `k` writes: the state's thirteen, the last block the digest's two. -/
-def l0OutN (z k : ℕ) : ℕ := if k + 1 = l0Bk z then 2 else 13
+/-- The cells block `k` writes: the state's twelve, the last block the digest's two. -/
+def l0OutN (z k : ℕ) : ℕ := if k + 1 = l0Bk z then 2 else 12
 
 /-- Block `k ≥ 1`'s input cell `c < 9`: a sum, the state cell itself, or cell `8`'s sum. -/
 def l0In (z kL k c : ℕ) : ℕ :=
@@ -192,17 +192,17 @@ def l0XorT (z b pr kL k : ℕ) : List Stmt :=
         .atom (.add (.n (oqBs kL k + l0E z k + 1)) (.n (l0Out z kL (k - 1) 8)) (.n (oqBs kL k + l0E z k)))])
 
 /-- Block `k` of the leaf hash: block `0` reads the leaf's first nine words over the zero capacity
-(the run's cells `1` to `4`), a later block its sums over the previous output's capacity. -/
+(the run's cells `1` to `3`), a later block its sums over the previous output's capacity. -/
 def l0BlockT (z b pr kL k : ℕ) : List Stmt :=
   if k = 0 then
     [.atom (.keccak (((List.range 9).map fun c ↦ V.n (l0V z b pr 0 c)) ++
-        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
-      ((List.range (l0OutN z 0)).map fun c ↦ .n (l0Out z kL 0 c)) (absorbFlags 8 (l0Bk z) 0))]
+        [.n (pr + 1), .n (pr + 2), .n (pr + 3)])
+      ((List.range (l0OutN z 0)).map fun c ↦ .n (l0Out z kL 0 c)) (absorbFlags 7 (l0Bk z) 0))]
   else
     l0XorT z b pr kL k ⧺
       [.atom (.keccak (((List.range 9).map fun c ↦ V.n (l0In z kL k c)) ++
-          ((List.range 4).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))))
-        ((List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)) (absorbFlags 8 (l0Bk z) k))]
+          ((List.range 3).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))))
+        ((List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)) (absorbFlags 7 (l0Bk z) k))]
 
 /-- The leaf hash of the leaf hinted from `b`, the zero/padding run at `pr`, from `kL`. -/
 def l0LeafT (z b pr kL : ℕ) : List Stmt := ((List.range (l0Bk z)).map (l0BlockT z b pr kL)).flatten
@@ -291,18 +291,18 @@ def l0RowsSts : List (ℕ × ℕ) := [(1, qFold), (2, qFold)]
 def l0B : ℕ := 2 + eqw0
 
 /-- The first value of `level0_row`'s fold: after the leaf, the padding run and the leaf hash. -/
-def l0F1 (z : ℕ) : ℕ := l0K1 z l0B + 5 + l0ChainLen z
+def l0F1 (z : ℕ) : ℕ := l0K1 z l0B + 4 + l0ChainLen z
 
 /-- `level0_row`'s atoms on `eqw, query`: the weights loaded, the leaf from `l0B`, the padding run, the leaf
 hash, the fold, stored at the query's cell `qFold`. -/
 def l0RowA (z : ℕ) : List Stmt :=
   let k := l0K1 z l0B
-  l0LoadT (.n 0) 2 eqw0 ⧺ l0PrepT z l0B ⧺ oqPadT k ⧺ l0LeafT z l0B k (k + 5) ⧺
+  l0LoadT (.n 0) 2 eqw0 ⧺ l0PrepT z l0B ⧺ oqPadT k ⧺ l0LeafT z l0B k (k + 4) ⧺
     l0FoldT z 2 l0B (l0F1 z) ⧺ [.atom (.load (.n (l0Val z (l0F1 z))) (.n 1) qFold)]
 
 /-- `level0_row`'s end: the leaf digest returned. -/
 def l0RowE (z : ℕ) : List Stmt :=
-  let d := l0Dig z (l0K1 z l0B + 5)
+  let d := l0Dig z (l0K1 z l0B + 4)
   let e := l0DEnd z (l0F1 z)
   [.atom (.copy (.n e) (.n d)), .atom (.copy (.n (e + 1)) (.n (d + 1))), .ret [.n e, .n (e + 1)]]
 
@@ -314,7 +314,7 @@ def l0B0 : ℕ := 3 + eqw0
 
 /-- The second leaf's first value in `level0_rows`: after the first leaf, the padding run and its leaf
 hash. -/
-def l0B1 (z : ℕ) : ℕ := l0K1 z l0B0 + 5 + l0ChainLen z
+def l0B1 (z : ℕ) : ℕ := l0K1 z l0B0 + 4 + l0ChainLen z
 
 /-- The first row's fold's first value in `level0_rows`: after the second leaf and its leaf
 hash. -/
@@ -329,14 +329,14 @@ run, its leaf hash, the second leaf and its leaf hash, then each row's fold, sto
 def l0RowsA (z : ℕ) : List Stmt :=
   let k := l0K1 z l0B0
   let b1 := l0B1 z
-  l0LoadT (.n 0) 3 eqw0 ⧺ l0PrepT z l0B0 ⧺ oqPadT k ⧺ l0LeafT z l0B0 k (k + 5) ⧺
+  l0LoadT (.n 0) 3 eqw0 ⧺ l0PrepT z l0B0 ⧺ oqPadT k ⧺ l0LeafT z l0B0 k (k + 4) ⧺
     l0PrepT z b1 ⧺ l0LeafT z b1 k (l0K1 z b1) ⧺
     l0FoldT z 3 l0B0 (l0F2 z) ⧺ [.atom (.load (.n (l0Val z (l0F2 z))) (.n 1) qFold)] ⧺
     l0FoldT z 3 b1 (l0F3 z) ⧺ [.atom (.load (.n (l0Val z (l0F3 z))) (.n 2) qFold)]
 
 /-- `level0_rows`' end: the leaf digests returned. -/
 def l0RowsE (z : ℕ) : List Stmt :=
-  let d0 := l0Dig z (l0K1 z l0B0 + 5)
+  let d0 := l0Dig z (l0K1 z l0B0 + 4)
   let d1 := l0Dig z (l0K1 z (l0B1 z))
   let e := l0DEnd z (l0F3 z)
   [.atom (.copy (.n e) (.n d0)), .atom (.copy (.n (e + 1)) (.n (d0 + 1))),

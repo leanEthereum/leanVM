@@ -140,7 +140,7 @@ def L0Pins.vals (p : L0Pins) : List E :=
 
 /-- The first block, its pointers pinned: the public input's two cells (`fs_pack_cell`), the
 fresh claim's first two words with their hinted top limbs (`fs_pack`), permuted over the cells
-`8..12` of `S`, then `K`. -/
+`8..11` of `S`, then `K`. -/
 def L0Head (rd : Reader) (cpi x : E) (p : L0Pins) (K : KeccakState → Prop) (S : KeccakState) : Prop :=
   p.pi0 = cpi * (x * x) ∧ ∃ a, LoadHolds rd p.pi0 0 a ∧ p.pi1 = cpi * (x * x) ∧ ∃ b, LoadHolds rd p.pi1 1 b ∧
   ∃ c, LoadHolds rd p.fr 0 c ∧ ∃ lc, IsInK lc ∧ IsInK lc ∧ ∃ e, LoadHolds rd p.fr 1 e ∧ ∃ le, IsInK le ∧ IsInK le ∧
@@ -153,7 +153,7 @@ def L0Tail (C : CallRel) (x N ab cf lf cc lc cpi : E) (p : L0Pins) (rd : Reader)
     (S : KeccakState) : Prop :=
   ∃ a, LoadHolds rd p.cr 22 a ∧ p.ma = a * word 0 1 ∧ IsInK p.la ∧ IsInK p.la ∧
   ∃ b, LoadHolds rd p.cr 23 b ∧ p.mb = b * word 0 1 ∧ IsInK p.lb ∧ IsInK p.lb ∧ IsInK p.run ∧
-    (∀ k < 13, ∀ w : E, rd (p.run.limb 0 * addressOfIndex k) = some w → w = (cellsList S).getD k 0) ∧
+    (∀ k < 12, ∀ w : E, rd (p.run.limb 0 * addressOfIndex k) = some w → w = (cellsList S).getD k 0) ∧
     LoadHolds rd p.row 9 p.run ∧ LoadHolds rd p.row 10 (a + y * y * p.la) ∧
     LoadHolds rd p.row 11 (p.la + word 0 1) ∧ LoadHolds rd p.row 12 (b + y * y * p.lb) ∧
     LoadHolds rd p.row 13 (p.lb + word 0 1) ∧ LoadHolds rd p.row 14 0 ∧
@@ -354,10 +354,10 @@ def l0V (i : ℕ) : V := l0PinVs.getD i default
 /-- `aggregate_claims_loop0`'s body before its tail call. -/
 noncomputable def l0P : List Stmt := (fn% «aggregate_claims_loop0»).body.dropLast.dropLast
 
-/-- The thirteen values of the last permutation's run. -/
+/-- The twelve values of the last permutation's run. -/
 def l0Cells : List V :=
   .n (val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0") ::
-    (List.range 12).map fun k ↦
+    (List.range 11).map fun k ↦
       .n ((val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0") + 1 + k)
 
 theorem l0_last : (fn% «aggregate_claims_loop0»).body.getLast? = some (.ret []) := by kernel_rfl
@@ -395,13 +395,13 @@ theorem l0_run :
     Atom.frameAddr (l0V 8) l0Cells ∈ blockAtoms (fn% «aggregate_claims_loop0»).body := by
   decide +kernel
 
-theorem l0P_run : l0P[541]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
+theorem l0P_run : l0P[540]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
 
 /-- The loads `aggregate_claims_loop0` may make (pointer, first offset, bound): rows `c` and `c + 1`,
 row `c`'s run's capacity, the child's fresh claim and its pointer's cell, its carried claim and its
 pointer's cell, its public input's two cells. -/
 def l0LoadPtrs : List (V × ℕ × ℕ) :=
-  [(l0V 0, 0, 18), (l0V 1, 8, 13), (l0V 2, 0, 24), (l0V 3, 0, 1), (l0V 4, 0, 24), (l0V 5, 0, 1), (l0V 6, 0, 1),
+  [(l0V 0, 0, 18), (l0V 1, 8, 12), (l0V 2, 0, 24), (l0V 3, 0, 1), (l0V 4, 0, 24), (l0V 5, 0, 1), (l0V 6, 0, 1),
     (l0V 7, 1, 2)]
 
 /-- A load's pointer and offset are among `l0LoadPtrs`'. -/
@@ -527,7 +527,7 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
   intro r hr
   have hfit := hrf _ _ find_l0 (l0V 8) _ _ l0_run
   simp only [List.length_map, List.length_range] at hfit
-  have hl13 : ∀ S : KeccakState, (cellsList S).length = 13 := fun _ ↦ rfl
+  have hl12 : ∀ S : KeccakState, (cellsList S).length = 12 := fun _ ↦ rfl
   -- the frame: the run of iteration `c`, returned on the last iteration
   have hRL : ∀ fp, (if c + 1 < m then [] else [(l0Run cert fp, cellsList (aggRow cs (c + 1)).state)]) ++
       (if c + 1 < m then [(l0Run cert fp, cellsList (aggRow cs (c + 1)).state)] else []) =
@@ -576,7 +576,7 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
     rw [hRL fp, List.mem_singleton] at hq
     subst hq
     refine ⟨by unfold l0Run; omega, ?_⟩
-    rw [hl13]; unfold l0Run; omega
+    rw [hl12]; unfold l0Run; omega
   · intro fp _
     rw [hRL fp]
     exact List.pairwise_singleton _ _
@@ -712,10 +712,10 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
       obtain ⟨e, he, h1, h2⟩ := hi
       rw [hRL fp, List.mem_singleton] at he
       subst he
-      refine ⟨(.n (val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0"), 13),
+      refine ⟨(.n (val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0"), 12),
         List.mem_filterMap.mpr ⟨_, List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? l0P_run,
         List.mem_singleton_self _⟩, rfl⟩, h1, ?_⟩
-      rw [hl13] at h2
+      rw [hl12] at h2
       exact h2
     · -- no calls
       rw [flatCalls, callSF_straight σ l0P_straight, l0P_calls]
@@ -746,7 +746,7 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
         exact ⟨_, limb0_gen _ _, Or.inl ⟨_, m0 .., by dsimp only; omega, by dsimp only; rw [hTl]; omega⟩⟩
       · rw [v 1 (by omega)]
         exact ⟨_, limb0_gen _ _, Or.inl ⟨_, mc _ (m0 ..), by dsimp only; omega,
-          by dsimp only; rw [hl13]; omega⟩⟩
+          by dsimp only; rw [hl12]; omega⟩⟩
       · rw [v 2 (by omega)]
         obtain ⟨i, hi, hR⟩ := sup (hwR.2.2.2.2.1 off (by rw [hfl]; omega))
         exact ⟨i, hi, Or.inl hR⟩

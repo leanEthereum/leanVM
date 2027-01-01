@@ -41,7 +41,7 @@ def xPre : List V :=
 /-- The statements' pieces: the claim's prologue and the digest, the groups' range checks, each
 digit group's dispatch (the seventeenth with the constant before it, the last with the pins of the
 digest and the digit sum), the one-time key's blocks, each window. -/
-def xCuts : List ℕ := [132, 57] ++ List.replicate 16 1 ++ [2, 1, 1, 4, 104, 6, 4, 4]
+def xCuts : List ℕ := [131, 57] ++ List.replicate 16 1 ++ [2, 1, 1, 4, 104, 6, 4, 4]
 
 /-- The commands' pieces, likewise. -/
 def xRefCuts : List ℕ := [14, 20] ++ List.replicate 16 1 ++ [1, 1, 1, 3, 13, 2, 2, 2]

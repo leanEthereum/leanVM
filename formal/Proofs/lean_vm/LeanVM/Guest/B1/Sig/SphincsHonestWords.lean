@@ -171,7 +171,7 @@ def shCtrE (l : ℕ) : E := Prover.lowBytesWord ((shPart σ l).take 4)
 /-- The index's pieces (`sp_index`). -/
 def shHxE (j : ℕ) : E :=
   ([Prover.lowWord (shL0 pk m σ), Prover.lowWord (shL1 pk m σ)] ++ Prover.spTopWindows.flatMap fun w =>
-    let v := Prover.spTopBits (shTop pk m σ) w
+    let v := Prover.windowBits (shTop pk m σ) w
     let kp := bigEndian 4 v
     [Prover.treeWord (v * 2 ^ 5), Prover.treeWord v,
       Prover.lowBytesWord (List.replicate 7 0 ++ [kp.getD 1 0]),
@@ -203,10 +203,10 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) : SphName → E
   | .roots k => (Prover.keyStream (shRoots pk m σ)).getD k 0
   | .fsec ch => valueWord (shSec σ ch)
   | .fsib ch k => valueWord (shFsib σ ch k)
-  | .fq ch k => Prover.indexWord (shS pk m σ ch / 2 ^ 5 * 2 ^ 5 / 2 ^ k)
+  | .fq ch k => Prover.addressWord k ((ch * 2 ^ 10 + shS pk m σ ch / 2 ^ 5 * 2 ^ 5) / 2 ^ k)
   | .fcur ch z => valueWord (shFors pk m σ ch z)
   | .acc q s => shAcc pk m σ q s
-  | .rst j => streamState (shKeyInput pk m σ) (j / 13 + 1) (j % 13)
+  | .rst j => streamState (shKeyInput pk m σ) (j / 12 + 1) (j % 12)
   | .signed l => valueWord (shSigned pk m σ l)
   | .sib l k => valueWord (shPathSib σ l k)
   | .cur l z => valueWord (shPathNode pk m σ l z)
@@ -281,7 +281,7 @@ theorem lowBytes_lo (v : ℕ) :
     omega
   · omega
 
-theorem spTopBits_eq (top lo n : ℕ) : Prover.spTopBits top (lo, n) = top / 2 ^ lo % 2 ^ n * 2 ^ lo :=
+theorem windowBits_eq (top lo n : ℕ) : Prover.windowBits top (lo, n) = top / 2 ^ lo % 2 ^ n * 2 ^ lo :=
   and_mask top n lo
 
 theorem shIndex_lt : shIndex pk m σ < 2 ^ 30 := by
@@ -317,19 +317,19 @@ theorem shHx_idx : IdxHx (sphHonest pk m σ rd bb p) (shL0 pk m σ) (shL1 pk m �
   tree w hw := by
     show shHxE pk m σ (2 + 4 * w) = _
     interval_cases w <;>
-      simp [shHxE, Prover.spTopWindows, spTopBits_eq, treeWord_eq, topPart, Nat.mul_comm _ 32]
+      simp [shHxE, Prover.spTopWindows, windowBits_eq, treeWord_eq, topPart, Nat.mul_comm _ 32]
   mid w hw := by
     show shHxE pk m σ (3 + 4 * w) = _
     interval_cases w <;>
-      simp [shHxE, Prover.spTopWindows, spTopBits_eq, treeWord_eq, topPart]
+      simp [shHxE, Prover.spTopWindows, windowBits_eq, treeWord_eq, topPart]
   hi w hw := by
     show shHxE pk m σ (4 + 4 * w) = _
     interval_cases w <;>
-      simp [shHxE, Prover.spTopWindows, spTopBits_eq, lowBytes_hi, topPart]
+      simp [shHxE, Prover.spTopWindows, windowBits_eq, lowBytes_hi, topPart]
   lo w hw := by
     show shHxE pk m σ (5 + 4 * w) = _
     interval_cases w <;>
-      simp [shHxE, Prover.spTopWindows, spTopBits_eq, lowBytes_lo, topPart]
+      simp [shHxE, Prover.spTopWindows, windowBits_eq, lowBytes_lo, topPart]
 
 /-- **A layer's key's words** `0` and `1` hold `P ‖ ADRS` of its position. -/
 theorem sh_key_words {l : ℕ} (hl : l < 3) :

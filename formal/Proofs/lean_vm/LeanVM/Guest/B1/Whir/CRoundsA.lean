@@ -153,7 +153,7 @@ theorem osRounds_k (i n : ℕ) (st : OsSt) : st.k ≤ (osRounds c i n st).2.k :=
 from the sponge holding the state `S`, its pointer value `a0`, the rounds' output runs at `ts`. -/
 theorem osRounds_completeA (pairs : List (E × E)) (i : ℕ) (st : OsSt) (σ : Val) (S : KeccakState) (a0 : E)
     (ts : List E) (hsf : st.Sf c) (hok : ∀ C rd, HM M H C rd → st.Ok c σ)
-    (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 13) S)
+    (hS : ∀ C rd, HM M H C rd → st.run = true → RunOf σ (osRun st.sp 12) S)
     (ha0 : ∀ C rd, HM M H C rd → if st.run then RunHeld rd a0 S else a0 = σ (.n st.sp))
     (hT : ∀ C rd, HM M H C rd → TailC C rd (σ (.n (osFch c))) i pairs S a0 (σ (.n st.claim)) (st.cur σ) ts) :
     BlkA M H σ st.k (osRounds c i pairs.length st).2.k (osRounds c i pairs.length st).1

@@ -594,7 +594,7 @@ theorem extractFDL_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     rw [LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price_eq]; decide
   have := piTable_price_le
   have := rhoTable_price_le
-  have hFR := finRangeFrom_le (n := 13) (by decide) 13 0 rfl
+  have hFR := finRangeFrom_le (n := 12) (by decide) 12 0 rfl
   have hFR17 := finRangeFrom_le (n := 17) (by decide) 17 0 rfl
   have hPub := publicInputDigest_price_le input
   unfold indexedD at hSeed hUp hDb hFin
