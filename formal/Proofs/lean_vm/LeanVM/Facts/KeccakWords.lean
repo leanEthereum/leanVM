@@ -23,14 +23,12 @@ Every fact about a layout here is read off the tables by `decide`:
 * the rows that a parameter names: `KeccakOutputLayout.asInput i`, the output layout `i < 8`, as in input layout `i`;
   `KeccakInputLayout.from3 p` and `KeccakOutputLayout.from10 p`, `p < 5`, the input layout `3 + p` and the output layout
   `10 + p`, whose word `0` holds `packOffset p` bytes;
-* the bytes `[a, b)` that each word holds: `KeccakInputLayout.range` and `KeccakOutputLayout.ranges`, the tables' prefix sums, with
-  their closed forms (`range_0`, `range_1`, `range_last`, `ranges_asInput`, …), their bounds
-  (`KeccakInputLayout.range_le`), and `stateWord`, the word of a state that holds a range;
+* the bytes `[a, b)` that each word holds: `KeccakInputLayout.range` and `KeccakOutputLayout.ranges`, the tables' prefix
+  sums, and `stateWord`, the word of a state that holds a range;
 * `flatMap_wordRun`: words laid end to end hold a string's first bytes, in order;
 * a `KECCAK` step on thirteen words `Fin 13 → E`: `readCells` at the offsets `keccakInputCellOffset`, their input
-  `keccakInput`, the words written `keccakWritten`. `executeWith_keccak_iff` states when the step succeeds with them, and the other
-  definitions of the statement that run a `KECCAK` go through `mapM_keccakReadOffsets`, `stateOfWords_ofFn` and
-  `wordsOfBytes_sizes`.
+  `keccakInput` and the words written `keccakWritten`, the statement's `stateOfWords` and `wordsOfBytes` at a layout's
+  sizes. `executeWith_keccak_iff` states when the step succeeds.
 -/
 
 namespace LeanVM.Semantics
@@ -68,14 +66,16 @@ def KeccakOutputLayout.all : List KeccakOutputLayout := List.finRange 15
 def KeccakInputLayout.range (l : KeccakInputLayout) (c : Nat) : Nat × Nat := wordRun l.sizes c
 
 /-- The bytes `[a, b)` of the output state that each word written holds, from `[o_out]` on. -/
-def KeccakOutputLayout.ranges (w : KeccakOutputLayout) : List (Nat × Nat) := (List.range w.sizes.length).map (wordRun w.sizes)
+def KeccakOutputLayout.ranges (w : KeccakOutputLayout) : List (Nat × Nat) :=
+  (List.range w.sizes.length).map (wordRun w.sizes)
 
 theorem KeccakInputLayout.range_0 : ∀ c < 9, KeccakInputLayout.range 0 c = (16 * c, min (16 * c + 16) 136) := by decide
 
 theorem KeccakInputLayout.range_1 : ∀ c < 9, KeccakInputLayout.range 1 c = (16 * c - 8, 16 * c + 8) := by decide
 
 /-- Words `9` to `12`, the same in every input layout. -/
-theorem KeccakInputLayout.range_last (l : KeccakInputLayout) : ∀ c < 13, 9 ≤ c → l.range c = (16 * c - 8, 16 * c + 8) := by
+theorem KeccakInputLayout.range_last (l : KeccakInputLayout) :
+    ∀ c < 13, 9 ≤ c → l.range c = (16 * c - 8, 16 * c + 8) := by
   revert l; decide
 
 /-- **The bounds of a word's range**: at most `20` bytes of the state, the first `136` for words `0` to `8`. -/
@@ -86,11 +86,13 @@ theorem KeccakInputLayout.range_le (l : KeccakInputLayout) : ∀ c < 13, (l.rang
 /-- The number of bytes that word `c` of a state holds in an input layout. -/
 def KeccakInputLayout.size (l : KeccakInputLayout) (c : Nat) : Nat := (l.range c).2 - (l.range c).1
 
-theorem KeccakInputLayout.sizes_eq (l : KeccakInputLayout) : l.sizes = (List.finRange 13).map fun c : Fin 13 ↦ l.size c := by
+theorem KeccakInputLayout.sizes_eq (l : KeccakInputLayout) :
+    l.sizes = (List.finRange 13).map fun c : Fin 13 ↦ l.size c := by
   revert l; decide
 
 /-- Words `0` to `8` hold the state's first `136` bytes, the thirteen words its `200`. -/
-theorem KeccakInputLayout.sum_sizes (l : KeccakInputLayout) : (l.sizes.take 9).sum = 136 ∧ (l.sizes.take 13).sum = 200 := by
+theorem KeccakInputLayout.sum_sizes (l : KeccakInputLayout) :
+    (l.sizes.take 9).sum = 136 ∧ (l.sizes.take 13).sum = 200 := by
   revert l; decide
 
 /-- **Words laid end to end hold a string's first bytes**, in order: the runs of the first `n` words. -/
@@ -117,7 +119,8 @@ theorem KeccakOutputLayout.ranges_from10 (p : Fin 5) :
 /-- The number of words an output layout has. -/
 def KeccakOutputLayout.words (w : KeccakOutputLayout) : Nat := w.sizes.length
 
-@[simp] theorem KeccakOutputLayout.words_asInput (l : KeccakInputLayout) : (KeccakOutputLayout.asInput l).words = 13 := by
+@[simp] theorem KeccakOutputLayout.words_asInput (l : KeccakInputLayout) :
+    (KeccakOutputLayout.asInput l).words = 13 := by
   revert l; decide
 
 @[simp] theorem KeccakOutputLayout.words_0 : KeccakOutputLayout.words 0 = 13 := by decide
@@ -128,7 +131,8 @@ def KeccakOutputLayout.words (w : KeccakOutputLayout) : Nat := w.sizes.length
 
 @[simp] theorem KeccakOutputLayout.words_9 : KeccakOutputLayout.words 9 = 1 := by decide
 
-@[simp] theorem KeccakOutputLayout.words_from10 (p : Fin 5) : (KeccakOutputLayout.from10 p).words = 2 := by revert p; decide
+@[simp] theorem KeccakOutputLayout.words_from10 (p : Fin 5) : (KeccakOutputLayout.from10 p).words = 2 := by
+  revert p; decide
 
 theorem KeccakOutputLayout.words_le (w : KeccakOutputLayout) : w.words ≤ 13 := by revert w; decide
 
@@ -153,14 +157,6 @@ def wordOfBytes (bytes : List UInt8) (a b : Nat) : E := E.ofBytes ((bytes.take b
 def stateWord (l : KeccakInputLayout) (S : KeccakState) (c : Nat) : E :=
   wordOfBytes (stateBytes S) (l.range c).1 (l.range c).2
 
-/-- **The words a `KECCAK` writes** of its output state in an output layout, from `[o_out]` on. -/
-def keccakWritten (j : KeccakOutputLayout) (output : KeccakState) : List E :=
-  j.ranges.map fun (a, b) ↦ wordOfBytes (stateBytes output) a b
-
-theorem length_keccakWritten (j : KeccakOutputLayout) (output : KeccakState) :
-    (keccakWritten j output).length = j.words := by
-  rw [keccakWritten, List.length_map, j.length_ranges]
-
 /-- **`wordsOfBytes`, word by word**: word `k` holds the bytes that `wordRun` gives. -/
 theorem wordsOfBytes_eq_map (sizes : List Nat) (bytes : List UInt8) : wordsOfBytes sizes bytes =
     (List.range sizes.length).map fun k ↦ wordOfBytes bytes (wordRun sizes k).1 (wordRun sizes k).2 := by
@@ -172,10 +168,22 @@ theorem wordsOfBytes_eq_map (sizes : List Nat) (bytes : List UInt8) : wordsOfByt
     simp only [wordOfBytes, wordRun, Function.comp_apply, List.take_succ_cons, List.sum_cons, List.take_drop,
       List.drop_drop]
 
+/-- **The words a `KECCAK` writes** of its output state in an output layout, from `[o_out]` on. -/
+def keccakWritten (j : KeccakOutputLayout) (output : KeccakState) : List E :=
+  wordsOfBytes j.sizes (stateBytes output)
+
 theorem wordsOfBytes_sizes (j : KeccakOutputLayout) (output : KeccakState) :
-    wordsOfBytes j.sizes (stateBytes output) = keccakWritten j output := by
-  rw [wordsOfBytes_eq_map, keccakWritten, KeccakOutputLayout.ranges, List.map_map]
+    wordsOfBytes j.sizes (stateBytes output) = keccakWritten j output := rfl
+
+/-- The word written `k` holds the bytes `j.ranges[k]` of the output. -/
+theorem keccakWritten_eq_map (j : KeccakOutputLayout) (output : KeccakState) :
+    keccakWritten j output = j.ranges.map fun r ↦ wordOfBytes (stateBytes output) r.1 r.2 := by
+  rw [keccakWritten, wordsOfBytes_eq_map, KeccakOutputLayout.ranges, List.map_map]
   rfl
+
+theorem length_keccakWritten (j : KeccakOutputLayout) (output : KeccakState) :
+    (keccakWritten j output).length = j.words := by
+  rw [keccakWritten_eq_map, List.length_map, j.length_ranges]
 
 /-- The offset of read word `c`: `o_c` for `c < 9`, then `g^(c - 9) · o_9`. -/
 def keccakInputCellOffset (om : Vector K 9) (o9 : K) (c : Fin 13) : K :=
@@ -251,28 +259,32 @@ theorem mapM_keccakReadOffsets (read : K → Option E) (fp : K) (om : Vector K 9
   · rintro ⟨cells, hc, rfl⟩
     exact ⟨by simp, fun c h _ ↦ by simpa [-List.ofFn_succ] using hc ⟨c, h⟩⟩
 
-/-- **The input state of a `KECCAK`** in the input layout `i`: the state that the thirteen words
-`cells` hold, its bytes the first `b − a` of each word, one word after the other; `none` if another byte of a word is
-not zero. -/
-def keccakInput (i : KeccakInputLayout) (cells : Fin 13 → E) : Option KeccakState := do
-  let size := fun (c : Fin 13) ↦ (i.range c).2 - (i.range c).1
-  guard (∀ c, ((cells c).toBytes.drop (size c)).all (· == 0) = true)
-  let bytes := (List.finRange 13).flatMap fun c ↦ (cells c).toBytes.take (size c)
-  pure (Vector.ofFn fun l ↦ littleEndianLane bytes l)
+/-- **The input state of a `KECCAK`** in the input layout `i`: the state that the thirteen words `cells` hold, laid end
+to end; `none` if a byte of a word past those it holds is not zero. -/
+def keccakInput (i : KeccakInputLayout) (cells : Fin 13 → E) : Option KeccakState :=
+  stateOfWords i.sizes (List.ofFn cells)
 
 theorem stateOfWords_ofFn (i : KeccakInputLayout) (cells : Fin 13 → E) :
-    stateOfWords i.sizes (List.ofFn cells) = keccakInput i cells := by
+    stateOfWords i.sizes (List.ofFn cells) = keccakInput i cells := rfl
+
+/-- `keccakInput`, word by word. -/
+theorem keccakInput_eq (i : KeccakInputLayout) (cells : Fin 13 → E) : keccakInput i cells =
+    if ∀ c, ((cells c).toBytes.drop (i.size c)).all (· == 0) = true then
+      some (Vector.ofFn fun l ↦
+        littleEndianLane ((List.finRange 13).flatMap fun c ↦ (cells c).toBytes.take (i.size c)) l)
+    else none := by
   have h : ((List.ofFn cells).map E.toBytes).zip i.sizes =
-      (List.finRange 13).map fun c : Fin 13 ↦ ((cells c).toBytes, (i.range c).2 - (i.range c).1) := by
+      (List.finRange 13).map fun c : Fin 13 ↦ ((cells c).toBytes, i.size c) := by
     rw [i.sizes_eq, List.ofFn_eq_map, List.map_map, List.zip_map']
     rfl
-  simp only [stateOfWords, keccakInput, h, List.forall_mem_map, List.flatMap_map, List.mem_finRange, true_imp_iff]
+  simp only [keccakInput, stateOfWords, h, List.forall_mem_map, List.flatMap_map, List.mem_finRange, true_imp_iff]
+  unfold guard
+  split <;> rfl
 
-/-- `stateOfWords_ofFn`, on a list of thirteen words. -/
+/-- The state that a list of thirteen words holds. -/
 theorem stateOfWords_getD (i : KeccakInputLayout) {words : List E} (h : words.length = 13) :
     stateOfWords i.sizes words = keccakInput i fun c ↦ words.getD c.val 0 := by
-  rw [← stateOfWords_ofFn]
-  refine congrArg _ (List.ext_getElem (by simp [h]) fun c h1 h2 ↦ ?_)
+  refine congrArg (stateOfWords _) (List.ext_getElem (by simp [h]) fun c h1 h2 ↦ ?_)
   rw [List.getElem_ofFn, List.getD_eq_getElem _ _ h1]
 
 /-- **A `KECCAK` step**, on the thirteen words read. -/
@@ -302,9 +314,7 @@ theorem executeWith_keccak (read : K → Option E) (r : Registers K) (om : Vecto
       have := h ⟨k, by omega⟩ hl
       rwa [List.getD_eq_getElem _ _ hl] at this
   simp only [executeWith, mapM_keccakReadOffsets, wordsOfBytes_sizes, hw]
-  cases readCells read r.fp (keccakInputCellOffset om o9) with
-  | none => rfl
-  | some cells => simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some, stateOfWords_ofFn]
+  cases readCells read r.fp (keccakInputCellOffset om o9) <;> rfl
 
 /-- **When a `KECCAK` steps**: the thirteen words it reads hold an input, and the words of its output layout are the
 output's. -/

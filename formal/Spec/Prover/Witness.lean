@@ -109,12 +109,9 @@ def maxCommitted : Nat := 2 ^ Whir.maxLogStack
 
 /-! ## The rows -/
 
-/-- The limbs of the word at `a`, zero when there is none. -/
-def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) :
-    Vector K 3 :=
-  match readIn memIdx img a with
-  | some v => #v[v.limb 0, v.limb 1, v.limb 2]
-  | none => #v[0, 0, 0]
+/-- The word at `a`, zero when there is none. -/
+def wordIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) : E :=
+  (readIn memIdx img a).getD 0
 
 /-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s thirteen
 words read, then the words from `[o_out]` that its output layout gives (the count of a word it does
@@ -123,7 +120,7 @@ def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
     LeanIsaInstruction → List K
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .setConstant o _ => [fp * o]
-  | .deref o1 o2 o3 => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
+  | .deref o1 o2 o3 => [fp * o1, (wordIn memIdx img (fp * o1)).c0 * o2, fp * o3]
   | .keccak os o9 oout flags =>
       (keccakReadOffsets os o9).map (fp * ·) ++
         (List.range flags.output.sizes.length).map fun k ↦ fp * (g ^ k * oout)
@@ -143,18 +140,18 @@ its table as an array, with the read counts `c 0, c 1, …` and the bytecode cou
 def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (pc fp : K)
     (c : Nat → K) (rbc : K) : LeanIsaInstruction → Array K
   | .xor oA oB oC | .mulNative oA oB oC =>
-    let vA := limbsIn memIdx img (fp * oA)
-    let vB := limbsIn memIdx img (fp * oB)
-    #[pc, fp, oA, oB, oC, vA[0], vA[1], vA[2], vB[0], vB[1], vB[2], c 0, c 1, c 2, rbc]
+    let vA := wordIn memIdx img (fp * oA)
+    let vB := wordIn memIdx img (fp * oB)
+    #[pc, fp, oA, oB, oC, vA.c0, vA.c1, vA.c2, vB.c0, vB.c1, vB.c2, c 0, c 1, c 2, rbc]
   | .setConstant o k => #[pc, fp, o, k.limb 0, k.limb 1, k.limb 2, c 0, rbc]
   | .deref o1 o2 o3 =>
-    let v3 := limbsIn memIdx img (fp * o3)
-    #[pc, fp, o1, o2, o3, (limbsIn memIdx img (fp * o1))[0], v3[0], v3[1], v3[2],
+    let v3 := wordIn memIdx img (fp * o3)
+    #[pc, fp, o1, o2, o3, (wordIn memIdx img (fp * o1)).c0, v3.c0, v3.c1, v3.c2,
       c 0, c 1, c 2, rbc]
   | .jump oc od of =>
-    let vc := (limbsIn memIdx img (fp * oc))[0]
-    #[pc, fp, oc, od, of, vc, (limbsIn memIdx img (fp * od))[0],
-      (limbsIn memIdx img (fp * of))[0], c 0, c 1, c 2, rbc,
+    let vc := (wordIn memIdx img (fp * oc)).c0
+    #[pc, fp, oc, od, of, vc, (wordIn memIdx img (fp * od)).c0,
+      (wordIn memIdx img (fp * of)).c0, c 0, c 1, c 2, rbc,
       if vc = 0 then 0 else vc⁻¹, if vc = 0 then 0 else 1]
   | .keccak os o9 oout f =>
     let words := (keccakReadOffsets os o9).mapM fun o ↦ readIn memIdx img (fp * o)

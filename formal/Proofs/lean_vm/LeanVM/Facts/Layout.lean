@@ -115,18 +115,19 @@ private def colSrc : List ℕ :=
 
 /-- The stacked columns' entries of `colSrc`, `9` (out of range) past it. -/
 private theorem stackSrc :
-    (List.range lit% keccakBase ++ (List.range lit% (nStackedCols - keccakBase)).map (· + lit% keccakCommittedAt)).map (colSrc.getD · 9) =
+    (List.range lit% keccakBase ++
+        (List.range lit% (nStackedCols - keccakBase)).map (· + lit% keccakCommittedAt)).map (colSrc.getD · 9) =
       [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
-        List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate 27 8 := by
+        List.replicate 13 6 ++ List.replicate 14 7 ++ List.replicate (lit% (nStackedCols - keccakBase)) 8 := by
   decide +kernel
 
 /-- **The stacked columns' total**: the memory's four columns, the bytecode's, `q_keccak`, and
-`15`, `15`, `8`, `13`, `14`, `27` columns of the tables. -/
+the tables' committed columns. -/
 theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     ((((List.range lit% nGlobalCols).filter fun c ↦ c ∉ keccakVirtualColumns).map
         ((columnKappas lm lb [h0, h1, h2, h3, h4, h5]).getD · 0)).map (2 ^ ·)).sum =
       4 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) + 15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 +
-        13 * 2 ^ h3 + 14 * 2 ^ h4 + 27 * 2 ^ h5 := by
+        13 * 2 ^ h3 + 14 * 2 ^ h4 + lit% (nStackedCols - keccakBase) * 2 ^ h5 := by
   set val : ℕ → ℕ := ([lm, lb, h5 + 6, h0, h1, h2, h3, h4, h5].getD · 0)
   have hk : columnKappas lm lb [h0, h1, h2, h3, h4, h5] = colSrc.map val := by
     rw [columnKappas_eq]
