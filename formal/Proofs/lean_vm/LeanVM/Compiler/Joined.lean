@@ -223,7 +223,7 @@ def within (parent : Array Nat) (outer : Nat) : Nat → Nat → Bool
 /-- The runs of values a statement needs in consecutive cells, and the values whose whole run it
 needs (a windows hint writes from before its first value). -/
 def needRuns : Atom → List (List V) × List V
-  | .keccak ins outs _ => ([(ins.drop 9).take 3, outs], [])
+  | .keccak ins outs _ => ([ins.drop 9, outs], [])
   | .frameAddr _ run => ([run], [])
   | .hint h =>
     match h with

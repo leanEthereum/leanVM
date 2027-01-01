@@ -389,7 +389,7 @@ theorem fsPack_pinned {x : V} {b t : ℕ} (h : FsPackOk σ x b t) :
 /-- **Step `0`**: the first claim, its `ι` term on the segment's weights `seg_w[0]`, `seg_w[1]`, the address
 of the segment's run (`seg_run`, holding `S`) and `keccak_layer` on it with the committed outputs' value
 `committed` waiting, writing the next claim at `claims·g^22`. -/
-theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun v% "seg_run" 13) S) {τ : ℕ} (hτ1 : 9 ≤ τ)
+theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun v% "seg_run" 12) S) {τ : ℕ} (hτ1 : 9 ≤ τ)
     (hτ2 : τ ≤ 28) (h12 : σ (.n v% "pack_g") = gen ^ (τ - 4))
     (h28 : σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep))
     {c : KeccakClaim} {cs : List E}

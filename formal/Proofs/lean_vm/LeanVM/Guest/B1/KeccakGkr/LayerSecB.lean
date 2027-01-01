@@ -82,7 +82,7 @@ theorem packSetupT_holds {o first : ℕ} {next : Prop} {kret : List E → Prop}
     LoadHolds rd (σ (.n v% "claim")) 2 (σ (.n (o + v% "prev_point"))) ∧
       RoundRec rd (σ (.n (o + v% "rounds"))) 0 (σ (.n (o + v% "s_addr")))
         (σ (.n v% "cursor@1") * gen ^ 47) (σ (.n (o + v% "prod_s"))) ∧
-      (Atom.frameAddr (.n (o + v% "s_addr")) (vRun (o + v% "s_run") 13)).Holds rd σ ∧
+      (Atom.frameAddr (.n (o + v% "s_addr")) (vRun (o + v% "s_run") 12)).Holds rd σ ∧
       IsInK (1 + σ (.n v% "step_g")) ∧
       (1 + σ (.n v% "step_g") ≠ 0 → C (packLoopName first)
         [1, σ (.n v% "step_g"), σ (.n (o + v% "rounds")), σ (.n (o + v% "prev_point")),

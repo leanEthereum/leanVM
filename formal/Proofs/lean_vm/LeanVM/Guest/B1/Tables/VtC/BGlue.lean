@@ -142,11 +142,11 @@ theorem vt_zero (hl : args.length = 16) : vtσ rd wo args (.n vtZ) = 0 :=
 capacity cells a state's: the evaluator computes its outputs from the words it reads. -/
 theorem vtB_keccakAt {rate cap outs : List V} (hl : args.length = 16) (n : ℕ)
     (heq : stmtsEqb [.atom (.keccak (rate ++ cap) outs fsFlags)] ((vtAt n).take 1) = true)
-    (hr : rate.length = 8) (ho : outs.length = 13) (hk : ∀ v ∈ rate, (vtσ rd wo args v).limb 2 = 0)
+    (hr : rate.length = 8) (ho : outs.length = 12) (hk : ∀ v ∈ rate, (vtσ rd wo args v).limb 2 = 0)
     {S : KeccakState} (hc : cap.map (vtσ rd wo args) = capOf S) :
     VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (rate ++ cap) outs fsFlags)) := by
-  have hcl : cap.length = 5 := by simpa [capOf] using congrArg List.length hc
-  exact VerifySub.keccakA_complete (rd := rd) (S := vtSL) (by simp [hr, hcl]) ho
+  have hcl : cap.length = 4 := by simpa [capOf] using congrArg List.length hc
+  exact VerifySub.keccakA_complete (rd := rd) (S := vtSL) ho
       (vt_goodAt (rd := rd) (w := wo) hl n _ heq)
     (VerifySub.cells0_of hr hk hc)
 
@@ -240,9 +240,9 @@ theorem vt_addAt (hl : args.length = 16) (n : ℕ) {d x y : V}
 cells are `KECCAK` cells and its capacity cells a state's. -/
 theorem vtB_keccakRun (hl : args.length = 16) {rate cap outs : List V} (n : ℕ)
     (heq : stmtsEqb [.atom (.keccak (rate ++ cap) outs fsFlags)] ((vtAt n).take 1) = true)
-    (hr : rate.length = 8) (ho : outs.length = 13) (hk : ∀ v ∈ rate, (σv v).limb 2 = 0)
+    (hr : rate.length = 8) (ho : outs.length = 12) (hk : ∀ v ∈ rate, (σv v).limb 2 = 0)
     {S : KeccakState} (hc : cap.map σv = capOf S) : ∃ S', RunOf σv outs S' := by
-  have hcl : cap.length = 5 := by simpa [capOf] using congrArg List.length hc
+  have hcl : cap.length = 4 := by simpa [capOf] using congrArg List.length hc
   have h : (Atom.keccak (rate ++ cap) outs fsFlags).Holds rd σv := vtB_keccakAt hl n heq hr ho hk hc
   exact ⟨_, runOf_of_holds ho ((holds_keccak_fs (by simp [hr, hcl]) ho).mp h).2⟩
 

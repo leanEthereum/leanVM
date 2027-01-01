@@ -53,10 +53,10 @@ theorem layer_residOk {first : ℕ} (hf : first < 2) :
     noneIn (resid (atomsL (eqfS (layOff first) (locOff first)))) (layerSt first) = true ∧
     noneIn (resid (atomsL (weightT first (layOff first) (locOff first)))) (layerSt first) = true ∧
     noneIn (resid (atomsL (tailEqf (layOff first) (tW first)))) (layerSt first) = true ∧
-    noneIn [.load (.n (topV (tW first + 13))) (.n (layOff first + v% "local_point")) 5] (layerSt first) = true ∧
-    (∀ i < 7, noneIn (resid (atomsL (layerFlipT (tW first + 13) i))) (layerSt first) = true) ∧
-    (∀ i < 7, (layerSt first).contains (.load (.n (lflipB (tW first + 13) i + 42))
-      (.n (topV (tW first + 13) + 3)) i) = true) := by
+    noneIn [.load (.n (topV (tW first + 12))) (.n (layOff first + v% "local_point")) 5] (layerSt first) = true ∧
+    (∀ i < 7, noneIn (resid (atomsL (layerFlipT (tW first + 12) i))) (layerSt first) = true) ∧
+    (∀ i < 7, (layerSt first).contains (.load (.n (lflipB (tW first + 12) i + 42))
+      (.n (topV (tW first + 12) + 3)) i) = true) := by
   interval_cases first
   all_goals decide +kernel
 

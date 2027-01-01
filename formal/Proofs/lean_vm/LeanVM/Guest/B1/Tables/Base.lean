@@ -3,7 +3,7 @@
 
   The vocabulary of the B1 lemmas of the bus, the tables, the selectors and the placement: runs of
   the specification's programs on the duplex sponge that the guest carries between functions as
-  its five capacity cells.
+  its four capacity cells.
 -/
 
 module
@@ -18,7 +18,7 @@ These are local to `B1/{Gkr, Tables, Selectors, Placement}`; memory runs are `B1
 `ReadsAt`.
 
 * Runs of the Spec's programs on the carried sponge are `RunsTo` (`B1/Common/Sponge`),
-  copied as `RunsTo` in `B1/Gkr/Fs`: from any sponge the guest carries as five capacity cells
+  copied as `RunsTo` in `B1/Gkr/Fs`: from any sponge the guest carries as four capacity cells
   and waiting scalars, a program reads exactly the stream words given and returns its value,
   leaving a sponge the guest carries as the cells after.
 * `BytecodeAt ev words point value`: the check `ev` of the fixed polynomial accepts `value` at
