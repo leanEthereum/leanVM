@@ -73,7 +73,7 @@ def lfIns (m B h pr kL k : ℕ) : List V :=
 /-- Block `k`'s `KECCAK`: read in its layout, its state written in the next block's, the last block's in layout `1`. -/
 def lfKeccak (m B h pr kL k : ℕ) : Atom :=
   .keccak (lfIns m B h pr kL k) ((List.range 13).map fun c ↦ V.n (lfOut m B kL k c))
-    (Ref.absorbFlags 1 B k)
+    (absorbFlags 1 B k)
 
 /-- Block `k` of a leaf's hash. -/
 def lfBlockT (m B h pr kL k : ℕ) : List Stmt :=

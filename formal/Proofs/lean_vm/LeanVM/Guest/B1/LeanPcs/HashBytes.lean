@@ -28,33 +28,6 @@ open LeanVM.Protocol.Compile (Bytes)
 
 @[expose] public section
 
-/-! ## The padded cells, with any suffix -/
-
-/-- Cell `i` of the padded cells: the cell, plus the padding bytes it holds. -/
-theorem padCellsWith_getD (sfx : ℕ) (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead len) :
-    (padCellsWith sfx cells len).getD i 0 = cells.getD i 0 +
-      (if i = len / 16 then byteCell len sfx else 0) +
-      (if i = (rate * (len / rate + 1) - 1) / 16 then
-        byteCell (rate * (len / rate + 1) - 1) 0x80 else 0) := by
-  have hlen : i < (cells ++ List.replicate (padRead len - cells.length) 0).length := by
-    rw [List.length_append, List.length_replicate]; omega
-  have hbase : (cells ++ List.replicate (padRead len - cells.length) 0).getD i 0 =
-      cells.getD i 0 := by
-    rcases Nat.lt_or_ge i cells.length with h | h
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left h, List.getD_eq_getElem?_getD]
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right h, List.getElem?_replicate,
-        ite_pos' (by omega)]
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
-  unfold padCellsWith xorByte
-  rw [getD_modify' _ _ _ _ _ (by rw [List.length_modify]; exact hlen),
-    getD_modify' _ _ _ _ _ hlen, hbase]
-  by_cases h1 : len / 16 = i <;> by_cases h2 : (rate * (len / rate + 1) - 1) / 16 = i
-  · rw [ite_pos' h2, ite_pos' h1, ite_pos' h1.symm, ite_pos' h2.symm]
-  · rw [ite_neg' h2, ite_pos' h1, ite_pos' h1.symm, ite_neg' (Ne.symm h2), add_zero]
-  · rw [ite_pos' h2, ite_neg' h1, ite_neg' (Ne.symm h1), ite_pos' h2.symm, add_zero]
-  · rw [ite_neg' h2, ite_neg' h1, ite_neg' (Ne.symm h1), ite_neg' (Ne.symm h2), add_zero,
-      add_zero]
-
 /-! ## A tail's state is the sponge's -/
 
 /-- The padding's last byte is `endWord`, in the last block's cell `8`. -/

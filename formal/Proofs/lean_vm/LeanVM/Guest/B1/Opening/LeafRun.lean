@@ -307,7 +307,7 @@ theorem plainB_write {f : KeccakFlags} (h : plainB f = true) :
   exact key f.input f.output h
 
 /-- Output word `c` of a `KECCAK` in layouts of cells (`plainB`) whose output is `O`: the state's cell `c` in the layout
-it is written in, the even one for a digest. -/
+it is written in, layout `0` for a digest. -/
 def leafOutCell (f : KeccakFlags) (O : KeccakState) (c : ℕ) : E :=
   cellsOfState O (outOdd f) (Fin.ofNat 13 c)
 
@@ -630,7 +630,8 @@ theorem _root_.LeanVM.Core.Atom.run_facts {a : Atom} (hok : atomOk spec sts k ks
     · exact old hr
     · have hol : outs.length = keccakOutCount f := Nat.eq_of_beq_eq_true hok.1.1.1.1.1.2
       have h13 : outs.length = 13 := by
-        have key : ∀ w : KeccakOutputLayout, Nat.blt w.val (lit% keccakInputLayouts.length) = true → w.words = 13 := by decide
+        have key : ∀ w : KeccakOutputLayout, Nat.blt w.val (lit% keccakInputLayouts.length) = true → w.words = 13 := by
+          decide
         rw [hol, keccakOutCount]
         exact key _ hc
       have hlt : (Value.Keccak.halfCell (outOdd f)).val < outs.length := by
@@ -1298,12 +1299,6 @@ theorem band_left {a b : Bool} (h : (a && b) = true) : a = true := by
   cases a
   · exact h
   · rfl
-
-/-- The second of two checks decided together. -/
-theorem band_right {a b : Bool} (h : (a && b) = true) : b = true := by
-  cases a
-  · exact absurd h Bool.false_ne_true
-  · exact h
 
 /-- **A body equal to a template that passes the kernel's form is a leaf run.** -/
 theorem runOk_of_body {body tmpl : List Stmt} (hb : body = tmpl)

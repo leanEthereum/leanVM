@@ -39,7 +39,7 @@ theorem ChainR.honest_cells {init : List E} {pre : List UInt8} {n : ℕ} (hpre :
     ChainR init (padCells cells (16 * cells.length)) (16 * cells.length / rate + 1) 8
       (digestCells (keccak256 (pre ++ cellsBytes cells))) := by
   have := ChainR.honest_digest hpre h0 (cells := cells) (len := 16 * cells.length) hc le_rfl
-    (getD_cellsBytes_of_le le_rfl) (wordHolds_padCells 0x01 cells)
+    (getD_cellsBytes_of_le le_rfl) (wordHolds_padCells cells)
   rwa [List.take_of_length_le (show (cellsBytes cells).length ≤ 16 * cells.length by simp)] at this
 
 /-! ## Frames -/
