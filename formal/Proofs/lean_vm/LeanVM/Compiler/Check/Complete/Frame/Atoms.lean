@@ -297,7 +297,7 @@ theorem atomI_ok (hO : InstOK e I) (h : Inv e I st Φ) (ht : Through I ss) {a : 
       KeccakHolds f (ins.map I.σ) (outs.map I.σ) := hN
     dsimp only at ha
     split at ha
-    · next o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out g =>
+    · next o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out g =>
       replace ha := ife_some ha; obtain ⟨hc, ha⟩ := ha
       replace ha := andThen_some ha; obtain ⟨ha, rfl⟩ := ha
       obtain ⟨hfl, hin⟩ := band_iff.mp hc

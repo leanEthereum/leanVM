@@ -24,7 +24,7 @@ right before `F`, it takes the cell of the other value (its partner) if that one
 and the copy, its two values in one cell, emits nothing. `markJoinedLines` rewrites the trace so that placement does this:
 
 * **run splitting**: a `Kind.cell` run is cut into the segments some statement needs in
-  consecutive cells (a KECCAK's cap and output runs, an `addr` run, a hint's destination);
+  consecutive cells (a KECCAK's run from `o9` and its output run, an `addr` run, a hint's destination);
   a run under a windows hint (`at` folded into its destination), or with a need across runs,
   stays whole;
 * **merges**: a segment (or one value placement takes from a pool: a `const`, `add`, `load`, or a

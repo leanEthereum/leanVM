@@ -31,29 +31,6 @@ theorem Agree.putList {M : ℕ → E} :
     obtain ⟨m2, e2, h2, le2⟩ := Agree.putList l m1 h1 fun y hy ↦ hl y (List.mem_cons_of_mem _ hy)
     exact ⟨m2, by rw [List.foldlM_cons, e1, ok_bind]; exact e2, h2, Mem.le_trans le1 le2⟩
 
-/-- Reading the thirteen cells reads each one. -/
-theorem readCells_some {read : K → Option E} {fp : K} {offset : Fin 13 → K} {f : Fin 13 → E}
-    (h : readCells read fp offset = some f) (c : Fin 13) : read (fp * offset c) = some (f c) := by
-  have key : ∀ (l : List (Fin 13)) (F : Fin 13 → E), l.foldr (fun (c : Fin 13)
-      (acc : Option (Fin 13 → E)) ↦ do
-        let v ← read (fp * offset c)
-        let rest ← acc
-        pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ (0 : E)) = some F →
-      ∀ c ∈ l, read (fp * offset c) = some (F c) := by
-    intro l
-    induction l with
-    | nil => simp
-    | cons c l ih =>
-      intro F hF c' hc'
-      simp only [List.foldr_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
-        Option.some.injEq] at hF
-      obtain ⟨v, hv, rest, hrest, rfl⟩ := hF
-      by_cases hc : c' = c
-      · subst hc; simpa using hv
-      · simp only [hc, ↓reduceIte]
-        exact ih rest hrest c' (by simpa [hc] using hc')
-  exact key _ f h c (List.mem_finRange c)
-
 /-- **A `KECCAK` completes** where its cells are written. -/
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
     {om : Vector K 9} {o9 : K} {f : KeccakFlags} {L : List ℕ}
@@ -65,9 +42,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak om o9 (g ^ out) f) = some r')
     (hmo : OpModed M s (.keccak L.toArray out f)) :
     ∃ s', runOp C s (.keccak L.toArray out f) = .ok s' ∧ OpDone C M s s' r' := by
-  have hr := executeWith_keccak_next hex
-  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
-  obtain ⟨inp, hinp, input, hinput, _, hw, -⟩ := hex
+  obtain ⟨inp, input, hinp, hinput, hw, hr⟩ := executeWith_keccak_iff.mp hex
   generalize hO : keccakF1600 input = O at hw
   obtain ⟨hsmI, hsmO⟩ := hsm
   have hmoI : ∀ c : Fin 13, s.mem.written (kCell s.fp L.toArray c) = true := hmo
@@ -82,7 +57,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     intro j hj
     have h1 := forall₂_getElem hL (i := j) (by simpa using hj) (by rw [hlL]; exact hj)
     simp only [List.getElem_finRange, Fin.cast_mk] at h1
-    have h2 := readCells_some hinp ⟨j, hj⟩
+    have h2 := hinp ⟨j, hj⟩
     rw [← h1] at h2
     exact hrd.at hs.fp (hsmI' _ (List.getElem_mem _)) h2
   have hcu : ∀ i ∈ L, s.fp + i < maxCells := fun i hi ↦ by
@@ -93,16 +68,12 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
       s.fp + (out + k) < maxCells ∧ M (s.fp + (out + k)) = v := fun k v hk h ↦ by
     rw [← pow_add, ← pow_add, Nat.add_comm k out] at h
     exact hrd _ _ (by have := hs.fp; rw [maxCells_eq] at this hk hsmO; omega) h
-  have guard_of {p : Prop} {u : Unit} {i : Decidable p} (h : @guard Option _ p i = some u) : p := by
-    by_contra hp; simp [guard, hp] at h
   have hwr : ∀ x ∈ kWrites s.fp out f O, x.1 < maxCells ∧ M x.1 = x.2 := fun x hx ↦ by
     obtain ⟨⟨w, k⟩, hk, rfl⟩ := List.mem_map.mp hx
     rw [List.mem_zipIdx_iff_getElem?] at hk
-    have hlt := (List.getElem?_eq_some_iff.mp hk).1
-    have hk13 : k < 13 := by
-      have := length_keccakWritten f.output O ▸ hlt
-      exact this.trans_le f.output.words_le
-    refine hrdo k w (by rw [maxCells_eq]; omega) ((guard_of hw ⟨k, hk13⟩ hlt).trans ?_)
+    have hlt : k < f.output.words := length_keccakWritten f.output O ▸ (List.getElem?_eq_some_iff.mp hk).1
+    have hle := f.output.words_le
+    refine hrdo k w (by rw [maxCells_eq]; omega) ((hw k hlt).trans ?_)
     simp only [List.getD_eq_getElem?_getD, hk, Option.getD_some]
   have hcells : L.toArray.toList.mapM (cellAt s.fp) = .ok (L.map (s.fp + ·)) := by
     rw [List.toList_toArray]

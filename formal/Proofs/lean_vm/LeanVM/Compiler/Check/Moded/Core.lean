@@ -392,9 +392,9 @@ theorem oDer_ok (hE : EnvOk E cx) (h : Rel B f s) {o1 o2 o3 : ℕ}
         rw [ite_eq_right (by simp [h4])]
         exact res_nxt hn h hk
 
-theorem oKec_ok (h : Rel B f s) {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {fl : KeccakFlags}
-    (hk : oKec n f cs f.S o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl = .ok f' cs' n') :
-    Res B (opAt cx s (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl) cs) n f' cs' n' := by
+theorem oKec_ok (h : Rel B f s) {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ} {fl : KeccakFlags}
+    (hk : oKec n f cs f.S o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl = .ok f' cs' n') :
+    Res B (opAt cx s (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl) cs) n f' cs' n' := by
   obtain ⟨h1, hk⟩ := chk_ok ok_ne hk
   simp only [band_eq, h.S, runIn_has h] at h1
   rw [natSeqK_eq] at hk
@@ -433,7 +433,7 @@ theorem opK_ok (hE : EnvOk E cx) (h : Rel B f s) {o : LOp} (hk : opK E n f cs o 
   | deref o1 o2 o3 => exact oDer_ok hE h hk
   | jump c d e => exact jump_ok h hk
   | slot _ _ _ => exact absurd hk.symm ok_ne
-  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl => exact oKec_ok h hk
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl => exact oKec_ok h hk
 
 theorem exitK_ok (h : Rel B f s) {o : LOp} (hk : exitK n f cs o = .ok f' cs' n') :
     Res B ((opIn cx none s o).map (·, cs)) n f' cs' n' := by

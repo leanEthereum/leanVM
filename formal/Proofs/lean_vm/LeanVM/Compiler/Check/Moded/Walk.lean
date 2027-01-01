@@ -409,9 +409,9 @@ def oRd (S o1 o2 o3 : ℕ) : R :=
 def oSt (o1 o2 : ℕ) : R := putH st o1 (oneB o2) fun st => nxt n st cs
 def oDer (S o1 o2 o3 : ℕ) : R :=
   chk (bit S o1) (ife (bit S o3) (oSt n st cs o1 o2) (oRd E n st cs S o1 o2 o3))
-def oKec (S o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ) (f : KeccakFlags) : R :=
+def oKec (S o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ) (f : KeccakFlags) : R :=
   chk (bit S o0 &. bit S o1 &. bit S o2 &. bit S o3 &. bit S o4 &. bit S o5 &. bit S o6 &. bit S o7 &. bit S o8 &.
-      runIn S cap 4) (natSeqK (keccakOutCount f) fun c => fS n st cs (insRun S out c))
+      runIn S o9 4) (natSeqK (keccakOutCount f) fun c => fS n st cs (insRun S out c))
 
 /-- `opAt`. -/
 def opK (o : LOp) : R :=
@@ -424,7 +424,7 @@ def opK (o : LOp) : R :=
   | .deref o1 o2 o3 => oDer E n st cs st.S o1 o2 o3
   | .jump c d f => chk (bit st.S c) (chk (bit st.S d) (chk (bit st.S f) (nxt n st cs)))
   | .slot .. => .no
-  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f => oKec n st cs st.S o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f => oKec n st cs st.S o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f
 
 /-- An arm's exit instruction. -/
 def exitK (o : LOp) : R :=

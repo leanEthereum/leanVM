@@ -369,8 +369,8 @@ def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
       else some st
   | .jump c d f => need (st.has c && st.has d && st.has f) st
   | .slot x _ dst => need (st.has x) (st.add dst)
-  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
-      need ([o0, o1, o2, o3, o4, o5, o6, o7, o8].all st.has && st.hasRun cap 4) (st.addRun out (keccakOutCount f))
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
+      need ([o0, o1, o2, o3, o4, o5, o6, o7, o8].all st.has && st.hasRun o9 4) (st.addRun out (keccakOutCount f))
 
 /-! ## The core walk -/
 
