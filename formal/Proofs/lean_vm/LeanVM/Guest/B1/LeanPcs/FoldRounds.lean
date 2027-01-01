@@ -93,7 +93,7 @@ def grindRoundHead : List Stmt :=
     .atom (.load (.n 12) (.n 7) 1)]
 
 /-- A grinding round's sponge (`lean_pcs_grind_round` up to its `grind_check`): `c0` at `13`, `c2`
-at `22` and the nonce at `31`, each read and packed, the five loads through the pointer, the
+at `22` and the nonce at `31`, each read and packed, the four loads through the pointer, the
 permutation of the three scalars into the run from `48`, its proof-of-work lane at `63` and its
 challenge at `66`. -/
 def grindRoundFs : List Stmt :=

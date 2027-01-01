@@ -93,7 +93,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   have hWl : W.length = 2 * rest.length := length_foldWords 0 rest
   obtain ⟨hF, hNL, hD, hA, hAd, hLd, hC⟩ := plainLoopA_chk
   set tk := decide (rest ≠ []) with htk
-  set c31 := cert fn_idx% «plain_round» (.n 29) with hc31
+  set cRun := cert fn_idx% «plain_round» (.n 29) with hcRun
   have hlast : tk = false → rest.length = 0 := fun h ↦ by simpa [htk] using h
   have hL := loop_stepDemO (fs := fs) (cert := cert) hf hl κ
     (fun _ ↦ foldLoopLin 0 chE curE alE sqE k a (r :: rest) S claim (sq.1 :: t.1))
@@ -107,16 +107,16 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
     (fun _ ↦ by simp [kidsOBound, plainKid]) tk
     (fun _ _ _ _ ↦ [gen ^ (k + 1), gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE])
     (fun _ fps _ _ _ ↦
-      foldLoopLin 0 chE curE alE sqE (k + 1) (fps.getD 0 0 + c31) rest sq.2.state claim' t.1)
+      foldLoopLin 0 chE curE alE sqE (k + 1) (fps.getD 0 0 + cRun) rest sq.2.state claim' t.1)
     (fun _ ↦ FoldLoopOut chE (k + 1) rest.length t) (fun _ _ _ _ h ↦ h.1)
     (rest.length * fs loop + fs (tailKey loop))
     (· ≤ rest.length * (fs loop + fs fn_idx% «plain_round») + fs (tailKey loop))
-    (fun h _ fps _ _ ↦ htail (by simpa [htk] using h) (fps.getD 0 0 + c31) _ _ _ ht)
+    (fun h _ fps _ _ ↦ htail (by simpa [htk] using h) (fps.getD 0 0 + cRun) _ _ _ ht)
     (· ≤ (rest.length + 1) * (fs loop + fs fn_idx% «plain_round») + fs (tailKey loop))
     (fun x h1 h2 y hy ↦ foldLoop_bound hlast h1 h2 (Nat.add_le_add_left hy _))
     (fun _ _ _ _ _ ↦ [])
     (fun _ fps _ _ rest' ↦ [(chE + 2 * (k + 1),
-      ptr (fps.getD 0 0 + c31) :: claim' :: if tk then demWords rest'.2 else [])])
+      ptr (fps.getD 0 0 + cRun) :: claim' :: if tk then demWords rest'.2 else [])])
     (fun _ ↦ FoldLoopOut chE k (rest.length + 1) (sq.1 :: t.1, t.2)) (fun _ _ _ _ ↦ True) ?_
   · rw [← loop_frames (c := rest.length) (more := tk) _ _ hlast] at hL
     exact hL.mono (fun _ _ _ ↦ trivial) fun _ h ↦ h
@@ -141,7 +141,7 @@ theorem plainLoop_stepAt (hfit : Lift.RunsFit fs cert) (κ : ℕ) {loop : FnId} 
   obtain ⟨⟨hrk, hLk⟩, hdk⟩ : PlainRoundOutAt cert sq (ptr (curE + 2 * k)) claim r.1 r.2.1
       pP rk Lk ∧ dk = [] := ho.1 rfl
   subst hrk hLk hdk
-  set q0 := pP + c31
+  set q0 := pP + cRun
   have hTO : takenOuts (atAllO [] [] [] [plainKid cert a (curE + 2 * k) S claim r] [pP]
       [([ptr q0, ptr (curE + 2 * k) * gen ^ 2, claim', sq.1], [(q0, cellsList sq.2.state)])]
       [[]]) [([ptr q0, ptr (curE + 2 * k) * gen ^ 2, claim', sq.1],
