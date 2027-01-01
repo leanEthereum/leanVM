@@ -467,7 +467,7 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     NativeRustcVm.Layout.WordAt.of_same wT ((k5.sameIn (lo := 112) (hi := 128) (by simp)
       (by omega) (by omega)).trans (k6.sameIn (lo := 112) (hi := 128) (by simp) (by omega)
       (by omega))) le_rfl
-  have hb : busLayoutBytes = lit% busLayoutBytes := busLayoutBytes_eq
+  have hb := busLayoutBytes_eq
   exact hg m15 ⟨fr15, NativeRustcVm.Layout.WordAt.of_same wCl'
       (kE.sameIn (lo := 112) (hi := 128) (by simp) (by omega) (by omega)) le_rfl,
     NativeRustcVm.Layout.WordAt.of_same wBus

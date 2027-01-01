@@ -13,7 +13,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 open NativeRustcVm (Region)
 open NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm.Top (walkBytecode run_bind_eq workOodOff workAreaBytes workClaimsOff
-  workKeccakOff workRingOff workScalesOff workWhirOff)
+  workKeccakOff workRingOff workScalesOff workWhirOff BytecodeClaimAt workBytecodePointOff)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt layoutBytes claimsBytes eqClaimBytes)
 open NativeRustcVm.Ring (RingWAt ringWBytes)
 open NativeRustcVm.KeccakGkr (KeccakOutAt outBytes)
@@ -178,7 +178,7 @@ theorem call10 (hp : Placed code k)
     · exact wr_t g hq
     · exact wr_stk h1 g hN hq
   have hbus2 := (hbus.of_same (hsW (by decide) (by decide))).of_same
-    (g.sameW hch' (by decide) (by decide) fun q hq ↦ by
+    (g.sameW (o := lit% workBytecodePointOff) hch' (by decide) (by decide) fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · have := g.inW (by decide) (by decide) hq; omega
       · have := g.inW (by decide) (by decide) hq; omega

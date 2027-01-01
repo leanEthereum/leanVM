@@ -23,10 +23,6 @@ open NativeRustcVm (Region)
 open NativeRustcVm.Tables (tableEvalsBytes)
 
 public section
-theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = lit% tableEvalsBytes := by
-  rw [NativeRustcVm.Tables.tableEvalsBytes, NativeVm.Model.nTables_eq_six]
-  rfl
-
 
 variable [Labels] {a : Region} {m0 st : MachineData}
 

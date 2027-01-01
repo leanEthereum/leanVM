@@ -34,13 +34,13 @@ private theorem eval_ite_ult [Labels] (env : Env) (c : Sym) (v : Nat) (a b : Sym
 
 private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
     {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
-    let env := Env.ofMachine m [(fb, 80), (e, 31920)]
+    let env := Env.ofMachine m [(fb, 80), (e, lit% tableEvalsBytes)]
     (countAddr i).eval env = e + BitVec.ofNat 64 (lit% tableEvalBytes * i + 736) ∧
       (countBytes i).eval env = BitVec.ofNat 64 (24 * (valsOf ev i).size) := by
-  let env := Env.ofMachine m [(fb, 80), (e, 31920)]
+  let env := Env.ofMachine m [(fb, 80), (e, lit% tableEvalsBytes)]
   have hv : (valsOf ev i).size ≤ 191 := vals_le hev hi
   have hw := count_at hev hi
-  rw [show tableEvalBytes = lit% tableEvalBytes from rfl, show valuesOff = 728 from rfl] at hw
+  rw [tableEvalBytes_eq, show valuesOff = 728 from rfl] at hw
   have wv : (valueCount i).eval env = (valsOf ev i).size.toUInt64.toBitVec := by
     rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt hw]
   have nv : ((valsOf ev i).size.toUInt64).toBitVec.toNat = (valsOf ev i).size :=
@@ -54,7 +54,7 @@ private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
     rw [BitVec.ofInt_natCast]
   · rw [eval_ite_ult, wv, cv]
     simp only [eq_self, ite_true, Sym.eval, BinOp.apply, low_W64, ext_W64, Arrays.lsl3]
-    rw [show (Env.ofMachine m [(fb, 80), (e, 31920)]).load 1 (lit% tableEvalBytes * i + 728) 8 =
+    rw [show (Env.ofMachine m [(fb, 80), (e, lit% tableEvalsBytes)]).load 1 (lit% tableEvalBytes * i + 728) 8 =
       (valsOf ev i).size.toUInt64.toBitVec from wv]
     congr 1
     rw [show UnOp.apply (.shift .LSL 1) .W64 (valsOf ev i).size.toUInt64.toBitVec =
@@ -65,13 +65,13 @@ private theorem count_eval [Labels] {m : MachineData} {fb e : BitVec 64}
 
 private theorem point_eval [Labels] {m : MachineData} {fb e : BitVec 64}
     {ev : Array (Array EW × Array EW)} {i : Nat} (hev : TableEvalsAt m.dmem e ev) (hi : i < 6) :
-    let env := Env.ofMachine m [(fb, 80), (e, 31920)]
+    let env := Env.ofMachine m [(fb, 80), (e, lit% tableEvalsBytes)]
     (pointAddr i).eval env = e + BitVec.ofNat 64 (lit% tableEvalBytes * i + 8) ∧
       ((pointLength i).eval env).toNat = (ptOf ev i).size := by
-  let env := Env.ofMachine m [(fb, 80), (e, 31920)]
+  let env := Env.ofMachine m [(fb, 80), (e, lit% tableEvalsBytes)]
   have hv := pt_le hev hi
   have hw := ptCount_at hev hi
-  rw [show tableEvalBytes = lit% tableEvalBytes from rfl] at hw
+  rw [tableEvalBytes_eq] at hw
   have wv : (pointCount i).eval env = (ptOf ev i).size.toUInt64.toBitVec := by
     rw [Bus.load_r1, NativeRustcVm.wordOf_of_wordAt hw]
   have nv : ((ptOf ev i).size.toUInt64).toBitVec.toNat = (ptOf ev i).size :=
@@ -93,8 +93,8 @@ variable [Host] {k i j ja js je : Nat} {R : Regs} {ev : Array (Array EW × Array
 
 private theorem table_match (hS : StackOk m0 tableColumnClaimsStack) {m : MachineData}
     (hf : InFrame m0 m) (h20 : m.regs.getXReg .X20 = m0.regs.X0) :
-    Match (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 31920)]) setS m := by
-  have hm := Bus.match_frame2 (r := .X20) (n := 31920) hS F_le rfl hf.sp
+    Match (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)]) setS m := by
+  have hm := Bus.match_frame2 (r := .X20) (n := lit% tableEvalsBytes) hS F_le rfl hf.sp
   rwa [h20] at hm
 
 /-- Read the point slice of a nonempty table and initialize the scan. -/
@@ -107,7 +107,7 @@ theorem point_step (P : PointBlock k R i ja js) (hpre : TableColumnClaimsPre ev 
     Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + ja)⟩ := by
   have hS := hpre.1
   have hin := hpre.2.1
-  rw [evalsBytes_eq] at hin
+  rw [tableEvalsBytes_eq] at hin
   have hwf := Bus.wf_frame2 hS F_le h.fr.kept hin.1 hin.2.1
   have hm := table_match hS h.fr h20
   obtain ⟨hq, hk, hp, hl, hc⟩ := P.ok
@@ -136,9 +136,9 @@ theorem point_step (P : PointBlock k R i ja js) (hpre : TableColumnClaimsPre ev 
 
 private theorem take_count {m : MachineData} {st : MachineState} {S : SState} {e : Label}
     (hev : TableEvalsAt m.dmem m0.regs.X0.toBitVec ev) (hi : i < 6)
-    (hm : Match (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 31920)]) S st.data)
+    (hm : Match (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)]) S st.data)
     (hshape : CountShape R i S) (h : PrefixAt ev cs m0 i 0 st.data)
-    (hpc : PcOk (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 31920)])
+    (hpc : PcOk (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)])
       (.cond (emptyTable i) e) (Host.addrOf (k + ja)) st)
     (he : Labels.label e = Host.addrOf (k + je))
     (hempty : ∀ m', PrefixAt ev cs m0 i (valsOf ev i).size m' →
@@ -150,11 +150,11 @@ private theorem take_count {m : MachineData} {st : MachineState} {S : SState} {e
     Eventually (step1 Host.exe) Q st := by
   obtain ⟨ha, hn⟩ := count_eval (fb := base m0 80) hev hi
   have hv : (valsOf ev i).size ≤ 191 := vals_le hev hi
-  have hc : (emptyTable i).eval (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, 31920)]) =
+  have hc : (emptyTable i).eval (Env.ofMachine m [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)]) =
       decide ((valsOf ev i).size = 0) := by
     simp only [SBool.eval, hn, CmpOp.apply, low_W64, Bus.beq_toNat, BitVec.toNat_ofNat]
     rw [show ((Sym.lit 0).eval (Env.ofMachine m
-      [(base m0 80, 80), (m0.regs.X0.toBitVec, 31920)])).toNat = 0 from rfl,
+      [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)])).toNat = 0 from rfl,
       Nat.mod_eq_of_lt (show 24 * (valsOf ev i).size < 2 ^ 64 by omega), Bool.eq_iff_iff]
     simp only [decide_eq_true_eq]
     omega
@@ -177,7 +177,7 @@ theorem next (C : CountBlock k R (i + 1) j ja je) (P : PointBlock k R (i + 1) ja
     Eventually (step1 Host.exe) Q ⟨m, Host.addrOf (k + j)⟩ := by
   have hS := hpre.1
   have hin := hpre.2.1
-  rw [evalsBytes_eq] at hin
+  rw [tableEvalsBytes_eq] at hin
   have hwf := Bus.wf_frame2 hS F_le h.fr.kept hin.1 hin.2.1
   have hm := table_match hS h.fr (h.x20 hi)
   obtain ⟨hq, hk, hs⟩ := C.ok
@@ -201,14 +201,14 @@ theorem entry (hp : Placed code k) (hpre : TableColumnClaimsPre ev cs m0)
     Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hpre' := hpre
   obtain ⟨hS, hin, hev, hcR, hcO, hcs, -, -⟩ := hpre'
-  rw [evalsBytes_eq] at hin
+  rw [tableEvalsBytes_eq] at hin
   have hwf := Bus.wf_frame2 hS F_le (m := m0) (fun _ h ↦ h) (a := m0.regs.X0.toBitVec)
-    (n := 31920) hin.1 hin.2.1
-  have hm : Match (Env.ofMachine m0 [(base m0 80, 80), (m0.regs.X0.toBitVec, 31920)]) entryS m0 :=
-    match_ofMachine (sregions := [(80, true), (31920, false)])
-      (regions := [(base m0 80, 80), (m0.regs.X0.toBitVec, 31920)])
+    (n := lit% tableEvalsBytes) hin.1 hin.2.1
+  have hm : Match (Env.ofMachine m0 [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)]) entryS m0 :=
+    match_ofMachine (sregions := [(80, true), (lit% tableEvalsBytes, false)])
+      (regions := [(base m0 80, 80), (m0.regs.X0.toBitVec, lit% tableEvalsBytes)])
       ⟨rfl, fun _ ↦ Bus.base_aligned hS F_le rfl, rfl, nofun, trivial⟩
-      (Bus.env0_sp (F := 80) [(m0.regs.X0.toBitVec, 31920)])
+      (Bus.env0_sp (F := 80) [(m0.regs.X0.toBitVec, lit% tableEvalsBytes)])
       ⟨by show m0.regs.X0.toBitVec = m0.regs.X0.toBitVec + BitVec.ofInt 64 0; simp, trivial⟩
       trivial trivial trivial
   let w := entryBlock hp

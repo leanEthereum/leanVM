@@ -18,7 +18,7 @@ namespace NativeRustcVmX64.Tables.ColumnClaims
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field NativeRustcVmX64.Arrays
 open NativeRustcVmX64.Vm.TableColumnClaims
-open NativeRustcVm.Tables (tableEvalBytes)
+open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes)
 
 @[expose] public section
 
@@ -45,13 +45,12 @@ def Regs.bitmap : Regs → Sym
   | .held | .heldAlt => .reg .rbx
   | _ => .label (itemLabel .keccakVirtual)
 
-/-- The evaluations' byte length and the frame with the evaluations at its saved pointer. -/
-abbrev evB : Nat := 31920
+/-- The saved pointers to the evaluations and the claims. -/
 abbrev evPtr : Sym := .load 0 16 8
 abbrev clPtr : Sym := .load 0 24 8
 
 def evalS (x : Sym) (known : List (Reg64 × Sym) := []) : SState :=
-  init [F + 8, evB] ((.rsp, .ptr 0 8) :: known) [] [] [(x, 1, 0)]
+  init [F + 8, lit% tableEvalsBytes] ((.rsp, .ptr 0 8) :: known) [] [] [(x, 1, 0)]
 
 abbrev regsS : SState := init []
 

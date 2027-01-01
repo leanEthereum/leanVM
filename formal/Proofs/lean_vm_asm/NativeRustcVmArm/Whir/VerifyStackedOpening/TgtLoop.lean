@@ -6,7 +6,7 @@ namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedOpening
-open NativeRustcVm.Layout (columnCountW layoutBytes)
+open NativeRustcVm.Layout (columnCountW layoutBytes layoutBytes_eq)
 
 public section
 
@@ -374,7 +374,7 @@ theorem tgt_step (hp : Placed code k)
   simp only [hc, Bool.false_eq_true, ↓reduceIte] at hc1
   have hlin := h.in_ok ht1.com.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = lit% layoutBytes := rfl
+  have hlb := layoutBytes_eq
   rw [hlb] at hlin
   let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, lit% layoutBytes)]
   have hwf2 : env2.WF := Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)

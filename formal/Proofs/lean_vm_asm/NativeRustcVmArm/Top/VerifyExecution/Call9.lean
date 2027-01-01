@@ -19,11 +19,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 open NativeRustcVm.Transcript NativeVm.Model NativeVm.Math
 open NativeRustcVm (Region)
 open NativeRustcVm.Top (walkRing run_bind_eq ringSwitch_roots workOodOff workBusOff workClaimsOff
-  workKeccakOff workRingOff)
+  workKeccakOff workRingOff workBytecodePointOff BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt eqClaimBytes layoutBytes claimsBytes)
 open NativeRustcVm.KeccakGkr (KeccakOutAt outBytes)
 open NativeRustcVm.Ring (coeffCount ringWBytes)
-open NativeRustcVm.Bus (busBytecodePointOff)
 
 public section
 
@@ -131,7 +130,7 @@ theorem call9 (hp : Placed code k)
       (hsW (o := lit% workKeccakOff) (n := lit% outBytes) (by omega)))
     (NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (o := lit% workClaimsOff) (n := lit% claimsBytes) (by omega)))
     (NativeRustcVm.Top.OodAt.of_same hood (hsW (o := lit% workOodOff) (n := lit% eqClaimBytes) (by omega)))
-    (hbus.of_same (hsW (o := lit% (workBusOff + busBytecodePointOff)) (n := 1640) (by omega)))
+    (hbus.of_same (hsW (o := lit% workBytecodePointOff) (n := 1640) (by omega)))
 
 end
 

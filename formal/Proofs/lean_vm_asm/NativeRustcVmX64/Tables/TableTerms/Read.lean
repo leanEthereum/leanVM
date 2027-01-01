@@ -275,7 +275,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         unfold evi
         exact NativeRustcVm.toNat_add_ofNat (by
           have hn : (ev m0).toNat + tableEvalsBytes ≤ 2 ^ 64 := (Pre.evs h).2.1
-          rw [tableEvals_size_eq] at hn
+          rw [tableEvalsBytes_eq] at hn
           omega)
       have ha : (evi m0 i + BitVec.ofNat 64 736).toNat = (evi m0 i).toNat + 736 :=
         NativeRustcVm.toNat_add_ofNat (by
@@ -287,7 +287,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       refine Apart.sub hg ?_ ?_
       · rw [ha, he]; omega
       · rw [ha, he]
-        rw [tableEvals_size_eq]
+        rw [tableEvalsBytes_eq]
         omega
     · exact ((Pre.got h).1 l hl).2.2.2 (rcAddr, 192) (by simp)
   refine call_then (env := E m0 st2.data [] 0) ⟨hpc2, hret⟩ (hrs a si) hpre

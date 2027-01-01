@@ -78,7 +78,7 @@ theorem tw_get (h : TableTermsPre a s heights forms m0) {m : MachineData}
 /-- Entry `i` of the evaluations. -/
 theorem evi_out (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     OutOk m0 m0.regs.X1.toBitVec a (evi m0 i) lit% tableEvalBytes N :=
-  outOk_sub (Pre.evs h) (by simp only [show tableEvalBytes = lit% tableEvalBytes by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
+  outOk_sub (Pre.evs h) (by simp only [tableEvalBytes_eq, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
 
 /-- Table `i`'s three forms. -/
 theorem form_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :

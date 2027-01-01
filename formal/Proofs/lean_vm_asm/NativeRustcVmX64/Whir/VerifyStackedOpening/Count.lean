@@ -18,7 +18,7 @@ namespace NativeRustcVmX64.Whir.VerifyStackedOpening
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmX64.Transcript NativeRustcVm.Whir
-open NativeRustcVm.Layout (columnCountW layoutBytes)
+open NativeRustcVm.Layout (columnCountW layoutBytes layoutBytes_eq)
 
 @[expose] public section
 
@@ -180,7 +180,7 @@ theorem Ok.cnt_wf' {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j : Nat}
   have hl := (h.ins _ mem_lay).1
   have hc := (h.ins _ mem_cl).1
   have hcb : NativeRustcVm.Layout.claimsBytes = 144648 := rfl
-  have hlb : NativeRustcVm.Layout.layoutBytes = lit% layoutBytes := rfl
+  have hlb := layoutBytes_eq
   simp only [hcb] at hc
   simp only [hlb] at hl
   have hcn : (clA m0).toNat + 144648 ≤ 2 ^ 64 := hc.1.2

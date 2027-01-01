@@ -195,7 +195,7 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       · have hbsize : lit% (busPointOff + 8) + 24 * bus.point.size ≤ busBytes := by rw [busBytes_eq]; omega
         have hnowrap : (bA m0).toNat + busBytes ≤ 2 ^ 64 := (Pre.bs h).1.2
         have hoff := NativeRustcVm.toNat_add_ofNat (a := bA m0) (i := lit% (busPointOff + 8)) (by
-          have he : busBytes = lit% busBytes := busBytes_eq
+          have he := busBytes_eq
           omega)
         have hg : NativeRustcVm.Apart (gotAddr l) 8 (bA m0) busBytes :=
           ((Pre.got h).1 l hl').2.2.2 (bA m0, busBytes) (by simp)

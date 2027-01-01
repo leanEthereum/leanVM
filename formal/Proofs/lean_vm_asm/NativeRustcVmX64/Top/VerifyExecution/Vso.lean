@@ -13,7 +13,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution Nativ
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
 open NativeRustcVm.Top (walkBytecode run_bind_eq workLayoutOff workOodOff workBusOff workEvalsOff
-  workClaimsOff workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes)
+  workClaimsOff workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt EqClaimAt layoutBytes claimsBytes eqClaimBytes)
 open NativeRustcVm.Ring (RingWAt ringWBytes)
 open NativeRustcVm.KeccakGkr (KeccakOutAt outBytes)

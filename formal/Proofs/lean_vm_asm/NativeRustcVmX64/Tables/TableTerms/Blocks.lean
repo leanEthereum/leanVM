@@ -141,7 +141,7 @@ theorem wf_ev (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d
 theorem form_rin (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     ReadIn m0 (fA m0 + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i)) lit% (3 * formBufBytes) N (wsL m0) :=
   rin_sub (Pre.fs h) (by
-    rw [show formsBytes = lit% busPointOff by decide +kernel]
+    rw [formsBytes_eq]
     omega)
 
 theorem wf_form (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d : MachineData}
@@ -170,7 +170,7 @@ theorem wf_pt (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {d
     NativeRustcVm.Apart.mono e.2.2.2.2.1 le_rfl (by omega) le_rfl le_rfl
   have hevh : NativeRustcVm.Apart (evi m0 i) 8 (hA m0 + BitVec.ofNat 64 (8 * i)) 8 :=
     apart_sub (ev_noWrap h) (Apart.symm' (eh.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL])))
-      (by rw [tableEvals_size_eq]; omega)
+      (by rw [tableEvalsBytes_eq]; omega)
   refine frame_wf' (Pre.stack h) (by rw [N_eq]; omega) hk (fun x hx ↦ ?_)
     (pairwise3 (frame_ap h eh.2.1) (frame_ap h hevst) (Apart.symm' hevh))
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hx

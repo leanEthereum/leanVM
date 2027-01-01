@@ -150,13 +150,13 @@ theorem ev_noWrap (h : TableTermsPre a s heights forms m0) : NoWrap (ev m0) tabl
 
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     NoWrap (evi m0 i) lit% tableEvalBytes :=
-  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by simp only [show tableEvalBytes = lit% tableEvalBytes by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
+  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by simp only [tableEvalBytes_eq, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
 
 /-- Entry `i` is in the entries. -/
 theorem evi_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
     (hq : InRange (evi m0 i) lit% tableEvalBytes q) : InRange (ev m0) tableEvalsBytes q :=
   NativeRustcVm.InRange.of_sub hq (ev_noWrap h)
-    (by simp only [show tableEvalBytes = lit% tableEvalBytes by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
+    (by simp only [tableEvalBytes_eq, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
 
 /-- Entry `i` is outputs. -/
 theorem evi_outs (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {j : Nat}
@@ -172,8 +172,8 @@ theorem out_outs {j : Nat} (hj : j < 32) : outs m0 (m0.regs.X0.toBitVec + BitVec
 theorem evi_apart (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 6)
     (hne : i ≠ j) : Apart (evi m0 i) lit% tableEvalBytes (evi m0 j) lit% tableEvalBytes :=
   NativeRustcVm.apart_of_le (ev_noWrap h)
-    (by simp only [show tableEvalBytes = lit% tableEvalBytes by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
-    (by simp only [show tableEvalBytes = lit% tableEvalBytes by decide, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega) (by simp only [show tableEvalBytes = lit% tableEvalBytes by decide]; omega)
+    (by simp only [tableEvalBytes_eq, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega)
+    (by simp only [tableEvalBytes_eq, tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size]; omega) (by simp only [tableEvalBytes_eq]; omega)
 
 /-- A change of the iteration is neither the `TState`'s nor its decoded area's. -/
 theorem ch_not_ts (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}

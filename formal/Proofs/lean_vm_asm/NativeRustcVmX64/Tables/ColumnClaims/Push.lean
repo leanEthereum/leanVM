@@ -34,11 +34,11 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   obtain ⟨hS, -, -, hCR, hCO, -⟩ := pre_parts hpre
   have hplen := plen_le hpre ht
   have hcnt := cnt_le hpre ht
-  have hpp := ev_part hpre (o := lit% tableEvalBytes * t + 8) (n := 24 * plen ev t) (by rw [evB_eq]; omega)
-    (by rw [evB_eq]; omega)
-  have hvp := ev_part hpre (o := lit% tableEvalBytes * t + 736 + 24 * j) (n := 24) (by rw [evB_eq]; omega)
-    (by rw [evB_eq]; omega)
-  have hev := ev_part hpre (o := 0) (n := tableEvalsBytes) (by rw [evB_eq]; decide) (by omega)
+  have hpp := ev_part hpre (o := lit% tableEvalBytes * t + 8) (n := 24 * plen ev t) (by rw [tableEvalsBytes_eq]; omega)
+    (by rw [tableEvalsBytes_eq]; omega)
+  have hvp := ev_part hpre (o := lit% tableEvalBytes * t + 736 + 24 * j) (n := 24) (by rw [tableEvalsBytes_eq]; omega)
+    (by rw [tableEvalsBytes_eq]; omega)
+  have hev := ev_part hpre (o := 0) (n := tableEvalsBytes) (by rw [tableEvalsBytes_eq]; decide) (by omega)
   rw [add_ofNat_zero] at hev
   let env := frameEnv m0 st.data F (fun _ ↦ 0) next.toBitVec
   have hwf : env.WF := hL.frame.body.wf hS F_le

@@ -19,7 +19,7 @@ open NativeRustcVm (Region)
 open NativeRustcVm.Data (Item)
 open NativeVm.Model (TState rmfeProjectW)
 open NativeRustcVm.KeccakGkr (outBytes scratchBytes)
-open NativeRustcVm.Tables (tableEvalsBytes)
+open NativeRustcVm.Tables (tableEvalsBytes tableEvalsBytes_eq)
 open NativeRustcVm.Top (workAreaBytes workClaimsOff workEvalsOff workKeccakOff workScratchOff)
 local notation "Ap" => NativeRustcVm.Apart
 

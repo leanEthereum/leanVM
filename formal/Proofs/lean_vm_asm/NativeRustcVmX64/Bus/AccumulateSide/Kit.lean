@@ -164,8 +164,8 @@ theorem eqAbove_ret {st m' : MachineData} {p : Placement} {pa pn : BitVec 64}
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     (h : FormsAt d a G) (hs : Same d d' a formsBytes) : FormsAt d' a G := by
-  have hf : formBufBytes = lit% formBufBytes := rfl
-  have hb : formsBytes = lit% busPointOff := by decide +kernel
+  have hf := formBufBytes_eq
+  have hb := formsBytes_eq
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
@@ -183,8 +183,8 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     FormsAt d' a (G.modify o fun row ↦ row.modify s g) := by
   have hG := h.size
   have hrow := h.row_size
-  have hf : formBufBytes = lit% formBufBytes := rfl
-  have hfs : formsBytes = lit% busPointOff := by decide +kernel
+  have hf := formBufBytes_eq
+  have hfs := formsBytes_eq
   rw [show nTables = 6 by decide +kernel] at hG
   have ho6 : o < 6 := by rw [hG] at ho; exact ho
   have hs3 : s < 3 := by rw [hrow o ho] at hs; exact hs

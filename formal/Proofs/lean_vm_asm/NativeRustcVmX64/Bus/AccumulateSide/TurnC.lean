@@ -38,7 +38,7 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 private theorem slot_bound (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
     formBufBytes*(3*o+(reg m0 .rcx).toNat) + formBufBytes ≤ formsBytes := by
   have := h.side
-  simp only [show formBufBytes = lit% formBufBytes from rfl, show formsBytes = lit% busPointOff by decide +kernel]
+  simp only [formBufBytes_eq, formsBytes_eq]
   omega
 
 theorem table_terms_ok (h : Pre L rows bl Fm SL m0) {m : MachineData} {V D} {Nc g : Nat}

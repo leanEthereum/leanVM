@@ -15,7 +15,7 @@ namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedOpening
-open NativeRustcVm.Layout (LayoutWAt ClaimsWAt ColumnClaimAt PlacementWAt layoutBytes columnCountW)
+open NativeRustcVm.Layout (LayoutWAt ClaimsWAt ColumnClaimAt PlacementWAt layoutBytes columnCountW layoutBytes_eq)
 
 @[expose] public section
 
@@ -159,7 +159,7 @@ theorem cnt_step (hp : Placed code k)
       at hpc3
     have hlin := h.in_ok hf3 mem_lay
     simp only at hlin
-    have hlb : NativeRustcVm.Layout.layoutBytes = lit% layoutBytes := rfl
+    have hlb := layoutBytes_eq
     rw [hlb] at hlin
     let env2 := Env.ofMachine st3.data [(m0.regs.X1.toBitVec, lit% layoutBytes)]
     have hwf2 : env2.WF :=

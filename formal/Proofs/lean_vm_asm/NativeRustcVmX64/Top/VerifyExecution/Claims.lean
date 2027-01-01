@@ -13,7 +13,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution Nativ
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
 open NativeRustcVm.Top (walkKeccak workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
-  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes)
+  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff workAreaBytes BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt claimCap claimsBytes)
 open NativeRustcVm.Tables (TableEvalsAt tableEvalsBytes)
 open LeanVM.Protocol.Verifier (opKeccak keccakInw keccakInputWords)

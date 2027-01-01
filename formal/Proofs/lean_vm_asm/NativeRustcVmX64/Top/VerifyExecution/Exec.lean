@@ -33,7 +33,6 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVm.Top
-open NativeRustcVm.Bus (busBytecodePointOff busBytecodeValueOff)
 
 @[expose] public section
 
@@ -57,7 +56,6 @@ def TestOk (S : SState) : Bool :=
   MidOk 128 40 slots S && S.mem.isEmpty &&
     [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].all (fun r ↦ S.reg r == some (.reg r))
 
-
 /-- A comparison in the working-area environment keeps RBX as the area's base. -/
 def WorkTestOk (S : SState) : Bool :=
   MidOk 128 40 slots S && S.mem.isEmpty && S.reg .rbx == some (.ptr 1 0) &&
@@ -66,22 +64,16 @@ def WorkTestOk (S : SState) : Bool :=
 def testExit : Exit :=
   .cond (SBool.cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)) label_12
 
-/-- The bytecode claim's point and value, relative to `Work`. -/
-abbrev bytecodePointOff : Nat := workBusOff + busBytecodePointOff
-abbrev bytecodeValueOff : Nat := workBusOff + busBytecodeValueOff
-
-private theorem bytecodeValueOff_eq : bytecodeValueOff = lit% (workBusOff + busBytecodeValueOff) := by decide +kernel
-
 /-- In the last comparison, `sete` replaces AL with the equality test for limb 2. -/
 def raxSym : Sym :=
   .bin .merge .W8 (.load 0 72 8)
-    (.ite (.cmp .eq .W64 (.load 0 72 8) (.load 1 (bytecodeValueOff + 16) 8)) (.lit 1) (.lit 0))
+    (.ite (.cmp .eq .W64 (.load 0 72 8) (.load 1 (workBytecodeValueOff + 16) 8)) (.lit 1) (.lit 0))
 
 /-- `evaluate`'s point: the bus's bytecode point when its count is below `68`, else empty. -/
 def ptSym : Sym :=
-  .ite (.cmp .ult .W64 (.load 1 bytecodePointOff 8) (.lit 68)) (.ptr 1 (bytecodePointOff + 8)) (.lit 8)
+  .ite (.cmp .ult .W64 (.load 1 workBytecodePointOff 8) (.lit 68)) (.ptr 1 (workBytecodePointOff + 8)) (.lit 8)
 def ptLenSym : Sym :=
-  .ite (.cmp .ult .W64 (.load 1 bytecodePointOff 8) (.lit 68)) (.load 1 bytecodePointOff 8) (.lit 0)
+  .ite (.cmp .ult .W64 (.load 1 workBytecodePointOff 8) (.lit 68)) (.load 1 workBytecodePointOff 8) (.lit 0)
 
 end
 
@@ -149,11 +141,11 @@ public theorem exit_b18 : exec b18 (bodyAt 24) = some (after b18 (bodyAt 24),
     .cond (SBool.cmp .eq .W32 (.load 0 48 4) (.lit 1)).not label_12) :=
   run_b18.trans (by rw [after_eq run_b18])
 public theorem exit_b19 : exec b19 workS = some (after b19 workS,
-    .cond (SBool.cmp .eq .W64 (.load 0 56 8) (.load 1 bytecodeValueOff 8)).not label_13) :=
-  run_b19.trans (by rw [after_eq run_b19, bytecodeValueOff_eq])
+    .cond (SBool.cmp .eq .W64 (.load 0 56 8) (.load 1 workBytecodeValueOff 8)).not label_13) :=
+  run_b19.trans (by rw [after_eq run_b19])
 public theorem exit_b20 : exec b20 workS = some (after b20 workS,
-    .cond (SBool.cmp .eq .W64 (.load 0 64 8) (.load 1 (bytecodeValueOff + 8) 8)).not label_13) :=
-  run_b20.trans (by rw [after_eq run_b20, bytecodeValueOff_eq])
+    .cond (SBool.cmp .eq .W64 (.load 0 64 8) (.load 1 (workBytecodeValueOff + 8) 8)).not label_13) :=
+  run_b20.trans (by rw [after_eq run_b20])
 public theorem exit_b21 : exec b21 workS = some (after b21 workS, .jump label_13) :=
   run_b21.trans (by rw [after_eq run_b21])
 public theorem exit_b22 : exec b22 bodyS = some (after b22 bodyS, .fall) :=

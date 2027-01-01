@@ -59,7 +59,7 @@ theorem formTerms_eq (m0 : MachineData) (i j : Nat) (hj : j < 2) :
     fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8)) + BitVec.ofNat 64 (2 ^ 64 - (lit% (2 * formBufBytes) - lit% formBufBytes * j)) =
       off (off (fA m0) (formBufBytes * (3 * i + j))) 8 := by
   unfold fR off
-  rw [show formBufBytes = lit% formBufBytes by decide +kernel, show ((BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) = BitVec.ofNat 64 lit% (2 * formBufBytes + 8) from rfl,
+  rw [formBufBytes_eq, show ((BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) = BitVec.ofNat 64 lit% (2 * formBufBytes + 8) from rfl,
     BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.add_assoc,
     ← BitVec.ofNat_add]
   congr 1
@@ -107,7 +107,7 @@ theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW} {lfb
       exact decide_eq_true (by omega)
     simp only [formPtr2, eval_ite, hlt, ↓reduceIte, hp]
     unfold fR off
-    rw [show formBufBytes = lit% formBufBytes by decide +kernel, show ((BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) = BitVec.ofNat 64 lit% (2 * formBufBytes + 8) from rfl,
+    rw [formBufBytes_eq, show ((BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) = BitVec.ofNat 64 lit% (2 * formBufBytes + 8) from rfl,
       BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
     congr 2
     omega

@@ -248,7 +248,7 @@ theorem acc_track (h : VerifyBusBalancePre a s0 L pub m0) {start : Mem 64} {m m'
     change InRange (m0.regs.X3.toBitVec + 0#64) lit% busBytecodePointOff q
     rw [BitVec.add_zero]
     have hb : m0.regs.X3.toBitVec.toNat + lit% busBytes ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
-    have he : formsBytes = lit% busPointOff := busPointOff_eq
+    have he := formsBytes_eq
     rw [he] at hq
     rw [Sym.inRange_iff (by omega)] at hq ⊢
     omega

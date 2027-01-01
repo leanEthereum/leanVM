@@ -229,9 +229,9 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   have hpl := pt_le hev hi
   have hvl : (valsOf ev i).size ≤ 191 := vals_le hev hi
   have hinP := ReadIn.sub hin (o := lit% tableEvalBytes * i + 8) (k := 24 * (ptOf ev i).size)
-    (by rw [evalsBytes_eq]; omega) (by rw [evalsBytes_eq]; omega)
+    (by rw [tableEvalsBytes_eq]; omega) (by rw [tableEvalsBytes_eq]; omega)
   have hinV := ReadIn.sub hin (o := lit% tableEvalBytes * i + 736 + 24 * j) (k := 24)
-    (by rw [evalsBytes_eq]; omega) (by rw [evalsBytes_eq]; omega)
+    (by rw [tableEvalsBytes_eq]; omega) (by rw [tableEvalsBytes_eq]; omega)
   obtain ⟨hq, hk, h0, h1, h2, h3, h4⟩ := L.pushOk
   refine L.push.runRegs hS h.fr hq (hk.sub fun r hr ↦ by simp [hr]) (fun st hf hd hm hpc ↦ ?_)
   have ha := Bus.KeepRegs.of_block' (Bus.match_frame hS F_le rfl h.fr.sp) hm hk
@@ -250,7 +250,7 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   have hsl : slice st.data st.data.regs.X2 st.data.regs.X3 = ptOf ev i := by
     have hpt := NativeRustcVm.ewsOf_of_ewsAt (pt_at (evals_in hpre hf) hi)
     rw [Array.length_toList] at hpt
-    rw [show tableEvalBytes = lit% tableEvalBytes from rfl] at hpt
+    rw [tableEvalBytes_eq] at hpt
     unfold slice
     rw [x2, x3, hpt]
   have hap : Apart m0.regs.X1.toBitVec claimsBytes (base m0 80) 80 := apart_frame hS.2.1 F_le hcO

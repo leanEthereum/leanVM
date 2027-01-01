@@ -58,7 +58,7 @@ theorem PlacementsAt.of_same {d d' : Mem 64} {a : BitVec 64} {N : Nat}
 /-- **A side's layout** over bytes that stayed the same. -/
 theorem BusLayoutWAt.of_same {d d' : Mem 64} {a : BitVec 64} {SL : BusLayoutW}
     (h : BusLayoutWAt d a SL) (hs : Same d d' a busLayoutBytes) : BusLayoutWAt d' a SL := by
-  have hb : busLayoutBytes = lit% busLayoutBytes := rfl
+  have hb := busLayoutBytes_eq
   refine ⟨h.depth_lt, WordAt.of_same h.depth hs (by rw [hb]; omega), ?_, ?_⟩
   · exact PlacementsAt.of_same h.framework
       (hs.sub (by unfold NativeRustcVm.Bus.placementBytes; rw [hb]; omega))

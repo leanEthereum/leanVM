@@ -21,11 +21,10 @@ open NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region)
 open NativeVm.Math (keccakPhase_roots)
 open NativeRustcVm.Top (workAreaBytes walkKeccak walkRing run_bind_eq workOodOff workBusOff
-  workClaimsOff workEvalsOff workKeccakOff workScratchOff)
+  workClaimsOff workEvalsOff workKeccakOff workScratchOff workBytecodePointOff BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt eqClaimBytes layoutBytes claimsBytes)
 open NativeRustcVm.Tables (TableEvalsAt)
 open LeanVM.Protocol.Verifier (opKeccak)
-open NativeRustcVm.Bus (busBytecodePointOff)
 open NativeRustcVm.KeccakGkr (outBytes scratchBytes)
 
 public section
@@ -174,7 +173,7 @@ theorem call8 (hp : Placed code k)
     (hd3 ▸ hL2) (hd3 ▸ hko)
     (hd3 ▸ NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (o := lit% workClaimsOff) (n := lit% claimsBytes) (by omega)))
     (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := lit% workOodOff) (n := lit% eqClaimBytes) (by omega)))
-    (hd3 ▸ hbus.of_same (hsW (o := lit% (workBusOff + busBytecodePointOff)) (n := 1640) (by omega)))
+    (hd3 ▸ hbus.of_same (hsW (o := lit% workBytecodePointOff) (n := 1640) (by omega)))
 
 end
 

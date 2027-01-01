@@ -31,8 +31,8 @@ theorem busLayout_tables_size (fw : Array Nat) (B : Array BusBlockW) :
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {F : Array (Array FormW)}
     (h : FormsAt d a F) (hs : Same d d' a formsBytes) : FormsAt d' a F := by
-  have hf : formBufBytes = lit% formBufBytes := rfl
-  have hb : formsBytes = lit% busPointOff := busPointOff_eq
+  have hf := formBufBytes_eq
+  have hb := formsBytes_eq
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
@@ -51,7 +51,7 @@ theorem length_blocks (bl : List NativeRustcVm.Data.Block) :
       NativeRustcVm.length_wordBytes]) bl
 
 theorem formsBytes_le : formsBytes ≤ busBytes := by
-  have hf : formsBytes = lit% busPointOff := busPointOff_eq
+  have hf := formsBytes_eq
   rw [hf, busBytes_eq]
   decide
 
@@ -330,7 +330,7 @@ theorem accCall (h : VerifyBusBalancePre a s0 L pub m0)
       accLocalIn h fr (by omega) ho |>.1, loc_ro h (by omega), ?_, ?_, ?_, ?_⟩
     · rw [x1, x2]
       have : formsBytes ≤ busScratchOff := by
-        have hf : formsBytes = lit% busPointOff := busPointOff_eq
+        have hf := formsBytes_eq
         rw [hf, busScratchOff_eq]
         decide
       exact .inl (by rw [hbn']; omega)

@@ -11,7 +11,7 @@ namespace NativeRustcVmX64.Tables.TablePhase
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck
 open NativeRustcVm.Transcript NativeVm.Model NativeRustcVm.Tables NativeRustcVmX64.Vm.TablePhase
 open NativeRustcVmX64.Bus.Gkr (Fr)
-open NativeRustcVm.Bus (BusWAt busBytes busTotalsOff)
+open NativeRustcVm.Bus (BusWAt busBytes busTotalsOff busTotalsOff_eq)
 open NativeRustcVm (EWAt WordAt ewsOf InRange)
 open NativeRustcVmX64.Arrays (eval_add eval_lit ewsAt_congr)
 
@@ -98,7 +98,7 @@ theorem mid1 (hp : Placed code k)
     congrArg BitVec.toNat (show reg st3.data .rdx = 3#64 from hm3.regs _ _ (hregs3 (.rdx, .lit 3) (by simp)))
   have e38 : (reg st3.data .r8).toNat = 3 :=
     congrArg BitVec.toNat (show reg st3.data .r8 = 3#64 from hm3.regs _ _ (hregs3 (.r8, .lit 3) (by simp)))
-  have hBusOff : NativeRustcVm.Bus.busTotalsOff = lit% busTotalsOff := by decide +kernel
+  have hBusOff := busTotalsOff_eq
   have e3cx : reg st3.data .rcx = off (reg m0 .rdx) NativeRustcVm.Bus.busTotalsOff := by
     rw [hBusOff, show reg st3.data .rcx = _ from hm3.regs _ _
       (hregs3 (.rcx, .bin .add .W64 (.reg .r14) (.lit lit% busTotalsOff)) (by simp)), eval_add, eval_lit]

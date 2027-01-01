@@ -134,10 +134,6 @@ theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
 theorem F_le : 80 ≤ tableColumnClaimsStack := by decide
 theorem le_push : 80 + pushClaimStack ≤ tableColumnClaimsStack := Nat.le_refl _
-theorem evalsBytes_eq : tableEvalsBytes = 31920 := by
-  rw [tableEvalsBytes, nTables_eq_six]
-  rfl
-
 theorem evals_size {d : DataMem} {a : BitVec 64} {ev : Array (Array EW × Array EW)}
     (h : TableEvalsAt d a ev) : ev.size = 6 :=
   h.1.trans nTables_eq_six

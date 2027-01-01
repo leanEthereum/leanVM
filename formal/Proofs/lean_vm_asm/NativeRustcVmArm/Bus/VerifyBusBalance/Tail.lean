@@ -17,7 +17,7 @@ public section
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {F : Array (Array FormW)}
     (h : FormsAt d a F) (hs : Same d d' a formsBytes) : FormsAt d' a F := by
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
-  have he : formsBytes = lit% busPointOff := busPointOff_eq
+  have he := formsBytes_eq
   have ht' : t < 6 := by rw [h.size, nTables, NativeVm.Math.Tables.tablesW_size] at ht; exact ht
   have hs'' := h.row_size t ht
   exact NativeRustcVm.Tables.FormBufAt.of_same (h.forms t ht s hs')

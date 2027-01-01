@@ -23,7 +23,7 @@ section
 variable [Labels]
 
 abbrev EvalEnv (m0 st : MachineData) : Env :=
-  Env.ofMachine st [(stackBelow m0 F, F + 8), (reg m0 .rdi, evB)]
+  Env.ofMachine st [(stackBelow m0 F, F + 8), (reg m0 .rdi, lit% tableEvalsBytes)]
 
 theorem evalEnv_wf (hpre : TableColumnClaimsPre ev cs m0) {st : MachineData} (hb : Bd m0 st) :
     (EvalEnv m0 st).WF := by
@@ -36,13 +36,13 @@ theorem evalEnv_wf (hpre : TableColumnClaimsPre ev cs m0) {st : MachineData} (hb
     rw [stackBelow_toNat (by omega)]
     rw [stackBelow_toNat hs] at hO
     omega
-  rw [evB_eq] at hE hap
+  rw [tableEvalsBytes_eq] at hE hap
   exact wf_two (stackOk_mono hS hF) hb.kept ⟨fun i hi ↦ hb.kept _ (hE.1 i hi), hE.2⟩ hap
 
 omit [Labels] in
 theorem evalEnv_load {st : MachineData} (o : Nat) :
     (EvalEnv m0 st).load 1 o 8 = (wordOf st.dmem (reg m0 .rdi + BitVec.ofNat 64 o)).toBitVec := by
-  rw [load8_eq, Env.base_eq (b := reg m0 .rdi) (n := evB) rfl, Env.ofMachine_mem0]
+  rw [load8_eq, Env.base_eq (b := reg m0 .rdi) (n := lit% tableEvalsBytes) rfl, Env.ofMachine_mem0]
 
 theorem evalEnv_fw {st : MachineData} (o : Nat) : (Sym.load 0 o 8).eval (EvalEnv m0 st) = fw m0 st o := by
   rw [eval_load, load8_eq, Env.base_eq (b := stackBelow m0 F) (n := F + 8) rfl, Env.ofMachine_mem0]

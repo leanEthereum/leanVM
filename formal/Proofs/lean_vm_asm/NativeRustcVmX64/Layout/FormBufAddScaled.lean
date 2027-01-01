@@ -111,7 +111,7 @@ theorem Facts.not_stack {f other : FormW} {m0 : MachineData} (hF : Facts f other
   unfold NativeRustcVm.NoWrap at hsn
   unfold NativeRustcVm.Apart at hbo
   intro h'
-  rw [show formBufBytes = lit% formBufBytes from rfl, Sym.inRange_iff hbn] at h
+  rw [formBufBytes_eq, Sym.inRange_iff hbn] at h
   rw [Sym.inRange_iff hsn] at h'
   omega
 

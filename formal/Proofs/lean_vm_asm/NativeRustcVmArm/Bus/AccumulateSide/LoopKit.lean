@@ -51,7 +51,7 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     FormsAt d' a (G.modify o fun row ↦ row.modify s g) := by
   have hG := h.size
   have hrow := h.row_size
-  have hf : formBufBytes = lit% formBufBytes := rfl
+  have hf := formBufBytes_eq
   have hfs : formsBytes = lit% busPointOff := by rw [formsBytes, nTables_eq_six, hf]
   rw [nTables_eq_six] at hG
   have ho6 : o < 6 := hG ▸ ho

@@ -80,7 +80,7 @@ theorem keep_forms [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   have hr := hG.row_size t ht
   have ht' : t < 6 := by simpa only [hG.size, nTables_eq_six] using ht
   exact NativeRustcVm.Tables.FormBufAt.of_same (hG.forms t ht s hsi)
-    (he.sub (by rw [formsBytes, nTables_eq_six, show formBufBytes = lit% formBufBytes by decide]; omega))
+    (he.sub (by rw [formsBytes, nTables_eq_six, formBufBytes_eq]; omega))
 
 /-- Confine framework block writes to the entry's stack. -/
 theorem frameworkWrites [Labels] {m0 m m' : MachineData} {A : Nat}
@@ -182,7 +182,7 @@ theorem wfFramework [Labels] {m0 m : MachineData} {L : LayoutW} {rows : Array Na
     (h : Pre L rows bl Fm SL m0) (hk : Kept m0.dmem m.dmem) :
     (Env.ofMachine m (fwRegions m0)).WF := by
   have hr := (h.inputOk (m0.regs.X7.toBitVec, busLayoutBytes) (by simp [inputs])).1
-  have hw : busLayoutBytes = lit% busLayoutBytes := rfl
+  have hw := busLayoutBytes_eq
   have hn := hr.1.2
   change m0.regs.X7.toBitVec.toNat + busLayoutBytes ≤ 2 ^ 64 at hn
   rw [hw] at hn

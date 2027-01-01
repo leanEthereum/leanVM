@@ -23,11 +23,11 @@ open NativeRustcVm.Transcript NativeVm.Model
 open NativeVm.Math (tablePhase_roots)
 open NativeRustcVm (Region)
 open NativeRustcVm.Top (walkTables run_bind_eq workOodOff workAreaBytes workBusOff workClaimsOff
-  workEvalsOff)
+  workEvalsOff workBytecodePointOff BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt layoutBytes claimsBytes eqClaimBytes)
-open NativeRustcVm.Bus (BusWAt busBytecodePointOff)
+open NativeRustcVm.Bus (BusWAt)
 open LeanVM.Protocol.Verifier (opKeccak)
-open NativeRustcVm.Tables (tableEvalsBytes)
+open NativeRustcVm.Tables (tableEvalsBytes tableEvalsBytes_eq)
 
 public section
 
@@ -154,7 +154,7 @@ theorem call5 (hp : Placed code k)
     (hsW (o := 0) (n := layoutBytes) (by decide) (by decide) (by decide))
   rw [NativeRustcVm.addr_add_zero] at hL2
   have hclaim := BytecodeClaimAt.of_bus hbus
-  have hclaim' := hclaim.of_same (hsW (o := lit% (workBusOff + busBytecodePointOff)) (n := 1640) (by decide) (by decide) (by decide))
+  have hclaim' := hclaim.of_same (hsW (o := lit% workBytecodePointOff) (n := 1640) (by decide) (by decide) (by decide))
   exact call6 hp htc hkp hrs hvso hpe g h3 hpc3 (rate := rate) (by rw [e23, k23, h23])
     (by rw [e22, k22, h22]) (by rw [e27, k27]) (by rw [e25, k25, h25])
     (e26.trans (k26.trans h26))

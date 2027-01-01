@@ -63,6 +63,7 @@ def busBytes : Nat := busScratchOff + formBufBytes
 
 theorem gkrStateBytes_eq : gkrStateBytes = lit% gkrStateBytes := by decide +kernel
 theorem busLayoutBytes_eq : busLayoutBytes = lit% busLayoutBytes := by decide +kernel
+theorem formsBytes_eq : formsBytes = lit% formsBytes := by decide +kernel
 theorem busPointOff_eq : busPointOff = lit% busPointOff := by decide +kernel
 theorem busTotalsOff_eq : busTotalsOff = lit% busTotalsOff := by decide +kernel
 theorem busBytecodePointOff_eq : busBytecodePointOff = lit% busBytecodePointOff := by decide +kernel

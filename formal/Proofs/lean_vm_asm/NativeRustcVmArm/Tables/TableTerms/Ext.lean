@@ -168,7 +168,7 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (hr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL])).symm (ev_noWrap h)
       (by show lit% tableEvalBytes * i + lit% tableEvalBytes ≤ tableEvalsBytes
           simp only [tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size,
-            show tableEvalBytes = lit% tableEvalBytes by decide]; omega) : _)
+            tableEvalBytes_eq]; omega) : _)
   have hwf : (E2 m0 m (evi m0 i) lit% tableEvalBytes (rg m0 .X5 + BitVec.ofNat 64 (8 * i)) 8).WF :=
     wf2 hS H.fr.kept ⟨eo.1, eo.2.1⟩ hr.1 eo.2.2.2.2.1 hr.2.1 hec
   have hm : Match (E2 m0 m (evi m0 i) lit% tableEvalBytes (rg m0 .X5 + BitVec.ofNat 64 (8 * i)) 8) ptS m :=
@@ -240,7 +240,7 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (pr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp)).symm (ev_noWrap h)
       (by show lit% tableEvalBytes * i + 728 ≤ tableEvalsBytes
           simp only [tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size,
-            show tableEvalBytes = lit% tableEvalBytes by decide]; omega) : _)
+            tableEvalBytes_eq]; omega) : _)
   have hin : ∀ q, InRange (evi m0 i) (8 + 24 * 30) q → outs m0 q := fun q hq ↦
     .inr (.inr (evi_in h hi (NativeRustcVm.InRange.mono hq
       (NativeRustcVm.NoWrap.mono (evi_noWrap h hi) (by omega)) (evi_noWrap h hi) le_rfl

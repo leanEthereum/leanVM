@@ -119,32 +119,29 @@ theorem args_noWrap (h : TableTermsPre a s heights forms m0) : NativeRustcVm.NoW
 theorem ev_noWrap (h : TableTermsPre a s heights forms m0) :
     NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := (Pre.evs h).2.1
 
-omit [Labels] in
-theorem tableEvals_size_eq : tableEvalsBytes = 31920 := by decide +kernel
-
 theorem evi_noWrap (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     NativeRustcVm.NoWrap (evi m0 i) lit% tableEvalBytes :=
-  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by rw [tableEvals_size_eq]; omega)
+  NativeRustcVm.NoWrap.sub (ev_noWrap h) (by rw [tableEvalsBytes_eq]; omega)
 
 /-- Entry `i` is in the entries. -/
 theorem evi_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (evi m0 i) lit% tableEvalBytes q) : NativeRustcVm.InRange (ev m0) tableEvalsBytes q :=
   NativeRustcVm.InRange.of_sub hq (ev_noWrap h)
-    (by rw [tableEvals_size_eq]; omega)
+    (by rw [tableEvalsBytes_eq]; omega)
 
 /-- Two entries are apart. -/
 theorem evi_apart (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 6)
     (hne : i ≠ j) : NativeRustcVm.Apart (evi m0 i) lit% tableEvalBytes (evi m0 j) lit% tableEvalBytes :=
   NativeRustcVm.apart_of_le (ev_noWrap h)
-    (by rw [tableEvals_size_eq]; omega)
-    (by rw [tableEvals_size_eq]; omega) (by omega)
+    (by rw [tableEvalsBytes_eq]; omega)
+    (by rw [tableEvalsBytes_eq]; omega) (by omega)
 
 /-- Entry `i` as an output. -/
 theorem evi_out (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) :
     OutOk m0 (tA m0) a (evi m0 i) lit% tableEvalBytes N := by
   have e := Pre.evs h
   have hk : lit% tableEvalBytes * i + lit% tableEvalBytes ≤ tableEvalsBytes := by
-    rw [tableEvals_size_eq]; omega
+    rw [tableEvalsBytes_eq]; omega
   have hnw : NativeRustcVm.NoWrap (ev m0) tableEvalsBytes := e.2.1
   have sub : ∀ {b : BitVec 64} {nb : Nat}, NativeRustcVm.Apart (ev m0) tableEvalsBytes b nb →
       NativeRustcVm.Apart (evi m0 i) lit% tableEvalBytes b nb := fun hA ↦ by
