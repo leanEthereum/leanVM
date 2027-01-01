@@ -87,11 +87,11 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
     and_true, GoodS] at gc
   simp only [List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
     and_true, GoodS] at gr
-  obtain ⟨c13, c14, c15⟩ := gc
-  obtain ⟨-, g16, g17, g18, g19, g20, g21, g22, g23⟩ := gr
-  simp only [Good] at c13 c15 g16 g17 g19 g21 g23
-  have e14 := good_mulN (by omega) (by omega) c14
-  have hch : ChallengeOk σ (.n c) (.n (c + 1)) (c + 12) := ⟨c13, e14, c15⟩
+  obtain ⟨c12, c13, c14⟩ := gc
+  obtain ⟨-, g15, g16, g17, g18, g19, g20, g21, g22⟩ := gr
+  simp only [Good] at c12 c14 g15 g16 g18 g20 g22
+  have e13 := good_mulN (by omega) (by omega) c13
+  have hch : ChallengeOk σ (.n c) (.n (c + 1)) (c + 12) := ⟨c12, e13, c14⟩
   obtain ⟨e0, -, f0⟩ := fsNext_complete (C := C) g0 (hS _ _) h0
   obtain ⟨e2, -, f2⟩ := fsNext_complete (C := C) g2 (hS _ _) h2
   obtain ⟨e3, -, f3⟩ := fsNext_complete (C := C) g3 (hS _ _) h3
@@ -118,12 +118,12 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
     (cells0_of (by simp [rate3, rateIns]) hk hcap)
   obtain ⟨q1, q2, -⟩ := sq3_run pk0 pk2 pk3 hz hcap kc hch
   rw [e0, e2, e3] at q1 q2
-  have e18 := good_mulN (by omega) (by omega) g18
-  have e20 := good_mulN (by omega) (by omega) g20
-  have e22 := good_mulN (by omega) (by omega) g22
+  have e17 := good_mulN (by omega) (by omega) g17
+  have e19 := good_mulN (by omega) (by omega) g19
+  have e21 := good_mulN (by omega) (by omega) g21
   have ev : σ (.n (c + 22)) = σ (.n a) + σ (.n (c + 14)) * (σ vIn + (1 + σ (.n (c + 14))) *
       (σ (.n (a + 9)) + (1 + σ (.n (c + 14))) * σ (.n (a + 18)))) := by
-    rw [g23, e22, g21, e20, g19, e18, g17, g16, word_one]
+    rw [g22, e21, g20, e19, g18, e17, g16, g15, word_one]
   refine ⟨e0, e2, e3, q1, q2, ?_, ?_⟩
   · rw [ev, e0, e2, e3, local_value]
   · intro next kret hpre hst hn
@@ -133,7 +133,7 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
     refine ⟨kc, ?_⟩
     rw [holds_challengeT]
     simp only [Atom.Holds]
-    exact ⟨hch, hst, g16, g17, e18, g19, e20, g21, e22, g23, hn⟩
+    exact ⟨hch, hst, g15, g16, e17, g18, e19, g20, e21, g22, hn⟩
 
 theorem readsAt_triple_flat {p : E} {ms : List (E × E × E)} {m : E × E × E}
     (h : ReadsAt rd p ((ms ++ [m]).flatMap fun m ↦ [m.1, m.2.1, m.2.2])) :
