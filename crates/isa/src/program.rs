@@ -1,6 +1,6 @@
 //! A compiled program with its stacked bytecode, as the prover proves it.
 
-use crate::{CompiledProgram, KeccakOp, Op};
+use crate::{CompiledProgram, Op};
 use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
@@ -83,7 +83,7 @@ fn encode(op: &Op) -> Option<[u64; (1 << BUS_BITS) - OPCODE_SLOT]> {
         Op::Set { o, k } => put(OP_SET, &[o], &[k.c0, k.c1, k.c2]),
         Op::Deref { o1, o2, o3 } => put(OP_DEREF, &[o1, o2, o3], &[]),
         Op::Jump { oc, od, of } => put(OP_JUMP, &[oc, od, of], &[]),
-        Op::Keccak { flags, .. } => put(OP_KECCAK, &KeccakOp::of(op).offsets, &[flags.word()?]),
+        Op::Keccak { o, out, flags } => put(OP_KECCAK, &[&o[..], &[out]].concat(), &[flags.word()?]),
     }
     Some(tuple)
 }

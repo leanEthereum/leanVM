@@ -141,13 +141,12 @@ impl<'a> Fields<'a> {
                 of: self.num()?,
             },
             "K" => {
-                let mut o = [0; KECCAK_O9];
+                let mut o = [0; KECCAK_O9 + 1];
                 for offset in &mut o {
                     *offset = self.num()?;
                 }
                 Op::Keccak {
                     o,
-                    o9: self.num()?,
                     out: self.num()?,
                     flags: {
                         let word = self.num()?;
@@ -274,10 +273,10 @@ impl CompiledProgram {
                 Op::Set { o, k } => writeln!(out, "S {o} {} {} {}", k.c0, k.c1, k.c2),
                 Op::Deref { o1, o2, o3 } => writeln!(out, "D {o1} {o2} {o3}"),
                 Op::Jump { oc, od, of } => writeln!(out, "J {oc} {od} {of}"),
-                Op::Keccak { o, o9, out: dst, flags } => {
+                Op::Keccak { o, out: dst, flags } => {
                     let o = o.map(|offset| offset.to_string()).join(" ");
                     let word = flags.word().expect("a KECCAK's flags encode a word");
-                    writeln!(out, "K {o} {o9} {dst} {word}")
+                    writeln!(out, "K {o} {dst} {word}")
                 }
             }
             .unwrap();

@@ -89,8 +89,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
     body.extend((0..4).map(|k| deref(8 + k, 24 + k)));
     if keccak {
         body.push(Op::Keccak {
-            o: [1, 2, 3, 4, 8, 9, 10, 11, 5],
-            o9: 8,
+            o: [1, 2, 3, 4, 8, 9, 10, 11, 5, 8],
             out: 50,
             flags: KeccakFlags { input: 0, output: 8 },
         });

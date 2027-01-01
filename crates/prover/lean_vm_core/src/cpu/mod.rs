@@ -430,8 +430,7 @@ mod tests {
     /// A `KECCAK` in input layout `input` and output layout `output`.
     fn keccak(o: [u32; 9], o9: u32, out: u32, input: usize, output: usize) -> Op {
         Op::Keccak {
-            o,
-            o9,
+            o: std::array::from_fn(|i| *o.get(i).unwrap_or(&o9)),
             out,
             flags: KeccakFlags { input, output },
         }
