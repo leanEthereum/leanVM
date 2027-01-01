@@ -49,8 +49,8 @@ def toOffset (e : Expr) : Except String Expr := do
     return off `set #[← operand xs[0]!, ks[0]!, ks[1]!, ks[2]!]
   if n == isa ++ `keccak then
     let xs ← argsOf n 4 e
-    let om ← argsOf `LeanVM.Guest.Data.keccakOperands 9 xs[0]!
-    return off `keccak (om ++ #[← operand xs[1]!, ← operand xs[2]!, xs[3]!])
+    let os ← argsOf `LeanVM.Guest.Data.keccakOperands 9 xs[0]!
+    return off `keccak (os ++ #[← operand xs[1]!, ← operand xs[2]!, xs[3]!])
   throw s!"not an instruction of the guest's code: {e}"
 
 /-- `e` with its leading `have`s substituted: a long list literal elaborates to nested `have`s of

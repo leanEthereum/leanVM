@@ -193,8 +193,8 @@ theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigest
         ptr (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps (ppI X.w d))) ∧
       [σ (.n (ppMergeY d X.w + 1)), σ (.n (ppMergeY d X.w + 2)), σ (.n (ppMergeY d X.w + 3)),
         σ (.n (ppMergeY d X.w + 4)), σ (.n (ppMergeY d X.w + 5)), σ (.n (ppMergeY d X.w + 6))] =
-        digestOdd ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ++
-          digestEven ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ∧
+        digestCells1 ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ++
+          digestCells0 ((X.path j).nodes.getD (qw * ppI X.w d + ppB d) default) ∧
       (ppB d ≠ 0 → σ (ppPartArg d X.w) = ptr (winNodeE cert (X.path j).leafIndex (P.leafE j)
         (ppI X.w d) (fps.getD (ppI X.w d - 1) 0))) ∧
       (∀ s ∈ mergePre d X.w, DispOk σ s) ∧
@@ -411,7 +411,7 @@ theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigest
   -- where a callee's node lies
   have hnodeReg : ∀ v ≤ ppI X.w d, ∀ i,
       RegionL [(winNodeE cert (X.path j).leafIndex (P.leafE j) v (fps.getD (v - 1) 0),
-        digestOdd ((X.path j).nodes.getD (qw * v) default))] i →
+        digestCells1 ((X.path j).nodes.getD (qw * v) default))] i →
       RegionL L i ∨ ∃ u < v, RegionL (outs.getD u ([], [])).2 i := fun v hv i hi ↦ by
     by_cases h0 : v = 0
     · subst h0

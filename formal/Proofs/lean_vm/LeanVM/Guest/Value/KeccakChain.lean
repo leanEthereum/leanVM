@@ -19,11 +19,11 @@ import Mathlib.Data.List.GetD
 
 A `KECCAK` atom holds (`KeccakHolds`, `Core.lean`) when its output words are those its output layout writes of
 Keccak-f[1600] of its input (`KeccakWrites`), in layout `0` or `1` the state its thirteen cells hold
-(`KeccakHolds.out_plain`). With its cells a state's plus a block's nine, a block is `absorbBlock` of that state
+(`KeccakHolds.out_cells`). With its cells a state's plus a block's nine, a block is `absorbBlock` of that state
 (`KeccakHolds.out_block`, and back, `KeccakHolds.of_block`), the zero state's for a fresh block over the zero capacity;
 with its rate cells a sponge's waiting scalars and its cells `8..12` a state's, the duplex step is the sponge's
 `duplex` (`KeccakHolds.out_duplex`). Its output words are the state's thirteen cells (`KeccakWrites.cell_all`) or begin
-with the digest's two (`KeccakWrites.first`, `KeccakWrites.second`).
+with the digest's two (`KeccakWrites.digest_fst`, `KeccakWrites.digest_snd`).
 
 A chain of them over message cells `P`, block `k` from the middle of cell `17k/2` if it is odd, reads the words
 `chainWord`: the cells, but the two halves of each cell an even block shares with the odd one after it (`KeccakChain`).
@@ -42,7 +42,7 @@ open LeanVM.Core.Value.Keccak
 variable {ins outs : List E} {flags : KeccakFlags} {O : KeccakState} {odd : Bool}
 
 /-- **A block of cells**: its output words are those of Keccak-f[1600] of the state its thirteen cells hold. -/
-theorem KeccakHolds.out_plain (h : KeccakHolds flags ins outs) (hr : flags.input = cellLayout odd) :
+theorem KeccakHolds.out_cells (h : KeccakHolds flags ins outs) (hr : flags.input = cellLayout odd) :
     KeccakWrites flags (keccakF1600 (stateOfCells (cellsOf ins) odd)) outs :=
   ((keccakHolds_cells hr).mp h).2
 
@@ -52,7 +52,7 @@ theorem KeccakHolds.out_block (h : KeccakHolds flags ins outs) (hr : flags.input
     {S : KeccakState} {blk : List E}
     (hI : ∀ c : Fin 13, cellsOf ins c = cellsOfState S odd c + if c.val < 9 then blockWord odd blk c else 0) :
     KeccakWrites flags (absorbBlock S (blockBytes odd blk)) outs := by
-  have := h.out_plain hr
+  have := h.out_cells hr
   rwa [keccak_block hI] at this
 
 /-- **A block that absorbs its cells holds**: `out_block` back. -/
@@ -74,7 +74,7 @@ theorem KeccakHolds.out_duplex (h : KeccakHolds flags ins outs) (hr : flags.inpu
     (hrate : ∀ c : Fin 13, c.val < 8 → cellsOf ins c = rateCell pending c)
     (hcap : ∀ c : Fin 13, 8 ≤ c.val → cellsOf ins c = cellsOfState S false c) :
     KeccakWrites flags (keccakF1600 (Compile.duplexInput ⟨S, pending, none⟩)) outs := by
-  have := h.out_plain (odd := false) hr
+  have := h.out_cells (odd := false) hr
   rwa [stateOfCells_duplex hrate hcap] at this
 
 /-- A state written in a layout of cells is its thirteen cells. -/
@@ -83,7 +83,7 @@ theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hw : flags.output
   rw [(keccakWrites_asInput hw).mp h c, stateWord_cells]
 
 /-- The first output word of a digest, or of a state in layout `0`, is the digest's first cell. -/
-theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hw : flags.output = 8 ∨ flags.output = 0) :
+theorem KeccakWrites.digest_fst (h : KeccakWrites flags O outs) (hw : flags.output = 8 ∨ flags.output = 0) :
     outs.getD 0 0 = (digestHalves (digestOf O)).1 := by
   rw [digestHalves_digestOf]
   rcases hw with hw | hw
@@ -93,7 +93,7 @@ theorem KeccakWrites.first (h : KeccakWrites flags O outs) (hw : flags.output = 
   · exact h.cell_all (odd := false) hw 0
 
 /-- The second output word of a digest, or of a state in layout `0`, is the digest's second cell. -/
-theorem KeccakWrites.second (h : KeccakWrites flags O outs) (hw : flags.output = 8 ∨ flags.output = 0) :
+theorem KeccakWrites.digest_snd (h : KeccakWrites flags O outs) (hw : flags.output = 8 ∨ flags.output = 0) :
     outs.getD 1 0 = (digestHalves (digestOf O)).2 := by
   rw [digestHalves_digestOf]
   rcases hw with hw | hw
@@ -165,7 +165,7 @@ variable {P : List E} {L H : ℕ → E} {B : ℕ} {S0 : KeccakState} {last : Kec
 def outState (is : ℕ → List E) (k : ℕ) : KeccakState := keccakF1600 (stateOfCells (cellsOf (is k)) (inLayout k))
 
 theorem writes_outState (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) :
-    KeccakWrites (absorbFlags last B k) (outState is k) (os k) := (h.holds k hk).out_plain rfl
+    KeccakWrites (absorbFlags last B k) (outState is k) (os k) := (h.holds k hk).out_cells rfl
 
 /-- Block `k` reads the cells of the state it continues, its words of `P` added to the first nine. -/
 theorem reads_state (h : KeccakChain P L H B S0 last is os) {k : ℕ} (hk : k < B) (c : Fin 13) :
@@ -232,7 +232,7 @@ theorem digest {cs : List E} {len n : ℕ} {pre : List UInt8}
   have hw : (absorbFlags 8 (len / rate + 1) (len / rate)).output = 8 := absorbFlags_last 8 (Nat.succ_pos _)
   rw [Nat.add_sub_cancel]
   have hW := h.writes_outState (Nat.lt_succ_self _)
-  rw [hW.first (.inl hw), hW.second (.inl hw), (final_chain hpre hlen hz fun k hk ↦ h.outState_eq hk).2]
+  rw [hW.digest_fst (.inl hw), hW.digest_snd (.inl hw), (final_chain hpre hlen hz fun k hk ↦ h.outState_eq hk).2]
 
 /-- **The cells a chain reads have zero top limbs**: a cell of one block is a word of it, which holds at most sixteen
 bytes, and a shared cell is the sum of two halves. -/

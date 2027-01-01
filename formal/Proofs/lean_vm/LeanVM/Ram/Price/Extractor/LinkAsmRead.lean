@@ -347,11 +347,11 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.enco
   simp only [readK_at h1, readK_at h2, readK_at h3, len_k, Nat.add_assoc, Nat.reduceAdd]
   kit_omega [read_atoms]
 
-theorem readKeccak_price {i : ℕ} {om : Vector K 9} {c o : K} {f : KeccakFlags}
-    (h : At A i (CostMachine.encode om ++ (CostMachine.encode c ++ (CostMachine.encode o ++
+theorem readKeccak_price {i : ℕ} {os : Vector K 9} {c o : K} {f : KeccakFlags}
+    (h : At A i (CostMachine.encode os ++ (CostMachine.encode c ++ (CostMachine.encode o ++
       CostMachine.encode f))))
     (hA : A.size < 2 ^ 190) : readKeccak.c0.price A i ≤ 18000 := by
-  have hv : (CostMachine.encode om).length = 9 := len_k9 om
+  have hv : (CostMachine.encode os).length = 9 := len_k9 os
   simp only [At.append, len_k, hv, Nat.add_assoc, Nat.reduceAdd] at h
   obtain ⟨h1, h2, h3, h4⟩ := h
   have c1 := readKVec_price h1 hA (by norm_num)
@@ -394,12 +394,12 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     ops3
     simp only [isKeccak, Bool.false_eq_true, ↓reduceIte]
     kit_omega [read_atoms]
-  | keccak om c o f =>
-    change At A i (5 :: (CostMachine.encode om ++ (CostMachine.encode c ++
+  | keccak os c o f =>
+    change At A i (5 :: (CostMachine.encode os ++ (CostMachine.encode c ++
       (CostMachine.encode o ++ CostMachine.encode f)))) at h
     rw [At.cons] at h
     have := readKeccak_price h.2 hA
-    have := length_encode_keccak om c o f
+    have := length_encode_keccak os c o f
     simp only [h.1]
     tags
     ops3

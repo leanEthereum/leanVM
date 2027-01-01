@@ -144,7 +144,7 @@ theorem digestAtLanes_of {p : E} {d : Digest320} (h : ReadsAt rd p (digestLanes 
 lanes. -/
 theorem ClaimRecAt.parts {crec : E} {c : ClaimRec} (h : ClaimRecAt rd crec c) :
     ReadsAt rd crec (digestLanes c.root) ∧ LoadHolds rd crec 5 c.value ∧
-      ReadsAt rd (crec * gen ^ 6) (digestEven c.seed) ∧
+      ReadsAt rd (crec * gen ^ 6) (digestCells0 c.seed) ∧
       ReadsAt rd (crec * gen ^ claimHashAt) (digestLanes c.hash) := by
   have hl : (digestLanes c.root).length = 5 := by simp [digestLanes]
   rw [ClaimRecAt, ClaimRec.cells, readsAt_append, readsAt_append, readsAt_append] at h
@@ -153,7 +153,7 @@ theorem ClaimRecAt.parts {crec : E} {c : ClaimRec} (h : ClaimRecAt rd crec c) :
   have h20 := h2 0 (by simp)
   rw [loadHolds_mul_gen_pow] at h20
   refine ⟨h1, h20, h3, ?_⟩
-  have h5 : (digestEven c.seed).length = 3 := by simp [digestEven]
+  have h5 : (digestCells0 c.seed).length = 3 := by simp [digestCells0]
   rw [h5] at h4
   exact h4
 

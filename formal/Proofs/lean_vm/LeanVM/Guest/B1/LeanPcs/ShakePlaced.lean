@@ -119,7 +119,7 @@ theorem getD_shakeRunW {i : ℕ} (hi : i < 109) :
 theorem shakeVal_nodeIn (hlen : sibs.length = levels) {r : ℕ} (hr : r ≤ levels) {j : ℕ}
     (hj : j < 3) :
     shakeVal k levels node p d sibs (.n (shNode k r j)) =
-      (digestOdd (climbNode d k sibs r)).getD j 0 := by
+      (digestCells1 (climbNode d k sibs r)).getD j 0 := by
   rcases r with _ | r
   · rw [shNode, ite_eq_left rfl, climbNode_zero,
       shakeVal_lt (lt_of_lt_of_le (show 1 + j < shC k 0 by rw [shC_zero]; omega)
@@ -131,14 +131,14 @@ theorem shakeVal_nodeIn (hlen : sibs.length = levels) {r : ℕ} (hr : r ≤ leve
     rw [shNode, ite_eq_right (Nat.succ_ne_zero r), Nat.add_sub_cancel,
       shakeVal_lt (show shO k r + j < shA k levels by unfold shA; omega),
       shVal_out k node d sibs (show r < levels by omega) (show j < 13 by omega),
-      stateCell_of_lt _ (show j < 13 by omega), digestOdd_digest320Of _ ⟨j, by omega⟩ hj,
+      stateCell_of_lt _ (show j < 13 by omega), digestCells1_digest320Of _ ⟨j, by omega⟩ hj,
       digest320Of_shState k d sibs (by omega)]
 
 /-- **Block `r` of the run holds the path's node after `r` levels.** -/
 theorem shakeRunW_node (hlen : sibs.length = levels) (h6 : levels ≤ 6) {r j : ℕ} (hr : r ≤ levels)
     (hj : j < 3) :
     (shakeRunW k levels d sibs).getD (16 * r + j) 0 =
-      (digestOdd (climbNode d k sibs r)).getD j 0 := by
+      (digestCells1 (climbNode d k sibs r)).getD j 0 := by
   rw [getD_shakeRunW (by omega), shRunCell_node k hr hj, shakeVal_nodeIn hlen hr hj]
 
 /-- **Block `r` of the run holds level `r`'s sibling from `LEAN_PCS_SIB`.** -/
@@ -179,8 +179,8 @@ theorem shVal_indep (k : ℕ) (node node' : E) (d : Digest320) (sibs : List Dige
     (hx : x ≠ 0) : ∀ R, shVal k node d sibs R (.n x) = shVal k node' d sibs R (.n x)
   | 0 => by
     obtain ⟨x, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hx
-    show setl (Val.ofArgs [node]) 1 (digestOdd d) (.n (x + 1)) =
-      setl (Val.ofArgs [node']) 1 (digestOdd d) (.n (x + 1))
+    show setl (Val.ofArgs [node]) 1 (digestCells1 d) (.n (x + 1)) =
+      setl (Val.ofArgs [node']) 1 (digestCells1 d) (.n (x + 1))
     exact setv_congr rfl _ _ _
   | R + 1 => by
     simp only [shVal]
@@ -351,7 +351,7 @@ theorem shakeLevels_placedF (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn
     some fn)
     (hpar : fn.params = shakeParams) (hb : fn.body = shakeLevelsT k levels) (h1 : 1 ≤ levels)
     (h6 : levels ≤ 6) (d : Digest320) {sibs : List Digest320} (hlen : sibs.length = levels)
-    (nodeE : ℕ) (Lin : Main.Layout) (hnode : (nodeE, digestOdd d) ∈ Lin) :
+    (nodeE : ℕ) (Lin : Main.Layout) (hnode : (nodeE, digestCells1 d) ∈ Lin) :
     CompleteAtFBT Deployed.fs cert 16 f (fun _ ↦ Lin) [ofK (addressOfIndex nodeE)]
       (fun fp rets Lout ↦ rets = [ofK (addressOfIndex (fp + cert f (.n 1)))] ∧
         Lout = [(fp + cert f (.n 1), shakeRunW k levels d sibs)])
@@ -376,7 +376,7 @@ theorem shakeLevels_placedF (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn
     (hLo _ (List.mem_singleton_self _)) (ofK_isInK _)
   refine ⟨shakeVal k levels (ofK (addressOfIndex nodeE))
       (ofK (addressOfIndex (fp + cert f (.n 1)))) d sibs, ?_, ?_,
-    shakeLevelsA_honest hlen (hLi (nodeE, digestOdd d) hnode) hF, fun a ha q hq ↦ ?_,
+    shakeLevelsA_honest hlen (hLi (nodeE, digestCells1 d) hnode) hF, fun a ha q hq ↦ ?_,
         fun a ha q hq ↦ ?_,
     popsOf_shakeVal hlen, fun a ha ↦ ?_⟩
   · rw [hpar]
@@ -394,7 +394,7 @@ theorem shakeLevels_placedF (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn
     · cases hq
   · rcases shakeLevelsA_cases ha with ⟨j, hj, rfl⟩ | ⟨r, -, ha⟩ | rfl | rfl
     · cases hq
-      refine ⟨nodeE + j, ?_, (nodeE, digestOdd d), hnode, Nat.le_add_right _ _, ?_⟩
+      refine ⟨nodeE + j, ?_, (nodeE, digestCells1 d), hnode, Nat.le_add_right _ _, ?_⟩
       · show (shakeVal k levels _ _ d sibs (.n 0)).limb 0 * addressOfIndex j = _
         rw [shakeVal_arg]
         exact Main.addr_ofK _ _
@@ -415,7 +415,7 @@ theorem shakeLevels_placedF (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn
 theorem shake_window_placedF (hR : B1.VerifySub.DeployedRuns cert) {k : ℕ} (hk : k < 64) (d : Digest320) {sibs : List
     Digest320}
     (hlen : sibs.length = qw) (nodeE : ℕ) (Lin : Main.Layout)
-    (hnode : (nodeE, digestOdd d) ∈ Lin) :
+    (hnode : (nodeE, digestCells1 d) ∈ Lin) :
     CompleteAtFBT Deployed.fs cert 16 (shakeWindowNames.getD k 0) (fun _ ↦ Lin)
       [ofK (addressOfIndex nodeE)]
       (fun fp rets Lout ↦
@@ -429,7 +429,7 @@ theorem shake_window_placedF (hR : B1.VerifySub.DeployedRuns cert) {k : ℕ} (hk
 theorem shake_part_placedF (hR : B1.VerifySub.DeployedRuns cert) {a : ℕ} (ha : a < 62) (d : Digest320) {sibs : List
     Digest320}
     (hlen : sibs.length = partLevels a) (nodeE : ℕ) (Lin : Main.Layout)
-    (hnode : (nodeE, digestOdd d) ∈ Lin) :
+    (hnode : (nodeE, digestCells1 d) ∈ Lin) :
     CompleteAtFBT Deployed.fs cert 16 (shakePartNames.getD a 0) (fun _ ↦ Lin)
       [ofK (addressOfIndex nodeE)]
       (fun fp rets Lout ↦

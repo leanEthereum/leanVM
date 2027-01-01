@@ -149,7 +149,7 @@ theorem permFrom_of_reads {q : E} {S : KeccakState} {rate : List E} {k : KeccakS
     (hk : k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
   refine ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
     _, hq 11 (by simp [cellsList]), _, hq 12 (by simp [cellsList]),
-    (readsEven_iff _ _ _).mpr ⟨hz, ⟨?_, rfl⟩, hk⟩⟩
+    (reads0_iff _ _ _).mpr ⟨hz, ⟨?_, rfl⟩, hk⟩⟩
   exact capOf_limb2 S
 
 /-- **Packed blocks read and permuted, completely**: on the words at the sources and their honest

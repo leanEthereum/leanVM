@@ -144,7 +144,7 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
 /-- The layout of `16`-byte cells that the blocks of one parity take: layout `0` for even blocks, `1` for odd ones. -/
 def cellLayout (odd : Bool) : KeccakInputLayout := if odd then 1 else 0
 
-/-- The cell holding lane `l` in the layout `odd`. -/
+/-- The cell holding lane `l` in `cellLayout odd`. -/
 def laneCellIdx (odd : Bool) (l : ℕ) : ℕ := if odd ∨ 17 ≤ l then (l + 1) / 2 else l / 2
 
 /-- The limb of `laneCellIdx odd l` holding lane `l`. -/
@@ -163,18 +163,18 @@ def laneCell (odd : Bool) (l : Fin 25) : Fin 13 := ⟨laneCellIdx odd l, laneCel
 /-- The limb holding lane `l`, `0` or `1`. -/
 def laneLimb (odd : Bool) (l : ℕ) : Fin 3 := ⟨laneLimbIdx odd l, by have := laneLimbIdx_lt odd l; omega⟩
 
-/-- The state thirteen cells hold in the layout `odd`. -/
+/-- The state thirteen cells hold in `cellLayout odd`. -/
 def stateOfCells (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
   Vector.ofFn fun l ↦ ((cells (laneCell odd l)).limb (laneLimb odd l)).lane
 
-/-- The lanes cell `c` holds in limbs `0` and `1`, in the layout `odd`; `none` marks a limb that holds no byte. -/
+/-- The lanes cell `c` holds in limbs `0` and `1`, in `cellLayout odd`; `none` marks a limb that holds no byte. -/
 def cellLanes (odd : Bool) (c : ℕ) : Option ℕ × Option ℕ :=
   if 9 ≤ c ∨ (odd ∧ 1 ≤ c) then (some (2 * c - 1), some (2 * c))
   else if odd then (some 0, none)
   else if c = 8 then (some 16, none)
   else (some (2 * c), some (2 * c + 1))
 
-/-- The thirteen cells holding a state in the layout `odd`. -/
+/-- The thirteen cells holding a state in `cellLayout odd`. -/
 def cellsOfState (S : KeccakState) (odd : Bool) (c : Fin 13) : E :=
   let limb := fun (l : Option ℕ) ↦ match l with
     | some l => K.ofLane (Keccak.lane S l)
@@ -219,7 +219,7 @@ theorem lane_add (a b : K) : K.lane (a + b) = K.lane a ^^^ K.lane b := rfl
 
 @[simp] theorem ofLane_zero : K.ofLane 0 = 0 := rfl
 
-/-- The bytes of a block held by the nine cells from its first, in the layout `odd`: in layout
+/-- The bytes of a block held by the nine cells from its first, in `cellLayout odd`: in layout
 `1` the block starts at the first cell's limb `1`. -/
 def blockBytes (odd : Bool) (blk : List E) : List UInt8 :=
   if odd then (cellsBytes blk).drop 8 else cellsBytes blk
@@ -260,7 +260,7 @@ theorem split_cell {L H c : E} (hL : WordHolds 8 L) (hH : WordHolds 8 H) :
     rw [h1, h2]
     exact (eq_ofLimbs_of_limb2 h3).symm
 
-/-- **Word `c < 9` of a block** read from its nine cells `blk` in the layout `odd`: the cell, but the half the block
+/-- **Word `c < 9` of a block** read from its nine cells `blk` in `cellLayout odd`: the cell, but the half the block
 covers of the cell it shares with the next block or the one before. -/
 def blockWord (odd : Bool) (blk : List E) (c : ℕ) : E :=
   if odd ∧ c = 0 then highHalf (blk.getD 0 0)
@@ -312,11 +312,11 @@ theorem stateOfCells_xor {S : KeccakState} {odd : Bool} {blk : List E} {I : Fin 
       lane_zero, UInt64.xor_zero]
 
 /-- **One `KECCAK` absorbs a block**: inputs that are the cells of `S` in the block's layout plus
-the block's nine words (the capacity cells unchanged) permute to `absorbBlock S (blockBytes inOdd
+the block's nine words (the capacity cells unchanged) permute to `absorbBlock S (blockBytes odd
 blk)`. -/
-theorem keccak_block {S : KeccakState} {inOdd : Bool} {blk : List E} {I : Fin 13 → E}
-    (hI : ∀ c : Fin 13, I c = cellsOfState S inOdd c + if c.val < 9 then blockWord inOdd blk c else 0) :
-    keccakF1600 (stateOfCells I inOdd) = absorbBlock S (blockBytes inOdd blk) := by
+theorem keccak_block {S : KeccakState} {odd : Bool} {blk : List E} {I : Fin 13 → E}
+    (hI : ∀ c : Fin 13, I c = cellsOfState S odd c + if c.val < 9 then blockWord odd blk c else 0) :
+    keccakF1600 (stateOfCells I odd) = absorbBlock S (blockBytes odd blk) := by
   rw [stateOfCells_xor hI, absorbBlock_eq]
 
 /-- The zero state's cells are zero. -/

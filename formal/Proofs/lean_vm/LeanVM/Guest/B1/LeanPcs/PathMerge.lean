@@ -429,7 +429,7 @@ theorem ppMerge_sound {d w cd : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w)
       (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
   have hncells : [σ (.n (ppMergeY d w + 1)), σ (.n (ppMergeY d w + 2)),
       σ (.n (ppMergeY d w + 3))] =
-      digestOdd (climbNode (leafDigest row) q (s1 ++ s2) (qw * w - 1 - d)) := by
+      digestCells1 (climbNode (leafDigest row) q (s1 ++ s2) (qw * w - 1 - d)) := by
     have n0 : LoadHolds rd (σ (ppNodeV d w)) (ppNodeOff d w + 0) (σ (.n (ppMergeY d w + 1))) :=
       hnl 0 (by decide)
     have n1 : LoadHolds rd (σ (ppNodeV d w)) (ppNodeOff d w + 1) (σ (.n (ppMergeY d w + 2))) :=

@@ -101,7 +101,7 @@ claim), of the bytes `b` the claim's cells hold: the first two cells of the SHAK
 tagged `leanPCS-claim` as the limbs of the last three, four words then one. -/
 def MeaningClaimHashes (b : Bytes) : List E → Prop
   | [s01, s23, s45, h01, h23, h45] =>
-      [s01, s23] = (digestEven (shake256_320 b)).take 2 ∧
+      [s01, s23] = (digestCells0 (shake256_320 b)).take 2 ∧
         s45.limb 0 = K.ofLane (shake256_320 b)[4] ∧
         digestOfBytes (h40 claimTag b) =
           #v[(h01.limb 0).lane, (h01.limb 1).lane, (h23.limb 0).lane, (h23.limb 1).lane,

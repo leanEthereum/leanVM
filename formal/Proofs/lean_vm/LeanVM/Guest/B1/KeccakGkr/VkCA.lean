@@ -207,7 +207,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S0, []⟩ : Fs).pend :=
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
   have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 5) (outs := vRun v% "seg_run" 13)
-    (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) (permV_even (s := ⟨S0, []⟩) hr hcap)
+    (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) (permV_cells0 (s := ⟨S0, []⟩) hr hcap)
   have hrun := permV (s := ⟨S0, []⟩) hr hcap hk
   -- `challenge_from_state`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n v% "seg_run") (.n v% "seg_run[1]") v% "seg_r~0" → Good rd vkSt w σ x :=

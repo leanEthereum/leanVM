@@ -51,7 +51,7 @@ variable {rd : Reader}
 def da_levels_complete_Spec : Prop :=
   ∀ k, DlDepth k → ∀ (rd : Reader) (tree : E) (leaves : List LeanPcs.Digest320),
     leaves.length = 2 ^ k → TreeMem rd tree k leaves →
-      coreProgram.Rel rd (daLevelsName k) [tree] (digestOdd (nodeRoot k leaves))
+      coreProgram.Rel rd (daLevelsName k) [tree] (digestCells1 (nodeRoot k leaves))
 
 /-! ## A level loop -/
 
@@ -87,16 +87,16 @@ theorem keccak_of_good {S : List Atom} {w : ℕ → E} {σ : Val} {ins outs : Li
 /-- **A level's atoms hold** where their equations do, the children and their node in memory. -/
 theorem lvl_holds {S : List Atom} {w : ℕ → E} {σ : Val} {pa pb c0 : ℕ} (hpab : pa ≠ pb)
     (hg : ∀ a ∈ lvlAtoms pa pb c0, Good rd S w σ a) (hS : S = lvlStores pb c0)
-    {l r : LeanPcs.Digest320} (hl : ReadsAt rd (σ (.n pa)) (digestOdd l))
-    (hr : ReadsAt rd (σ (.n pa) * gen ^ 3) (digestOdd r))
-    (hp : ReadsAt rd (σ (.n pb)) (digestOdd (nodeOf l r))) :
+    {l r : LeanPcs.Digest320} (hl : ReadsAt rd (σ (.n pa)) (digestCells1 l))
+    (hr : ReadsAt rd (σ (.n pa) * gen ^ 3) (digestCells1 r))
+    (hp : ReadsAt rd (σ (.n pb)) (digestCells1 (nodeOf l r))) :
     ∀ a ∈ lvlAtoms pa pb c0, a.Holds rd σ := by
   obtain ⟨gld, ghint, gpure, -, gk, -⟩ := forall_lvlAtoms.mp hg
   have hpure : ∀ a ∈ lvlPure c0, a.Holds rd σ := fun a ha =>
     holds_of_pure ((by simp [lvlPure, pureB] : ∀ a ∈ lvlPure c0, pureB a = true) a ha)
       (gpure a ha)
-  have left : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) i ((digestOdd l)[i]'hi) := fun i hi => hl i hi
-  have right : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) (3 + i) ((digestOdd r)[i]'hi) := fun i hi =>
+  have left : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) i ((digestCells1 l)[i]'hi) := fun i hi => hl i hi
+  have right : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) (3 + i) ((digestCells1 r)[i]'hi) := fun i hi =>
     (loadHolds_mul_gen_pow _ _ _ _ _).mp (hr i hi)
   -- the loads are no stores
   have hload : ∀ (d o : ℕ) (v : E), Good rd S w σ (.load (.n d) (.n pa) o) →
@@ -205,7 +205,7 @@ theorem lvl_block {f : FnId} {fn : Fn} {k lvl : ℕ} (hl : lvl < k) (hk : k ≤ 
 theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok : dlCEntryOk k = true)
     (rd : Reader) (tree : E) (leaves : List LeanPcs.Digest320) (hlen : leaves.length = 2 ^ k)
     (hmem : TreeMem rd tree k leaves) :
-    coreProgram.Rel rd (daLevelsName k) [tree] (digestOdd (nodeRoot k leaves)) := by
+    coreProgram.Rel rd (daLevelsName k) [tree] (digestCells1 (nodeRoot k leaves)) := by
   unfold dlEntryOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
   obtain ⟨⟨⟨⟨⟨-, hname⟩, hidx⟩, hlt⟩, hdl⟩, hloops⟩ := hok
@@ -239,7 +239,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
     have hroot := root_loads hlen (hmem k le_rfl)
     have hval : ∀ (x : V) (o i : ℕ) (hi : i < 3), o = 6 * 2 ^ k - 6 + i →
         (atomsIn P).any (isLoadAt x (.n (valf% «da_levels» "tree")) o) = true →
-          σ x = (digestOdd (nodeRoot k leaves))[i]'hi := by
+          σ x = (digestCells1 (nodeRoot k leaves))[i]'hi := by
       intro x o i hi ho hx
       rw [good_load_of_any rfl hg hx, e0, ho, Digest.rdAt_of_load (hroot i hi)]
     have v0 := hval _ _ 0 (by decide) (by omega) hr0

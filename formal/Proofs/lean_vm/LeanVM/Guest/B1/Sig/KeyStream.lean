@@ -121,7 +121,7 @@ theorem keyInput_value (c0 t : E) (st : ℕ → E) {n i x y : ℕ} (hi : i < n) 
 /-! ## The words of a block -/
 
 /-- The input layout of block `b`. -/
-def streamLayout (b : ℕ) : KeccakInputLayout := if b = 0 then 2 else .from3 (streamPack b)
+def streamLayout (b : ℕ) : KeccakInputLayout := if b = 0 then 2 else .from3 (streamLayoutIndex b)
 
 /-- **The words of block `b`**: the input's words that hold its bytes, then the padding's. -/
 def streamMsg (c0 t : E) (st : ℕ → E) (n b j : ℕ) : E :=
@@ -417,7 +417,7 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
     refine (keccakWrites_9 rfl).trans ?_
     rw [← hl, ← hB, outputValue_absorb]
   · simp only [streamFlags, streamOuts, StreamWrote, hl, ↓reduceIte, List.map_map]
-    refine (keccakWrites_asInput (o := .from3 (streamPack (b + 1))) rfl).trans
+    refine (keccakWrites_asInput (o := .from3 (streamLayoutIndex (b + 1))) rfl).trans
       (Fin.forall_iff.trans (forall₂_congr fun c hc ↦ ?_))
     rw [List.getD_map_range _ hc]
     simp only [streamState, streamLayout, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]

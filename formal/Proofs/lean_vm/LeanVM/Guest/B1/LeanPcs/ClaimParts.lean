@@ -309,8 +309,8 @@ omit hsz hrs in
 theorem claimRec_value :
     (claimRecOf claim).cells =
       digestLanes claim.commitment.root ++ [claim.value] ++
-        (digestEven (claimRecOf claim).seed ++ digestLanes (claimRecOf claim).hash) := by
-  rw [ClaimRec.cells, List.append_assoc _ (digestEven _)]
+        (digestCells0 (claimRecOf claim).seed ++ digestLanes (claimRecOf claim).hash) := by
+  rw [ClaimRec.cells, List.append_assoc _ (digestCells0 _)]
   rfl
 
 /-- **The last three cells of a claim of an even size**, as `lean_pcs_odd_value` writes them from

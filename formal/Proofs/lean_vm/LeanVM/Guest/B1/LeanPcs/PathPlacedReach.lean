@@ -223,7 +223,7 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
       exact ⟨htop.load_add hi, r (X.w - 1) + (leanPcsTop + i), VerifySub.ptr_limb _ _,
         Or.inr (Or.inr ⟨by omega, by have := leanPcsTop_in_run; omega⟩)⟩
     · refine inL ?_
-      have hlen : i < (digestOdd ((X.path j).nodes.getD (qw * X.w) default)).length := hi
+      have hlen : i < (digestCells1 ((X.path j).nodes.getD (qw * X.w) default)).length := hi
       have h1 := (hL.cap hreach).1.loadAt hm (k := i) hlen
         (e := A.capE + 3 * capIdx X.w (X.path j).leafIndex) (off := i) rfl
       rw [VerifySub.ptr_add, ← List.getD_eq_getElem _ 0 hlen] at h1

@@ -82,8 +82,8 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 leaves. -/
 theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ} {syms : ℕ → ℕ → List E}
     {Lin : Layout} (hi : i + 1 ≤ r) (hrL : r ≤ 2 ^ L) (hL : L ≤ 10) (hTm : (bT, rootsCells r L syms) ∈ Lin)
-    (hblob : CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw] (Returns (digestOdd (blobLeaf r syms i)))
-      Tb Bb)
+    (hblob : CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw]
+      (Returns (digestCells1 (blobLeaf r syms i))) Tb Bb)
     (htail : i + 1 < r → CompleteAtL fs cert 16 fn_idx% «da_verify_loop0» Lin
       [gen ^ (i + 1), gen ^ r, gen ^ bw, gen ^ bT] (Returns []) Tt (· ≤ Bt))
     (hBt : fs fn_idx% «da_verify_loop0» ≤ Bt)
@@ -118,13 +118,13 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
   have hc := hRc rd hlow (memL_append.mpr ⟨hmc, hLin⟩)
   have hT := reads_of_memL hLin hTm
   have hslot : ∀ j < 3, LoadHolds rd (gen ^ bT * (gen ^ i * gen ^ i * gen ^ i)) j
-      ((digestOdd (blobLeaf r syms i)).getD j 0) := fun j hj => by
+      ((digestCells1 (blobLeaf r syms i)).getD j 0) := fun j hj => by
     rw [← pow_add, ← pow_add, loadHolds_mul_gen_pow]
     refine loadHolds_of_reads hT (by rw [length_rootsCells]; omega) ?_
     rw [show i + i + i + j = 3 * i + j by ring, roots_leaf (by omega) hj]
   -- the path
-  set σ := Val.ofArgs [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT, (digestOdd (blobLeaf r syms i)).getD 0 0,
-    (digestOdd (blobLeaf r syms i)).getD 1 0, (digestOdd (blobLeaf r syms i)).getD 2 0, gen ^ i * gen ^ i,
+  set σ := Val.ofArgs [gen ^ i, gen ^ r, gen ^ bw, gen ^ bT, (digestCells1 (blobLeaf r syms i)).getD 0 0,
+    (digestCells1 (blobLeaf r syms i)).getD 1 0, (digestCells1 (blobLeaf r syms i)).getD 2 0, gen ^ i * gen ^ i,
     gen ^ i * gen ^ i * gen ^ i, gen ^ bT * (gen ^ i * gen ^ i * gen ^ i), word 2 0, gen ^ i * word 2 0,
     gen ^ i * word 2 0 + gen ^ r, word 2 0, gen ^ i * word 2 0] with hσ
   have hw' := Main.walk_straight σ [] blobLP blobLP_straight
@@ -204,7 +204,7 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
 theorem blobL_completeAtTB {Bb Kb : ℕ} {Tb : ℕ → Tree → Prop} {r L bw bT : ℕ} {syms : ℕ → ℕ → List E}
     {Lin : Layout} (hr1 : 1 ≤ r) (hrL : r ≤ 2 ^ L) (hL : L ≤ 10) (hTm : (bT, rootsCells r L syms) ∈ Lin)
     (hblob : ∀ i < r, CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw]
-      (Returns (digestOdd (blobLeaf r syms i))) (Tb i) Bb)
+      (Returns (digestCells1 (blobLeaf r syms i))) (Tb i) Bb)
     (hK : fs fn_idx% «da_verify_loop0» + Bb ≤ Kb)
     (htk : fs (tailKey fn_idx% «da_verify_loop0») ≤ fs fn_idx% «da_verify_loop0») :
     CompleteAtDTB fs cert 16 fn_idx% «da_verify_loop0» Lin [1, gen ^ r, gen ^ bw, gen ^ bT] (Returns [])

@@ -198,7 +198,7 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     · exact zero_limb2 hz
   have hk := keccakA_complete (ins := rate2 11 36 ++ vRun 30 5) (outs := vRun 40 13)
     (by simp [rate2, rateIns]) (by simp) (gT _ (by simp [openLoopT, permA, openRate, rate2]))
-    (evenCells_of (by simp [rate2, rateIns]) hins hcap)
+    (cells0_of (by simp [rate2, rateIns]) hins hcap)
   -- `challenge_from_state`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n 40) (.n 41) 53 → Good rd olSt w σ x :=
     fun x hx ↦ gT x (by simp [openLoopT, hx])

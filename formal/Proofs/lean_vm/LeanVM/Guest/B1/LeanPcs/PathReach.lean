@@ -103,7 +103,7 @@ theorem ppSame_sound (hrd : rd = L.read) {w cd : ℕ} (hw4 : w ≤ 4) (hcd8 : cd
     obtain ⟨a2, b2, e2⟩ := hlf 2 (by decide)
     have h1 := hpre.node.cells a0 a1 a2
     rw [e0, e1, e2] at h1
-    exact digestOdd_inj (((hprec.leafNode p0).cells b0 b1 b2).symm.trans h1)
+    exact digestCells1_inj (((hprec.leafNode p0).cells b0 b1 b2).symm.trans h1)
   -- the record's rest
   have r0 : σ (.n (ppSameA w + 9)) = word (2 ^ (qw * w)) 0 :=
     hrest.atom (a := .const (.n (ppSameA w + 9)) (word (2 ^ (qw * w)) 0)) (by simp)

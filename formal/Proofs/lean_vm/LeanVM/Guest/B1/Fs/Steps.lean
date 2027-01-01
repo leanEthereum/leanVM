@@ -22,7 +22,7 @@ the kernel compares with the computed condition (`kernel_rfl`), in these pieces:
 
 * `PermFrom rd fs0 rate st k`: the permutation of the rate words `rate` from the source `st`
   (`none`: the five words loaded through `fs0`; `some S`: the state `S`), its thirteen words
-  as layout `0` says (`readsEven`), `k` of its state;
+  as layout `0` says (`reads0`), `k` of its state;
 * `scalarRate xs ls t`: the rate words of the scalars `xs` packed by `fs_pack` on the hinted top
   limbs `ls`, zeros past them;
 * `StartOf rd fs0 st k`: the same source as a sponge, `k` of the state it continues
@@ -42,20 +42,20 @@ open LeanVM.Core.Value.Keccak (stateOfCells)
 /-- The rate words `rate` and the five words `cap` a permutation reads are as layout `0` says, then `k`: the
 chain of conditions `vc` writes for them, each top limb zero, then `cap`'s first limb `1` (`rate` without the words
 `vc` knows to be zero). -/
-def readsEven (rate cap : List E) (k : Prop) : Prop :=
+def reads0 (rate cap : List E) (k : Prop) : Prop :=
   (rate ++ cap).foldr (fun w acc ↦ w.limb 2 = 0 ∧ acc) ((cap.getD 0 0).limb 1 = 0 ∧ k)
 
-theorem readsEven_iff (rate cap : List E) (k : Prop) : readsEven rate cap k ↔
+theorem reads0_iff (rate cap : List E) (k : Prop) : reads0 rate cap k ↔
     (∀ w ∈ rate, w.limb 2 = 0) ∧ ((∀ w ∈ cap, w.limb 2 = 0) ∧ (cap.getD 0 0).limb 1 = 0) ∧ k := by
   have h : ∀ (us : List E) (k : Prop),
       us.foldr (fun w acc ↦ w.limb 2 = 0 ∧ acc) k ↔ (∀ w ∈ us, w.limb 2 = 0) ∧ k := fun us k ↦ by
     induction us with
     | nil => simp
     | cons w us ih => rw [List.foldr_cons, ih, List.forall_mem_cons, and_assoc]
-  rw [readsEven, h, List.forall_mem_append, and_assoc, and_assoc]
+  rw [reads0, h, List.forall_mem_append, and_assoc, and_assoc]
 
 /-- The five words of a state are as the layout says. -/
-theorem readsEven_capOf (S : KeccakState) :
+theorem reads0_capOf (S : KeccakState) :
     (∀ w ∈ capOf S, w.limb 2 = 0) ∧ ((capOf S).getD 0 0).limb 1 = 0 := ⟨capOf_limb2 S, rfl⟩
 
 /-- **A permutation of the rate words `rate`** from the source `st`, as `vc` computes it: from
@@ -66,9 +66,9 @@ def PermFrom (rd : Reader) (fs0 : E) (rate : List E) (st : Option KeccakState)
   match st with
   | none => ∃ w0, LoadHolds rd fs0 8 w0 ∧ ∃ w1, LoadHolds rd fs0 9 w1 ∧ ∃ w2, LoadHolds rd fs0 10 w2 ∧
       ∃ w3, LoadHolds rd fs0 11 w3 ∧ ∃ w4, LoadHolds rd fs0 12 w4 ∧
-        readsEven rate [w0, w1, w2, w3, w4]
+        reads0 rate [w0, w1, w2, w3, w4]
           (k (keccakF1600 (stateOfCells (cellsOf (rate ++ [w0, w1, w2, w3, w4])) false)))
-  | some S => readsEven rate (capOf S) (k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false)))
+  | some S => reads0 rate (capOf S) (k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false)))
 
 /-- The state a source continues: `ofCap` of the five words loaded through `fs0`, or `S`. -/
 def StartOf (rd : Reader) (fs0 : E) (st : Option KeccakState) (k : KeccakState → Prop) : Prop :=
@@ -85,7 +85,7 @@ theorem permFrom_iff {rd : Reader} {fs0 : E} {pend : List (E × ℕ)} (hl : pend
   rw [tagRate_eq pend hl]
   cases st with
   | none =>
-    simp only [PermFrom, StartOf, capAt_iff, readsEven_iff]
+    simp only [PermFrom, StartOf, capAt_iff, reads0_iff]
     constructor
     · rintro ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, -, ⟨ht, hh⟩, hk⟩
       refine ⟨[w0, w1, w2, w3, w4], ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, ht _ (by simp), ht _ (by simp),
@@ -95,8 +95,8 @@ theorem permFrom_iff {rd : Reader} {fs0 : E} {pend : List (E × ℕ)} (hl : pend
       rw [← permOf_ofCap] at hk
       exact ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, hr, ⟨by simp [t0, t1, t2, t3, t4], t5⟩, hk⟩
   | some S =>
-    simp only [PermFrom, StartOf, readsEven_iff]
-    rw [← permOf_carried, and_iff_right hr, and_iff_right (readsEven_capOf S)]
+    simp only [PermFrom, StartOf, reads0_iff]
+    rw [← permOf_carried, and_iff_right hr, and_iff_right (reads0_capOf S)]
     rfl
 
 /-- The rate words of the scalars `xs` as `fs_pack` writes them on the hinted top limbs `ls`
@@ -137,8 +137,8 @@ theorem PermFrom.tops {rd : Reader} {fs0 : E} {rate : List E} {st : Option Kecca
   cases st with
   | none =>
     obtain ⟨_, -, _, -, _, -, _, -, _, -, h⟩ := h
-    exact ((readsEven_iff _ _ _).mp h).1
-  | some S => exact ((readsEven_iff _ _ _).mp h).1
+    exact ((reads0_iff _ _ _).mp h).1
+  | some S => exact ((reads0_iff _ _ _).mp h).1
 
 /-- **A permutation of scalars packed on hinted top limbs**: its rate's cells are `KECCAK` cells
 exactly when the hints are the top limbs, and it is then the permutation of `tagRate`. -/

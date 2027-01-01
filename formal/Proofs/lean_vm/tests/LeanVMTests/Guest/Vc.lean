@@ -1441,7 +1441,7 @@ def bytes (n : ℕ) : List UInt8 := (List.range n).map fun i ↦ (i * 37 + 11).t
 /-! ### The compiler's chain -/
 
 /-- Block `k` of the cells `P` after the state `S`: the nine words of its cells from `17k / 2` (`blockWord`) added to
-the cells of `S` in its layout, permuted (a plain `KECCAK`'s output, `KeccakHolds.out_plain`). -/
+the cells of `S` in its layout, permuted (a plain `KECCAK`'s output, `KeccakHolds.out_cells`). -/
 def block (P : List E) (S : KeccakState) (k : ℕ) : KeccakState :=
   keccakF1600 (stateOfCells (fun c ↦ cellsOfState S (inLayout k) c +
     if c.val < 9 then blockWord (inLayout k) (P.drop (17 * k / 2)) c else 0) (inLayout k))

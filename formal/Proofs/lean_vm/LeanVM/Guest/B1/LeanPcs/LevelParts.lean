@@ -209,9 +209,9 @@ theorem holds_pinT {C : CallRel} {σ : Val} (lv r0 r1 r2 b : ℕ) (next : Prop)
 
 /-- **A node's three cells are its root's two scalars**: the first plus the second times `y`, and
 the third. -/
-theorem digestOdd_scalars (d : Digest320) {r0 r1 r2 : E} (h : [r0, r1, r2] = digestOdd d) :
+theorem digestCells1_scalars (d : Digest320) {r0 r1 r2 : E} (h : [r0, r1, r2] = digestCells1 d) :
     r0 + r1 * y = (rootScalars d).1 ∧ r2 = (rootScalars d).2 := by
-  simp only [digestOdd, List.cons.injEq, and_true] at h
+  simp only [digestCells1, List.cons.injEq, and_true] at h
   obtain ⟨rfl, rfl, rfl⟩ := h
   refine ⟨?_, rfl⟩
   rw [ofLimbs_mul_y, add_limbs, rootScalars]
@@ -221,13 +221,13 @@ theorem digestOdd_scalars (d : Digest320) {r0 r1 r2 : E} (h : [r0, r1, r2] = dig
 cells, as the two scalars, are the cells `LV_ROOT_LO` and `LV_ROOT_HI`. -/
 theorem root_pin {C : CallRel} {σ : Val} {lv r0 r1 r2 b : ℕ} {st : LevelStart}
     (hst : LevelStartAt rd (σ (.n lv)) st) {root : Digest320}
-    (hr : [σ (.n r0), σ (.n r1), σ (.n r2)] = digestOdd root)
+    (hr : [σ (.n r0), σ (.n r1), σ (.n r2)] = digestCells1 root)
     (h : AllOk C rd σ (pinT lv r0 r1 r2 b)) : root = st.root := by
   simp only [pinT, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds] at h
   obtain ⟨la, cY, mHi, aRoot, ha, lb, hb⟩ := h
   rw [aRoot, mHi, cY, word_y] at ha
   obtain ⟨-, -, -, tLo, tHi⟩ := hst
-  obtain ⟨h1, h2⟩ := digestOdd_scalars root hr
+  obtain ⟨h1, h2⟩ := digestCells1_scalars root hr
   have e1 : (rootScalars root).1 = (rootScalars st.root).1 := by
     rw [← h1, ← e_add_eq_zero_iff.mp ha, loadHolds_unique la tLo]
   have e2 : (rootScalars root).2 = (rootScalars st.root).2 := by

@@ -216,8 +216,8 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
 /-! ### The cells -/
 
 /-- Cell `c`'s offset (`keccakInputCellOffset`): an operand, or a power of `g` times one. -/
-theorem cellOffset_price_le (om : Vector K 9) (o9 : K) (c : Fin 13) :
-    keccakInputCellOffset.c0.price om o9 c ≤ 3600 := by
+theorem cellOffset_price_le (os : Vector K 9) (o9 : K) (c : Fin 13) :
+    keccakInputCellOffset.c0.price os o9 c ≤ 3600 := by
   have hc := c.isLt
   have h1 := powSq_price_le g 4 (c.val - 9) (by omega) (by omega)
   have := op_g_le
@@ -505,10 +505,10 @@ theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
 
 /-- A `KECCAK` step: its words read, its input, Keccak-f, the words written checked. -/
 theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
-    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (om : Vector K 9) (o9 oout : K)
+    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K) (os : Vector K 9) (o9 oout : K)
     (flags : KeccakFlags) (cells : Fin 13 → E) (s : KeccakState) :
-    readCellsD.c0.price d κ mem r.fp (keccakInputCellOffset om o9)
-          (fun c ↦ execDC.lam0.price om o9 c + capture 2) KConsts.std.cells ≤ 250000 ∧
+    readCellsD.c0.price d κ mem r.fp (keccakInputCellOffset os o9)
+          (fun c ↦ execDC.lam0.price os o9 c + capture 2) KConsts.std.cells ≤ 250000 ∧
       keccakInputD.c0.price flags.input cells (fun a ↦ execDC.lam1.price cells a + capture 1)
           KConsts.std.cells ≤ 56000 ∧
       keccakFDC.price KConsts.std.pi KConsts.std.rho KConsts.std.rc s ≤ 1929174 ∧
@@ -519,10 +519,10 @@ theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
           (packState (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s)) 0
           flags.output.ranges ≤ 92000 := by
   refine ⟨?_, ?_, ?_, ?_, ranges_price_le flags.output, ?_⟩
-  · have h := readCellsD_price_le hB hd hκ mem r.fp (keccakInputCellOffset om o9)
-      (poffset := fun c ↦ execDC.lam0.price om o9 c + capture 2) (P := 3900)
+  · have h := readCellsD_price_le hB hd hκ mem r.fp (keccakInputCellOffset os o9)
+      (poffset := fun c ↦ execDC.lam0.price os o9 c + capture 2) (P := 3900)
       (fun c ↦ by
-        have := cellOffset_price_le om o9 c
+        have := cellOffset_price_le os o9 c
         simp only [execDC.lam0.price_eq]; kit_omega [run_atoms]) (List.finRange 13)
     simp only [List.length_finRange] at h
     exact h.trans (by norm_num)
@@ -570,20 +570,20 @@ theorem execD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelo
     have := hR (r.fp * oc); have := hR (r.fp * od); have := hR (r.fp * of); have := op_g_le
     dsimp only
     cases_opts <;> (try split_ifs) <;> kit_omega [run_atoms]
-  | keccak om o9 oout flags =>
+  | keccak os o9 oout flags =>
     have := op_g_le
     have : call 8 = 117 := rfl
     have : arrToList 25 = 829 := rfl
     dsimp only
     cases_opts
-    · obtain ⟨h1, -⟩ := execKeccak_parts_le hB hd hκ mem r om o9 oout flags (fun _ ↦ 0) 0
+    · obtain ⟨h1, -⟩ := execKeccak_parts_le hB hd hκ mem r os o9 oout flags (fun _ ↦ 0) 0
       kit_omega [run_atoms]
     · rename_i cells
-      obtain ⟨h1, h2, -⟩ := execKeccak_parts_le hB hd hκ mem r om o9 oout flags cells 0
+      obtain ⟨h1, h2, -⟩ := execKeccak_parts_le hB hd hκ mem r os o9 oout flags cells 0
       kit_omega [run_atoms]
     · rename_i cells s
       obtain ⟨h1, h2, h3, h4, h5, h6⟩ :=
-        execKeccak_parts_le hB hd hκ mem r om o9 oout flags cells s
+        execKeccak_parts_le hB hd hκ mem r os o9 oout flags cells s
       split_ifs <;> kit_omega [run_atoms]
 
 /-- A step: the instruction's index from table `tagCode`, its execution. -/

@@ -254,9 +254,9 @@ theorem jumpRow_toArray {F : Type} (r : JumpRow F) : (toElements r).toArray =
   simp
 
 theorem keccakRow_toArray {F : Type} (r : KeccakRow F) : (toElements r).toArray =
-    r.out.toArray ++ r.inw.toArray ++ r.lin.toArray ++ #[r.pc, r.fp, r.fword] ++ r.om.toArray ++
+    r.out.toArray ++ r.inw.toArray ++ r.lin.toArray ++ #[r.pc, r.fp, r.fword] ++ r.os.toArray ++
       #[r.o9, r.oout] ++ r.cnt.toArray ++ #[r.rbc] := by
-  obtain ⟨out, inw, lin, pc, fp, fword, om, o9, oout, cnt, rbc⟩ := r
+  obtain ⟨out, inw, lin, pc, fp, fword, os, o9, oout, cnt, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
@@ -305,7 +305,7 @@ theorem wordIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (a : K) :
 theorem addrsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (fp : K) (ins : LeanIsaInstruction) :
     addrsIn (powIndex κ) img fp ins = readAddrs img fp ins := by
   cases ins with
-  | keccak om o9 oout f =>
+  | keccak os o9 oout f =>
     simp only [addrsIn, readAddrs, keccakReadOffsets_eq, List.map_map, KeccakOutputLayout.words]
     rfl
   | _ => simp [addrsIn, readAddrs, wordIn_powIndex hκ]
@@ -338,14 +338,14 @@ theorem ofFn_laneK (S : KeccakState) :
 
 /-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 25`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
-    (om : Vector K 9) (o9 oout : K) (f : KeccakFlags) :
-    rowIn (powIndex κ) img pc fp c rbc (.keccak om o9 oout f) =
-      rawRow (keccakRowOf img pc fp om o9 oout f c rbc) := by
-  generalize hI : keccakInputAt img fp om o9 f.input = I
-  have hI' : (((keccakReadOffsets om o9).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
+    (os : Vector K 9) (o9 oout : K) (f : KeccakFlags) :
+    rowIn (powIndex κ) img pc fp c rbc (.keccak os o9 oout f) =
+      rawRow (keccakRowOf img pc fp os o9 oout f c rbc) := by
+  generalize hI : keccakInputAt img fp os o9 f.input = I
+  have hI' : (((keccakReadOffsets os o9).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
       (stateOfWords f.input.sizes)).getD (Vector.replicate 25 0) = I := by
     rw [← hI, keccakInputAt, readIn_powIndex hκ, mapM_keccakReadOffsets]
-    cases readCells img.read fp (keccakInputCellOffset om o9) with
+    cases readCells img.read fp (keccakInputCellOffset os o9) with
     | none => rfl
     | some cells => simp only [Option.map_some, Option.bind_some, stateOfWords_ofFn]
   rw [rawRow, keccakRow_toArray, keccakRowOf]
@@ -373,8 +373,8 @@ theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (sk : Skel) (c : �
   | jump oc od of =>
     simp only [rowIn, rowOf, jumpRaw, rawRow, jumpRow_toArray, jumpRowOf, wordIn_powIndex hκ]
     simp
-  | keccak om o9 oout f =>
-    exact rowIn_keccak hκ img pc fp c rbc om o9 oout f
+  | keccak os o9 oout f =>
+    exact rowIn_keccak hκ img pc fp c rbc os o9 oout f
 
 /-! ### The counters -/
 

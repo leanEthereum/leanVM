@@ -258,7 +258,7 @@ theorem openVal_seedIns : openSeedIns.map (openVal I) =
     [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := rfl
 
 /-- **The seed's state**, where the three cells loaded are a seed's. -/
-theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = digestEven seed) :
+theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = digestCells0 seed) :
     I.S1 = keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
       #v[seed[4], 0, 0, 0]) := by
   rw [← permOf_seed, ← h]

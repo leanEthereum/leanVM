@@ -392,7 +392,7 @@ theorem keccak_opRow_step (env : Environment K)
   obtain ⟨f, hf, hb⟩ := keccak_row_bound env ha hc hg
   have hv : KeccakRowValid ((opcodeComponent keccakTable).rowInput env) := ha
   generalize (opcodeComponent keccakTable).rowInput env = r at hf hb hv ⊢
-  exact ⟨.keccak r.om r.o9 r.oout f, KeccakRow.entry_eq hf, executeWith_keccak_of_row hb,
+  exact ⟨.keccak r.os r.o9 r.oout f, KeccakRow.entry_eq hf, executeWith_keccak_of_row hb,
     fun _ ↦ rfl⟩
 
 /-- **A `KECCAK` row has the shape and, under the guarantees, steps**: it moves to the

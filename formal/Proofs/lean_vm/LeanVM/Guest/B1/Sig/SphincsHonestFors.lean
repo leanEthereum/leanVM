@@ -45,7 +45,7 @@ open HashSig (Message address)
 theorem value_sat {X : Type} {rd : Reader} {ρ : X → E} {c0 t a x : Tm X} {outs : List (Tm X)} {cut : ℕ}
     {pre W : List UInt8} (hpre : ThHolds (c0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
       thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ) = pre)
-    (hW : W.length = 20) (hx : x.eval ρ = valueWord W) (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p)
+    (hW : W.length = 20) (hx : x.eval ρ = valueWord W) (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p)
     (ho : outs.length = if cut = 0 then 1 else 2) (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre W)) :
     (thValue c0 t a x outs cut).Sat rd ρ := by
   rw [thValue_iff hc ho, hx, hpre.2, wordValue_valueWord hW, hout]
@@ -57,7 +57,7 @@ theorem node_sat {rd : Reader} {ρ : SphName → E} {t a x s : Tm SphName} {outs
     {pre W Y : List UInt8} (hpre : ThHolds (spC0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
       thPre (spC0.eval ρ) (t.eval ρ) (a.eval ρ) = pre)
     (hW : W.length = 20) (hY : Y.length = 20) (hx : x.eval ρ = valueWord W) (hs : s.eval ρ = valueWord Y)
-    (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2)
+    (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) (ho : outs.length = if cut = 0 then 1 else 2)
     (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre (nodeOrder bit W Y))) :
     (spNode t a bit x s outs cut).Sat rd ρ := by
   rw [spNode_iff hc ho, hx, hs, hpre.2, wordValue_valueWord hW, wordValue_valueWord hY, hout]
@@ -108,7 +108,7 @@ theorem forsPre {a : Tm SphName} {z W3 : ℕ} (hz : z < 256)
 theorem forsNode_row {ch z : ℕ} (hch : ch < 17) (hz1 : 1 ≤ z) (hz10 : z ≤ 10) {a : Tm SphName}
     (ha : a.eval (sphHonest pk m σ rd bb p) = wordN (adrsW z (ch * 2 ^ (10 - z) + shS pk m σ ch / 2 ^ z)))
     {bit cut : ℕ} (hbit : bit = shS pk m σ ch / 2 ^ (z - 1) % 2) {outs : List (Tm SphName)}
-    (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2)
+    (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) (ho : outs.length = if cut = 0 then 1 else 2)
     (hout : outs.map (Tm.eval (sphHonest pk m σ rd bb p)) = cutWords cut (shFors pk m σ ch z)) :
     (spNode spTf a bit (sv (.fcur ch (z - 1))) (sv (.fsib ch (z - 1))) outs cut).Sat rd
       (sphHonest pk m σ rd bb p) := by

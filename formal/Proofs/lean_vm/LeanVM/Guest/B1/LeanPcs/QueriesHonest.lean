@@ -134,14 +134,14 @@ def tieReaches : Tie → Prop
 structure PathIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Prop where
   tabs : (A.sqE, expTabAllWords) ∈ L
   wins : ∀ k ≤ j, InRun L (A.winsE k, winsWords X.w X.cd (X.path k).leafIndex)
-  leaf : ∀ k ≤ j, InRun L (P.leafE k, digestOdd ((X.path k).nodes.getD 0 default))
+  leaf : ∀ k ≤ j, InRun L (P.leafE k, digestCells1 ((X.path k).nodes.getD 0 default))
   tail : ∀ k ≤ j, InRun L (A.recE k + recWins, X.recTail A P k)
   first : InRun L (A.linksE + recWins, [0])
   ptrs : ∀ k < j, ∀ v < X.runs k, InRun L (A.recE k + v, [ptr (P.runE k v)])
   runs : ∀ k < j, ∀ v < X.runs k, InRun L (P.runE k v, X.runW k v)
   cap : tieReaches (X.path j).tie →
     InRun L (A.capE + 3 * capIdx X.w (X.path j).leafIndex,
-      digestOdd ((X.path j).nodes.getD (qw * X.w) default)) ∧
+      digestCells1 ((X.path j).nodes.getD (qw * X.w) default)) ∧
     InRun L (A.flagsE + capIdx X.w (X.path j).leafIndex, [1])
 
 /-- **`lean_pcs_path`'s arguments** at path `j`. -/

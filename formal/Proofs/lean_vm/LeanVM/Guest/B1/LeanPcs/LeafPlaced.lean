@@ -89,9 +89,9 @@ theorem leafState_digest (hrow : row.length = rowLen (levelBase i) (levelFolds i
 
 /-- **The run starts with the row's leaf digest**, in layout `1`. -/
 theorem leafRunW_node (hrow : row.length = rowLen (levelBase i) (levelFolds i)) {j : ℕ}
-    (hj : j < 3) : (leafRunW i row).getD j 0 = (digestOdd (leafDigest row)).getD j 0 := by
+    (hj : j < 3) : (leafRunW i row).getD j 0 = (digestCells1 (leafDigest row)).getD j 0 := by
   rw [getD_leafRunW (by omega), ← leafState_digest hrow]
-  exact digestOdd_digest320Of _ ⟨j, by omega⟩ hj
+  exact digestCells1_digest320Of _ ⟨j, by omega⟩ hj
 
 /-! ## A leaf run and its address, placed -/
 

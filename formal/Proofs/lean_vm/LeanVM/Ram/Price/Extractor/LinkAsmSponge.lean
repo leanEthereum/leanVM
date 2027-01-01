@@ -453,7 +453,7 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
     LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
-  | keccak om o9 oout flags =>
+  | keccak os o9 oout flags =>
     have := keccakFlagWord_price_le flags
     dsimp only; price_omega
   | _ => dsimp only; price_omega

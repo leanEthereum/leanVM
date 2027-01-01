@@ -100,11 +100,11 @@ abbrev recRest : ℕ := guest_const% REC_REST
 /-! ## A digest's cells -/
 
 /-- A digest in layout `0`, `(d0, d1) (d2, d3) (d4, 0)`. -/
-def digestEven (d : Digest320) : List E :=
+def digestCells0 (d : Digest320) : List E :=
   [E.ofLimbs (K.ofLane d[0]) (K.ofLane d[1]) 0, E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0,
     E.ofLimbs (K.ofLane d[4]) 0 0]
 
-/-- A hinted sibling in a window's run: its even cells `0`, `2` and `1`. -/
+/-- A hinted sibling in a window's run: its cells `0`, `2` and `1` in layout `0`. -/
 def digestSib (d : Digest320) : List E :=
   [E.ofLimbs (K.ofLane d[0]) (K.ofLane d[1]) 0, E.ofLimbs (K.ofLane d[4]) 0 0,
     E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0]
@@ -113,7 +113,7 @@ def digestSib (d : Digest320) : List E :=
 def digestLanes (d : Digest320) : List E := d.toList.map fun w ↦ ofK (K.ofLane w)
 
 /-- **The node `d` lies at `p`**, in layout `1`. -/
-def NodeAt (rd : Reader) (p : E) (d : Digest320) : Prop := ReadsAt rd p (digestOdd d)
+def NodeAt (rd : Reader) (p : E) (d : Digest320) : Prop := ReadsAt rd p (digestCells1 d)
 
 /-- A leaf's digest: SHAKE256-320 of its words' bytes. -/
 def leafDigest (leaf : List K) : Digest320 := shake256_320 (leaf.flatMap K.toBytes)
@@ -138,10 +138,10 @@ structure ClaimRec where
 /-- A claim record's `LEAN_PCS_CLAIM_REC` cells: the root's five lanes, the value, the seed in layout
 `0`, the hash's five lanes. -/
 def ClaimRec.cells (c : ClaimRec) : List E :=
-  digestLanes c.root ++ [c.value] ++ digestEven c.seed ++ digestLanes c.hash
+  digestLanes c.root ++ [c.value] ++ digestCells0 c.seed ++ digestLanes c.hash
 
 theorem ClaimRec.length_cells (c : ClaimRec) : c.cells.length = leanPcsClaimRec := by
-  simp [ClaimRec.cells, digestLanes, digestEven]
+  simp [ClaimRec.cells, digestLanes, digestCells0]
 
 /-- **The claim record `c` lies at `p`.** -/
 def ClaimRecAt (rd : Reader) (p : E) (c : ClaimRec) : Prop := ReadsAt rd p c.cells

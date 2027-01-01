@@ -82,7 +82,7 @@ def levelKidsG (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (loop :
         treeShapeArgs n i,
       fun ps ↦ levelTreeL cert (H.Q (levelVars n i)) n i loop H.alphas H.openings sqE ptE
         (levelQueriesAt i fp) (ps.getD 2 0),
-      fun _ ↦ Returns (digestOdd H.root)⟩,
+      fun _ ↦ Returns (digestCells1 H.root)⟩,
     ⟨fn_idx% «lean_pcs_power», true,
       fun _ ↦ [H.lam (levelVars n i) (levelSqueezes n i), gen ^ levelQueries n i], fun _ ↦ [],
       fun _ ↦ Returns [H.lam (levelVars n i) (levelSqueezes n i) ^ levelQueries n i]⟩]

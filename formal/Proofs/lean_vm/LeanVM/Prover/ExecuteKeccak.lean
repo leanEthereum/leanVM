@@ -173,13 +173,13 @@ theorem keccak_mem {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecc
     fun x hx ↦ hle2.get _ _ (hW.2.2 x hx), rfl, rfl, rfl⟩
 
 /-- **A successful `KECCAK` is a step of the ISA.** -/
-theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Vector K 9}
+theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {os : Vector K 9}
     {o9 : K} {l : List ℕ}
-    (hl : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om o9 c)
+    (hl : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset os o9 c)
       (List.finRange 13) l)
     (hs : s.Good) (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
     (e : runOp C s (.keccak l.toArray out f) = .ok s') :
-    OpSpec (.keccak om o9 (g ^ out) f) C.ops.size s s' := by
+    OpSpec (.keccak os o9 (g ^ out) f) C.ops.size s s' := by
   have hll : l.length = 13 := by rw [← hl.length_eq, List.length_finRange]
   obtain ⟨cells, input, hle, hgood, hget, hin, hw, hpc', hfp', hst⟩ := keccak_mem (by simp [hll]) hs e
   refine ⟨hgood, hle, hst, by omega, by omega, fun M rd hM hF ↦ ?_⟩

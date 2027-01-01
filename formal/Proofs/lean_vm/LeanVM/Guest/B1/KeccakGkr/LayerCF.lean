@@ -115,7 +115,7 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
       exacts [l0.1, l0.2, l2.1, l2.2, l3.1, l3.2]
     · exact zero_limb2 hz
   have kc := keccakA_complete (by simp [rate3, rateIns, hcap.length]) (by simp) gk
-    (evenCells_of (by simp [rate3, rateIns]) hk hcap)
+    (cells0_of (by simp [rate3, rateIns]) hk hcap)
   obtain ⟨q1, q2, -⟩ := sq3_run pk0 pk2 pk3 hz hcap kc hch
   rw [e0, e2, e3] at q1 q2
   have e18 := mulG (by omega) (by omega) g18
@@ -466,7 +466,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
       exacts [hcl.1, hcl.2.1, hcl.2.2.1, hcl.2.2.2.1, hcl.2.2.2.2.1, hcl.2.2.2.2.2]
     · exact zero_limb2 hz
   have kc := keccakA_complete (by simp [rate3, rateIns]) (by simp) gk
-    (evenCells_of (by simp [rate3, rateIns]) hk hcap)
+    (cells0_of (by simp [rate3, rateIns]) hk hcap)
   obtain ⟨q1, q2, -⟩ := sq3_run (a := q + val% «keccak_layer__L0» "t[0]") p1 (by simpa [Nat.add_assoc] using p2)
     (by simpa [Nat.add_assoc] using p3) hz hcap kc hch
   simp only [Nat.add_assoc, Nat.reduceAdd] at q1 q2

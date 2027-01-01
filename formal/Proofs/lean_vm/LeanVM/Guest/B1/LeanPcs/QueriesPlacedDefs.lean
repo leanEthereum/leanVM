@@ -76,9 +76,9 @@ structure WalkIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (ews : List E) 
   wins : ∀ k < X.ws.length, InRun L (A.winsE k, winsWords X.w X.cd (X.path k).leafIndex)
   cap : ∀ k < X.ws.length, tieReaches (X.path k).tie →
     InRun L (A.capE + 3 * capIdx X.w (X.path k).leafIndex,
-      digestOdd ((X.path k).nodes.getD (qw * X.w) default)) ∧
+      digestCells1 ((X.path k).nodes.getD (qw * X.w) default)) ∧
     InRun L (A.flagsE + capIdx X.w (X.path k).leafIndex, [1])
-  leaf : ∀ k < j, InRun L (P.leafE k, digestOdd ((X.path k).nodes.getD 0 default))
+  leaf : ∀ k < j, InRun L (P.leafE k, digestCells1 ((X.path k).nodes.getD 0 default))
   tail : ∀ k < j, InRun L (A.recE k + recWins, X.recTail A P k)
   ptrs : ∀ k < j, ∀ v < X.runs k, InRun L (A.recE k + v, [ptr (P.runE k v)])
   runs : ∀ k < j, ∀ v < X.runs k, InRun L (P.runE k v, X.runW k v)

@@ -28,7 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 the fall-through. -/
 theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
     {f : KeccakFlags} (hb : KeccakBindings mem r f) :
-    executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.om r.o9 r.oout f) =
+    executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.os r.o9 r.oout f) =
       some (Registers.next ⟨r.pc, r.fp⟩) :=
   executeWith_keccak_iff.mpr ⟨fun c ↦ stateWord f.input r.lanes c, r.lanes, hb.cells,
     Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun _ ↦ rfl, hb.writes, rfl⟩

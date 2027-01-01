@@ -313,14 +313,14 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
     rw [loadHolds_mul_gen_pow]
     exact hreg (by omega) (by rw [show k + (guest_const% DA_SUM + 1) = guest_const% DA_SUM + (k + 1) by omega, regionCells_sum (by omega), runSum_succ])
   have h4 : ∀ j < 3, LoadHolds rd (gen ^ bb * (gen ^ k * gen ^ k * gen ^ k)) j
-      ((digestOdd (cellD syms i k)).getD j 0) := fun j hj => by
+      ((digestCells1 (cellD syms i k)).getD j 0) := fun j hj => by
     rw [← pow_add, ← pow_add, loadHolds_mul_gen_pow]
     exact hreg (by omega) (by rw [show k + k + k + j = 3 * k + j by ring, regionCells_leaf hk hj])
   rw [cellRets_eq] at hc
   -- the path
   set σ := Val.ofArgs [gen ^ k, gen ^ bw, gen ^ bb, gen ^ bw * gen ^ k, gen ^ (q k + 128),
-    (digestOdd (cellD syms i k)).getD 0 0, (digestOdd (cellD syms i k)).getD 1 0,
-    (digestOdd (cellD syms i k)).getD 2 0, cellDot syms z i k,
+    (digestCells1 (cellD syms i k)).getD 0 0, (digestCells1 (cellD syms i k)).getD 1 0,
+    (digestCells1 (cellD syms i k)).getD 2 0, cellDot syms z i k,
     gen ^ bb * gen ^ k, runSum syms z i k, runSum syms z i k + cellDot syms z i k, gen ^ k * gen ^ k,
     gen ^ k * gen ^ k * gen ^ k, gen ^ bb * (gen ^ k * gen ^ k * gen ^ k), word 2 0, gen ^ k * word 2 0,
     word 325 0, gen ^ k * word 2 0 + word 325 0, word 2 0, gen ^ k * word 2 0] with hσ

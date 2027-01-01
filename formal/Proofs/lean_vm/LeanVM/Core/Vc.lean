@@ -618,12 +618,12 @@ theorem keccakWrites_9 (hw : f.output = 9) : KeccakWrites f O [y0] ↔ y0 = valu
     obtain rfl : k = 0 := Fin.ext (Nat.lt_one_iff.mp hk)
     exact h
 
-/-- **The value written cut at byte `packOffset p`** into two words. -/
+/-- **The value written cut at byte `firstWordBytes p`** into two words. -/
 theorem keccakWrites_from10 {p : Fin 5} (hw : f.output = .from10 p) :
-    KeccakWrites f O [y0, y1] ↔ y0 = wordOfBytes (outputValue O) 0 (packOffset p) ∧
-      y1 = wordOfBytes (outputValue O) (packOffset p) 20 :=
+    KeccakWrites f O [y0, y1] ↔ y0 = wordOfBytes (outputValue O) 0 (firstWordBytes p) ∧
+      y1 = wordOfBytes (outputValue O) (firstWordBytes p) 20 :=
   keccakWrites_pair (by
-    rw [hw, outputValue, wordOfBytes_take _ _ (by unfold packOffset keccakValueBytes; omega),
+    rw [hw, outputValue, wordOfBytes_take _ _ (by unfold firstWordBytes keccakValueBytes; omega),
       wordOfBytes_take _ _ (by decide), keccakWritten_eq_map, KeccakOutputLayout.ranges_from10]
     rfl)
 

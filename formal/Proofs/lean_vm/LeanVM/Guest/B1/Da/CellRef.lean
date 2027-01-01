@@ -137,7 +137,7 @@ private def cellState (syms : List E) : KeccakState :=
 
 /-- The cell's digest is that of the state after the last block. -/
 private theorem digest_cells {syms : List E} (hsl : syms.length = guest_const% DA_CELL) :
-    digestOdd (LeanDa.shakeOver keccakF1600 (cellsBytes syms)) =
+    digestCells1 (LeanDa.shakeOver keccakF1600 (cellsBytes syms)) =
       [cellsOfState (cellState syms) true 0, cellsOfState (cellState syms) true 1,
         cellsOfState (cellState syms) true 2] := by
   have hbytes : cellsBytes syms = (syms.flatMap fun c => [c.limb 0, c.limb 1]).flatMap K.toBytes := by
@@ -148,7 +148,7 @@ private theorem digest_cells {syms : List E} (hsl : syms.length = guest_const% D
   rw [hlen] at h
   rw [show LeanDa.shakeOver keccakF1600 (cellsBytes syms) =
     leafDigest (syms.flatMap fun c => [c.limb 0, c.limb 1]) by rw [leafDigest, ← hbytes]; rfl, h]
-  exact digestOdd_digest320Of_cells _
+  exact digestCells1_digest320Of_cells _
 
 /-- **What the commands give**, on the names: the weights read at `lvals`, and the returned words
 are the symbols' digest and their dot product with the weights. -/

@@ -39,8 +39,8 @@ theorem word_limb2 (a b : ℕ) : (word a b).limb 2 = 0 := K.ofBits_zero
 theorem nodeAt_cells {rd : Reader} {p : E} {d : Digest320} (h : NodeAt rd p d) :
     ∃ c0 c1 c2 : E, LoadHolds rd p 0 c0 ∧ LoadHolds rd p 1 c1 ∧ LoadHolds rd p 2 c2 ∧
       c0.limb 1 = 0 ∧ c0.limb 2 = 0 ∧ c1.limb 2 = 0 ∧ c2.limb 2 = 0 ∧ nodeOfCells c0 c1 c2 = d := by
-  rw [NodeAt, digestOdd, readsAt_three] at h
-  exact ⟨_, _, _, h.1, h.2.1, h.2.2, rfl, rfl, rfl, rfl, nodeOfCells_digestOdd d⟩
+  rw [NodeAt, digestCells1, readsAt_three] at h
+  exact ⟨_, _, _, h.1, h.2.1, h.2.2, rfl, rfl, rfl, rfl, nodeOfCells_digestCells1 d⟩
 
 /-! ## The function -/
 
@@ -66,13 +66,13 @@ theorem lean_pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
     obtain ⟨h52, rfl⟩ := (split_iff k5 lo5).mp ⟨hlo5, hhi5⟩
     rw [capCells_eq h01 h02 t1 t2 h3 h42 h52, stateOfCells_capPairCells] at e0 e1 e2
     refine ⟨rfl, nodeOfCells k0 k1 k2, nodeOfCells k3 k4 k5, ?_, ?_, ?_⟩
-    · rw [NodeAt, digestOdd_nodeOfCells h01 h02 t1 t2]
+    · rw [NodeAt, digestCells1_nodeOfCells h01 h02 t1 t2]
       exact readsAt_three.mpr ⟨hk0, hk1, hk2⟩
-    · rw [NodeAt, digestOdd_nodeOfCells h3.1 h3.2 h42 h52]
+    · rw [NodeAt, digestCells1_nodeOfCells h3.1 h3.2 h42 h52]
       exact readsAt_three.mpr ⟨(loadHolds_mul_gen_pow rd kid 3 0 k3).mpr hk3,
         (loadHolds_mul_gen_pow rd kid 3 1 k4).mpr hk4,
             (loadHolds_mul_gen_pow rd kid 3 2 k5).mpr hk5⟩
-    · rw [NodeAt, nodeOf_eq, digestOdd_digest320Of_cells, ← e0, ← e1, ← e2]
+    · rw [NodeAt, nodeOf_eq, digestCells1_digest320Of_cells, ← e0, ← e1, ← e2]
       exact readsAt_three.mpr ⟨hn0, hn1, hn2⟩
   · intro hm
     obtain ⟨node, kid, rfl⟩ : ∃ node kid, args = [node, kid] := by
@@ -81,7 +81,7 @@ theorem lean_pcs_cap_node_relN (rd : Reader) (d : ℕ) (args rets : List E) :
     obtain ⟨rfl, l, r, hl, hr, hn⟩ := hm
     obtain ⟨k0, k1, k2, hk0, hk1, hk2, h01, h02, t1, t2, rfl⟩ := nodeAt_cells hl
     obtain ⟨k3, k4, k5, hk3, hk4, hk5, h31, h32, h42, h52, rfl⟩ := nodeAt_cells hr
-    rw [NodeAt, nodeOf_eq, digestOdd_digest320Of_cells, readsAt_three] at hn
+    rw [NodeAt, nodeOf_eq, digestCells1_digest320Of_cells, readsAt_three] at hn
     have h3 : IsInK k3 := ⟨h31, h32⟩
     have hc := capCells_eq h01 h02 t1 t2 h3 h42 h52
     refine ⟨node, kid, rfl, k3, (loadHolds_mul_gen_pow rd kid 3 0 k3).mp hk3, h3, h3, k4,

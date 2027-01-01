@@ -346,7 +346,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     gA _ (l10_mem 46 (by rw [hrate]; rfl))
   have hk : (Atom.keccak (rate ++ vRun v% "cap" 5) (vRun v% "run" 13) fsFlags).Holds rd σ :=
     VerifySub.keccakA_complete (by simp [hrate, rateIns]) (by simp [vRun]) gk
-      (VerifySub.evenCells_of (by simp [hrate, rateIns]) hlimb hv)
+      (VerifySub.cells0_of (by simp [hrate, rateIns]) hlimb hv)
   set s := ((⟨Sk, []⟩ : Fs).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze with hs
   have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun v% "cap" 5).map σ)),
       ⟨permOf ((rate ++ vRun v% "cap" 5).map σ), []⟩) := by

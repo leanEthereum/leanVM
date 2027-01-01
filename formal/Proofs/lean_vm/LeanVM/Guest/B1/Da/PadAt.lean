@@ -83,7 +83,7 @@ variable {rd : Reader} {r L : ℕ} {syms : ℕ → ℕ → List E} {bT : ℕ}
 
 /-- The roots' tree's leaf words. -/
 theorem roots_leaf {i j : ℕ} (hi : i < 2 ^ L) (hj : j < 3) :
-    (rootsCells r L syms).getD (3 * i + j) 0 = (digestOdd (blobLeaf r syms i)).getD j 0 := by
+    (rootsCells r L syms).getD (3 * i + j) 0 = (digestCells1 (blobLeaf r syms i)).getD j 0 := by
   rw [rootsCells, levelCells_leaf _ _ _ (by rw [length_rootLeaves]; exact hi) hj]
   simp [rootLeaves, hi]
 
@@ -105,7 +105,7 @@ theorem padL_rel (hrL : r < 2 ^ L) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L s
 
 /-- **The tree over the roots** returns `daTree`'s cells. -/
 theorem dl_rel (hL : L = guest_const% DA_LOG_MAX_ROWS) (hT : ReadsAt rd (gen ^ bT) (rootsCells r L syms)) :
-    coreProgram.Rel rd (daLevelsName L) [gen ^ bT] (digestOdd (daTree r L syms)) := by
+    coreProgram.Rel rd (daLevelsName L) [gen ^ bT] (digestCells1 (daTree r L syms)) := by
   rw [rootsCells, readsAt_append] at hT
   have hc := da_levels_complete L (Or.inl hL) rd (gen ^ bT) (rootLeaves r L syms) (length_rootLeaves r L syms)
     (treeMem_of_reads (length_rootLeaves r L syms) hT.1)

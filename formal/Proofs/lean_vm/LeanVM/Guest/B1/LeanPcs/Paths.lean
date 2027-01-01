@@ -34,9 +34,9 @@ open _root_.LeanPcs
 /-- A node that lies at `p` is read off its cells. -/
 theorem NodeAt.nodeOfCells {rd : Reader} {p : E} {d : Digest320} (h : NodeAt rd p d) :
     nodeOfCells (memRead rd p 0) (memRead rd p 1) (memRead rd p 2) = d := by
-  rw [memRead_of_load (h 0 (by simp [digestOdd])), memRead_of_load (h 1 (by simp [digestOdd])),
-    memRead_of_load (h 2 (by simp [digestOdd]))]
-  exact nodeOfCells_digestOdd d
+  rw [memRead_of_load (h 0 (by simp [digestCells1])), memRead_of_load (h 1 (by simp [digestCells1])),
+    memRead_of_load (h 2 (by simp [digestCells1]))]
+  exact nodeOfCells_digestCells1 d
 
 /-- The cap's leaf `i` as the walk reads it at `leaves`: the node off its three cells. -/
 def capLeafAt (rd : Reader) (leaves : E) (_k i : ℕ) : Digest320 :=

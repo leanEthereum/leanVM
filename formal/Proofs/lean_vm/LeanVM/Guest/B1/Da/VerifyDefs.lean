@@ -31,7 +31,7 @@ the column's offsets), the blobs (`da_verify_loop0`: `da_verify_blob` on the wei
 `roots·x³`), the padding blobs (`da_pad`, whose loop `da_pad_loop0` writes `DA_PAD_BLOB` at
 `roots·n_blob³·x³`), the tree over the `DA_MAX_ROWS` blob roots (`dlTop`), and its root hashed with
 the count's word, read at `tabs·n_blob` (`commitOk`; the hash's cells,
-`digestOdd_count`).
+`digestCells1_count`).
 -/
 
 namespace LeanVM.Guest.B1.Da
@@ -101,22 +101,22 @@ def commitOk (atoms : List Atom) (r0 r1 r2 n o0 o1 o2 : V) : Bool :=
 
 /-- **The root's hash with the count**, in layout `1`: the first three cells of `countBlock`
 permuted. -/
-theorem digestOdd_count (t : LeanPcs.Digest320) {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
-    digestOdd (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) =
+theorem digestCells1_count (t : LeanPcs.Digest320) {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
+    digestCells1 (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) =
       [cellsOfState (keccakF1600 (countBlock t r)) true 0, cellsOfState (keccakF1600 (countBlock t r)) true 1,
         cellsOfState (keccakF1600 (countBlock t r)) true 2] := by
   rw [shake_count t hr]
   generalize keccakF1600 (countBlock t r) = S
-  exact LeanPcs.digestOdd_digest320Of_cells S
+  exact LeanPcs.digestCells1_digest320Of_cells S
 
 /-- **The commitment**: on a tree root's cells and the count's, the cells written are the root's
 hash with the count. -/
 theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0 o1 o2 : V}
     (h : commitOk atoms r0 r1 r2 n o0 o1 o2 = true) (hat : ∀ x ∈ atoms, x.Holds rd σ)
-    {t : LeanPcs.Digest320} (ht : [σ r0, σ r1, σ r2] = digestOdd t) {r : ℕ} (hr : r ≤ LeanDa.maxRows)
+    {t : LeanPcs.Digest320} (ht : [σ r0, σ r1, σ r2] = digestCells1 t) {r : ℕ} (hr : r ≤ LeanDa.maxRows)
     (hn : σ n = word r 0) :
     [σ o0, σ o1, σ o2] =
-      digestOdd (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) := by
+      digestCells1 (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) := by
   obtain ⟨a, ha, h⟩ := List.any_eq_true.mp h
   have hH := hat a ha
   cases a with
@@ -139,12 +139,12 @@ theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0
       rw [countCells, ← ht]
       simp [commitTail, word_zero, LeanPcs.word_padLo, ← LeanPcs.word_closeHi]
     obtain ⟨-, -, hK⟩ := hH
-    have hw := hK.out_plain (odd := true) rfl
+    have hw := hK.out_cells (odd := true) rfl
     rw [hins, stateOfCells_countCells] at hw
     have hc : ∀ j : Fin 13, (([o0, o1, o2] ++ outs.drop 3).map σ).getD j 0 =
         cellsOfState (keccakF1600 (countBlock t r)) true j := fun j => by
       rw [← ho, List.take_append_drop, hw.cell_all (odd := true) rfl j]
-    rw [digestOdd_count t hr, ← hc 0, ← hc 1, ← hc 2]
+    rw [digestCells1_count t hr, ← hc 0, ← hc 1, ← hc 2]
     rfl
   | _ => simp at h
 

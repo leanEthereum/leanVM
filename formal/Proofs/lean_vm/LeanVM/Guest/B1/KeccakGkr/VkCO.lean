@@ -112,7 +112,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
   have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 5)
       (outs := vRun v% "gamma_run" 13)
-    (by simp [rateIns]) (by simp) (gx _ (by simp [vkOpenT, permA])) (permV_even (s := ⟨S2, []⟩) hr hcap)
+    (by simp [rateIns]) (by simp) (gx _ (by simp [vkOpenT, permA])) (permV_cells0 (s := ⟨S2, []⟩) hr hcap)
   have hrun := permV (s := ⟨S2, []⟩) hr hcap hk
   -- `gamma`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n v% "gamma_run") (.n v% "gamma_run[1]") v% "gamma~0" → Good rd vkSt w σ x

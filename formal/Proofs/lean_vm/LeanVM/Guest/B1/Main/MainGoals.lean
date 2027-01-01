@@ -134,7 +134,7 @@ abbrev rP : ℕ := s.claims.leanPcs.length + (pPlan s w).duplicates.length
 /-! ## The oracle and the buffers -/
 
 /-- A DA claim's four cells, `da_verify`'s returns: its root's three, then its challenge. -/
-def daCells (c : DaClaim) : List E := LeanPcs.digestOdd c.daRoot ++ [c.membershipChallenge]
+def daCells (c : DaClaim) : List E := LeanPcs.digestCells1 c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/
 def hOwnDa : Digest256 := match w.daMatrix with

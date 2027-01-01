@@ -30,7 +30,7 @@ the table has no constraints.
 
 **The row** `KeccakRow` is the column list: the output words (`out`), the run words (`inw`:
 the flags, bits of `F`, then the runs of the input's bytes), the 25 input lanes (`lin`); `pc,
-fp`, the flag word `F` (`fword`); the offsets `o_0, …, o_8` (`om`), `o_9` and `o_out`; a memory count
+fp`, the flag word `F` (`fword`); the offsets `o_0, …, o_8` (`os`), `o_9` and `o_out`; a memory count
 per word (`cnt`: the thirteen words read, then the thirteen words
 written) and the bytecode count `rbc`. The input lanes and the head's first fourteen columns are
 input words too, each a whole slot of `q_keccak`: they equal themselves.
@@ -71,7 +71,7 @@ structure KeccakRow (α : Type) where
   /-- The flag word `F`. -/
   fword : α
   /-- The operands `o_0, …, o_8`, of words `0` to `8`. -/
-  om : Vector α 9
+  os : Vector α 9
   /-- The operand `o_9`, of words `9` to `12`. -/
   o9 : α
   /-- The operand `o_out`: the words written. -/
@@ -140,7 +140,7 @@ def keccakGate (j : ℕ) : α :=
 /-- The address of word `j < 26`: `fp · o_j` for `j < 9`, then `fp · g^k · o_9`, then
 `fp · g^k · o_out`. -/
 def keccakAddr (j : ℕ) : α :=
-  if h : j < 9 then r.fp * r.om[j]
+  if h : j < 9 then r.fp * r.os[j]
   else if j < 13 then r.fp * (embed (g ^ (j - 9)) * r.o9)
   else r.fp * (embed (g ^ (j - 13)) * r.oout)
 
@@ -167,7 +167,7 @@ private theorem eval_oout : Expression.eval env x.oout = KeccakRow.oout (α := K
 
 theorem eval_keccakCol (i : ℕ) :
     Expression.eval env (x.col i) = KeccakRow.col (α := K) (eval env x) i := by
-  obtain ⟨out, inw, lin, pc, fp, fword, om, o9, oout, cnt, rbc⟩ := x
+  obtain ⟨out, inw, lin, pc, fp, fword, os, o9, oout, cnt, rbc⟩ := x
   unfold KeccakRow.col
   split_ifs <;> simp [circuit_norm]
 
@@ -201,7 +201,7 @@ theorem eval_keccakGate (j : ℕ) :
 
 theorem eval_keccakAddr (j : ℕ) :
     Expression.eval env (keccakAddr .const x j) = keccakAddr id (eval env x) j := by
-  obtain ⟨out, inw, lin, pc, fp, fword, om, o9, oout, cnt, rbc⟩ := x
+  obtain ⟨out, inw, lin, pc, fp, fword, os, o9, oout, cnt, rbc⟩ := x
   unfold keccakAddr
   split_ifs <;> simp [circuit_norm]
 
@@ -244,7 +244,7 @@ theorem runWordK_flag (L : KeccakState) (f : KeccakFlags) {k : ℕ} (hk : k < li
 structure KeccakBindings {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (f : KeccakFlags) :
     Prop where
   /-- Each word read is the row's (`stateWord`). -/
-  cells : ∀ c : Fin 13, mem.read (r.fp * keccakInputCellOffset r.om r.o9 c) =
+  cells : ∀ c : Fin 13, mem.read (r.fp * keccakInputCellOffset r.os r.o9 c) =
     some (stateWord f.input r.lanes c)
   /-- Each word the output layout writes is the output's (`keccakWritten`). -/
   writes : ∀ k < f.output.words, mem.read (r.fp * (g ^ k * r.oout)) =
@@ -402,7 +402,7 @@ theorem forall_lt_26 (p : ℕ → Prop) :
 
 /-- The address of a word read. -/
 theorem keccakAddr_read (r : KeccakRow K) (c : Fin 13) :
-    keccakAddr id r c = r.fp * keccakInputCellOffset r.om r.o9 c := by
+    keccakAddr id r c = r.fp * keccakInputCellOffset r.os r.o9 c := by
   unfold keccakAddr keccakInputCellOffset
   split_ifs with h h'
   · rfl
@@ -428,12 +428,12 @@ theorem keccak_flags_of_decode {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 o10 w : K} {ins : 
 
 /-- The bytecode coordinates of a row: the opcode, the eleven offsets and the flag word. -/
 def KeccakRow.entry (r : KeccakRow K) : Vector K 13 :=
-  #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.om[6],
-    r.om[7], r.om[8], r.o9, r.oout, r.fword]
+  #v[Opcode.keccak.busCode, r.os[0], r.os[1], r.os[2], r.os[3], r.os[4], r.os[5], r.os[6],
+    r.os[7], r.os[8], r.o9, r.oout, r.fword]
 
 /-- The bytecode tuple of a row is its instruction's entry. -/
 theorem KeccakRow.entry_eq {r : KeccakRow K} {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) :
-    r.entry = busEntry (.keccak r.om r.o9 r.oout f) := by
+    r.entry = busEntry (.keccak r.os r.o9 r.oout f) := by
   rw [KeccakRow.entry, hF]
   rfl
 
@@ -492,7 +492,7 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
     StatePull.pull ⟨r.pc, r.fp⟩
     StatePush.push next
     bytecodeRead r.pc r.rbc (Expression.const Opcode.keccak.busCode)
-      #v[r.om[0], r.om[1], r.om[2], r.om[3], r.om[4], r.om[5], r.om[6], r.om[7], r.om[8], r.o9,
+      #v[r.os[0], r.os[1], r.os[2], r.os[3], r.os[4], r.os[5], r.os[6], r.os[7], r.os[8], r.o9,
         r.oout, r.fword]
     keccakRead r 0
     keccakRead r 1

@@ -155,7 +155,7 @@ def AggTP (C : CallRel) (rd : Reader) (ncg dst : E) (p : AggPins) (N : KeccakSta
 
 /-- **`aggregate_claims`' condition, its values pinned**, its calls in `C`. -/
 def AggW (C : CallRel) (rd : Reader) (ncg cpi cf cc dst : E) (p : AggPins) (rets : List E) : Prop :=
-  readsEven (seedWords.take 8) (seedWords.drop 8) <| p.az = p9 (ncg * gen) ∧ IsInK p.sa ∧
+  reads0 (seedWords.take 8) (seedWords.drop 8) <| p.az = p9 (ncg * gen) ∧ IsInK p.sa ∧
   (∀ k < 13, ∀ w : E, rd (p.sa.limb 0 * addressOfIndex k) = some w → w = (cellsList seedState).getD k 0) ∧
   LoadHolds rd p.ab 0 p.sa ∧ LoadHolds rd p.ab 1 ncg ∧ LoadHolds rd p.ab 2 (word 0 1) ∧
     LoadHolds rd p.ab 3 0 ∧ LoadHolds rd p.ab 4 (word 0 1) ∧ LoadHolds rd p.ab 5 0 ∧
@@ -426,7 +426,7 @@ theorem aggRow_pend (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc
     rfl
 
 /-- The seed's words are as layout `0` says. -/
-theorem seedWords_even : (∀ w ∈ seedWords.take 8, w.limb 2 = 0) ∧
+theorem seedWords_cells0 : (∀ w ∈ seedWords.take 8, w.limb 2 = 0) ∧
     (∀ w ∈ seedWords.drop 8, w.limb 2 = 0) ∧ ((seedWords.drop 8).getD 0 0).limb 1 = 0 := by
   simp [seedWords, word, limb_zero, K.ofBits_zero]
 
@@ -507,7 +507,7 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
   have hlam : lamA cs = lamOf (aggAbs cs).perm := by
     rw [lamOf, ← Keccak.challengeOf_cells]
     rfl
-  refine (readsEven_iff _ _ _).mpr ⟨seedWords_even.1, seedWords_even.2, ?_, (s0 0 (by simp [cellsList])).1,
+  refine (reads0_iff _ _ _).mpr ⟨seedWords_cells0.1, seedWords_cells0.2, ?_, (s0 0 (by simp [cellsList])).1,
     cells_of_reads s0, r00, a1, a2, a3, a4, a5, a6, a7, a8, rfl, rfl, hK0, fun _ => trivial, ?_, rmm, r0, b1, r1, b2, r2, b3, r3, b4,
     r4, b5, r5, b6, r6, b7, r7, b8, permFrom_of_reads sm hz ?_⟩
   · show gen ^ (9 * (m + 1)) = p9 (gen ^ m * gen)

@@ -220,10 +220,10 @@ theorem nodeIf_of_frameAddr {p : V} {o : ℕ} {S : KeccakState}
     NodeIf rd (σ p) (digest320Of S) := by
   obtain ⟨hK, hF⟩ := hF
   refine ⟨hK, fun k hk v hv ↦ ?_⟩
-  have hk3 : k < 3 := by simpa [digestOdd] using hk
+  have hk3 : k < 3 := by simpa [digestCells1] using hk
   have hi : k < ((List.range 13).map fun c ↦ V.n (o + c)).length := by simp; omega
   rw [hF k hi v hv, List.getElem_map, List.getElem_range, hS ⟨k, by omega⟩,
-    digestOdd_digest320Of S ⟨k, by omega⟩ hk3]
+    digestCells1_digest320Of S ⟨k, by omega⟩ hk3]
   exact List.getD_eq_getElem _ _ hk
 
 /-- A state's digest read off its first three cells in layout `1`. -/
@@ -233,12 +233,12 @@ theorem nodeOfCells_state {o : ℕ} {S : KeccakState}
   have h0 := hS 0
   have h1 := hS 1
   have h2 := hS 2
-  rw [digestOdd_digest320Of S 0 (by decide)] at h0
-  rw [digestOdd_digest320Of S 1 (by decide)] at h1
-  rw [digestOdd_digest320Of S 2 (by decide)] at h2
+  rw [digestCells1_digest320Of S 0 (by decide)] at h0
+  rw [digestCells1_digest320Of S 1 (by decide)] at h1
+  rw [digestCells1_digest320Of S 2 (by decide)] at h2
   simp only [Fin.val_zero, Nat.add_zero, Fin.val_one, Fin.val_two] at h0 h1 h2
   rw [h0, h1, h2]
-  exact nodeOfCells_digestOdd _
+  exact nodeOfCells_digestCells1 _
 
 /-- The first cell of the last state `lean_pcs_leaf0` (`i = 0`) or `lean_pcs_leaf1` writes. -/
 def leafOut (i : ℕ) : ℕ :=

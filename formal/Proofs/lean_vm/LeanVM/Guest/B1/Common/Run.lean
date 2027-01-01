@@ -404,7 +404,7 @@ theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
 
 /-- The thirteen words of a permutation are as layout `0` says: their top limbs are zero and the ninth holds
 eight bytes. -/
-def EvenCells (ws : List E) : Prop := (∀ w ∈ ws, w.limb 2 = 0) ∧ (ws.getD 8 0).limb 1 = 0
+def Cells0 (ws : List E) : Prop := (∀ w ∈ ws, w.limb 2 = 0) ∧ (ws.getD 8 0).limb 1 = 0
 
 /-- A state's five words are `KECCAK` cells. -/
 theorem capOf_limb2 (S : KeccakState) : ∀ w ∈ capOf S, w.limb 2 = 0 := by
@@ -418,19 +418,19 @@ theorem rateOf_limb2 (ps : List (E × ℕ)) : ∀ w ∈ rateOf ps, w.limb 2 = 0 
   rfl
 
 /-- The words of a permutation from five loaded ones are as the layout says when those are. -/
-theorem evenCells_rateOf (ps : List (E × ℕ)) {ws : List E} (h2 : ∀ w ∈ ws, w.limb 2 = 0)
-    (h1 : (ws.getD 0 0).limb 1 = 0) : EvenCells (rateOf ps ++ ws) := by
+theorem cells0_rateOf (ps : List (E × ℕ)) {ws : List E} (h2 : ∀ w ∈ ws, w.limb 2 = 0)
+    (h1 : (ws.getD 0 0).limb 1 = 0) : Cells0 (rateOf ps ++ ws) := by
   have hl : (rateOf ps).length = 8 := by simp [rateOf]
   refine ⟨fun w hw ↦ (List.mem_append.mp hw).elim (rateOf_limb2 ps w) (h2 w), ?_⟩
   rwa [List.getD_append_right _ _ _ _ hl.le, hl]
 
 /-- **The words of the carried sponge's permutation are as the layout says.** -/
-theorem evenCells_carried (S : KeccakState) (ps : List (E × ℕ)) : EvenCells (rateOf ps ++ capOf S) :=
-  evenCells_rateOf ps (capOf_limb2 S) rfl
+theorem cells0_carried (S : KeccakState) (ps : List (E × ℕ)) : Cells0 (rateOf ps ++ capOf S) :=
+  cells0_rateOf ps (capOf_limb2 S) rfl
 
 /-- **`fs_perm`'s atom holds** on words as the layout says, its outputs the cells of `permOf` of them. -/
 theorem holds_keccak_fs_of {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 13)
-    (ho : outs.length = 13) (hc : EvenCells (ins.map σ))
+    (ho : outs.length = 13) (hc : Cells0 (ins.map σ))
     (h : ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c) :
     (Atom.keccak ins outs fsFlags).Holds rd σ := by
   refine (holds_keccak_fs hi ho).mpr ⟨⟨fun k ↦ hc.1 _ (List.mem_map_of_mem (List.getElem_mem _)), ?_⟩, h⟩

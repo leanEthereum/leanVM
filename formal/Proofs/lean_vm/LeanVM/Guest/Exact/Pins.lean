@@ -374,8 +374,8 @@ theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o 
   · exact key (state true rfl) hb hr
   · refine key (fun O os h i hi ↦ ?_) hb hr
     match i, hi with
-    | 0, _ => rw [h.first (.inl rfl)]; rfl
-    | 1, _ => rw [h.second (.inl rfl)]; rfl
+    | 0, _ => rw [h.digest_fst (.inl rfl)]; rfl
+    | 1, _ => rw [h.digest_snd (.inl rfl)]; rfl
   · simp at hr
 
 theorem hasConst_eq {rd : Reader} {σ : Val} {run : List Atom} {c : V} {w : E} (h : hasConst run c w = true)

@@ -185,7 +185,7 @@ theorem levelKid_tree {n i : ℕ} {openings : List LeanPcs.Opening} {alphas : Li
     (hw : ∀ s < levelQueries n i, (winsE s, levelWinsW n i (pos s)) ∈ Lin) :
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 f (fun _ ↦ Lin)
       ([ptr queriesE, ptr ptE, ptr sqE * gen ^ winTabAt] ++ treeShapeArgs n i)
-      (fun _ ↦ Returns (digestOdd root)) T v := by
+      (fun _ ↦ Returns (digestCells1 root)) T v := by
   subst hf
   obtain ⟨v', hv', hc⟩ := htree Lin sqE queriesE ptE winsE hsq hal hwins hmarks hfolds hw
   obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)

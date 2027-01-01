@@ -47,7 +47,7 @@ variable {rd : Reader} {ρ : SphName → E} {t a x s o : Tm SphName} {bit : ℕ}
 
 /-- **A node row** holds exactly when its words hold their bytes and it writes the hash of the node below
 and the sibling, in its bit's order. -/
-theorem spNode_iff {outs : List (Tm SphName)} {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p)
+theorem spNode_iff {outs : List (Tm SphName)} {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p)
     (ho : outs.length = if cut = 0 then 1 else 2) :
     (spNode t a bit x s outs cut).Sat rd ρ ↔ ThHolds (spC0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
       (WordHolds 20 (x.eval ρ) ∧ WordHolds 20 (s.eval ρ)) ∧

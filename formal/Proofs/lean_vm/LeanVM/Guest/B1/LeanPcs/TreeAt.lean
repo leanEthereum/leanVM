@@ -54,7 +54,7 @@ def MeaningLeanPcsTreeAt (n i : ℕ) (rd : Reader) (phase : List LeanPcs.Opening
               ∃ bp, LoadHolds rd queries (qWins + j) bp ∧
                 FrameRun rd bp (qwN (levelDepth n i) (levelCapDepth n i)) fun k ↦
                   gen ^ qwVal (levelDepth n i) (levelCapDepth n i) positions[j] k) →
-          ∃ root : Digest320, rets = digestOdd root ∧
+          ∃ root : Digest320, rets = digestCells1 root ∧
             TreeOpens rd queries (levelBase i) as root (levelDepth n i) (levelWidth i) positions
               phase
   | _, _ => False
