@@ -6,7 +6,7 @@ Warning: This document is still a draft and will evolve in the future.
 
 In scope: leanVM, which aggregates signatures, leanPCS opening proofs, blobs and child proofs, in its Rust and Lean implementations and its bindings.
 
-leanXMSS, leanSPHINCS, leanPCS and leanDA will eventually move to their own repositories. An attack directly on them (not involving leanVM's aggregation) is out of scope.
+leanXMSS, leanSPHINCS, leanPCS and LeanDA will eventually move to their own repositories. An attack directly on them (not involving leanVM's aggregation) is out of scope.
 
 ## Forgery
 
