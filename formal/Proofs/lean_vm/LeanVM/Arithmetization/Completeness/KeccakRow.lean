@@ -21,7 +21,8 @@ import LeanVM.Core.Value.KeccakWords
 over the image: the input state of the thirteen words read (`readCells`, `keccakInput`), the output
 words of its permutation and its run words. Its words are its lanes' (`keccakRowOf_valid`), and when
 the step executes (`executeWith`) the row is bound to the image (`keccakRowOf_bound`, then
-`keccak_holds_of` gives every read the circuit makes). -/
+`keccak_holds_of` gives every read the circuit makes).
+-/
 
 namespace LeanVM.Arithmetization
 
