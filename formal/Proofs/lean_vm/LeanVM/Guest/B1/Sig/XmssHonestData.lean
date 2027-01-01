@@ -94,7 +94,9 @@ theorem finRange_map_val {α : Type} (n : ℕ) (g : ℕ → α) :
   List.ext_getElem (by simp) fun i h1 h2 ↦ by simp
 
 /-- The digest, as bytes. -/
-theorem xdD_digest : littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) =
+theorem xdD_digest :
+    littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m
+      sig.fields.randomizer)) =
     xdD pk e m sig := by
   have h := xmssDigest_bytes pk.fields.parameter pk.fields.root e sig.fields m
   refine h.trans ?_
@@ -102,13 +104,15 @@ theorem xdD_digest : littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id
   rfl
 
 theorem xdDigit_eq (i : ChainIndex) :
-    (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i).val =
+    (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m
+      sig.fields.randomizer)) i).val =
       xDigit (xdD pk e m sig) i.val := by
   exact (digestDigits_xDigit _ i).trans (congrArg (fun L ↦ xDigit L i.val) (xdD_digest pk e m sig))
 
 theorem xdEnd_eq (i : ChainIndex) :
     littleEndianBytes 20 (Id.run (Fields.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
-      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
+      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m
+        sig.fields.randomizer)) i)
       (sig.fields.chainValues i))) = xdEnd pk e m sig i.val := by
   rw [← xEnd_recover, xdDigit_eq, pk_parameter_bytes, sig_value_bytes]
   rfl
@@ -119,19 +123,12 @@ theorem xdEnds_eq : (List.finRange chainCount).map (fun i : ChainIndex ↦
         sig.fields.randomizer)) i) (sig.fields.chainValues i)))) = xdEnds pk e m sig :=
   (List.map_congr_left fun i _ ↦ xdEnd_eq pk e m sig i).trans (finRange_map_val chainCount (xdEnd pk e m sig))
 
-theorem list9_congr {α : Type} {a1 a2 a3 a4 a5 a6 a7 a8 a9 b1 b2 b3 b4 b5 b6 b7 b8 b9 : α}
-    (h1 : a1 = b1) (h2 : a2 = b2) (h3 : a3 = b3) (h4 : a4 = b4) (h5 : a5 = b5) (h6 : a6 = b6)
-    (h7 : a7 = b7) (h8 : a8 = b8) (h9 : a9 = b9) :
-    [a1, a2, a3, a4, a5, a6, a7, a8, a9] = [b1, b2, b3, b4, b5, b6, b7, b8, b9] := by
-  subst h1 h2 h3 h4 h5 h6 h7 h8 h9
-  rfl
-
 theorem xmssHints_eq (hidx : sig.fields.leafIndex = e) :
     xmssHintsFields pk.fields m sig.fields = xdHints pk e m sig := by
   unfold xmssHintsFields xdHints
   simp only [hidx]
-  refine list9_congr (congrArg _ ?_) (congrArg _ ?_) rfl rfl (congrArg _ ?_) (congrArg _ ?_)
-    (congrArg _ ?_) (congrArg _ ?_) rfl
+  simp only [List.cons.injEq, Prod.mk.injEq, true_and, and_true]
+  refine ⟨?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
   · exact congrArg₂ (fun a b ↦ claimHint a b m.bytes.toList) (pk_root_bytes pk) (pk_parameter_bytes pk)
   · exact congrArg randomizerHint (sig_randomizer_bytes sig)
   · exact congrArg digitHints ((List.map_congr_left fun i _ ↦ xdDigit_eq pk e m sig i).trans

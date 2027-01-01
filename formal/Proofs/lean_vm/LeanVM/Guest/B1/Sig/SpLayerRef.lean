@@ -43,19 +43,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 
 @[expose] public section
 
-/-- `g^255`, the bound of a range check below `256`. -/
-def bound256W : E := word 9223372036854810629 0
-
 /-! ## Constants -/
 
 /-- `g^k` for `k < 64`, the word of `x^k`. -/
 abbrev gk {X : Type} (k : ℕ) : Tm X := kn (2 ^ k)
 
-/-- `g^15`, the bound of a range check below `16`. -/
-def bound16W : E := word (2 ^ 15) 0
-
-/-- `g^375`, leanSPHINCS's target sum in the exponent (`SP_TARGET_SUM`). -/
-def spTargetW : E := word 15384296327097657512 0
+/-- leanSPHINCS's target sum in the exponent (`SP_TARGET_SUM`). -/
+def spTargetW : E := ofK (addressOfIndex (guest_const% SP_TARGET_SUM))
 
 /-- The address types of the encoding and the key (`SP_ENC_TYPE`, `SP_PK_TYPE`). -/
 abbrev spEncType : ℕ := guest_const% SP_ENC_TYPE
@@ -83,18 +77,12 @@ def slProdTerm (i : ℕ) : Tm LName :=
 /-- The digits' range checks below `16`, each followed by its factor of the product. -/
 def slRanges : List (Cmd LName) :=
   unroll 0 spV fun i =>
-    .range (lv (.dig i)) (lv (.rc i 0)) (lv (.rc i 1)) (lv (.rc i 2)) (.const bound16W) ::
+    .range (lv (.dig i)) (lv (.rc i 0)) (lv (.rc i 1)) (lv (.rc i 2)) (.const (rangeBound 16)) ::
       (if i = 0 then [] else [.eq (lv (.prod i)) (slProdTerm i)])
 
 /-- The encoding's constant of digit `i` at `v`: the nibble of byte `i / 2`, the high one at an even
 `i`. -/
 def slEncConst (i v : ℕ) : ℕ := v * 2 ^ (8 * (i / 2) + 4 * (1 - i % 2))
-
-/-- The encoding's word after digit `i` at `v`. -/
-def slEncTerm (i v : ℕ) : Tm LName :=
-  if i = 0 then cn (slEncConst i v)
-  else if v = 0 then lv (.encd (i - 1))
-  else .add (lv (.encd (i - 1))) (cn (slEncConst i v))
 
 /-- Chain `i`'s value after `u` steps in arm `v`: its hinted start, then what each step writes. -/
 def slVal (i v u : ℕ) : Tm LName := if u = 0 then lv (.start i) else lv (.cv i v u)
@@ -105,7 +93,7 @@ def slChain (i d : ℕ) : List (Cmd LName) :=
 
 /-- **Arm `v` of digit `i`** (`sp_digit`): chain `i` from `v`, then the encoding. -/
 def slDigit (i v : ℕ) : List (Cmd LName) :=
-  slChain i v ++ [.eq (lv (.encd i)) (slEncTerm i v)]
+  slChain i v ++ [.eq (lv (.encd i)) (encodeTerm .encd slEncConst i v)]
 
 /-- The digits' dispatches, then the encoding's word. -/
 def slDigits : List (Cmd LName) :=

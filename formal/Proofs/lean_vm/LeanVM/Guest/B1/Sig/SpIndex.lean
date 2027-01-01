@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsRef
-public import LeanVM.Guest.B1.Sig.SharedSpo
 public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Core.Value.Tower
@@ -69,19 +68,6 @@ theorem spIndexOf_eq (ρ : SphName → E) :
     spIndexOf ρ = (spWinArm ρ 2 + 2 ^ 7 * spWinArm ρ 3 + 2 ^ 14 * spWinArm ρ 4) * 2 ^ 10 +
       spWinArm ρ 1 * 2 ^ 5 + spWinArm ρ 0 := rfl
 
-/-! ## A dispatch -/
-
-/-- **A dispatch takes the arm of its word**, below `n ≤ 256`. -/
-theorem sp_match_arm {X : Type} {rd : Reader} {ρ : X → E} {x : X} {n : ℕ} (hn : n ≤ 256)
-    {f : ℕ → List (Cmd X)} (h : Cmd.Sat rd ρ (.match_ (.v x) ((List.range n).map f))) :
-    logG (ρ x) n < n ∧ Cmd.SatList rd ρ (f (logG (ρ x) n)) := by
-  obtain ⟨i, hi, e, hs⟩ := (Cmd.satArms_iff 0 _).mp h
-  simp only [List.length_map, List.length_range] at hi
-  simp only [Tm.eval, Nat.zero_add] at e
-  have hk : logG (ρ x) n = i := logG_eq hi (by omega) e
-  rw [hk]
-  exact ⟨hi, by simpa using hs⟩
-
 /-- **The hypertree's dispatches take their windows' arms.** -/
 theorem sp_layers_arms (h : Cmd.SatList rd ρ spLayers) :
     (∀ l < 2, spWinArm ρ l < 32 ∧ Cmd.SatList rd ρ (spLowArm l (spWinArm ρ l))) ∧
@@ -92,12 +78,10 @@ theorem sp_layers_arms (h : Cmd.SatList rd ρ spLayers) :
   obtain ⟨⟨-, h0, -, h1, -⟩, ht⟩ := h
   refine ⟨fun l hl => ?_, fun w hw => ?_⟩
   · interval_cases l
-    · exact sp_match_arm (by decide) h0
-    · exact sp_match_arm (by decide) h1
-  · have e : spTopArms w = spWinArms (w + 2) := by interval_cases w <;> rfl
-    have := ht w (Nat.zero_le _) hw
-    rw [e] at this
-    exact sp_match_arm (by interval_cases w <;> decide) this
+    · exact ⟨(dispatch_arm (by decide) h0).1, (dispatch_arm (by decide) h0).2.2⟩
+    · exact ⟨(dispatch_arm (by decide) h1).1, (dispatch_arm (by decide) h1).2.2⟩
+  · have := dispatch_arm (spWinArms_le _) (ht w (Nat.zero_le _) hw)
+    exact ⟨this.1, this.2.2⟩
 
 /-! ## The reference commands' parts -/
 
@@ -139,16 +123,6 @@ theorem spTopWindow_hx {w b : ℕ} (h : Cmd.SatList rd ρ (spTopWindow w b)) :
   exact ⟨h1, h2, h3, h4⟩
 
 /-! ## The index's pieces -/
-
-theorem sp_position0 (I : ℕ) : Sphincs.position I 0 = (I / 2 ^ 5, I % 2 ^ 5) := by
-  simp [Sphincs.position, Sphincs.layerHeights]
-
-theorem sp_position1 (I : ℕ) : Sphincs.position I 1 = (I / 2 ^ 10, I / 2 ^ 5 % 2 ^ 5) := by
-  simp [Sphincs.position, Sphincs.layerHeights, Nat.div_div_eq_div_mul]
-
-theorem sp_position2 {I : ℕ} (h : I < 2 ^ 30) : Sphincs.position I 2 = (0, I / 2 ^ 10) := by
-  simp [Sphincs.position, Sphincs.layerHeights, Nat.div_div_eq_div_mul]
-  constructor <;> omega
 
 /-- **A top window's arm** is its bits of the top leaf. -/
 theorem sp_topArm (h : Cmd.SatList rd ρ spLayers) {w : ℕ} (hw : w < 3) :

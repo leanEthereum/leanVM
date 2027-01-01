@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SharedSpe
 public import LeanVM.Guest.B1.Sig.SphincsGlue
 public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.SphincsLinksAll
@@ -34,6 +33,9 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Sphincs.OverPermutation (chunks climb forsPublicKeyFromSignature messageDigest treeNode verifyBytes verifyLayer
+  verifyWithKeccak)
+open HashSig (valueBytes)
 
 @[expose] public section
 
@@ -46,60 +48,60 @@ pieces of the check: the digest's index and FORS leaves, the FORS key, each laye
 path, the top path ending at the key's root. -/
 theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) {ρl : ℕ → LName → E} {index : ℕ} {indices : List ℕ}
     (hp : SpParts ρ ρl (spHint ρ).pBytes (spHint ρ).rootBytes index indices) :
-    Sphincs.OverPermutation.verifyWithKeccak (spPk (spHint ρ)) (spMsg (spHint ρ)) (spSigOf ρ ρl) = true := by
+    verifyWithKeccak (spPk (spHint ρ)) (spMsg (spHint ρ)) (spSigOf ρ ρl) = true := by
   have hpl := length_pBytes (spHint ρ)
   have hrl := length_rootBytes (spHint ρ)
-  have t : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes = (spHint ρ).pBytes :=
+  have t : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take valueBytes = (spHint ρ).pBytes :=
     List.take_left' hpl
-  have d : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop HashSig.valueBytes = (spHint ρ).rootBytes :=
+  have d : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop valueBytes = (spHint ρ).rootBytes :=
     List.drop_left' hpl
   have hctr : ∀ l, (spCounterBytes (ρ (.ctr l))).length = 4 := fun _ => length_spCounterBytes _
-  have hch : ∀ l, (spChainBytes (ρl l)).length = Sphincs.chainCount * HashSig.valueBytes := fun l => by
+  have hch : ∀ l, (spChainBytes (ρl l)).length = Sphincs.chainCount * valueBytes := fun l => by
     rw [spChainBytes, length_flatMap_range (length_spChainValue _)]
     rfl
-  show Id.run (Sphincs.OverPermutation.verifyBytes (m := Id) keccakF1600 (spPk (spHint ρ)).bytes.toList
+  show Id.run (verifyBytes (m := Id) keccakF1600 (spPk (spHint ρ)).bytes.toList
     (spMsg (spHint ρ)).bytes.toList (spSigOf ρ ρl).bytes.toList) = true
   rw [spSigOf_bytes, spSigBytes_eq, spPk_bytes, spMsg_bytes]
-  have hlay : ∀ l < 3, ∀ root, Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600
+  have hlay : ∀ l < 3, ∀ root, Id.run (climb (m := Id) (treeNode (m := Id) keccakF1600
       (spHint ρ).pBytes l (Sphincs.position index l).1) (wordValue (ρ (.leaf l)))
-      (Sphincs.position index l).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ l) HashSig.valueBytes)) = root →
-      Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600 (spHint ρ).pBytes index l
+      (Sphincs.position index l).2 (chunks (spPathBytes ρ l) valueBytes)) = root →
+      Id.run (verifyLayer (m := Id) keccakF1600 (spHint ρ).pBytes index l
         (wordValue (ρ (.signed l))) (spLayerBytes ρ ρl l)) = some root :=
     fun l hl root hc => verifyLayer_of keccakF1600 (hctr l) (hch l) (hp.wots l hl) hc
-  have h0 : (spLayerBytes ρ ρl 0).length = 4 + Sphincs.chainCount * HashSig.valueBytes + 5 * HashSig.valueBytes :=
+  have h0 : (spLayerBytes ρ ρl 0).length = 4 + Sphincs.chainCount * valueBytes + 5 * valueBytes :=
     length_spLayerBytes ρ ρl 0
-  have h1 : (spLayerBytes ρ ρl 1).length = 4 + Sphincs.chainCount * HashSig.valueBytes + 5 * HashSig.valueBytes :=
+  have h1 : (spLayerBytes ρ ρl 1).length = 4 + Sphincs.chainCount * valueBytes + 5 * valueBytes :=
     length_spLayerBytes ρ ρl 1
-  have h2 : (spLayerBytes ρ ρl 2).length = 4 + Sphincs.chainCount * HashSig.valueBytes + 20 * HashSig.valueBytes :=
+  have h2 : (spLayerBytes ρ ρl 2).length = 4 + Sphincs.chainCount * valueBytes + 20 * valueBytes :=
     length_spLayerBytes ρ ρl 2
-  have hd : Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 (spRandBytes ρ)
-      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes)
-      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop HashSig.valueBytes) (spHint ρ).msgBytes) =
+  have hd : Id.run (messageDigest (m := Id) keccakF1600 (spRandBytes ρ)
+      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take valueBytes)
+      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop valueBytes) (spHint ρ).msgBytes) =
       (index, indices) := by
     rw [t, d]
     exact sp_messageDigest hs hp.md
-  have hF : Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600
-      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) (Sphincs.position index 0).1
+  have hF : Id.run (forsPublicKeyFromSignature (m := Id) keccakF1600
+      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take valueBytes) (Sphincs.position index 0).1
       (Sphincs.position index 0).2 indices (spForsBytes ρ)) =
       wordValue (ρ (.signed 0)) := by
     rw [t]
     exact hp.fors
-  have l0 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600
-      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) index 0
+  have l0 : Id.run (verifyLayer (m := Id) keccakF1600
+      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take valueBytes) index 0
       (wordValue (ρ (.signed 0))) (spLayerBytes ρ ρl 0)) =
       some (wordValue (ρ (.signed 1))) := by
     rw [t]
     exact hlay 0 (by omega) _ (hp.low 0 (by omega))
-  have l1 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600
-      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) index 1
+  have l1 : Id.run (verifyLayer (m := Id) keccakF1600
+      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take valueBytes) index 1
       (wordValue (ρ (.signed 1))) (spLayerBytes ρ ρl 1)) =
       some (wordValue (ρ (.signed 2))) := by
     rw [t]
     exact hlay 1 (by omega) _ (hp.low 1 (by omega))
-  have l2 : Id.run (Sphincs.OverPermutation.verifyLayer (m := Id) keccakF1600
-      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take HashSig.valueBytes) index 2
+  have l2 : Id.run (verifyLayer (m := Id) keccakF1600
+      (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take valueBytes) index 2
       (wordValue (ρ (.signed 2))) (spLayerBytes ρ ρl 2)) =
-      some (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop HashSig.valueBytes) := by
+      some (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop valueBytes) := by
     rw [t, d]
     exact hlay 2 (by omega) _ hp.top
   exact verifyBytes_of keccakF1600 (by simp [hpl, hrl]) (by simp [length_msgBytes]) (length_spRandBytes ρ)

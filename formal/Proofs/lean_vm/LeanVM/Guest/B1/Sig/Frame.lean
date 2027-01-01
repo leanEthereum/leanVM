@@ -117,16 +117,8 @@ end
 
 /-! ## Values of blocks -/
 
-@[simp] theorem valsList_nil : Stmt.valsList [] = [] := rfl
-
 @[simp] theorem valsList_cons (s : Stmt) (ss : List Stmt) :
     Stmt.valsList (s :: ss) = s.vals ++ Stmt.valsList ss := rfl
-
-@[simp] theorem valsList_append (xs ys : List Stmt) :
-    Stmt.valsList (xs ++ ys) = Stmt.valsList xs ++ Stmt.valsList ys := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [ih]
 
 /-! ## Values of blocks, by the recursors
 
@@ -206,14 +198,6 @@ theorem valsAllA_eq (p : V → Bool) : ∀ as : List (List Stmt), valsAllA p as 
 end
 
 /-! ## Blocks in sequence -/
-
-@[simp] theorem holdsList_cons_atom (a : Atom) (ss : List Stmt) (next : Prop) (kret : List E → Prop)
-    (σ : Val) :
-    Stmt.HoldsList C rd σ (.atom a :: ss) next kret ↔ a.Holds rd σ ∧ Stmt.HoldsList C rd σ ss next kret :=
-  Iff.rfl
-
-@[simp] theorem holdsList_nil (next : Prop) (kret : List E → Prop) (σ : Val) :
-    Stmt.HoldsList C rd σ [] next kret ↔ next := Iff.rfl
 
 /-- What a completeness proof of a block gives: from `σ`, a valuation changing only `lo ..< hi`
 under which the block holds before any true continuation. -/

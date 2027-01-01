@@ -26,6 +26,7 @@ each call's entries (`spLayerPops`) spliced in, are in that order. The names' ru
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open HashSig (Message)
 
 @[expose] public section
 
@@ -36,16 +37,16 @@ def spHintBase : ℕ := 7 + 3 * spTrees
 
 /-- **The signature's hints in the guest's pop order**: the check's pops, each layer's call's three
 entries included. -/
-abbrev sphSegPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) : List Pop :=
+abbrev sphSegPops (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) : List Pop :=
   Prover.sphincsHints pk m σ
 
 /-- **Layer `l`'s call's entries** among the hints, after its path's siblings. -/
-def spLayerPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) (l : ℕ) : List Pop :=
+def spLayerPops (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) (l : ℕ) : List Pop :=
   ((Prover.sphincsHints pk m σ).drop (spHintBase + 4 * l + 1)).take 3
 
 /-- **The names' runs spell the signature's hints**: the check's expected pops, the layers' calls'
 entries spliced in, are the hints. -/
-def HonestPops (ρ : SphName → E) (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) :
+def HonestPops (ρ : SphName → E) (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) :
     Prop :=
   expPops ρ sphEx [spLayerPops pk m σ 0, spLayerPops pk m σ 1, spLayerPops pk m σ 2] = sphSegPops pk m σ
 

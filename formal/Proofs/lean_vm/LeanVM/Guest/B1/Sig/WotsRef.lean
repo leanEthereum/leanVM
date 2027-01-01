@@ -58,6 +58,9 @@ abbrev yT : Tm X := .const (word 0 1)
 /-- `y^2` (`Y_SQ`), as a term. -/
 abbrev y2T : Tm X := .const (word 0 0 1)
 
+/-- `g^(n - 1)`, the bound of a range check below `n`. -/
+def rangeBound (n : ℕ) : E := ofK (addressOfIndex (n - 1))
+
 /-- The closing byte `0x80` in layout `0`'s word `8` (`CLOSE`). -/
 abbrev kClose : Tm X := kn (2 ^ 63)
 
@@ -104,6 +107,13 @@ def wotsChain (c0 tc : Tm X) (val st : ℕ → Tm X) (i d steps : ℕ) : List (C
   (List.range' d (steps - d)).map fun j =>
     if j + 1 = steps then thValue c0 tc (cn (adrsW i j)) (val (j - d)) (streamCells st i) (streamCut i)
     else thValue c0 tc (cn (adrsW i j)) (val (j - d)) [val (j - d + 1)] 0
+
+/-! ## An encoding's word -/
+
+/-- **The encoding's word after digit (or digit group) `i` at the value `v`**, the words before it `encd`: the first
+one's is its constant `c i v`, a later one adds its own to the word before, but for a zero. -/
+def encodeTerm (encd : ℕ → X) (c : ℕ → ℕ → ℕ) (i v : ℕ) : Tm X :=
+  if i = 0 then cn (c i v) else if v = 0 then .v (encd (i - 1)) else .add (.v (encd (i - 1))) (cn (c i v))
 
 /-! ## A key's stream -/
 

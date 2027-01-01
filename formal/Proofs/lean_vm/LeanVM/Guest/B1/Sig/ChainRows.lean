@@ -9,14 +9,15 @@ module
 
 public import LeanVM.Guest.B1.Sig.ThRow
 import Mathlib.Tactic.Set
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # A chain's rows
 
 `wotsChain_iff`: chain `i`'s rows from a digit `d` below the top hold exactly when its start holds a
 value, the words between the steps hold the walk's values (`kWalk`), and the key's stream holds the
-walk's end, cut where the stream cuts value `i`. One direction is what soundness reads, the other what
-the honest words satisfy.
+walk's end, cut where the stream cuts value `i`. Soundness reads one direction at any digit (`wotsChain_sound`), the
+honest words satisfy the other (`wotsChain_complete`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -114,6 +115,37 @@ theorem wotsChain_iff {c0 tc : Tm X} {val st : ℕ → Tm X} {i d steps : ℕ} (
     · rw [(hval k (Nat.le_of_lt hk)).2, ← kWalk_succ]
       exact hw _ (by omega) (by omega)
     · rw [he, (hval n (Nat.le_refl n)).2, kWalk_succ]
+
+/-- **A chain, sound**: value `i` of the key's stream is the walk from the digit to the end, from the chain's value in
+the signature, its hinted start, or, at the top digit, which has no row, the end itself. -/
+theorem wotsChain_sound {c0 tc : Tm X} {val st : ℕ → Tm X} {i d steps : ℕ} (hd : d ≤ steps) {pre : ℕ → List UInt8}
+    (hpre : ∀ j, ThHolds (c0.eval ρ) (tc.eval ρ) (wordN (adrsW i j)) ∧
+      thPre (c0.eval ρ) (tc.eval ρ) (wordN (adrsW i j)) = pre j)
+    (h : Cmd.SatList rd ρ (wotsChain c0 tc val st i d steps)) :
+    streamValue (fun k ↦ (st k).eval ρ) i = kWalk pre d (steps - d)
+      (if d = steps then streamValue (fun k ↦ (st k).eval ρ) i else wordValue ((val 0).eval ρ)) := by
+  split_ifs with h0
+  · rw [h0, Nat.sub_self]
+    rfl
+  · have := ((wotsChain_iff (by omega) (fun j _ ↦ (hpre j).1) fun j _ ↦ (hpre j).2).mp h).2.2
+    rw [streamCells_map] at this
+    conv_lhs => rw [streamValue, this, cutValue_cutWords (streamCut_le i) (length_kWalk (length_wordValue _) _ _)]
+
+/-- **A chain, complete**: its rows hold when its words are its walk's values from `v` and the key's stream holds its
+end. -/
+theorem wotsChain_complete {c0 tc : Tm X} {val st : ℕ → Tm X} {i d steps : ℕ} {pre : ℕ → List UInt8}
+    (hpre : ∀ j, ThHolds (c0.eval ρ) (tc.eval ρ) (wordN (adrsW i j)) ∧
+      thPre (c0.eval ρ) (tc.eval ρ) (wordN (adrsW i j)) = pre j)
+    {v : List UInt8} (hv : v.length = 20) (hval : ∀ k, (val k).eval ρ = valueWord (kWalk pre d k v))
+    (hend : (streamCells st i).map (Tm.eval ρ) = cutWords (streamCut i) (kWalk pre d (steps - d) v)) :
+    Cmd.SatList rd ρ (wotsChain c0 tc val st i d steps) := by
+  by_cases hd : d < steps
+  · have h0 : (val 0).eval ρ = valueWord v := hval 0
+    refine (wotsChain_iff hd (fun j _ ↦ (hpre j).1) fun j _ ↦ (hpre j).2).mpr ?_
+    rw [h0, wordValue_valueWord hv]
+    exact ⟨wordHolds_valueWord hv, fun k _ _ ↦ hval k, hend⟩
+  · rw [wotsChain, Nat.sub_eq_zero_of_le (not_lt.mp hd)]
+    trivial
 
 end
 end LeanVM.Guest.B1.Sig

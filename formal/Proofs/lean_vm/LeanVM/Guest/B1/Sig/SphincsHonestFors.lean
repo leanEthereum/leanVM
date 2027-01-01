@@ -6,7 +6,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsHonest
+public import LeanVM.Guest.B1.Sig.SphincsHonestVerify
+public import LeanVM.Guest.B1.Sig.KeyStreamHonest
+public import LeanVM.Guest.B1.Sig.SphincsFors
 public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -14,13 +16,17 @@ import Mathlib.Tactic.Ring
 /-!
 # FORS, honestly
 
+* `value_sat`, `node_sat`: a hash `Th(P, ADRS, x)` of one value, or of a node's children in the order of a bit, holds
+  when its first three words hold `P ‖ ADRS`, its inputs are their values' words and its output the step's value, cut
+  where a block boundary cuts it (`cutWords`);
 * a FORS tree's node `z` is one step over the prefix `P ‖ ADRS` of its address and its two children
   in the order of its leaf index's bit `z - 1` (`shFors_succ_kstep`), its leaf one step over the
   secret (`shFors_zero`);
 * the prefix's words hold that address (`forsPre`), word `2` the arm's constant and the hinted `fq`
   (`forsLow_a`);
 * so every node's row holds (`forsNode_row`, `forsLeaf_row`), the root's writing its value into the
-  FORS key's stream (`roots_cells`).
+  FORS key's stream (`roots_cells`);
+* the FORS key's rows hash `P ‖ ADRS ‖ roots` (`shKeyInput`) over that stream (`forsKey_sat`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -28,61 +34,62 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
   LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation
+open HashSig (Message address)
 
 @[expose] public section
 
+/-! ## The hashes' rows -/
+
+/-- **A hash of one value holds** when its output is the step's value. -/
+theorem value_sat {X : Type} {rd : Reader} {ρ : X → E} {c0 t a x : Tm X} {outs : List (Tm X)} {cut : ℕ}
+    {pre W : List UInt8} (hpre : ThHolds (c0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
+      thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ) = pre)
+    (hW : W.length = 20) (hx : x.eval ρ = valueWord W) (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p)
+    (ho : outs.length = if cut = 0 then 1 else 2) (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre W)) :
+    (thValue c0 t a x outs cut).Sat rd ρ := by
+  rw [thValue_iff hc ho, hx, hpre.2, wordValue_valueWord hW, hout]
+  exact ⟨hpre.1, wordHolds_valueWord hW, rfl⟩
+
+/-- **A node's hash holds** when its output is the step's value over its children, in the order of
+`bit`. -/
+theorem node_sat {rd : Reader} {ρ : SphName → E} {t a x s : Tm SphName} {outs : List (Tm SphName)} {cut bit : ℕ}
+    {pre W Y : List UInt8} (hpre : ThHolds (spC0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
+      thPre (spC0.eval ρ) (t.eval ρ) (a.eval ρ) = pre)
+    (hW : W.length = 20) (hY : Y.length = 20) (hx : x.eval ρ = valueWord W) (hs : s.eval ρ = valueWord Y)
+    (hc : cut = 0 ∨ ∃ p : Fin 5, cut = packOffset p) (ho : outs.length = if cut = 0 then 1 else 2)
+    (hout : outs.map (Tm.eval ρ) = cutWords cut (kstep pre (nodeOrder bit W Y))) :
+    (spNode t a bit x s outs cut).Sat rd ρ := by
+  rw [spNode_iff hc ho, hx, hs, hpre.2, wordValue_valueWord hW, wordValue_valueWord hY, hout]
+  exact ⟨hpre.1, ⟨wordHolds_valueWord hW, wordHolds_valueWord hY⟩, rfl⟩
+
 section Fors
 
-variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
+variable {pk : Sphincs.PublicKey} {m : Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
 /-! ## The nodes' values -/
 
-/-- **A FORS node is one step.** -/
-theorem forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : List UInt8}
-    (hx : x.length ≤ 40) :
-    Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
-      kstep (P ++ HashSig.address 0 tree 3 leaf z (c * 2 ^ (10 - z) + i)) x := by
-  show Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P _ x) = _
-  refine sp_th_kstep ?_
-  simp [HashSig.address, hP]
-  omega
-
 theorem shFors_zero {ch : ℕ} (hch : ch < 17) :
-    shFors pk m σ ch 0 = kstep (shP pk ++ HashSig.address 0 (shTree pk m σ) 3 (shLeaf pk m σ) 0
+    shFors pk m σ ch 0 = kstep (shP pk ++ address 0 (shTreeL pk m σ 0) AddressType.forsTree (shLeafL pk m σ 0) 0
       (ch * 2 ^ 10 + shS pk m σ ch)) (shSec σ ch) := by
-  show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 _ _ _ ch 0 _ _) = _
-  rw [forsNode_kstep length_shP _ _ _ _ _ (by rw [length_shSec hch]; norm_num)]
+  show Id.run (forsNode (m := Id) keccakF1600 _ _ _ ch 0 _ _) = _
+  exact forsNode_kstep length_shP _ _ _ _ _ (by rw [length_shSec hch]; norm_num)
 
 theorem shFors_succ_kstep {ch z : ℕ} (hch : ch < 17) (hz : z < 10) :
-    shFors pk m σ ch (z + 1) = kstep (shP pk ++ HashSig.address 0 (shTree pk m σ) 3 (shLeaf pk m σ) (z + 1)
-      (ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1)))
+    shFors pk m σ ch (z + 1) = kstep
+      (shP pk ++ address 0 (shTreeL pk m σ 0) AddressType.forsTree (shLeafL pk m σ 0) (z + 1)
+        (ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1)))
       (if shS pk m σ ch / 2 ^ z % 2 = 0 then shFors pk m σ ch z ++ shFsib σ ch z
         else shFsib σ ch z ++ shFors pk m σ ch z) := by
-  show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 _ _ _ ch (z + 1) _ _) = _
+  show Id.run (forsNode (m := Id) keccakF1600 _ _ _ ch (z + 1) _ _) = _
   rw [forsNode_kstep length_shP _ _ _ _ _]
   · rfl
-  · have h1 := length_forsAt (P := shP pk) (tree := shTree pk m σ) (leaf := shLeaf pk m σ) (ch := ch)
+  · have h1 := length_forsAt (P := shP pk) (tree := shTreeL pk m σ 0) (leaf := shLeafL pk m σ 0) (ch := ch)
       (s := shS pk m σ ch) (sib := shFsib σ ch) (sec := shSec σ ch) z
     have h2 := length_shFsib (σ := σ) hch hz
     split_ifs <;> simp [h1, h2]
 
 /-! ## The prefix cells -/
-
-theorem rho_c0 : (spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p) = eOfNat192 (leNat (shP pk) % 2 ^ 128) :=
-  spC0_eval (ρ := sphHonest pk m σ rd bb p) (fun _ _ => rfl)
-
-theorem rho_h4 : sphHonest pk m σ rd bb p (.h 4) = eOfNat192 (leNat (shP pk) / 2 ^ 128) :=
-  h4_eval (ρ := sphHonest pk m σ rd bb p) (fun _ _ => rfl)
-
-theorem rho_tf : (spTf : Tm SphName).eval (sphHonest pk m σ rd bb p) =
-    eOfNat192 (addrWord1 (leNat (shP pk) / 2 ^ 128) 0 (shTree pk m σ) 3 (shLeaf pk m σ)) := by
-  rw [shTree_eq, shLeaf_eq]
-  exact tf_eval rho_h4 shP4_lt shHx_idx shTop_lt shL0_lt shL1_lt
-
-theorem rho_tr : (spTr : Tm SphName).eval (sphHonest pk m σ rd bb p) =
-    eOfNat192 (addrWord1 (leNat (shP pk) / 2 ^ 128) 0 (shTree pk m σ) 4 (shLeaf pk m σ)) := by
-  rw [shTree_eq, shLeaf_eq]
-  exact tr_eval rho_h4 shP4_lt shHx_idx shTop_lt shL0_lt shL1_lt
 
 /-- **A FORS node's prefix holds `P ‖ ADRS`** of its address, when its word `2` is
 `adrs_words(z, W3)`. -/
@@ -92,8 +99,8 @@ theorem forsPre {a : Tm SphName} {z W3 : ℕ} (hz : z < 256)
         ((spTf : Tm SphName).eval (sphHonest pk m σ rd bb p)) (a.eval (sphHonest pk m σ rd bb p)) ∧
       thPre ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p))
         ((spTf : Tm SphName).eval (sphHonest pk m σ rd bb p)) (a.eval (sphHonest pk m σ rd bb p)) =
-        shP pk ++ HashSig.address 0 (shTree pk m σ) 3 (shLeaf pk m σ) z W3 :=
-  thPre_adr length_shP (by norm_num) shTree_lt (by norm_num) hz rho_c0 rho_tf ha
+        shP pk ++ address 0 (shTreeL pk m σ 0) AddressType.forsTree (shLeafL pk m σ 0) z W3 :=
+  ha ▸ (spForsType_eq ▸ (sh_key_words (l := 0) (by decide)).row (by decide) hz W3 :)
 
 /-! ## The rows -/
 
@@ -158,13 +165,10 @@ theorem forsLow_rows {ch b : ℕ} (hch : ch < 17) (hb : b = shS pk m σ ch % 32)
 
 /-! ### The accumulators -/
 
-theorem acc_hA : ∀ q < 2, ∀ s < 39, spWrites q s = true →
-    sphHonest pk m σ rd bb p (.acc q s) =
-      wordN (xorL ((List.range (s + 1)).map fun j => spCst j (shKv pk m σ j) q)) := fun _ _ _ _ _ => rfl
-
 theorem acc_sat {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s = true) :
     (spAccEq q s (spCst s (shKv pk m σ s) q)).Sat rd (sphHonest pk m σ rd bb p) :=
-  acc_step (ρ := sphHonest pk m σ rd bb p) (kv := shKv pk m σ) shKv_lt acc_hA s hs q hq hw
+  (spAccTerm_eval hq hs hw (c := fun j => spCst j (shKv pk m σ j) q)
+    (fun j hj h => spCst_zero j hj _ (shKv_lt j hj) q hq h) fun _ _ _ => rfl).symm
 
 theorem spWrites_fors : ∀ ch < 17, spCellOf ch < 2 ∧ spWrites (spCellOf ch) (2 * ch) = true ∧
     (spCrosses ch = true → spCellOf ch + 1 < 2 ∧ spWrites (spCellOf ch + 1) (2 * ch) = true) ∧
@@ -253,14 +257,6 @@ theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch /
     · simp only [spHeight_eq, hz10, ↓reduceIte]
       exact forsNode_row hch (by omega) (by omega) ha hbit (.inl rfl) rfl rfl
 
-/-- **A `match` holds at the arm `a`** its scrutinee `g^a` names. -/
-theorem match_arm' {Y : Type} {ρ' : Y → E} {c : Tm Y} {arms : List (List (Cmd Y))} {a : ℕ}
-    (ha : a < arms.length) (hc : c.eval ρ' = Prover.count a) (h : Cmd.SatList rd ρ' arms[a]) :
-    Cmd.Sat rd ρ' (.match_ c arms) := by
-  show Cmd.SatArms rd ρ' _ 0 arms
-  rw [Cmd.satArms_iff]
-  exact ⟨a, ha, by rw [hc, count_eq, Nat.zero_add], h⟩
-
 theorem spArms_eq : spArms = 32 := rfl
 
 /-- **A FORS tree's high arm holds**: its rows and its accumulator. -/
@@ -280,20 +276,29 @@ theorem forsTree_sat {ch : ℕ} (hch : ch < 17) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) (spForsTree ch) := by
   have hs := shS_lt_1024 (pk := pk) (m := m) (σ := σ) hch
   refine ⟨?_, ?_, trivial⟩
-  · refine match_arm' (a := shS pk m σ ch % 32) (by simp [spArms_eq]; omega) ?_ ?_
+  · refine match_honest (a := shS pk m σ ch % 32) (by simp [spArms_eq]; omega) ?_ ?_
     · show Prover.count (shFw pk m σ (2 * ch)) = _
       unfold shFw
       rw [ite_eq_left (by omega), show 2 * ch / 2 = ch by omega]
       norm_num
     · rw [List.getElem_map, List.getElem_range]
       exact forsLowArm_sat hch rfl
-  · refine match_arm' (a := shS pk m σ ch / 32) (by simp [spArms_eq]; omega) ?_ ?_
+  · refine match_honest (a := shS pk m σ ch / 32) (by simp [spArms_eq]; omega) ?_ ?_
     · show Prover.count (shFw pk m σ (2 * ch + 1)) = _
       unfold shFw
       rw [ite_eq_right (by omega), show (2 * ch + 1) / 2 = ch by omega]
       norm_num
     · rw [List.getElem_map, List.getElem_range]
       exact forsHighArm_sat hch rfl
+
+/-! ## The FORS key -/
+
+/-- **The FORS key's rows hold.** -/
+theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey :=
+  streamHash_hinted (values := shRoots pk m σ) streamOk_17 (by simp [shRoots, Sphincs.forsTreeCount])
+    length_of_mem_shRoots
+    (spRootsType_eq ▸ (sh_key_words (l := 0) (by decide)).row_zero (by decide) :)
+    (fun _ => rfl) (fun _ => rfl) rfl
 
 end Fors
 

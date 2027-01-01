@@ -18,9 +18,10 @@ import Mathlib.Tactic.Ring
 
 Word `1` of a hash of `verify_lean_sphincs` sums the claim's hint, constants and the hinted pieces of the
 index. When the pieces are an index's (`IdxHx`: its two lower leaves and the parts of its top leaf), it is
-the number `addrWord1` of the layer, the tree and the key pair (`tc0_eval`, `tk0_eval`, `tl0_eval`,
-`tf_eval` and the like). Word `2` of a node is its arm's constant plus the hinted words of the windows
-above: `forsLow_a` for a FORS tree, `topA` for the top layer's path. Both directions read these: a
+the number `addrWord1` of the layer, the tree and the key pair (`tc0_eval`, `tk0_eval` and the like), so that words
+`0` and `1` are a layer's at its position in the index (`layer_key_words`, `layer_tree_words`). Word `2` of a node is
+its arm's constant plus the hinted words of the windows above: `forsLow_a` for a FORS tree, `topA` for the top layer's
+path. A digest cell's accumulator is the sum of the steps' constants (`spAccTerm_eval`). Both directions read these: a
 verifying run's pieces are an index's (`sp_hx_idx`), and so are an honest prover's (`shHx_idx`).
 -/
 
@@ -29,6 +30,7 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
   LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation
 
 @[expose] public section
 
@@ -108,9 +110,6 @@ theorem wordN_mul_eOfNat192 {s v : ℕ} (hs : s < 192) (h : 2 ^ (s % 64) * v < 2
   have hv : v < 2 ^ 64 := lt_of_le_of_lt (Nat.le_mul_of_pos_left v (Nat.two_pow_pos _)) h
   rw [wordN_eq, eOfNat192_of_lt hv]
   exact coordBasis_mul_eOfNat hs h
-
-theorem xor_pow {s r : ℕ} (hr : r < 2 ^ s) : r ^^^ 2 ^ s = r + 2 ^ s := by
-  simpa using xor_lt_mul (s := s) (q := 1) hr
 
 theorem hi_xor {top : ℕ} (ht : top < 2 ^ 20) :
     topPart top 0 / 2 ^ 16 % 256 * 2 ^ 56 ^^^ topPart top 1 / 2 ^ 16 % 256 * 2 ^ 56 ^^^
@@ -204,45 +203,114 @@ theorem tk2_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 
   congr 1
   ring
 
-/-- **The FORS rows' word `1`** (`tf`): the bottom key pair's, of type `3`. -/
-theorem tf_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
-    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl0 : l0 < 32) (hl : l1 < 32) :
-    (spTf : Tm SphName).eval ρ = eOfNat192 (addrWord1 p4 0 (32 * top + l1) 3 l0) := by
-  have e : (spTf : Tm SphName).eval ρ = (spTk 0 : Tm SphName).eval ρ + wordN spForsType := rfl
-  rw [e, tk0_eval hp4 hp hx ht hl0 hl, show spForsType = 3 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
-
-/-- **The FORS key's word `1`** (`spTr`): the bottom key pair's, of type `4`. -/
-theorem tr_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
-    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl0 : l0 < 32) (hl : l1 < 32) :
-    (spTr : Tm SphName).eval ρ = eOfNat192 (addrWord1 p4 0 (32 * top + l1) 4 l0) := by
-  have e : (spTr : Tm SphName).eval ρ = (spTk 0 : Tm SphName).eval ρ + wordN spRootsType := rfl
-  rw [e, tk0_eval hp4 hp hx ht hl0 hl, show spRootsType = 4 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
-
-/-- **The bottom layer's path's word `1`**: the tree `32 top + l1`, of type `2`, at key pair zero. -/
-theorem tl0_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
-    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) (hl : l1 < 32) :
-    (spTl 0 : Tm SphName).eval ρ = eOfNat192 (addrWord1 p4 0 (32 * top + l1) 2 0) := by
-  have e : (spTl 0 : Tm SphName).eval ρ = (spTc 0 : Tm SphName).eval ρ + wordN spTreeType := rfl
-  rw [e, tc0_eval hp4 hp hx ht hl, show spTreeType = 2 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
-
-/-- **The middle layer's path's word `1`**: the tree `top`, of type `2`, at key pair zero. -/
-theorem tl1_eval {p4 l0 l1 top : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32)
-    (hx : IdxHx ρ l0 l1 top) (ht : top < 2 ^ 20) :
-    (spTl 1 : Tm SphName).eval ρ = eOfNat192 (addrWord1 p4 1 top 2 0) := by
-  have e : (spTl 1 : Tm SphName).eval ρ = (spTc 1 : Tm SphName).eval ρ + wordN spTreeType := rfl
-  rw [e, tc1_eval hp4 hp hx ht, show spTreeType = 2 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
-
 /-- **The top layer's word `1`** at type and key pair zero, `h[4] + 2^33`: the tree `0`. -/
 theorem tb2_eval {p4 : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32) :
     ρ (.h 4) + word (2 ^ 33) 0 = eOfNat192 (addrWord1 p4 2 0 0 0) := by
   rw [hp4, word_eq0 (by norm_num), ← eOfNat192_xor, xor_pow (by omega), addrWord1, be4_zero,
     show p4 + 2 ^ 33 = p4 + 2 ^ 32 * 2 + 2 ^ 72 * 0 + 2 ^ 104 * 0 + 2 ^ 112 * 0 by ring]
 
-/-- **The top layer's path's word `1`**: the tree `0`, of type `2`, at key pair zero. -/
-theorem tl2_eval {p4 : ℕ} (hp4 : ρ (.h 4) = eOfNat192 p4) (hp : p4 < 2 ^ 32) :
-    (spTl 2 : Tm SphName).eval ρ = eOfNat192 (addrWord1 p4 2 0 2 0) := by
-  have e : (spTl 2 : Tm SphName).eval ρ = ρ (.h 4) + word (2 ^ 33) 0 + wordN spTreeType := rfl
-  rw [e, tb2_eval hp4 hp, show spTreeType = 2 * 2 ^ 104 from rfl, addType hp (by norm_num) (by norm_num)]
+/-! ## A layer's words, at its position in the index -/
+
+theorem sp_position0 (I : ℕ) : Sphincs.position I 0 = (I / 2 ^ 5, I % 2 ^ 5) := by
+  simp [Sphincs.position, Sphincs.layerHeights]
+
+theorem sp_position1 (I : ℕ) : Sphincs.position I 1 = (I / 2 ^ 10, I / 2 ^ 5 % 2 ^ 5) := by
+  simp [Sphincs.position, Sphincs.layerHeights, Nat.div_div_eq_div_mul]
+
+theorem sp_position2 {I : ℕ} (h : I < 2 ^ 30) : Sphincs.position I 2 = (0, I / 2 ^ 10) := by
+  simp [Sphincs.position, Sphincs.layerHeights, Nat.div_div_eq_div_mul]
+  constructor <;> omega
+
+/-- A path's hashes' word `1` without its type, `spTl l = spTb l + SP_TREE_TYPE`: the layer's at key pair
+`0`, the top tree `0`. -/
+def spTb (l : ℕ) : Tm SphName := if l = 2 then .add (spH 4) (kn (2 ^ 33)) else spTc l
+
+theorem spTreeType_eq : spTreeType = AddressType.tree * 2 ^ 104 := by
+  simp only [spTreeType, AddressType.tree]
+  decide +kernel
+
+theorem spTl_eval (l : ℕ) :
+    (spTl l).eval ρ = (spTb l).eval ρ + wordN (AddressType.tree * 2 ^ 104) := by
+  rw [← spTreeType_eq]
+  unfold spTl spTb
+  split <;> rfl
+
+section Layer
+
+variable {h : Hint} {rn I l : ℕ} (hw : h.Words (fun k => ρ (.h k)) (ρ (.rnd 1)) rn) (ho : h.Ok) (hI : I < 2 ^ 30)
+  (hx : IdxHx ρ (I % 2 ^ 5) (I / 2 ^ 5 % 2 ^ 5) (I / 2 ^ 10)) (hl : l < 3)
+
+include hw ho hI hx hl
+
+/-- **A layer's key's words** `0` and `1`, at the layer's position in the index `I`. -/
+theorem layer_key_words : HashWords (spC0.eval ρ) ((spTk l).eval ρ) h.pBytes l (Sphincs.position I l).1
+    (Sphincs.position I l).2 := by
+  have hp := ho.p 4 (by decide)
+  have h4 : ρ (.h 4) = eOfNat192 (h.p 4) := (hw.p 4 (by decide)).trans (word_eq0 (by omega))
+  refine hw.hashWords ho (by omega) ?_ ?_ <;> interval_cases l
+  · rw [sp_position0]; show I / 2 ^ 5 < _; omega
+  · rw [sp_position1]; show I / 2 ^ 10 < _; omega
+  · rw [sp_position2 hI]; norm_num
+  · rw [sp_position0, tk0_eval h4 hp hx (by omega) (by omega) (by omega),
+      show 32 * (I / 2 ^ 10) + I / 2 ^ 5 % 2 ^ 5 = I / 2 ^ 5 by omega]
+  · rw [sp_position1]; exact tk1_eval h4 hp hx (by omega) (by omega)
+  · rw [sp_position2 hI]; exact tk2_eval h4 hp hx (by omega)
+
+/-- **A layer's path's words** `0` and `1`, its key pair zero. -/
+theorem layer_tree_words : HashWords (spC0.eval ρ) ((spTb l).eval ρ) h.pBytes l (Sphincs.position I l).1 0 := by
+  have hp := ho.p 4 (by decide)
+  have h4 : ρ (.h 4) = eOfNat192 (h.p 4) := (hw.p 4 (by decide)).trans (word_eq0 (by omega))
+  refine hw.hashWords ho (by omega) ?_ ?_ <;> interval_cases l
+  · rw [sp_position0]; show I / 2 ^ 5 < _; omega
+  · rw [sp_position1]; show I / 2 ^ 10 < _; omega
+  · rw [sp_position2 hI]; norm_num
+  · rw [sp_position0]
+    refine (tc0_eval h4 hp hx (by omega) (by omega)).trans ?_
+    rw [show 32 * (I / 2 ^ 10) + I / 2 ^ 5 % 2 ^ 5 = I / 2 ^ 5 by omega]
+  · rw [sp_position1]; exact tc1_eval h4 hp hx (by omega)
+  · rw [sp_position2 hI]; exact tb2_eval h4 hp
+
+end Layer
+
+/-! ## The accumulators -/
+
+/-- `spAccLast q s` is the last step before `s` that writes cell `q`. -/
+def spLastOk (q s : ℕ) : Bool :=
+  match spAccLast q s with
+  | none => (List.range s).all fun j => !spWrites q j
+  | some s' => decide (s' < s) && spWrites q s' && (List.range' (s' + 1) (s - s' - 1)).all fun j => !spWrites q j
+
+theorem spLastOk_all : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOk q s = true := by decide +kernel
+
+/-- **An accumulator's term is its constants' sum** up to its step, when the accumulators before it are theirs and the
+steps that do not write the cell have the constant zero. -/
+theorem spAccTerm_eval {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s = true) {c : ℕ → ℕ}
+    (hz : ∀ j < 39, spWrites q j = false → c j = 0)
+    (hA : ∀ j < s, spWrites q j = true → ρ (.acc q j) = wordN (xorL ((List.range (j + 1)).map c))) :
+    (spAccTerm q s (c s)).eval ρ = wordN (xorL ((List.range (s + 1)).map c)) := by
+  have hok := spLastOk_all q hq s hs hw
+  rw [xorL_range_succ]
+  cases hl : spAccLast q s with
+  | none =>
+    simp only [spLastOk, hl, List.all_eq_true, List.mem_range, Bool.not_eq_eq_eq_not, Bool.not_true] at hok
+    have h0 := xorL_range_skip c 0 s fun j _ hj => hz j (by omega) (hok j (by omega))
+    simp only [Nat.zero_add, List.range_zero, List.map_nil] at h0
+    rw [h0]
+    simp only [spAccTerm, hl, Tm.eval, xorL, List.foldr_nil, Nat.zero_xor]
+  | some s' =>
+    simp only [spLastOk, hl, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range'_1,
+      Bool.not_eq_eq_eq_not, Bool.not_true] at hok
+    obtain ⟨⟨hlt, hw'⟩, hmid⟩ := hok
+    have hskip := xorL_range_skip c (s' + 1) (s - s' - 1) fun j h1 h2 => hz j (by omega) (hmid j ⟨h1, h2⟩)
+    rw [show s' + 1 + (s - s' - 1) = s by omega] at hskip
+    rw [hskip]
+    simp only [spAccTerm, hl]
+    split
+    · rename_i h0
+      rw [h0, Nat.xor_zero]
+      exact hA s' hlt hw'
+    · simp only [Tm.eval]
+      rw [hA s' hlt hw', wordN_add]
 
 /-! ## A node's address words -/
 

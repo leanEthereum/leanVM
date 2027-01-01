@@ -60,8 +60,8 @@ theorem sp_fors_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
       ρ (.acc (spCellOf ch) (2 * ch + 1)) =
         (spAccTerm (spCellOf ch) (2 * ch + 1) (spMdBits ch 1 (spFwArm ρ (2 * ch + 1)) (spCellOf ch))).eval ρ := by
   simp only [spForsTree, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
-  obtain ⟨hlo, hl⟩ := sp_match_arm (by decide) h.1
-  obtain ⟨hho, hh⟩ := sp_match_arm (by decide) h.2
+  obtain ⟨hlo, -, hl⟩ := dispatch_arm (by decide) h.1
+  obtain ⟨hho, -, hh⟩ := dispatch_arm (by decide) h.2
   simp only [spForsLowArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true,
     Cmd.Sat, Tm.eval] at hl
   simp only [spForsHighArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true,
@@ -73,14 +73,6 @@ theorem sp_fors_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
   exact h2
 
 /-! ## The accumulators -/
-
-/-- `spAccLast q s` is the last step before `s` that writes cell `q`. -/
-def spLastOk (q s : ℕ) : Bool :=
-  match spAccLast q s with
-  | none => (List.range s).all fun j => !spWrites q j
-  | some s' => decide (s' < s) && spWrites q s' && (List.range' (s' + 1) (s - s' - 1)).all fun j => !spWrites q j
-
-theorem spLastOk_all : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOk q s = true := by decide +kernel
 
 theorem spCrosses_eq : ∀ ch < 17, spCrosses ch = ((10 * ch + 9) / 128 != 10 * ch / 128) := by decide
 
@@ -94,30 +86,7 @@ theorem sp_acc_chain {q : ℕ} (hq : q < 2) {c : ℕ → ℕ}
   induction s using Nat.strong_induction_on with
   | _ s ih =>
   intro hs hw
-  have hok := spLastOk_all q hq s hs hw
-  rw [hA s hs hw, xorL_range_succ]
-  cases hl : spAccLast q s with
-  | none =>
-    simp only [spLastOk, hl, List.all_eq_true, List.mem_range, Bool.not_eq_eq_eq_not, Bool.not_true] at hok
-    have h0 := xorL_range_skip c 0 s fun j _ hj => hz j (by omega) (hok j (by omega))
-    simp only [Nat.zero_add, List.range_zero, List.map_nil] at h0
-    rw [h0]
-    simp only [spAccTerm, hl, Tm.eval, xorL, List.foldr_nil, Nat.zero_xor]
-  | some s' =>
-    simp only [spLastOk, hl, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range'_1,
-      Bool.not_eq_eq_eq_not, Bool.not_true] at hok
-    obtain ⟨⟨hlt, hw'⟩, hmid⟩ := hok
-    have hprev := ih s' hlt (by omega) hw'
-    have hskip := xorL_range_skip c (s' + 1) (s - s' - 1) fun j h1 h2 => hz j (by omega) (hmid j ⟨h1, h2⟩)
-    rw [show s' + 1 + (s - s' - 1) = s by omega] at hskip
-    rw [hskip]
-    simp only [spAccTerm, hl]
-    split
-    · rename_i h0
-      rw [h0, Nat.xor_zero]
-      exact hprev
-    · simp only [Tm.eval]
-      rw [hprev, wordN_add]
+  rw [hA s hs hw, spAccTerm_eval hq hs hw hz fun j hj hw' => ih j hj (by omega) hw']
 
 /-- A late step's accumulator term in cell `1`: the accumulator before plus the constant. -/
 theorem spAccTerm_late {s v : ℕ} (hs : 27 ≤ s) :
@@ -205,11 +174,6 @@ theorem sp_acc_eqs (hs : Cmd.SatList rd ρ sphincsRef) :
 
 /-! ## The hinted bits -/
 
-theorem spBound64_eq : bound64W = ofK (addressOfIndex 63) := by decide +kernel
-theorem spBound128_eq : bound128W = ofK (addressOfIndex 127) := by decide +kernel
-theorem spBound8_eq : bound8W = ofK (addressOfIndex 7) := by decide +kernel
-theorem spBound256_eq : bound256W = ofK (addressOfIndex 255) := by decide +kernel
-
 /-- **A range check below `n ≤ 256`** on a memory image: `x` is `g` to its exponent, below `n`. -/
 theorem sp_range_sound {rd : Reader} (hr : ImageReader rd) {x y t1 t2 : E} {n : ℕ} (hn1 : 1 ≤ n)
     (hn : n ≤ 256) (h1 : LoadHolds rd x 0 t1) (hk : ofK (addressOfIndex (n - 1)) = x * y)
@@ -248,11 +212,9 @@ theorem sp_byteBits_read {rd : Reader} {bb : E} (hb : ByteBits rd bb) {e : ℕ} 
 the word of its exponent. -/
 theorem sp_byte_n {X : Type} {rd : Reader} {ρ : X → E} (hr : ImageReader rd)
     {x y t1 t2 d bb : Tm X} (hb : ByteBits rd (bb.eval ρ)) {n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 256)
-    {bw : E} (hbw : bw = ofK (addressOfIndex (n - 1)))
-    (h1 : (Cmd.range x y t1 t2 (.const bw)).Sat rd ρ) (h2 : (Cmd.load d (.mul bb x) 0).Sat rd ρ) :
+    (h1 : (Cmd.range x y t1 t2 (.const (rangeBound n))).Sat rd ρ) (h2 : (Cmd.load d (.mul bb x) 0).Sat rd ρ) :
     logG (x.eval ρ) n < n ∧ d.eval ρ = word (logG (x.eval ρ) n) 0 := by
   obtain ⟨a, b, c⟩ := h1
-  simp only [Tm.eval, hbw] at b
   obtain ⟨hlt, hx⟩ := sp_range_sound hr hn1 hn a b c
   refine ⟨hlt, sp_byteBits_read hb (by omega) ?_⟩
   rw [← hx]
@@ -268,15 +230,15 @@ theorem sp_junks (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb :
   simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
     and_true] at hpro
   obtain ⟨⟨⟨⟨⟨-, hjr⟩, -⟩, -⟩, -⟩, -⟩ := hpro
-  simp only [spJunkRanges, Cmd.satList_cons, Cmd.satList_nil, and_true] at hjr
-  obtain ⟨r1, r2, r3, r4⟩ := hjr
+  simp only [spJunkRanges, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil, and_true] at hjr
+  have r := fun i (hi : i < 4) => hjr i (Nat.zero_le _) hi
   simp only [spDigest, spJunkByte, Cmd.satList_cons, Cmd.satList_nil, and_true] at hdig
   obtain ⟨-, l2, l3, l4, l1, -⟩ := hdig
   have hb' : ByteBits rd ((sv .bb).eval ρ) := hb
-  obtain ⟨n1, e1⟩ := sp_byte_n (n := 256) hr hb' (by omega) le_rfl spBound256_eq r1 l1
-  obtain ⟨n2, e2⟩ := sp_byte_n (n := 64) hr hb' (by omega) (by omega) spBound64_eq r2 l2
-  obtain ⟨n3, e3⟩ := sp_byte_n (n := 128) hr hb' (by omega) (by omega) spBound128_eq r3 l3
-  obtain ⟨n4, e4⟩ := sp_byte_n (n := 8) hr hb' (by omega) (by omega) spBound8_eq r4 l4
+  obtain ⟨n1, e1⟩ := sp_byte_n (n := 256) hr hb' (by decide) (by decide) (r 0 (by decide)) l1
+  obtain ⟨n2, e2⟩ := sp_byte_n (n := 64) hr hb' (by decide) (by decide) (r 1 (by decide)) l2
+  obtain ⟨n3, e3⟩ := sp_byte_n (n := 128) hr hb' (by decide) (by decide) (r 2 (by decide)) l3
+  obtain ⟨n4, e4⟩ := sp_byte_n (n := 8) hr hb' (by decide) (by decide) (r 3 (by decide)) l4
   obtain ⟨n0, h0, e0⟩ := (sp_range_words hs).2.2.1
   exact ⟨_, _, _, _, n0, n1, n2, n3, n4, h0, e1, e2, e3, e4, e0⟩
 
@@ -381,27 +343,11 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd
 
 /-! ## From the cells to the index and the FORS leaves -/
 
-theorem spU8 (N k : ℕ) : UInt8.ofNat (N / 256 ^ k) = UInt8.ofNat (N / 2 ^ (8 * k) % 256) := by
-  apply UInt8.toNat_inj.mp
-  rw [UInt8.toNat_ofNat', UInt8.toNat_ofNat', Nat.mod_mod, show (256 : ℕ) ^ k = 2 ^ (8 * k) by
-    rw [pow_mul]; norm_num]
-
 /-- **The two cells of numbers spell the digest's bytes**. -/
 theorem cellBytes_wordN_pair (N0 N1 : ℕ) :
     (cellBytes (wordN N0)) ++ (cellBytes (wordN N1)) = spDigestBytes N0 N1 := by
-  have hc : ∀ n, cellBytes (wordN n) = leBytes n 16 := fun n => by
-    rw [← firstBytes_sixteen, firstBytes_wordN _ (by norm_num)]
-  rw [hc, hc, show spDigestBytes N0 N1 = (List.range 32).map (fun k =>
-    UInt8.ofNat ((if k < 16 then N0 else N1) / 2 ^ (8 * (k % 16)) % 256)) from rfl]
-  refine List.ext_getElem (by simp) fun k h1 h2 => ?_
-  have hk32 : k < 32 := by simpa using h2
-  simp only [List.getElem_map, List.getElem_range]
-  by_cases hk : k < 16
-  · rw [List.getElem_append_left (by simpa using hk), getElem_leBytes, ite_eq_left hk, Nat.mod_eq_of_lt hk]
-    exact spU8 N0 k
-  · rw [List.getElem_append_right (by simpa using hk), getElem_leBytes, ite_eq_right hk,
-      length_leBytes, show k % 16 = k - 16 by omega]
-    exact spU8 N1 (k - 16)
+  rw [← firstBytes_sixteen, ← firstBytes_sixteen, firstBytes_wordN _ (by norm_num), firstBytes_wordN _ (by norm_num)]
+  rfl
 
 /-- **The digest's cells give the windows' index and the FORS trees' leaves.** -/
 theorem sp_md_cells (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd)

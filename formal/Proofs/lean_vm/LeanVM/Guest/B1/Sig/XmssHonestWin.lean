@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.XmssHonestWin
 
-  `verify_lean_xmss`'s four windows at the honest words: the range checks, the dispatches, the
-  nodes' rows, the `q` pins and the `his` writes.
+  `verify_lean_xmss`'s four windows at the honest words (the range checks, the dispatches, the nodes' rows,
+  the `q` pins and the `his` writes), and with them all its commands.
 -/
 
 module
@@ -20,13 +20,16 @@ the four windows' commands hold. Window `w`'s dispatch takes the arm of `e / 2^(
 eight nodes' rows read node `z - 1`'s word and sibling `z - 1`'s and write node `z`'s, the last the
 root's; its `q` cells are the hinted ones (`xh_lxQ`: entry `z` of window `u`'s part of the leaf index,
 `indexWord`, is the arm's `adrs_words(0, v)`); `his[w]` is as the arm writes it.
+
+`xmssRef_honest`: with the claim's cells at the pointer too, every command of `xmssRef` holds: the prologue
+(`XmssHonestP`), the groups and the key (`XmssHonestG`) and the windows.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open HashSig LeanXmss
+open HashSig LeanXmss LeanVM.Node
 open LeanVM.Guest.Prover
 
 @[expose] public section
@@ -130,7 +133,7 @@ theorem xh_node (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafI
   unfold xNode
   split
   · rename_i h32
-    rw [xdWords.root_eval, xdHint_rootBytes, h32, (xd_check pk e m sig hv hidx).2]
+    rw [xdWords.root_eval, Hint.ofBytes_rootBytes xd_len_root, h32, (xd_check pk e m sig hv hidx).2]
   · rfl
 
 /-- **Node `8 w + s`'s row holds** in the arm window `w` takes. -/
@@ -146,10 +149,10 @@ theorem xh_node_cmd (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.l
   -- the words of node `u` and of its sibling hold their values
   have hcur : WordHolds 20 ((Tm.v (.cur u)).eval (xHonestAt rd p pk e m sig)) ∧
       wordValue ((Tm.v (.cur u)).eval (xHonestAt rd p pk e m sig)) = xdNode pk e m sig u :=
-    holds_valueWord (length_xdNode pk e m sig u)
+    ⟨wordHolds_valueWord (length_xdNode pk e m sig u), wordValue_valueWord (length_xdNode pk e m sig u)⟩
   have hsib : WordHolds 20 ((Tm.v (.sib u)).eval (xHonestAt rd p pk e m sig)) ∧
       wordValue ((Tm.v (.sib u)).eval (xHonestAt rd p pk e m sig)) = xdSib sig u :=
-    holds_valueWord (length_xdSib sig (by omega))
+    ⟨wordHolds_valueWord (length_xdSib sig (by omega)), wordValue_valueWord (length_xdSib sig (by omega))⟩
   have hn : (xNode (u + 1)).eval (xHonestAt rd p pk e m sig) = valueWord (kstep (xNodePre (xdP pk) e.val (u + 1))
       (if e.val.testBit u then xdSib sig u ++ xdNode pk e m sig u else xdNode pk e m sig u ++ xdSib sig u)) :=
     xh_node hv hidx (u + 1)
@@ -159,10 +162,10 @@ theorem xh_node_cmd (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.l
   split
   · rw [ite_eq_right (by rw [hbit]; omega)] at hn
     refine (c.node_row (by omega) ha).mpr ⟨⟨hcur.1, hsib.1⟩, ?_⟩
-    rw [xdHint_pBytes, hn, hcur.2, hsib.2]
+    rw [Hint.ofBytes_pBytes xd_len_P, hn, hcur.2, hsib.2]
   · rw [ite_eq_left (hbit.mpr (by omega))] at hn
     refine (c.node_row (by omega) ha).mpr ⟨⟨hsib.1, hcur.1⟩, ?_⟩
-    rw [xdHint_pBytes, hn, hcur.2, hsib.2]
+    rw [Hint.ofBytes_pBytes xd_len_P, hn, hcur.2, hsib.2]
 
 /-- **Arm `e / 2^(8 w) % 256` of window `w` holds**: its eight nodes, its `q` pins, its `his` write. -/
 theorem xh_arm (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) {w : ℕ} (hw : w < 4) :
@@ -179,12 +182,26 @@ theorem xWindows_holds (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
     (hv : verifyWithKeccak pk m sig = true) (hidx : sig.fields.leafIndex = e) :
     Cmd.SatList rd (xHonestAt rd p pk e m sig) (unroll 0 4 xWindow) := by
   rw [Cmd.satList_unroll]
-  refine fun w _ hw ↦ ⟨xh_windowRange hm w, xh_match_honest (a := e.val / 2 ^ (8 * w) % 256)
+  refine fun w _ hw ↦ ⟨xh_windowRange hm w, match_honest (a := e.val / 2 ^ (8 * w) % 256)
     (by simpa using Nat.mod_lt _ (by norm_num)) rfl ?_, trivial⟩
   rw [List.getElem_map, List.getElem_range]
   exact xh_arm hv hidx hw
 
 end Path
+
+/-! ## The function -/
+
+/-- **`verify_lean_xmss`'s commands hold at the honest words** of a verifying signature. -/
+theorem xmssRef_honest {rd : Reader} {p : E} {pk : LeanXmss.PublicKey}
+    {m : HashSig.Message} {sig : LeanXmss.Signature}
+    (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
+    (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (LeanXmssClaim.bytes (pk, m))).getD i 0))
+    (hv : LeanXmss.verifyWithKeccak pk m sig = true) :
+    Cmd.SatList rd (xHonest rd p pk m sig) xmssRef := by
+  unfold xHonest
+  simp only [xmssRef, Cmd.satList_append, and_assoc]
+  exact ⟨xInK_holds, ⟨xRange_holds, trivial⟩, xClaim_holds hc, ⟨xDigCmd_holds, trivial⟩,
+    xGroupRanges_holds hm, xGroups_holds hv rfl, xKey_holds, xWindows_holds hm hv rfl⟩
 
 end
 end LeanVM.Guest.B1.Sig

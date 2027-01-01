@@ -19,14 +19,8 @@ import Mathlib.Tactic.Ring
 /-!
 # leanXMSS's digest row
 
-`xDigCmd` is one `KECCAK` in layout `0` over a zero capacity, writing its value. Its nine cells
-are the digest input `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `124` bytes, then `0x01`, zeros and
-`0x80` (the padding): `R`'s first sixteen bytes `rnd[0]`, `R`'s last four, `P`, the root and
-`FRAME`'s first four bytes in the cells `claim_cells` builds (`Hint.Words.gdg_eq`), `FRAME`'s other
-sixteen `dg[4]`, the message, `BE_32(e)` and the padding's `0x01` in the tail (`tail_eval`), and
-`CLOSE` last.
-
-`digest_row` is the row's meaning, read in either direction.
+`xDigCmd` reads `digestWords`, with the frame's constants and a tail that holds `BE_32(e)` and the padding's `0x01`
+(`tail_eval`), and writes its value: `digestRow_iff` gives the row's meaning, `digest_row`, read in either direction.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -36,71 +30,17 @@ open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Ref
 
 @[expose] public section
 
-/-! ## The padding of the 124-byte input -/
-
-/-- The bytes after the digest input in the row's cells: `0x01`, zeros to byte `135`'s `0x80`,
-then the last lane pair's zero lane. -/
-def digestPad : List UInt8 := 1 :: List.replicate 10 0 ++ [0x80] ++ List.replicate 8 0
-
-/-- The tail word's number: `BE_32(e)`'s bytes `b3 b2 b1 b0` and the padding's `0x01`. -/
-def tailNum (b0 b1 b2 b3 : ℕ) : ℕ := b3 + 2 ^ 8 * b2 + 2 ^ 16 * b1 + 2 ^ 24 * b0 + 2 ^ 32
-
-theorem tailNum_lt {b0 b1 b2 b3 : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256)
-    (h3 : b3 < 256) : tailNum b0 b1 b2 b3 < 2 ^ 64 := by
-  unfold tailNum; omega
-
-/-- **The tail's bytes**: `BE_32(e)`, then `0x01` and three zeros. -/
-theorem leBytes_tailNum {b0 b1 b2 b3 : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256)
-    (h3 : b3 < 256) :
-    leBytes (tailNum b0 b1 b2 b3) 8 =
-      [UInt8.ofNat b3, UInt8.ofNat b2, UInt8.ofNat b1, UInt8.ofNat b0, 1, 0, 0, 0] := by
-  simp only [leBytes, List.ofFn_succ, List.ofFn_zero, Fin.val_zero, Fin.val_succ, tailNum,
-    List.cons.injEq, and_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
-    simp only [toNat_uint8_ofNat] <;> norm_num <;> omega
-
-/-- **The index's big-endian bytes**. -/
-theorem bigEndian_idxOf {b0 b1 b2 b3 : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) :
-    HashSig.bigEndian 4 (b0 + 256 * b1 + 65536 * b2 + 16777216 * b3) =
-      [UInt8.ofNat b3, UInt8.ofNat b2, UInt8.ofNat b1, UInt8.ofNat b0] := by
-  show [(_ / 256 ^ 3).toUInt8, (_ / 256 ^ 2).toUInt8, (_ / 256 ^ 1).toUInt8,
-    (_ / 256 ^ 0).toUInt8] = _
-  simp only [List.cons.injEq, and_true]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
-    simp only [Nat.toUInt8, toNat_uint8_ofNat] <;> norm_num <;> omega
-
 /-! ## The guest's constants -/
 
-/-- **`FRAME`'s numbers**: `LX_FRAME0` is the word of `2^32 * 1701581312`, `LX_FRAME` the cell of
-the numbers `3547239273752718945` and `212436070454`; their bytes are `FRAME`, `[0, 18]`
-then the context. -/
-theorem frame_numbers :
-    leBytes 1701581312 4 ++ leBytes 3547239273752718945 8 ++ leBytes 212436070454 8 =
-      [0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context := by
-  decide
+/-- The frame's first four bytes, as the number whose `x^32` multiple the guest's constant is. -/
+abbrev xFrameF : ℕ := (guest_const% LX_FRAME0) / 2 ^ 32
 
-/-- **The tail word**: the guest's `b3 + GEN ** 8 * b2 + GEN ** 16 * b1 + GEN ** 24 * b0 + X32`
-over index bytes `b0` to `b3` is the word of `tailNum`. -/
-theorem tail_word {b0 b1 b2 b3 : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256)
-    (h3 : b3 < 256) :
-    word b3 0 + word (2 ^ 8) 0 * word b2 0 + word (2 ^ 16) 0 * word b1 0 +
-        word (2 ^ 24) 0 * word b0 0 + word (2 ^ 32) 0 = word (tailNum b0 b1 b2 b3) 0 := by
-  rw [word_two_pow_mul (by omega), word_two_pow_mul (by omega), word_two_pow_mul (by omega)]
-  simp only [word_add_word, tailNum]
-  congr 1
-  have e1 : b3 ^^^ 2 ^ 8 * b2 = 2 ^ 8 * b2 + b3 := by rw [Nat.xor_comm]; exact two_pow_mul_xor h3
-  have e2 : 2 ^ 8 * b2 + b3 ^^^ 2 ^ 16 * b1 = 2 ^ 16 * b1 + (2 ^ 8 * b2 + b3) := by
-    rw [Nat.xor_comm]; exact two_pow_mul_xor (by omega)
-  have e3 : 2 ^ 16 * b1 + (2 ^ 8 * b2 + b3) ^^^ 2 ^ 24 * b0 =
-      2 ^ 24 * b0 + (2 ^ 16 * b1 + (2 ^ 8 * b2 + b3)) := by
-    rw [Nat.xor_comm]; exact two_pow_mul_xor (by omega)
-  have e4 : 2 ^ 24 * b0 + (2 ^ 16 * b1 + (2 ^ 8 * b2 + b3)) ^^^ 2 ^ 32 =
-      2 ^ 32 + (2 ^ 24 * b0 + (2 ^ 16 * b1 + (2 ^ 8 * b2 + b3))) := by
-    have := two_pow_mul_xor (s := 32) (q := 1) (r := 2 ^ 24 * b0 + (2 ^ 16 * b1 + (2 ^ 8 * b2 + b3)))
-      (by omega)
-    rw [Nat.mul_one] at this
-    rw [Nat.xor_comm]; exact this
-  rw [e1, e2, e3, e4]; omega
+theorem xFrame0_word : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * xFrameF) 0 := by decide +kernel
+
+/-- **The frame's bytes**: the first four, then the frame cell's sixteen. -/
+theorem xFrame_bytes : leBytes xFrameF 4 ++ cellBytes (wordN (guest_const% LX_FRAME)) =
+    [0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context := by
+  decide +kernel
 
 /-! ## The digest -/
 
@@ -109,57 +49,33 @@ namespace XmssWords
 variable {rd : Reader} {ρ : XName → E} {h : Hint} {rn e : ℕ}
 
 /-- **The digest input's tail**: the index's big-endian bytes and the padding's `0x01`. -/
-theorem tail_eval (c : XmssWords ρ h rn e) : xTail.eval ρ =
-    word (tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256)) 0 := by
+theorem tail_eval (c : XmssWords ρ h rn e) : xTail.eval ρ = word (be4 e + 2 ^ 32) 0 := by
   have b := fun k (hk : k < 4) ↦ c.byte_eval hk
+  have h0 : e / 2 ^ (8 * 0) % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h1 : e / 2 ^ (8 * 1) % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h2 : e / 2 ^ (8 * 2) % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have h3 : e / 2 ^ (8 * 3) % 256 < 256 := Nat.mod_lt _ (by norm_num)
+  have hn : be4 e + 2 ^ 32 = e / 2 ^ (8 * 3) % 256 + 2 ^ 8 * (e / 2 ^ (8 * 2) % 256) +
+      2 ^ 16 * (e / 2 ^ (8 * 1) % 256) + 2 ^ 24 * (e / 2 ^ (8 * 0) % 256) + 2 ^ 32 := by
+    simp only [be4, Nat.reduceMul, pow_zero, Nat.div_one]
+    omega
   have h24 : word (2 ^ 24) 0 = word (2 ^ 8) 0 * word (2 ^ 16) 0 := by
     rw [word_two_pow_mul (by norm_num)]; norm_num
-  rw [← tail_word (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
-    (Nat.mod_lt _ (by norm_num)), h24]
-  simp only [xTail, xPow, kn, Tm.eval, b 0 (by norm_num), b 1 (by norm_num), b 2 (by norm_num),
-    b 3 (by norm_num), Nat.mul_zero, Nat.pow_zero, Nat.div_one, Nat.reduceMul]
-  ring
-
-/-- **The digest's cells hold its padded input.** -/
-theorem digest_cells (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg.bytes.toList = h.msgBytes) :
-    xorRate zeroState (cellsBytes (([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7,
-        kClose] : List (Tm XName)).map (Tm.eval ρ))) =
-      xorRate zeroState (padBlock
-        (xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e)) := by
-  obtain ⟨e1, e2, e3, e5, e6, e7⟩ := c.words.gdg_eq c.ok c.rn_lt (f := 1701581312)
-    (T := tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256))
-  have hf0 : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by norm_num [wordN]
-  have hf : wordN (guest_const% LX_FRAME) = cellOf 3547239273752718945 212436070454 := by
-    norm_num [wordN, cellOf, word, K.ofBits_zero]
-  have hcells : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
-      List (Tm XName)).map (Tm.eval ρ) =
-      [ρ (.rnd 0), gdg1 (fun i ↦ ρ (.h i)) (ρ (.rnd 1)), gdg2 fun i ↦ ρ (.h i),
-        gdg3 (fun i ↦ ρ (.h i)) (wordN (guest_const% LX_FRAME0)), wordN (guest_const% LX_FRAME),
-        gdg5 fun i ↦ ρ (.h i), gdg6 fun i ↦ ρ (.h i), gdg7 (fun i ↦ ρ (.h i)) (xTail.eval ρ)] ++
-        [word (2 ^ 63) 0] := rfl
-  have h0 : e % 256 < 256 := Nat.mod_lt _ (by norm_num)
-  have h1 : e / 2 ^ 8 % 256 < 256 := Nat.mod_lt _ (by norm_num)
-  have h2 : e / 2 ^ 16 % 256 < 256 := Nat.mod_lt _ (by norm_num)
-  have h3 : e / 2 ^ 24 % 256 < 256 := Nat.mod_lt _ (by norm_num)
-  have he := c.index_lt
-  have hbe : HashSig.bigEndian 4 e = [UInt8.ofNat (e / 2 ^ 24 % 256), UInt8.ofNat (e / 2 ^ 16 % 256),
-      UInt8.ofNat (e / 2 ^ 8 % 256), UInt8.ofNat (e % 256)] := by
-    rw [← bigEndian_idxOf h0 h1 h2]
-    congr 1
-    omega
-  have hin : xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e =
-      cellBytes (ρ (.rnd 0)) ++ (leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++ leBytes 1701581312 4 ++
-        (leBytes 3547239273752718945 8 ++ leBytes 212436070454 8) ++ h.msgBytes) ++
-        HashSig.bigEndian 4 e := by
-    simp only [xDigestInput, LeanXmss.framedMessage, hm, ← frame_numbers, List.append_assoc]
-  have hlen : (xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e).length = 124 := by
-    rw [hin, hbe]
-    simp [length_pBytes, length_rootBytes, length_msgBytes]
-  rw [hcells, hf0, hf, c.tail_eval, e1, e2, e3, e5, e6, e7, cellsBytes_append,
-    digestCells_bytes c.ok _ _ c.rn_lt (by norm_num) (tailNum_lt h0 h1 h2 h3),
-    cellBytes_cellOf (by norm_num) (by norm_num), leBytes_tailNum h0 h1 h2 h3,
-    ← xorRate_pad (R := digestPad) (by rw [hlen]; norm_num) (by rw [hlen]; decide), hin, hbe]
-  congr 1
+  have e' : xTail.eval ρ = word (e / 2 ^ (8 * 3) % 256) 0 + word (2 ^ 8) 0 * word (e / 2 ^ (8 * 2) % 256) 0 +
+      word (2 ^ 16) 0 * word (e / 2 ^ (8 * 1) % 256) 0 + word (2 ^ 24) 0 * word (e / 2 ^ (8 * 0) % 256) 0 +
+      word (2 ^ 32) 0 := by
+    rw [h24]
+    simp only [xTail, xPow, kn, Tm.eval, b 0 (by norm_num), b 1 (by norm_num), b 2 (by norm_num), b 3 (by norm_num)]
+    ring
+  rw [e', hn]
+  generalize e / 2 ^ (8 * 0) % 256 = b0 at *
+  generalize e / 2 ^ (8 * 1) % 256 = b1 at *
+  generalize e / 2 ^ (8 * 2) % 256 = b2 at *
+  generalize e / 2 ^ (8 * 3) % 256 = b3 at *
+  rw [word_two_pow_mul (by omega), word_two_pow_mul (by omega), word_two_pow_mul (by omega)]
+  simp only [word_add_word, Nat.xor_zero]
+  rw [xor_lt_mul (s := 8) (r := b3) (by omega), xor_lt_mul (s := 16) (r := b3 + 2 ^ 8 * b2) (by omega),
+    xor_lt_mul (s := 24) (r := b3 + 2 ^ 8 * b2 + 2 ^ 16 * b1) (by omega), xor_pow (by omega)]
 
 /-- **The digest's row**: it holds exactly when `rnd[0]` is a cell and `digest[0]` is the hash of
 `R ‖ P ‖ root ‖ FRAME ‖ M ‖ BE_32(e)`, `R` being `rnd`'s bytes. -/
@@ -168,32 +84,30 @@ theorem digest_row (c : XmssWords ρ h rn e) {msg : HashSig.Message} (hm : msg.b
       (kHash (xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e)) := by
   set D := xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e with hD
   have hlen : D.length < 136 := by
-    simp [hD, xDigestInput, LeanXmss.framedMessage, LeanXmss.context, HashSig.bigEndian, length_pBytes, length_rootBytes]
-  have hh : kHash D = outputValue (keccakF1600 (xorRate zeroState (padBlock D))) := by
-    rw [← List.nil_append D, ← kstep_eq_kHash (pre := []) (by simpa using hlen)]
+    simp [hD, xDigestInput, LeanXmss.framedMessage, LeanXmss.context, length_pBytes, length_rootBytes]
+  have hb : leBytes (be4 e) 4 = HashSig.bigEndian 4 e := by
+    have := leBytes_leNat (HashSig.bigEndian 4 e)
+    rwa [leNat_bigEndian_four, length_bigEndian] at this
+  have he := be4_lt e
+  have htl : leBytes (be4 e + 2 ^ 32) 8 = HashSig.bigEndian 4 e ++
+      1 :: List.replicate (7 - (HashSig.bigEndian 4 e).length) 0 := by
+    have := leBytes_add_mul (be4 e) 1 4 4 (by norm_num; omega)
+    rw [hb] at this
+    rw [length_bigEndian]
+    exact this.trans (congrArg _ (by decide))
+  have hrow := digestRow_iff c.words c.ok c.rn_lt (w := 9) (outs := [ρ .dig]) (r0 := ρ (.rnd 0))
+    (frame := wordN (guest_const% LX_FRAME)) (f := xFrameF) (D := D) (by decide +kernel) (by omega) (by decide +kernel)
+    htl (by rw [xFrame_bytes, hD, xDigestInput, LeanXmss.framedMessage, hm]; simp only [List.append_assoc])
+  have hins : ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] ++ zeroRun).map
+      (Tm.eval ρ) = digestWords (fun i ↦ ρ (.h i)) (ρ (.rnd 0)) (ρ (.rnd 1)) (word (2 ^ 32 * xFrameF) 0)
+        (wordN (guest_const% LX_FRAME)) (word (be4 e + 2 ^ 32) 0) ++ [0, 0, 0, 0] := by
+    rw [← xFrame0_word, ← c.tail_eval]
     rfl
-  -- the cells but `rnd[0]` are sums of words with zero top limbs
-  have ht : (∀ x ∈ ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
-      List (Tm XName)).map (Tm.eval ρ), x.limb 2 = 0) ∧ (word (2 ^ 63) 0).limb 1 = 0 ↔ (ρ (.rnd 0)).limb 2 = 0 := by
-    obtain ⟨e1, e2, e3, e5, e6, e7⟩ := c.words.gdg_eq c.ok c.rn_lt (f := 1701581312)
-      (T := tailNum (e % 256) (e / 2 ^ 8 % 256) (e / 2 ^ 16 % 256) (e / 2 ^ 24 % 256))
-    have hf0 : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by norm_num [wordN]
-    simp only [List.map_cons, List.map_nil, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true,
-      and_true]
-    refine ⟨fun h ↦ h.1.1, fun h0 ↦ ⟨⟨h0, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, by decide +kernel⟩⟩
-    · exact (congrArg (E.limb · 2) e1).trans rfl
-    · exact (congrArg (E.limb · 2) e2).trans rfl
-    · exact (congrArg (E.limb · 2) ((congrArg (gdg3 _) hf0).trans e3)).trans rfl
-    · exact (by decide +kernel : (wordN (guest_const% LX_FRAME)).limb 2 = 0)
-    · exact (congrArg (E.limb · 2) e5).trans rfl
-    · exact (congrArg (E.limb · 2) e6).trans rfl
-    · exact (congrArg (E.limb · 2) ((congrArg (gdg7 _) c.tail_eval).trans e7)).trans rfl
-    · exact (by decide +kernel : (word (2 ^ 63) 0).limb 2 = 0)
-  have hrow := evenRow_iff (w := 9) (outs := [ρ .dig])
-    (cells := ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] :
-      List (Tm XName)).map (Tm.eval ρ)) rfl
-  rw [show (_ : List E).getD 8 0 = word (2 ^ 63) 0 from rfl, ht, c.digest_cells hm, keccakWrites_9 rfl, ← hh] at hrow
-  exact ⟨fun h ↦ hrow.mp h.2.2, fun h ↦ ⟨rfl, rfl, hrow.mpr h⟩⟩
+  refine (and_iff_right rfl).trans ((and_iff_right rfl).trans ?_)
+  rw [hins]
+  refine hrow.trans (and_congr_right fun _ ↦ ?_)
+  rw [keccakWrites_9 rfl, outputValue_eq_take, ← keccak256_one _ hlen]
+  rfl
 
 end XmssWords
 

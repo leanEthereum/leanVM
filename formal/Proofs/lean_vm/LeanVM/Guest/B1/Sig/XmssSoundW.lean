@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssRows
 import LeanVM.Core.Value.Bits
+import LeanVM.Guest.B1.Sig.Codeword
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
@@ -42,13 +43,6 @@ def xSibl (ρ : XName → E) (z : ℕ) : List UInt8 := wordValue (ρ (.sib z))
 
 /-! ## A window's arm -/
 
-/-- **A window's dispatch** takes an arm below `256`. -/
-private theorem win_arm {w : ℕ} (h : Cmd.SatList rd ρ (xWindow w)) :
-    ∃ b < 256, Cmd.SatList rd ρ (xWindowArm w b) := by
-  obtain ⟨i, hi, -, hs⟩ := (Cmd.satArms_iff 0 _).mp h.2.1
-  simp only [List.length_map, List.length_range] at hi
-  exact ⟨i, hi, by simpa using hs⟩
-
 /-- An arm's last command pins `his[w]`. -/
 private theorem arm_his {w b : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) :
     ρ (.his w) = (hisTerm w b).eval ρ := by
@@ -65,7 +59,8 @@ private theorem arm_node {w b s : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) 
 the node's address word its window gives. -/
 private theorem arm_pin {w b z : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) (hw : w ≠ 0) (h1 : 1 ≤ z)
     (h8 : z ≤ 8 * w) : ρ (.q (4 * w * (w - 1) + z - 1)) = wordN (adrsW 0 (b * 2 ^ (8 * w - z))) := by
-  rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append, ite_eq_right hw, Cmd.satList_unroll, Cmd.satList_unroll] at h
+  rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append, ite_eq_right hw, Cmd.satList_unroll,
+    Cmd.satList_unroll] at h
   exact (h.1.2 z h1 (by omega)).1
 
 /-! ## The index -/
@@ -76,7 +71,8 @@ theorem xWindows_index (hsat : Cmd.SatList rd ρ (unroll 0 4 xWindow)) :
     ∃ e < 2 ^ 32, (∀ w < 4, ρ (.his w) = word (e / 2 ^ (8 * w)) 0) ∧
       ∀ w < 4, Cmd.SatList rd ρ (xWindowArm w (e / 2 ^ (8 * w) % 256)) := by
   have hwin : ∀ w < 4, ∃ b < 256, Cmd.SatList rd ρ (xWindowArm w b) := fun w hw =>
-    win_arm ((Cmd.satList_unroll _ _ _).mp hsat w (Nat.zero_le _) hw)
+    have h := dispatch_arm (by decide) ((Cmd.satList_unroll _ _ _).mp hsat w (Nat.zero_le _) hw).2.1
+    ⟨_, h.1, h.2.2⟩
   choose! k hk harm using hwin
   have k0 := hk 0 (by omega)
   have k1 := hk 1 (by omega)
@@ -128,7 +124,8 @@ theorem xWindows_nodes {h : Hint} {rn e : ℕ} (c : XmssWords ρ h rn e)
   simp only [xNodeCmd] at hrow
   rw [← hz'] at ha
   rw [← hz', Nat.add_sub_cancel] at hrow
-  have key : ∀ {l r : Tm XName}, (thNode xC0 xTt (xNodeAddr w (e / 2 ^ (8 * w) % 256) s) l r [xNode (z + 1)] 0).Sat rd ρ →
+  have key : ∀ {l r : Tm XName},
+      (thNode xC0 xTt (xNodeAddr w (e / 2 ^ (8 * w) % 256) s) l r [xNode (z + 1)] 0).Sat rd ρ →
       xNodeVal ρ (z + 1) = kstep (xNodePre h.pBytes e (z + 1)) (wordValue (l.eval ρ) ++ wordValue (r.eval ρ)) :=
     fun hs ↦ ((eq_valueWord_iff (length_kstep _ _)).mp ((c.node_row (by omega) ha).mp hs).2).2
   rw [show xNodeVal ρ z = wordValue (ρ (.cur z)) from congrArg wordValue hcur, xSibl]

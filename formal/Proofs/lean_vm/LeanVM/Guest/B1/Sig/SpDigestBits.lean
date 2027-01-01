@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpToNat
+public import LeanVM.Guest.B1.Sig.Bytes
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -32,6 +33,8 @@ sums with the hinted bits no window reads (`J`), which `T`'s used bits do not se
 namespace LeanVM.Guest.B1.Sig
 
 open Sphincs
+open Sphincs.OverPermutation (keccak messageDigest messageDigestInput)
+open HashSig (HashInput ofBigEndian)
 
 @[expose] public section
 
@@ -169,36 +172,32 @@ theorem spCst_zero : ∀ s < 39, ∀ k < 2 ^ spN s, ∀ q < 2, spWrites q s = fa
 
 /-! ## The cells' bits -/
 
-/-- A term of `spPlace` at bit `spCellR t` of cell `spCellQ t`: `k`'s bit `i` exactly at `e + i = t`. -/
-theorem testBit_placeTerm {e i k t : ℕ} (hei : e + i < 216) (ht : t < 216) :
-    (if spCellQ (e + i) = spCellQ t then k / 2 ^ i % 2 * 2 ^ spCellR (e + i) else 0).testBit (spCellR t) =
-      (decide (e + i = t) && k.testBit i) := by
-  by_cases he : e + i = t
-  · subst he
-    rw [ite_eq_left rfl, Nat.testBit_mul_two_pow, Nat.sub_self, decide_eq_true le_rfl, Bool.true_and,
-      show k / 2 ^ i % 2 = k / 2 ^ i % 2 ^ 1 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow,
-      Nat.zero_add]
-    simp
-  · rw [decide_eq_false he, Bool.false_and]
-    split
-    · rename_i hq
-      rw [Nat.testBit_mul_two_pow]
-      by_cases hr : spCellR (e + i) ≤ spCellR t
-      · rw [decide_eq_true hr, Bool.true_and]
-        have hne : spCellR t - spCellR (e + i) ≠ 0 := by
-          unfold spCellQ at hq; unfold spCellR at hr ⊢; omega
-        exact Nat.testBit_lt_two_pow (lt_of_lt_of_le (Nat.mod_lt (k / 2 ^ i) (show 2 > 0 by decide))
-          (show 2 ^ 1 ≤ 2 ^ (spCellR t - spCellR (e + i)) from
-            Nat.pow_le_pow_right (by decide) (Nat.one_le_iff_ne_zero.mpr hne)))
-      · rw [decide_eq_false hr, Bool.false_and]
-    · exact Nat.zero_testBit _
+theorem testBit_small {c j : ℕ} (hc : c < 2) : c.testBit j = (decide (j = 0) && decide (c = 1)) := by
+  interval_cases c <;> cases j <;> simp [Nat.testBit_succ]
+
+/-- A term of `spPlace` at any bit `r`: `k`'s bit `i` where the field's bit `i` sits. -/
+theorem testBit_placeTerm {e i k q r : ℕ} :
+    (if spCellQ (e + i) = q then k / 2 ^ i % 2 * 2 ^ spCellR (e + i) else 0).testBit r =
+      (decide (spCellQ (e + i) = q ∧ spCellR (e + i) = r) && k.testBit i) := by
+  by_cases hq : spCellQ (e + i) = q
+  · have hk : k.testBit i = decide (k / 2 ^ i % 2 = 1) := Nat.testBit_eq_decide_div_mod_eq
+    rw [ite_eq_left hq, Nat.testBit_mul_two_pow, testBit_small (Nat.mod_lt _ (by norm_num)), hk]
+    by_cases hr : spCellR (e + i) = r
+    · subst hr; simp [hq]
+    · by_cases hle : spCellR (e + i) ≤ r
+      · have : r - spCellR (e + i) ≠ 0 := by omega
+        simp [hq, hr, hle, this]
+      · simp [hq, hr, hle]
+  · simp [hq]
 
 /-- **A field's place**: at `T`'s bit `t`, the field from `e` holds its value's bit `t - e`. -/
 theorem testBit_spPlace {e n k t : ℕ} (hen : e + n ≤ 216) (ht : t < 216) :
     (spPlace e n k (spCellQ t)).testBit (spCellR t) = (decide (e ≤ t ∧ t < e + n) && k.testBit (t - e)) := by
   rw [spPlace, testBit_xorL_map]
   rw [foldr_congr_mem (g := fun i b => (decide (e + i = t) && k.testBit i) ^^ b)
-    (fun i hi b => by rw [testBit_placeTerm (by have := List.mem_range.mp hi; omega) ht])]
+    (fun i hi b => by
+      have := List.mem_range.mp hi
+      rw [testBit_placeTerm, decide_eq_decide.mpr (show _ ↔ e + i = t by unfold spCellQ spCellR; omega)])]
   rw [foldr_xor_unique _ List.nodup_range _ (t - e) (fun i _ hne => by
     rw [decide_eq_false (by omega), Bool.false_and])]
   by_cases h : e ≤ t ∧ t < e + n
@@ -216,24 +215,31 @@ def spCellN (kv : ℕ → ℕ) (J : ℕ → ℕ) (q : ℕ) : ℕ :=
   xorL ((List.range 39).map fun s => spCst s (kv s) q) ^^^ J q
 
 /-- The digest's bytes of two cells' numbers, little endian within a cell. -/
-def spDigestBytes (N0 N1 : ℕ) : List UInt8 :=
-  (List.range 32).map fun k => UInt8.ofNat ((if k < 16 then N0 else N1) / 2 ^ (8 * (k % 16)) % 256)
+def spDigestBytes (N0 N1 : ℕ) : List UInt8 := leBytes N0 16 ++ leBytes N1 16
 
 theorem length_spDigestBytes (N0 N1 : ℕ) : (spDigestBytes N0 N1).length = 32 := by simp [spDigestBytes]
+
+/-- Byte `k < 32` of the digest is its cell's byte `k mod 16`. -/
+theorem getD_spDigestBytes (N0 N1 : ℕ) {k : ℕ} (hk : k < 32) :
+    ((spDigestBytes N0 N1).getD k 0).toNat = (if k < 16 then N0 else N1) / 2 ^ (8 * (k % 16)) % 256 := by
+  have e : ∀ n, 2 ^ (8 * n) = 256 ^ n := fun n => pow_mul 2 8 n
+  rw [spDigestBytes, List.getD_eq_getElem?_getD, e]
+  split
+  · rw [List.getElem?_append_left (by simpa), List.getElem?_eq_getElem (by simpa), Option.getD_some, getElem_leBytes,
+      toNat_uint8_ofNat, show k % 16 = k by omega]
+  · rw [List.getElem?_append_right (by simp; omega), List.getElem?_eq_getElem (by simp; omega), Option.getD_some,
+      getElem_leBytes, toNat_uint8_ofNat, length_leBytes, show k % 16 = k - 16 by omega]
 
 /-- Byte `k < 32`'s bit `b < 8` of the digest is its cell's bit `8 (k mod 16) + b`. -/
 theorem testBit_spDigestBytes (N0 N1 : ℕ) {k b : ℕ} (hk : k < 32) (hb : b < 8) :
     ((spDigestBytes N0 N1).getD k 0).toNat.testBit b =
       (if k < 16 then N0 else N1).testBit (8 * (k % 16) + b) := by
-  rw [spDigestBytes, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk]
-  simp only [Option.map_some, Option.getD_some]
-  show (((if k < 16 then N0 else N1) / 2 ^ (8 * (k % 16)) % 256) % 2 ^ 8).testBit b = _
-  rw [Nat.mod_mod_of_dvd _ (by norm_num : 2 ^ 8 ∣ 256), Nat.testBit_mod_two_pow,
-    Nat.testBit_div_two_pow, decide_eq_true hb, Bool.true_and, Nat.add_comm]
+  rw [getD_spDigestBytes N0 N1 hk, show (256 : ℕ) = 2 ^ 8 from rfl, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow,
+    decide_eq_true hb, Bool.true_and, Nat.add_comm]
 
 /-- `T`'s bit `t < 216`: bit `t % 8` of the digest's byte `26 - t / 8`. -/
 theorem testBit_toNat27 (D : List UInt8) (hD : 27 ≤ D.length) {t : ℕ} (ht : t < 216) :
-    (HashSig.ofBigEndian (D.take 27)).testBit t = (D.getD (26 - t / 8) 0).toNat.testBit (t % 8) := by
+    (ofBigEndian (D.take 27)).testBit t = (D.getD (26 - t / 8) 0).toNat.testBit (t % 8) := by
   have hl : (D.take 27).length = 27 := by simp; omega
   have hk : 26 - t / 8 < (D.take 27).length := by rw [hl]; omega
   have e := toNat_div_mod (D.take 27) hk
@@ -245,7 +251,7 @@ theorem testBit_toNat27 (D : List UInt8) (hD : 27 ≤ D.length) {t : ℕ} (ht : 
   omega
 
 /-- `T` of the digest the two cells' numbers spell. -/
-def spT (N0 N1 : ℕ) : ℕ := HashSig.ofBigEndian ((spDigestBytes N0 N1).take 27)
+def spT (N0 N1 : ℕ) : ℕ := ofBigEndian ((spDigestBytes N0 N1).take 27)
 
 /-- **`T`'s bit `t` is its cell's**. -/
 theorem testBit_spT (N0 N1 : ℕ) {t : ℕ} (ht : t < 216) :
@@ -299,15 +305,15 @@ theorem sp_field_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
       (Nat.pow_le_pow_right (by decide) (by omega)))]
 
 /-- What `Sphincs.OverPermutation.messageDigest` reads off its digest `d`: the index, the FORS leaf indices. -/
-def spMdOf (d : HashSig.HashInput) : ℕ × List ℕ :=
-  (HashSig.ofBigEndian ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5,
+def spMdOf (d : HashInput) : ℕ × List ℕ :=
+  (ofBigEndian ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5,
     (List.range Sphincs.forsTreeCount).map fun c =>
-      HashSig.ofBigEndian (d.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight)
+      ofBigEndian (d.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight)
 
 theorem messageDigest_eq (π : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState)
-    (R P root msg : HashSig.HashInput) :
-    Id.run (Sphincs.OverPermutation.messageDigest (m := Id) π R P root msg) =
-      spMdOf (Id.run (Sphincs.OverPermutation.keccak (m := Id) π (Sphincs.OverPermutation.messageDigestInput R P root msg))) := rfl
+    (R P root msg : HashInput) :
+    Id.run (messageDigest (m := Id) π R P root msg) =
+      spMdOf (Id.run (keccak (m := Id) π (messageDigestInput R P root msg))) := rfl
 
 /-- The index the windows spell: the top leaf's three windows, the middle leaf, the bottom leaf. -/
 def spIndexN (kv : ℕ → ℕ) : ℕ := (kv 36 + 2 ^ 7 * kv 37 + 2 ^ 14 * kv 38) * 2 ^ 10 + kv 35 * 2 ^ 5 + kv 34
@@ -316,17 +322,11 @@ def spIndexN (kv : ℕ → ℕ) : ℕ := (kv 36 + 2 ^ 7 * kv 37 + 2 ^ 14 * kv 38
 def spIndicesN (kv : ℕ → ℕ) : List ℕ :=
   (List.range Sphincs.forsTreeCount).map fun c => 32 * kv (2 * c + 1) + kv (2 * c)
 
-/-- **The digest's cells give the windows' index and the FORS trees' leaves.** -/
-theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
-    (hJ : ∀ s < 39, ∀ t < 216, spE s ≤ t → t < spE s + spN s → (J (spCellQ t)).testBit (spCellR t) = false)
-    (N0 N1 : ℕ) (h0 : N0 = spCellN kv J 0) (h1 : N1 = spCellN kv J 1) :
-    spMdOf (spDigestBytes N0 N1) = (spIndexN kv, spIndicesN kv) := by
-  have hf := fun s (h : s < 39) => sp_field_nat hk hJ N0 N1 h0 h1 h
-  generalize hD : spDigestBytes N0 N1 = D at hf ⊢
-  have hlen : D.length = 32 := by rw [← hD]; exact length_spDigestBytes _ _
-  have hT : spT N0 N1 = HashSig.ofBigEndian (D.take 27) := by rw [spT, hD]
-  rw [hT] at hf
-  generalize hT' : HashSig.ofBigEndian (D.take 27) = T at hf
+/-- **The digest's fields give the windows' index and the FORS trees' leaves**. -/
+theorem sp_md_fields (D : List UInt8) (hlen : D.length = 32) {kv : ℕ → ℕ}
+    (hf : ∀ s < 39, ofBigEndian (D.take 27) / 2 ^ spE s % 2 ^ spN s = kv s) :
+    spMdOf D = (spIndexN kv, spIndicesN kv) := by
+  generalize hT' : ofBigEndian (D.take 27) = T at hf
   have hsplit : D.take 27 = D.take 22 ++ ((D.drop 22).take 4 ++ [D.getD 26 0]) := by
     have e1 := List.take_succ_eq_append_getElem (l := D) (i := 26) (by omega)
     have e2 : D.take 26 = D.take 22 ++ (D.drop 22).take 4 := by show D.take (22 + 4) = _; exact List.take_add ..
@@ -335,10 +335,10 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
   have hb4 := toNat_lt ((D.drop 22).take 4)
   rw [hl4] at hb4
   have hd26 := (D.getD 26 0).toNat_lt
-  have hTe : T = HashSig.ofBigEndian (D.take 22) * 2 ^ 40 + (HashSig.ofBigEndian ((D.drop 22).take 4) * 256 +
+  have hTe : T = ofBigEndian (D.take 22) * 2 ^ 40 + (ofBigEndian ((D.drop 22).take 4) * 256 +
       (D.getD 26 0).toNat) := by
     rw [← hT', hsplit, toNat_append, toNat_append]
-    simp [HashSig.ofBigEndian, hl4]
+    simp [ofBigEndian, hl4]
   unfold spMdOf
   refine Prod.ext ?_ ?_
   · have f34 := hf 34 (by omega)
@@ -351,8 +351,8 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
     show _ = spIndexN kv
     unfold spIndexN
     generalize (D.getD 26 0).toNat = b at hd26 hTe ⊢
-    generalize HashSig.ofBigEndian ((D.drop 22).take 4) = B at hb4 hTe ⊢
-    generalize HashSig.ofBigEndian (D.take 22) = X at hTe
+    generalize ofBigEndian ((D.drop 22).take 4) = B at hb4 hTe ⊢
+    generalize ofBigEndian (D.take 22) = X at hTe
     norm_num at hb4 hd26 ⊢
     omega
   · show _ = spIndicesN kv
@@ -367,7 +367,7 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
     have nh : spN (2 * c + 1) = 5 := by unfold spN; rw [ite_eq_left (by omega)]
     rw [el, nl] at fl
     rw [eh, nh, pow_add, ← Nat.div_div_eq_div_mul] at fh
-    have e : HashSig.ofBigEndian (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
+    have e : ofBigEndian (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
         T / 2 ^ (206 - 10 * c) := by
       rw [show 206 - 10 * c = 40 + (176 - Sphincs.forsTreeHeight * (c + 1)) by
         simp only [Sphincs.forsTreeHeight]; omega, pow_add, ← Nat.div_div_eq_div_mul, hTe]
@@ -376,6 +376,13 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
     rw [e, show Sphincs.forsTreeHeight = 10 from rfl]
     generalize T / 2 ^ (206 - 10 * c) = X at fl fh
     omega
+
+/-- **The digest's cells give the windows' index and the FORS trees' leaves.** -/
+theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
+    (hJ : ∀ s < 39, ∀ t < 216, spE s ≤ t → t < spE s + spN s → (J (spCellQ t)).testBit (spCellR t) = false)
+    (N0 N1 : ℕ) (h0 : N0 = spCellN kv J 0) (h1 : N1 = spCellN kv J 1) :
+    spMdOf (spDigestBytes N0 N1) = (spIndexN kv, spIndicesN kv) :=
+  sp_md_fields _ (length_spDigestBytes _ _) fun _ h => sp_field_nat hk hJ N0 N1 h0 h1 h
 
 end
 end LeanVM.Guest.B1.Sig

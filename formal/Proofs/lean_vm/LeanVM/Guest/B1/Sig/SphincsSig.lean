@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.SpLayerRef
-public import LeanVM.Guest.B1.Sig.SharedSpl
+public import LeanVM.Guest.B1.Sig.SpLayerValues
 
 /-!
 # The signature of `verify_lean_sphincs`
@@ -31,6 +31,8 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 open LeanVM.Core.Value.Keccak (cellBytes wordValue)
+open Sphincs.OverPermutation (verifyWithKeccak)
+open HashSig (Message)
 
 @[expose] public section
 
@@ -73,10 +75,10 @@ def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V)
     ∀ (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
       Stmt.HoldsList C rd σ (seg ++ rest) next kret →
       Stmt.HoldsList C rd σ rest next kret ∧
-        ∃ (pk : Sphincs.PublicKey) (m : HashSig.Message),
+        ∃ (pk : Sphincs.PublicKey) (m : Message),
           ClaimCellsAt rd (σ signer) (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))) ∧
             (ImageReader rd → ByteBits rd (σ bb) →
-              ∀ ρl, Layers rd σ ρl → Sphincs.OverPermutation.verifyWithKeccak pk m (sigOf σ ρl) = true)
+              ∀ ρl, Layers rd σ ρl → verifyWithKeccak pk m (sigOf σ ρl) = true)
 
 end
 end LeanVM.Guest.B1.Sig
