@@ -529,7 +529,7 @@ theorem sendsOf_counts_ne_zero {pc fp : K} {next : Registers K} {rbc : K} {e : V
   · exact ⟨by simp [memMsgOf], by simpa [memMsgOf] using hr x hx⟩
   · simp [MemPush, MemPull, BytecodePull] at hn
 
-/-- A row of the witness has nonzero counts: they are powers of `g`, a cancelled pair's `1`. -/
+/-- A row of the witness has nonzero counts: they are powers of `g`. -/
 theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemoryImage κ) (r : PRow) :
     ∀ y ∈ r.sends img,
       (y.1 = MemPull.name ∨ y.1 = BytecodePull.name) →
@@ -541,13 +541,12 @@ theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemoryImage κ) (r : PRow) :
     simp only [readsOf, List.mem_mapIdx] at hx
     obtain ⟨j, -, rfl⟩ := hx
     exact pow_ne_zero _ g_ne_zero
-  · -- A cancelled pair's count is `1`.
-    have hcnt : ∀ x ∈ skipsOf img r.sk r.cnt, x.2.1 = 1 := by
+  · have hcnt : ∀ x ∈ skipsOf img r.sk r.cnt, x.2.1 ≠ 0 := by
       intro x hx
       obtain ⟨⟨pc, fp, ins⟩, exps, bc⟩ := r
       cases ins <;> simp only [skipsOf, List.not_mem_nil] at hx
       obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
-      rfl
+      simp [keccakGatedRead, keccakRowOf, PRow.cnt, g_ne_zero]
     simp only [skipSends, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hy
     obtain ⟨x, hx, rfl | rfl⟩ := hy
     · exact ⟨by simp [memMsgOf], by simp [memMsgOf, hcnt x hx]⟩

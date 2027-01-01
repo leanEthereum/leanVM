@@ -11,7 +11,6 @@ public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 public import LeanVM.Protocol.EndToEnd.Complete.Small
-import LeanVM.Core.Value.KeccakWords
 import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Parameters.Generator
 import LeanVM.Facts.LayoutNumbers
@@ -189,9 +188,8 @@ end
 ## The rows of a run
 
 `rowIn_powIndex`: through the memory index, a step's raw row is `rowOf`, cell for cell (the typed
-rows of the tables flattened, `xorRow_toArray` and its siblings), at counts `1` past its reads (a
-`KECCAK`'s in the circuit's order, `keccakCnt_eq`). `countReads_spec`: the counts of a sequence of
-reads are `g` to the numbers `readExps` gives them, and the counters after them `g` to
+rows of the tables flattened, `xorRow_toArray` and its siblings). `countReads_spec`: the counts of a
+sequence of reads are `g` to the numbers `readExps` gives them, and the counters after them `g` to
 `readBump`. `rowsInv_rowsOf`: over the steps of a valid run, `rowsOf` holds in table `op` the raw
 rows of the rows of `skelRows` of the skeletons with that opcode, and its counters are `g` to
 `skelMemFin` and `skelBcFin`, cell by cell.
@@ -308,7 +306,7 @@ theorem addrsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (fp : K) (ins : 
     addrsIn (powIndex κ) img fp ins = readAddrs img fp ins := by
   cases ins with
   | keccak om o9 oout f =>
-    simp only [addrsIn, readAddrs, keccakReadOffsets_eq, List.map_map, f.output.length_ranges, KeccakOutputLayout.words]
+    simp only [addrsIn, readAddrs, keccakReadOffsets_eq, List.map_map, KeccakOutputLayout.words]
     rfl
   | _ => simp [addrsIn, readAddrs, limbsIn_powIndex hκ]
 
@@ -335,16 +333,14 @@ theorem ofFn_runWordK (L : KeccakState) (F : K) :
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
     (om : Vector K 9) (o9 oout : K) (f : KeccakFlags) :
     rowIn (powIndex κ) img pc fp c rbc (.keccak om o9 oout f) =
-      rawRow (keccakRowOf img pc fp om o9 oout f (Vector.ofFn fun j ↦ c j) rbc) := by
+      rawRow (keccakRowOf img pc fp om o9 oout f c rbc) := by
   generalize hI : keccakInputAt img fp om o9 f.input = I
   have hI' : (((keccakReadOffsets om o9).mapM fun o ↦ readIn (powIndex κ) img (fp * o)).bind
       (stateOfWords f.input.sizes)).getD (Vector.replicate 25 0) = I := by
-    have h0 (layout : KeccakInputLayout) : keccakInput layout (fun _ ↦ 0) = some (Vector.replicate 25 0) :=
-      Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mpr fun c ↦ (Core.Value.Keccak.stateWord_zero layout c).symm
-    rw [← hI, keccakInputAt, keccakCellsAt, readIn_powIndex hκ, mapM_keccakReadOffsets]
+    rw [← hI, keccakInputAt, readIn_powIndex hκ, mapM_keccakReadOffsets]
     cases readCells img.read fp (keccakInputCellOffset om o9) with
-    | none => simp [h0]
-    | some cells => simp only [Option.map_some, Option.bind_some, stateOfWords_ofFn, Option.getD_some]
+    | none => rfl
+    | some cells => simp only [Option.map_some, Option.bind_some, stateOfWords_ofFn]
   rw [rawRow, keccakRow_toArray, keccakRowOf]
   simp only [hI]
   rw [ofFn_outputWordK, ofFn_runWordK]
@@ -353,19 +349,8 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
   simp only [Array.toList_append, List.append_assoc]
   rfl
 
-/-- **A `KECCAK`'s counts in the circuit's order** are its counts, given `1` past its reads. -/
-theorem keccakCnt_eq (f : KeccakFlags) (c : ℕ → K)
-    (hc : ∀ j, 13 + f.output.ranges.length ≤ j → c j = 1) :
-    LeanVM.Arithmetization.keccakCnt f c = Vector.ofFn fun j ↦ c j := by
-  refine Vector.ext fun j hj ↦ ?_
-  simp only [LeanVM.Arithmetization.keccakCnt, Vector.getElem_ofFn]
-  split_ifs with h
-  · rfl
-  · exact (hc j (by omega)).symm
-
-/-- **The raw row through the index is `rowOf`**, at counts `1` past the instruction's reads. -/
-theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (sk : Skel) (c : ℕ → K) (rbc : K)
-    (hc : ∀ j, (readAddrs img sk.fp sk.ins).length ≤ j → c j = 1) :
+/-- **The raw row through the index is `rowOf`**, with the same counts. -/
+theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (sk : Skel) (c : ℕ → K) (rbc : K) :
     rowIn (powIndex κ) img sk.pc sk.fp c rbc sk.ins = rowOf img sk c rbc := by
   obtain ⟨pc, fp, ins⟩ := sk
   cases ins with
@@ -382,9 +367,6 @@ theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (sk : Skel) (c : �
     simp only [rowIn, rowOf, jumpRaw, rawRow, jumpRow_toArray, jumpRowOf, limbsIn_powIndex hκ]
     simp
   | keccak om o9 oout f =>
-    have hc' : ∀ j, 13 + f.output.ranges.length ≤ j → c j = 1 := fun j hj ↦ hc j (by
-      simpa [readAddrs] using hj)
-    simp only [rowOf, keccakRowOfSk, keccakCnt_eq f c hc']
     exact rowIn_keccak hκ img pc fp c rbc om o9 oout f
 
 /-! ### The counters -/
@@ -553,10 +535,7 @@ theorem rowsInv_step (hκ : κ < 64) {prog : LeanIsaProgram} (img : MemoryImage 
       rw [addrsIn_powIndex hκ, hc1]
       simp only [PRow.cnt, Array.empty_append, getD_map_pow]
     rw [hcnt, hbc]
-    refine rowIn_powIndex hκ img st.toSkel _ _ fun j hj ↦ ?_
-    simp only [PRow.cnt, List.getD_eq_getElem?_getD]
-    rw [List.getElem?_eq_none (by rw [readExps_length]; exact hj)]
-    simp
+    exact rowIn_powIndex hκ img st.toSkel _ _
   rw [stepRows_eq]
   refine ⟨by simp [h.tabs_size], fun op ↦ ?_, ?_, ?_⟩
   · rw [mkRows_concat, List.filter_append, List.map_append]
