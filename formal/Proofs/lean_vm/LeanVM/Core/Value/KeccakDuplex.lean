@@ -22,7 +22,7 @@ The verifier's transcript (`Spec/Verifier/Transcript.lean`, `Sponge`, `duplex`, 
 its tag (`pendingLanes`), are added to the rate lanes `0..16`, and the other lanes are kept
 (`duplexInput`). A waiting scalar `x` with tag `t` is two rate cells, `x` less its top limb and
 `x₂ + y·t` (`scalarCells`); a permutation is `keccak(a, b, out, tail=, state=sp)`, one `KECCAK` in layout
-`0` whose cells `0..7` are the waiting cells (zeros past them) and whose cells `8..12` are those
+`0` whose cells `0..7` are the waiting cells (zeros past them) and whose cells `8..11` are those
 of the state it continues.
 
 * `stateOfCells_duplex`: that `KECCAK`'s input is `duplexInput ⟨S, pending⟩`;
@@ -98,21 +98,21 @@ theorem rateCell_past (ps : List (E × ℕ)) {c : ℕ} (hc : 2 * ps.length ≤ c
 
 /-! ## The duplex step -/
 
-/-- The thirteen cells of a duplex step: the rate cells of the waiting scalars, then the state's
-cells `8..12`. -/
-def duplexCells (S : KeccakState) (pending : List (E × ℕ)) (c : Fin 13) : E :=
+/-- The twelve cells of a duplex step: the rate cells of the waiting scalars, then the state's
+cells `8..11`. -/
+def duplexCells (S : KeccakState) (pending : List (E × ℕ)) (c : Fin 12) : E :=
   if c.val < 8 then rateCell pending c.val else cellsOfState S false c
 
 theorem stateOfCells_duplexCells (S : KeccakState) (pending : List (E × ℕ)) :
     stateOfCells (duplexCells S pending) false = Compile.duplexInput ⟨S, pending, none⟩ := by
   kernel_rfl
 
-/-- **The duplex step's input is `duplexInput`**: thirteen cells in layout `0`, cells `0..7`
-the waiting scalars' rate cells (`rateCell`) and cells `8..12` those of the state `S`, hold
+/-- **The duplex step's input is `duplexInput`**: twelve cells in layout `0`, cells `0..7`
+the waiting scalars' rate cells (`rateCell`) and cells `8..11` those of the state `S`, hold
 `duplexInput ⟨S, pending⟩`. -/
-theorem stateOfCells_duplex {S : KeccakState} {pending : List (E × ℕ)} {I : Fin 13 → E}
-    (hrate : ∀ c : Fin 13, c.val < 8 → I c = rateCell pending c)
-    (hcap : ∀ c : Fin 13, 8 ≤ c.val → I c = cellsOfState S false c) :
+theorem stateOfCells_duplex {S : KeccakState} {pending : List (E × ℕ)} {I : Fin 12 → E}
+    (hrate : ∀ c : Fin 12, c.val < 8 → I c = rateCell pending c)
+    (hcap : ∀ c : Fin 12, 8 ≤ c.val → I c = cellsOfState S false c) :
     stateOfCells I false = Compile.duplexInput ⟨S, pending, none⟩ := by
   have hI : I = duplexCells S pending := by
     funext c

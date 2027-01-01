@@ -73,7 +73,7 @@ noncomputable def opW (o : LOp) (M : ℕ) (k : ℕ → ℕ) : ℕ :=
               (Nat.lor (Nat.shiftRight T o2) (Nat.shiftRight T o3)))
             (Nat.lor (Nat.lor (Nat.shiftRight T o4) (Nat.shiftRight T o5))
               (Nat.lor (Nat.lor (Nat.shiftRight T o6) (Nat.shiftRight T o7)) (Nat.shiftRight T o8)))))
-        (band (Nat.beq (Nat.mod (Nat.shiftRight T o9) (Nat.shiftLeft 1 4)) 0)
+        (band (Nat.beq (Nat.mod (Nat.shiftRight T o9) (Nat.shiftLeft 1 3)) 0)
           (Nat.beq (Nat.mod (Nat.shiftRight T out) (Nat.shiftLeft 1 (keccakOutCount f))) 0))) (k M) 0)
     o
 
