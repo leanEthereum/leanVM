@@ -29,6 +29,7 @@ async function main() {
     const aggregate = await lpq.aggregate({
       xmss: [{ publicKey: xmssKey.publicKey, message, signature: xmssSignature }],
       sphincs: [{ publicKey: sphincsKey.publicKey, message, signature: sphincsSignature }],
+      logInvRate: 2,
     })
     const xmss = [{ publicKey: xmssKey.publicKey, message }]
     const sphincs = [{ publicKey: sphincsKey.publicKey, message }]

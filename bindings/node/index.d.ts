@@ -39,7 +39,7 @@ export declare class XmssSecretKey {
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, logInvRate: number, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
 export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, leanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
@@ -82,6 +82,12 @@ export interface LeanpcsOpenedClaim {
 export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
 
 export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
+
+/** The largest `logInvRate`. */
+export const MAX_LOG_INV_RATE: number
+
+/** The smallest `logInvRate`. */
+export const MIN_LOG_INV_RATE: number
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export const PROTOCOL_VERSION: number

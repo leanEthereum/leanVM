@@ -48,6 +48,12 @@ public static unsafe class LeanPq
     /// <summary>The most children one aggregation takes.</summary>
     public const int MaxChildren = 32;
 
+    /// <summary>The smallest <c>logInvRate</c>.</summary>
+    public const int MinLogInvRate = 1;
+
+    /// <summary>The largest <c>logInvRate</c>.</summary>
+    public const int MaxLogInvRate = 4;
+
     /// <summary>
     /// Starts the prover with <paramref name="threads"/> threads (0: one per physical core), before the first
     /// aggregation.
@@ -192,19 +198,25 @@ public static unsafe class LeanPq
     /// <param name="children">Aggregates to fold in; they stay owned by the caller.</param>
     /// <param name="xmss">leanXMSS signatures, each 2264 bytes.</param>
     /// <param name="sphincs">leanSPHINCS signatures, each 6772 bytes.</param>
+    /// <param name="logInvRate">
+    /// 1 to 4: the proof's rate is <c>2^-logInvRate</c>. Higher gives a smaller proof but slower proving
+    /// and more memory.
+    /// </param>
     /// <param name="leanpcsOpeningProofs">
     /// The claims of at most one leanPCS statement, in order, each with its opening proof. The result proves their
     /// <see cref="LeanpcsStatement"/>.
     /// </param>
-    /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
+    /// <exception cref="ArgumentException">
+    /// A signature has the wrong length, or <paramref name="logInvRate"/> is negative.
+    /// </exception>
     /// <exception cref="LeanPqException">
-    /// A signature or an opening proof does not verify, a claim is malformed, there are more than <see cref="LeanpcsMaxClaimsPerStatement"/> opening proofs, or
-    /// proving failed.
+    /// A signature or an opening proof does not verify, a claim is malformed, there are more than <see cref="LeanpcsMaxClaimsPerStatement"/> opening proofs,
+    /// <paramref name="logInvRate"/> is 0 or above 4, or proving failed.
     /// </exception>
     public static Aggregate Aggregate(
-        IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
+        IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs, int logInvRate,
         IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null) =>
-        Prove(children, xmss, sphincs, null, null, LeanpcsRecords(leanpcsOpeningProofs), []);
+        Prove(children, xmss, sphincs, null, null, LeanpcsRecords(leanpcsOpeningProofs), [], logInvRate);
 
     /// <summary>
     /// Like <c>Aggregate</c>,
@@ -217,20 +229,21 @@ public static unsafe class LeanPq
     /// </exception>
     public static Aggregate AggregateOnly(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
-        IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims,
+        IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims, int logInvRate,
         IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null,
         IReadOnlyList<byte[]>? leanpcsStatements = null) =>
         Prove(
             children, xmss, sphincs,
             Ethereum.PostQuantum.Aggregate.ClaimRecords(xmssClaims), Ethereum.PostQuantum.Aggregate.ClaimRecords(sphincsClaims),
-            LeanpcsRecords(leanpcsOpeningProofs), Ethereum.PostQuantum.Aggregate.StatementRecords(leanpcsStatements));
+            LeanpcsRecords(leanpcsOpeningProofs), Ethereum.PostQuantum.Aggregate.StatementRecords(leanpcsStatements), logInvRate);
 
     /// <summary><paramref name="xmssClaims"/> and <paramref name="sphincsClaims"/> are both null to prove every covered claim.</summary>
     private static Aggregate Prove(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
-        byte[]? xmssClaims, byte[]? sphincsClaims, byte[] leanpcsRecords, byte[] leanpcsStatements)
+        byte[]? xmssClaims, byte[]? sphincsClaims, byte[] leanpcsRecords, byte[] leanpcsStatements, int logInvRate)
     {
         ArgumentNullException.ThrowIfNull(children);
+        ArgumentOutOfRangeException.ThrowIfNegative(logInvRate);
         byte[] xmssRecords = SignedRecords(xmss, XmssSignatureLength, "leanXMSS");
         byte[] sphincsRecords = SignedRecords(sphincs, SphincsSignatureLength, "leanSPHINCS");
         // The native side rejects more than 32 children; checking first bounds the stackalloc.
@@ -269,14 +282,14 @@ public static unsafe class LeanPq
                 int status = xmssClaims is null || sphincsClaims is null
                     ? Native.AggregateCreate(
                         childPointers, (nuint)handles.Length, xmssPointer, xmssCount, sphincsPointer, sphincsCount,
-                        leanpcsPointer, (nuint)leanpcsRecords.Length, out handle)
+                        leanpcsPointer, (nuint)leanpcsRecords.Length, (uint)logInvRate, out handle)
                     : Native.AggregateCreateOnly(
                         childPointers, (nuint)handles.Length, xmssPointer, xmssCount, sphincsPointer, sphincsCount,
                         xmssClaimPointer, (nuint)(xmssClaims.Length / Native.ClaimLength),
                         sphincsClaimPointer, (nuint)(sphincsClaims.Length / Native.ClaimLength),
                         leanpcsPointer, (nuint)leanpcsRecords.Length,
                         leanpcsStatementPointer, (nuint)(leanpcsStatements.Length / LeanpcsStatementLength),
-                        out handle);
+                        (uint)logInvRate, out handle);
                 return new(Native.Created(status, handle));
             }
         }

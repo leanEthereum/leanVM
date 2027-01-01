@@ -68,14 +68,16 @@ using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(otherSeed32);
 using Aggregate leaf = LeanPq.Aggregate(
     [],
     [new SignedMessage(xmss.GetPublicKey(), message40, xmss.Sign(message40, 7))],
-    [new SignedMessage(sphincs.GetPublicKey(), message40, sphincs.Sign(message40))]);
-using Aggregate root = LeanPq.Aggregate([leaf], [], []);
+    [new SignedMessage(sphincs.GetPublicKey(), message40, sphincs.Sign(message40))],
+    1); // rate 1/2: faster
+using Aggregate root = LeanPq.Aggregate([leaf], [], [], 4); // rate 1/16: smaller
 using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaims(), root.GetSphincsClaims());
 IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();
 ```
 
-- `LeanPq.Aggregate(children, xmss, sphincs, leanpcsOpeningProofs)`, with the raw [leanPCS](#leanpcs) opening proofs `leanpcsOpeningProofs` optional, verifies raw signatures and opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which stay owned by the caller. The result proves the union of their claims and statements.
-- `LeanPq.AggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)`, with the last two optional, proves exactly the given claims and statements, in any order; each must be one the inputs cover.
+- `LeanPq.Aggregate(children, xmss, sphincs, logInvRate, leanpcsOpeningProofs)`, with the raw [leanPCS](#leanpcs) opening proofs `leanpcsOpeningProofs` optional, verifies raw signatures and opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which stay owned by the caller. The result proves the union of their claims and statements.
+- `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and more memory.
+- `LeanPq.AggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, logInvRate, leanpcsOpeningProofs, leanpcsStatements)`, with the last two optional, proves exactly the given claims and statements, in any order; each must be one the inputs cover.
 - `ToBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
 - `Aggregate.FromBytes(bytes, xmssClaims, sphincsClaims, leanpcsStatements)`, with `leanpcsStatements` optional, accepts exactly those claims and statements, in any order (a repeat counts once), and throws `LeanPqException` otherwise. `GetXmssClaims()`, `GetSphincsClaims()` and `GetLeanpcsStatements()` are sorted, statements by their bytes.
 - `LeanPq.Setup` throws `LeanPqException` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
@@ -96,7 +98,7 @@ byte[] commitment = committed.GetCommitment();
 bool valid = LeanPq.LeanpcsVerify(claim, openingProof);
 byte[] statement = LeanPq.LeanpcsStatement([claim]);
 
-using Aggregate proof = LeanPq.Aggregate([], [], [], [(claim, openingProof)]);
+using Aggregate proof = LeanPq.Aggregate([], [], [], 2, [(claim, openingProof)]);
 using Aggregate received = Aggregate.FromBytes(proof.ToBytes(), [], [], [statement]);
 ```
 

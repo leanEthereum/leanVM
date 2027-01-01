@@ -643,6 +643,7 @@ pub struct AggregateTask {
     leanpcs_opening_proofs: Vec<RawLeanpcsOpenedClaim>,
     /// The claims to prove, all covered ones if `None`.
     only: Option<Only>,
+    log_inv_rate: u32,
 }
 
 /// The claims and leanPCS statements of `aggregate`'s `only`.
@@ -685,7 +686,13 @@ impl Task for AggregateTask {
             .collect::<Result<Vec<_>>>()?;
         let children = self.children.iter().map(Arc::as_ref).collect::<Vec<_>>();
         match &self.only {
-            None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs),
+            None => lean_pq::aggregate(
+                &children,
+                &xmss,
+                &sphincs,
+                &leanpcs_opening_proofs,
+                self.log_inv_rate as usize,
+            ),
             Some(only) => {
                 let (xmss_claims, sphincs_claims) = claim_lists(&only.xmss, &only.sphincs)?;
                 let leanpcs_statements = statement_list(&only.leanpcs_statements)?;
@@ -697,6 +704,7 @@ impl Task for AggregateTask {
                     &sphincs_claims,
                     &leanpcs_opening_proofs,
                     &leanpcs_statements,
+                    self.log_inv_rate as usize,
                 )
             }
         }
@@ -713,6 +721,14 @@ impl Task for AggregateTask {
 /// Proofs and signatures are compatible only between builds with the same protocol version.
 #[napi]
 pub const PROTOCOL_VERSION: u32 = lean_pq::PROTOCOL_VERSION;
+
+/// The smallest `logInvRate`.
+#[napi]
+pub const MIN_LOG_INV_RATE: u32 = lean_pq::MIN_LOG_INV_RATE as u32;
+
+/// The largest `logInvRate`.
+#[napi]
+pub const MAX_LOG_INV_RATE: u32 = lean_pq::MAX_LOG_INV_RATE as u32;
 
 /// The fewest variables of a leanPCS committed polynomial: at least `2^16` words.
 #[napi]
@@ -976,6 +992,7 @@ pub fn aggregate<'env>(
     children: Vec<&Aggregate>,
     xmss: Vec<SignedMessage>,
     sphincs: Vec<SignedMessage>,
+    log_inv_rate: f64,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
     leanpcs_opening_proofs: Option<Vec<LeanpcsOpenedClaim>>,
@@ -1010,6 +1027,7 @@ pub fn aggregate<'env>(
                 .map(RawLeanpcsOpenedClaim::from)
                 .collect(),
             only,
+            log_inv_rate: uint32(log_inv_rate, "logInvRate")?,
         },
     )
 }

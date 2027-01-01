@@ -4,6 +4,9 @@ namespace Ethereum.PostQuantum.Tests;
 
 public class LeanPqTests
 {
+    /// <summary>The <c>logInvRate</c> of most proofs here.</summary>
+    internal const int LogInvRate = 2;
+
     private static readonly byte[] VrfRoot = Convert.FromHexString("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca");
 
     [Test]
@@ -229,7 +232,7 @@ public class LeanPqTests
         byte[] key = xmss.GetPublicKey();
         byte[] signature = xmss.Sign(signed, leaf);
 
-        using (Aggregate aggregate = LeanPq.Aggregate([], [new SignedMessage(key, signed, signature)], []))
+        using (Aggregate aggregate = LeanPq.Aggregate([], [new SignedMessage(key, signed, signature)], [], LogInvRate))
         {
             Assert.That(aggregate.GetXmssClaims(), Is.EqualTo(new[] { new SignatureClaim(key, signed) }));
         }
@@ -237,7 +240,7 @@ public class LeanPqTests
         byte[] moved = (byte[])signature.Clone();
         moved[3]++;
         Assert.That(signature[0..4], Is.EqualTo(new byte[] { 0, 0, 0, 7 }));
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []))!.Message,
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], [], LogInvRate))!.Message,
             Is.EqualTo("leanXMSS input 0 (leaf index 8) does not verify"));
     }
 
@@ -246,10 +249,10 @@ public class LeanPqTests
     {
         byte[] message = Message(0x11);
         using XmssSecretKey key = XmssSecretKey.FromSeedPruned(Bytes(5), 4);
-        using Aggregate leaf = LeanPq.Aggregate([], [new SignedMessage(key.GetPublicKey(), message, key.Sign(message, 0))], []);
+        using Aggregate leaf = LeanPq.Aggregate([], [new SignedMessage(key.GetPublicKey(), message, key.Sign(message, 0))], [], LogInvRate);
         Aggregate[] children = Enumerable.Repeat(leaf, 16).ToArray();
-        using (LeanPq.Aggregate(children, [], [])) { }
-        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 33).ToArray(), [], []));
+        using (LeanPq.Aggregate(children, [], [], LogInvRate)) { }
+        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 33).ToArray(), [], [], LogInvRate));
     }
 
     [Test]
@@ -262,9 +265,9 @@ public class LeanPqTests
         byte[] xmssKey = xmss.GetPublicKey();
         byte[] sphincsKey = sphincs.GetPublicKey();
 
-        using Aggregate left = LeanPq.Aggregate([], [new SignedMessage(xmssKey, first, xmss.Sign(first, 0))], []);
-        using Aggregate right = LeanPq.Aggregate([], [], [new SignedMessage(sphincsKey, second, sphincs.Sign(second))]);
-        using Aggregate root = LeanPq.Aggregate([left, right], [new SignedMessage(xmssKey, second, xmss.Sign(second, 1))], []);
+        using Aggregate left = LeanPq.Aggregate([], [new SignedMessage(xmssKey, first, xmss.Sign(first, 0))], [], LogInvRate);
+        using Aggregate right = LeanPq.Aggregate([], [], [new SignedMessage(sphincsKey, second, sphincs.Sign(second))], LeanPq.MinLogInvRate);
+        using Aggregate root = LeanPq.Aggregate([left, right], [new SignedMessage(xmssKey, second, xmss.Sign(second, 1))], [], LeanPq.MaxLogInvRate);
         using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaims(), root.GetSphincsClaims());
 
         IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();
@@ -287,12 +290,12 @@ public class LeanPqTests
         Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof, sphincsClaims, xmssClaims));
 
         // Re-aggregating the root can keep only some of its claims, each one it covers.
-        using (Aggregate only = LeanPq.AggregateOnly([root], [], [], [xmssClaims[0]], []))
+        using (Aggregate only = LeanPq.AggregateOnly([root], [], [], [xmssClaims[0]], [], LogInvRate))
         {
             Assert.That(only.GetXmssClaims(), Is.EqualTo(new[] { xmssClaims[0] }));
             Assert.That(only.GetSphincsClaims(), Is.Empty);
         }
-        LeanPqException uncovered = Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([root], [], [], [new SignatureClaim(xmssKey, Message(0x33))], []))!;
+        LeanPqException uncovered = Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([root], [], [], [new SignatureClaim(xmssKey, Message(0x33))], [], LogInvRate))!;
         Assert.That(uncovered.Message, Does.Contain("not covered by the inputs"));
 
         byte[] tampered = (byte[])proof.Clone();
@@ -309,14 +312,27 @@ public class LeanPqTests
         byte[] message = new byte[LeanPq.MessageLength];
         SignedMessage input = new(key, message, []);
         Assert.That(LeanPq.XmssVerify(key, message, []), Is.False);
-        Assert.Throws<ArgumentException>(() => LeanPq.Aggregate([], [input], []));
-        Assert.Throws<ArgumentException>(() => LeanPq.AggregateOnly([], [], [input], [], []));
+        Assert.Throws<ArgumentException>(() => LeanPq.Aggregate([], [input], [], LogInvRate));
+        Assert.Throws<ArgumentException>(() => LeanPq.AggregateOnly([], [], [input], [], [], LogInvRate));
     }
+
+    [TestCase(LeanPq.MinLogInvRate - 1)]
+    [TestCase(LeanPq.MaxLogInvRate + 1)]
+    public void RefusesARateOutOfRange(int logInvRate)
+    {
+        string expected = $"log_inv_rate takes 1 to 4, got {logInvRate}";
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], logInvRate))!.Message, Is.EqualTo(expected));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], logInvRate))!.Message, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void RefusesANegativeRate() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => LeanPq.Aggregate([], [], [], -1));
 
     [Test]
     public void AggregatesNoInput()
     {
-        using Aggregate empty = LeanPq.Aggregate([], [], []);
+        using Aggregate empty = LeanPq.Aggregate([], [], [], LogInvRate);
         Assert.That(empty.GetXmssClaims(), Is.Empty);
         Assert.That(empty.GetSphincsClaims(), Is.Empty);
         using Aggregate received = Aggregate.FromBytes(empty.ToBytes(), [], []);

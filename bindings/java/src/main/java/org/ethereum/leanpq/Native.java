@@ -49,7 +49,7 @@ final class Native {
     private static final FunctionDescriptor VERIFY = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE);
 
     /** The ABI revision marker: a library of another revision fails to load here. */
-    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_7", FunctionDescriptor.ofVoid());
+    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_8", FunctionDescriptor.ofVoid());
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
     private static final MethodHandle WARM_MEMORY = downcall("lpq_warm_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
@@ -78,8 +78,8 @@ final class Native {
     private static final MethodHandle SPHINCS_DESTROY = downcall("lpq_sphincs_secret_key_destroy", DESTROY);
     private static final MethodHandle SPHINCS_VERIFY = downcall("lpq_sphincs_verify", VERIFY);
 
-    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
-    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle AGGREGATE_FROM_BYTES = downcall("lpq_aggregate_from_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle AGGREGATE_TO_BYTES = downcall("lpq_aggregate_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_XMSS_CLAIMS = downcall("lpq_aggregate_xmss_claims", HANDLE_TO_BUFFER);
@@ -240,13 +240,15 @@ final class Native {
      * the C ABI's length-prefixed form.
      */
     static MemorySegment aggregate(
-            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] leanpcsOpeningProofs) {
+            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] leanpcsOpeningProofs,
+            int logInvRate) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,
                 pointerArray(arena, children), (long) children.size(),
                 copy(arena, xmss), xmssCount,
                 copy(arena, sphincs), sphincsCount,
-                copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length);
+                copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length,
+                logInvRate);
         }
     }
 
@@ -254,7 +256,7 @@ final class Native {
     static MemorySegment aggregateOnly(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount,
             byte[] xmssClaims, long xmssClaimCount, byte[] sphincsClaims, long sphincsClaimCount,
-            byte[] leanpcsOpeningProofs, byte[] leanpcsStatements) {
+            byte[] leanpcsOpeningProofs, byte[] leanpcsStatements, int logInvRate) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE_ONLY,
                 pointerArray(arena, children), (long) children.size(),
@@ -263,7 +265,8 @@ final class Native {
                 copy(arena, xmssClaims), xmssClaimCount,
                 copy(arena, sphincsClaims), sphincsClaimCount,
                 copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length,
-                copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH);
+                copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH,
+                logInvRate);
         }
     }
 
