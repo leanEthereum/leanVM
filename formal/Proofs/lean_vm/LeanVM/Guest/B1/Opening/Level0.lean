@@ -368,8 +368,8 @@ theorem mem_l0LeafT_xor {z b pr kL k : ℕ} (hk : k < l0Bk z) (hk0 : k ≠ 0) {a
 
 /-- The words block `k` of the leaf hash reads. -/
 def l0Ins (z b pr kL k : ℕ) : List V :=
-  if k = 0 then ((List.range 9).map fun c ↦ V.n (l0V z b pr 0 c)) ++ (List.range 4).map fun c ↦ V.n (pr + 1 + c)
-  else ((List.range 9).map fun c ↦ V.n (l0In z kL k c)) ++ (List.range 4).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))
+  if k = 0 then ((List.range 9).map fun c ↦ V.n (l0V z b pr 0 c)) ++ (List.range 3).map fun c ↦ V.n (pr + 1 + c)
+  else ((List.range 9).map fun c ↦ V.n (l0In z kL k c)) ++ (List.range 3).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))
 
 /-- The words block `k` of the leaf hash writes. -/
 def l0Outs (z kL k : ℕ) : List V := (List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)
@@ -377,8 +377,8 @@ def l0Outs (z kL k : ℕ) : List V := (List.range (l0OutN z k)).map fun c ↦ .n
 /-- The leaf hash's blocks hold. -/
 theorem l0Leaf_keccak {z b pr kL k : ℕ} (hk : k < l0Bk z)
     (hA : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → a.Holds rd σ) :
-    KeccakHolds (absorbFlags 8 (l0Bk z) k) ((l0Ins z b pr kL k).map σ) ((l0Outs z kL k).map σ) := by
-  refine (hA (.keccak (l0Ins z b pr kL k) (l0Outs z kL k) (absorbFlags 8 (l0Bk z) k)) (mem_l0LeafT hk ?_)).2.2
+    KeccakHolds (absorbFlags 7 (l0Bk z) k) ((l0Ins z b pr kL k).map σ) ((l0Outs z kL k).map σ) := by
+  refine (hA (.keccak (l0Ins z b pr kL k) (l0Outs z kL k) (absorbFlags 7 (l0Bk z) k)) (mem_l0LeafT hk ?_)).2.2
   unfold l0BlockT l0Ins l0Outs
   split
   · subst_vars
@@ -389,7 +389,7 @@ theorem l0Leaf_keccak {z b pr kL k : ℕ} (hk : k < l0Bk z)
 /-- **The words a block reads** are those the block before it wrote plus its words of the padded message cells. -/
 theorem l0Ins_eq {z b pr kL : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ)
     (hA : ∀ a, Stmt.atom a ∈ l0LeafT z b pr kL → a.Holds rd σ)
-    (hpad : σ (.n pr) = word 1 0) (hzr : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {k : ℕ} (hk : k < l0Bk z) (c : Fin 13) :
+    (hpad : σ (.n pr) = word 1 0) (hzr : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {k : ℕ} (hk : k < l0Bk z) (c : Fin 12) :
     cellsOf ((l0Ins z b pr kL k).map σ) c =
       (if k = 0 then 0 else ((l0Outs z kL (k - 1)).map σ).getD c 0) + if c.val < 9 then
         chainWord (padCells (l0Cs z b σ) (8 * l0Lanes z)) (fun j ↦ σ (.n (l0V z b pr (2 * j) 8)))
@@ -431,7 +431,7 @@ theorem l0Ins_eq {z b pr kL : ℕ} (hz : z < zeroLanesCap) (hP : ∀ a, Stmt.ato
       exact (hword _ hc ((l0Has_iff z _).mpr (Or.inl (by omega)))).symm
     · exact hzr _ (by omega)
   · have hk0 : k ≠ 0 := by omega
-    have hON : l0OutN z (k - 1) = 13 := by rw [l0OutN, ite_eq_right (by omega)]
+    have hON : l0OutN z (k - 1) = 12 := by rw [l0OutN, ite_eq_right (by omega)]
     have hout : ((l0Outs z kL (k - 1)).map σ).getD c 0 = σ (.n (l0Out z kL (k - 1) c)) := by
       rw [l0Outs, hON]; exact getD_map_range c.isLt
     rw [l0Ins, ite_eq_right hk0, cellsOf_block, ite_eq_right hk0, hout]

@@ -386,11 +386,11 @@ theorem miOp_ok {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : O
       rw [← keccakIns_eq] at hins
       have hi := cellsAre_ok hP hf hins
       have hil := (forall₂_getElem hi).1
-      have hl13 : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9).length = 13 := by simp [keccakIns]
+      have hl12 : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9).length = 12 := by simp [keccakIns]
       have hws : ws = ins.map (valP Γ.L fp G) := by
-        refine list_eq_of_getD (by simp [hwl, hil, hl13]) fun c hc => ?_
+        refine list_eq_of_getD (by simp [hwl, hil, hl12]) fun c hc => ?_
         rw [hwl] at hc
-        rw [← forall₂_cells hi, getD_map_wd _ (by rw [hl13]; exact hc), keccakIns_getD _ _ _ _ _ _ _ _ _ _ hc]
+        rw [← forall₂_cells hi, getD_map_wd _ (by rw [hl12]; exact hc), keccakIns_getD _ _ _ _ _ _ _ _ _ _ hc]
         exact (wd_of_read (hrd c hc)).symm
       have hos : os = outs.map (valP Γ.L fp G) := by
         refine list_eq_of_getD (by simp [hol, hlen]) fun k hk' => ?_
@@ -400,7 +400,7 @@ theorem miOp_ok {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : O
           List.getElem?_eq_getElem hko, Option.map_some, Option.getD_some,
           valP_of_cell (runAt_ok hP houts k hko)]
         exact (wd_of_read (hwr k hk')).symm
-      refine ⟨by rw [hil, hl13], hlen, ?_⟩
+      refine ⟨by rw [hil, hl12], hlen, ?_⟩
       rw [← hws, ← hos]
       exact hrel
     · cases h

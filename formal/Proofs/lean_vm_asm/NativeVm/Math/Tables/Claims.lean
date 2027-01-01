@@ -26,8 +26,8 @@ theorem isVirtualColumn_eq_virtualF (c : Nat) : isVirtualColumn c = NativeVm.Mat
   · have hs : keccakVirtualTable.size = columnCount := by simp [keccakVirtualTable]
     have h' : ¬ c < keccakVirtualTable.size := by simpa only [hs] using hc
     rw [NativeVm.Math.Layout.columnCount_eq] at hc
-    simp [isVirtualColumn, Array.getElem?_eq_none (Nat.le_of_not_gt h'), NativeVm.Math.Layout.virtualF,
-      show ¬ c < lit% (71 + keccakOutputWords + keccakInputWords) by omega]
+    simp [isVirtualColumn, Array.getElem?_eq_none (Nat.le_of_not_gt h'), NativeVm.Math.Layout.virtualF]
+    omega
 
 /-- How many of a table's columns in `[base, base + width)` are committed. -/
 def committedWidth (base width : Nat) : Nat :=

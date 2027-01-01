@@ -31,7 +31,7 @@ pointer to a sponge's state (`fs_load`, `fs_store` at stride `1`), a stream curs
 consecutive words, the next record `3` words on.
 
 A meaning states the function's relation exactly: its first permutation continues the sponge of
-the five words it loads through its pointer (`CapAt`, `Fs.ofWords`), and a pointer it stores or
+the four words it loads through its pointer (`CapAt`, `Fs.ofWords`), and a pointer it stores or
 returns is a run of a state (`StateAt`); the `….sound` theorems give, through a pointer naming the
 sponge `S` (`PtrOf`), the Spec's sponge run from `⟨S, []⟩` (`gkrRun`, `bsRun`).
 -/
@@ -47,7 +47,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- **`sumcheck_round4(rd, msg_cursor, claim, tabs)`**: the record at `rd` holds the pointer `t`;
 the three stream words at the cursor are the round polynomial's `c0, c2, c3`
-(`sumcheckRoundPoly 4 claim none`: `c1 = claim + c2 + c3`), absorbed on the sponge of the five
+(`sumcheckRoundPoly 4 claim none`: `c1 = claim + c2 + c3`), absorbed on the sponge of the four
 words loaded through `t`, then the challenge `y` squeezed; the next record (`rd·g^3`) holds a
 pointer to the squeeze's state; the function returns the cursor three words on, the polynomial at
 `y` (`polyEval`) and `y`. -/
@@ -107,7 +107,7 @@ theorem Fs.Sim.bsRun_cons {s t : Fs} (h : s.Sim t) (g : E × E) (rest : List (E 
   obtain ⟨g1, gInf⟩ := g
   simp only [bsRun, ((h.absorb g1 dsObserve).absorb gInf dsObserve).squeeze]
 
-/-- **`batch_sumcheck(fs0, msgs, running, point, n)`**, `n ≥ 1`: from the sponge of the five
+/-- **`batch_sumcheck(fs0, msgs, running, point, n)`**, `n ≥ 1`: from the sponge of the four
 words loaded through `fs0`, the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` per round) are
 `batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function returns a
 pointer to the final state and the final claim. -/

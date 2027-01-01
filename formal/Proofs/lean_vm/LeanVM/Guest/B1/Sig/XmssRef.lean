@@ -122,7 +122,7 @@ def xClaim : List (Cmd XName) :=
 /-- The digest's row: `R[0..16]`, `dg[1..8]`, a fresh row in input layout `0`, its value into `digest`. -/
 def xDigCmd : Cmd XName :=
   .keccak ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] ++
-      zeroRun) [.v .dig] ⟨0, 9⟩
+      zeroRun) [.v .dig] ⟨0, 8⟩
 
 /-- `assert log groups[g] < 256`. -/
 def xGroupRange (g : ℕ) : Cmd XName :=
@@ -162,12 +162,13 @@ def xKey : List (Cmd XName) :=
 
 /-! ## The path -/
 
-/-- Node `z = 8 w + s`'s address word in arm `b` of window `w`: the arm's constants (`z` and `b`'s
-bits from `s`, one constant: `adrs_words`), plus the `q` cells of the windows above. -/
-def xNodeAddr (w b s : ℕ) : Tm XName :=
-  (List.range' (w + 1) (4 - (w + 1))).foldl
-    (fun a u => .add a (.v (.q (4 * u * (u - 1) + (8 * w + s) - 1))))
-    (cn (adrsW (8 * w + s) (b / 2 ^ s)))
+/-- Window `w`'s part of node `z`'s address words at its value `b` (`lx_part`). -/
+abbrev lxPart (w b z : ℕ) : ℕ := windowPart 4 8 w b z
+
+/-- Node `z`'s address word in arm `b` of window `w`: the arm's constant, window `w`'s part, plus the `q` cells of the
+windows above. -/
+def xNodeAddr (w b z : ℕ) : Tm XName :=
+  constPlus (lxPart w b z) ((List.range' (w + 1) (4 - (w + 1))).map fun u => .v (.q (4 * u * (u - 1) + z - 1)))
 
 /-- Node `z` of the path: `cur[z]`, or the claim's root at `z = 32`. -/
 def xNode (z : ℕ) : Tm XName := if z = 32 then xRoot else .v (.cur z)
@@ -178,8 +179,8 @@ def xNodeCmd (w b s : ℕ) : Cmd XName :=
   let z := 8 * w + s
   let cur : Tm XName := .v (.cur (z - 1))
   let sib : Tm XName := .v (.sib (z - 1))
-  if b / 2 ^ (s - 1) % 2 = 0 then thNode xC0 xTt (xNodeAddr w b s) cur sib [xNode z] 0
-  else thNode xC0 xTt (xNodeAddr w b s) sib cur [xNode z] 0
+  if b / 2 ^ (s - 1) % 2 = 0 then thNode xC0 xTt (xNodeAddr w b z) cur sib [xNode z] 0
+  else thNode xC0 xTt (xNodeAddr w b z) sib cur [xNode z] 0
 
 /-- `lx_window`'s writes before `his[w]`: window `w`'s eight nodes in arm `b`, then, but for window `0`, the pins of
 the `q` cells of window `w`, its part of the address words of the nodes below it. -/
@@ -187,7 +188,7 @@ def lxLevels (w b : ℕ) : List (Cmd XName) :=
   unroll 1 9 (fun s => [xNodeCmd w b s]) ++
     (if w = 0 then [] else
       unroll 1 (8 * w + 1) fun z =>
-        [.eq (.v (.q (4 * w * (w - 1) + z - 1))) (cn (adrsW 0 (b * 2 ^ (8 * w - z))))])
+        [.eq (.v (.q (4 * w * (w - 1) + z - 1))) (cn (lxPart w b z))])
 
 /-- `his[w]` as arm `b` writes it: `his[w + 1] x^8 + b`, the top window's `b`. -/
 def hisTerm (w b : ℕ) : Tm XName :=

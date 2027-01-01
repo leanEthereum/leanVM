@@ -18,7 +18,7 @@ import Mathlib.Tactic.SplitIfs
 /-!
 # An addressed hash, one row
 
-Every addressed hash of both schemes is one `KECCAK` in input layout `2` (`thRow`), over the words
+Every addressed hash of both schemes is one `KECCAK` in input layout `7` (`thRow`), over the words
 `c0`, `t`, `a` of the prefix `P ‖ A`, `42` bytes (`thPre`), then three words of twenty bytes and the
 block's last bytes. It holds exactly when each word holds its bytes and the output is the word of the
 value that one permutation gives of the padded block, cut in two when the row cuts it (`cutWords`):
@@ -111,13 +111,13 @@ theorem xorRate_pad {L R : List UInt8} (hL : L.length < 135)
 
 /-- **A fresh row**, in any layouts: its nine words hold their bytes and it writes one permutation of them. -/
 theorem freshRow_iff {f : KeccakFlags} {xs outs : List E} (hx : xs.length = 9) :
-    KeccakHolds f (xs ++ [0, 0, 0, 0]) outs ↔ (f.input.Holds fun c ↦ xs.getD c 0) ∧
+    KeccakHolds f (xs ++ [0, 0, 0]) outs ↔ (f.input.Holds fun c ↦ xs.getD c 0) ∧
       KeccakWrites f (absorbBlock zeroState (f.input.rate fun c ↦ xs.getD c 0)) outs := by
   refine keccakHolds_block (S := zeroState) fun c ↦ ?_
   rw [stateWord_zero, zero_add, cellsOf]
   split
   · exact List.getD_append _ _ _ _ (by omega)
-  · rw [List.getD_append_right _ _ _ _ (by omega), hx, show [(0 : E), 0, 0, 0] = List.replicate 4 0 from rfl,
+  · rw [List.getD_append_right _ _ _ _ (by omega), hx, show [(0 : E), 0, 0] = List.replicate 3 0 from rfl,
       List.getD_eq_getElem?_getD, List.getElem?_replicate]
     split <;> rfl
 
@@ -143,12 +143,12 @@ theorem keccakWrites_cutWords {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut =
     KeccakWrites (thFlags cut) O outs ↔ outs = cutWords cut (outputValue O) := by
   rcases hc with rfl | ⟨p, rfl⟩
   · obtain ⟨o, rfl⟩ := List.length_eq_one_iff.mp ho
-    refine (keccakWrites_9 rfl).trans ?_
+    refine (keccakWrites_8 rfl).trans ?_
     simp [cutWords]
   · have h0 : firstWordBytes p ≠ 0 := by simp [firstWordBytes]
     rw [ite_eq_right h0] at ho
     obtain ⟨o0, o1, rfl⟩ := List.length_eq_two.mp ho
-    refine (keccakWrites_from10 (p := p) (by rw [thFlags, ite_eq_right h0, cutIndex_firstWordBytes])).trans ?_
+    refine (keccakWrites_from9 (p := p) (by rw [thFlags, ite_eq_right h0, cutIndex_firstWordBytes])).trans ?_
     simp [cutWords, h0]
 
 /-! ## The rows -/
@@ -185,7 +185,7 @@ theorem thRow_iff (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p) (ho :
     simp only [List.length_map, ho, keccakOutCount, thFlags]
     split_ifs <;> simp
   refine (and_iff_right rfl).trans ((and_iff_right hcount).trans ?_)
-  refine (keccakHolds_2 rfl).trans ?_
+  refine (keccakHolds_7 rfl).trans ?_
   rw [← hend, thPre] at hblock
   simp only [List.append_assoc, wordValue, Tm.eval] at hblock ⊢
   rw [hblock, keccakWrites_cutWords hc (by simpa using ho)]
