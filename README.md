@@ -1,7 +1,7 @@
 <h1 align="center">leanVM</h1>
 
 <p align="center">
-  <img src="./doc/images/banner.svg" alt="leanVM">
+  <img src="./doc/images/banner.svg" alt="Contour lines around the Ethereum mark">
 </p>
 
 <h3 align="center">minimal hash-based zkVM, for post-quantum Ethereum</h3>
