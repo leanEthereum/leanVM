@@ -60,7 +60,7 @@ variable {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ)
 def Safe (k : ℕ) (r : Registers K) : Prop := run prog L k r = some (Registers.final prog)
 
 /-- What a non-`JUMP` instruction at frame `fp` checks of the memory. A `KECCAK` reads its
-thirteen words `cells`, forms its input (`keccakInput`), and writes the words of Keccak-f[1600] of it from
+twelve words `cells`, forms its input (`keccakInput`), and writes the words of Keccak-f[1600] of it from
 `fp[out]` on (`keccakWritten`). -/
 def Holds (fp : K) : OffsetInstruction → Prop
   | .xor a b c => ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
@@ -71,8 +71,8 @@ def Holds (fp : K) : OffsetInstruction → Prop
   | .deref o1 o2 o3 => ∃ p v3, L.read (fp * addressOfIndex o1) = some p ∧ IsInK p ∧
       L.read (fp * addressOfIndex o3) = some v3 ∧ L.read (p.limb 0 * addressOfIndex o2) = some v3
   | .jump .. => False
-  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f => ∃ cells : Fin 13 → E,
-      (∀ c : Fin 13,
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f => ∃ cells : Fin 12 → E,
+      (∀ c : Fin 12,
         L.read (fp * addressOfIndex (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c.val)) = some (cells c)) ∧
       ∃ input, keccakInput f.input cells = some input ∧
         ∀ k < f.output.words, L.read (fp * addressOfIndex (out + k)) =
