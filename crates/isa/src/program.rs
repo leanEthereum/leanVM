@@ -1,6 +1,6 @@
 //! A compiled program with its stacked bytecode, as the prover proves it.
 
-use crate::{CompiledProgram, Op};
+use crate::{CompiledProgram, Op, RHint};
 use std::ops::Deref;
 use std::sync::OnceLock;
 use verifier::K;
@@ -19,12 +19,32 @@ pub struct Program {
     bytecode: verifier::Bytecode,
 }
 
+/// Why a compiled program is no [`Program`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProgramError {
+    /// The verifier refuses its bytecode.
+    Bytecode(verifier::VerifierError),
+    /// A hint at this pc, the least such, has parameters the executor cannot compute with.
+    Hint(u32),
+}
+
+impl std::fmt::Display for ProgramError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Bytecode(e) => write!(f, "the verifier refuses the bytecode: {e}"),
+            Self::Hint(pc) => write!(f, "a hint at pc {pc} has parameters the executor cannot compute with"),
+        }
+    }
+}
+
+impl std::error::Error for ProgramError {}
+
 /// # Panics
 ///
-/// If the program is no program the verifier accepts ([`Program::new`]).
+/// If the compiled program is no [`Program`] ([`Program::new`]).
 impl From<CompiledProgram> for Program {
     fn from(compiled: CompiledProgram) -> Self {
-        Self::new(compiled).expect("a program the verifier accepts")
+        Self::new(compiled).expect("a program")
     }
 }
 
@@ -37,20 +57,26 @@ impl Deref for Program {
 }
 
 impl Program {
-    /// The program, or why the verifier would refuse its bytecode: one not a power of two long, longer than
-    /// `2^MAX_LOG_BYTECODE`, or a `KECCAK` whose flags name no bytecode word.
-    pub fn new(compiled: CompiledProgram) -> Result<Self, verifier::VerifierError> {
+    /// The program, or why it is none: the verifier would refuse its bytecode (one not a power of two long, longer
+    /// than `2^MAX_LOG_BYTECODE`, or a `KECCAK` whose flags name no bytecode word), or a hint asks what the executor
+    /// cannot compute ([`ProgramError::Hint`]): bits past a word's 192, a window or an integer of more than 64 bits,
+    /// other than one to three limbs, or digits of 128 bits or more.
+    pub fn new(compiled: CompiledProgram) -> Result<Self, ProgramError> {
+        let unfit = compiled.hints.iter().filter(|(_, hints)| !hints.iter().all(hint_fits));
+        if let Some(pc) = unfit.map(|(&pc, _)| pc).min() {
+            return Err(ProgramError::Hint(pc));
+        }
         let n = compiled.prog.len();
         let mut stacked = vec![0; n << BUS_BITS];
         for (pc, op) in compiled.prog.iter().enumerate() {
-            let tuple = encode(op).ok_or(verifier::VerifierError::BytecodeShape)?;
+            let tuple = encode(op).ok_or(ProgramError::Bytecode(verifier::VerifierError::BytecodeShape))?;
             for (i, word) in tuple.into_iter().enumerate() {
                 stacked[(OPCODE_SLOT + i) * n + pc] = word;
             }
         }
         Ok(Self {
             compiled,
-            bytecode: verifier::Bytecode::new(&stacked)?,
+            bytecode: verifier::Bytecode::new(&stacked).map_err(ProgramError::Bytecode)?,
             stacked_bytecode: stacked,
         })
     }
@@ -63,6 +89,22 @@ impl Program {
     /// [`Self::stacked_bytecode`] prepared for the verifier, with its Fiat-Shamir IV.
     pub fn bytecode(&self) -> &verifier::Bytecode {
         &self.bytecode
+    }
+}
+
+/// Whether the executor computes `hint`: bits of one word (at most 192), windows and integers of at most 64 bits (an
+/// exponent is below `2^64 - 1`, the order of `g`), one to three limbs, and digits narrower than the `u128` they are
+/// cut from.
+fn hint_fits(hint: &RHint) -> bool {
+    match *hint {
+        RHint::BitDecompose { nbits, .. } => nbits <= 192,
+        RHint::BitDecomposeExp { nbits, .. } | RHint::Log2Ceil { nbits, .. } => nbits <= 64,
+        RHint::WindowsExp {
+            start, width, count, ..
+        } => width <= 64 && u64::from(start) + u64::from(width) * u64::from(count) <= 192,
+        RHint::FieldLimbs { len, .. } => (1..=3).contains(&len),
+        RHint::DigitDecomposeExp { nbits, digit_bits, .. } => nbits <= 64 && digit_bits < 128,
+        _ => true,
     }
 }
 
@@ -111,8 +153,69 @@ pub fn g_pow(e: u32) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::BitsDest;
     use verifier::E;
     use verifier::layout::gpow;
+
+    /// A program of two `SET`s with `hint` at pc 1.
+    fn with_hint(hint: RHint) -> Result<Program, ProgramError> {
+        Program::new(CompiledProgram {
+            prog: vec![Op::Set { o: 0, k: E::ZERO }; 2],
+            hints: [(1, vec![hint])].into(),
+            main_frame: 2,
+            fn_ranges: Vec::new(),
+            src_lines: Vec::new(),
+            src_files: Vec::new(),
+        })
+    }
+
+    /// Each hint the executor cannot compute with is refused, and the same hint at its bound loads.
+    #[test]
+    fn hints_past_their_bounds_are_refused() {
+        let bits = BitsDest::Stack(0);
+        let windows = |start, width, count| RHint::WindowsExp {
+            value: 0,
+            dest: bits,
+            at: 0,
+            start,
+            width,
+            count,
+        };
+        let digits = |nbits, digit_bits| RHint::DigitDecomposeExp {
+            value: 0,
+            dst: bits,
+            nbits,
+            ndigits: 1,
+            digit_bits,
+            start: 0,
+            start_cell: None,
+        };
+        let limbs = |len| RHint::FieldLimbs { value: 0, base: 0, len };
+        let decompose = |nbits| RHint::BitDecompose { value: 0, bits, nbits };
+        let decompose_exp = |nbits| RHint::BitDecomposeExp { value: 0, bits, nbits };
+        let log2 = |nbits| RHint::Log2Ceil {
+            bits,
+            dst: 0,
+            nbits,
+            floor: 0,
+        };
+        let cases = [
+            (decompose(192), decompose(193)),
+            (decompose_exp(64), decompose_exp(65)),
+            (log2(64), log2(65)),
+            (windows(64, 64, 2), windows(64, 64, 3)),
+            (windows(0, 64, 3), windows(0, 65, 1)),
+            (windows(0, 1, 192), windows(1, u32::MAX, u32::MAX)),
+            (limbs(1), limbs(0)),
+            (limbs(3), limbs(4)),
+            (digits(64, 127), digits(64, 128)),
+            (digits(64, 1), digits(65, 1)),
+        ];
+        for (fits, past) in cases {
+            assert!(with_hint(fits.clone()).is_ok(), "{fits:?}");
+            assert_eq!(with_hint(past.clone()).err(), Some(ProgramError::Hint(1)), "{past:?}");
+        }
+    }
 
     /// The split tables against square-and-multiply, on both sides of the `2^16` boundary and at the ends of the range.
     #[test]

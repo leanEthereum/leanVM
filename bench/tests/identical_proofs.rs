@@ -9,7 +9,7 @@
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
-use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint};
+use isa::{CompiledProgram, KeccakFlags, Op, Program, ProgramError, RHint};
 use verifier::E;
 use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_OUTPUT_LAYOUTS};
 
@@ -148,7 +148,7 @@ fn program(
     mut prog: Vec<Op>,
     hints: impl IntoIterator<Item = (u32, Vec<RHint>)>,
     main_frame: u32,
-) -> Result<Program, verifier::VerifierError> {
+) -> Result<Program, ProgramError> {
     let pad = Op::Set {
         o: main_frame - 2,
         k: E::new(1, 0, 0),
