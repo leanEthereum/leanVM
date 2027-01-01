@@ -85,11 +85,13 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       omega
     · rw [rg (r := .r13) (v := .bin .add .W64 (.lit lit% tableEvalBytes) (.reg .r13)) rfl, eval_add, eval_reg,
         H.r13, evi, evi]
-      change (BitVec.ofNat 64 lit% tableEvalBytes) + (ev m0 + BitVec.ofNat 64 (lit% tableEvalBytes * i)) = ev m0 + BitVec.ofNat 64 (lit% tableEvalBytes * (i + 1))
+      change (BitVec.ofNat 64 lit% tableEvalBytes) + (ev m0 + BitVec.ofNat 64 (lit% tableEvalBytes * i)) =
+        ev m0 + BitVec.ofNat 64 (lit% tableEvalBytes * (i + 1))
       simpa only [Nat.zero_add] using advanceAddr (ev m0) 0 lit% tableEvalBytes i
     · rw [rg (r := .rbx) (v := .bin .add .W64 (.lit lit% (3 * formBufBytes)) (.load 0 88 8)) rfl, eval_add, w88]
       unfold fR
-      change BitVec.ofNat 64 lit% (3 * formBufBytes) + (fA m0 + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i) + BitVec.ofNat 64 lit% (2 * formBufBytes + 8)) =
+      change BitVec.ofNat 64 lit% (3 * formBufBytes) + (fA m0 + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i) +
+        BitVec.ofNat 64 lit% (2 * formBufBytes + 8)) =
         fA m0 + BitVec.ofNat 64 (lit% (3 * formBufBytes) * (i + 1)) + BitVec.ofNat 64 lit% (2 * formBufBytes + 8)
       have e := advanceAddr (fA m0) 0 lit% (3 * formBufBytes) i
       simp only [Nat.zero_add] at e

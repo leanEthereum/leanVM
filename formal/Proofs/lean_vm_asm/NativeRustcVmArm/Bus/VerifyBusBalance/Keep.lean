@@ -213,7 +213,8 @@ theorem SideTrack.keepBytecode {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L p
       (by rw [busBytes_eq]; decide) (by rw [busBytes_eq]; decide) (.inl (by decide)))
       (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; decide))
       (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; decide)) hq
-  · have H := bus_windows_apart h (o := lit% busScratchOff) (o' := lit% busBytecodePointOff) (n := lit% formBufBytes) (n' := 1640)
+  · have H := bus_windows_apart h (o := lit% busScratchOff) (o' := lit% busBytecodePointOff)
+      (n := lit% formBufBytes) (n' := 1640)
       (by rw [busBytes_eq]; decide +kernel) (by rw [busBytes_eq]; decide +kernel) (.inr (by decide))
     exact NativeRustcVm.Apart.not_inRange H
       (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]))

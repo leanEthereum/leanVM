@@ -122,8 +122,10 @@ theorem store17 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b17Offset))
     (hI : I3 m0 c st.data) (hblk : c ∈ blockList)
     (hpl : plF (κ m0) c = some ⟨κ m0 c, sumF (κ m0) (keyF (κ m0) c)⟩) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧
-      I3 m0 (c + 1) s.data) ∨ (c + 1 = lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < lit% columnCountW ∧ s.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧
+      I3 m0 (c + 1) s.data) ∨ (c + 1 = lit% columnCountW ∧ s.pc =
+        Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧
       I3 m0 lit% columnCountW s.data)) st := by
   have hb := hI.body
   have hr := pl_readable hF hb hc
@@ -249,8 +251,10 @@ theorem store17 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat
 theorem store19 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b19Offset)) (hI : I3 m0 c st.data)
     (hpl : plF (κ m0) c = none) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧
-      I3 m0 (c + 1) s.data) ∨ (c + 1 = lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ (c + 1 < lit% columnCountW ∧ s.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧
+      I3 m0 (c + 1) s.data) ∨ (c + 1 = lit% columnCountW ∧ s.pc =
+        Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧
       I3 m0 lit% columnCountW s.data)) st := by
   have hb := hI.body
   have hr := pl_readable hF hb hc

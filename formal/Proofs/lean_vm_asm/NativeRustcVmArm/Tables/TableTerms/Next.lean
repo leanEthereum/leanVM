@@ -165,7 +165,8 @@ theorem next_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       rw [E.x20, NativeRustcVm.addr_add_add, show 24 * i + 24 = 24 * (i + 1) by ring]
     · rw [rv ha' r21, eval_add_lit]
       show rg m .X21 + _ = _
-      rw [E.x21, NativeRustcVm.addr_add_add, show lit% (3 * formBufBytes) * i + lit% (3 * formBufBytes) = lit% (3 * formBufBytes) * (i + 1) by ring]
+      rw [E.x21, NativeRustcVm.addr_add_add, show lit% (3 * formBufBytes) * i + lit% (3 * formBufBytes) =
+        lit% (3 * formBufBytes) * (i + 1) by ring]
     · rw [rv ha' r22]; exact E.x22
     · rw [rv ha' r27, eval_add_lit]
       show rg m .X27 + _ = _

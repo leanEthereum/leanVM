@@ -178,7 +178,8 @@ theorem sides_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   obtain ⟨s55, w55, r55, a55⟩ := cert55
   obtain ⟨hf3, hs3⟩ := side_block h hfd he he' s55 (by decide) w55
   have T5 := SideTrack.block h T4 hfd he' (by decide) hs3 (by decide)
-  have hkeep := keepIv_block he' (side_wf h hfd) (sizes := [7184,lit% busBytes]) rfl (ivs := [(6872,6968)]) (by decide) (by decide)
+  have hkeep := keepIv_block he' (side_wf h hfd) (sizes := [7184,lit% busBytes]) rfl (ivs := [(6872,6968)])
+    (by decide) (by decide)
   have fp3 := NativeRustcVm.Tables.EWsAt.of_same fp
     (hkeep.sameIn (lo := 6872) (hi := 6968) (n := 96) (by decide) (by decide) (by decide))
     (by rw [Array.length_toList]; rfl)

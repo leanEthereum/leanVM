@@ -314,8 +314,10 @@ theorem addM16_eval {x : BitVec 64} (h : 16 ≤ x.toNat) :
 /-- **`b4`**: on to the next pair, or out of the loop. -/
 theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset)) (hI : I1 m0 (c + 2) c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
-      I1 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < lit% columnCountW ∧ s.pc =
+      Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
+      I1 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = lit% columnCountW ∧ s.pc =
+        Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
       I1 m0 lit% columnCountW lit% columnCountW s.data)) st := by
   obtain ⟨hok, hmem, hcx, hax, hK⟩ := ok_b4
   refine step0 hF (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b4 nofun hpc hI.b hok hmem
@@ -350,8 +352,10 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnC
 /-- **The first loop**, from the head at column `c` to `b11` with every column seen. -/
 theorem loop1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset)) (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧ I1 m0 lit% columnCountW lit% columnCountW s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < lit% columnCountW ∧ lit% columnCountW - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
+      I1 m0 lit% columnCountW lit% columnCountW s.data) st := by
+  refine Sym.loop (fun n s ↦ ∃ c, c < lit% columnCountW ∧ lit% columnCountW - c = n ∧ s.pc =
+    Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
       I1 m0 c c s.data) (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
   have hc1 : c + 1 < lit% columnCountW := by have := hI.even; omega
   refine Eventually.bind (turn1a hp hF hc hpc hI) fun s ⟨hpc', hI'⟩ ↦ ?_

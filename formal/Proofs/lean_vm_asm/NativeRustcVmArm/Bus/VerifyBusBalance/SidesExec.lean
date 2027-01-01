@@ -157,8 +157,10 @@ theorem cert62 : a62.sp = .ptr 0 0 ∧ FitsWrites a62 7088 lit% (busPointOff + 8
     RegValues a62 [(.X0,.ptr 1 lit% busPointOff),(.X1,.reg .X23),(.X2,.reg .X22)] ∧
     WordValues a62 0 (copyWords 6992 5072) ∧ WordValues a62 1 [(lit% busPointOff,.lit 0)] := by decide +kernel
 
-theorem cert64 : a64.sp = .ptr 0 0 ∧ FitsWrites a64 0 lit% busBytecodePointOff lit% busTotalsOff = true ∧ RegValues a64 [(.X0,.lit 1)] ∧
-    WordValues a64 1 (copyWords lit% busTotalsOff 6816 ++ copyWords lit% (busTotalsOff + 24) 6968 ++ copyWords lit% (busTotalsOff + 48) 6992) := by
+theorem cert64 : a64.sp = .ptr 0 0 ∧ FitsWrites a64 0 lit% busBytecodePointOff lit% busTotalsOff = true ∧
+    RegValues a64 [(.X0,.lit 1)] ∧
+    WordValues a64 1 (copyWords lit% busTotalsOff 6816 ++ copyWords lit% (busTotalsOff + 24) 6968 ++
+      copyWords lit% (busTotalsOff + 48) 6992) := by
   decide +kernel
 
 end

@@ -19,7 +19,8 @@ open NativeRustcVm.Top (workBusOff workBytecodeValueOff)
 def evalS : SState := init [(144, true), (lit% (workBytecodeValueOff + 24), false)] (.ptr 0 0) [(.X21, .ptr 1 0)]
 
 /-- The frame and the bus claim prefix, with X22 pointing into the latter. -/
-def cmpS : SState := init [(144, true), (lit% (workBytecodeValueOff + 24), false)] (.ptr 0 0) [(.X22, .ptr 1 lit% (workBusOff + busPointOff))]
+def cmpS : SState := init [(144, true), (lit% (workBytecodeValueOff + 24), false)] (.ptr 0 0)
+    [(.X22, .ptr 1 lit% (workBusOff + busPointOff))]
 
 end
 

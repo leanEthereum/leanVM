@@ -110,7 +110,8 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have edi : reg st.data .rdi = p := by
     change st.data.regs.get64 .rdi = _
     rw [hm'.regs .rdi _ rfl]
-    change BinOp.apply .add .W64 (e.load 0 144 8) (BinOp.apply .mul .W64 (e.regs .r14) (BitVec.ofNat 64 lit% (3 * formBufBytes))) = p
+    change BinOp.apply .add .W64 (e.load 0 144 8) (BinOp.apply .mul .W64 (e.regs .r14)
+      (BitVec.ofNat 64 lit% (3 * formBufBytes))) = p
     rw [table_add64, table_mul64, eo, table_load hs.hd (o := 136) (i := 6) (by decide), ← BitVec.ofNat_mul]
     rw [Nat.mul_comm o lit% (3 * formBufBytes)]
     exact table_slot (reg m0 .rsi) o s

@@ -81,10 +81,12 @@ theorem formLoad {d : MachineData} {i j r : Nat} {rest : List (BitVec 64 × Nat)
 
 /-- Form `j`'s terms (`j < 2`), from RBX past the third form's length. -/
 @[expose] def formPtr (j : Nat) (fallback : Sym) : Sym :=
-  .ite (formClip 1 j) fallback (.bin .add .W64 (.reg .rbx) (.lit (2 ^ 64 - (lit% (2 * formBufBytes) - lit% formBufBytes * j))))
+  .ite (formClip 1 j) fallback (.bin .add .W64 (.reg .rbx)
+    (.lit (2 ^ 64 - (lit% (2 * formBufBytes) - lit% formBufBytes * j))))
 
 /-- The third form's terms, at RBX. -/
-@[expose] def formPtr2 : Sym := .ite (.cmp .ult .W64 (.load 1 lit% (2 * formBufBytes) 8) (.lit 678)) (.reg .rbx) (.lit 8)
+@[expose] def formPtr2 : Sym := .ite (.cmp .ult .W64 (.load 1 lit% (2 * formBufBytes) 8) (.lit 678)) (.reg .rbx)
+  (.lit 8)
 
 theorem formClip_false {env : Env} {r j : Nat} {f : FormW} (hf : f.size ≤ formCap)
     (hw : (Sym.load r (lit% formBufBytes * j) 8).eval env = f.size.toUInt64.toBitVec) :

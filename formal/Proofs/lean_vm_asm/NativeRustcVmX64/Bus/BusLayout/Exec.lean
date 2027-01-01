@@ -256,7 +256,8 @@ public theorem ok_b34 : MidOk 1872 0 slots (after b34 (gotS 8 "memcpy")) = true 
     (∀ w ∈ (after b34 (gotS 8 "memcpy")).mem, w.r = 0) ∧ Wrote 0 [(16, .reg .rdx)] (after b34 (gotS 8 "memcpy")) ∧
     (∀ w ∈ (after b34 (gotS 8 "memcpy")).mem, w.off + w.n ≤ 8 ∨ 16 ≤ w.off ∧ w.off + w.n ≤ 24) ∧
     (after b34 (gotS 8 "memcpy")).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.lit 8)) ∧
-    (after b34 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b34 (gotS 8 "memcpy")).reg .rdx = some (.lit lit% busLayoutBytes) ∧
+    (after b34 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b34 (gotS 8 "memcpy")).reg .rdx =
+      some (.lit lit% busLayoutBytes) ∧
     Keeps [.rbx] (after b34 (gotS 8 "memcpy")) := by
   decide +kernel
 

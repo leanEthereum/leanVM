@@ -132,7 +132,8 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       BitVec.ofNat 64 bus.point.size := by
     have hword : NativeRustcVm.WordAt d.dmem (off (bA m0) lit% busPointOff) bus.point.toList.length.toUInt64 := by
       simpa only [busPointOff_eq] using hpb.2.1
-    refine (load_of_wordAt (env := E m0 d [(bA m0, lit% (busPointOff + 8))] ra) (r := 1) (o := lit% busPointOff) hword).trans ?_
+    refine (load_of_wordAt (env := E m0 d [(bA m0, lit% (busPointOff + 8))] ra) (r := 1)
+      (o := lit% busPointOff) hword).trans ?_
     apply BitVec.eq_of_toNat_eq
     rw [UInt64.toNat_toBitVec, Array.length_toList, toNat_toUInt64 (by omega),
       toNat_ofNat_lt (by omega)]

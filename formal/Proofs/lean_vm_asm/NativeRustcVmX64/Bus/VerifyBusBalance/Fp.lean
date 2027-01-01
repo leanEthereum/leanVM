@@ -162,11 +162,13 @@ private theorem outputsAfterIndex {s : TState} {res : BusResultW} {st d' : Machi
 private theorem keepBytecodePoint {d d' : Mem 64} {bp : Array EW}
     (h : VerifyBusBalancePre a s0 L pub m0)
     (hb : NativeRustcVm.BufEWAt d (off (reg m0 .rcx) busBytecodePointOff) bytecodePointCap bp.toList)
-    (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (fb m0) 7072 q ∨ NativeRustcVm.InRange (off (reg m0 .rcx) lit% busBytecodeValueOff) 24 q)) :
+    (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (fb m0) 7072 q ∨
+      NativeRustcVm.InRange (off (reg m0 .rcx) lit% busBytecodeValueOff) 24 q)) :
     NativeRustcVm.BufEWAt d' (off (reg m0 .rcx) busBytecodePointOff) bytecodePointCap bp.toList := by
   have hbus := pre_bus h
   have hbn : (reg m0 .rcx).toNat + lit% busBytes ≤ 2 ^ 64 := by rw [← busBytes_eq]; exact hbus.2.1
-  have hV : (off (reg m0 .rcx) lit% busBytecodeValueOff).toNat = (reg m0 .rcx).toNat + lit% busBytecodeValueOff := toNat_off (by omega)
+  have hV : (off (reg m0 .rcx) lit% busBytecodeValueOff).toNat = (reg m0 .rcx).toNat + lit% busBytecodeValueOff :=
+    toNat_off (by omega)
   have hVn : NativeRustcVm.NoWrap (off (reg m0 .rcx) lit% busBytecodeValueOff) 24 := by
     unfold NativeRustcVm.NoWrap
     rw [hV]
@@ -185,7 +187,8 @@ private theorem keepBytecodePoint {d d' : Mem 64} {bp : Array EW}
 private theorem copyBytecodeValue {d d' : MachineData} {ret : BitVec 64} {v : EW}
     (hm : Match (frameEnv m0 d 7072 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) ret)
       (after b42 sideBusS) d') (hv : EWAt d.dmem (loc m0 128) v)
-    (hw : Wrote 1 [(lit% busBytecodeValueOff, .load 0 128 8), (lit% (busBytecodeValueOff + 8), .load 0 136 8), (lit% (busBytecodeValueOff + 16), .load 0 144 8)]
+    (hw : Wrote 1 [(lit% busBytecodeValueOff, .load 0 128 8), (lit% (busBytecodeValueOff + 8), .load 0 136 8),
+      (lit% (busBytecodeValueOff + 16), .load 0 144 8)]
       (after b42 sideBusS)) : EWAt d'.dmem (off (reg m0 .rcx) busBytecodeValueOff) v := by
   rw [busBytecodeValueOff_eq]
   have hW := ewAt_of_writes hm (r := 1) (o := lit% busBytecodeValueOff) (sz := busBytes)
@@ -499,7 +502,8 @@ theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L p
   have frt := A.fr.blk hS hwf ht hm fun q hq ↦ (wp q hq).elim .inl
     (fun hq ↦ .inr (.inr (.inl (inRange_of_off hbn hbcap hq))))
   have hst : NativeRustcVm.SameOutside d.dmem t.data.dmem
-      (fun q ↦ NativeRustcVm.InRange (fb m0) 7072 q ∨ NativeRustcVm.InRange (off (reg m0 .rcx) lit% busBytecodeValueOff) 24 q) :=
+      (fun q ↦ NativeRustcVm.InRange (fb m0) 7072 q ∨
+        NativeRustcVm.InRange (off (reg m0 .rcx) lit% busBytecodeValueOff) 24 q) :=
     fun q hq ↦ ht.get?_mem0 hwf (fun hwq ↦ hq (wp q hwq))
   have htc := tc_keep h (ht.kept hwf) hst (fun _ hq ↦ hq.elim
     (fun hq ↦ .inl (frame_stack hS hq))

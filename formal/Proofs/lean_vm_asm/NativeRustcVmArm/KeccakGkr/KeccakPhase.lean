@@ -118,7 +118,8 @@ theorem keccakPhase_spec (hp : Placed code k)
   have hvv' : NativeRustcVm.EWsAt m0.dmem (off m0.regs.X2.toBitVec (valuesOff + 8)) values.toList := by
     rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add] at hvv; exact hvv
   let env := Env.ofMachine m0 [(m0.regs.X2.toBitVec, lit% tableEvalsBytes)]
-  have hr : Mapped m0.dmem m0.regs.X2.toBitVec lit% tableEvalsBytes ∧ NoWrap m0.regs.X2.toBitVec lit% tableEvalsBytes := by
+  have hr : Mapped m0.dmem m0.regs.X2.toBitVec lit% tableEvalsBytes ∧
+    NoWrap m0.regs.X2.toBitVec lit% tableEvalsBytes := by
     have hm := he.1
     have hn := he.2
     change NativeRustcVm.Mapped m0.dmem m0.regs.X2.toBitVec NativeRustcVm.Tables.tableEvalsBytes at hm

@@ -109,7 +109,8 @@ theorem call10 (hp : Placed code k)
     refine he.trans ?_
     show _ + st.data.regs.X26.toBitVec = _
     rw [h26]; rfl
-  have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec lit% workScalesOff := hm1.regs .X7 (.ptr 1 lit% workScalesOff) rfl
+  have r7 : st1.data.regs.X7.toBitVec = off m0.regs.X4.toBitVec lit% workScalesOff :=
+    hm1.regs .X7 (.ptr 1 lit% workScalesOff) rfl
   have harg : (whirStackArg st1.data 0).toBitVec = off m0.regs.X4.toBitVec lit% workWhirOff := by
     have hb := Match.bytesAt_write hm1' (r := 0) (o := 0) (n := 8) rfl (by decide)
       (v := .ptr 1 lit% workWhirOff) fun i hi ↦ by rw [Nat.zero_add]; exact b15_arg i hi

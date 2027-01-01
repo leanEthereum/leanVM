@@ -144,7 +144,8 @@ theorem ok_b7 : MidOk 1008 32 slots (after b7 busS) = true ∧ WrOk (after b7 bu
     (after b7 busS).reg .r12 = some (.load 0 112 8) ∧
     (after b7 busS).reg .r14 = some (.load 0 120 8) ∧
     (after b7 busS).reg .rcx = some (.ite smallPoint (.load 1 lit% busPointOff 8) (.lit 0)) ∧
-    (after b7 busS).reg .rdx = some (.ite smallPoint (.bin .add .W64 (.reg .rbx) (.lit lit% (busPointOff + 8))) (.lit 8)) ∧
+    (after b7 busS).reg .rdx = some (.ite smallPoint (.bin .add .W64 (.reg .rbx) (.lit lit% (busPointOff + 8)))
+      (.lit 8)) ∧
     (after b7 busS).reg .rdi = some (.reg .r9) ∧ (after b7 busS).reg .rsi = some (.reg .r15) ∧
     (after b7 busS).reg .r8 = some (.ptr 0 240) ∧ (after b7 busS).reg .r9 = some (.reg .r13) ∧
     Keeps (after b7 busS) [.rbx, .rbp, .r13, .r15] = true := by decide +kernel

@@ -210,7 +210,8 @@ private theorem appendPrefix (hp : Placed code k) (h : VerifyBusBalancePre a s0 
   have hzero : WordAt t.data.dmem (byteDst m0) 0 := by
     change WordAt t.data.dmem (off (reg m0 .rcx) busBytecodePointOff) 0
     rw [busBytecodePointOff_eq]
-    exact wordAt_write ht (r := 1) (o := lit% busBytecodePointOff) (v := .lit 0) rfl (by rw [busBytes_eq]; decide) (by decide)
+    exact wordAt_write ht (r := 1) (o := lit% busBytecodePointOff) (v := .lit 0) rfl (by rw [busBytes_eq]; decide)
+      (by decide)
   have hbuf : NativeRustcVm.bufEWOf t.data.dmem (byteDst m0) = [] := by
     unfold NativeRustcVm.bufEWOf
     rw [NativeRustcVm.wordOf_of_wordAt hzero]

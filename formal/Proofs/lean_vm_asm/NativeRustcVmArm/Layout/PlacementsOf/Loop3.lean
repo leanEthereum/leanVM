@@ -24,8 +24,10 @@ variable [Host] {k : Nat}
 
 /-- Where a turn of the third loop ends. -/
 abbrev Next3 (k : Nat) (m0 : MachineData) (c : Nat) (s : MachineState) : Prop :=
-  (c + 1 < lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧ I3 m0 (c + 1) s.data) ∨
-    (c + 1 = lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧ I3 m0 lit% columnCountW s.data)
+  (c + 1 < lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧
+    I3 m0 (c + 1) s.data) ∨
+    (c + 1 = lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset) ∧
+      I3 m0 lit% columnCountW s.data)
 
 /-- **A turn** of the third loop from `.L13`. -/
 theorem turn3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW)

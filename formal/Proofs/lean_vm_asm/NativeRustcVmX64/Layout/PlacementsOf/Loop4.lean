@@ -107,7 +107,8 @@ theorem stepS (hF : Facts m0) {ds : List Directive} {kk : Nat} {Sy0 Sy1 : SState
 
 /-- **`b30`**: the stack's log-size, `8 n`, the sum's start. -/
 theorem to4 (hp : Placed code k) (hF : Facts m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset)) (hI : I3 m0 lit% columnCountW lit% columnCountW st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset))
+      (hI : I3 m0 lit% columnCountW lit% columnCountW st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b31Offset) ∧
       I4 m0 0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL

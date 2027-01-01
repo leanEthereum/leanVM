@@ -251,8 +251,10 @@ theorem pick1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < lit% 
 theorem next3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b23Offset)) (hI : I3 m0 c (c + 1) st.data)
     (hR : Ready3 m0 (c + 1) st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧
-      I3 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = lit% columnCountW ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < lit% columnCountW ∧ s.pc =
+      Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧
+      I3 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = lit% columnCountW ∧ s.pc =
+        Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
       I3 m0 lit% columnCountW lit% columnCountW s.data)) st := by
   have hpb := hF.pr
   have hpn : (pp m0).toNat + lit% placementsBytes ≤ 2 ^ 64 := hpb.2
@@ -299,8 +301,10 @@ theorem next3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < lit% 
 /-- **The third loop**, from the head at column `c` to `b30` with every placement written. -/
 theorem loop3 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset)) (hI : I3 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧ I3 m0 lit% columnCountW lit% columnCountW s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < lit% columnCountW ∧ lit% columnCountW - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧ I3 m0 c c s.data)
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b30Offset) ∧
+      I3 m0 lit% columnCountW lit% columnCountW s.data) st := by
+  refine Sym.loop (fun n s ↦ ∃ c, c < lit% columnCountW ∧ lit% columnCountW - c = n ∧ s.pc =
+    Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b24Offset) ∧ I3 m0 c c s.data)
     (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
   have hc1 : c + 1 < lit% columnCountW := by have := hI.even; omega
   refine Eventually.bind (pick0 hp hF hc hpc hI) fun s1 ⟨hpc1, hI1, hR1⟩ ↦ ?_

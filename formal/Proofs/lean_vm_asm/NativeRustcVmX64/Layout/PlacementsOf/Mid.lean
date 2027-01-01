@@ -94,7 +94,8 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **`b11` to `b17`**: the stacked columns placed, the second loop's head. -/
 theorem mid (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hso : Spec (label NativeRustcVmX64.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost) (hF : Facts m0)
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset)) (hI : I1 m0 lit% columnCountW lit% columnCountW st.data) :
+    {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset))
+      (hI : I1 m0 lit% columnCountW lit% columnCountW st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b18Offset) ∧ I2 m0 0 s.data) st := by
   have hrsp := hF.rsp
   have hall : below lit% columnCountW = blockList := below_all

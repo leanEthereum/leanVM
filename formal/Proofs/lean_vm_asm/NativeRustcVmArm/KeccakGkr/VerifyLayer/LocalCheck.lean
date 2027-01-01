@@ -1144,7 +1144,8 @@ private theorem eq_transcript_sep (h : VerifyLayerPre a s c m0) :
     ws_ro h (w := ⟨sA m0, scratchBytes⟩) (r := a) (by simp) (by simp)
   have hn : (sA m0).toNat + scratchBytes ≤ 2 ^ 64 := (ws_ok h (w := ⟨sA m0, scratchBytes⟩) (by simp)).2
   have he : (off (sA m0) eqOff).toNat = (sA m0).toNat + eqOff :=
-    NativeRustcVm.toNat_add_ofNat (by change (sA m0).toNat + lit% scratchBytes ≤ 2 ^ 64 at hn; change _ + 161280 < _; omega)
+    NativeRustcVm.toNat_add_ofNat (by
+      change (sA m0).toNat + lit% scratchBytes ≤ 2 ^ 64 at hn; change _ + 161280 < _; omega)
   have hs : (sA m0).toNat ≤ (off (sA m0) eqOff).toNat := by rw [he]; omega
   have ht : (off (sA m0) eqOff).toNat + 1536 ≤ (sA m0).toNat + scratchBytes := by
     rw [he]; change (sA m0).toNat + 161280 + 1536 ≤ (sA m0).toNat + lit% scratchBytes; omega

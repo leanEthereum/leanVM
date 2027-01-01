@@ -55,12 +55,14 @@ theorem guard_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
     decide_eq_true_eq] using hpc'
 
 omit [Host] in
-private theorem bitmap_length : NativeRustcVm.Data.Item.keccakVirtual.bytes.length = lit% columnCountW := by decide +kernel
+private theorem bitmap_length : NativeRustcVm.Data.Item.keccakVirtual.bytes.length = lit% columnCountW :=
+    by decide +kernel
 
 omit [Host] in
 theorem outside_real {c : Nat} (hc : lit% columnCountW ≤ c) : isVirtualColumn c = false := by
   unfold isVirtualColumn
-  have hs : keccakVirtualTable.size = lit% columnCountW := by rw [keccakVirtualTable, Array.size_map, Array.size_range]; decide +kernel
+  have hs : keccakVirtualTable.size = lit% columnCountW :=
+    by rw [keccakVirtualTable, Array.size_map, Array.size_range]; decide +kernel
   rw [Array.getElem?_eq_none (by omega : keccakVirtualTable.size ≤ c)]
   rfl
 

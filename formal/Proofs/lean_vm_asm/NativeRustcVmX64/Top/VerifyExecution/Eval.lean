@@ -16,7 +16,8 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
-open NativeRustcVm.Top (walkBytecode workLowOff workScaledOff workBusOff workAreaBytes workBytecodePointOff workBytecodeValueOff BytecodeClaimAt walkBytecode_run)
+open NativeRustcVm.Top (walkBytecode workLowOff workScaledOff workBusOff workAreaBytes workBytecodePointOff
+  workBytecodeValueOff BytecodeClaimAt walkBytecode_run)
 open NativeRustcVm (Region)
 
 public section
@@ -43,7 +44,8 @@ theorem callEval (hp : Placed code k)
   have hbN := g.bN
   -- the bus's bytecode point and claimed value
   obtain ⟨⟨hpl', hpw', hpe2⟩, hv⟩ := hbus
-  rw [show off (reg m0 .r8) workBytecodePointOff + 8#64 = off (reg m0 .r8) (workBytecodePointOff + 8) from off_off _ _ _] at hpe2
+  rw [show off (reg m0 .r8) workBytecodePointOff + 8#64 = off (reg m0 .r8) (workBytecodePointOff + 8)
+    from off_off _ _ _] at hpe2
   refine callBlock hp g h b17_in_code (by simp [b17]) exit_b17 ok_b17.1 (by decide) (by decide) hpc
     fun st1 hm1 hC hk1 hs1 hpc1 ↦ ?_
   obtain ⟨-, hw8, hrdi, hrsi, hrdx, hrcx, hr8, hr9⟩ := ok_b17
@@ -90,7 +92,8 @@ theorem callEval (hp : Placed code k)
     have := NativeRustcVm.wordsOf_of_wordsAt hprog
     rw [NativeRustcVm.length_wordsOf] at this
     rw [this]
-  have hslice : slice st1.data (off (reg m0 .r8) (workBytecodePointOff + 8)) (reg st1.data .r8) = bus.bytecodePoint := by
+  have hslice : slice st1.data (off (reg m0 .r8) (workBytecodePointOff + 8)) (reg st1.data .r8) =
+    bus.bytecodePoint := by
     unfold slice
     rw [eR8, ← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt hpt1, Array.toArray_toList]
   -- the precondition
@@ -150,7 +153,8 @@ theorem callEval (hp : Placed code k)
   have hR2 : ∀ q, (NativeRustcVm.InRange (off (fb m0) 48) 32 q ∨
       NativeRustcVm.InRange (off (reg m0 .r8) workLowOff) (24 * lowCount) q ∨
       NativeRustcVm.InRange (off (reg m0 .r8) workScaledOff) NativeRustcVm.Field.scaledBytes q ∨
-      NativeRustcVm.InRange (stackBelow st1.data programEvaluateStack) programEvaluateStack q) → ChgS m0 80 workLowOff lit% workAreaBytes q := by
+      NativeRustcVm.InRange (stackBelow st1.data programEvaluateStack) programEvaluateStack q) →
+        ChgS m0 80 workLowOff lit% workAreaBytes q := by
     rintro q (hq | hq | hq | hq)
     · exact Or.inl (by have := g.inF (by decide) (by decide) hq; omega)
     · have hq' := g.inW (o := workLowOff) (n := 196608) (by decide) (by decide) hq

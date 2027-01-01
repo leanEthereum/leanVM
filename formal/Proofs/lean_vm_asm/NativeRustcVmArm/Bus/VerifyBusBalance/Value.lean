@@ -106,7 +106,8 @@ private theorem extend_call (h : VerifyBusBalancePre a s0 L pub m0)
       omega
   · rcases hq with hq | hq
     · rw [x0] at hq
-      exact .inr (.inr (.inl (bus_sub hb'.2.1 (o := lit% busBytecodePointOff) (n := 1616) (by rw [busBytes_eq]; decide) hq)))
+      exact .inr (.inr (.inl (bus_sub hb'.2.1 (o := lit% busBytecodePointOff) (n := 1616)
+        (by rw [busBytes_eq]; decide) hq)))
     · exact .inl hq
   · obtain ⟨hq, hs, hd⟩ := q
     have hbnd : (NativeRustcVm.wordOf st.data.dmem st.data.regs.X0.toBitVec).toNat + st.data.regs.X2.toNat ≤ 67 := by
@@ -873,7 +874,8 @@ theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
       (kd.trans (KeepIv.rfl' sd)).trans k9
     have I9 := A.inputs.of_keep (K9.mono (ivSub (by decide)))
     have z9 : NativeRustcVm.WordAt u9.data.dmem (busPointBuf m0) 0 :=
-      Transcript.wordAt_write m9 (r := 1) (o := lit% busBytecodePointOff) (sz := lit% busBytes) rfl (by decide) (v := .lit 0) (by decide)
+      Transcript.wordAt_write m9 (r := 1) (o := lit% busBytecodePointOff) (sz := lit% busBytes) rfl (by decide)
+        (v := .lit 0) (by decide)
     have e9x0 : u9.data.regs.X0.toBitVec = busPointBuf m0 :=
       (m9.regs .X0 _ rfl).trans (eval_ptr_off rfl lit% busBytecodePointOff)
     have s23 : (st.data.regs.getXReg .X23).toBitVec = loc m0 3552 := by
@@ -902,7 +904,8 @@ theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
       (bus_sub hb.2.1 (o := lit% busBytecodePointOff) (n := 1616) (by rw [busBytes_eq]; decide) hq)) hkE hsE ts9 cl9
     have kE : KeepIv ValueIv m0 u9.data.dmem e.dmem :=
       keepIv_call hS f9.sp le_ext hsE (by decide) fun j hj hq ↦
-        outs_not_frame h _ (.inr (.inl (bus_sub hb.2.1 (o := lit% busBytecodePointOff) (n := 1616) (by rw [busBytes_eq]; decide) hq)))
+        outs_not_frame h _ (.inr (.inl (bus_sub hb.2.1 (o := lit% busBytecodePointOff) (n := 1616)
+          (by rw [busBytes_eq]; decide) hq)))
           (loc_in j (inIv_lt (by decide) hj))
     have Ke : RegsEq [.X19, .X20, .X21, .X22, .X23, .X26, .X27, .X28] u9.data e := regsEq_call hcsE (by decide)
     have e24 : (e.regs.getXReg .X24).toBitVec = off m0.regs.X3.toBitVec lit% busPointOff := by
@@ -946,7 +949,8 @@ theorem value_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
       (yd ▸ zd ▸ tcE.1) (yd ▸ zd ▸ tcE.2)
     have kF : KeepIv ValueIv m0 y.data.dmem f.dmem :=
       keepIv_call hS yf.sp le_ext hsF (by decide) fun j hj hq ↦
-        outs_not_frame h _ (.inr (.inl (bus_sub hb.2.1 (o := lit% busBytecodePointOff) (n := 1616) (by rw [busBytes_eq]; decide) hq)))
+        outs_not_frame h _ (.inr (.inl (bus_sub hb.2.1 (o := lit% busBytecodePointOff) (n := 1616)
+          (by rw [busBytes_eq]; decide) hq)))
           (loc_in j (inIv_lt (by decide) hj))
     have Ry' : RegsEq [.X19, .X20, .X21, .X22, .X23, .X26, .X27, .X28] e y.data := fun r hr ↦
       Ry r ((show List.Sublist [XReg.X19, .X20, .X21, .X22, .X23, .X26, .X27, .X28]

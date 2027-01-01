@@ -144,7 +144,8 @@ def pointStart (R : Regs) (t : Nat) : Sym :=
   if R = .direct then .ite lt.not (.reg .r15) p else .ite lt p (.lit 8)
 
 def PointOk (R : Regs) (t : Nat) (S : SState) : Prop :=
-  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (lit% tableEvalBytes * t) 31).not (.lit 0) (.load 1 (lit% tableEvalBytes * t) 8)),
+  RegsAre S ([(R.p, pointStart R t), (R.l, .ite (ltW (lit% tableEvalBytes * t) 31).not (.lit 0)
+    (.load 1 (lit% tableEvalBytes * t) 8)),
     (R.n, .reg R.n), (R.c, .lit 0), (R.a, .reg R.a), (.rsp, .ptr 0 8)] ++
     match R with
     | .direct => []

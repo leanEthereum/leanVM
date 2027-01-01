@@ -403,7 +403,8 @@ theorem tgt_step (hp : Placed code k)
     rw [load_eq_wordOf]
     exact congrArg UInt64.toBitVec (h.place_word ht1.com.fr (by omega))
   have hsome := onStack_isSome h.lay cs[i]
-  simp only [show decide (cs[i].column < lit% columnCountW) = true from decide_eq_true (by omega), Bool.true_and] at hsome
+  simp only [show decide (cs[i].column < lit% columnCountW) = true from decide_eq_true (by omega),
+    Bool.true_and] at hsome
   simp only [PcOk] at hc2
   sym_simp at hc2
   rw [hidx2, hw] at hc2

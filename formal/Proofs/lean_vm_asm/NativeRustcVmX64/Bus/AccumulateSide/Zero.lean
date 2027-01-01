@@ -50,7 +50,8 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
   have hhi : bl.length ≤ 52 := h.sl_size ▸ h.tb.1
   have hc : e.load 2 80 8 = BitVec.ofNat 64 bl.length := by
     rw [← h.sl_size]
-    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := lit% busLayoutBytes) (by simp [off, side]) (by decide) h.tb.2
+    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := lit% busLayoutBytes) (by simp [off, side])
+      (by decide) h.tb.2
   have ha : e.load 0 64 8 = BitVec.ofNat 64 bl.length :=
     (hf.hd.load (r := 0) (o := 64) (i := 0) (by decide)).trans (bv_eq h.count)
   have hdec : capDec.eval e = BitVec.ofNat 64 (bl.length - 1) := by
@@ -125,7 +126,8 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     · exact hs.hd (Lw 120, 13) (by decide)
     · exact hs.hd (Lw 128, 5) (by decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) (BitVec.ofNat 64 lit% formBufBytes)) (e'.load 0 144 8) = _
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) (BitVec.ofNat 64 lit% formBufBytes))
+        (e'.load 0 144 8) = _
       rw [h16, h136]
       simp only [BinOp.apply, low_W64, ext_W64, TV, formSide, UInt64.toBitVec_ofBitVec, off]
       rw [BitVec.add_comm, formBufBytes_eq, BitVec.ofNat_mul]

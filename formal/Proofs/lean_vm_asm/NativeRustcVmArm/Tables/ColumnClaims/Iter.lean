@@ -145,7 +145,8 @@ private theorem scan (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0)
 omit [Host] in
 private theorem advance_addr (m0 : MachineData) (i j : Nat) :
     valueAddr m0 i j + BitVec.ofNat 64 24 = valueAddr m0 i (j + 1) := by
-  rw [addr_add_add, show lit% tableEvalBytes * i + 736 + 24 * j + 24 = lit% tableEvalBytes * i + 736 + 24 * (j + 1) by omega]
+  rw [addr_add_add, show lit% tableEvalBytes * i + 736 + 24 * j + 24 = lit% tableEvalBytes * i + 736 + 24 * (j + 1)
+    by omega]
 
 /-- The common advance after either a successful push or a virtual column. -/
 private theorem advance (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs m0) (hi : i < 6)

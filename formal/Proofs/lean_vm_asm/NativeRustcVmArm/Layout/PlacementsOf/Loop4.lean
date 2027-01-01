@@ -98,7 +98,8 @@ variable [Host] {k : Nat}
 
 /-- **`b20`**: the stack's log-size, the sum's start; at `.L16`. -/
 theorem to4 (hp : Placed code k) {m0 : MachineData} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset)) (hI : I3 m0 lit% columnCountW st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b20Offset))
+      (hI : I3 m0 lit% columnCountW st.data) :
     Eventually (step1 Host.exe)
       (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧ I4 m0 0 s.data) st := by
   refine regs_step (infix_of b20_in_code (by simp [b20]) hp) run_b20 (rk run_b20) hI.body hpc

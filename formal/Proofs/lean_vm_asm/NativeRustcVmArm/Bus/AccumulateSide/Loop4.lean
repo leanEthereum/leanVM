@@ -136,12 +136,14 @@ theorem tableAddForm (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       ⟨hs'.fr, Holds.sub hs'.hd (by decide)⟩
     have hp0 : st.data.regs.X0.toBitVec = off m0.regs.X1.toBitVec (slotOff m0 o) := by
       rw [show st.data.regs.X0 = st.data.regs.getXReg .X0 from rfl, hm'.regs .X0 _ rfl]
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X21).eval env) (BitVec.ofNat 64 lit% (3 * formBufBytes)))
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X21).eval env)
+        (BitVec.ofNat 64 lit% (3 * formBufBytes)))
         ((Sym.load 0 72 8).eval env) = _
       rw [howner, Holds.evc hh (i := 22) (by decide)]
       change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) (BitVec.ofNat 64 lit% (3 * formBufBytes)))
         ((m0.regs.X3 * lit% formBufBytes + m0.regs.X1).toBitVec) = _
-      rw [UInt64.toBitVec_add, UInt64.toBitVec_mul, show (lit% formBufBytes : UInt64).toBitVec = (BitVec.ofNat 64 lit% formBufBytes) by decide]
+      rw [UInt64.toBitVec_add, UInt64.toBitVec_mul, show (lit% formBufBytes : UInt64).toBitVec =
+        (BitVec.ofNat 64 lit% formBufBytes) by decide]
       simpa only [BinOp.apply, low_W64, ext_W64, off, slotOff] using
         slot_addr (a := m0.regs.X1.toBitVec) (x2 := m0.regs.X3.toBitVec)
           (o := o) (s := m0.regs.X3.toNat) rfl

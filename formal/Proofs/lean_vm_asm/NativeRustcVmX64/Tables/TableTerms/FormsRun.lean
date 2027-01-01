@@ -56,11 +56,11 @@ theorem copyEval {d d' : MachineData} {rest : List (BitVec 64 × Nat)} {ret : Bi
 omit [Host] in
 /-- The terms' address of form `j` from RBX past the third form's length. -/
 theorem formTerms_eq (m0 : MachineData) (i j : Nat) (hj : j < 2) :
-    fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8)) + BitVec.ofNat 64 (2 ^ 64 - (lit% (2 * formBufBytes) - lit% formBufBytes * j)) =
+    fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8)) + BitVec.ofNat 64
+      (2 ^ 64 - (lit% (2 * formBufBytes) - lit% formBufBytes * j)) =
       off (off (fA m0) (formBufBytes * (3 * i + j))) 8 := by
   unfold fR off
-  rw [formBufBytes_eq, show ((BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) = BitVec.ofNat 64 lit% (2 * formBufBytes + 8) from rfl,
-    BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.add_assoc,
+  rw [formBufBytes_eq, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.add_assoc,
     ← BitVec.ofNat_add]
   congr 1
   apply BitVec.eq_of_toNat_eq
@@ -69,7 +69,8 @@ theorem formTerms_eq (m0 : MachineData) (i j : Nat) (hj : j < 2) :
 
 theorem formArgs {d : MachineData} {ret : BitVec 64} {i j : Nat} (hj : j < 2) {f : FormW}
     {fallback lfb : Sym} (hF : FormBufAt d.dmem (off (fA m0) (formBufBytes * (3 * i + j))) f)
-    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret) = fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) :
+    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret) =
+      fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) :
     ((formLen 1 j lfb).eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret)).toNat = f.size ∧
       (formPtr j fallback).eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret) =
         off (off (fA m0) (formBufBytes * (3 * i + j))) 8 := by
@@ -86,7 +87,8 @@ theorem formArgs {d : MachineData} {ret : BitVec 64} {i j : Nat} (hj : j < 2) {f
 
 theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW} {lfb : Sym}
     (hF : FormBufAt d.dmem (off (fA m0) (formBufBytes * (3 * i + 2))) f)
-    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret) = fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) :
+    (hp : (Sym.reg .rbx).eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret) =
+      fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) :
     ((formLen 1 2 lfb).eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret)).toNat = f.size ∧
       formPtr2.eval (E m0 d [(fR m0 i, lit% (3 * formBufBytes))] ret) =
         off (off (fA m0) (formBufBytes * (3 * i + 2))) 8 := by
@@ -107,8 +109,7 @@ theorem formArgs2 {d : MachineData} {ret : BitVec 64} {i : Nat} {f : FormW} {lfb
       exact decide_eq_true (by omega)
     simp only [formPtr2, eval_ite, hlt, ↓reduceIte, hp]
     unfold fR off
-    rw [formBufBytes_eq, show ((BitVec.ofNat 64 lit% (2 * formBufBytes + 8))) = BitVec.ofNat 64 lit% (2 * formBufBytes + 8) from rfl,
-      BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
+    rw [formBufBytes_eq, BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add]
     congr 2
     omega
 
@@ -138,7 +139,8 @@ theorem eval_forms (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have matchF : ∀ {data : MachineData} {ret : BitVec 64}, Bd m0 272 N slots (outs m0) 8 data →
       reg data .rbx = fR m0 i + (BitVec.ofNat 64 lit% (2 * formBufBytes + 8)) →
       Match (E m0 data [(fR m0 i, lit% (3 * formBufBytes))] ret) formS data := fun hb hbx ↦
-    match_body hb (sizes := [280, lit% (3 * formBufBytes)]) (aliases := [(.reg .rbx, 1, lit% (2 * formBufBytes + 8))]) ⟨rfl, rfl, trivial⟩
+    match_body hb (sizes := [280, lit% (3 * formBufBytes)])
+      (aliases := [(.reg .rbx, 1, lit% (2 * formBufBytes + 8))]) ⟨rfl, rfl, trivial⟩
       ⟨by change reg _ .rbx = fR m0 i + BitVec.ofInt 64 lit% (2 * formBufBytes + 8); rw [hbx]; rfl, trivial⟩
   have wid : ∀ {x : BitVec 64}, x = BitVec.ofNat 64 (tb i).width → x.toNat = (tb i).width :=
     fun hx ↦ by rw [hx, toNat_bv (by omega)]

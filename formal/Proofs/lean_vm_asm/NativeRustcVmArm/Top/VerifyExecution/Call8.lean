@@ -171,7 +171,8 @@ theorem call8 (hp : Placed code k)
     (e26.trans (k26.trans h26))
     (hd3 ▸ hts') (by rw [hroots']; exact hroots) ⟨by rw [hroots']; exact hop.1, hop.2⟩
     (hd3 ▸ hL2) (hd3 ▸ hko)
-    (hd3 ▸ NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (o := lit% workClaimsOff) (n := lit% claimsBytes) (by omega)))
+    (hd3 ▸ NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (o := lit% workClaimsOff) (n := lit% claimsBytes)
+      (by omega)))
     (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := lit% workOodOff) (n := lit% eqClaimBytes) (by omega)))
     (hd3 ▸ hbus.of_same (hsW (o := lit% workBytecodePointOff) (n := 1640) (by omega)))
 

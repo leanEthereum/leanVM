@@ -242,7 +242,8 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     let w := NativeRustcVm.wordOf st1.data.dmem p
     have hload : E1.load 1 (128 + 24 * cs[i].column) 8 = w.toBitVec :=
       load_ofMachine (r := 1) rfl (NativeRustcVm.wordAt_of_mapped
-        (mapped_off (Mapped.keeps hl.1.1 hok1.fr.kept) (by change 128 + 24 * cs[i].column + 8 ≤ lit% layoutBytes; omega)))
+        (mapped_off (Mapped.keeps hl.1.1 hok1.fr.kept)
+          (by change 128 + 24 * cs[i].column + 8 ≤ lit% layoutBytes; omega)))
     have hidx : ((Sym.bin .mul .W64 (t3 (.reg .rax)) (.lit 8)).eval E1).toNat = 24 * cs[i].column :=
       (toNat_idx _ (by show (reg st1.data .rax).toNat < _; omega)).trans (by
         change 24 * (reg st1.data .rax).toNat = _

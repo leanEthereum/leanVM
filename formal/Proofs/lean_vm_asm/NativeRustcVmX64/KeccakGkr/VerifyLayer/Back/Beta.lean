@@ -87,7 +87,8 @@ theorem beta (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
   have hflo := frSame_blk (o := 48) (n := 88) hwf hm (by decide +kernel) (by decide) (by decide +kernel)
   have hfhi := frSame_blk (o := 192) (n := 2552) hwf hm (by decide +kernel) (by decide) (by decide +kernel)
   have ht := back_tape_blk hpre hwf hm (by decide +kernel) (by decide +kernel) h.tape
-  have hsl : 161280 + 24 * (sliceEq lp).size ≤ lit% scratchBytes := by simp [sliceEq, NativeVm.Math.Keccak.eqKernel_size, h.lsz]
+  have hsl : 161280 + 24 * (sliceEq lp).size ≤ lit% scratchBytes :=
+    by simp [sliceEq, NativeVm.Math.Keccak.eqKernel_size, h.lsz]
   have hslice := keep_scratch hpre (fun _ hw ↦ (written_chg (W := fun _ ↦ False) g
     (by decide +kernel) (hex0 (by decide +kernel)) hw).elim id False.elim) (hm.sameOutside hwf) hsl h.slices
   have hdi : reg st.data .rdi = backLoc m 552 := (hm.regs .rdi _ rfl).trans (eval_ptr0 552)

@@ -19,7 +19,8 @@ namespace NativeRustcVmArm.Top.VerifyExecution
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 open NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region)
-open NativeRustcVm.Top (workAreaBytes walkKeccak workOodOff workBusOff workClaimsOff workEvalsOff workBytecodePointOff BytecodeClaimAt)
+open NativeRustcVm.Top (workAreaBytes walkKeccak workOodOff workBusOff workClaimsOff workEvalsOff
+  workBytecodePointOff BytecodeClaimAt)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt claimCap eqClaimBytes layoutBytes claimsBytes)
 open NativeRustcVm.Tables (TableEvalsAt tableEvalsBytes tableEvalsBytes_eq)
 open LeanVM.Protocol.Verifier (opKeccak)
@@ -87,12 +88,14 @@ theorem call6 (hp : Placed code k)
   have hpre : TableColumnClaimsPre ev cs st1.data := by
     unfold TableColumnClaimsPre
     simp only [r0, r1, tableEvalsBytes_eq]
-    refine ⟨h1.stackOk g hN, h1.readIn g (o := lit% workEvalsOff) (n := lit% tableEvalsBytes) (by omega) (by omega) hN ?_,
+    refine ⟨h1.stackOk g hN, h1.readIn g (o := lit% workEvalsOff) (n := lit% tableEvalsBytes) (by omega)
+      (by omega) hN ?_,
       hev, h1.readable g (o := lit% workClaimsOff) (n := lit% claimsBytes) (by omega) (by omega),
       h1.offStack g (o := lit% workClaimsOff) (n := lit% claimsBytes) (by omega) (by omega) hN, hcl,
       h1.rodataAt g hN, g.rodataApart (by decide) (by decide)⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq]
-    exact g.apartW (o := lit% workEvalsOff) (n := lit% tableEvalsBytes) (o' := lit% workClaimsOff) (n' := lit% claimsBytes) (by omega) (by omega)
+    exact g.apartW (o := lit% workEvalsOff) (n := lit% tableEvalsBytes) (o' := lit% workClaimsOff)
+      (n' := lit% claimsBytes) (by omega) (by omega)
       (by omega)
   refine call_then hpc1 (htc ev cs) hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hx0, hres, hch, hsv⟩ := hpost

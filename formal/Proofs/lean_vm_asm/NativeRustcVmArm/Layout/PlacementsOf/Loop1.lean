@@ -320,8 +320,10 @@ theorem turn1 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c : Nat} 
 /-- **`.L1`** (`b3`): on to the next column, or out of the loop. -/
 theorem l1 (hp : Placed code k) {m0 : MachineData} {c : Nat} (hc : c < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b3Offset)) (hI : I1 m0 (c + 1) c st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (c + 1 < lit% columnCountW ∧ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
-      I1 m0 (c + 1) (c + 1) st'.data) ∨ (c + 1 = lit% columnCountW ∧ st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ (c + 1 < lit% columnCountW ∧ st'.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b4Offset) ∧
+      I1 m0 (c + 1) (c + 1) st'.data) ∨ (c + 1 = lit% columnCountW ∧ st'.pc =
+        Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b7Offset) ∧
       I1 m0 lit% columnCountW lit% columnCountW st'.data)) st := by
   refine regs_step (infix_of b3_in_code (by simp [b3]) hp) run_b3 (rk run_b3) hI.body
     hpc fun st1 hm1 hpc1 hb1 hd1 hr1 ↦ ?_

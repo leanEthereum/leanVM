@@ -51,7 +51,8 @@ def tabS : SState :=
 def evS : SState := init [280, lit% tableEvalBytes] [(.rsp, .ptr 0 8)] [] [] [(.reg .r13, 1, 0)]
 
 /-- Table `i`'s three forms, RBX past the first two and the third's length. -/
-def formS : SState := init [280, lit% (3 * formBufBytes)] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, lit% (2 * formBufBytes + 8))]
+def formS : SState := init [280, lit% (3 * formBufBytes)] [(.rsp, .ptr 0 8)] [] []
+    [(.reg .rbx, 1, lit% (2 * formBufBytes + 8))]
 
 /-- RBX at the frame's second form value. -/
 def valS : SState := init [280] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 0, 176)]

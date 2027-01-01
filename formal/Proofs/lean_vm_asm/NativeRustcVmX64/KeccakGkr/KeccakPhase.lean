@@ -88,7 +88,8 @@ theorem keccakPhase_spec (hp : Placed code k)
   let values := (evals[5]'hK).2
   have hKAt := hev.2 5 hK
   have hp0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes)) 30 inst.toList := hKAt.1
-  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes + valuesOff)) 191 values.toList := by
+  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes + valuesOff)) 191
+    values.toList := by
     have h := hKAt.2
     rw [NativeRustcVm.addr_add_add] at h
     exact h
@@ -150,9 +151,12 @@ theorem keccakPhase_spec (hp : Placed code k)
       (Apart.symm' (Areas.stack_read hA hr))
   have hEt := keepR (evalRegion m) (by simp)
   have hp1 := NativeRustcVm.Layout.BufEWAt.of_same hp0
-    (hEt.sub (o := lit% (5 * tableEvalBytes)) (k := 728) (show lit% (5 * tableEvalBytes) + 728 ≤ lit% tableEvalsBytes by decide)) (by decide)
+    (hEt.sub (o := lit% (5 * tableEvalBytes)) (k := 728)
+      (show lit% (5 * tableEvalBytes) + 728 ≤ lit% tableEvalsBytes by decide)) (by decide)
   have hv1 := NativeRustcVm.Layout.BufEWAt.of_same hv0
-    (hEt.sub (o := lit% (5 * tableEvalBytes + valuesOff)) (k := lit% (tableEvalBytes - valuesOff)) (show lit% (5 * tableEvalBytes + valuesOff) + lit% (tableEvalBytes - valuesOff) ≤ lit% tableEvalsBytes by decide)) (by decide)
+    (hEt.sub (o := lit% (5 * tableEvalBytes + valuesOff)) (k := lit% (tableEvalBytes - valuesOff))
+      (show lit% (5 * tableEvalBytes + valuesOff) + lit% (tableEvalBytes - valuesOff) ≤ lit% tableEvalsBytes
+        by decide)) (by decide)
   have ht1 : TStateAt st.data.dmem (reg m .rdi) a s := by
     apply hts.frame fr.kept _ hSame
     intro q hq

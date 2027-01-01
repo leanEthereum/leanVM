@@ -114,7 +114,8 @@ private theorem apartKeccakReads {x : BitVec 64} {n : Nat}
     exact hc it
 
 private theorem keccakWorkReadApart (g : Geo a m0) {o n : Nat}
-    (ho : o < lit% workAreaBytes) (hn : o + n ≤ lit% workAreaBytes) (he : o + n ≤ lit% workEvalsOff ∨ lit% workClaimsOff ≤ o) :
+    (ho : o < lit% workAreaBytes) (hn : o + n ≤ lit% workAreaBytes) (he : o + n ≤ lit% workEvalsOff ∨
+      lit% workClaimsOff ≤ o) :
     ∀ r ∈ keccakRead a m0, Ap (off m0.regs.X4.toBitVec o) n r.addr r.size :=
   apartKeccakReads (g.apartWA ho hn) (g.apartW ho (by omega) he) (g.rodataApart ho hn)
 

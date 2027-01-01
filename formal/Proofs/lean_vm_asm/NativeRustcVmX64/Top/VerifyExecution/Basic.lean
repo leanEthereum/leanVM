@@ -215,7 +215,8 @@ theorem Geo.stackOk (g : Geo a m0) : StackOk m0 verifyExecutionStack :=
   ⟨by rw [verifyExecutionStack_eq]; have := g.R; omega, by have := g.R; have := g.e8; omega, g.mS⟩
 
 /-- A working-area range: its addresses as numbers. -/
-theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) {q : BitVec 64}
+theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) {q : BitVec 64}
     (hq : NativeRustcVm.InRange (off (reg m0 .r8) o) n q) :
     (reg m0 .r8).toNat + o ≤ q.toNat ∧ q.toNat < (reg m0 .r8).toNat + o + n := by
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [g.wo (by omega)]; have := g.wN; omega),
@@ -406,7 +407,8 @@ theorem Geo.tRc (g : Geo a m0) : NativeRustcVm.Apart (reg m0 .rdi) tstateBytes r
   exact h
 
 /-- A working-area range apart from the read-only data. -/
-theorem Geo.wRod (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) :
+theorem Geo.wRod (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) :
     RodataApart (off (reg m0 .r8) o) n := fun t ↦ by
   have h := g.rw t
   unfold NativeRustcVm.Apart at h ⊢
@@ -414,7 +416,8 @@ theorem Geo.wRod (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by o
   omega
 
 /-- A working-area range apart from the round constants. -/
-theorem Geo.wRc (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) :
+theorem Geo.wRc (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) :
     NativeRustcVm.Apart (off (reg m0 .r8) o) n rcAddr 192 := by
   have h := g.wRod ho hn .keccakRC
   rwa [rc_len, ← rcAddr_eq] at h
@@ -428,12 +431,14 @@ theorem AtCall.tstateOk (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤
   have := g.aS
   refine ⟨?_, ?_, g.tRc⟩ <;> show _ ∨ _ <;> rw [hsb] <;> (try unfold tstateBytes) <;> omega
 
-theorem AtCall.readable (h : AtCall m0 d c) (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) :
+theorem AtCall.readable (h : AtCall m0 d c) (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) :
     Readable d (off (reg m0 .r8) o) n :=
   ⟨Mapped.keeps (mapped_off g.mW hn) h.frame.kept, by
     show _ ≤ _; rw [g.wo (by omega)]; have := g.wN; omega⟩
 
-theorem AtCall.offStack (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega)
+theorem AtCall.offStack (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega)
     (hN : N ≤ 17536 + c) : OffStack d (off (reg m0 .r8) o) n N := by
   have hc := h.le
   show _ ∨ _
@@ -442,7 +447,8 @@ theorem AtCall.offStack (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o
   omega
 
 /-- A working-area range as a callee's output beside the `TState`. -/
-theorem AtCall.outOk (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega)
+theorem AtCall.outOk (h : AtCall m0 d c) (g : Geo a m0) {o n N : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega)
     (hN : N ≤ 17536 + c) : OutOk d (reg m0 .rdi) a (off (reg m0 .r8) o) n N := by
   have hsb := h.sb g hN
   have hc := h.le
@@ -462,19 +468,22 @@ theorem Geo.apartW (g : Geo a m0) {o n o' n' : Nat} (ho : o < lit% workAreaBytes
   unfold NativeRustcVm.Apart; rw [g.wo ho, g.wo ho']; omega
 
 /-- A working-area range apart from the `TState`. -/
-theorem Geo.apartWT (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) :
+theorem Geo.apartWT (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) :
     NativeRustcVm.Apart (off (reg m0 .r8) o) n (reg m0 .rdi) tstateBytes := by
   have := g.tw
   unfold NativeRustcVm.Apart tstateBytes; rw [g.wo (by omega)]; omega
 
 /-- A working-area range apart from the proof area. -/
-theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) :
+theorem Geo.apartWA (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) :
     NativeRustcVm.Apart (off (reg m0 .r8) o) n a.addr a.size := by
   have := g.aw
   unfold NativeRustcVm.Apart; rw [g.wo (by omega)]; omega
 
 /-- A working-area range apart from the public input. -/
-theorem Geo.apartWP (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) :
+theorem Geo.apartWP (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) :
     NativeRustcVm.Apart (off (reg m0 .r8) o) n (reg m0 .rcx) 32 := by
   have := g.pw
   unfold NativeRustcVm.Apart; rw [g.wo (by omega)]; omega
@@ -522,7 +531,8 @@ theorem AtCall.got (h : AtCall m0 d c) (g : Geo a m0) {N : Nat} (hN : N ≤ 1753
   intro x hx
   exact hc x hx
 
-theorem Geo.covW (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega) (hn : o + n ≤ lit% workAreaBytes := by omega) :
+theorem Geo.covW (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes := by omega)
+    (hn : o + n ≤ lit% workAreaBytes := by omega) :
     Covered m0 a (off (reg m0 .r8) o, n) :=
   ⟨(reg m0 .r8, workAreaBytes), by simp, by dsimp only; rw [g.wo (by omega)]; omega,
     by dsimp only; rw [g.wo (by omega), workAreaBytes_eq]; omega⟩

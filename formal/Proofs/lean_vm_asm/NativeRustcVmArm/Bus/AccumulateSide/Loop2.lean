@@ -44,7 +44,8 @@ theorem tableSelector (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   let env := Env.ofMachine m ((base m0 F, F + 0) :: rs)
   have hok := (h.inputOk (a, busLayoutBytes) (by simp [a, inputs])).1
   have hmax := tableCountBound h
-  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 88 + 16 * j + 16 ≤ lit% busLayoutBytes; omega) (by decide))
+  have hwf : env.WF := wf1 h hst.fr.kept (ROk.sub hok (by change 88 + 16 * j + 16 ≤ lit% busLayoutBytes; omega)
+    (by decide))
   have hptr : (m.regs.getXReg .X25).toBitVec = p + BitVec.ofNat 64 8 := by
     rw [Holds.regv hst.hd (i := 34) (by decide)]
     change a + BitVec.ofNat 64 (96 + 16 * j) = p + BitVec.ofNat 64 8

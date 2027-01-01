@@ -169,14 +169,16 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
         res.point.toList := by
       rw [busPointOff_eq]
       exact NativeRustcVm.Layout.BufEWAt.of_same (hdg ▸ hok.2)
-        (bus_window_keep h (o := lit% busPointOff) (n := 1520) (lo := lit% busTotalsOff) (hi := lit% busBytecodePointOff) hsl
+        (bus_window_keep h (o := lit% busPointOff) (n := 1520) (lo := lit% busTotalsOff)
+          (hi := lit% busBytecodePointOff) hsl
           (by rw [busBytes_eq]; decide) (by rw [busBytes_eq]; decide)
           (by rw [busBytes_eq]; decide) (by rw [busBytes_eq]; decide) (.inl (by decide))) le_rfl
     have hFL : FormsAt last.data.dmem m0.regs.X3.toBitVec res.forms := by
       apply FormsAt.of_same (hdg ▸ hF2)
       have H := bus_window_keep h (o := 0) (n := formsBytes) hsl (by rw [busBytes_eq]; decide)
         (by simpa only [Nat.zero_add] using forms_le_bus) (by rw [busBytes_eq]; decide)
-        (by rw [busBytes_eq]; decide) (.inl (by change 0 + busPointOff ≤ lit% busTotalsOff; rw [busPointOff_eq]; decide))
+        (by rw [busBytes_eq]; decide) (.inl
+          (by change 0 + busPointOff ≤ lit% busTotalsOff; rw [busPointOff_eq]; decide))
       simpa only [off, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] using H
     have bc := SideTrack.keepBytecode h TF
     have bc0 : Same d0 last.data.dmem (busPointBuf m0) 1616 := by

@@ -77,7 +77,8 @@ private theorem totals_finish (hp : Placed code k) (h : VerifyBusBalancePre a s0
     (fun q hq ↦ wr1 hS hW (by decide) (by rw [busBytes_eq]; decide) hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
   have hBW : lit% busBytecodePointOff ≤ busBytes := by rw [busBytes_eq]; decide
   have hs : NativeRustcVm.SameOutside m.dmem st.data.dmem (fun q ↦
-      NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ NativeRustcVm.InRange (off (reg m0 .rcx) lit% busTotalsOff) 72 q) :=
+      NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ NativeRustcVm.InRange (off (reg m0 .rcx) lit% busTotalsOff) 72
+        q) :=
     fun _ hq ↦ hm.get?_mem0 hwf (fun hw ↦ hq (side_bus_written h hW (by decide) hBW hw))
   have hfor := FormsAt.of_same hF (by
     rw [← off_zero (reg m0 .rcx)]
@@ -93,7 +94,8 @@ private theorem totals_finish (hp : Placed code k) (h : VerifyBusBalancePre a s0
       EWAt st.data.dmem (off (reg m0 .rcx) o) v :=
     copy_ew hm rfl (le_trans hon hBW) (fun p hp ↦ hwr p (hw p hp)) hV
   have tx := wc lit% busTotalsOff 240 (by decide) (fun _ hp ↦ List.mem_append_left _ (List.mem_append_left _ hp)) hx
-  have ty := wc lit% (busTotalsOff + 24) 264 (by decide) (fun _ hp ↦ List.mem_append_left _ (List.mem_append_right _ hp)) hy
+  have ty := wc lit% (busTotalsOff + 24) 264 (by decide)
+    (fun _ hp ↦ List.mem_append_left _ (List.mem_append_right _ hp)) hy
   have tz := wc lit% (busTotalsOff + 48) 288 (by decide) (fun _ hp ↦ List.mem_append_right _ hp) hz
   have htot : EWsAt st.data.dmem (off (reg m0 .rcx) busTotalsOff) res.totals.toList := by
     rw [ht, busTotalsOff_eq]

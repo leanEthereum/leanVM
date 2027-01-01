@@ -30,7 +30,8 @@ theorem Geo.inT (g : Geo a m0) {p : BitVec 64} (hp : InRange m0.regs.X0.toBitVec
     m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 728 :=
   (inRange_nat g.tN).mp hp
 
-theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes) (hn : o + n ≤ lit% workAreaBytes) {p : BitVec 64}
+theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < lit% workAreaBytes)
+    (hn : o + n ≤ lit% workAreaBytes) {p : BitVec 64}
     (hp : InRange (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n p) :
     m0.regs.X4.toBitVec.toNat + o ≤ p.toNat ∧ p.toNat < m0.regs.X4.toBitVec.toNat + o + n := by
   have hw := g.wAddr ho
