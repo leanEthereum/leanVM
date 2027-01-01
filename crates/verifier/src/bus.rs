@@ -122,34 +122,17 @@ pub struct TreeForm<'a> {
 }
 
 impl TreeForm<'_> {
-    /// A block's fingerprint from its coordinates' values.
-    fn fingerprint(&self, values: &[E]) -> E {
-        self.beta + dot(&self.weights[..values.len()], values)
+    /// The fingerprint of a block's coordinates on `row`.
+    fn fingerprint(&self, coordinates: &[Form], row: &[E]) -> E {
+        let values: Vec<E> = coordinates.iter().map(|c| c.evaluate(row)).collect();
+        self.beta + dot(&self.weights[..values.len()], &values)
     }
-}
 
-/// The values on `row` of a table's forms, one a tree. A block's coordinate that is also its twin's in the first tree,
-/// as a pull's are its push's but for the count, takes the value computed there.
-fn evaluate_trees(trees: &[TreeForm], row: &[E]) -> Vec<E> {
-    let mut first: Vec<Vec<E>> = Vec::new(); // the first tree's coordinate values, a block at a time
-    let mut totals = Vec::with_capacity(trees.len());
-    for (tree, form) in trees.iter().enumerate() {
-        let mut total = E::ZERO;
-        for (k, &(selector, coordinates)) in form.blocks.iter().enumerate() {
-            let twin = trees[0].blocks.get(k).filter(|_| tree > 0);
-            let value = |(slot, coordinate): (usize, &Form)| match twin {
-                Some(&(_, theirs)) if theirs.get(slot) == Some(coordinate) => first[k][slot],
-                _ => coordinate.evaluate(row),
-            };
-            let values: Vec<E> = coordinates.iter().enumerate().map(value).collect();
-            total += selector * form.fingerprint(&values);
-            if tree == 0 {
-                first.push(values);
-            }
-        }
-        totals.push(total);
+    fn evaluate(&self, row: &[E]) -> E {
+        (self.blocks.iter())
+            .map(|&(selector, coordinates)| selector * self.fingerprint(coordinates, row))
+            .sum()
     }
-    totals
 }
 
 pub struct BusResult<'a> {
@@ -273,9 +256,8 @@ pub fn verify_bus_balance<'a>(
             let form = &mut forms[block.owner][side];
             form.blocks.push((selector, &block.coordinates));
             let padding = &layout.tables[block.owner].padding;
-            let values: Vec<E> = block.coordinates.iter().map(|c| c.evaluate(padding)).collect();
             let weight = padding_weight(&point[..block.log_rows], block.rows);
-            padding_rows += selector * weight * (form.fingerprint(&values) + E::ONE);
+            padding_rows += selector * weight * (form.fingerprint(&block.coordinates, padding) + E::ONE);
         }
         // The leaves outside every block hold 1.
         let ones_padding = framework_selectors.into_iter().chain(table_selectors).sum::<E>() + E::ONE;
@@ -324,7 +306,8 @@ pub fn table_sumcheck(
     if transcript.checked() {
         let mut terminal = E::ZERO;
         for (((_, evaluations), forms), &weight) in rows.iter().zip(bus_forms).zip(&weights) {
-            terminal += weight * dot(form_powers, &evaluate_trees(forms, evaluations));
+            let form_values: Vec<E> = forms.iter().map(|form| form.evaluate(evaluations)).collect();
+            terminal += weight * dot(form_powers, &form_values);
         }
         require(terminal == claim, VerifierError::TableSumcheckTerminal)?;
     }

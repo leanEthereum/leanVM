@@ -724,8 +724,8 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 /// it, its middle limb or its top one set, beside the claim's own cells, as a claim cell outside `K` fails the list's
 /// hash. `P`'s words and `R`'s last bytes are each below `2^32`, the top limb of a 20-byte word of the range row: one
 /// past `2^32` declared as the claim the guest writes from it. The root's last bytes are the top limb of the root's
-/// word, which the path's top node writes: one past `2^32` fails there, or before it at the digest it changes. `R`'s first
-/// 16 bytes with their top limb set fail the digest's row.
+/// word, which the path's top node writes: one past `2^32` fails there, or before it at the digest it changes. `R`'s
+/// first 16 bytes with their top limb set fail the digest's row.
 #[test]
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
