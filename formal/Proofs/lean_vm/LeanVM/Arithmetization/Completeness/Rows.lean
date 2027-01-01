@@ -56,7 +56,7 @@ open Air.Flat (Component)
 /-- The cells an instruction reads, in the order its row's reads carry them (the circuits'
 order): the operand cells; for `DEREF` the pointer cell `fp·o₁`, the pointer's target `p·o₂`
 (`p` the low limb of the word at `fp·o₁`) and the local cell `fp·o₃`; for `KECCAK` the
-thirteen words it reads, then those from `[o_out]` that its output layout writes. -/
+twelve words it reads, then those from `[o_out]` that its output layout writes. -/
 noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsaInstruction → List K
   | .xor oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .mulNative oA oB oC => [fp * oA, fp * oB, fp * oC]
@@ -64,7 +64,7 @@ noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsa
   | .deref o1 o2 o3 => [fp * o1, (mem.limbsAt (fp * o1))[0] * o2, fp * o3]
   | .jump oc od of => [fp * oc, fp * od, fp * of]
   | .keccak os o9 oout f =>
-      (List.finRange 13).map (fun c ↦ fp * keccakInputCellOffset os o9 c) ++
+      (List.finRange 12).map (fun c ↦ fp * keccakInputCellOffset os o9 c) ++
         (List.range f.output.words).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The reads of an instruction's row: each cell it reads, with its count (`cnt` at its position)
@@ -82,7 +82,7 @@ noncomputable def skipsOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : �
     List (K × K × Vector K 3) :=
   match sk.ins with
   | .keccak os o9 oout f =>
-      ((List.finRange 26).drop (13 + f.output.words)).map fun j ↦
+      ((List.finRange 24).drop (12 + f.output.words)).map fun j ↦
         (keccakGatedRead (keccakRowOf mem sk.pc sk.fp os o9 oout f cnt 1) j).2
   | _ => []
 
@@ -238,14 +238,14 @@ theorem jump_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K} {
 /-- The cells a `KECCAK` reads are the addresses of its row's reads, as many as it makes. -/
 theorem readAddrs_keccak {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (f : KeccakFlags) :
     readAddrs mem r.fp (.keccak r.os r.o9 r.oout f) =
-      ((List.finRange 26).take (13 + f.output.words)).map fun j : Fin 26 ↦ keccakAddr id r j := by
+      ((List.finRange 24).take (12 + f.output.words)).map fun j : Fin 24 ↦ keccakAddr id r j := by
   have hle := f.output.words_le
   refine List.ext_getElem (by simp [readAddrs]; omega) fun j h1 h2 ↦ ?_
   simp only [readAddrs, List.getElem_map, List.getElem_take, List.getElem_finRange]
-  by_cases hj : j < 13
+  by_cases hj : j < 12
   · rw [List.getElem_append_left (by simpa using hj), List.getElem_map, List.getElem_finRange]
     exact (keccakAddr_read r ⟨j, hj⟩).symm
-  · obtain ⟨k, rfl⟩ : ∃ k, j = 13 + k := ⟨j - 13, by omega⟩
+  · obtain ⟨k, rfl⟩ : ∃ k, j = 12 + k := ⟨j - 12, by omega⟩
     rw [List.getElem_append_right (by simp), List.getElem_map, List.getElem_range]
     simp only [List.length_map, List.length_finRange, Nat.add_sub_cancel_left]
     exact (keccakAddr_write r k).symm
@@ -255,27 +255,27 @@ the image holds at its address, then the others as cancelled pairs. -/
 theorem gatedSends_keccak {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f : KeccakFlags} {cnt : ℕ → K}
     (hv : KeccakRowValid r) (hb : KeccakBound mem r) (hF : r.fword = keccakFlagWord f)
     (hcnt : r.cnt = Vector.ofFn fun j ↦ cnt j) :
-    gatedSends ((List.finRange 26).map (keccakGatedRead r)) =
+    gatedSends ((List.finRange 24).map (keccakGatedRead r)) =
       ((readsOf mem r.fp cnt (.keccak r.os r.o9 r.oout f)).flatMap fun x ↦
         [(MemPull.name, memMsgOf x.1 x.2.1 x.2.2), (MemPush.name, memMsgOf x.1 (g * x.2.1) x.2.2)]) ++
-      skipSends (((List.finRange 26).drop (13 + f.output.words)).map fun j ↦ (keccakGatedRead r j).2) := by
-  have hgate : ∀ j, (keccakGatedRead r j).1 = bitK (decide (j.val < 13 + f.output.words)) :=
+      skipSends (((List.finRange 24).drop (12 + f.output.words)).map fun j ↦ (keccakGatedRead r j).2) := by
+  have hgate : ∀ j, (keccakGatedRead r j).1 = bitK (decide (j.val < 12 + f.output.words)) :=
     fun j ↦ keccakGate_eq hv hF j
   have hreads : readsOf mem r.fp cnt (.keccak r.os r.o9 r.oout f) =
-      ((List.finRange 26).take (13 + f.output.words)).map fun j ↦ (keccakGatedRead r j).2 := by
+      ((List.finRange 24).take (12 + f.output.words)).map fun j ↦ (keccakGatedRead r j).2 := by
     rw [readsOf, readAddrs_keccak]
     refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
-    have hj : j < 13 + f.output.words := by simp at h2; omega
+    have hj : j < 12 + f.output.words := by simp at h2; omega
     have h := (keccak_holds_of hv hb).2 j (by rw [keccakGate_eq hv hF, bitK_eq_one]; exact decide_eq_true hj)
     simp [keccakGatedRead, hcnt, MemImage.limbsAt_eq_of_read h, keccakWord]
   rw [hreads, skipSends, gatedSends, List.flatMap_map, List.flatMap_map, List.flatMap_map]
-  conv_lhs => rw [← List.take_append_drop (13 + f.output.words) (List.finRange 26), List.flatMap_append]
+  conv_lhs => rw [← List.take_append_drop (12 + f.output.words) (List.finRange 24), List.flatMap_append]
   refine congrArg₂ (· ++ ·) (List.flatMap_congr fun j hj ↦ ?_) (List.flatMap_congr fun j hj ↦ ?_)
   · obtain ⟨n, hn, rfl⟩ := List.mem_take_iff_getElem.mp hj
-    have h1 : (keccakGatedRead r (List.finRange 26)[n]).1 = 1 := by simp [hgate, bitK, (lt_min_iff.mp hn).1]
+    have h1 : (keccakGatedRead r (List.finRange 24)[n]).1 = 1 := by simp [hgate, bitK, (lt_min_iff.mp hn).1]
     rw [h1, gatedCount_one]
   · obtain ⟨n, hn, rfl⟩ := List.mem_drop_iff_getElem.mp hj
-    have h0 : (keccakGatedRead r (List.finRange 26)[13 + f.output.words + n]).1 = 0 := by simp [hgate, bitK]
+    have h0 : (keccakGatedRead r (List.finRange 24)[12 + f.output.words + n]).1 = 0 := by simp [hgate, bitK]
     rw [h0, gatedCount_zero]
 
 /-- **The `KECCAK` row of a step that executes** sends the reads its output layout makes, then the

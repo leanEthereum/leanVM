@@ -232,8 +232,8 @@ inductive OpOf : LOp → Op → Prop
   | jump {c d f : ℕ} : OpOf (.jump c d f) (.jump c d f)
   | slot {x first dst o2 : ℕ} : OpOf (.slot x first dst) (.deref x o2 dst)
   | keccak {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ} {f : KeccakFlags} {ins : Array ℕ} :
-      (∀ c : Fin 13, ins.getD c.val 0 ∈ [o0, o1, o2, o3, o4, o5, o6, o7, o8] ∨
-        (o9 ≤ ins.getD c.val 0 ∧ ins.getD c.val 0 < o9 + 4)) →
+      (∀ c : Fin 12, ins.getD c.val 0 ∈ [o0, o1, o2, o3, o4, o5, o6, o7, o8] ∨
+        (o9 ≤ ins.getD c.val 0 ∧ ins.getD c.val 0 < o9 + 3)) →
       OpOf (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f) (.keccak ins out f)
 
 /-- **An instruction the check accepts runs on the track**, and the track after it holds the

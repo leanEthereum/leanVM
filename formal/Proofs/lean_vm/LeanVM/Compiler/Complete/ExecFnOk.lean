@@ -108,15 +108,15 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, hcap, ho⟩ := hoff
     obtain ⟨rfl, hout, l, rfl, hl⟩ := h
     obtain ⟨s1, s2⟩ := hsm
-    have hoff : ∀ c < 13, keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c < 2 ^ 28 := fun c hc => by
+    have hoff : ∀ c < 12, keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c < 2 ^ 28 := fun c hc => by
       unfold keccakInOff
       split_ifs <;> omega
     -- The decoded read offsets are the instruction's, `keccakInOff … c` for each read word `c`.
     have hl' : l = keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 := by
-      have hlen : l.length = 13 := by rw [← hl.length_eq, List.length_finRange]
+      have hlen : l.length = 12 := by rw [← hl.length_eq, List.length_finRange]
       refine List.ext_getElem (by rw [hlen]; simp [keccakIns]) fun c h1 h2 ↦ ?_
-      have hc : c < 13 := by omega
-      have hR := hl.get (show c < (List.finRange 13).length by simp; omega) h1
+      have hc : c < 12 := by omega
+      have hR := hl.get (show c < (List.finRange 12).length by simp; omega) h1
       simp only [List.get_eq_getElem, List.getElem_finRange] at hR
       have he : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9)[c]'h2 =
           keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c := by

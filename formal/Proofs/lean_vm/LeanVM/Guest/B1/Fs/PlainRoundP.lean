@@ -20,7 +20,7 @@ so it returns a pointer to the next sponge, the cursor two words on, `h(r) = c0 
 (1 + r) c2)` and `r`. That is one round of `sumcheck _ 3` (`plain_eval`). The WHIR levels' fold
 rounds, their closing rounds and `verify_tables`' bytecode rounds call it.
 
-Its body: the two stream words read and packed (`fsNextT`), the five loads through `fs0`, the pad
+Its body: the two stream words read and packed (`fsNextT`), the four loads through `fs0`, the pad
 run, the permutation, the challenge (`challengeT`), the outputs. `vc` computes its condition, which
 the meaning is rewritten to.
 -/
@@ -33,7 +33,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- **`plain_round(fs0, cursor, claim)`**: the two stream words `c0`, `c2` at the cursor absorbed
-on the sponge of the five words loaded through `fs0`, the challenge `r` squeezed; it returns a
+on the sponge of the four words loaded through `fs0`, the challenge `r` squeezed; it returns a
 pointer to the squeeze's state, the cursor two words on, `c0 + r (claim + (1 + r) c2)` and `r`. -/
 def MeaningPlainRound (rd : Reader) : List E → List E → Prop
   | [fs0, cur, claim], rets =>

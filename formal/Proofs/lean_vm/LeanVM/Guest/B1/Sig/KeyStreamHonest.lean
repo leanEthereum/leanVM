@@ -41,7 +41,7 @@ theorem streamHash_hinted {c0 t out : Tm X} {st states : ℕ → Tm X} {values :
     {pre : List UInt8} (hn : StreamOk n) (hl : values.length = n) (hv : ∀ v ∈ values, v.length = 20)
     (hpre : ThHolds (c0.eval ρ) (t.eval ρ) 0 ∧ thPre (c0.eval ρ) (t.eval ρ) 0 = pre)
     (hst : ∀ k, (st k).eval ρ = (Prover.keyStream values).getD k 0)
-    (hs : ∀ j, (states j).eval ρ = streamState (pre ++ values.flatten) (j / 13 + 1) (j % 13))
+    (hs : ∀ j, (states j).eval ρ = streamState (pre ++ values.flatten) (j / 12 + 1) (j % 12))
     (ho : out.eval ρ = valueWord (kHash (pre ++ values.flatten))) :
     Cmd.SatList rd ρ (streamHash c0 t st states out n) := by
   subst hl

@@ -243,7 +243,7 @@ def miOp (f : Facts) (m : Mi) (o : LOp) : Bool :=
   | .kec ins outs fl => match o with
       | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl' =>
           decide (fl' = fl) &&
-          (cellsAre F f ins [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o9 + 1, o9 + 2, o9 + 3] &&
+          (cellsAre F f ins [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o9 + 1, o9 + 2] &&
           (Nat.beq outs.length (keccakOutCount fl) && runAt F outs out))
       | _ => false
 

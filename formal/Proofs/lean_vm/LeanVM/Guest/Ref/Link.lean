@@ -315,8 +315,7 @@ theorem Map.define_def (m : Map X) (K : Nat) (d : V) (t : Tm X) : m.define K d t
 the last rate byte's `0x80` and the zero capacity (`hash2Ins`). -/
 def pad64 : List (Tm X) :=
   [.const (word 1 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
-    .const (word 9223372036854775808 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
-    .const (word 0 0)]
+    .const (word 9223372036854775808 0), .const (word 0 0), .const (word 0 0), .const (word 0 0)]
 
 /-- Define `d` as `t`; or, `d` known or an owner, answer the command `a == t'` with `a` its term
 and `t'` the term `t`. -/

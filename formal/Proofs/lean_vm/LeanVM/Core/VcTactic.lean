@@ -63,7 +63,7 @@ without generalizing (`trace.vc` says so).
 
 A `KECCAK`'s flags, `KeccakFlags.mk` of an input layout and an output layout, reduce field by field, and its
 relation is rewritten by `Vc.lean`'s rules: its input the state its words hold (`keccakHolds_0`, `keccakHolds_1`),
-and its written words substituted (`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_8`, `keccakWrites_9`), so a
+and its written words substituted (`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_7`, `keccakWrites_8`), so a
 chain of permutations is a deep word.
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
@@ -584,9 +584,9 @@ syntax (name := vcTac) "vc"
     true_implies, not_false_eq_true, or_false, List.cons.injEq, List.length_cons, List.length_nil,
     List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, reduceCtorEq,
     Nat.reduceAdd, ↓reduceIte, LeanVM.Semantics.KeccakOutputLayout.words_0,
-    LeanVM.Semantics.KeccakOutputLayout.words_1, LeanVM.Semantics.KeccakOutputLayout.words_8,
-    LeanVM.Semantics.KeccakOutputLayout.words_9, keccakOutCount, keccakHolds_0, keccakHolds_1,
-    keccakWrites_0, keccakWrites_1, keccakWrites_8, keccakWrites_9,
+    LeanVM.Semantics.KeccakOutputLayout.words_1, LeanVM.Semantics.KeccakOutputLayout.words_7,
+    LeanVM.Semantics.KeccakOutputLayout.words_8, keccakOutCount, keccakHolds_0, keccakHolds_1,
+    keccakWrites_0, keccakWrites_1, keccakWrites_7, keccakWrites_8,
     List.getD_cons_zero, List.getD_cons_succ,
     Bool.false_eq_true, Option.isNone_none, Option.isNone_some, Bool.not_false, Bool.not_true,
     Bool.and_true, Bool.true_and, Bool.or_false, Bool.false_or, exists_const, $rules,*])

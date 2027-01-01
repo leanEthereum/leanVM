@@ -13,9 +13,9 @@ The crate's `#[repr(C)]` structs of `bus.rs` and `gkr.rs` represent the model's 
 |---|---|---|---|
 | `Placement` | `16` | `variable_count` `0`, `index` `8` | `Placement` (`PlacementAt`) |
 | `Buf<Placement, N>` | `8 + 16 N` | `len` `0`, `items` `8` | `Array Placement` (`PlacementsAt`) |
-| `BusLayoutW` | `920` | `depth` `0`, `framework: Buf<Placement, 4>` `8`, `tables: Buf<Placement, 52>` `80` | `BusLayoutW` (`BusLayoutWAt`) |
+| `BusLayoutW` | `888` | `depth` `0`, `framework: Buf<Placement, 4>` `8`, `tables: Buf<Placement, 50>` `80` | `BusLayoutW` (`BusLayoutWAt`) |
 | `GkrStateW` | `1592` | `values[3]` `0`, `point: Buf<EW, 63>` `72` | `GkrStateW` (`GkrStateWAt`) |
-| `BusW` | `415000` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `390096`, `totals[3]` `391616`, `bytecode_point: Buf<EW, 67>` `391688`, `bytecode_value` `393304`, `scratch: FormBuf` `393328` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
+| `BusW` | `383384` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `360144`, `totals[3]` `361664`, `bytecode_point: Buf<EW, 67>` `361736`, `bytecode_value` `363352`, `scratch: FormBuf` `363376` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
 
 `BusW` holds what the later phases read of the bus's result: each table's form per side
 (`forms[t][side]` at byte `formBufBytes * (3 * t + side)`), the GKR point, the three sides'
@@ -35,7 +35,7 @@ open NativeRustcVm.Transcript (off)
 /-- `BUS_POINT_CAP`: the GKR point's capacity. -/
 def busPointCap : Nat := 63
 /-- `MAX_BLOCKS`: the most table blocks of a side. -/
-def maxBlocks : Nat := 52
+def maxBlocks : Nat := 50
 /-- `Placement`'s bytes. -/
 def placementBytes : Nat := 16
 /-- `Buf<EW, 63>`'s bytes. -/

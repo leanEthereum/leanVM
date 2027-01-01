@@ -73,7 +73,7 @@ theorem lastChain_honest {k : ℕ} {init cells : List E} {pre : List UInt8} {n :
     (hpre : pre.length = rate * n) (h0 : InitR init (absorbChunks n zeroState pre))
     (hl : cells.length = claimCells * k) (hc : ∀ c ∈ cells, c.limb 2 = 0) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (pre ++ cellsBytes cells))) :
-    ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8 [d0, d1] := by
+    ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7 [d0, d1] := by
   have := ChainR.honest_cells hpre h0 cells hc
   rw [hl, ← hd] at this
   exact this
