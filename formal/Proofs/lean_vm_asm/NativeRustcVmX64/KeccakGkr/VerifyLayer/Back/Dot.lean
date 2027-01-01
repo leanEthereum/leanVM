@@ -4,7 +4,7 @@ public import NativeRustcVmX64.KeccakGkr.VerifyLayer.Back.Factors
 public import Bridge.NativeRustcVmX64.Code.Vm.Dot.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 
-/-! `b54` initializes the three cubic accumulator limbs. The loop (`b55`–`b57`) calls
+/-! `b54` initializes the three cubic accumulator limbs. The loop (`b55` to `b57`) calls
 `dot` on each 64-element lane, scales by the lane's factor, and XORs the three limbs. -/
 
 namespace NativeRustcVmX64.KeccakGkr.VerifyLayer
