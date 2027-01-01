@@ -60,7 +60,7 @@ pub(crate) struct Jrow {
 pub(crate) struct Krow {
     pub(crate) pc: u32,
     pub(crate) fp: u32,
-    pub(crate) r: [u32; crate::keccak::ROW_CELLS],
+    pub(crate) r: [u32; verifier::layout::KECCAK_COUNTS],
     pub(crate) bytecode_read: u32,
 }
 

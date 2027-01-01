@@ -3,6 +3,7 @@ module
 public import NativeRustcVmX64.Bus.Facts
 public import Bridge.NativeRustcVmX64.Code.Vm.BusLayout
 public import Bridge.NativeRustcVmX64.Code.Vm.BusLayout.Names
+import NativeRustcVm.Bus.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.BusLayout
 public meta import NativeRustcVmX64.Transcript.Frame
 
@@ -10,6 +11,7 @@ namespace NativeRustcVmX64.Bus.BusLayout
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.BusLayout
 open NativeRustcVmX64.Transcript NativeRustcVmX64.Bus
+open NativeRustcVm.Bus (busLayoutBytes)
 
 @[expose] public section
 
@@ -91,7 +93,7 @@ public theorem ok_b1 : MidOk 1872 8 slots (after b1 midS) = true ∧ (after b1 m
     Keeps [.rbx, .rbp, .r12, .r13, .r14, .r15] (after b1 midS) := by
   decide +kernel
 
-public theorem ok_b234 : MidOk 1872 8 slots (after b2 (fwS 1)) = true ∧
+public theorem ok_b2345 : MidOk 1872 8 slots (after b2 (fwS 1)) = true ∧
     (∀ w ∈ (after b2 (fwS 1)).mem, w.r = 0) ∧
     Wrote 0 [(928, .load 1 0 8)] (after b2 (fwS 1)) ∧
     Keeps [.rbx, .rbp, .r12, .r13, .r14] (after b2 (fwS 1)) ∧
@@ -254,7 +256,8 @@ public theorem ok_b34 : MidOk 1872 0 slots (after b34 (gotS 8 "memcpy")) = true 
     (∀ w ∈ (after b34 (gotS 8 "memcpy")).mem, w.r = 0) ∧ Wrote 0 [(16, .reg .rdx)] (after b34 (gotS 8 "memcpy")) ∧
     (∀ w ∈ (after b34 (gotS 8 "memcpy")).mem, w.off + w.n ≤ 8 ∨ 16 ≤ w.off ∧ w.off + w.n ≤ 24) ∧
     (after b34 (gotS 8 "memcpy")).reg .rdi = some (.bin .add .W64 (.reg .rbx) (.lit 8)) ∧
-    (after b34 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b34 (gotS 8 "memcpy")).reg .rdx = some (.lit 920) ∧
+    (after b34 (gotS 8 "memcpy")).reg .rsi = some (.ptr 0 8) ∧ (after b34 (gotS 8 "memcpy")).reg .rdx =
+      some (.lit lit% busLayoutBytes) ∧
     Keeps [.rbx] (after b34 (gotS 8 "memcpy")) := by
   decide +kernel
 

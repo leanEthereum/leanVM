@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Spec.Whir
 public import NativeRustcVmX64.Spec.Tables
 public import NativeRustcVmX64.Top.VerifyExecution.Flow
 
-/-! `verify_execution`'s bus phase (`b6`–`b7`), before the table walk. -/
+/-! `verify_execution`'s bus phase (`b6` to `b7`), before the table walk. -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
 

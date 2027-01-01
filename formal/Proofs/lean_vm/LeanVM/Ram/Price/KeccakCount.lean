@@ -9,7 +9,7 @@ import Mathlib.Data.Nat.Notation
 
 Reading a `KECCAK` instruction costs more than its numbers (its flag word is decoded), so a
 program's read is priced by its numbers and its `KECCAK` instructions (`keccakCount`). A `KECCAK`
-is `13` numbers (`thirteen_mul_keccakCount_le`), and the deployed guest has at most `140000` of them
+is `13` numbers (`mul_keccakCount_le`), and the deployed guest has at most `140000` of them
 (`keccakCount_guest_le`, the kernel counting the statement's blocks).
 -/
 
@@ -47,11 +47,11 @@ theorem length_encode_keccak (om : Vector K 9) (c o : K) (f : KeccakFlags) :
     (CostMachine.encode (LeanIsaInstruction.keccak om c o f)).length = 13 := rfl
 
 /-- At most one `KECCAK` per `13` numbers. -/
-theorem thirteen_mul_keccakCount_le :
+theorem mul_keccakCount_le :
     ∀ l : List LeanIsaInstruction, 13 * keccakCount l ≤ (l.flatMap CostMachine.encode).length
   | [] => by simp
   | x :: l => by
-    have ih := thirteen_mul_keccakCount_le l
+    have ih := mul_keccakCount_le l
     rw [keccakCount_cons, keccakCount_singleton, List.flatMap_cons, List.length_append]
     cases x with
     | keccak om c o f =>

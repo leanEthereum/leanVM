@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.Consts
 
 `xmssRef` is `verify_lean_xmss(signer)` of `LeanVM/Guest/Program/LeanXmss.lean`, inline in
 `main_loop3`, with its `inline_fn` helpers (`claim_cells`, `range_row`, `lx_group`, `wots_chain`,
-`stream_hash`, `lx_window`, `lx_top_window`, `lx_levels`, `th_node`) expanded, as commands on named
+`stream_hash`, `lx_window`, `th_node`) expanded, as commands on named
 words (`LeanVM.Guest.Ref.Lang`). A hint is a name. A word the guest computes into a fresh cell (the
 index's bytes, the hashes' words `0` and `1`, the cells `dg[1]` to `dg[7]`, the root, a key block's
 XORed words, a node's address word) is a term, as the compiler's definitions are invisible to the
@@ -181,7 +181,7 @@ def xNodeCmd (w b s : ℕ) : Cmd XName :=
   if b / 2 ^ (s - 1) % 2 = 0 then thNode xC0 xTt (xNodeAddr w b s) cur sib [xNode z] 0
   else thNode xC0 xTt (xNodeAddr w b s) sib cur [xNode z] 0
 
-/-- `lx_levels`: window `w`'s eight nodes in arm `b`, then, but for window `0`, the pins of the `q`
+/-- `lx_window`'s writes before `his[w]`: window `w`'s eight nodes in arm `b`, then, but for window `0`, the pins of the `q`
 cells of window `w`, its part of the address words of the nodes below it. -/
 def lxLevels (w b : ℕ) : List (Cmd XName) :=
   unroll 1 9 (fun s => [xNodeCmd w b s]) ++
@@ -195,7 +195,7 @@ def hisTerm (w b : ℕ) : Tm XName :=
   else if b = 0 then .mul (xHis (w + 1)) (xPow 8)
   else .add (.mul (xHis (w + 1)) (xPow 8)) (kn b)
 
-/-- Arm `b` of window `w` (`lx_window`, `lx_top_window`). -/
+/-- Arm `b` of window `w` (`lx_window`). -/
 def xWindowArm (w b : ℕ) : List (Cmd XName) := lxLevels w b ++ [.eq (xHis w) (hisTerm w b)]
 
 /-- Window `w`: its range check and its dispatch. -/

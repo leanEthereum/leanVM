@@ -15,13 +15,14 @@ The data's blocks of a side have the statement's tuples' monomials (`keys_blocks
 namespace NativeRustcVm.Bus
 
 open NativeVm.Model LeanVM.Protocol.Verifier NativeRustcVm.Data
+open NativeRustcVm.Layout (formCap)
 
 @[expose] public section
 
 /-- Every slot's form fits, but those of the sides `≥ k`, which are empty. -/
 def FitsUpTo (F : Array (Array FormW)) (k : Nat) : Prop :=
   Shape F ∧ ∀ o < nTables, ∀ s < 3,
-    (s < k → (colsL (slot F o s)).length ≤ formCapW) ∧ (k ≤ s → colsL (slot F o s) = [])
+    (s < k → (colsL (slot F o s)).length ≤ formCap) ∧ (k ≤ s → colsL (slot F o s) = [])
 
 /-- A side's data blocks. -/
 def sideBlocks (side : Nat) : List Block :=

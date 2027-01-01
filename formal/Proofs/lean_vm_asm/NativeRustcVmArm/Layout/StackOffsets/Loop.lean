@@ -19,6 +19,7 @@ open NativeVm.Model NativeRustcVm.Layout
 open NativeRustcVm.Layout.StackOffsets
 open NativeRustcVmArm.Arrays (regs_eq_of keepsAll)
 open NativeRustcVm (WordAt WordsAt wordOf)
+open NativeVm.Math.Layout (stackedCount)
 
 public section
 
@@ -194,7 +195,7 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0)
     Eventually (step1 Host.exe) (fun s ↦ Fail k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) ∧ Loop m0 (j + 1) s.data)) st := by
   have hS : StackOk m0 848 := hpre.1
-  have hn : n m0 ≤ 98 := hpre.2.1
+  have hn : n m0 ≤ lit% stackedCount := hpre.2.1
   have hrs := hpre.2.2.1
   have hsoff : OffStack m0 m0.regs.X0.toBitVec (8 * m0.regs.X1.toNat) 848 := hpre.2.2.2.1
   have hro := hpre.2.2.2.2.1

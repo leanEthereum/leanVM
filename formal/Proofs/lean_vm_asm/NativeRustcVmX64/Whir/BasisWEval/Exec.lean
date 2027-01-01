@@ -8,6 +8,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.RingClaimWeight.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.ColumnWeight.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EWMul.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EqEval.Names
+import NativeRustcVm.Layout.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.BasisWEval
 public meta import NativeRustcVmX64.Whir.BasisWEval.Frame
 
@@ -16,6 +17,7 @@ public meta import NativeRustcVmX64.Whir.BasisWEval.Frame
 namespace NativeRustcVmX64.Whir.BasisWEval
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.BasisWEval NativeRustcVmX64.Transcript
+open NativeRustcVm.Layout (columnCountW)
 
 @[expose] public section
 
@@ -49,7 +51,7 @@ def r147 : Sym := .ite (.cmp .ult .W64 (.load 2 0 8) (.lit 161))
 def c7 : SBool := .cmp .eq .W64 (.bin .and .W64 r127 r127) (.lit 0)
 def r1210 : Sym := .bin .add .W64 (.lit 18446744073709550712) (.reg .r12)
 def c10 : SBool := .cmp .eq .W64 r1210 (.lit 0)
-def c11 : SBool := .not (.cmp .ult .W64 (.load 1 0 8) (.lit 262))
+def c11 : SBool := .not (.cmp .ult .W64 (.load 1 0 8) (.lit lit% columnCountW))
 def c12 : SBool := .cmp .eq .W64 (.load 1 0 8) (.lit 0)
 def cScale : SBool := .cmp .eq .W64 (.reg .rbp) (.reg .rcx)
 def rcx4 : Sym := .ite (.not (.cmp .ult .W64 (.load 2 0 8) (.lit 37))) (.lit 8)

@@ -26,10 +26,11 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
 * The words: `outWord` (a state's `64` output words, `outputWords`: the lanes, then runs of its
   bytes), `inWord` (a row's `100` input words, `inputWordWindows`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
-* The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second segment from the
-  committed middle state), `midAgree` (the first segment's output and the committed middle state agree at `inst`, word
-  by word), `inClaimsTrue` (the input-word claims at `inst`), `RegionValid` (the committed middle state is twelve
-  rounds of the input at every step); `slicesTrue`: claims on `q_keccak`.
+* The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second
+  segment from the committed middle state), `midAgree` (the first segment's output and the committed
+  middle state agree at `inst`, word by word), `inClaimsTrue` (the input-word claims at `inst`),
+  `RegionValid` (the committed middle state is twelve rounds of the input at every step);
+  `slicesTrue`: claims on `q_keccak`.
 * `ZeroOn δ acc n`: the multilinear extension of the table `δ` on `n` bits, with its first
   `|acc|` coordinates bound to `acc`, is identically zero; `zeroOn_escape`: a coordinate drawn
   uniformly makes a nonzero partial extension zero with probability at most `1/|E|`. This is the

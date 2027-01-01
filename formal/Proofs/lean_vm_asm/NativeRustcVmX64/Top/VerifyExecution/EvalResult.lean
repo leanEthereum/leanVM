@@ -9,6 +9,7 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region)
+open NativeRustcVm.Top (workAreaBytes workBytecodeValueOff)
 
 public section
 
@@ -52,7 +53,7 @@ private theorem guardLimb (hp : Placed code k) {a : Region} {m0 : MachineData} (
     (keep .r15 (by simp)).trans h.r15⟩
   have hflag : (SBool.cmp .eq .W64 (.load 0 f 8) (.load 1 w 8)).not.eval (wenv m0 st.data 0) =
       !(c == v) := by
-    simp only [SBool.eval, Sym.eval, fload (rest := [(reg m0 .r8, 1064000)]) (ret := 0) hc,
+    simp only [SBool.eval, Sym.eval, fload (rest := [(reg m0 .r8, lit% workAreaBytes)]) (ret := 0) hc,
       wload (ret := 0) hv, CmpOp.apply, low_W64, wordCmp]
   simp only [PcOk, hflag] at hpc'
   have hrax := hzero _ hm'
@@ -69,7 +70,7 @@ private theorem guardLimb (hp : Placed code k) {a : Region} {m0 : MachineData} (
 private theorem compareValue (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo a m0)
     {st : MachineState} (h : At m0 st.data) (hpc : st.pc = Host.addrOf (k + b19Offset))
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (c v : EW)
-    (hv : NativeRustcVm.EWAt st.data.dmem (off (reg m0 .r8) bytecodeValueOff) v)
+    (hv : NativeRustcVm.EWAt st.data.dmem (off (reg m0 .r8) workBytecodeValueOff) v)
     (hc : NativeRustcVm.EWAt st.data.dmem (off (fb m0) 56) c) :
     Eventually (step1 Host.exe) (Done a m0 (if c == v then some ((), s) else none)) st := by
   obtain ⟨hv0, hv1, hv2⟩ := limbsAt hv
@@ -103,10 +104,10 @@ private theorem compareValue (hp : Placed code k) {a : Region} {m0 : MachineData
     fun out ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, ?_, ?_, by rw [h4, hd]; exact h.same, h5⟩
   · unfold OkAl boolRet
     rw [h3, show reg st3.data .rax = _ from hm3.regs .rax _ hrax]
-    have lc := fload (rest := [(reg m0 .r8, 1064000)]) (ret := 0) (d := st2.data)
+    have lc := fload (rest := [(reg m0 .r8, lit% workAreaBytes)]) (ret := 0) (d := st2.data)
       (show NativeRustcVm.WordAt st2.data.dmem (off (fb m0) 72) c.c2 by rw [hd2, hd1]; exact hc2)
     have lv := wload (ret := 0) (d := st2.data)
-      (show NativeRustcVm.WordAt st2.data.dmem (off (reg m0 .r8) (bytecodeValueOff + 16)) v.c2 by
+      (show NativeRustcVm.WordAt st2.data.dmem (off (reg m0 .r8) (workBytecodeValueOff + 16)) v.c2 by
         rw [hd2, hd1]; exact hv2)
     simp only [raxSym, Sym.eval, SBool.eval, lc, lv, CmpOp.apply, low_W64, wordCmp]
     rw [sete_okAl]
@@ -126,7 +127,7 @@ theorem evalResult (hp : Placed code k) {a : Region} {m0 : MachineData} (g : Geo
     {st : MachineState} (h : At m0 st.data 24) (hpc : st.pc = Host.addrOf (k + b18Offset))
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (v : EW) (ev : Option EW)
     (hout : OptEWAt st.data.dmem (off (fb m0) 48) ev)
-    (hv : NativeRustcVm.EWAt st.data.dmem (off (reg m0 .r8) bytecodeValueOff) v) :
+    (hv : NativeRustcVm.EWAt st.data.dmem (off (reg m0 .r8) workBytecodeValueOff) v) :
     Eventually (step1 Host.exe) (Done a m0 (ev.bind fun c ↦ if c == v then some ((), s) else none))
       st := by
   obtain ⟨hwf, hm⟩ := h.env g (ret := 0)

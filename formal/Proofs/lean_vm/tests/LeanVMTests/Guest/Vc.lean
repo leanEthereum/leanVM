@@ -1574,9 +1574,9 @@ example {S : KeccakState} {x : E} {outs : List E}
 #guard_msgs in
 #print axioms LeanVM.Core.KeccakHolds.out_duplex
 
-/-- info: 'LeanVM.Guest.Ref.sponge_digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.B1.Digest.HashR.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Ref.sponge_digest
+#print axioms LeanVM.Guest.B1.Digest.HashR.sound
 
 /-- info: 'LeanVM.Guest.Ref.hash2_pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

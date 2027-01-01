@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Arrays.Read
 public import NativeRustcVm.Transcript.Rep
+public import NativeVm.Literal
 public import NativeVm.Model.Claims
 
 /-!
@@ -43,12 +44,12 @@ def formBufBytes : Nat := 8 + termBytes * formCap
 /-- `PlacementAt`'s bytes. -/
 def placementBytes : Nat := 24
 /-- `COLUMN_COUNT`. -/
-def columnCountW : Nat := 262
+def columnCountW : Nat := lit% columnCount
 /-- `LayoutW`'s bytes. -/
 def layoutBytes : Nat := 128 + placementBytes * columnCountW
 /-- `LayoutW.placements`' bytes. -/
 def placementsBytes : Nat := placementBytes * columnCountW
-/-- The `[usize; 262]` `column_kappas` returns and `placements_of` reads. -/
+/-- The `[usize; COLUMN_COUNT]` `column_kappas` returns and `placements_of` reads. -/
 def kappasBytes : Nat := 8 * columnCountW
 /-- `POINT_CAP`: a column claim's point. -/
 def pointCap : Nat := 36
@@ -65,10 +66,10 @@ def stackCap : Nat := 32
 /-- `EqClaimW`'s bytes. -/
 def eqClaimBytes : Nat := 8 + 24 * stackCap + 24
 
-theorem formBufBytes_eq : formBufBytes = 21672 := rfl
-theorem layoutBytes_eq : layoutBytes = 6416 := rfl
-theorem kappasBytes_eq : kappasBytes = 2096 := rfl
-theorem claimsBytes_eq : claimsBytes = 144648 := rfl
+theorem formBufBytes_eq : formBufBytes = lit% formBufBytes := rfl
+theorem layoutBytes_eq : layoutBytes = lit% layoutBytes := rfl
+theorem kappasBytes_eq : kappasBytes = lit% kappasBytes := rfl
+theorem claimsBytes_eq : claimsBytes = lit% claimsBytes := rfl
 
 /-! ## Numbers -/
 

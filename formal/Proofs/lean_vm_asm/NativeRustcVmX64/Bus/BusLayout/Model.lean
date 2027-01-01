@@ -137,7 +137,7 @@ theorem depth_le {l : List Nat} (hl : ∀ s ∈ l, s ≤ 30) (hn : l.length ≤ 
   exact NativeVm.Math.Layout.bitLength_le (by omega)
 
 /-- The machine's size mask extracts the even part for each of the deployed block counts. -/
-theorem and62 (n : Nat) (h : n = 45 ∨ n = 52) : n &&& 62 = 2 * (n / 2) := by
+theorem and62 (n : Nat) (h : n = 45 ∨ n = lit% maxBlocks) : n &&& 62 = 2 * (n / 2) := by
   rcases h with rfl | rfl <;> decide
 
 end

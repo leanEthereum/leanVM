@@ -23,8 +23,6 @@ open NativeRustcVmX64.Transcript (after after_eq exec_after EpiOk)
 
 @[expose] public section
 
-
-
 /-- At the entry: the return address (region 0, RSP), `FORMS` (region 1) at its label. -/
 def entryS : SState := init [8, 10832] [(.rsp, .ptr 0 0)] [((NativeRustcVmX64.itemLabel .forms), 1)]
 

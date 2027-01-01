@@ -14,6 +14,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeVm.Mode
 open NativeRustcVmX64.Vm.VerifyLayer
 open NativeRustcVm.Transcript (TStateAt tstateBytes off)
 open NativeRustcVm (EWAt EWsAt WordAt)
+open NativeRustcVm.KeccakGkr (scratchBytes)
 
 @[expose] public section
 
@@ -73,7 +74,7 @@ theorem claimPt (hpre : VerifyLayerPre a s c m) {o : Nat} {d : MachineData}
       omega
     · have hh := g.hcsc
       change InRange (off (sA m) 161280) 1536 _ at hx
-      have hx' := (Sym.inRange_iff g.hs).mp (inRange_of_off g.hs (by decide : 161280 + 1536 ≤ 169824) hx)
+      have hx' := (Sym.inRange_iff g.hs).mp (inRange_of_off g.hs (by decide : 161280 + 1536 ≤ lit% scratchBytes) hx)
       omega
 
 /-- Sumcheck writes confined to its actual three local outputs and the transcript. -/

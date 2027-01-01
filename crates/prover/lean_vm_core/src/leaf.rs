@@ -63,6 +63,15 @@ impl Coord {
             }
         }
     }
+
+    /// The coordinate with its products with a column of `zero` as zeros.
+    fn without_zero_products(&self, zero: &[bool]) -> Self {
+        match self {
+            Coord::Prod(i, j, _) if zero[*i] || zero[*j] => Coord::Const(F64::ZERO),
+            Coord::Sum(cs) => Coord::Sum(cs.iter().map(|c| c.without_zero_products(zero)).collect()),
+            _ => self.clone(),
+        }
+    }
 }
 
 /// A flushing rule: `2^kappa` rows, each a tuple of coordinates. The first `rows` flush;
@@ -81,6 +90,15 @@ impl Block {
             kappa,
             rows: 1 << kappa,
             coords,
+        }
+    }
+
+    /// The same leaves without the products with a column of `zero`, which neither the leaves nor the table sumcheck
+    /// then compute.
+    fn without_zero_products(&self, zero: &[bool]) -> Self {
+        Self {
+            coords: self.coords.iter().map(|c| c.without_zero_products(zero)).collect(),
+            ..*self
         }
     }
 }
@@ -349,7 +367,7 @@ fn zero_columns(cols: &[&[F64]]) -> Vec<bool> {
 /// Build every tree's leaves: block `b` row `z` holds `β − Σ_i w_i c_i(z)` for the
 /// tree's fingerprint weights `w`, followed implicitly by the identity `1`
 /// up to `2^μ`. The row-invariant weights and constant coordinates are folded once
-/// per block into its `const_part`, and the products with a column of `zero` are left out.
+/// per block into its `const_part`.
 ///
 /// The blocks of one height and row count (a table's push, pull and count blocks,
 /// which read the same columns) are built together, a chunk of rows at a time, so a
@@ -359,7 +377,6 @@ pub(crate) fn build_leaves(
     sides: [(&[Block], &Layout, &[F192], F192); N_BUS_TREES],
     cols: &[&[F64]],
     public: &[&[F64]],
-    zero: &[bool],
 ) -> [gkr::Leaves; N_BUS_TREES] {
     /// Rows staged at a time: one block's chunk stays in L1 while its products are formed.
     const CHUNK: usize = 1 << 11;
@@ -391,7 +408,6 @@ pub(crate) fn build_leaves(
             for (i, c) in blk.coords.iter().enumerate() {
                 push_terms(c, w[i], committed, &mut terms, &mut const_part);
             }
-            terms.retain(|&(source, _)| !matches!(source, Source::Prod(i, j) if zero[i] || zero[j]));
             blocks.push(LeafBlock {
                 side,
                 offset: lay.offsets[b],
@@ -623,15 +639,6 @@ fn accumulate_form(c: &Coord, w: F192, base: usize, form: &mut BusForm) {
     }
 }
 
-/// Leaves out of each table's form the products with a column of `zero`, which are zero at every point: the table
-/// sumcheck does without them. A form numbers its table's columns from 0, `zero` every column, the table's from its base
-/// in `tables`.
-fn drop_zero_products(forms: &mut [BusForm], tables: &[(usize, usize)], zero: &[bool]) {
-    for (form, &(base, _)) in forms.iter_mut().zip(tables) {
-        form.prods.retain(|&(a, b, _)| !zero[base + a] && !zero[base + b]);
-    }
-}
-
 /// Look up an already-recorded claim on `(col, point)`. Push and pull share
 /// their GKR point, so a column read by both sides (or by two same-κ blocks of
 /// one side) is streamed and opened ONCE.
@@ -765,6 +772,13 @@ pub(crate) fn prove_balance(
         .chunks_exact(stacked_bytecode.len() >> BUS_BITS)
         .chain(input.iter().map(|limb| &limb[..]))
         .collect();
+    let zero = zero_columns(cols);
+    let [push, pull, count] = &[push, pull, count].map(|blocks| {
+        blocks
+            .iter()
+            .map(|b| b.without_zero_products(&zero))
+            .collect::<Vec<_>>()
+    });
     let push_lay = layout(push);
     let pull_lay = layout(pull);
     let mut count_lay = layout(count);
@@ -775,11 +789,10 @@ pub(crate) fn prove_balance(
     let count_w = count_weights();
     // The leaves keep the all-one padding implicit; decomposition uses the full logical depth.
     count_lay.mu = push_lay.mu;
-    let blocks = [push, pull, count];
+    let blocks = [&push[..], pull, count];
     let lays = [&push_lay, &pull_lay, &count_lay];
     let sides = sides(blocks, lays, &w, &count_w, beta);
-    let zero = zero_columns(cols);
-    let leaves = crate::stage!("Bus leaves", || build_leaves(sides, cols, &public, &zero));
+    let leaves = crate::stage!("Bus leaves", || build_leaves(sides, cols, &public));
     // All three trees run as ONE RLC-batched GKR (equal μ: push/pull match
     // block-for-block, count is padded), so every claim lands on ONE point ζ.
     let bus_gkr = crate::stage!("Bus GKR", || gkr::prove_products(leaves, ps));
@@ -808,9 +821,6 @@ pub(crate) fn prove_balance(
         }
         prove_bytecode_share(push, &bus_gkr.point, &w, &public, ps);
     });
-    for forms in &mut forms {
-        drop_zero_products(forms, tables, &zero);
-    }
 
     BusProof {
         claims,
@@ -840,20 +850,6 @@ mod tests {
             };
             assert_eq!(got, want, "{len} leaves");
         }
-    }
-
-    /// A form's products are dropped by its own table's zero columns: global column 0, zero, is no table's, and column
-    /// 4 is the second table's first.
-    #[test]
-    fn a_tables_zero_columns_drop_its_products() {
-        let prods = [(0, 1, F192::ONE), (1, 1, F192::ONE)];
-        let mut forms = [2, 2].map(BusForm::new);
-        for form in &mut forms {
-            form.prods = prods.to_vec();
-        }
-        drop_zero_products(&mut forms, &[(2, 2), (4, 2)], &[true, false, false, false, true, false]);
-        assert_eq!(forms[0].prods, prods);
-        assert_eq!(forms[1].prods, prods[1..]);
     }
 
     /// A coordinate's value at row `z`, from its definition.
@@ -888,13 +884,36 @@ mod tests {
         leaves
     }
 
+    /// A product is left out if one of its factors is zero on every row, and only then.
+    #[test]
+    fn products_with_a_zero_column_are_left_out() {
+        let (ones, zeros, mixed) = (
+            [F64::ONE; 4],
+            [F64::ZERO; 4],
+            [F64::ZERO, F64::ZERO, F64::ZERO, F64::ONE],
+        );
+        let zero = zero_columns(&[&ones, &zeros, &mixed]);
+        assert_eq!(zero, [false, true, false]);
+        let products = [(0, 1), (1, 2), (0, 2), (1, 1)].map(|(i, j)| Coord::Prod(i, j, F64::G));
+        let block = Block::full(
+            2,
+            vec![Coord::Sum(products.to_vec()), products[0].clone(), Coord::Col(1)],
+        );
+        let mut form = BusForm::new(3);
+        for c in &block.without_zero_products(&zero).coords {
+            accumulate_form(c, F192::ONE, 0, &mut form);
+        }
+        assert_eq!(form.prods, [(0, 2, F192::from(F64::G))]);
+        assert_eq!(form.coeffs, [F192::ZERO, F192::ONE, F192::ZERO]);
+    }
+
     /// The builder's leaves and products are their definitions, and its identity runs
     /// leave the proof as it is.
     #[test]
     fn built_leaves_match_the_definition() {
         let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15);
         let mut columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| rng.random()).collect()).collect();
-        // Column 6 is zero, so its products are left out.
+        // Column 6 is zero, so its products are skipped.
         columns.push(vec![F64::ZERO; 1 << 12]);
         let cols: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
         let bytecode: Vec<F64> = (0..1 << 11).map(|_| rng.random()).collect();
@@ -936,9 +955,7 @@ mod tests {
         );
         let want = sides.map(|(blocks, lay, w, beta)| naive_leaves(blocks, lay, &cols, &public, w, beta));
 
-        let zero = zero_columns(&cols);
-        assert_eq!(zero, [false, false, false, false, false, false, true]);
-        let built = build_leaves(sides, &cols, &public, &zero);
+        let built = build_leaves(sides, &cols, &public);
         for (got, want) in built.iter().zip(&want) {
             let reference = Leaves::new(want.clone());
             assert_eq!(

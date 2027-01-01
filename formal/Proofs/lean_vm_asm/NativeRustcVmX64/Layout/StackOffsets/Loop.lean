@@ -21,6 +21,7 @@ open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt WordsAt wordOf)
 open NativeRustcVm.Layout (OffsetsFit natWords)
 open NativeRustcVm.Layout.StackOffsets
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -83,7 +84,7 @@ theorem sizes_same [Labels] (hpre : StackOffsetsPre m0) {o : Nat} {d : MachineDa
     natsOf d (reg m0 .rdi) (n m0) = sizes m0 := by
   simp only [natsOf, sizes]
   rw [NativeRustcVm.wordsOf_congr fun t ht ↦ hb.same _ (sizes_out hpre
-    (inRange_off_self ht (by have hn : n m0 ≤ 98 := hpre.2.1; omega)))]
+    (inRange_off_self ht (by have hn : n m0 ≤ lit% stackedCount := hpre.2.1; omega)))]
 
 variable [Host] {k : Nat}
 
@@ -94,7 +95,7 @@ theorem sorted (hp : Placed code k)
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ Loop m0 0 s.data) st := by
   obtain ⟨hpc, hR⟩ := h
   have hst : StackOk m0 864 := hpre.1
-  have hn : n m0 ≤ 98 := hpre.2.1
+  have hn : n m0 ≤ lit% stackedCount := hpre.2.1
   have hs1 := hst.1
   have hs2 := hst.2.1
   have hfb := fb_toNat hst

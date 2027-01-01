@@ -26,7 +26,7 @@ variable [Labels] {m0 : MachineData}
 /-- **A byte of `KECCAK_VIRTUAL`** at `RBP + I`: the environment of `tabS i o`. -/
 theorem tab_run (hF : Facts m0) {d : MachineData} (hb : B m0 8 d) {i : Reg64} {c j : Nat} {o : Int}
     (ho : o = j)
-    (hr : reg d .rbp = rodataAddr .keccakVirtual) (hc : c < 262) (hi : (reg d i).toNat = c + j) :
+    (hr : reg d .rbp = rodataAddr .keccakVirtual) (hc : c < lit% columnCountW) (hi : (reg d i).toNat = c + j) :
     let env := Env.ofMachine d [(rodataAddr .keccakVirtual + BitVec.ofNat 64 c, 1)] (fun _ ↦ 0) 0
     env.WF ∧ Match env (tabS i o) d ∧
       ((Sym.load 0 0 1).eval env).toNat = (if virtualF c then (1 : UInt8) else 0).toNat := by
@@ -70,14 +70,14 @@ end
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **The column appended** by `b7` or `b10`, at `kappas[c]` with RCX `c + j`. -/
-theorem append (hF : Facts m0) {c p j : Nat} (hc : c < 262) (hcp : c < p + 2)
+theorem append (hF : Facts m0) {c p j : Nat} (hc : c < lit% columnCountW) (hcp : c < p + 2)
     (hblk : isBlockF c = true) {st : MachineState} (hI : I1 m0 c p st.data)
     (hcx : (reg st.data .rcx).toNat = c + j) {ds : List Directive} {Sy1 : SState} {x : Exit}
     {v : Sym} {kc : Nat} {Q : MachineState → Prop} (hk : ds.IsInfixAt Host.prog kc) {o : Int}
     (ho : o = (8 * j : Nat)) (hx : exec ds (colS o) = some (Sy1, x)) (hret : ∀ l, x ≠ .call l)
     (hpc : st.pc = Host.addrOf kc) (hok : AOk slots Sy1 = true)
-    (hw0 : ∀ w ∈ Sy1.mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 784 ≤ w.off ∧ w.off + w.n ≤ 792))
-    (hwa : ∀ t < 8, findWrite 0 (784 + t) Sy1.mem = some (v, t))
+    (hw0 : ∀ w ∈ Sy1.mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ lit% (8 * stackedCount) ≤ w.off ∧ w.off + w.n ≤ 792))
+    (hwa : ∀ t < 8, findWrite 0 (lit% (8 * stackedCount) + t) Sy1.mem = some (v, t))
     (hwb : ∀ t < 8, findWrite 0 t Sy1.mem = some (.load 1 0 8, t))
     (h14 : Sy1.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)))
     (hK : Keeps Sy1 [.rcx, .rax, .rbx, .rbp, .r12, .r15] = true)
@@ -88,11 +88,11 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < 262) (hcp : c < p + 2)
   have hb := hI.b
   have hrsp := hF.rsp
   set q0 := (below c).length with hq0
-  have hjlt : q0 < 98 := below_length_lt hc hblk
+  have hjlt : q0 < lit% stackedCount := below_length_lt hc hblk
   have hpt := hF.part (o := 16 + 8 * q0) (l := 792) hb (by omega)
   have hkr : NativeRustcVm.Mapped m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) 8 :=
-    mapped_off (N := 2096) hF.kr.1 (by omega)
-  have hkn : (kk m0).toNat + 2096 ≤ 2 ^ 64 := hF.kr.2
+    mapped_off (N := lit% kappasBytes) hF.kr.1 (by omega)
+  have hkn : (kk m0).toNat + lit% kappasBytes ≤ 2 ^ 64 := hF.kr.2
   have hknw : NativeRustcVm.NoWrap (kk m0 + BitVec.ofNat 64 (8 * c)) 8 := by
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
   have hko : NativeRustcVm.Apart (off (fb m0) (16 + 8 * q0)) 792
@@ -125,7 +125,7 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < 262) (hcp : c < p + 2)
   have hok' := hok
   simp only [AOk, Bool.and_eq_true] at hok'
   have hw1 : ∀ q, Written env Sy1 q →
-      ∃ x, (x < 8 ∨ 784 ≤ x ∧ x < 792) ∧ q = off (off (fb m0) (16 + 8 * q0)) x :=
+      ∃ x, (x < 8 ∨ lit% (8 * stackedCount) ≤ x ∧ x < 792) ∧ q = off (off (fb m0) (16 + 8 * q0)) x :=
     fun q h ↦ by
       obtain ⟨w, hw, b, sz, hb', x, hx1, hx2, rfl⟩ := written_off hwf h
       obtain ⟨hr0, hwo⟩ := hw0 w hw
@@ -144,8 +144,8 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < 262) (hcp : c < p + 2)
           (by omega) |> fun h ↦ by rwa [off_zero] at h))
   -- the new words
   have new1 : WordAt st1.data.dmem (off (fb m0) (800 + 8 * q0)) c.toUInt64 := by
-    have := wordAt_write hm1 (r := 0) (o := 784) rfl (by omega) hwa
-    rwa [off_off, show 16 + 8 * q0 + 784 = 800 + 8 * q0 by omega, u64_of (hv env rfl)] at this
+    have := wordAt_write hm1 (r := 0) (o := lit% (8 * stackedCount)) rfl (by omega) hwa
+    rwa [off_off, show 16 + 8 * q0 + lit% (8 * stackedCount) = 800 + 8 * q0 by omega, u64_of (hv env rfl)] at this
   have new2 : WordAt st1.data.dmem (off (fb m0) (16 + 8 * q0)) (κ m0 c).toUInt64 := by
     have := wordAt_write hm1 (r := 0) (o := 0) rfl (by omega) (fun t ht ↦ by simpa using hwb t ht)
     rw [off_zero] at this
@@ -215,7 +215,7 @@ theorem addM1_eval {x : BitVec 64} (h : 1 ≤ x.toNat) :
   rfl
 
 /-- **The first column of a pair** (`b5` to `b7`), to `b8`. -/
-theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 262) {st : MachineState}
+theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset)) (hI : I1 m0 c c st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b8Offset) ∧ I1 m0 (c + 1) c s.data)
       st := by
@@ -239,7 +239,7 @@ theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 262) {st
   have hI2 : I1 m0 c c st2.data := hI1.of hb2 hd2 fun r hr ↦ kreg hm2 hK6 hr
   have hn := below_length_lt hc hblk
   simp only [PcOk] at hpc2
-  obtain ⟨-, hno2⟩ := pc_of (P := ¬ (below c).length < 98) hpc2 (by
+  obtain ⟨-, hno2⟩ := pc_of (P := ¬ (below c).length < lit% stackedCount) hpc2 (by
     rw [SBool.eval, ult_eval, decide_not]
     have e : ((Sym.reg .r14).eval (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat =
       (below c).length := hI1.r14
@@ -254,7 +254,7 @@ theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 262) {st
   rw [addM1_eval (by omega), h1, Nat.add_sub_cancel]
 
 /-- **The second column of a pair** (`b8` to `b10`), to `b4`. -/
-theorem turn1b (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < 262) {st : MachineState}
+theorem turn1b (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b8Offset)) (hI : I1 m0 (c + 1) c st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset) ∧ I1 m0 (c + 2) c s.data)
       st := by
@@ -312,11 +312,13 @@ theorem addM16_eval {x : BitVec 64} (h : 16 ≤ x.toNat) :
   omega
 
 /-- **`b4`**: on to the next pair, or out of the loop. -/
-theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 262) {st : MachineState}
+theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b4Offset)) (hI : I1 m0 (c + 2) c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < 262 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
-      I1 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = 262 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
-      I1 m0 262 262 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (c + 2 < lit% columnCountW ∧ s.pc =
+      Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
+      I1 m0 (c + 2) (c + 2) s.data) ∨ (c + 2 = lit% columnCountW ∧ s.pc =
+        Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
+      I1 m0 lit% columnCountW lit% columnCountW s.data)) st := by
   obtain ⟨hok, hmem, hcx, hax, hK⟩ := ok_b4
   refine step0 hF (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b4 nofun hpc hI.b hok hmem
     fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
@@ -324,7 +326,7 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 262) {st : M
   have he := hI.even
   have hle := hI.le
   have vax : ((Sym.bin .add .W64 (.lit 18446744073709551600) (.reg .rax)).eval
-      (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) 0)).toNat = 2096 - 8 * (c + 2) := by
+      (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) 0)).toNat = lit% kappasBytes - 8 * (c + 2) := by
     show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (reg st.data .rax)).toNat = _
     rw [addM16_eval (by rw [hI.rax]; omega), hI.rax]; omega
   have hI1 : I1 m0 (c + 2) (c + 2) st1.data :=
@@ -340,25 +342,27 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 262) {st : M
       (hK' .rbp (by simp)).trans hI.rbp, (hK' .r12 (by simp)).trans hI.r12,
       (hK' .r15 (by simp)).trans hI.r15, by rw [hd1]; exact hI.cols, by rw [hd1]; exact hI.sizes⟩
   simp only [PcOk] at hpc1
-  obtain ⟨hy, hno⟩ := pc_of (P := 2096 - 8 * (c + 2) = 0) hpc1 (by
+  obtain ⟨hy, hno⟩ := pc_of (P := lit% kappasBytes - 8 * (c + 2) = 0) hpc1 (by
     rw [eq_eval, vax]; rfl)
-  by_cases hl : c + 2 = 262
+  by_cases hl : c + 2 = lit% columnCountW
   · refine .done _ (.inr ⟨hl, (hy (by omega)).trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_9_at), ?_⟩)
     rw [← hl]; exact hI1
   · exact .done _ (.inl ⟨by omega, hno (by omega), hI1⟩)
 
 /-- **The first loop**, from the head at column `c` to `b11` with every column seen. -/
-theorem loop1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < 262) {st : MachineState}
+theorem loop1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset)) (hI : I1 m0 c c st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧ I1 m0 262 262 s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ c, c < 262 ∧ 262 - c = n ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b11Offset) ∧
+      I1 m0 lit% columnCountW lit% columnCountW s.data) st := by
+  refine Sym.loop (fun n s ↦ ∃ c, c < lit% columnCountW ∧ lit% columnCountW - c = n ∧ s.pc =
+    Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧
       I1 m0 c c s.data) (fun n s ⟨c, hc, hn, hpc, hI⟩ ↦ ?_) ⟨c, hc, rfl, hpc, hI⟩
-  have hc1 : c + 1 < 262 := by have := hI.even; omega
+  have hc1 : c + 1 < lit% columnCountW := by have := hI.even; omega
   refine Eventually.bind (turn1a hp hF hc hpc hI) fun s ⟨hpc', hI'⟩ ↦ ?_
   refine Eventually.bind (turn1b hp hF hc1 hpc' hI') fun s2 ⟨hpc2, hI2⟩ ↦ ?_
   refine Eventually.mono (l1 hp hF hc hpc2 hI2) fun s' h ↦ ?_
   rcases h with ⟨hlt, hpc'', hI''⟩ | ⟨-, hpc'', hI''⟩
-  · exact Or.inr ⟨262 - (c + 2), by omega, c + 2, hlt, rfl, hpc'', hI''⟩
+  · exact Or.inr ⟨lit% columnCountW - (c + 2), by omega, c + 2, hlt, rfl, hpc'', hI''⟩
   · exact Or.inl ⟨hpc'', hI''⟩
 
 end

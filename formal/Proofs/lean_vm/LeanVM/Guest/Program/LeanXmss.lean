@@ -21,36 +21,27 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 @[expose] public section
 
 /-- The DIGIT_GROUP chains of byte g of the digest at the digits of its value v, most significant first. Writes into `dsts` the digits' sum folded into `product`, in the exponent, and v folded into `encoded` where the digest's word holds byte g. -/
-inline_fn lxGroup (c0 tc one close : Word) (stream starts powers : List V) (product encoded : FW) (g v : Nat) (dsts : List V) : Unit := do
+inline_fn lxGroup (c : ThCells) (tc : Word) (stream starts powers : List V) (product encoded : FW) (g v : Nat) (dsts : List V) : Unit := do
   for r in [0:DIGIT_GROUP] do
-    wotsChain c0 tc one close stream starts (DIGIT_GROUP * g + r) (v / CHAIN_LENGTH ^ (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH) CHAIN_STEPS
+    wotsChain c tc stream starts (DIGIT_GROUP * g + r) (v / CHAIN_LENGTH ^ (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH) CHAIN_STEPS
   dsts[0] := product * powers[arrInt DIGIT_SUMS v]
   dsts[1] := encoded + (v * 2 ^ (8 * g) : Nat)
 
-/-- Window w of the path, whose index bits are b's: node z = LX_WINDOW w + s for s = 1 to LX_WINDOW, its children ordered by bit s - 1 of b. Node z's address words are (z, e >> z): the arm's constant for z and b's bits from s, plus q's cells of the windows above, each pinned by its window's arm. The top node writes the root, the claim's (`claim_cells`). Pins q's cells of window w, its part of the address words of the nodes below it. -/
-inline_fn lxLevels (c0 tt one close : Word) (root cur sib q : List V) (w b : Nat) : Unit := do
+/-- Window w of the path, whose index bits are b's: node z = LX_WINDOW w + s for s = 1 to LX_WINDOW, its children ordered by bit s - 1 of b. Node z's address words are (z, e >> z): the arm's constant for z and b's bits from s, plus q's cells of the windows above, each pinned by its window's arm. The top node writes the root, the claim's (`claim_cells`). Pins q's cells of window w, its part of the address words of the nodes below it, and writes his[w] as b and his[w + 1], the windows above, spell it into `dsts`, which the dispatch writes where the hinted his[w] already is. -/
+inline_fn lxWindow (c : ThCells) (tt : Word) (root cur sib q his : List V) (w b : Nat) (dsts : List V) : Unit := do
   for s in [1:LX_WINDOW + 1] do
     let z := LX_WINDOW * w + s
     let mut a : FW := adrsWords z (b / 2 ^ s)
     for u in [w + 1:LX_WINDOWS] do
       a ← fold (a + q[4 * u * (u - 1) + z - 1])
-    if z = LX_HEIGHT then
-      thNode c0 tt a one close cur sib root z (b / 2 ^ (s - 1) % 2) 0
-    else
-      thNode c0 tt a one close cur sib cur[z:z + 1] z (b / 2 ^ (s - 1) % 2) 0
+    thNode c tt a cur sib (if z = LX_HEIGHT then root else cur[z:z + 1]) z (b / 2 ^ (s - 1) % 2) 0
   if w ≠ 0 then
     for z in [1:LX_WINDOW * w + 1] do
       q[4 * w * (w - 1) + z - 1] := adrsWords 0 (b * 2 ^ (LX_WINDOW * w - z))
-
-/-- `lx_levels`, writing his[w] as his[w + 1] and b spell it into `dsts`, which the dispatch writes where the hinted his[w] already is. -/
-inline_fn lxWindow (c0 tt one close : Word) (root cur sib q his : List V) (w b : Nat) (dsts : List V) : Unit := do
-  lxLevels c0 tt one close root cur sib q w b
-  dsts[0] := his[w + 1] * GEN ^ LX_WINDOW + b
-
-/-- The top window, nothing above it: his[w] is b alone. -/
-inline_fn lxTopWindow (c0 tt one close : Word) (root cur sib q : List V) (w b : Nat) (dsts : List V) : Unit := do
-  lxLevels c0 tt one close root cur sib q w b
-  dsts[0] := b
+  if w + 1 = LX_WINDOWS then
+    dsts[0] := b
+  else
+    dsts[0] := his[w + 1] * GEN ^ LX_WINDOW + b
 
 set_option maxHeartbeats 4000000 in
 /-- `signer` is the claim cells of one slot of the leanXMSS claim table, written from the claim's hint (`claim_cells`). The run fails unless the signature verifies. -/
@@ -80,15 +71,12 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   dg[4] := LX_FRAME
   dg[8] := CLOSE
   let root ← B.stackBuf 1
-  let c0 ← claimCells signer h rnd[1] dg root LX_FRAME0 tail
-  -- The padding's two bytes in a hash of values: the word 1 after them, and the block's last byte.
-  let one ← val (1 : Ex)
-  let close ← val (CLOSE_HEAD : Ex)
+  let c ← thCells (← claimCells signer h rnd[1] dg root LX_FRAME0 tail)
   -- The hashes' words 1: a chain step's (type CHAIN, the key pair, its last two bytes the top limb), the one-time key's, a node's (key pair 0).
   let tc ← val (h[4] + Y_TOWER * (GEN ^ 48 * b3 + GEN ^ 56 * b2) + Y_SQ * kp)
   let tpk ← val (tc + LX_LEAF_TYPE)
   let tt ← val (h[4] + LX_NODE_TYPE)
-  -- The digest Keccak-256(R | P | root | FRAME | M | BE32(e)), one even row, its first 20 bytes the codeword's digits, one word.
+  -- The digest Keccak-256(R | P | root | FRAME | M | BE32(e)), one row in input layout 0, its first 20 bytes the codeword's digits, one word.
   let digest ← B.stackBuf 1
   keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] digest (output := 9)
   -- The codeword: its digits a byte at a time, each byte hinted in the exponent, range checked and dispatched on, the arm walking its chains' remaining steps; the digits' sum must be the target, and the bytes the digest's.
@@ -107,17 +95,12 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
     powers[s] := GEN ^ s
   let mut digitProduct : FW := 1
   let mut encoded : FW := 0
-  for g in [0:16] do
+  for g in [0:V_CHAINS / DIGIT_GROUP] do
+    if g = 16 then
+      noChain  -- two runs of chained `match`es
     vm_match log groups[g] into sums = [_, _]
       for v < DIGIT_GROUPS =>
-        lxGroup c0 tc one close stream starts powers digitProduct encoded g v sums
-    digitProduct := sums[0]
-    encoded := sums[1]
-  noChain
-  for g in [16:V_CHAINS / DIGIT_GROUP] do
-    vm_match log groups[g] into sums = [_, _]
-      for v < DIGIT_GROUPS =>
-        lxGroup c0 tc one close stream starts powers digitProduct encoded g v sums
+        lxGroup c tc stream starts powers digitProduct encoded g v sums
     digitProduct := sums[0]
     encoded := sums[1]
   digest[0] := encoded
@@ -125,7 +108,7 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   -- The one-time public key, Th(P, (WOTS_PK, e, 0, 0), ends), a row a block (`stream_hash`): node 0.
   let cur ← B.stackBuf LX_HEIGHT
   let states ← B.stackBuf (KECCAK_STATE * (streamBlocks V_CHAINS - 1))
-  streamHash c0 tpk stream states cur[0:1] V_CHAINS
+  streamHash c tpk stream states cur[0:1] V_CHAINS
   -- The path, a window at a time, over the hinted siblings, a word each. q holds each window's part of the address words of the nodes below it, window u's for nodes 1 to LX_WINDOW u from 4 u (u - 1), hinted and pinned by its arm.
   let sib ← B.stackBuf LX_HEIGHT
   hint_witness sib "lx_sibs"
@@ -135,8 +118,7 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
     assert log windows[w] < LX_WINDOW_ARMS
     vm_match log windows[w] into hisW = [his[w]]
       for b < LX_WINDOW_ARMS =>
-        if w + 1 = LX_WINDOWS then lxTopWindow c0 tt one close root cur sib q w b hisW
-        else lxWindow c0 tt one close root cur sib q his w b hisW
+        lxWindow c tt root cur sib q his w b hisW
 
 end
 end LeanVM.Guest.Program
