@@ -833,12 +833,6 @@ theorem cellAt_eq {R : Array (Array K)} {T : Air.Flat.Table K} (h : R.toList = T
   unfold cellAt cellOf
   rw [← h, Array.getElem?_toList]
 
-/-- The state of zero lanes is the zero state. -/
-theorem laneState_zero : laneState (fun _ ↦ 0) = zeroState := by
-  apply Vector.ext
-  intro i hi
-  simp [laneState, zeroState]
-
 /-- The twelve-round states of the pass. -/
 theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
     (midStates R h).getD x zeroState =
@@ -950,15 +944,6 @@ theorem columnAt_qkeccak {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : 
     (mids : Array KeccakState) :
     columnAt img acc logs mids 5 = qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids :=
   rfl
-
-/-- An output word of `outWordsOf`, as the pass lists it. -/
-theorem outWordsOf_getElem_K (S : KeccakState) (o : Fin lit% keccakOutputWords) :
-    (outWordsOf S)[o] = K.ofLane ((outputWords S).getD o 0) := by
-  rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits, UInt64.ofNat_toNat]
-
-/-- The input words of the zero row are zero. -/
-theorem inWordsOf_zero : ∀ v : Fin lit% keccakRunWords, (inWordsOf zeroState 0)[v] = 0 := by
-  decide +kernel
 
 /-! ### Every column of an execution -/
 
@@ -1082,7 +1067,8 @@ theorem laneState_inLaneOf_of_le (hv : ValidExecution prog input t) (hb : TraceB
     laneState (inLaneOf prog (traceWitness prog input t) x) = zeroState := by
   have : inLaneOf prog (traceWitness prog input t) x = fun _ ↦ 0 :=
     funext fun l ↦ cellOf_of_le hx _
-  rw [this, laneState_zero]
+  rw [this]
+  exact laneState_zero
 
 /-- The `KECCAK` table of an execution has as many rows as its sizes say. -/
 theorem keccakRows_size (hv : ValidExecution prog input t) (hb : TraceBounds t) :
@@ -1128,8 +1114,8 @@ theorem keccakOutColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
     (traceWitness prog input t) o ⟨x, hx⟩).symm
   split_ifs with hxs
   · rw [cellAt_eq hR, outWord_of_satisfiedBy hsat hs x (hsize ▸ hxs) o]
-  · rw [laneState_inLaneOf_of_le hv hb x (by rw [← hsize]; exact Nat.le_of_not_lt hxs),
-      outWordsOf_getElem_K]
+  · rw [laneState_inLaneOf_of_le hv hb x (by rw [← hsize]; exact Nat.le_of_not_lt hxs)]
+    rfl
 
 /-- **A `KECCAK` run word's column**, the table's: the instance's, which it reads off
 `QKECCAK`, as the witness's `KECCAK` table is valid. -/
@@ -1171,7 +1157,8 @@ theorem keccakInwColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
   · have hle : (tableAt (traceWitness prog input t) 5).table.length ≤ x := by
       rw [← hR, Array.length_toList, hsize]; exact Nat.le_of_not_lt hxs
     rw [cellOf_of_le hle, cellOf_of_le hle,
-      laneState_inLaneOf_of_le hv hb x (Nat.le_of_not_lt hxs), inWordsOf_zero]
+      laneState_inLaneOf_of_le hv hb x (Nat.le_of_not_lt hxs)]
+    exact (runWordK_zero v).symm
 
 /-- **Every column of an execution.** On a valid execution, the executable columns at the verifier's number of an instance column are that column of
 the stack of the specification witness at its sizes: the committed columns and the `KECCAK` output
