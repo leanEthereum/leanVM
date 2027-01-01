@@ -290,10 +290,9 @@ zero, and `K` of the permutation. -/
 theorem permFrom_none {q : E} {rate : List E} {K : KeccakState → Prop} (h : PermFrom rd q rate none K) :
     ∃ ws, CapAt rd q ws ∧ (∀ w ∈ rate, w.limb 2 = 0) ∧
       K (keccakF1600 (stateOfCells (cellsOf (rate ++ ws)) false)) := by
-  obtain ⟨w0, g0, w1, g1, w2, g2, w3, g3, w4, g4, hT⟩ := h
-  obtain ⟨hz, ⟨t, h1⟩, hK⟩ := (reads0_iff _ _ _).mp hT
-  exact ⟨_, capAt_iff.mpr ⟨_, _, _, _, _, rfl, g0, g1, g2, g3, g4, t w0 (by simp), t w1 (by simp),
-    t w2 (by simp), t w3 (by simp), t w4 (by simp), h1⟩, hz, hK⟩
+  obtain ⟨w0, g0, w1, g1, w2, g2, w3, g3, hT⟩ := h
+  obtain ⟨hz, hc, hK⟩ := (reads0_iff _ _ _).mp hT
+  exact ⟨_, capAt_iff.mpr ⟨_, _, _, _, rfl, g0, g1, g2, g3, hc⟩, hz, hK⟩
 
 /-- **An iteration of `aggregate_claims_loop0`**: child `x`'s absorption, and the next iteration
 unless the loop ends. -/

@@ -34,11 +34,11 @@ kernel evaluation (`stmtsEqb_sound`).
 * `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets, whose first zero every
   permutation's missing rate cells read;
   `rateIns k rate z` (`fs_perm(sp, rate, k)`): the eight rate values its `KECCAK` reads, `z` that zero.
-* `stLoadT p b` (`state=sp` with `sp` a pointer): the five loads of the state's cells `8..12`
-  through `p` into `b … b + 4` (`stLoadT_capOf`: through a pointer naming `S`, `capOf S`).
+* `stLoadT p b` (`state=sp` with `sp` a pointer): the four loads of the state's cells `8..11`
+  through `p` into `b … b + 3` (`stLoadT_capOf`: through a pointer naming `S`, `capOf S`).
 * `permA ins outs` (`fs_perm`'s `KECCAK`, flags `fsFlags`): the eight rate values then the state's
-  five, `KECCAK` cells; its thirteen outputs are the cells of `permOf` of the words read,
-  the carried sponge's next state (`permA_carried`, `permA_loaded` from five
+  four; its twelve outputs are the cells of `permOf` of the words read,
+  the carried sponge's next state (`permA_carried`, `permA_loaded` from four
   loaded words).
 * `addrT b outs` (`fs_ptr(nxt)`): the address of a permutation's output run, a run of its state
   (`addrT_stateAt`).
@@ -46,7 +46,7 @@ kernel evaluation (`stmtsEqb_sound`).
   its `challengeOf` (`challengeT_value`). `challengeLanesT s0 s1 b` (`challenge_lanes`): `s1`
   split (`split_limbs`), then the challenge; its second value is the proof-of-work lane `powLane`
   (`challengeLanesT_values`), which `grind_check` reads (`grindOk_iff`).
-* `stateAt_iff`, `capAt_iff`, `readsAt_two`, `ofWords_absorbAll_squeeze`: a returned run, the five
+* `stateAt_iff`, `capAt_iff`, `readsAt_two`, `ofWords_absorbAll_squeeze`: a returned run, the four
   loads, two stream words and a squeeze after up to four scalars, in the forms `vc` computes.
 -/
 
@@ -264,56 +264,55 @@ def vRun (b n : ℕ) : List V := (List.range n).map fun k ↦ .n (b + k)
 theorem getElem_vRun (b n k : ℕ) (hk : k < (vRun b n).length) : (vRun b n)[k] = .n (b + k) := by
   simp [vRun]
 
-/-- `state=sp` with `sp` a pointer (`state_run`): the five loads of the state's cells `8..12`
-through `p` into `b … b + 4`. -/
+/-- `state=sp` with `sp` a pointer (`state_run`): the four loads of the state's cells `8..11`
+through `p` into `b … b + 3`. -/
 def stLoadT (p : V) (b : ℕ) : List Stmt :=
   [.atom (.load (.n b) p 8), .atom (.load (.n (b + 1)) p 9), .atom (.load (.n (b + 2)) p 10),
-    .atom (.load (.n (b + 3)) p 11), .atom (.load (.n (b + 4)) p 12)]
+    .atom (.load (.n (b + 3)) p 11)]
 
-/-- What `stLoadT` asks of a valuation: the five loaded words. -/
+/-- What `stLoadT` asks of a valuation: the four loaded words. -/
 def StLoadOk (rd : Reader) (σ : Val) (p : V) (b : ℕ) : Prop :=
-  ∀ j < 5, LoadHolds rd (σ p) (8 + j) (σ (.n (b + j)))
+  ∀ j < 4, LoadHolds rd (σ p) (8 + j) (σ (.n (b + j)))
 
 theorem holds_stLoadT (p : V) (b : ℕ) (next : Prop) (kret : List E → Prop) :
     Stmt.HoldsList C rd σ (stLoadT p b) next kret ↔ StLoadOk rd σ p b ∧ next := by
   simp only [stLoadT, StLoadOk, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
   constructor
-  · rintro ⟨h0, h1, h2, h3, h4, hn⟩
+  · rintro ⟨h0, h1, h2, h3, hn⟩
     refine ⟨fun j hj ↦ ?_, hn⟩
     match j, hj with
     | 0, _ => exact h0
     | 1, _ => exact h1
     | 2, _ => exact h2
     | 3, _ => exact h3
-    | 4, _ => exact h4
   · rintro ⟨h, hn⟩
-    exact ⟨h 0 (by omega), h 1 (by omega), h 2 (by omega), h 3 (by omega), h 4 (by omega), hn⟩
+    exact ⟨h 0 (by omega), h 1 (by omega), h 2 (by omega), h 3 (by omega), hn⟩
 
-/-- **The five loads through a pointer naming `S`** read `capOf S`. -/
+/-- **The four loads through a pointer naming `S`** read `capOf S`. -/
 theorem stLoadT_capOf {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p b)
-    (hp : PtrOf rd (σ p) S) : (vRun b 5).map σ = capOf S :=
+    (hp : PtrOf rd (σ p) S) : (vRun b 4).map σ = capOf S :=
   hp.loads (by simp) fun j hj ↦ by simpa [vRun] using h j hj
 
 /-! ## One permutation -/
 
-/-- `fs_perm`'s `KECCAK` atom: the thirteen values `ins` it reads, the eight rate values then the
-state's five (cells `8..12`), and the thirteen of its output run `outs`. -/
+/-- `fs_perm`'s `KECCAK` atom: the twelve values `ins` it reads, the eight rate values then the
+state's four (cells `8..11`), and the twelve of its output run `outs`. -/
 def permA (ins outs : List V) : Stmt := .atom (.keccak ins outs fsFlags)
 
 /-- The values `outs` hold the cells of the state `S` in layout `0` (a permutation's output
 run). -/
 def RunOf (σ : Val) (outs : List V) (S : KeccakState) : Prop :=
-  ∀ k (hk : k < 13), σ (outs.getD k default) = cellsOfState S false ⟨k, hk⟩
+  ∀ k (hk : k < 12), σ (outs.getD k default) = cellsOfState S false ⟨k, hk⟩
 
-theorem runOf_of_holds {outs : List V} (ho : outs.length = 13) {S : KeccakState}
-    (h : ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState S false c) : RunOf σ outs S :=
+theorem runOf_of_holds {outs : List V} (ho : outs.length = 12) {S : KeccakState}
+    (h : ∀ c : Fin 12, σ (outs[c.val]'(by omega)) = cellsOfState S false c) : RunOf σ outs S :=
   fun k hk ↦ by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; exact h ⟨k, hk⟩
 
-/-- A run of `S`'s cells holds its `capOf` at `8..12`, what the next permutation reads of it. -/
-theorem RunOf.cap_eq {outs : List V} {S : KeccakState} (h : RunOf σ outs S) (ho : outs.length = 13) :
+/-- A run of `S`'s cells holds its `capOf` at `8..11`, what the next permutation reads of it. -/
+theorem RunOf.cap_eq {outs : List V} {S : KeccakState} (h : RunOf σ outs S) (ho : outs.length = 12) :
     (outs.drop 8).map σ = capOf S := by
   refine List.ext_getElem (by simp [capOf, ho]) fun j hj _ ↦ ?_
-  have hj5 : j < 5 := by simp [ho] at hj; omega
+  have hj4 : j < 4 := by simp [ho] at hj; omega
   have := h (8 + j) (by omega)
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some] at this
   simp only [List.getElem_map, List.getElem_drop, this]
@@ -321,26 +320,26 @@ theorem RunOf.cap_eq {outs : List V} {S : KeccakState} (h : RunOf σ outs S) (ho
 
 /-- **A permutation of the carried sponge** (`fs_perm`): on the rate words of the waiting scalars
 and the state's `capOf`, the output run holds the carried sponge's next state. -/
-theorem permA_carried {ins outs : List V} (ho : outs.length = 13) {S : KeccakState}
+theorem permA_carried {ins outs : List V} (ho : outs.length = 12) {S : KeccakState}
     {pend : List (E × ℕ)} (hin : ins.map σ = rateOf pend ++ capOf S)
-    (h : ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c) :
+    (h : ∀ c : Fin 12, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c) :
     RunOf σ outs (⟨S, pend⟩ : Fs).perm := by
   rw [hin, permOf_carried] at h
   exact runOf_of_holds ho h
 
-/-- **A permutation from five loaded words** (`fs_perm` from a pointer): the output run holds the
+/-- **A permutation from four loaded words** (`fs_perm` from a pointer): the output run holds the
 next state of the sponge `ofCap` of the words. -/
-theorem permA_loaded {ins outs : List V} (ho : outs.length = 13) {ws : List E}
+theorem permA_loaded {ins outs : List V} (ho : outs.length = 12) {ws : List E}
     {pend : List (E × ℕ)} (hin : ins.map σ = rateOf pend ++ ws)
-    (h : ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c) :
+    (h : ∀ c : Fin 12, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c) :
     RunOf σ outs (⟨ofCap ws, pend⟩ : Fs).perm := by
   rw [hin, permOf_ofCap] at h
   exact runOf_of_holds ho h
 
-/-- **A sponge permutation's atom holds** at a valuation whose thirteen read values hold the rate
+/-- **A sponge permutation's atom holds** at a valuation whose twelve read values hold the rate
 of the waiting scalars and the capacity of `S`, and whose output run holds the next state's
 cells. -/
-theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+theorem permA_holds_of {ins outs : List V} (hi : ins.length = 12) (ho : outs.length = 12)
     {S : KeccakState} {pend : List (E × ℕ)}
     (hin : ins.map σ = rateOf pend ++ capOf S) (hrun : RunOf σ outs (⟨S, pend⟩ : Fs).perm) :
     (Atom.keccak ins outs fsFlags).Holds rd σ := by
@@ -355,7 +354,7 @@ theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.len
 def addrT (b : ℕ) (outs : List V) : Stmt := .atom (.frameAddr (.n b) outs)
 
 /-- **`fs_ptr` of a permutation's output run** is a run of its state. -/
-theorem addrT_stateAt {b : ℕ} {outs : List V} (ho : outs.length = 13) {S : KeccakState}
+theorem addrT_stateAt {b : ℕ} {outs : List V} (ho : outs.length = 12) {S : KeccakState}
     (h : (Atom.frameAddr (.n b) outs).Holds rd σ) (hr : RunOf σ outs S) : StateAt rd (σ (.n b)) S :=
   stateAt_of_frameAddr h ho fun k hk ↦ by
     have := hr k hk
@@ -489,15 +488,14 @@ theorem grindOk_iff {s : Fs} {bits : ℕ} (n : E) :
 
 /-! ## The forms `vc` writes -/
 
-/-- A state's thirteen cells in layout `0`, as `vc` writes a permutation's output run. -/
+/-- A state's twelve cells in layout `0`, as `vc` writes a permutation's output run. -/
 def cellsList (S : KeccakState) : List E :=
   [cellsOfState S false 0, cellsOfState S false 1, cellsOfState S false 2, cellsOfState S false 3,
     cellsOfState S false 4, cellsOfState S false 5, cellsOfState S false 6, cellsOfState S false 7,
-    cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10,
-    cellsOfState S false 11, cellsOfState S false 12]
+    cellsOfState S false 8, cellsOfState S false 9, cellsOfState S false 10, cellsOfState S false 11]
 
 theorem stateAt_iff {rd : Reader} {p : E} {S : KeccakState} :
-    StateAt rd p S ↔ IsInK p ∧ ∀ k < 13, ∀ w : E, rd (p.limb 0 * addressOfIndex k) = some w →
+    StateAt rd p S ↔ IsInK p ∧ ∀ k < 12, ∀ w : E, rd (p.limb 0 * addressOfIndex k) = some w →
       w = (cellsList S).getD k 0 := by
   constructor
   · rintro ⟨hp, h⟩
@@ -510,24 +508,20 @@ theorem stateAt_iff {rd : Reader} {p : E} {S : KeccakState} :
     interval_cases k <;> rfl
 
 theorem capAt_iff {rd : Reader} {p : E} {ws : List E} :
-    CapAt rd p ws ↔ ∃ w0 w1 w2 w3 w4, ws = [w0, w1, w2, w3, w4] ∧ LoadHolds rd p 8 w0 ∧
-      LoadHolds rd p 9 w1 ∧ LoadHolds rd p 10 w2 ∧ LoadHolds rd p 11 w3 ∧ LoadHolds rd p 12 w4 ∧
-      (w0.limb 2 = 0 ∧ w1.limb 2 = 0 ∧ w2.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w4.limb 2 = 0 ∧ w0.limb 1 = 0) := by
+    CapAt rd p ws ↔ ∃ w0 w1 w2 w3, ws = [w0, w1, w2, w3] ∧ LoadHolds rd p 8 w0 ∧ LoadHolds rd p 9 w1 ∧
+      LoadHolds rd p 10 w2 ∧ LoadHolds rd p 11 w3 ∧ w0.limb 2 = 0 ∧ w3.limb 2 = 0 ∧ w0.limb 1 = 0 := by
   constructor
-  · rintro ⟨hl, h, h1⟩
+  · rintro ⟨hl, h, hc⟩
     match ws, hl with
-    | [w0, w1, w2, w3, w4], _ =>
-      exact ⟨w0, w1, w2, w3, w4, rfl, (h 0 (by omega)).1, (h 1 (by omega)).1, (h 2 (by omega)).1,
-        (h 3 (by omega)).1, (h 4 (by omega)).1, (h 0 (by omega)).2, (h 1 (by omega)).2,
-        (h 2 (by omega)).2, (h 3 (by omega)).2, (h 4 (by omega)).2, h1⟩
-  · rintro ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4, t5⟩
-    refine ⟨rfl, fun j hj ↦ ?_, t5⟩
+    | [w0, w1, w2, w3], _ =>
+      exact ⟨w0, w1, w2, w3, rfl, h 0 (by omega), h 1 (by omega), h 2 (by omega), h 3 (by omega), hc⟩
+  · rintro ⟨w0, w1, w2, w3, rfl, h0, h1, h2, h3, hc⟩
+    refine ⟨rfl, fun j hj ↦ ?_, hc⟩
     match j, hj with
-    | 0, _ => exact ⟨h0, t0⟩
-    | 1, _ => exact ⟨h1, t1⟩
-    | 2, _ => exact ⟨h2, t2⟩
-    | 3, _ => exact ⟨h3, t3⟩
-    | 4, _ => exact ⟨h4, t4⟩
+    | 0, _ => exact h0
+    | 1, _ => exact h1
+    | 2, _ => exact h2
+    | 3, _ => exact h3
 
 theorem readsAt_two {rd : Reader} {p a b : E} :
     ReadsAt rd p [a, b] ↔ LoadHolds rd p 0 a ∧ LoadHolds rd p 1 b := by
@@ -557,20 +551,20 @@ theorem ofWords_absorbAll_squeeze (ws xs : List E) (t : ℕ) (hx : xs.length ≤
 
 /-! ## Absorbing scalars -/
 
-/-- A run of the state's cells holds its `capOf` at `8..12`. -/
+/-- A run of the state's cells holds its `capOf` at `8..11`. -/
 theorem ptrAt_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) : PtrAt rd q S := by
   intro j hj
   interval_cases j
   exacts [hq 8 (by simp [cellsList]), hq 9 (by simp [cellsList]), hq 10 (by simp [cellsList]),
-    hq 11 (by simp [cellsList]), hq 12 (by simp [cellsList])]
+    hq 11 (by simp [cellsList])]
 
-/-- A run of 13 values starts at its first and continues with the next 12. -/
-theorem vRun_13 (r : ℕ) : vRun r 13 = .n r :: vRun (r + 1) 12 := by
+/-- A run of 12 values starts at its first and continues with the next 11. -/
+theorem vRun_12 (r : ℕ) : vRun r 12 = .n r :: vRun (r + 1) 11 := by
   simp [vRun, List.range_succ_eq_map, Nat.add_comm, Nat.add_left_comm]
 
-/-- Entry `k < 13` of a run of 13 values from `r` is the value `r + k`. -/
-theorem vRun13_get (r k : ℕ) (hk : k < 13) :
-    (V.n r :: vRun (r + 1) 12)[k]'(by simp; omega) = .n (r + k) := by
+/-- Entry `k < 12` of a run of 12 values from `r` is the value `r + k`. -/
+theorem vRun12_get (r k : ℕ) (hk : k < 12) :
+    (V.n r :: vRun (r + 1) 11)[k]'(by simp; omega) = .n (r + k) := by
   interval_cases k <;> rfl
 
 /-- A run of a state's cells is a run of the state. -/
