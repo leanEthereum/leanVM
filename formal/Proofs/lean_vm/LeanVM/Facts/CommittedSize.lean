@@ -22,7 +22,7 @@ theorem committedSizeOf_eq_clog (logSize κ : ℕ) (count : Opcode → ℕ) :
       15 * 2 ^ Nat.clog 2 (count .xor) + 15 * 2 ^ Nat.clog 2 (count .mulNative) +
       8 * 2 ^ Nat.clog 2 (count .setConstant) +
       13 * 2 ^ Nat.clog 2 (count .deref) + 14 * 2 ^ Nat.clog 2 (count .jump) +
-      27 * 2 ^ max (Nat.clog 2 (count .keccak)) 9 +
+      25 * 2 ^ max (Nat.clog 2 (count .keccak)) 9 +
       2 ^ 6 * 2 ^ max (Nat.clog 2 (count .keccak)) 9 := by
   simp only [committedSizeOf, log2Ceil_eq_clog]
 

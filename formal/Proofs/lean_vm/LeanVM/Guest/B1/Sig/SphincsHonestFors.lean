@@ -22,8 +22,8 @@ import Mathlib.Tactic.Ring
 * a FORS tree's node `z` is one step over the prefix `P ‖ ADRS` of its address and its two children
   in the order of its leaf index's bit `z - 1` (`shFors_succ_kstep`), its leaf one step over the
   secret (`shFors_zero`);
-* the prefix's words hold that address (`forsPre`), word `2` the arm's constant and the hinted `fq`
-  (`forsLow_a`);
+* the prefix's words hold that address (`forsPre`), word `2` the hinted `fq` plus the arm's constant
+  (`spForsAddr_eval`);
 * so every node's row holds (`forsNode_row`, `forsLeaf_row`), the root's writing its value into the
   FORS key's stream (`roots_cells`);
 * the FORS key's rows hash `P ‖ ADRS ‖ roots` (`shKeyInput`) over that stream (`forsKey_sat`).
@@ -128,11 +128,10 @@ theorem forsLeaf_row {ch : ℕ} (hch : ch < 17) {a : Tm SphName}
 
 /-! ## A FORS tree's arms -/
 
-theorem rho_fq (ch z : ℕ) :
-    sphHonest pk m σ rd bb p (.fq ch z) = Prover.indexWord (32 * (shS pk m σ ch / 32) / 2 ^ z) := by
-  show Prover.indexWord (shS pk m σ ch / 2 ^ 5 * 2 ^ 5 / 2 ^ z) = _
-  congr 2
-  omega
+/-- **The hinted `fq`** is the high half's part that its arm pins. -/
+theorem rho_fq {ch z : ℕ} (hz : z < 256) :
+    sphHonest pk m σ rd bb p (.fq ch z) = wordN (spForsPart ch (shS pk m σ ch / 32) z) :=
+  addressWord_eq hz _
 
 theorem bit_low {s j : ℕ} (hj : j < 5) : s / 2 ^ j % 2 = s % 32 / 2 ^ j % 2 := by
   interval_cases j <;> omega
@@ -151,8 +150,8 @@ theorem forsLow_rows {ch b : ℕ} (hch : ch < 17) (hb : b = shS pk m σ ch % 32)
   rw [spForsLow, Cmd.satList_unroll]
   intro z _ hz
   have hz' : z < 6 := by simpa [spHalf_eq] using hz
-  have ha := forsLow_a (ρ := sphHonest pk m σ rd bb p) (ch := ch) (z := z) (b := b) (h := shS pk m σ ch / 32)
-    (by omega) (by omega) (by omega) (rho_fq ch z)
+  have ha := spForsAddr_eval (ρ := sphHonest pk m σ rd bb p) (ch := ch) (z := z) (b := b) (h := shS pk m σ ch / 32)
+    (by omega) (by omega) (rho_fq (by omega))
   rw [show 32 * (shS pk m σ ch / 32) + b = shS pk m σ ch by omega] at ha
   by_cases h0 : z = 0
   · subst h0
@@ -226,9 +225,6 @@ theorem roots_cells {ch : ℕ} (hch : ch < 17) :
   congr 1
   simp only [shRoots, List.getElem_map, List.getElem_range]
 
-theorem pin_eq {h z : ℕ} (hz : z ≤ 5) : 32 * h / 2 ^ z = h * 2 ^ (5 - z) := by
-  interval_cases z <;> omega
-
 /-- **A FORS tree's high arm's rows hold** at its leaf index's high half. -/
 theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch / 32) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) (spForsHigh ch hb) := by
@@ -236,17 +232,16 @@ theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch /
   rw [spForsHigh, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_unroll]
   refine ⟨fun z _ hz => ?_, fun z h1 h2 => ?_⟩
   · have hz' : z ≤ 5 := by simp [spHalf_eq] at hz; omega
-    refine ⟨?_, trivial⟩
-    show sphHonest pk m σ rd bb p (.fq ch z) = wordN (adrsW 0 (hb * 2 ^ (spHalf - z)))
-    rw [rho_fq, indexWord_eq, spHalf_eq, hhb, pin_eq hz']
+    exact ⟨hhb ▸ rho_fq (by omega), trivial⟩
   · have h1' : 6 ≤ z := by simpa [spHalf_eq] using h1
     have h2' : z < 11 := by simpa [spHeight_eq] using h2
     have hdiv : ∀ j, 5 ≤ j → hb / 2 ^ (j - spHalf) = shS pk m σ ch / 2 ^ j := fun j hj => by
       rw [hs32, fors_high_div hj (Nat.mod_lt _ (by norm_num)), spHalf_eq]
-    have ha : (cn (adrsW z (ch * 2 ^ (spHeight - z) + hb / 2 ^ (z - spHalf))) : Tm SphName).eval
-        (sphHonest pk m σ rd bb p) = wordN (adrsW z (ch * 2 ^ (10 - z) + shS pk m σ ch / 2 ^ z)) := by
-      rw [hdiv z (by omega), spHeight_eq]
-      rfl
+    have ha : (cn (spForsPart ch hb z) : Tm SphName).eval (sphHonest pk m σ rd bb p) =
+        wordN (adrsW z (ch * 2 ^ (10 - z) + shS pk m σ ch / 2 ^ z)) := by
+      show wordN (spForsPart ch hb z) = _
+      rw [spForsPart, spHeight_eq, spHalf_eq, fors_high_index (b := shS pk m σ ch % 32) (by omega) (by omega)
+        (Nat.mod_lt _ (by norm_num)), ← hs32]
     have hbit : hb / 2 ^ (z - 1 - spHalf) % 2 = shS pk m σ ch / 2 ^ (z - 1) % 2 := by rw [hdiv _ (by omega)]
     simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
     by_cases hz10 : z = 10

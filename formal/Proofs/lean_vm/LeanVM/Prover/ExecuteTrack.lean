@@ -155,7 +155,7 @@ def OpAt (M : ℕ → E) (fp : ℕ) (a : Track) : Op → Track → Prop
       a' = a.add fun c ↦ (a.W b ∨ a.W (fp + o3)) ∧ (c = b ∨ c = fp + o3)
   | .jump c d f, a' => a.W (fp + c) ∧ a.W (fp + d) ∧ a.W (fp + f) ∧
       (M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k) ∧ a' = a
-  | .keccak ins out f, a' => (∀ c : Fin 13, a.W (kCell fp ins c)) ∧
+  | .keccak ins out f, a' => (∀ c : Fin 12, a.W (kCell fp ins c)) ∧
       a' = a.add fun c ↦ ∃ k < f.output.words, c = fp + (out + k)
 
 /-- **A tracked run** of `j` more steps of the reference `img` from the registers `(pc, fp)` with
@@ -768,7 +768,7 @@ theorem keccak_out_reads {os : Vector K 9} {o9 : K} {f : KeccakFlags} {out : ℕ
 
 theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {os : Vector K 9}
     {o9 : K} {f : KeccakFlags} {L : List ℕ} {out : ℕ}
-    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset os o9 c) (List.finRange 13) L)
+    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset os o9 c) (List.finRange 12) L)
     {r' : Registers K}
     (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩
       (.keccak os o9 (g ^ out) f) = some r')
@@ -776,7 +776,7 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
     Keeps (2 ^ κ) (a.add fun c ↦ ∃ k < f.output.words, c = s.fp + (out + k)) s' := by
   have hout := keccak_out_reads hex
   obtain ⟨inp, _, hinp, -⟩ := executeWith_keccak_iff.mp hex
-  have hlL : L.length = 13 := by rw [← hL.length_eq, List.length_finRange]
+  have hlL : L.length = 12 := by rw [← hL.length_eq, List.length_finRange]
   obtain ⟨cells, input, m1, hrlt, -, -, hwlt, hm1, rfl⟩ := keccak_ok e
   have hreadsU : ∀ x ∈ kReads s.fp L.toArray, x < 2 ^ κ := by
     intro x hx
@@ -784,9 +784,9 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
     have hjL : j < L.length := by simpa using hj
-    have hj' : j < 13 := hlL ▸ hjL
+    have hj' : j < 12 := hlL ▸ hjL
     have h1 := forall₂_getElem hL (i := j) (by simp [hj']) hjL
-    have hr := hinp ((List.finRange 13)[j]'(by simp [hj']))
+    have hr := hinp ((List.finRange 12)[j]'(by simp [hj']))
     rw [← h1, ← pow_add] at hr
     exact img_lt hκ (by simpa using hxl) (by simpa using hr)
   have houtU : ∀ k < f.output.words, s.fp + (out + k) < 2 ^ κ := by

@@ -20,7 +20,7 @@ theorem claim_status (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} {
     (he : exec D localS = some (S, .cond condition NativeRustcVmArm.Vm.VerifyBusBalance.label_27))
     (hmem : S.mem = []) (hsp : S.sp = .ptr 0 0)
     (hr : pushRegs.all (fun r ↦ S.reg r == some (.reg r)) = true)
-    (hc : condition.eval (Env.ofMachine m [(base m0 7184, 7184)]) = false)
+    (hc : condition.eval (Env.ofMachine m [(base m0 7088, 7088)]) = false)
     {R : MachineState → Prop}
     (cont : ∀ m', Pushing a s0 L pub m0 sp w pt tv mem beta mf bf s cs m' →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + D.length)⟩) :
@@ -44,13 +44,13 @@ theorem claim_push_block (h : VerifyBusBalancePre a s0 L pub m0)
     (he : exec D localS = some (S, .call NativeRustcVmArm.Vm.PushClaim.entryLabel))
     (hmem : S.mem = []) (hsp : S.sp = .ptr 0 0)
     (hr : csL.all (fun r ↦ S.reg r == some (.reg r)) = true)
-    {j id o : Nat} {v : EW} (hj : j ≤ 30) (ho : o + 24 ≤ 7184) (hcs : cs.size < claimCap) (hid : id < 2 ^ 64)
+    {j id o : Nat} {v : EW} (hj : j ≤ 30) (ho : o + 24 ≤ 7088) (hcs : cs.size < claimCap) (hid : id < 2 ^ 64)
     (hv : NativeRustcVm.EWAt m.dmem (loc m0 o) v)
     {n : XReg} {p : Sym}
     (h0 : S.reg .X0 = some (.reg .X25)) (h1 : S.reg .X1 = some (.lit id))
     (h2 : S.reg .X2 = some (.reg .X23)) (h3 : S.reg .X3 = some (.reg n))
     (hn : (m.regs.getXReg n).toNat = min j pt.size)
-    (h4 : S.reg .X4 = some p) (hpa : p.eval (Env.ofMachine m [(base m0 7184, 7184)]) = loc m0 o)
+    (h4 : S.reg .X4 = some p) (hpa : p.eval (Env.ofMachine m [(base m0 7088, 7088)]) = loc m0 o)
     {R : MachineState → Prop}
     (cont : ∀ m', Pushing a s0 L pub m0 sp w pt tv mem beta mf bf s (cs.push ⟨id, pt.extract 0 j, v⟩) m' →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + D.length)⟩) :
@@ -88,8 +88,8 @@ theorem claim_push_block (h : VerifyBusBalancePre a s0 L pub m0)
 
 omit [Host] in
 /-- The entry at limb slot `i` of the three-element memory read. -/
-theorem claim_mem_entry {d : Mem 64} {xs : Array EW} (h : NativeRustcVm.EWsAt d (loc m0 6576) xs.toList)
-    {i : Nat} (hi : i < xs.size) : NativeRustcVm.EWAt d (loc m0 (6576 + 24 * i)) (xs.getD i 0) := by
+theorem claim_mem_entry {d : Mem 64} {xs : Array EW} (h : NativeRustcVm.EWsAt d (loc m0 6480) xs.toList)
+    {i : Nat} (hi : i < xs.size) : NativeRustcVm.EWAt d (loc m0 (6480 + 24 * i)) (xs.getD i 0) := by
   have hw := h.getElem (i := i) (by rwa [Array.length_toList])
   rw [NativeRustcVm.addr_add_add] at hw
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hi, Option.getD_some]
@@ -126,9 +126,9 @@ theorem claims_rest {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0
   refine claim_status h P (b30_in_code.trans hp.1 (by simp [b30])) run_b30
     rfl rfl rfl (claims_ok_test _ _ P.ok).2 fun u0 Q0 ↦ ?_
   rw [b30_length, b30Length]
-  have he0 : NativeRustcVm.EWAt u0.dmem (loc m0 6600) (mem.getD 1 0) := claim_mem_entry Q0.scalars.memAt (i := 1) (by rw [Q0.scalars.mem_size]; decide)
+  have he0 : NativeRustcVm.EWAt u0.dmem (loc m0 6504) (mem.getD 1 0) := claim_mem_entry Q0.scalars.memAt (i := 1) (by rw [Q0.scalars.mem_size]; decide)
   refine claim_push_block h hpcl Q0 (b31_in_code.trans hp.1 (by simp [b31])) run_b31
-    rfl rfl rfl (j := L.logMemory) (id := 1) (o := 6600) (n := .X27)
+    rfl rfl rfl (j := L.logMemory) (id := 1) (o := 6504) (n := .X27)
     (by omega) (by decide) (by simp [claimCap]) (by decide) he0 rfl rfl rfl rfl Q0.x27
     rfl ?_ fun _ P1 ↦ ?_
   · simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64, Env.ofMachine_regs, Q0.x29]
@@ -137,9 +137,9 @@ theorem claims_rest {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0
   refine claim_status h P1 (b32_in_code.trans hp.1 (by simp [b32])) run_b32
     rfl rfl rfl (claims_ok_test _ _ P1.ok).1 fun m1 Q1 ↦ ?_
   rw [b32_length, b32Length]
-  have he1 : NativeRustcVm.EWAt m1.dmem (loc m0 6624) (mem.getD 2 0) := claim_mem_entry Q1.scalars.memAt (i := 2) (by rw [Q1.scalars.mem_size]; decide)
+  have he1 : NativeRustcVm.EWAt m1.dmem (loc m0 6528) (mem.getD 2 0) := claim_mem_entry Q1.scalars.memAt (i := 2) (by rw [Q1.scalars.mem_size]; decide)
   refine claim_push_block h hpcl Q1 (b33_in_code.trans hp.1 (by simp [b33])) run_b33
-    rfl rfl rfl (j := L.logMemory) (id := 2) (o := 6624) (n := .X27)
+    rfl rfl rfl (j := L.logMemory) (id := 2) (o := 6528) (n := .X27)
     (by omega) (by decide) (by simp [claimCap]) (by decide) he1 rfl rfl rfl rfl Q1.x27
     rfl ?_ fun _ P2 ↦ ?_
   · simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64, Env.ofMachine_regs, Q1.x29]
@@ -148,22 +148,22 @@ theorem claims_rest {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0
   refine claim_status h P2 (b34_in_code.trans hp.1 (by simp [b34])) run_b34
     rfl rfl rfl (claims_ok_test _ _ P2.ok).1 fun m2 Q2 ↦ ?_
   rw [b34_length, b34Length]
-  have he2 : NativeRustcVm.EWAt m2.dmem (loc m0 7016) (mf) := Q2.scalars.mfAt
+  have he2 : NativeRustcVm.EWAt m2.dmem (loc m0 6920) (mf) := Q2.scalars.mfAt
   refine claim_push_block h hpcl Q2 (b35_in_code.trans hp.1 (by simp [b35])) run_b35
-    rfl rfl rfl (j := L.logMemory) (id := 3) (o := 7016) (n := .X27)
+    rfl rfl rfl (j := L.logMemory) (id := 3) (o := 6920) (n := .X27)
     (by omega) (by decide) (by simp [claimCap]) (by decide) he2 rfl rfl rfl rfl Q2.x27
     rfl ?_ fun _ P3 ↦ ?_
-  · exact eval_ptr_off (i := 0) (n := 7184) rfl 7016
+  · exact eval_ptr_off (i := 0) (n := 7088) rfl 6920
   rw [b35_length, b35Length]
   refine claim_status h P3 (b36_in_code.trans hp.1 (by simp [b36])) run_b36
     rfl rfl rfl (claims_ok_test _ _ P3.ok).1 fun m3 Q3 ↦ ?_
   rw [b36_length, b36Length]
-  have he3 : NativeRustcVm.EWAt m3.dmem (loc m0 7040) (bf) := Q3.scalars.bfAt
+  have he3 : NativeRustcVm.EWAt m3.dmem (loc m0 6944) (bf) := Q3.scalars.bfAt
   refine claim_push_block h hpcl Q3 (b37_in_code.trans hp.1 (by simp [b37])) run_b37
-    rfl rfl rfl (j := L.logBytecode) (id := 4) (o := 7040) (n := .X26)
+    rfl rfl rfl (j := L.logBytecode) (id := 4) (o := 6944) (n := .X26)
     (by omega) (by decide) (by simp [claimCap]) (by decide) he3 rfl rfl rfl rfl Q3.x26
     rfl ?_ fun _ P4 ↦ ?_
-  · exact eval_ptr_off (i := 0) (n := 7184) rfl 7040
+  · exact eval_ptr_off (i := 0) (n := 7088) rfl 6944
   rw [b37_length, b37Length]
   refine claim_status h P4 (b38_in_code.trans hp.1 (by simp [b38])) run_b38
     rfl rfl rfl (claims_ok_test _ _ P4.ok).1 fun m4 Q4 ↦ ?_

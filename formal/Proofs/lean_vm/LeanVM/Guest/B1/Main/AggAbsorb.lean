@@ -74,7 +74,7 @@ def srcOf (pa pf pc : E) (w : ℕ) : E × ℕ :=
 def l25Src (cpi cf cc x : E) : ℕ → E × ℕ := srcOf (cpi * (x * x)) (cf * p24 x) (cc * p24 x)
 
 /-- `n` blocks of four words from block `k`, each read at `src` with its hinted top limbs (`fs_pack`)
-and permuted over the cells `8..12` of the state `S` before it, then `K` of the last state, as `vc`
+and permuted over the cells `8..11` of the state `S` before it, then `K` of the last state, as `vc`
 computes them. -/
 def L25Blocks (rd : Reader) (src : ℕ → E × ℕ) (K : KeccakState → Prop) : ℕ → ℕ → KeccakState → Prop
   | _, 0, S => K S
@@ -87,7 +87,7 @@ def L25Blocks (rd : Reader) (src : ℕ → E × ℕ) (K : KeccakState → Prop) 
         (L25Blocks rd src K (k + 1) n)
 
 /-- The first block: the public input's two cells (`fs_pack_cell`), the fresh claim's first two
-words with their hinted top limbs (`fs_pack`), permuted over the cells `8..12` of `S`, then `K`. -/
+words with their hinted top limbs (`fs_pack`), permuted over the cells `8..11` of `S`, then `K`. -/
 def L25Head (rd : Reader) (cpi cf x : E) (K : KeccakState → Prop) (S : KeccakState) : Prop :=
   ∃ a, LoadHolds rd (cpi * (x * x)) 0 a ∧ ∃ b, LoadHolds rd (cpi * (x * x)) 1 b ∧
   ∃ c, LoadHolds rd (cf * p24 x) 0 c ∧ ∃ lc, IsInK lc ∧ IsInK lc ∧
@@ -290,10 +290,9 @@ zero, and `K` of the permutation. -/
 theorem permFrom_none {q : E} {rate : List E} {K : KeccakState → Prop} (h : PermFrom rd q rate none K) :
     ∃ ws, CapAt rd q ws ∧ (∀ w ∈ rate, w.limb 2 = 0) ∧
       K (keccakF1600 (stateOfCells (cellsOf (rate ++ ws)) false)) := by
-  obtain ⟨w0, g0, w1, g1, w2, g2, w3, g3, w4, g4, hT⟩ := h
-  obtain ⟨hz, ⟨t, h1⟩, hK⟩ := (reads0_iff _ _ _).mp hT
-  exact ⟨_, capAt_iff.mpr ⟨_, _, _, _, _, rfl, g0, g1, g2, g3, g4, t w0 (by simp), t w1 (by simp),
-    t w2 (by simp), t w3 (by simp), t w4 (by simp), h1⟩, hz, hK⟩
+  obtain ⟨w0, g0, w1, g1, w2, g2, w3, g3, hT⟩ := h
+  obtain ⟨hz, hc, hK⟩ := (reads0_iff _ _ _).mp hT
+  exact ⟨_, capAt_iff.mpr ⟨_, _, _, _, rfl, g0, g1, g2, g3, hc⟩, hz, hK⟩
 
 /-- **An iteration of `aggregate_claims_loop0`**: child `x`'s absorption, and the next iteration
 unless the loop ends. -/

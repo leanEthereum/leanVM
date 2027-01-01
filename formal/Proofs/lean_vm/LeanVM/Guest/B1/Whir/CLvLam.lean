@@ -54,12 +54,12 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
       (osLam st).2.cur σ' = st.cur σ ∧ (osLam st).2.claim = st.claim ∧
       (osLam st).2.ys = st.ys ∧
       cvOf (osLam st).1 σ' = [[challengeOf (lamS S), zeroOf (challengeOf (lamS S))]] ∧
-      (osLam st).2.run = true ∧ RunOf σ' (osRun (osLam st).2.sp 13) (lamS S)) := by
+      (osLam st).2.run = true ∧ RunOf σ' (osRun (osLam st).2.sp 12) (lamS S)) := by
   refine BlkA.of_ne fun ⟨C0, rd1, hH1⟩ ↦ ?_
   set k := st.k with hk
   set S' := lamS S with hS
-  obtain ⟨ss, p, j, e⟩ : ∃ ss p j, osPad st.pad (k + 5) = (ss, p, j) := ⟨_, _, _, rfl⟩
-  have hpj : k + 5 ≤ j ∧ p + 5 ≤ j := by
+  obtain ⟨ss, p, j, e⟩ : ∃ ss p j, osPad st.pad (k + 4) = (ss, p, j) := ⟨_, _, _, rfl⟩
+  have hpj : k + 4 ≤ j ∧ p + 4 ≤ j := by
     cases hpad : st.pad with
     | none =>
       rw [hpad] at e
@@ -72,28 +72,28 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
       simp only [osPad, Prod.mk.injEq] at e
       obtain ⟨-, h1, h2⟩ := e
       omega
-  -- the five words, the padding run and the permutation
+  -- the four words, the padding run and the permutation
   have b1 := stIn_blk (M := M) (H := H) (σ := σ) (b := k) hsf.below.sp hsf.below.run hsp
-  have b2 := BlkA.seq (M := M) (H := H) (show k ≤ k + 5 by omega) (show k + 5 ≤ j by omega) b1
+  have b2 := BlkA.seq (M := M) (H := H) (show k ≤ k + 4 by omega) (show k + 4 ≤ j by omega) b1
     (B := ss) (OutB := fun σ' ↦ PadRunOk σ' p) fun σ1 ha1 _ ↦ by
-      have h := osPad_blk (M := M) (H := H) (σ := σ1) (k := k + 5) (pad := st.pad)
+      have h := osPad_blk (M := M) (H := H) (σ := σ1) (k := k + 4) (pad := st.pad)
         (fun p0 h ↦ by have := hsf.below.pad p0 h; omega)
         (fun C rd hC ↦ OsSt.padOk_agree hsf.below ha1 (hok C rd hC).pad)
       rw [e] at h
       exact h
-  have b3 := BlkA.seq (M := M) (H := H) (show k ≤ j by omega) (show j ≤ j + 13 by omega) b2
-    (B := [osPerm 0 [] (p + 1) k j]) (OutB := fun σ' ↦ RunOf σ' (osRun j 13) S') fun σ2 _ ho2 ↦ by
+  have b3 := BlkA.seq (M := M) (H := H) (show k ≤ j by omega) (show j ≤ j + 12 by omega) b2
+    (B := [osPerm 0 [] (p + 1) k j]) (OutB := fun σ' ↦ RunOf σ' (osRun j 12) S') fun σ2 _ ho2 ↦ by
       obtain ⟨hc, hz⟩ := ho2 C0 rd1 hH1
       exact permS_blk (ps := []) rfl (by simp) rfl (fun j hj ↦ by simp at hj)
         (by omega) (by omega) (by simp [pendCells]) (by simpa using hz) (by omega) hc
   -- `λ`, its zero flag and `μ`
-  have b4 := BlkA.seq (M := M) (H := H) (show k ≤ j + 13 by omega) (show j + 13 ≤ j + 13 + 7 by omega) b3
-    (B := [osCst (j + 13) ySqW, osMul (j + 14) (j + 13) (j + 1), osAdd (j + 15) j (j + 14),
-      osCst (j + 16) (word 1 0), .call fn_idx% «is_zero» [.n (j + 15)] [.n (j + 17)],
-      osAdd (j + 18) (j + 15) (j + 17), osMul (j + 16) (j + 19) (j + 18)])
-    (OutB := fun σ' ↦ ∀ i < 7, σ' (.n (j + 13 + i)) = (lamVals S').getD i 0) fun σ3 ha3 ho3 ↦ by
-      refine BlkA.ofHM (lstF (j + 13) (lamVals S')) fun C rd hH σ' ha hr ↦ ?_
-      have v : ∀ i < 7, σ' (.n (j + 13 + i)) = (lamVals S').getD i 0 := fun i hi ↦
+  have b4 := BlkA.seq (M := M) (H := H) (show k ≤ j + 12 by omega) (show j + 12 ≤ j + 12 + 7 by omega) b3
+    (B := [osCst (j + 12) ySqW, osMul (j + 13) (j + 12) (j + 1), osAdd (j + 14) j (j + 13),
+      osCst (j + 15) (word 1 0), .call fn_idx% «is_zero» [.n (j + 14)] [.n (j + 16)],
+      osAdd (j + 17) (j + 14) (j + 16), osMul (j + 15) (j + 18) (j + 17)])
+    (OutB := fun σ' ↦ ∀ i < 7, σ' (.n (j + 12 + i)) = (lamVals S').getD i 0) fun σ3 ha3 ho3 ↦ by
+      refine BlkA.ofHM (lstF (j + 12) (lamVals S')) fun C rd hH σ' ha hr ↦ ?_
+      have v : ∀ i < 7, σ' (.n (j + 12 + i)) = (lamVals S').getD i 0 := fun i hi ↦
         lstF_at hr (by simp [lamVals]) i (by simp [lamVals]; omega)
       refine ⟨?_, v⟩
       have e3 := (ho3 C rd hH).2
@@ -107,51 +107,51 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
         rw [ha _ (by omega)]; exact runOf_osRun e3 1 (by omega)
       simp only [osCst, osMul, osAdd, allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call,
         holds_const, holds_mul, holds_add, List.map_cons, List.map_nil, ej, ej1,
-        show j + 13 + 1 = j + 14 by omega, show j + 13 + 2 = j + 15 by omega,
-        show j + 13 + 3 = j + 16 by omega, show j + 13 + 4 = j + 17 by omega,
-        show j + 13 + 5 = j + 18 by omega, show j + 13 + 6 = j + 19 by omega] at v0 v1 v2 v3 v4 v5 v6 ⊢
+        show j + 12 + 1 = j + 13 by omega, show j + 12 + 2 = j + 14 by omega,
+        show j + 12 + 3 = j + 15 by omega, show j + 12 + 4 = j + 16 by omega,
+        show j + 12 + 5 = j + 17 by omega, show j + 12 + 6 = j + 18 by omega] at v0 v1 v2 v3 v4 v5 v6 ⊢
       rw [v0, v1, v2, v3, v4, v5, v6, word_one]
       refine ⟨rfl, rfl, ?_, rfl, hiz C rd hH _, rfl, (lamInvOf_mul _).symm⟩
       rw [Keccak.challengeOf_cells, word_y_sq]
   have hst2 : (osLam st).2 =
-      { st with k := j + 20, sp := j, run := true, pad := some p, lam := j + 15, lamInv := j + 19 } := by
-    have e' : osPad st.pad (st.k + 5) = (ss, p, j) := e
+      { st with k := j + 19, sp := j, run := true, pad := some p, lam := j + 14, lamInv := j + 18 } := by
+    have e' : osPad st.pad (st.k + 4) = (ss, p, j) := e
     simp only [osLam, e']
   have hstm : (osLam st).1 = osStIn st.run st.sp k ++ ss ++ [osPerm 0 [] (p + 1) k j] ++
-      [osCst (j + 13) ySqW, osMul (j + 14) (j + 13) (j + 1), osAdd (j + 15) j (j + 14),
-        osCst (j + 16) (word 1 0), .call fn_idx% «is_zero» [.n (j + 15)] [.n (j + 17)],
-        osAdd (j + 18) (j + 15) (j + 17), osMul (j + 16) (j + 19) (j + 18)] := by
-    have e' : osPad st.pad (st.k + 5) = (ss, p, j) := e
+      [osCst (j + 12) ySqW, osMul (j + 13) (j + 12) (j + 1), osAdd (j + 14) j (j + 13),
+        osCst (j + 15) (word 1 0), .call fn_idx% «is_zero» [.n (j + 14)] [.n (j + 16)],
+        osAdd (j + 17) (j + 14) (j + 16), osMul (j + 15) (j + 18) (j + 17)] := by
+    have e' : osPad st.pad (st.k + 4) = (ss, p, j) := e
     simp only [osLam, e', hk, List.append_assoc, List.cons_append, List.nil_append]
   rw [hst2, hstm]
   refine BlkA.congr (BlkA.monoH (b4.agree.mono fun σ' h ↦ h) fun C rd hH σ' ha ⟨ho, hag⟩ ↦ ?_) rfl
   obtain ⟨⟨⟨_, hpad⟩, e3⟩, e5⟩ := ho
   have hok' := hok C rd hH
   refine ⟨⟨⟨⟨⟨?_, fun _ ↦ ?_, ?_, ?_, fun p0 hp0 ↦ ?_, ?_⟩, hsf.co, ?_⟩,
-    matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi, fun p0 hp0 ↦ ?_⟩, by show k ≤ j + 20; omega,
+    matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi, fun p0 hp0 ↦ ?_⟩, by show k ≤ j + 19; omega,
     hag⟩, ?_, ?_, ?_, rfl, rfl, ?_, rfl, e3⟩
-  · show j < j + 20; omega
-  · show j + 13 ≤ j + 20; omega
-  · show st.cb < j + 20; have := hsf.below.cb; omega
-  · show st.claim < j + 20; have := hsf.below.claim; omega
-  · cases Option.some.inj hp0; show p + 5 ≤ j + 20; omega
+  · show j < j + 19; omega
+  · show j + 12 ≤ j + 19; omega
+  · show st.cb < j + 19; have := hsf.below.cb; omega
+  · show st.claim < j + 19; have := hsf.below.claim; omega
+  · cases Option.some.inj hp0; show p + 4 ≤ j + 19; omega
   · intro m hm; obtain ⟨a1, b, d⟩ := hsf.below.mats m hm
-    exact ⟨by show _ < j + 20; omega, by show _ < j + 20; omega, by show _ < j + 20; omega⟩
-  · show osHeadK c ≤ j + 20; have := hsf.k; omega
+    exact ⟨by show _ < j + 19; omega, by show _ < j + 19; omega, by show _ < j + 19; omega⟩
+  · show osHeadK c ≤ j + 19; have := hsf.k; omega
   · cases Option.some.inj hp0; exact hpad
-  · show σ' (.n (j + 15)) = _
+  · show σ' (.n (j + 14)) = _
     simpa [lamVals] using e5 2 (by omega)
-  · show σ' (.n (j + 19)) = _
+  · show σ' (.n (j + 18)) = _
     simpa [lamVals] using e5 6 (by omega)
   · show σ' (.n st.cb) * gen ^ st.co = σ (.n st.cb) * gen ^ st.co
     rw [hag _ hsf.below.cb]
   · have hcalls : (osStIn st.run st.sp k ++ ss ++ [osPerm 0 [] (p + 1) k j] ++
-        [osCst (j + 13) ySqW, osMul (j + 14) (j + 13) (j + 1), osAdd (j + 15) j (j + 14),
-          osCst (j + 16) (word 1 0), .call fn_idx% «is_zero» [.n (j + 15)] [.n (j + 17)],
-          osAdd (j + 18) (j + 15) (j + 17), osMul (j + 16) (j + 19) (j + 18)]).filterMap callVs =
-        [[.n (j + 15), .n (j + 17)]] := by
+        [osCst (j + 12) ySqW, osMul (j + 13) (j + 12) (j + 1), osAdd (j + 14) j (j + 13),
+          osCst (j + 15) (word 1 0), .call fn_idx% «is_zero» [.n (j + 14)] [.n (j + 16)],
+          osAdd (j + 17) (j + 14) (j + 16), osMul (j + 15) (j + 18) (j + 17)]).filterMap callVs =
+        [[.n (j + 14), .n (j + 16)]] := by
       have hss : ss.filterMap callVs = [] := by
-        have := osPad_calls st.pad (k + 5)
+        have := osPad_calls st.pad (k + 4)
         rw [e] at this
         exact this
       have hin : (osStIn st.run st.sp k).filterMap callVs = [] := osStIn_calls _ _ _
@@ -160,8 +160,8 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf c) (hok : ∀ C rd, H
     rw [cvOf_of_calls hcalls]
     have e15 := e5 2 (by omega)
     have e17 := e5 4 (by omega)
-    simp only [lamVals, List.getD_cons_zero, List.getD_cons_succ, show j + 13 + 2 = j + 15 by omega,
-      show j + 13 + 4 = j + 17 by omega] at e15 e17
+    simp only [lamVals, List.getD_cons_zero, List.getD_cons_succ, show j + 12 + 2 = j + 14 by omega,
+      show j + 12 + 4 = j + 16 by omega] at e15 e17
     simp only [List.map_cons, List.map_nil, e15, e17]
 end
 end LeanVM.Guest.B1.Whir

@@ -61,7 +61,7 @@ theorem call9 (hp : Placed code k)
   have r0 : st1.data.regs.X0.toBitVec = m0.regs.X0.toBitVec := by
     have := hm1.regs .X0 _ rfl
     rw [← h22]; exact this
-  have r1 : st1.data.regs.X1.toBitVec = off m0.regs.X4.toBitVec 599656 := by
+  have r1 : st1.data.regs.X1.toBitVec = off m0.regs.X4.toBitVec 567368 := by
     have := hm1.regs .X1 _ rfl
     rw [eval_ptrW] at this; exact this
   have r2 : st1.data.regs.X2.toBitVec = off m0.regs.X4.toBitVec lit% workRingOff := by
@@ -76,8 +76,8 @@ theorem call9 (hp : Placed code k)
   rw [← hd1] at hts hL hko hcl hood hbus
   obtain ⟨hkp, hks, hksE⟩ := hko
   have hslice : NativeRustcVm.KeccakGkr.off (off m0.regs.X4.toBitVec lit% workKeccakOff)
-      NativeRustcVm.KeccakGkr.slicesOff = off m0.regs.X4.toBitVec 599656 := off_off _ _ _
-  have hsl : NativeRustcVm.EWsAt st1.data.dmem (off m0.regs.X4.toBitVec 599656) ks.toList :=
+      NativeRustcVm.KeccakGkr.slicesOff = off m0.regs.X4.toBitVec 567368 := off_off _ _ _
+  have hsl : NativeRustcVm.EWsAt st1.data.dmem (off m0.regs.X4.toBitVec 567368) ks.toList :=
     hslice ▸ hksE
   have harr : arr st1.data st1.data.regs.X1 coeffCount = ks := by
     unfold arr
@@ -88,10 +88,10 @@ theorem call9 (hp : Placed code k)
     simp only [r0, r1, r2]
     refine ⟨h1.stackOk g hN, (h1.rodataAt g hN).rcAt, hts, h1.tstateOk g hN,
       h1.outOk g (o := lit% workRingOff) (n := lit% ringWBytes) (by omega) (by omega) hN,
-      ⟨h1.readable g (o := 599656) (n := 1536) (by omega) (by omega),
-        h1.offStack g (o := 599656) (n := 1536) (by omega) (by omega) hN⟩,
-      g.apartWT (o := 599656) (n := 1536) (by omega) (by omega),
-      g.apartW (o := 599656) (n := 1536) (o' := lit% workRingOff) (n' := lit% ringWBytes) (by omega) (by omega)
+      ⟨h1.readable g (o := 567368) (n := 1536) (by omega) (by omega),
+        h1.offStack g (o := 567368) (n := 1536) (by omega) (by omega) hN⟩,
+      g.apartWT (o := 567368) (n := 1536) (by omega) (by omega),
+      g.apartW (o := 567368) (n := 1536) (o' := lit% workRingOff) (n' := lit% ringWBytes) (by omega) (by omega)
         (by omega)⟩
   refine call_then hpc1 (hrs a s) hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨⟨⟨target, coeffs⟩, s', hr, hring, hts'⟩, hch, hsv⟩ := hpost

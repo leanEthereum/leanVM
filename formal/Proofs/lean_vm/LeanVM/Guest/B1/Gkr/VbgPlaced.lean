@@ -179,7 +179,7 @@ def vbgLoadOk (ps : List (V × ℕ × ℕ)) (q : V × ℕ) : Bool :=
   ps.any fun e => q.1 == e.1 && decide (e.2.1 ≤ q.2) && decide (q.2 < e.2.2)
 
 theorem vbg_loads :
-    (vbgA.filterMap Stmt.loadS).all (vbgLoadOk [(vpv 2, 0, 66), (vprm 0, 8, 13), (vprm 1, 0, 2), (vpv 3, 0, 1),
+    (vbgA.filterMap Stmt.loadS).all (vbgLoadOk [(vpv 2, 0, 66), (vprm 0, 8, 12), (vprm 1, 0, 2), (vpv 3, 0, 1),
       (vpv 6, 33, 34), (vpv 9, 0, 33), (vpv 10, 0, 33), (vpv 11, 0, 33), (vpv 12, 0, 1)]) = true ∧
     (vbgZ.filterMap Stmt.loadS).all (vbgLoadOk [(vprm 1, 2, 14), (vpv 8, 40, 42), (vpv 15, 0, 6)]) = true ∧
     (vbgN.filterMap Stmt.loadS).all (vbgLoadOk [(vprm 1, 2, 8), (vpv 8, 40, 42), (vpv 15, 0, 6)]) = true ∧
@@ -430,9 +430,9 @@ def vbgLdS (a : V) : Stmt → Bool
   | .atom (.load d p off) => decide (d = a ∧ p = vpv 15 ∧ off = 0)
   | _ => false
 
-/-- A statement is a frame run of 13 cells from `v`. -/
+/-- A statement is a frame run of 12 cells from `v`. -/
 def vbgRunS (v : V) : Stmt → Bool
-  | .atom (.frameAddr _ (r :: rs)) => decide (r = v ∧ rs.length = 12)
+  | .atom (.frameAddr _ (r :: rs)) => decide (r = v ∧ rs.length = 11)
   | _ => false
 
 theorem vbg_armAtoms : vbgZ.any (vbgLdS vbgAddrZ.1) = true ∧ vbgN.any (vbgLdS vbgAddrN.1) = true ∧
@@ -460,7 +460,7 @@ theorem vbg_ldS_mem {a : V} {ss : List Stmt} (h : ss.any (vbgLdS a) = true) :
     exact hs
 
 theorem vbg_runS_mem {v : V} {ss : List Stmt} (h : ss.any (vbgRunS v) = true) :
-    ∃ p rs, Stmt.atom (.frameAddr p (v :: rs)) ∈ ss ∧ rs.length = 12 := by
+    ∃ p rs, Stmt.atom (.frameAddr p (v :: rs)) ∈ ss ∧ rs.length = 11 := by
   obtain ⟨s, hs, h⟩ := List.any_eq_true.mp h
   match s, h with
   | .atom (.frameAddr p (r :: rs)), h =>

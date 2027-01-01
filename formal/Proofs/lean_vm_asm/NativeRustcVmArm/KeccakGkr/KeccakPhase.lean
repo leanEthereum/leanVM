@@ -67,8 +67,8 @@ private theorem call_areas [Labels] {m : MachineData} {a : Region} {p v : Nat}
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact same _ (by simp [keccakPhaseInputs])
-    · exact sub p 26608 (by rw [tableEvalsBytes_eq]; decide) (by rw [tableEvalsBytes_eq]; omega)
-    · exact sub v 27336 (by rw [tableEvalsBytes_eq]; decide) (by rw [tableEvalsBytes_eq]; omega)
+    · exact sub p 26128 (by rw [tableEvalsBytes_eq]; decide) (by rw [tableEvalsBytes_eq]; omega)
+    · exact sub v 26856 (by rw [tableEvalsBytes_eq]; decide) (by rw [tableEvalsBytes_eq]; omega)
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])

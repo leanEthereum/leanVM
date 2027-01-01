@@ -171,12 +171,12 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
-    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 15) + 12 ≤ fs loop)
     {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
     (hreg : ∀ k < S * (192 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
-    (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
+    (hreg0 : ∀ o, 8 ≤ o → o < 12 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd)
     (Q : Reader → FnId → Val → Prop)
@@ -420,12 +420,12 @@ theorem lp_placedE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
-    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 15) + 12 ≤ fs loop)
     {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
     (hreg : ∀ k < S * (192 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
-    (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
+    (hreg0 : ∀ o, 8 ≤ o → o < 12 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd) :
     ∃ Lown : Layout,
@@ -443,12 +443,12 @@ theorem lp_placed (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {na
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
-    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 15) + 12 ≤ fs loop)
     {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
     (hreg : ∀ k < S * (192 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
-    (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
+    (hreg0 : ∀ o, 8 ≤ o → o < 12 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd) :
     ∃ Lown : Layout,

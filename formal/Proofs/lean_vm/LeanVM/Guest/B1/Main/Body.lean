@@ -139,17 +139,16 @@ noncomputable def preOk : Bool :=
   A.any (isAddAt (.n (val% «main» "s63#1")) (.n (val% «main» "meta[10]")) (.n (val% «main» "s63#0"))) &&
   A.any (isConstAt (.n (val% «main» "s63#0")) 2 0)
 
-/-- The thirteen words the direct DA check's `KECCAK` reads: the root's three, `z`'s low limbs, its top limb, the
+/-- The twelve words the direct DA check's `KECCAK` reads: the root's three, `z`'s low limbs, its top limb, the
 padding's first byte, two zeros, the padding's last byte, then the zero capacity. -/
 def mDaIns : List V :=
   [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z_low"),
     .n (val% «main» "top[0]"), .n (val% «main» "da_one"), .n (val% «main» "da_cap0"), .n (val% «main» "da_cap0"),
-    .n (val% «main» "da_close"), .n (val% «main» "da_cap0"), .n (val% «main» "da_cap1"),
-    .n (val% «main» "da_cap2"), .n (val% «main» "da_cap3")]
+    .n (val% «main» "da_close"), .n (val% «main» "da_cap0"), .n (val% «main» "da_cap1"), .n (val% «main» "da_cap2")]
 
 /-- That `KECCAK`'s flags: it reads layout `1`, the root's lane `0` alone in the first word, and writes its two
 digest cells. -/
-def daFlags : KeccakFlags := .mk 1 8
+def daFlags : KeccakFlags := .mk 1 7
 
 noncomputable def daOk : Bool :=
   let D := mDa
@@ -171,7 +170,6 @@ noncomputable def daOk : Bool :=
   A.any (isConstAt (.n (val% «main» "da_cap0")) 0 0) &&
   A.any (isConstAt (.n (val% «main» "da_cap1")) 0 0) &&
   A.any (isConstAt (.n (val% «main» "da_cap2")) 0 0) &&
-  A.any (isConstAt (.n (val% «main» "da_cap3")) 0 0) &&
   decide (Atom.keccak mDaIns [.n (val% «main» "s63.t.s3#0"), .n (val% «main» "s63.t.s3#0[1]")] daFlags ∈ A) &&
   isLoad A (.n (val% «main» "s63.t.s3#0")) (.n (val% «main» "own_da")) 0 &&
   isLoad A (.n (val% «main» "s63.t.s3#0[1]")) (.n (val% «main» "own_da")) 1
@@ -276,9 +274,9 @@ theorem daMsg_digestCells1 (root : LeanPcs.Digest320) (z : E) :
 Keccak-256 digest of their bytes; `d`'s top limb is zero. -/
 theorem daKeccak_sound {a b c d e o0 o1 : E}
     (h : KeccakHolds daFlags [a, b, c, d, e, word 1 0, word 0 0, word 0 0, word 0 9223372036854775808,
-      word 0 0, word 0 0, word 0 0, word 0 0] [o0, o1]) :
+      word 0 0, word 0 0, word 0 0] [o0, o1]) :
     d.limb 2 = 0 ∧ [o0, o1] = digestCells (keccak256 (firstBytes 8 a ++ cellsBytes [b, c, d, e])) := by
-  obtain ⟨⟨a2, -, -, d2, -, -, -, -, -, -, -, -, -, a1⟩, hw⟩ := (keccakHolds_1 rfl).mp h
+  obtain ⟨⟨a2, -, -, d2, -, -, -, -, -, -, a1⟩, hw⟩ := (keccakHolds_1 rfl).mp h
   refine ⟨d2, ?_⟩
   have ha : a = E.ofLimbs (a.limb 0) 0 0 := by
     conv_lhs => rw [eq_ofLimbs a, a1, a2]
@@ -304,7 +302,7 @@ theorem daKeccak_sound {a b c d e o0 o1 : E}
   have hk : keccak256 msg = digestOf (absorbBlock zeroState (padBlock msg)) := by
     rw [keccak256_eq_absorbChunks, padBytes, show msg.length / rate = 0 by rw [hlen]; rfl]
     simp [absorbChunks, absorbBlock_take]
-  obtain ⟨h0, h1⟩ := (keccakWrites_8 rfl).mp hw
+  obtain ⟨h0, h1⟩ := (keccakWrites_7 rfl).mp hw
   rw [hk, digestCells, digestHalves_digestOf, h0, h1]
 
 /-- **The direct DA check's digest**, on its atoms: `top_limb(z)` hints `z`'s top limb (the low limb of `z · Y_TOWER`),
@@ -318,7 +316,7 @@ theorem mDa_digest {rd : Reader} {σ : Val} (hat : ∀ a ∈ atomsIn mDa, a.Hold
         (σ (.n (val% «main» "root_1"))) (σ (.n (val% «main» "root_2"))) (σ (.n (val% «main» "z")))))).2 := by
   have hD := da_ok
   simp only [daOk, Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hD
-  obtain ⟨-, -, -, -, hc1, hm1, -, hk, hc2, hm2, ha, k1, kc, p0, p1, p2, p3, hkec, hl0, hl1⟩ := hD
+  obtain ⟨-, -, -, -, hc1, hm1, -, hk, hc2, hm2, ha, k1, kc, p0, p1, p2, hkec, hl0, hl1⟩ := hD
   have c1 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) = word 0 1 := hat _ hc1
   have m1 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1")) =
       σ (.n (val% «main» "z")) * σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) := hat _ hm1
@@ -329,7 +327,7 @@ theorem mDa_digest {rd : Reader} {σ : Val} (hat : ∀ a ∈ atomsIn mDa, a.Hold
   have a : σ (.n (val% «main» "z_low")) = σ (.n (val% «main» "z")) + σ (.n (val% «main» "z_low~1")) := hat _ ha
   have hK := hat _ hkec
   simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, const_sound k1 hat, const_sound kc hat,
-    const_sound p0 hat, const_sound p1 hat, const_sound p2 hat, const_sound p3 hat] at hK
+    const_sound p0 hat, const_sound p1 hat, const_sound p2 hat] at hK
   obtain ⟨hz, hd⟩ := daKeccak_sound hK.2.2
   rw [m2, c2, word_y_sq] at a
   rw [a] at hz

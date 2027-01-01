@@ -136,7 +136,7 @@ theorem addrs_finalMsg (c : OsCfg) (s : OsSt) :
 /-- The commitment's frame address: the root halves' output run. -/
 theorem addrs_commit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     ((osCommit c lvl lv s).1.filterMap Stmt.addrS).map Prod.fst =
-      [.n ((osPad s.pad (s.k + 11)).2.2 + 16)] := by
+      [.n ((osPad s.pad (s.k + 10)).2.2 + 15)] := by
   simp only [osCommit, List.filterMap_append, addrs_osMatS, addrs_osStIn, addrs_osPad, List.nil_append]
   rfl
 
@@ -181,7 +181,7 @@ def osRndPtrAt (c : OsCfg) (l : ℕ) (s : OsSt) : V := .n (osPtr (osRates c l s)
 
 /-- The root halves' output run's pointer at level `l` entering at `s`. -/
 def osT1At (c : OsCfg) (l : ℕ) (lv : OsLv) (s : OsSt) : V :=
-  .n ((osPad (osRndSt c l lv s).pad ((osRndSt c l lv s).k + 11)).2.2 + 16)
+  .n ((osPad (osRndSt c l lv s).pad ((osRndSt c l lv s).k + 10)).2.2 + 15)
 
 /-- **A level's frame addresses**, at least one round: the first round's pointer when the level
 enters on a run, then at a non-final level the root halves' output run and the positions' pointer. -/
@@ -375,10 +375,10 @@ theorem osPreA_spf (c : OsCfg) {l : ℕ} (hl : l ≠ c.yrLevel) :
     ∃ x ∈ (osPreA c l).filterMap Stmt.callS, x.2.1 = spfName (osLvA c l).logCols ∧
       x.2.2.1.head? = some (osT1At c l (osLvA c l) (osStAt c l)) := by
   set s1 := osRndSt c l (osLvA c l) (osStAt c l)
-  set pd := osPad s1.pad (s1.k + 11)
+  set pd := osPad s1.pad (s1.k + 10)
   set o0 := osMatS c.plan (osOodz c) ((l + 1) * ligColsCap) { s1 with k := pd.2.2 + 17, pad := some pd.2.1 }
-  refine ⟨(none, spfName (osLvA c l).logCols, [.n (pd.2.2 + 16), .n (pd.2.2 + 15), .n o0.2.1], [.n o0.2.2.k]),
-    List.mem_filterMap.mpr ⟨.call (spfName (osLvA c l).logCols) [.n (pd.2.2 + 16), .n (pd.2.2 + 15), .n o0.2.1]
+  refine ⟨(none, spfName (osLvA c l).logCols, [.n (pd.2.2 + 15), .n (pd.2.2 + 14), .n o0.2.1], [.n o0.2.2.k]),
+    List.mem_filterMap.mpr ⟨.call (spfName (osLvA c l).logCols) [.n (pd.2.2 + 15), .n (pd.2.2 + 14), .n o0.2.1]
       [.n o0.2.2.k], ?_, rfl⟩, rfl, rfl⟩
   unfold osPreA
   simp only [hl, ↓reduceIte]

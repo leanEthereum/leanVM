@@ -57,9 +57,9 @@ theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
   set k := st.k with hk
   set s0 : OsSt := { st with k := k + 2 } with hs0
   have hsf0 : s0.Sf c := ⟨⟨by have := hsf.below.sp; show st.sp < k + 2; omega,
-    fun h ↦ by have := hsf.below.run h; show st.sp + 13 ≤ k + 2; omega,
+    fun h ↦ by have := hsf.below.run h; show st.sp + 12 ≤ k + 2; omega,
     by have := hsf.below.cb; show st.cb < k + 2; omega, by have := hsf.below.claim; show st.claim < k + 2; omega,
-    fun x hx ↦ by have := hsf.below.pad x hx; show x + 5 ≤ k + 2; omega,
+    fun x hx ↦ by have := hsf.below.pad x hx; show x + 4 ≤ k + 2; omega,
     fun x hx ↦ by
       obtain ⟨a, b, d⟩ := hsf.below.mats x hx
       exact ⟨show x.out < k + 2 by omega, show x.src < k + 2 by omega, show x.base < k + 2 by omega⟩⟩,

@@ -138,7 +138,7 @@ theorem om_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn 
     (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
       Whir.RunHeld rd t S ∧ ReadsAt rd cu (xs ++ [nn]) ∧ ReadsAt rd out xs) :
     CompleteAtDem fs cert κ (omName (n, 1)) Lin [t, cu, out]
-      (RunOutAt cert (omName (n, 1)) (omRunP n - 22) (omState ⟨S, []⟩ xs (some nn))
+      (RunOutAt cert (omName (n, 1)) (omRunP n - 21) (omState ⟨S, []⟩ xs (some nn))
         [challengeOf (omState ⟨S, []⟩ xs (some nn)), powLane (omState ⟨S, []⟩ xs (some nn))]
         [cu * gen ^ (n + 1)])
       (fun _ _ => True) (fs (omName (n, 1))) := by
@@ -166,7 +166,7 @@ theorem spf_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {n : ℕ} (hn
     (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) →
       Whir.RunHeld rd t S ∧ ReadsAt rd p (z :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1)) :
     CompleteAtDem fs cert κ (spfName n) Lin [t, z, p]
-      (RunOutAt cert (spfName n) (16 * (n - 2) + 13) ((⟨S, []⟩ : Fs).squeezeN (n - 1)).2.state [] [])
+      (RunOutAt cert (spfName n) (15 * (n - 2) + 11) ((⟨S, []⟩ : Fs).squeezeN (n - 1)).2.state [] [])
       (fun _ _ => True) (fs (spfName n)) := by
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hn
   rw [List.mem_range] at hi
@@ -196,7 +196,7 @@ theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakSta
     (Lin : ℕ → Layout)
     (hM : ∀ fp rd, LowDef κ rd → MemL rd (Lin fp) → PtrAt rd t S ∧ ReadsAt rd p [c0, c2]) :
     CompleteAtDem fs cert κ fn_idx% «plain_round» Lin [t, p, cl]
-      (RunOutAt cert fn_idx% «plain_round» 31 (prSq S c0 c2).2.state []
+      (RunOutAt cert fn_idx% «plain_round» 29 (prSq S c0 c2).2.state []
         [p * gen ^ 2, c0 + (prSq S c0 c2).1 * (cl + (1 + (prSq S c0 c2).1) * c2), (prSq S c0 c2).1])
       (fun _ _ => True) (fs fn_idx% «plain_round») := by
   have hf := hfit _ _ find_plain_round _ _ _ pr_frame
@@ -209,7 +209,7 @@ theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakSta
     subst hq
     simp only [cellsList, List.length_cons, List.length_nil]
     omega
-  have hL' : MemL rd ([(fp + cert fn_idx% «plain_round» (.n 31), cellsList (prSq S c0 c2).2.state)] ++ Lin fp) := by
+  have hL' : MemL rd ([(fp + cert fn_idx% «plain_round» (.n 29), cellsList (prSq S c0 c2).2.state)] ++ Lin fp) := by
     simpa using hL
   rw [region_or_nil]
   refine relAtInT_of_runLeafAt find_plain_round pr_straight rfl κ fp (fun i hi ↦ ?_)
@@ -227,10 +227,10 @@ theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakSta
     exact ⟨_, stateAt_of_readsAt (hm (_, _) (List.mem_cons_self ..)), rfl⟩
   · rw [pr_params] at hp
     simp only [List.map_cons, List.map_nil, List.nil_append, List.cons.injEq] at hp hr
-    have hc : σ (.n 48) = σ (.n 47) := has _ (List.mem_of_getElem? pr_copy)
+    have hc : σ (.n 45) = σ (.n 44) := has _ (List.mem_of_getElem? pr_copy)
     rw [pr_addrs, List.mem_singleton] at hq
     subst hq
-    show σ (.n 47) = _
+    show σ (.n 44) = _
     rw [← hc]
     exact hr.1
   · rw [pr_params] at hp
@@ -241,7 +241,7 @@ theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakSta
       fun x o v h ↦ forced_load_region hl' hm' h
     rw [pr_loads, hp.1, hp.2.1] at hA
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hA
-    rcases hA with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hA with rfl | rfl | rfl | rfl | rfl | rfl
     · obtain ⟨i, hi, hr⟩ := hreg p 0 c0 fun rd hl hm ↦ (hM fp rd hl hm).2 0 (by simp)
       exact ⟨i, hi, hr⟩
     · obtain ⟨i, hi, hr⟩ := hreg p 1 c2 fun rd hl hm ↦ (hM fp rd hl hm).2 1 (by simp)
@@ -253,8 +253,6 @@ theorem pr_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakSta
     · obtain ⟨i, hi, hr⟩ := hreg t (8 + 2) _ fun rd hl hm ↦ (hM fp rd hl hm).1 2 (by omega)
       exact ⟨i, hi, hr⟩
     · obtain ⟨i, hi, hr⟩ := hreg t (8 + 3) _ fun rd hl hm ↦ (hM fp rd hl hm).1 3 (by omega)
-      exact ⟨i, hi, hr⟩
-    · obtain ⟨i, hi, hr⟩ := hreg t (8 + 4) _ fun rd hl hm ↦ (hM fp rd hl hm).1 4 (by omega)
       exact ⟨i, hi, hr⟩
 
 end
@@ -552,9 +550,9 @@ def OsKidK.sig : OsKidK → ℕ × ℕ
 
 /-- The first value of the run a Fiat-Shamir callee returns. -/
 def OsKidK.runR (c : OsCfg) : OsKidK → ℕ
-  | .rnd _ _ | .otr _ => 31
-  | .om _ => omRunP c.yrLen - 22
-  | .spf l => 16 * ((osLvA c l).logCols - 2) + 13
+  | .rnd _ _ | .otr _ => 29
+  | .om _ => omRunP c.yrLen - 21
+  | .spf l => 15 * ((osLvA c l).logCols - 2) + 11
   | _ => 0
 
 /-- The run a Fiat-Shamir callee placed at `p` returns. -/

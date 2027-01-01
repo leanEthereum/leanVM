@@ -70,10 +70,10 @@ theorem mem_of_defAt : ∀ {l : List Atom} {k : ℕ} {a : Atom}, defAt l k = som
 /-- **A `KECCAK` reading cells with zero top limbs, its word of `8` bytes with a zero middle limb too, has an input.**
 Stated on `keccakInput`, not on the atom's `Side`: elaborating a term against `Side` of a `KECCAK` makes `whnf`
 evaluate `keccakInput`. -/
-theorem keccak_isSome {σ : Val} {ins : List V} {odd : Bool} (hl : ins.length = 13)
+theorem keccak_isSome {σ : Val} {ins : List V} {odd : Bool} (hl : ins.length = 12)
     (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hh : ((ins.map σ).getD (halfCell odd).val 0).limb 1 = 0) :
     (keccakInput (cellLayout odd) (cellsOf (ins.map σ))).isSome = true := by
-  have htz : TopsZero (cellsOf (ins.map σ)) := fun c => by
+  have htz : TopsZero (cellsOf (ins.map σ)) := fun c _ _ => by
     have hc : c.val < ins.length := by rw [hl]; exact c.isLt
     show ((ins.map σ).getD c.val 0).limb 2 = 0
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hc, Option.map_some,
@@ -269,7 +269,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     have h := Digest.atom_mem_of_atomsIn ha; clear * - h; simp only [mFlat, List.mem_append]; tauto)
   have hDa0 := da_ok
   simp only [daOk, Bool.and_eq_true, and_assoc, decide_eq_true_eq] at hDa0
-  obtain ⟨-, -, -, -, hc1, hm1, htl, -, hc2, hm2, ha, -, -, -, -, -, -, hkec, -, -⟩ := hDa0
+  obtain ⟨-, -, -, -, hc1, hm1, htl, -, hc2, hm2, ha, -, -, -, -, -, hkec, -, -⟩ := hDa0
   have v80 : σ (.n (val% «main» "root_0")) = m.daR.getD 0 0 := by rw [hO (by decide)]; simp [mOrc]
   have v81 : σ (.n (val% «main» "root_1")) = m.daR.getD 1 0 := by rw [hO (by decide)]; simp [mOrc]
   have v82 : σ (.n (val% «main» "root_2")) = m.daR.getD 2 0 := by rw [hO (by decide)]; simp [mOrc]
@@ -294,12 +294,11 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have vc0 : σ (.n (val% «main» "da_cap0")) = word 0 0 := gC _ _ (mD rfl)
   have vc1 : σ (.n (val% «main» "da_cap1")) = word 0 0 := gC _ _ (mD rfl)
   have vc2 : σ (.n (val% «main» "da_cap2")) = word 0 0 := gC _ _ (mD rfl)
-  have vc3 : σ (.n (val% «main» "da_cap3")) = word 0 0 := gC _ _ (mD rfl)
   have htops : ∀ v ∈ mDaIns, (σ v).limb 2 = 0 := by
     simp only [mDaIns, List.forall_mem_cons]
     exact ⟨by rw [v80]; exact hb.daTop.1, by rw [v81]; exact hb.daTop.2.1, by rw [v82]; exact hb.daTop.2.2.1,
       by rw [vlow]; rfl, by rw [vtop]; exact (ofK_isInK _).2, by rw [vone]; rfl, by rw [vc0]; rfl, by rw [vc0]; rfl,
-      by rw [vclose]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl, by rw [vc2]; rfl, by rw [vc3]; rfl, by simp⟩
+      by rw [vclose]; rfl, by rw [vc0]; rfl, by rw [vc1]; rfl, by rw [vc2]; rfl, by simp⟩
   -- the side conditions
   have hS : ∀ a ∈ atomsIn mFlat, a ∉ mStores → needsSide a = true →
       a.Holds rd σ ∨ Side rd mStores σ a := by
@@ -450,7 +449,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     -- the `KECCAK`'s outputs, from the atoms but the stores
     have hK := hns _ hkec (by rw [mStores_eq]; simp [mStoresL])
     simp only [Atom.Holds, mDaIns, List.map_cons, List.map_nil, v80, v81, v82, vlow, vtop, vone,
-      vclose, vc0, vc1, vc2, vc3] at hK
+      vclose, vc0, vc1, vc2] at hK
     have hd := (daKeccak_sound hK.2.2).2
     change _ = digestCells (keccak256 (daMsg (m.daR.getD 0 0) (m.daR.getD 1 0) (m.daR.getD 2 0) (m.daR.getD 3 0))) at hd
     simp only [digestCells, List.cons.injEq, and_true] at hd

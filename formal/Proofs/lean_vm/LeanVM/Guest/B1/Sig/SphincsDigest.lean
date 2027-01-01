@@ -216,7 +216,7 @@ theorem spFrame_bytes : leBytes spFrameF 4 ++ cellBytes (wordN spFrame) = (frame
 theorem spDig_ins (ρ : SphName → E) :
     ([sv (.rnd 0), spDg1, spDg2, spDg3, cn spFrame, spDg5, spDg6, spDg7, kClose] ++ zeroRun).map (Tm.eval ρ) =
       digestWords (fun k => ρ (.h k)) (ρ (.rnd 0)) (ρ (.rnd 1)) (word (2 ^ 32 * spFrameF) 0) (wordN spFrame)
-        (word 1 0) ++ [0, 0, 0, 0] := by
+        (word 1 0) ++ [0, 0, 0] := by
   rw [← spFrame0_word, digestWords, gdg7, show (word 1 0 : E) = 1 from rfl, mul_one]
   rfl
 
@@ -231,14 +231,14 @@ theorem spDigCmd_iff {h : Hint} {rn : ℕ} (hw : h.Words (fun k => ρ (.h k)) (�
   have hlen : D.length < 136 := by
     simp [hD, messageDigestInput, length_pBytes, length_rootBytes, length_msgBytes,
       frame, Sphincs.contextString]
-  have hrow := digestRow_iff hw ho hrn (w := 8) (outs := [ρ (.d 0), ρ (.d 1)]) (r0 := ρ (.rnd 0))
+  have hrow := digestRow_iff hw ho hrn (w := 7) (outs := [ρ (.d 0), ρ (.d 1)]) (r0 := ρ (.rnd 0))
     (frame := wordN spFrame) (f := spFrameF) (T := 1) (tl := []) (D := D) (by decide +kernel) (by norm_num)
     (by decide +kernel) (by decide) (by
       rw [hD, messageDigestInput, spFrame_bytes, List.append_nil])
   refine (and_iff_right rfl).trans ((and_iff_right rfl).trans ?_)
   rw [spDig_ins]
   refine hrow.trans (and_congr_right fun _ => ?_)
-  rw [keccakWrites_8 rfl, keccak256_one _ hlen, digestHalves_digestOf, Prod.mk.injEq]
+  rw [keccakWrites_7 rfl, keccak256_one _ hlen, digestHalves_digestOf, Prod.mk.injEq]
 
 /-- **`H_msg`'s digest**: with the claim the hint spells and `R` the signature's, the message digest
 reads the index and the FORS leaves `(index, indices)` that the digest cells `d` spell. -/

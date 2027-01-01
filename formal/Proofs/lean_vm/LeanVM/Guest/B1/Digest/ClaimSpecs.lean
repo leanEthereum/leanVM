@@ -36,7 +36,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 /-- `CLAIM_CELLS`: a claim's cells in a list, its raw key and message bytes (`Claim`). -/
 abbrev claimCells : ℕ := guest_const% CLAIM_CELLS
 
-/-- `KECCAK_STATE`: a chain record's cells, a sponge state's thirteen. -/
+/-- `KECCAK_STATE`: a chain record's cells, a sponge state's twelve. -/
 abbrev keccakState : ℕ := guest_const% KECCAK_STATE
 
 /-- `SLOT_CELLS`: a claim table's cells a slot, a claim's then its coverage mark. -/

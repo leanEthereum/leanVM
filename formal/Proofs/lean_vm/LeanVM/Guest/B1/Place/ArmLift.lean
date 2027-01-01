@@ -304,7 +304,7 @@ theorem arm_completeAtO {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 13) (hri : ri
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) {Lin : Layout}
     (hLin : ∀ rd, LowDef κ rd → MemL rd Lin →
       ReadsAt rd cur xs ∧ WinTabs rd tabs ∧ PtrAt rd H.Sp.fs0 H.Sp.S0)
-    (hfs0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, H.Sp.fs0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
+    (hfs0 : ∀ o, 8 ≤ o → o < 12 → ∃ i, H.Sp.fs0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
     {etabs : ℕ} (hTabs : SplitAt κ Lin tabs etabs)
     (hLsq : ∀ rd, MemL rd Lin → MemL rd (log2Lin sqE))
     (hRsq : ∀ i, RegionL (log2Lin sqE) i → RegionL Lin i) :
