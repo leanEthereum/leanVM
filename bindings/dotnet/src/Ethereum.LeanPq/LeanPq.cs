@@ -199,13 +199,16 @@ public static unsafe class LeanPq
     /// <param name="xmss">leanXMSS signatures, each 2264 bytes.</param>
     /// <param name="sphincs">leanSPHINCS signatures, each 6772 bytes.</param>
     /// <param name="logInvRate">
-    /// 1 to 4: the proof's rate is <c>2^-logInvRate</c>. Higher gives a smaller proof but slower proving and more memory.
+    /// 1 to 4: the proof's rate is <c>2^-logInvRate</c>. Higher gives a smaller proof but slower proving
+    /// and more memory.
     /// </param>
     /// <param name="leanpcsOpeningProofs">
     /// The claims of at most one leanPCS statement, in order, each with its opening proof. The result proves their
     /// <see cref="LeanpcsStatement"/>.
     /// </param>
-    /// <exception cref="ArgumentException">A signature has the wrong length, or <paramref name="logInvRate"/> is negative.</exception>
+    /// <exception cref="ArgumentException">
+    /// A signature has the wrong length, or <paramref name="logInvRate"/> is negative.
+    /// </exception>
     /// <exception cref="LeanPqException">
     /// A signature or an opening proof does not verify, a claim is malformed, there are more than <see cref="LeanpcsMaxClaimsPerStatement"/> opening proofs,
     /// <paramref name="logInvRate"/> is 0 or above 4, or proving failed.

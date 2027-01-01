@@ -260,8 +260,8 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// - `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
 ///   opening proof. The result proves their [`leanpcs::statement`], not the claims. To prove several
 ///   statements, aggregate each on its own and pass the aggregates as children.
-/// - `log_inv_rate` (1 to 4) sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller proof but slower
-///   proving and more memory.
+/// - `log_inv_rate` (1 to 4) sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller
+///   proof but slower proving and more memory.
 /// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack

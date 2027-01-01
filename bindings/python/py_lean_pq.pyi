@@ -149,5 +149,5 @@ def aggregate(
 
     None, or 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` of them, in order.
 
-    `log_inv_rate` (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof but slower proving
-    and more memory."""
+    `log_inv_rate` (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof but
+    slower proving and more memory."""

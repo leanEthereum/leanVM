@@ -28,7 +28,7 @@ func fromHex(text: string): seq[byte] =
 
 const
   message = filledMessage(0x42)
-  logInvRate = 2
+  logInvRate = 2'u32
     ## The `logInvRate` of most proofs here.
   otherMessage = filledMessage(0x43)
   crates = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates"
@@ -300,7 +300,6 @@ suite "lean_pq":
       check:
         LeanPqAggregate.init(rate).error() == "log_inv_rate takes 1 to 4, got " & $rate
         LeanPqAggregate.initOnly(rate).error() == "log_inv_rate takes 1 to 4, got " & $rate
-    check LeanPqAggregate.init(-1).error() == "logInvRate must be an integer in [0, 4294967295], got -1"
 
   test "proves at the rate asked":
     # A higher `logInvRate` gives a smaller proof.

@@ -657,7 +657,8 @@ func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 // signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs,
 // which are those of at most one statement, in order. Raw signatures and opening proofs are verified
 // first; children are neither consumed nor closed. At most 32 children, within the size budget.
-// logInvRate (1 to 4) sets the proof's rate to 2^-logInvRate: higher gives a smaller proof but slower proving and more memory.
+// logInvRate (1 to 4) sets the proof's rate to 2^-logInvRate: higher gives a smaller proof but slower
+// proving and more memory.
 func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim, logInvRate uint32) (*Aggregate, error) {
 	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false, logInvRate)
 }

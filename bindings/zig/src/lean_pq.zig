@@ -417,8 +417,8 @@ pub const Aggregate = struct {
     /// and statements and the children's. Children are neither consumed nor retained.
     /// `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
     /// opening proof, or `&.{}` for none: the result proves their `leanpcsStatement`. It is encoded in
-    /// memory of `std.heap.c_allocator`. `log_inv_rate` (1 to 4) sets the proof's rate to `2^-log_inv_rate`:
-    /// higher gives a smaller proof but slower proving and more memory.
+    /// memory of `std.heap.c_allocator`. `log_inv_rate` (1 to 4) sets the proof's rate to
+    /// `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,

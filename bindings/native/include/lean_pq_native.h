@@ -153,8 +153,8 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next,
  * as lpq_leanpcs_verify verifies them, and one that does not verify is named by its index.
  *
- * log_inv_rate (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof but slower proving
- * and more memory.
+ * log_inv_rate (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof
+ * but slower proving and more memory.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, uint32_t log_inv_rate, lpq_aggregate **out);
 /*

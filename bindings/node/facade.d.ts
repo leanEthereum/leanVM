@@ -216,8 +216,8 @@ export declare class Aggregate {
  * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the claims of at most
  * one statement, in order, each with its opening proof: the result proves their `leanpcsStatement`.
  * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget.
- * `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and
- * more memory.
+ * `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but
+ * slower proving and more memory.
  */
 export declare function aggregate(input: {
   children?: Array<Aggregate>
