@@ -41,7 +41,6 @@ noncomputable abbrev ChildSegs.honQAt {bytecode : List K} {iv : Digest256} {c : 
     (fs : FnId → ℕ) (cert : FnId → V → ℕ) (sqE fp : ℕ) : VsKidSlots :=
   S.honQ (vsBases fs fp) sqE (vsRunsAt cert fp)
 
-set_option maxRecDepth 100000 in
 /-- **`verify_sub` is complete on an honest child at its honest slots and own buffers, exact at every node**:
 within its frame, `vsSizes` and `vsBsE`, by a node of flat shape on `vsPsE P` with the buffers `vsSizes`, whose
 valuation is the oracle's. -/

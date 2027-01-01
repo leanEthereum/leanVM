@@ -151,6 +151,18 @@ theorem good_mul {d x y : V} (h : x.idx < d.idx ∧ y.idx < d.idx) (hg : Good rd
   simp only [Good, h.1, h.2, and_self, ↓reduceIte] at hg
   exact hg
 
+/-- `good_mul` on numbered values. -/
+theorem mulG {d x y : ℕ} (hx : x < d) (hy : y < d) (h : Good rd S w σ (.mul (.n d) (.n x) (.n y))) :
+    σ (.n d) = σ (.n x) * σ (.n y) :=
+  good_mul ⟨hx, hy⟩ h
+
+/-- A product's equation, its factors' numbers below its own. Rewrite with it before a hypothesis is named: the
+elaborator and the linters put a named one in weak head normal form, which decides the numbers' order in unary. -/
+theorem goodS_mul_iff {d x y : ℕ} (h : x < d ∧ y < d) :
+    GoodS rd S w σ (.atom (.mul (.n d) (.n x) (.n y))) ↔ σ (.n d) = σ (.n x) * σ (.n y) := by
+  simp only [GoodS, Good]
+  rw [ite_pos' h]
+
 theorem holds_mul {d x y : V} (h : x.idx < d.idx ∧ y.idx < d.idx) (hg : Good rd S w σ (.mul d x y)) :
     (Atom.mul d x y).Holds rd σ :=
   holds_of_good hg (by simp only [Side, h.1, h.2, and_self, ↓reduceIte])

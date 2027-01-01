@@ -102,7 +102,6 @@ theorem vtPreA_filter_getElem {i : ℕ} {s : Stmt} (h : (vtPreA.filter callB)[i]
 section
 variable (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (S₀ : KeccakState) (fp : ℕ)
 
-set_option maxRecDepth 20000 in
 /-- **The prefix's valuation agrees with the oracle's on the calls' values**, on a memory holding `linP`. -/
 theorem vtP_agree {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) {rd : Reader} (hlow : LowDef κ rd)
     (hm : MemL rd (H.linP B fs S₀ fp)) :
@@ -116,7 +115,6 @@ theorem vtP_agree {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) {rd :
   exact vt_σS_agree H B cert fs S₀ fp hlow hm (fun _ _ ↦ rfl)
     (vt_prefix_loads H B cert fs hκ h hs S₀ fp hlow hm (fun _ _ ↦ rfl)) h1 h2
 
-set_option maxRecDepth 20000 in
 /-- **Call `i` of the prefix at its valuation**, complete within its bound by an exact tree. -/
 theorem vt_pure_call {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (W : VtWords fs) (n : ℕ) (i : ℕ)
     (c : Call) (hc : (flatCalls vtPreA (H.σS B cert fs κ S₀ fp))[i]? = some c) :

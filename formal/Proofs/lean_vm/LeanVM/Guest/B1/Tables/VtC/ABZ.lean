@@ -67,7 +67,6 @@ namespace VtHonest
 
 variable (H : VtHonest) (B : VtBases)
 
-set_option maxRecDepth 100000 in
 /-- The table sumcheck's own buffers' words. -/
 theorem ownW_getD_Z (tr : ℕ → E) {k : ℕ} (_hk : k < 4) : (H.ownW B tr).getD (lit% vtOwnZ + k) [] =
     [(zcRoundsW tr H.Sz H.target (vtCurZ B) H.xsR H.n).take 105 ++
@@ -295,7 +294,6 @@ theorem vtAB_loop (h : H.Ok) (hn : H.n < 31) (M : VtMem H B cert fs S₀ fp fps 
   · exact M.zK hn
   · exact M.zC hn
 
-set_option maxRecDepth 100000 in
 /-- **Statements `vtZLo ..< vtZHi`.** -/
 theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :

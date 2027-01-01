@@ -121,7 +121,6 @@ theorem readsAt_take_pad {rd : Reader} {p : E} {l pad : List E} {m : ℕ} (h : R
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-set_option maxRecDepth 20000 in
 /-- **`eq_prefix_chain_rev` complete within its bound**, by an exact tree. -/
 theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (B : VtBases)
     (W : VtWords fs) (S₀ : KeccakState) : VtEpcOk fs cert κ H B S₀ W := by

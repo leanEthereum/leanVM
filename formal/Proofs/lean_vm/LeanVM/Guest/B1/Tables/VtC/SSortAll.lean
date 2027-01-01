@@ -82,7 +82,6 @@ theorem vt_kbList_getD {lm : ℕ} {τ : ℕ → ℕ} {i : ℕ} (hi : i < 7) :
     rw [List.getD_eq_getElem _ _ (by simp [nTables]; omega), List.getD_eq_getElem _ _ (by simp [nTables]; omega)]
     simp
 
-set_option maxRecDepth 100000 in
 /-- **`verify_tables`' statements `0 ..< s16.u0.s0#0`, honestly.** -/
 theorem vtS_sort (hl : args.length = 16) (hlow : LowDefB 14 rd) {lm : ℕ} {τ : ℕ → ℕ}
     (hlm : lm ≤ 32) (hτ : ∀ t < 6, τ t < 33)

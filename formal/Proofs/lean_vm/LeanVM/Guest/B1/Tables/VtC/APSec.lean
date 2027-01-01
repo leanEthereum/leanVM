@@ -205,7 +205,6 @@ theorem vt_ownRead (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", 
   rw [← hv, hw _ (vtAllocVars_lt j hj), vtWb_alloc H cert fs fp (by omega)]
   exact vt_linP_own hm (by omega) (by omega)
 
-set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< 743`** on a memory holding `linP`, with the values the bus sides read. -/
 theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : MemL rd (H.linP B fs S₀ fp))
     (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :
@@ -278,7 +277,6 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
   rw [vt_sizesC_eq] at sC
   exact ⟨sV, skb, sP, sC, sSh, s699, sSp, sPad, sGrp, sSz⟩
 
-set_option maxRecDepth 20000 in
 /-- **The bus sides' hypotheses before the bytecode's value** on a memory holding `linP`. -/
 theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
     (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :
@@ -337,7 +335,6 @@ theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ
         (hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.2.1,
         (hwB (by decide)).trans (vtWb_misc H cert fs fp).2.2.2.2⟩ }
 
-set_option maxRecDepth 20000 in
 /-- **Statements `0 ..< selector_sums[2]`** on a memory holding `linP`. -/
 theorem vtP_holds (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
     (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :

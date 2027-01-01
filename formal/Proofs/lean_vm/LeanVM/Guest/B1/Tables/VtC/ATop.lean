@@ -60,7 +60,6 @@ theorem vt_pureKids (σ : Val) (L : Main.Layout) :
     subst hst; rfl
   | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
 
-set_option maxRecDepth 100000 in
 /-- **The two callees after the prefix complete with an empty demand within their bounds.** -/
 theorem vt_tailDem {κ : ℕ} (hfit : Lift.RunsFit fs cert) {H : VtHonest} {B : VtBases} {S₀ : KeccakState}
     {W : VtWords fs} {ω : Opcode → FnId → ℕ} {Ww : VtWeights ω} (O : VtObl fs cert κ H B S₀ W Ww) (fp : ℕ) :
@@ -100,7 +99,6 @@ theorem vt_ifFrames : ifFrames fs vtPre = fs (tailKey fn_idx% «verify_tables_lo
   rw [this, hk]
   simp
 
-set_option maxRecDepth 100000 in
 /-- **`verify_tables`' callees take at most `vtBsW`'s sum and the loop's skipped frame.** -/
 theorem vt_kidsBound {κ : ℕ} {H : VtHonest} {B : VtBases} {S₀ : KeccakState}
     {W : VtWords fs} {ω : Opcode → FnId → ℕ} {Ww : VtWeights ω} (O : VtObl fs cert κ H B S₀ W Ww) (fp : ℕ) :

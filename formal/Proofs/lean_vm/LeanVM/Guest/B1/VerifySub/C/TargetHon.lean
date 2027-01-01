@@ -113,7 +113,6 @@ theorem vs_lamHolds (hl : args.length = 6) (hb : VsKecOk ς)
 
 end
 
-set_option maxRecDepth 100000 in
 /-- **The batching's target on an honest child** is the child's stacked opening's target. -/
 theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
     (S : ChildSegs bytecode iv c) (hs3 : S.s3.state = S.busEnd) {bs : List ℕ} {sqE : ℕ} {ra : ℕ × ℕ × ℕ}
@@ -143,7 +142,7 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
   have hP : ReadsAt rd (ptr (bs.getD 0 0)) (S.H.xs5 ++ List.replicate Tables.nColEvals 0) :=
     hown 0 (by norm_num)
   have hPl : (S.H.xs5 ++ List.replicate Tables.nColEvals 0).length = lit% Tables.nClaims := by
-    simp [hx5, hCE]
+    rw [List.length_append, hx5, List.length_replicate]; decide +kernel
   have e6 : vsσ rd (vsWo 0 bs ra outs) args (.n v% "claim_pool") = ptr (bs.getD 0 0) := by
     rw [vs_w hl (a := 6) (by decide)]; exact vsWo_alloc _ _ _ _ (i := 0) (a := 6) (by norm_num) rfl
   have hpool : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n v% "claim_pool")) ((S.claims.take 5).map (·.value)) := by

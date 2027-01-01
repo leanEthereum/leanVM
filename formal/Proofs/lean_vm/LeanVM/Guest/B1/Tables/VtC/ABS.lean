@@ -49,7 +49,6 @@ theorem VtMem.fs0 (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.fsE
 
 theorem vtAB_param {i : ℕ} (hi : i < 16) : σh (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
-set_option maxRecDepth 10000 in
 /-- **The bus sides' hypotheses** on a memory holding `verify_tables`' words. -/
 theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     VtBHyp rd (vtWb H cert fs fp) (H.args B)

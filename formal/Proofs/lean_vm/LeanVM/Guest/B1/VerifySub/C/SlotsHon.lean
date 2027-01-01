@@ -85,7 +85,6 @@ theorem vs_vtBvRw : (outs.getD 7 ([], [])).1.getD 3 0 = S.H.bv ∧ (outs.getD 7 
 
 end
 
-set_option maxRecDepth 100000 in
 /-- **The body's values the slots' frames pass**, on the oracle's valuation on an honest child, its arguments
 the statement's digest's halves first and the exponent tables' pointer fourth, given the bus challenges' and
 the batching's runs (`VsChain`) and the batching's target. -/

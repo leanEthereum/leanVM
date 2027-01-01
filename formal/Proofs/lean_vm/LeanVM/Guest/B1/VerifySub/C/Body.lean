@@ -597,7 +597,6 @@ theorem vsSPtree_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPtree, a.Holds r
   | atom b => cases hsa; exact hA _ hs
   | _ => cases hsa
 
-set_option maxRecDepth 8000 in
 /-- **Every atom needing a side condition holds.** -/
 theorem vs_sideHolds (D : VsSecData rd w args) :
     ∀ a, Stmt.atom a ∈ vsCPre → needsSide a = true → a.Holds rd ς := by
