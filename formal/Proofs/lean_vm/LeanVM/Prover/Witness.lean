@@ -1067,7 +1067,8 @@ theorem laneState_inLaneOf_of_le (hv : ValidExecution prog input t) (hb : TraceB
     laneState (inLaneOf prog (traceWitness prog input t) x) = zeroState := by
   have : inLaneOf prog (traceWitness prog input t) x = fun _ ↦ 0 :=
     funext fun l ↦ cellOf_of_le hx _
-  rw [this, laneState_zero]
+  rw [this]
+  exact laneState_zero
 
 /-- The `KECCAK` table of an execution has as many rows as its sizes say. -/
 theorem keccakRows_size (hv : ValidExecution prog input t) (hb : TraceBounds t) :
@@ -1156,7 +1157,8 @@ theorem keccakInwColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
   · have hle : (tableAt (traceWitness prog input t) 5).table.length ≤ x := by
       rw [← hR, Array.length_toList, hsize]; exact Nat.le_of_not_lt hxs
     rw [cellOf_of_le hle, cellOf_of_le hle,
-      laneState_inLaneOf_of_le hv hb x (Nat.le_of_not_lt hxs), runWordK_zero]
+      laneState_inLaneOf_of_le hv hb x (Nat.le_of_not_lt hxs)]
+    exact (runWordK_zero v).symm
 
 /-- **Every column of an execution.** On a valid execution, the executable columns at the verifier's number of an instance column are that column of
 the stack of the specification witness at its sizes: the committed columns and the `KECCAK` output
