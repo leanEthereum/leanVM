@@ -654,7 +654,7 @@ def vkFinT : List Stmt := vkFinA ⧺ vkFinTail
 def vkT : List Stmt :=
   vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n v% "slot_cursor") (.n v% "slices") (.n v% "slot_fs")
       v% "slice" ⧺
-    challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 13) ⧺ vkFinT
+    challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 12) ⧺ vkFinT
 
 /-- A statement of the head is a statement of the template. -/
 theorem mem_vkT_head {s : Stmt} (hs : s ∈ vkHeadT) : s ∈ vkT := by

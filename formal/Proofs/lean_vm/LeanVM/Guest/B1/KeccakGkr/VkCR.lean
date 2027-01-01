@@ -46,11 +46,11 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n v% "fs0", 8, 13), (.n v% "cursor@1", 0, 1), (.n v% "rho", 0, 4), (.n v% "weights", 0, lit% nVirtualCols),
+  [(.n v% "fs0", 8, 12), (.n v% "cursor@1", 0, 1), (.n v% "rho", 0, 4), (.n v% "weights", 0, lit% nVirtualCols),
     (.n v% "z_vals", 0, 4), (.n v% "slices", 0, 64),
     (.n v% "rounds", 0, 5), (.n v% "claims", 0, 286), (.n v% "inst_tree", 0, 30), (.n v% "segment", 0, 1),
         (.n v% "opened", 0, 5), (.n v% "slot_z", 0, 6),
-    (.n v% "layers_fs", 8, 13), (.n v% "slot_fs", 8, 13), (.n v% "slot_cursor", 0, 64), (.n v% "last_seg", 0, 1),
+    (.n v% "layers_fs", 8, 12), (.n v% "slot_fs", 8, 12), (.n v% "slot_cursor", 0, 64), (.n v% "last_seg", 0, 1),
         (.n v% "slice_point", 0, 6),
     (.n v% "kc_lanes", 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
 
@@ -264,10 +264,10 @@ theorem vk_runs_apart
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     {p p' r r' : ℕ} (hm : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ (fn% «verify_keccak»).body)
-    (hm' : Stmt.atom (.frameAddr (.n p') (vRun r' 13)) ∈ (fn% «verify_keccak»).body)
-    (hne : r + 13 ≤ r' ∨ r' + 13 ≤ r) :
-    cert fn_idx% «verify_keccak» (.n r) + 13 ≤ cert fn_idx% «verify_keccak» (.n r') ∨
-      cert fn_idx% «verify_keccak» (.n r') + 13 ≤ cert fn_idx% «verify_keccak» (.n r) := by
+    (hm' : Stmt.atom (.frameAddr (.n p') (vRun r' 12)) ∈ (fn% «verify_keccak»).body)
+    (hne : r + 12 ≤ r' ∨ r' + 12 ≤ r) :
+    cert fn_idx% «verify_keccak» (.n r) + 12 ≤ cert fn_idx% «verify_keccak» (.n r') ∨
+      cert fn_idx% «verify_keccak» (.n r') + 12 ≤ cert fn_idx% «verify_keccak» (.n r) := by
   rw [vRun_13] at hm hm'
   by_contra hc
   rcases le_total (cert fn_idx% «verify_keccak» (.n r)) (cert fn_idx% «verify_keccak» (.n r')) with h | h

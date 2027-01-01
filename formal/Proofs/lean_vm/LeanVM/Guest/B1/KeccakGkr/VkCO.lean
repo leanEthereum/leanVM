@@ -101,7 +101,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     hg _ ha (by simpa using List.all_eq_true.mp kP _ ha)
   have nst : ∀ a ∈ openRd, a ∉ vkSt := not_mem_of_noneIn kR
   -- the five loads through the layers' pointer and `gamma`'s permutation
-  have hld : ∀ j < 5, σ (.n (v% "gamma_cap" + j)) = (capOf S2).getD j 0 := by
+  have hld : ∀ j < 4, σ (.n (v% "gamma_cap" + j)) = (capOf S2).getD j 0 := by
     intro j hj
     exact load_val (gx (.load (.n (v% "gamma_cap" + j)) (.n v% "layers_fs") (8 + j)) (by
       simp only [vkOpenT, stLoadT, List.mem_append, List.mem_cons]

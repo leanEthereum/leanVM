@@ -165,7 +165,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   -- the permutation: its words are `KECCAK` cells, its output the next state
   rw [holds_keccak_fs (by simp [rateIns]) (by simp)] at hk
   obtain ⟨⟨hlimb, h8⟩, hout⟩ := hk
-  have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]",
+  have hl : ∀ i (hi : i < 12), (σ ((rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]",
       .n v% "c2_cell[1]", .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++
       vRun v% "cap" 4)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
   have z17 := hl 0 (by omega)
@@ -188,7 +188,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
     rfl
   have hrun := permA_loaded (by simp) hrate (fun c ↦ hout c)
   have hcap : CapAt rd (σ (.n v% "fs0")) ws := by
-    have hw : ∀ j < 5, (σ (.n (38 + j))).limb 2 = 0 := fun j hj ↦ by
+    have hw : ∀ j < 4, (σ (.n (38 + j))).limb 2 = 0 := fun j hj ↦ by
       interval_cases j
       · exact hl 8 (by omega)
       · exact hl 9 (by omega)

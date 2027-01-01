@@ -491,7 +491,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     unfold layerLocalT localRoundsT
     exact List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨0, by simp, rfl⟩, by simp [localRoundT, hs]⟩)
   have hstOk : StLoadOk rd σ (.n (layOff first + v% "last_fs")) (layOff first + v% "local_cap") := by
-    have one : ∀ {d : V} {j : ℕ}, j < 5 →
+    have one : ∀ {d : V} {j : ℕ}, j < 4 →
         Good rd (layerSt first) w σ (.load d (.n (layOff first + v% "last_fs")) (8 + j)) →
         LoadHolds rd (σ (.n (layOff first + v% "last_fs"))) (8 + j) (σ d) := fun hj g ↦ by
       rw [load_val g (hS805 _ _) (hptrL _ hj)]; exact hptrL _ hj

@@ -58,12 +58,12 @@ def vsRunsAt (cert : FnId → V → ℕ) (fp : ℕ) : ℕ × ℕ × ℕ :=
 
 /-- **The certificate places `verify_sub`'s three runs of thirteen cells apart.** -/
 def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
-  (cert fn_idx% «verify_sub» (.n v% "ood_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "beta_run") ∨
-      cert fn_idx% «verify_sub» (.n v% "beta_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "ood_run")) ∧
-    (cert fn_idx% «verify_sub» (.n v% "ood_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "lambda_run") ∨
-      cert fn_idx% «verify_sub» (.n v% "lambda_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "ood_run")) ∧
-    (cert fn_idx% «verify_sub» (.n v% "beta_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "lambda_run") ∨
-      cert fn_idx% «verify_sub» (.n v% "lambda_run") + 13 ≤ cert fn_idx% «verify_sub» (.n v% "beta_run"))
+  (cert fn_idx% «verify_sub» (.n v% "ood_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "beta_run") ∨
+      cert fn_idx% «verify_sub» (.n v% "beta_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "ood_run")) ∧
+    (cert fn_idx% «verify_sub» (.n v% "ood_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "lambda_run") ∨
+      cert fn_idx% «verify_sub» (.n v% "lambda_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "ood_run")) ∧
+    (cert fn_idx% «verify_sub» (.n v% "beta_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "lambda_run") ∨
+      cert fn_idx% «verify_sub» (.n v% "lambda_run") + 12 ≤ cert fn_idx% «verify_sub» (.n v% "beta_run"))
 
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body is an atom of its body. -/
 private theorem vs_runAtom {p r : V} {rs : List V} {n : ℕ}
@@ -97,7 +97,7 @@ theorem vsRunsApart_of_inj (h : RunsInj cert) : VsRunsApart cert := by
   have a1 := vs_runAtom vs_run343
   have a2 := vs_runAtom vs_run505
   have a3 := vs_runAtom vs_run1363
-  have hl : ∀ k k', (V.n k :: (List.range 12).map fun i ↦ V.n (k' + i)).length = 13 := by simp
+  have hl : ∀ k k', (V.n k :: (List.range 11).map fun i ↦ V.n (k' + i)).length = 12 := by simp
   exact ⟨h.apart find_vs a1 a2 (hl _ _) (hl _ _) (by decide) (by decide),
     h.apart find_vs a1 a3 (hl _ _) (hl _ _) (by decide) (by decide),
     h.apart find_vs a2 a3 (hl _ _) (hl _ _) (by decide) (by decide)⟩

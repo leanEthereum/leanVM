@@ -42,7 +42,7 @@ def layerSt (first : ℕ) : List Atom :=
     .load (.n (layOff first + v% "s_addr")) (.n (layOff first + v% "rounds")) 0,
     .load (.n (layOff first + v% "rec_cursor")) (.n (layOff first + v% "rounds")) 11,
     .load (.n (layOff first + v% "prod_s")) (.n (layOff first + v% "rounds")) 22] ++
-  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + val% «keccak_layer__L0» "local[0]" + 51 * i))
+  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + val% «keccak_layer__L0» "local[0]" + 50 * i))
       (.n (layOff first + v% "local_point")) i) ++
   [Atom.load (.n (weightEnd first (locOff first) + 23)) (.n 8) 0,
     .load (.n (layOff first + v% "points")) (.n 8) 2, .load (.n (layOff first + v% "local_point")) (.n 8) 4] ++

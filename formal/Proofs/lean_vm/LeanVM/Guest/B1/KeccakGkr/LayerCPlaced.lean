@@ -282,7 +282,7 @@ theorem beta_run_mem {first : ℕ} :
   simp [layerPre, tailPre, tailA3, addrT]
 
 theorem runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ pre) :
-    (V.n r, 13) ∈ runs (pre.flatMap (flEvs σ)) :=
+    (V.n r, 12) ∈ runs (pre.flatMap (flEvs σ)) :=
   List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 12)),
     List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [vRun_13]; rfl⟩
 
@@ -351,9 +351,9 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     rw [hbody']; exact List.mem_append_left _ beta_run_mem
   have fitS := runFit hrf hfind mS
   have fitB := runFit hrf hfind mB
-  have apart : cert (layerName first) (.n (layOff first + v% "s_run")) + 13 ≤ cert (layerName first)
+  have apart : cert (layerName first) (.n (layOff first + v% "s_run")) + 12 ≤ cert (layerName first)
       (.n (tW first + 5)) ∨
-      cert (layerName first) (.n (tW first + 5)) + 13 ≤ cert (layerName first) (.n (layOff first + v% "s_run")) := by
+      cert (layerName first) (.n (tW first + 5)) + 12 ≤ cert (layerName first) (.n (layOff first + v% "s_run")) := by
     rw [vRun_13] at mS mB
     by_contra hc
     rcases le_total (cert (layerName first) (.n (layOff first + v% "s_run")))

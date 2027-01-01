@@ -213,10 +213,10 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
 /-! ## The eight-round loop -/
 
 /-- Round `q`'s first value. -/
-def pkB (q : ℕ) : ℕ := if q = 0 then 17 else 27 + 42 * q
+def pkB (q : ℕ) : ℕ := if q = 0 then 17 else 25 + 41 * q
 
 /-- Round `q`'s permutation outputs. -/
-def pkC (q : ℕ) : ℕ := 46 + 42 * q
+def pkC (q : ℕ) : ℕ := 44 + 41 * q
 
 /-- The claim round `q` reads. -/
 def pkCl (q : ℕ) : ℕ := if q = 0 then 16 else pkC (q - 1) + 21
@@ -224,11 +224,11 @@ def pkCl (q : ℕ) : ℕ := if q = 0 then 16 else pkC (q - 1) + 21
 /-- The loads through the record's pointer (`14`) and the padding run, round `0`'s. -/
 def pkPre (q : ℕ) : List Stmt := if q = 0 then stLoadT (.n 14) 36 ⧺ padRunT 40 else []
 
-/-- The capacity round `q` reads: the loaded words, then the run before's cells `8..12`. -/
+/-- The capacity round `q` reads: the loaded words, then the run before's cells `8..11`. -/
 def pkCap (q : ℕ) : List V := if q = 0 then vRun 36 4 else vRun (pkC (q - 1) + 8) 4
 
 /-- Round `q` of the eight-round loop: the coordinates at `pp` (value `9`), the cursor (`15`),
-the challenges at `pt` (`13`), the zeros `42`, `43`. -/
+the challenges at `pt` (`13`), the zero `41`. -/
 def pkRound (q : ℕ) : List Stmt :=
   packRoundT (.n 9) (.n 15) (.n 13) q (pkB q) (pkC q) (pkPre q) (pkCap q) 41 (.n (pkCl q))
 

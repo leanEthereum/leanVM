@@ -72,14 +72,14 @@ where
 
 /-- **An address naming `S`'s run** (`fs_ptr`): with the run's values `S`'s cells, an
 `addr` of them holds. -/
-theorem frameAddr_of_stateAt {p : V} {run : List V} {T : KeccakState} (hl : run.length = 13)
+theorem frameAddr_of_stateAt {p : V} {run : List V} {T : KeccakState} (hl : run.length = 12)
     (hS : StateAt rd (σ p) T)
-    (hc : ∀ k (hk : k < 13), σ (run[k]'(by omega)) = cellsOfState T false ⟨k, hk⟩) :
+    (hc : ∀ k (hk : k < 12), σ (run[k]'(by omega)) = cellsOfState T false ⟨k, hk⟩) :
     (Atom.frameAddr p run).Holds rd σ :=
   ⟨hS.1, fun k hk v hv ↦ by rw [hS.2 k (by omega) v ⟨hS.1, hv⟩, hc k (by omega)]⟩
 
 theorem runOf_cells {o : ℕ} {T : KeccakState} (h : RunOf σ (vRun o 12) T) :
-    ∀ k (hk : k < 13), σ ((vRun o 12)[k]'(by simp; omega)) = cellsOfState T false ⟨k, hk⟩ :=
+    ∀ k (hk : k < 12), σ ((vRun o 12)[k]'(by simp; omega)) = cellsOfState T false ⟨k, hk⟩ :=
   fun k hk ↦ by
     have := h k hk
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega),
@@ -262,7 +262,7 @@ theorem pack8S_round : ∀ q < 8, Atom.load (.n (pkB q)) (.n 9) q ∉ pack8S ∧
     Atom.load (.n (pkB q + 10)) (.n 15) (2 * q + 1) ∉ pack8S ∧
     Atom.load (.n (pkC q + 14)) (.n 13) q ∈ pack8S ∧ pkB q + 18 < pkC q := by decide +kernel
 
-theorem pack8S_head : ∀ j < 5, Atom.load (.n (36 + j)) (.n 14) (8 + j) ∉ pack8S := by decide +kernel
+theorem pack8S_head : ∀ j < 4, Atom.load (.n (36 + j)) (.n 14) (8 + j) ∉ pack8S := by decide +kernel
 
 theorem pk8_mem_roundS {q : ℕ} (hq : q < 8) : ∀ s ∈ pkRound q, s ∈ pack8Pre := fun _ ha ↦
   List.mem_append_left _ (List.mem_append_right _
@@ -334,9 +334,9 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 353 =
   -- the first round's loads and padding run
   have g0 : ∀ s ∈ pkPre 0, GoodS rd pack8S w σ s := fun s hs ↦
     g s (pk8_mem_roundS (q := 0) (by norm_num) s (packRound_mem.2.2.1 s hs))
-  have hload : ∀ j < 5, LoadHolds rd (σ (.n 14)) (8 + j) ((capOf T).getD j 0) := by
+  have hload : ∀ j < 4, LoadHolds rd (σ (.n 14)) (8 + j) ((capOf T).getD j 0) := by
     intro j hj; rw [v14]; exact hpa j hj
-  have ecap : ∀ j < 5, σ (.n (36 + j)) = (capOf T).getD j 0 := fun j hj ↦
+  have ecap : ∀ j < 4, σ (.n (36 + j)) = (capOf T).getD j 0 := fun j hj ↦
     load_val (w := w) (g0 (.atom (.load (.n (36 + j)) (.n 14) (8 + j)))
       (by interval_cases j <;> simp [pkPre, stLoadT])) (pack8S_head j hj) (hload j hj)
   have hz : σ (.n 41) = 0 := by
@@ -347,12 +347,11 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 353 =
     rcases Nat.eq_zero_or_pos k with rfl | hk
     · simp only [pkPre, ↓reduceIte, stLoadT, padRunT, List.cons_append, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-      rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
       · exact VerifySub.holds_read (pack8S_head 0 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 0 (by norm_num))
       · exact VerifySub.holds_read (pack8S_head 1 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 1 (by norm_num))
       · exact VerifySub.holds_read (pack8S_head 2 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 2 (by norm_num))
       · exact VerifySub.holds_read (pack8S_head 3 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 3 (by norm_num))
-      · exact VerifySub.holds_read (pack8S_head 4 (by norm_num)) (gP _ (by simp [pkPre, stLoadT])) (hload 4 (by norm_num))
       all_goals exact holds_of_pure rfl (gP _ (by simp [pkPre, padRunT]))
     · simp [pkPre, show k ≠ 0 by omega] at ha
   -- the rounds
@@ -368,7 +367,7 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 353 =
       show (vRun 36 4).map σ = capOf T
       apply List.ext_getElem (by simp [capOf])
       intro j h1 h2
-      have hj : j < 5 := by simpa using h1
+      have hj : j < 4 := by simpa using h1
       simp only [List.getElem_map, getElem_vRun]
       rw [ecap j hj, List.getD_eq_getElem _ _ h2]
     | succ k ih =>
@@ -476,7 +475,7 @@ theorem packRem_chk : Fwd.chk 5 packRemPre = some 68 := by decide +kernel
 
 theorem packRem_stores : storesOf 5 packRemPre = packRemS := by decide +kernel
 
-theorem packRemS_head : ∀ j < 5, Atom.load (.n (28 + j)) (.n 8) (8 + j) ∉ packRemS := by
+theorem packRemS_head : ∀ j < 4, Atom.load (.n (28 + j)) (.n 8) (8 + j) ∉ packRemS := by
   decide +kernel
 
 /-- **The remainder loop's block, completely**: an honest iteration at `x`, and an oracle giving
@@ -534,16 +533,16 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 53 
     fun s hs ↦ g s (m1 s (List.mem_cons_of_mem _ hs))
   have c2 := fsPack_cells_limb2 (x := .n 19) (b := 20) (t := dsObserve) (by simp)
     fun s hs ↦ g s (m2 s (List.mem_cons_of_mem _ hs))
-  have hload : ∀ j < 5, LoadHolds rd (σ (.n 8)) (8 + j) ((capOf T).getD j 0) := by
+  have hload : ∀ j < 4, LoadHolds rd (σ (.n 8)) (8 + j) ((capOf T).getD j 0) := by
     intro j hj; rw [v8]; exact hpa j hj
-  have ecap : ∀ j < 5, σ (.n (28 + j)) = (capOf T).getD j 0 := fun j hj ↦
+  have ecap : ∀ j < 4, σ (.n (28 + j)) = (capOf T).getD j 0 := fun j hj ↦
     load_val (w := w) (gA (.load (.n (28 + j)) (.n 8) (8 + j))
       (by interval_cases j <;> simp [packRemPre, stLoadT])) (packRemS_head j hj) (hload j hj)
   have hcap : CapV σ (vRun 28 4) T := by
     show (vRun 28 4).map σ = capOf T
     apply List.ext_getElem (by simp [capOf])
     intro j h1 h2
-    have hj : j < 5 := by simpa using h1
+    have hj : j < 4 := by simpa using h1
     simp only [List.getElem_map, getElem_vRun]
     rw [ecap j hj, List.getD_eq_getElem _ _ h2]
   have hz : σ (.n 33) = 0 := gA (.const (.n 33) 0) (by simp [packRemPre, padRunT])
@@ -610,14 +609,13 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 53 
   · exact H1' a ha
   · exact H2' a ha
   · simp only [stLoadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl
+    rcases ha with rfl | rfl | rfl | rfl
     · exact VerifySub.holds_read (packRemS_head 0 (by norm_num)) (gA _ hm) (hload 0 (by norm_num))
     · exact VerifySub.holds_read (packRemS_head 1 (by norm_num)) (gA _ hm) (hload 1 (by norm_num))
     · exact VerifySub.holds_read (packRemS_head 2 (by norm_num)) (gA _ hm) (hload 2 (by norm_num))
     · exact VerifySub.holds_read (packRemS_head 3 (by norm_num)) (gA _ hm) (hload 3 (by norm_num))
-    · exact VerifySub.holds_read (packRemS_head 4 (by norm_num)) (gA _ hm) (hload 4 (by norm_num))
   · simp only [padRunT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-    rcases ha with rfl | rfl | rfl | rfl | rfl <;> exact holds_of_pure rfl (gA _ hm)
+    rcases ha with rfl | rfl | rfl | rfl <;> exact holds_of_pure rfl (gA _ hm)
   · simp only [permA, List.mem_singleton, Stmt.atom.injEq] at ha
     subst ha
     exact hk

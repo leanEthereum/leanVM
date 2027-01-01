@@ -39,8 +39,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The pointers read through, each an oracle's word, and how many words each is read at. -/
 def vsReadPtrs : List (ℕ × ℕ) :=
-  [(25, 11), (26, 6), (v% "dims_g", 7), (v% "kappa_base", 8), (v% "bc_point", 4), (v% "fp_tree", 30), (v% "fs0@1", 13),
-    (v% "idx_tab", 34), (v% "sp", 13),
+  [(25, 11), (26, 6), (v% "dims_g", 7), (v% "kappa_base", 8), (v% "bc_point", 4), (v% "fp_tree", 30), (v% "fs0@1", 12),
+    (v% "idx_tab", 34), (v% "sp", 12),
     (v% "map_challenges", 16), (v% "c_table", 64), (6, lit% Tables.nClaims),
         (v% "col_eval_words", lit% Tables.nColEvals), (v% "zeta", 19)]
 

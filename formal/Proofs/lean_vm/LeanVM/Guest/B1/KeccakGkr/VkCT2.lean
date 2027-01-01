@@ -52,7 +52,7 @@ theorem mem_vkT_sl {s : Stmt} (hs : s ∈ slSec) : s ∈ vkT := by
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs))
 
 /-- The challenge of the slices' last permutation. -/
-abbrev slChT : List Stmt := challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 13)
+abbrev slChT : List Stmt := challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 12)
 
 theorem mem_vkT_ch {s : Stmt} (hs : s ∈ slChT) : s ∈ vkT := by
   unfold vkT

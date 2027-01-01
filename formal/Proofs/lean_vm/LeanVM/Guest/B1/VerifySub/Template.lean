@@ -121,7 +121,7 @@ def vsHeadT : List Stmt :=
         vsAlloc v% "table_rows" Tables.nTables]
 
 /-- Announced word `k`'s value. -/
-def vsRB (k : ℕ) : ℕ := v% "x@1" + 9 * k + 13 * (k / 4)
+def vsRB (k : ℕ) : ℕ := v% "x@1" + 9 * k + 12 * (k / 4)
 
 /-- Announced word `k` read; a row count (`1 ≤ k ≤ N_TABLES`) stored in `table_rows`. -/
 def vsRead (k : ℕ) : List Stmt :=

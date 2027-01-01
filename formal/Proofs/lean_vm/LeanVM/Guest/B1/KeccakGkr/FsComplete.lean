@@ -97,7 +97,7 @@ theorem keccakA_complete {ins outs : List V} (hi : ins.length = 12) (ho : outs.l
     (hg : Good rd S w σ (.keccak ins outs fsFlags)) (he : Cells0 (ins.map σ)) :
     (Atom.keccak ins outs fsFlags).Holds rd σ := by
   obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := ins.map σ)
-    (outs := (List.finRange 13).map (cellsOfState (permOf (ins.map σ)) false))).mpr
+    (outs := (List.finRange 12).map (cellsOfState (permOf (ins.map σ)) false))).mpr
     ⟨⟨fun k ↦ he.1 _ (by
       rw [List.getD_eq_getElem _ _ (by simp [hi])]; exact List.getElem_mem _), he.2⟩,
       fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩

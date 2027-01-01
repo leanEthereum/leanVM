@@ -78,7 +78,7 @@ theorem vtZt_perm (hl : args.length = 16) {S : KeccakState} (hst : (vtStateIn vt
 
 /-- **The tail's statements, completely.** -/
 theorem vtZt_complete (hl : args.length = 16)
-    (hfa : ∀ k < 13, LoadHolds rd (σv (.n vtPtr)) k (σv (.n (vtLastOut + k))))
+    (hfa : ∀ k < 12, LoadHolds rd (σv (.n vtPtr)) k (σv (.n (vtLastOut + k))))
     {S : KeccakState} (hst : (vtStateIn vtNPerm).map σv = capOf S) :
     (∀ s ∈ (vtPre.drop vtZtLo).take (vtZtHi - vtZtLo), VSH (coreProgram.Rel rd) rd σv s) ∧ ZtOut σv := by
   have cp : ∀ (p d x : ℕ), stmtsEqb [.atom (.copy (.n d) (.n x))] ((vtAt p).take 1) = true →

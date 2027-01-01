@@ -89,7 +89,7 @@ theorem olA_atoms : olA.all isAtom = true := by decide +kernel
 def olRes : List Atom :=
   [.load (.n 10) (.n 9) 0, .load (.n 11) (.n 9) 1, .load (.n 12) (.n 11) 0,
     .load (.n 21) (.n 11) 1, .load (.n 30) (.n 10) 8, .load (.n 31) (.n 10) 9,
-    .load (.n 32) (.n 10) 10, .load (.n 33) (.n 10) 11, .load (.n 34) (.n 10) 12,
+    .load (.n 32) (.n 10) 10, .load (.n 33) (.n 10) 11,
     .keccak (rate2 11 35 ++ vRun 30 4) (vRun 38 12) fsFlags,
     .load (.n 52) (.n 53) 0, .frameAddr (.n 56) (vRun 38 12), .load (.n 56) (.n 9) 5,
     .load (.n 58) (.n 9) 6, .load (.n 59) (.n 9) 2, .load (.n 63) (.n 9) 7,
@@ -108,7 +108,7 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     (r2 : LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 2 cl)
     (r3 : LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 3 ep)
     (r4 : LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 4 ei)
-    (ht : ∀ j < 5, LoadHolds rd t (8 + j) ((capOf S).getD j 0))
+    (ht : ∀ j < 4, LoadHolds rd t (8 + j) ((capOf S).getD j 0))
     (lc0 : LoadHolds rd cur 0 c0) (lc2 : LoadHolds rd cur 1 c2)
     (llv : LoadHolds rd (σ (.n 4) * σ (.n 0)) 0 lv) (lpv : LoadHolds rd (σ (.n 5) * σ (.n 0)) 0 pv) :
     (σ (.n 9) = σ (.n 2) * σ (.n 0) ^ 5 ∧ σ (.n 10) = t ∧ σ (.n 11) = cur ∧
@@ -178,14 +178,14 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
   have c21 := fsPack_cells_limb2 (x := .n 21) (b := 22) (t := dsObserve) (by simp)
     fun s hs ↦ hg s (mN 1 21 (by simp) s (List.mem_cons_of_mem _ hs))
   -- the capacity, the padding run
-  have hld : ∀ j < 5, σ (.n (30 + j)) = (capOf S).getD j 0 := by
+  have hld : ∀ j < 4, σ (.n (30 + j)) = (capOf S).getD j 0 := by
     intro j hj
     refine ld (30 + j) 10 (8 + j) ?_ (nS _ _ _ ?_) (by rw [l10]; exact ht j hj) <;>
       interval_cases j <;> simp [openLoopT, stLoadT]
   have hcap : CapV σ (vRun 30 4) S := by
     unfold CapV
     refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
-    have hj : j < 5 := by simpa using h1
+    have hj : j < 4 := by simpa using h1
     rw [List.getElem_map, getElem_vRun, hld j hj, List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
   have hz : σ (.n 35) = 0 := cst _ 0 (by simp [openLoopT, padRunT])
   -- the permutation
@@ -260,7 +260,7 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
       · exact h
       · simp [olCall] at h
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rfl | rfl | rfl | rfl | rfl | rfl
     · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) r0
     · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) r1
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, fsNextT])) (nS _ _ _ (by simp)) (by rw [l11]; exact lc0)
@@ -269,7 +269,6 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 1 (by omega))
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 2 (by omega))
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 3 (by omega))
-    · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 4 (by omega))
     · exact hk
     · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp)) (by rw [m53]; exact sz)
     · exact hA

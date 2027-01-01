@@ -136,7 +136,7 @@ theorem u_head (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     have := hg (.n (14 + j)) (by interval_cases j <;> simp)
     rw [this]
     exact w_bits hj
-  have hfs : ∀ j < 5, LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "fs0")) (8 + j) ((capOf D.S).getD j 0) := by
+  have hfs : ∀ j < 4, LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "fs0")) (8 + j) ((capOf D.S).getD j 0) := by
     rw [p0]; exact ptrAt_of_reads (ct_fs hc)
   have hcur : LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "cursor@1")) 0 D.committed := by
     rw [p1]; exact ct_cur hc 0 (by simp [xs])

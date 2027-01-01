@@ -150,10 +150,10 @@ theorem sp_sqLoop {σ : Val} (hz : vsZeroRate.map σ = rateOf []) {N : KeccakSta
 
 /-- A run's cells as `cellsList`. -/
 theorem sp_runCells {σ : Val} {b : ℕ} {T : KeccakState} (h : RunOf σ (vRun b 12) T) :
-    (List.range 13).map (fun k ↦ σ (.n (b + k))) = cellsList T := by
+    (List.range 12).map (fun k ↦ σ (.n (b + k))) = cellsList T := by
   apply List.ext_getElem (by simp [cellsList])
   intro k h1 h2
-  have hk : k < 13 := by simpa using h1
+  have hk : k < 12 := by simpa using h1
   have e := h k hk
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hk), Option.getD_some,
     getElem_vRun] at e
@@ -211,7 +211,7 @@ theorem sp_perm (hl : args.length = 6) (hb : VsKecOk ς) {ins : List V} {o : ℕ
 
 /-- **Five loads through a pointer to a state's cells** read its capacity. -/
 theorem sp_stLoad {sec : List Stmt} (hg : ∀ s ∈ sec, GoodS rd vsSL w ς s) {p b : ℕ}
-    (hsub : ∀ s ∈ stLoadT (.n p) b, s ∈ sec) (hS : ∀ j < 5, Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL)
+    (hsub : ∀ s ∈ stLoadT (.n p) b, s ∈ sec) (hS : ∀ j < 4, Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL)
     {T : KeccakState} (hT : PtrAt rd (ς (.n p)) T) : (vRun b 4).map ς = capOf T := by
   refine stLoadT_capOf (p := .n p) (b := b) (fun j hj ↦ ?_) hT.ptrOf
   have hm : Stmt.atom (.load (.n (b + j)) (.n p) (8 + j)) ∈ stLoadT (.n p) b := by
@@ -250,11 +250,11 @@ structure VsSpongeIn {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
 /-- **The honest sponge's runs and challenges** on a valuation `σ`. -/
 structure VsChain {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (σ : Val) : Prop where
-  ood : (List.range 13).map (fun k ↦ σ (.n (v% "ood_run" + k))) = cellsList S.oodSt
+  ood : (List.range 12).map (fun k ↦ σ (.n (v% "ood_run" + k))) = cellsList S.oodSt
   oodCh : σ (.n v% "ood_r") = challengeOf S.oodSt
-  bus : (List.range 13).map (fun k ↦ σ (.n (v% "beta_run" + k))) = cellsList S.s3.state
+  bus : (List.range 12).map (fun k ↦ σ (.n (v% "beta_run" + k))) = cellsList S.s3.state
   beta : σ (.n v% "beta") = S.wb.2
-  lam : (List.range 13).map (fun k ↦ σ (.n (v% "lambda_run" + k))) = cellsList S.s7.perm
+  lam : (List.range 12).map (fun k ↦ σ (.n (v% "lambda_run" + k))) = cellsList S.s7.perm
   lamCh : σ (.n v% "lambda") = S.s7.squeeze.1
   bcp : vsBcpL σ = S.wb.1
   maps : (List.range 16).map (fun i ↦ σ (.n (vsCh i))) = S.rchs

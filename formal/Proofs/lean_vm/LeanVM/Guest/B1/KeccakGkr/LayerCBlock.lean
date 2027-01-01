@@ -171,7 +171,7 @@ theorem idx_lt {a b : ℕ} (h : a < b) : (V.n a).idx < (V.n b).idx := h
 
 /-- An `fs_perm` `KECCAK` atom (`permA`): the flags `fsFlags`, thirteen values read and thirteen written. -/
 def fsKecB : Atom → Bool
-  | .keccak ins outs f => decide (f = fsFlags) && ins.length == 13 && outs.length == 13
+  | .keccak ins outs f => decide (f = fsFlags) && ins.length == 12 && outs.length == 12
   | _ => false
 
 /-! ## Chains of permutations -/

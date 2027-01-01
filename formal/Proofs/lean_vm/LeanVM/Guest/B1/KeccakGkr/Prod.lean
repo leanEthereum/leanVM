@@ -60,7 +60,7 @@ def prodPositions : List ℕ → ℕ → List ℕ → Option ℕ → Option ℕ 
     let full := pend.length == 8
     let ld := if full && cb.isNone then some (a + 1) else none
     let o := if ld.isSome then a + 6 else a + 1
-    let fb := if full then o + 13 else a + 1
+    let fb := if full then o + 12 else a + 1
     let sum := if acc.isSome then fb + 9 else fb + 8
     ⟨a, ld, if full then some (pend, cb.getD (a + 1), o) else none, fb, rd, fb + 8, acc, sum⟩ ::
       prodPositions rds (sum + 1) ((if full then [] else pend) ++ [fb + 5, fb + 7])

@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 # Loops keeping a state run an iteration
 
 A five-parameter loop (`[g^k, g^m, a₂, a₃, a₄]`, iteration `k` of `m` continuing while
-`g^(k+1) ≠ g^m`) whose body is atoms, one `frameAddr` of a 13-cell run `r`, then its self-call. Its
+`g^(k+1) ≠ g^m`) whose body is atoms, one `frameAddr` of a 12-cell run `r`, then its self-call. Its
 iteration `k`'s frame at `fp`, the run sits at `fp + cert f r`, holding `St (k + 1)`.
 
 * `loopOut`: the runs iterations `k ..< m` return.
@@ -67,7 +67,7 @@ theorem loopOut_last {f : FnId} {r : ℕ} {St : ℕ → KeccakState} {m k fp : �
   rw [show m - k = 1 by omega]
   simp
 
-theorem cellsList_length (S : KeccakState) : (cellsList S).length = 13 := rfl
+theorem cellsList_length (S : KeccakState) : (cellsList S).length = 12 := rfl
 
 /-- **`CompleteAtLRDem` by any weaker tree predicate.** -/
 theorem CompleteAtLRDem.mono_T {κ : ℕ} {f : FnId} {Lin : ℕ → Main.Layout} {args : List E}
@@ -113,7 +113,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     (hrun : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ pre)
     (hfa : pre.filterMap Main.Stmt.addrS = [(.n p, .n r)])
     (hal : pre.filterMap Main.Stmt.allocSz = []) (hnl : pre.all noLoadIte = true)
-    (hfit : cert f (.n r) + 13 ≤ fs f) {m : ℕ} (hm : m < 2 ^ 64 - 1) (a2 a3 a4 : E)
+    (hfit : cert f (.n r) + 12 ≤ fs f) {m : ℕ} (hm : m < 2 ^ 64 - 1) (a2 a3 a4 : E)
     (St : ℕ → KeccakState) (Lin : ℕ → ℕ → ℕ → Main.Layout)
     (hit : ∀ k < m, ∀ a fp rd, MemL rd (Lin k a fp) →
       ReadsAt rd (ptr (fp + cert f (.n r))) (cellsList (St (k + 1))) →
@@ -137,7 +137,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     unfold flatCalls
     rw [List.filterMap_eq_nil_iff.mpr fun s hs ↦ by obtain ⟨a, rfl⟩ := hat s hs; rfl]
     rfl
-  have hruns : ∀ σ : Val, (.n r, 13) ∈ runs (pre.flatMap (flEvs σ)) := fun σ ↦
+  have hruns : ∀ σ : Val, (.n r, 12) ∈ runs (pre.flatMap (flEvs σ)) := fun σ ↦
     List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 12)),
       List.mem_flatMap.mpr ⟨_, hrun, List.mem_singleton_self _⟩, rfl⟩
   have hlen : ∀ fp, (fp + cert f (.n r)) + (cellsList (St 0)).length ≤ fp + fs f := fun fp ↦ by
@@ -219,7 +219,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
   obtain ⟨p0, p1, p2, p3, p4, -⟩ := hp
   refine ⟨fun q hq ↦ by simp [atAllD, Kid.lins] at hq, fun h ↦ ?_, by simp [atAllD, RegionsOk],
     fun h i hi ↦ ?_, σ, ?_, fun s hs ↦ by obtain ⟨x, rfl⟩ := hat s hs; trivial, ?_, hal,
-    ?_, fun i hi ↦ ⟨(.n r, 13), hruns σ, ?_⟩, by rw [hcalls]; simp [atAllD, CallsMatch], ?_, ?_,
+    ?_, fun i hi ↦ ⟨(.n r, 12), hruns σ, ?_⟩, by rw [hcalls]; simp [atAllD, CallsMatch], ?_, ?_,
     ?_, trivial⟩
   · obtain rfl := hrest' h
     rw [List.append_nil]

@@ -152,7 +152,7 @@ theorem vkHeadRest_noPin : (vkRoundsT ++ vkSegT).all (fun s ↦ !pinB s) = true 
 theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkSt w σ s)
     {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h2 : σ (.n v% "tau_g") = gen ^ τ)
     (hbits : ∀ j < 5, σ (.n (14 + j)) = bitE ((τ - 3).testBit j)) {S0 : KeccakState}
-    (hfs : ∀ j < 5, LoadHolds rd (σ (.n v% "fs0")) (8 + j) ((capOf S0).getD j 0)) {committed : E}
+    (hfs : ∀ j < 4, LoadHolds rd (σ (.n v% "fs0")) (8 + j) ((capOf S0).getD j 0)) {committed : E}
     (hcur : LoadHolds rd (σ (.n v% "cursor@1")) 0 committed) :
     σ (.n v% "pack_g") = gen ^ (τ - 4) ∧ σ (.n v% "s4#1") = gen ^ (τ - 3) ∧
     σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep) ∧ σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep) ∧
@@ -186,7 +186,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
     rw [m56, m55, c54, h11, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by norm_num), mul_assoc,
       ← pow_add, show 4 + (τ - 4) = τ by omega]
   -- the five loads through `fs0`
-  have hld : ∀ j < 5, σ (.n (57 + j)) = (capOf S0).getD j 0 := by
+  have hld : ∀ j < 4, σ (.n (57 + j)) = (capOf S0).getD j 0 := by
     intro j hj
     exact load_val (gx (.load (.n (57 + j)) (.n v% "fs0") (8 + j)) (by
       simp only [vkSegT, stLoadT, List.mem_append, List.mem_cons]
@@ -194,7 +194,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
   have hcap : CapV σ (vRun v% "seg_cap" 4) S0 := by
     unfold CapV
     refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
-    have hj : j < 5 := by simpa using h1
+    have hj : j < 4 := by simpa using h1
     rw [List.getElem_map, getElem_vRun, hld j hj, List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
   -- the padding run
   have hpad : PadRunOk σ v% "pad[0]" := by

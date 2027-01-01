@@ -319,18 +319,18 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   -- the slices' last challenge
   have gc : ∀ x, Stmt.atom x ∈ slChT → Good rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) x :=
     fun x hx ↦ σA_good (mem_vkT_ch hx) (noPin_ch hx)
-  have c0 : D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 13)) = word 0 0 1 :=
-    gc (.const (.n (slP v% "slice" 15 + 13)) _) (by simp [challengeT])
+  have c0 : D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 12)) = word 0 0 1 :=
+    gc (.const (.n (slP v% "slice" 15 + 12)) _) (by simp [challengeT])
   have m1 := good_mulN (by simp) (by simp)
-    (gc (.mul (.n (slP v% "slice" 15 + 13 + 1)) (.n (slP v% "slice" 15 + 13)) (.n (slP v% "slice" 15 + 1)))
+    (gc (.mul (.n (slP v% "slice" 15 + 12 + 1)) (.n (slP v% "slice" 15 + 12)) (.n (slP v% "slice" 15 + 1)))
         (by simp [challengeT]))
-  have a2 : D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 13 + 2)) = D.σA fs cert rd A fp outs
+  have a2 : D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 12 + 2)) = D.σA fs cert rd A fp outs
       (.n (slP v% "slice" 15)) +
-      D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 13 + 1)) :=
-    gc (.add (.n (slP v% "slice" 15 + 13 + 2)) (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 13 + 1)))
+      D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 12 + 1)) :=
+    gc (.add (.n (slP v% "slice" 15 + 12 + 2)) (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 12 + 1)))
         (by simp [challengeT])
   have hch : ChallengeOk (D.σA fs cert rd A fp outs) (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1))
-      (slP v% "slice" 15 + 13) :=
+      (slP v% "slice" 15 + 12) :=
     ⟨c0, m1, a2⟩
   have hcv := Tables.runOf_challenge hrunS hch
   rw [holdsList_append, holdsList_append, holdsList_append]

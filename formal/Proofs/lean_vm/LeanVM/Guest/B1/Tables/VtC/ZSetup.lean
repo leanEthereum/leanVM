@@ -241,7 +241,7 @@ theorem vtZ_complete (hl : args.length = 16) {m n : ℕ} {τ : ℕ → ℕ} (hτ
     (hkb : ∀ t < 6, σv (.n (v% "kb[2]" + t)) = gen ^ τ t)
     (hlow : ∀ i < 64, (rd (Parameters.addressOfIndex i)).isSome) (hwn : w v% "g_zc_n" = gen ^ n)
     {Sx : KeccakState} (hst : vtXiCap.map σv = capOf Sx)
-    (hfa : ∀ k < 13, LoadHolds rd (σv (.n v% "s47.i0:fs_store.s1#0")) k (σv (.n
+    (hfa : ∀ k < 12, LoadHolds rd (σv (.n v% "s47.i0:fs_store.s1#0")) k (σv (.n
     (v% "nxt[0]@2" + k))))
     {S0 : KeccakState} {tr : ℕ → E} (htr : tr 0 = σv (.n v% "s47.i0:fs_store.s1#0"))
     {xs : List E} (hxl : xs.length = 3 * n)

@@ -200,9 +200,9 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   h316 : w v% "g_bus_mu" = gen ^ d
   /-- The three frame runs: the out-of-domain permutation, the bus challenges' state, the batching
   squeeze's permutation. -/
-  hfr1 : ReadsAt rd (w v% "fs0@1~1") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "ood_run" + k)))
-  hfr2 : ReadsAt rd (w v% "fs0@2~4") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "beta_run" + k)))
-  hfr3 : ReadsAt rd (w v% "sumcheck_target~1") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "lambda_run" + k)))
+  hfr1 : ReadsAt rd (w v% "fs0@1~1") ((List.range 12).map fun k ↦ vsσ rd w args (.n (v% "ood_run" + k)))
+  hfr2 : ReadsAt rd (w v% "fs0@2~4") ((List.range 12).map fun k ↦ vsσ rd w args (.n (v% "beta_run" + k)))
+  hfr3 : ReadsAt rd (w v% "sumcheck_target~1") ((List.range 12).map fun k ↦ vsσ rd w args (.n (v% "lambda_run" + k)))
   /-- `bc_point`, the slot weights' tree `fp_tree` (level `t` the equality kernel of the slot point's
   first `t` coordinates); the capacities of the states `squeeze_point_from` and `verify_keccak`
   return. -/
@@ -282,10 +282,10 @@ theorem vs_quot_holds {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
 
 /-- A `frameAddr` holds when its pointer's words are its run's values. -/
 theorem vs_fa_holds {rd : Reader} {σ : Val} {p b : ℕ}
-    (hr : ReadsAt rd (σ (.n p)) ((List.range 13).map fun k ↦ σ (.n (b + k)))) :
+    (hr : ReadsAt rd (σ (.n p)) ((List.range 12).map fun k ↦ σ (.n (b + k)))) :
     (Atom.frameAddr (.n p) (vRun b 12)).Holds rd σ := by
   refine ⟨(hr 0 (by simp)).1, fun k hk x hx ↦ ?_⟩
-  have hk' : k < 13 := by simpa [vRun] using hk
+  have hk' : k < 12 := by simpa [vRun] using hk
   have h := (hr k (by simpa using hk')).2
   rw [hx, Option.some.injEq] at h
   rw [h, getElem_vRun]
@@ -512,11 +512,11 @@ theorem vs_packAt : ∀ k < 9, stmtsEqb (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1
     ((vsCPre.drop (vsPackPos k)).take (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1) dsObserve).length) = true ∧
     vsPkX k - 2 < vsPkX k - 1 := by decide +kernel
 
-theorem vs_st1At : ∀ j < 5, stmtsEqb [vsLd (v% "value_cap" + j) v% "fs0@1" (8 + j)]
+theorem vs_st1At : ∀ j < 4, stmtsEqb [vsLd (v% "value_cap" + j) v% "fs0@1" (8 + j)]
     ((vsCPre.drop (pos% «verify_sub» "value_cap" + j)).take 1) = true ∧
     Atom.load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j) ∉ vsSL := by decide +kernel
 
-theorem vs_st2At : ∀ j < 5, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
+theorem vs_st2At : ∀ j < 4, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
     ((vsCPre.drop (pos% «verify_sub» "map_cap" + j)).take 1) = true ∧
     Atom.load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j) ∉ vsSL := by decide +kernel
 
@@ -532,17 +532,17 @@ theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).lim
     have hk2 : 2 ≤ vsPkX k := by unfold vsPkX vsRB; split_ifs <;> omega
     have := (fsPack_cells_limb2 h2 (vs_goodL (rd := rd) (w := w) hl h1)).1
     rwa [show vsPkX k - 1 + 5 = vsPkX k + 4 by omega] at this
-  have hcap : ∀ (T : KeccakState), ∀ j < 5, ((capOf T).getD j 0).limb 2 = 0 := fun T j hj ↦ by
+  have hcap : ∀ (T : KeccakState), ∀ j < 4, ((capOf T).getD j 0).limb 2 = 0 := fun T j hj ↦ by
     rw [List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
     exact capOf_limb2 T _ (List.getElem_mem _)
-  have hst : ∀ {p b n j : ℕ} {T : KeccakState}, j < 5 → PtrAt rd (w p) T →
+  have hst : ∀ {p b n j : ℕ} {T : KeccakState}, j < 4 → PtrAt rd (w p) T →
       p ∈ vsWVars → stmtsEqb [vsLd (b + j) p (8 + j)] ((vsCPre.drop n).take 1) = true →
       Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → ς (.n (b + j)) = (capOf T).getD j 0 := by
     intro p b n j T hj hT hw hpos hS
     rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, Digest.rdAt_of_load (hT j hj)]
-  have h1 : ∀ j < 5, ς (.n (v% "value_cap" + j)) = (capOf T1).getD j 0 := fun j hj ↦
+  have h1 : ∀ j < 4, ς (.n (v% "value_cap" + j)) = (capOf T1).getD j 0 := fun j hj ↦
     hst hj hT1 (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
-  have h2 : ∀ j < 5, ς (.n (v% "map_cap" + j)) = (capOf T2).getD j 0 := fun j hj ↦
+  have h2 : ∀ j < 4, ς (.n (v% "map_cap" + j)) = (capOf T2).getD j 0 := fun j hj ↦
     hst hj hT2 (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
   have hr : ∀ k, k = 8 ∨ k = 9 → (ς (.n (vsWv k))).limb 2 = 0 := by
     rintro k (rfl | rfl)

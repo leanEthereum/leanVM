@@ -212,7 +212,7 @@ theorem vtF_stateCap0 (hl : args.length = 16) {Sp : KeccakState}
     (vtB_readM hl (vtCap_mem i hi) (not_mem_vtSL vtF_spNoStore _ _) (hsp i hi)).2) hsp.ptrOf
 
 /-- A permutation's state cells are the last five of the one's before. -/
-theorem vtStateIn_succ (j : ℕ) : vtStateIn (j + 1) = (vRun (vtPermData.getD j (0, 0)).2 13).drop 8 := by
+theorem vtStateIn_succ (j : ℕ) : vtStateIn (j + 1) = (vRun (vtPermData.getD j (0, 0)).2 12).drop 8 := by
   rw [vRun_drop8]; rfl
 
 /-- **The permutations' state cells are a state's**, the first's read through the table sumcheck's

@@ -45,7 +45,7 @@ abbrev slSec : List Stmt := slicesT (.n v% "slot_cursor") (.n v% "slices") (.n v
 /-- A read of the slices' section: through the cursor or the slot rounds' pointer. -/
 def slRdB : Atom → Bool
   | .load _ p off => (vEqb p (.n v% "slot_cursor") && decide (off < 64)) ||
-      (vEqb p (.n v% "slot_fs") && decide (8 ≤ off) && decide (off < 13))
+      (vEqb p (.n v% "slot_fs") && decide (8 ≤ off) && decide (off < 12))
   | _ => false
 
 /-- A residual atom of the slices' section: a read, a store of slice `off` at `slices`, or group
@@ -66,7 +66,7 @@ theorem sl_rd : ∀ z < 64,
     slSec.any (fun s ↦ stmtEqb s (.atom (.load (.n (slB v% "slice" z)) (.n v% "slot_cursor") z))) = true := by
   decide +kernel
 
-theorem sl_ld0 : ∀ j < 5,
+theorem sl_ld0 : ∀ j < 4,
     slSec.any (fun s ↦ stmtEqb s (.atom (.load (.n (v% "slice_cap" + j)) (.n v% "slot_fs") (8 + j)))) = true := by
   decide +kernel
 
@@ -89,7 +89,7 @@ theorem slSec_perm {g : ℕ} (hg : g < 16) : permA (slCells v% "slice" g ++ slCa
   simp only [slSec, slicesT, List.mem_flatten, List.mem_map, List.mem_range]
   exact ⟨_, ⟨g, hg, rfl⟩, List.mem_append_right _ (List.mem_singleton.mpr rfl)⟩
 
-theorem slIns_length (b g : ℕ) : (slCells b g ++ slCap b g).length = 13 := by
+theorem slIns_length (b g : ℕ) : (slCells b g ++ slCap b g).length = 12 := by
   have : (slCap b g).length = 5 := by unfold slCap; split <;> simp
   simp [slCells, this, List.range_succ]
 

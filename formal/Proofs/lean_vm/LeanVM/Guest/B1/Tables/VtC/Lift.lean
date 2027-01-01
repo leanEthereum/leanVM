@@ -88,9 +88,9 @@ def vtRunAt (cert : FnId → V → ℕ) (r fp : ℕ) : ℕ := fp + cert fn_idx% 
 
 /-- **The certificate places `verify_tables`' two runs of thirteen cells apart.** -/
 def VtRunsApart (cert : FnId → V → ℕ) : Prop :=
-  cert fn_idx% «verify_tables» (.n v% "nxt[0]@2") + 13 ≤
+  cert fn_idx% «verify_tables» (.n v% "nxt[0]@2") + 12 ≤
       cert fn_idx% «verify_tables» (.n vtLastOut) ∨
-    cert fn_idx% «verify_tables» (.n vtLastOut) + 13 ≤
+    cert fn_idx% «verify_tables» (.n vtLastOut) + 12 ≤
       cert fn_idx% «verify_tables» (.n v% "nxt[0]@2")
 
 /-- The returned run: the final state `S'`. -/
@@ -127,7 +127,7 @@ private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} 
 
 /-- **Cells holding one value each place `verify_tables`' two runs apart**: their values are disjoint. -/
 theorem vtRunsApart_of_inj (h : RunsInj cert) : VtRunsApart cert := by
-  have hl : ∀ k k', (V.n k :: (List.range 12).map fun i ↦ V.n (k' + i)).length = 13 := by simp
+  have hl : ∀ k k', (V.n k :: (List.range 11).map fun i ↦ V.n (k' + i)).length = 12 := by simp
   exact h.apart vt_find (vt_runAtom vt_runZcState) (vt_runAtom vt_runRet) (hl _ _) (hl _ _) (by decide) (by decide)
 
 private theorem vt_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}

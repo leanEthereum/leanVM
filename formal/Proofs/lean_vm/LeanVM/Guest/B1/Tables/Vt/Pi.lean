@@ -85,7 +85,7 @@ theorem length_vtStateIn (j : ℕ) : (vtStateIn j).length = 5 := by simp [vtStat
 
 /-- A permutation's thirteen read values: the rate of at most four evaluations, the state's five. -/
 theorem length_vtIns {k n z : ℕ} (hn : n ≤ 4) (j : ℕ) :
-    (rateIns n (vtRate k n) z ++ vtStateIn j).length = 13 := by
+    (rateIns n (vtRate k n) z ++ vtStateIn j).length = 12 := by
   rw [List.length_append, length_rateIns hn (by rw [length_vtRate]) z, length_vtStateIn]
 
 /-- The table sumcheck's sponge pointer's five reads. -/
@@ -128,7 +128,7 @@ theorem vt_four_eq (σ : Val) {j : ℕ} (hj : j < vtNPerm) :
 of the permutation of `S` with evaluations `4j .. 4j + 3` waiting. -/
 theorem vt_perm_step {rd : Reader} {σ : Val} (h : VtF rd σ) (hz : σ (.n vtZ) = 0) {j : ℕ}
     (hj : j < vtNPerm) {S : KeccakState} (hc : (vtStateIn j).map σ = capOf S) :
-    RunOf σ (vRun (vtPermData.getD j (0, 0)).2 13)
+    RunOf σ (vRun (vtPermData.getD j (0, 0)).2 12)
       (⟨S, (vtEvChunk σ j).map (·, dsObserve)⟩ : Fs).perm := by
   have hj' : 4 * j + 4 ≤ vtNEv := by simp only [vtNPerm] at hj; omega
   obtain ⟨_, hs⟩ := h.sliceAt _ [vtPermT j] (vtPerm_check j hj) (vtPerm_inF j hj)

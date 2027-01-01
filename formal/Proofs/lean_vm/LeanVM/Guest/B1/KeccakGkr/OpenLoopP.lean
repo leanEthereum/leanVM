@@ -215,7 +215,7 @@ theorem olA_evs (σ : Val) : ∀ l : List Stmt, l.all isAtom = true →
     rw [List.flatMap_cons, olA_evs σ l h.2]
     cases s <;> simp_all [isAtom, flEvs, Main.slEvs]
 
-theorem olA_runs (σ : Val) : runs (olA.flatMap (flEvs σ)) = [(.n 38, 13)] := by
+theorem olA_runs (σ : Val) : runs (olA.flatMap (flEvs σ)) = [(.n 38, 12)] := by
   rw [olA_evs σ olA olA_atoms]
   decide +kernel
 
@@ -265,7 +265,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   set tk := decide (j + 1 < rounds.length) with htkdef
   -- the run of the state after round `j`, in the frame
   set S' := (olRun S rounds v (j + 1)).2.2.state with hS'
-  have hfit' : cert fn_idx% «verify_keccak_loop0» (.n 38) + 13 ≤ fs fn_idx% «verify_keccak_loop0» := by
+  have hfit' : cert fn_idx% «verify_keccak_loop0» (.n 38) + 12 ≤ fs fn_idx% «verify_keccak_loop0» := by
     have := hfit _ _ find_openLoop _ _ _ ol_frame
     simpa using this
   have hT := loop_stepDem (fs := fs) (cert := cert) find_openLoop ol_loop κ
@@ -414,7 +414,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     have hS := stateAt_of_readsAt hrun'
     rw [hS''] at hS
     refine ⟨by rw [P56]; exact hS.1, fun k hk w' hw' ↦ ?_⟩
-    have hk' : k < 13 := by simpa using hk
+    have hk' : k < 12 := by simpa using hk
     rw [P56] at hw'
     rw [hS.2 k hk' w' ⟨hS.1, hw'⟩]
     have := q2 k hk'

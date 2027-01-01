@@ -79,9 +79,9 @@ def dispB : Stmt → Bool
 /-- The pointers the body loads through, each with a bound on the offsets. -/
 def layerGroups (first : ℕ) : List (V × ℕ) :=
   [(V.n v% "cursor@1", 48), (.n v% "claim", 22),
-    (.n v% "out", 22), (.n v% "sp@1", 13),
+    (.n v% "out", 22), (.n v% "sp@1", 12),
     (.n (layOff first + v% "rounds"), 33), (.n (layOff first + v% "last_rec"), 23),
-        (.n (layOff first + v% "last_fs"), 13),
+        (.n (layOff first + v% "last_fs"), 12),
     (.n (layOff first + v% "last_cursor"), 36),
     (.n (locOff first + val% «keccak_layer__L0» "claim_lanes"), if first = 1 then keccakOutputWords else 25),
     (.n (layOff first + v% "local_point"), 11),

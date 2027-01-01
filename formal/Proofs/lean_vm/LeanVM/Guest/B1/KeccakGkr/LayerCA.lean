@@ -58,7 +58,7 @@ def residA1Ok (a : Atom) : Bool :=
     | .load _ p off =>
       (p == .n v% "claim" && decide (6 ≤ off) && decide (off < 22)) ||
         (p == .n v% "cursor@1" && decide (off < 47)) ||
-        (p == .n v% "sp@1" && decide (8 ≤ off) && decide (off < 13))
+        (p == .n v% "sp@1" && decide (8 ≤ off) && decide (off < 12))
     | _ => false) || fsKecB a
 
 /-- The residual atoms of the check. -/
@@ -134,7 +134,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
     fun s hs ↦ hg2 s (List.mem_append_left _ hs)
   have hgS : ∀ s ∈ sqT first, GoodS rd S w σ s := fun s hs ↦ hg2 s (List.mem_append_right _ hs)
   -- the permutations read `KECCAK` cells
-  have hld : ∀ p ∈ prodTab first, ∀ b, p.ld = some b → ∀ j (hj : j < 5),
+  have hld : ∀ p ∈ prodTab first, ∀ b, p.ld = some b → ∀ j (hj : j < 4),
       σ (.n (b + j)) = (capOf T)[j]'(by simp [capOf]; omega) := by
     intro p hp b hpb j hj
     obtain ⟨k', hk'⟩ := prodTFrom_pos_mem (fs := .n v% "sp@1")

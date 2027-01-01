@@ -176,7 +176,7 @@ theorem l10_slice {n : ℕ} {blk : List Stmt} (h : stmtsEqb blk ((l10Atoms.drop 
   exact List.mem_of_mem_drop (List.mem_of_mem_take hs)
 
 theorem l10_fit (hrf : Lift.RunsFit fs cert) :
-    cert fn_idx% «verify_tables_loop0» (.n v% "run") + 13 ≤ fs fn_idx% «verify_tables_loop0» := by
+    cert fn_idx% «verify_tables_loop0» (.n v% "run") + 12 ≤ fs fn_idx% «verify_tables_loop0» := by
   obtain ⟨fn, hf, -, hb⟩ := l10Found
   have hm : Atom.frameAddr (.n v% "run_addr") (.n v% "run" :: vRun v% "run[1]" 12) ∈ blockAtoms fn.body := by
     rw [hb]
@@ -201,7 +201,7 @@ theorem l10_stores : Fwd.storesOf 5 l10Atoms = l10S := by decide +kernel
 /-- The loop's loads: the two records, the stream, the state, the challenge, the running products. -/
 def l10LoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n v% "rec") && decide (q.2 < 6)) || (decide (q.1 = .n v% "cursor") && decide (q.2 < 3)) ||
-    (decide (q.1 = .n v% "fs0") && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n v% "rk_at") && decide (q.2 = 0)) ||
+    (decide (q.1 = .n v% "fs0") && decide (8 ≤ q.2 ∧ q.2 < 12)) || (decide (q.1 = .n v% "rk_at") && decide (q.2 = 0)) ||
     (decide (q.1 = .n v% "cprod_at") && decide (q.2 = 0)) || (decide (q.1 = .n v% "cprod_at@2") && decide (q.2 = 1))
 
 theorem l10C_loads : (l10Atoms.filterMap Stmt.loadS).all l10LoadOk = true := by decide +kernel
@@ -299,7 +299,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have H1 := h1 (next := True) (kret := fun _ ↦ True) trivial
   have H2 := h2 (next := True) (kret := fun _ ↦ True) trivial
   simp only [fsNextT, fsPackT, Stmt.HoldsList, Stmt.Holds, and_true] at H0 H1 H2
-  have vc : ∀ j < 5, σ (.n (38 + j)) = (capOf Sk).getD j 0 := fun j hj ↦
+  have vc : ∀ j < 4, σ (.n (38 + j)) = (capOf Sk).getD j 0 := fun j hj ↦
     load_val (gA (.load (.n (38 + j)) (.n v% "fs0") (8 + j))
       (l10_mem (36 + j) (by interval_cases j <;> rfl))) (by interval_cases j <;> decide +kernel)
       (by rw [v10]; exact hcap j hj)
@@ -311,7 +311,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have hv : (vRun v% "cap" 4).map σ = capOf Sk := by
     apply List.ext_getElem (by simp [vRun, hcl])
     intro j h1 h2
-    have hj : j < 5 := by simpa [vRun] using h1
+    have hj : j < 4 := by simpa [vRun] using h1
     simp only [List.getElem_map, vRun, List.getElem_range]
     rw [vc j hj, List.getD_eq_getElem _ _ h2]
   have e0 := Prod.ext_iff.mp k0
@@ -358,7 +358,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have hch : zcCh S0 cl0 xs k = s.1 := by unfold zcCh; rfl
   have hS1 : (zcRec S0 cl0 xs (k + 1)).1 = permOf ((rate ++ vRun v% "cap" 4).map σ) := by
     rw [hz, hsq]
-  have hout : ∀ c (hc : c < 13), σ (.n (v% "run" + c)) = cellsOfState (zcRec S0 cl0 xs (k + 1)).1 false ⟨c, hc⟩ := by
+  have hout : ∀ c (hc : c < 12), σ (.n (v% "run" + c)) = cellsOfState (zcRec S0 cl0 xs (k + 1)).1 false ⟨c, hc⟩ := by
     intro c hc
     have := (keccakHolds_fs.mp hk.2.2).2 ⟨c, hc⟩
     simp only [vRun, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
@@ -457,7 +457,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 4 (by norm_num))
     · exact hk
     · refine ⟨by rw [v64]; exact hpq, fun c hc w' hw' ↦ ?_⟩
-      have hc' : c < 13 := by simpa [vRun] using hc
+      have hc' : c < 12 := by simpa [vRun] using hc
       have := hR c (by simp [cellsList]; omega)
       rw [v64] at hw'
       have e := Option.some.inj (hw'.symm.trans this.2)

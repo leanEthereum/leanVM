@@ -229,8 +229,8 @@ end LayerData
 
 /-- A run of a loop's body fits its frame. -/
 theorem runFit {f : FnId} {fn : Fn} (hrf : Lift.RunsFit fs cert) (hf : coreProgram.find? f = some fn)
-    {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ fn.body) : cert f (.n r) + 13 ≤ fs f := by
-  rw [vRun_13] at h
+    {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ fn.body) : cert f (.n r) + 12 ≤ fs f := by
+  rw [vRun_12] at h
   have := hrf f fn hf _ _ _ (mem_blockAtoms h)
   simpa using this
 
@@ -270,7 +270,7 @@ theorem packRem_kernel : packRemPre.filterMap Main.Stmt.addrS = [(.n 53, .n lit%
 challenges. -/
 def pack8LoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 5) && [0, 11, 22, 1, 12, 23].contains q.2) ||
-    (decide (q.1 = .n 14) && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n 9) && decide (q.2 < 8)) ||
+    (decide (q.1 = .n 14) && decide (8 ≤ q.2 ∧ q.2 < 12)) || (decide (q.1 = .n 9) && decide (q.2 < 8)) ||
     (decide (q.1 = .n 15) && decide (q.2 < 16)) || (decide (q.1 = .n 13) && decide (q.2 < 8))
 
 theorem pack8_loads : (pack8Pre.filterMap Stmt.loadS).all pack8LoadOk = true := by decide +kernel
@@ -278,7 +278,7 @@ theorem pack8_loads : (pack8Pre.filterMap Stmt.loadS).all pack8LoadOk = true := 
 /-- The remainder loop's loads. -/
 def packRemLoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 5) && [0, 11, 22, 1, 12, 23].contains q.2) ||
-    (decide (q.1 = .n 8) && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n 6) && decide (q.2 = 0)) ||
+    (decide (q.1 = .n 8) && decide (8 ≤ q.2 ∧ q.2 < 12)) || (decide (q.1 = .n 6) && decide (q.2 = 0)) ||
     (decide (q.1 = .n 9) && decide (q.2 < 2)) || (decide (q.1 = .n 51) && decide (q.2 = 0))
 
 theorem packRem_loads : (packRemPre.filterMap Stmt.loadS).all packRemLoadOk = true := by decide +kernel
@@ -437,7 +437,7 @@ theorem packLoop_completeAtFBT {first : ℕ} (hf : first < 2) (hrf : Lift.RunsFi
       (D.y / 8 * fs (packLoopName first) + fs (tailKey (packLoopName first))) := by
   obtain ⟨fn, hfind, hbody, hpar⟩ := find_pack8 hf
   obtain ⟨ha, hal, hnl⟩ := pack8_kernel
-  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (packLoop_loop hf) κ (c0 := 368) (cx := 370)
+  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (packLoop_loop hf) κ (c0 := 358) (cx := 360)
     (by rw [hbody]; rfl) hpar (allAtoms_of_all pack8Pre_atoms) pack8_run ha hal hnl
     (runFit hrf hfind (by rw [hbody]; exact List.mem_append_left _ pack8_run)) (m := D.y / 8) (by omega)
     (ptr rb) (ptr bpp) (ptr b) (fun k ↦ (D.run first (D.recK (0 + k))).2.state)
@@ -462,7 +462,7 @@ theorem remLoop_completeAtFBT {first : ℕ} (hf : first < 2) (hrf : Lift.RunsFit
       (D.y % 8 * fs (remLoopName first) + fs (tailKey (remLoopName first))) := by
   obtain ⟨fn, hfind, hbody, hpar⟩ := find_packRem hf
   obtain ⟨ha, hal, hnl⟩ := packRem_kernel
-  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (remLoop_loop hf) κ (c0 := 68) (cx := 70)
+  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (remLoop_loop hf) κ (c0 := 65) (cx := 67)
     (by rw [hbody]; rfl) hpar (allAtoms_of_all packRemPre_atoms) packRem_run ha hal hnl
     (runFit hrf hfind (by rw [hbody]; exact List.mem_append_left _ packRem_run)) (m := D.y % 8) (by omega)
     (ptr rb * gen ^ (D.y / 8)) (ptr bpp * (gen ^ (D.y / 8)) ^ 8) (ptr b * (gen ^ (D.y / 8)) ^ 8)
