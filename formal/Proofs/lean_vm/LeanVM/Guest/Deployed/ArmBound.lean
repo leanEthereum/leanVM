@@ -129,8 +129,8 @@ structure C6 where
 /-- The count at an opcode. -/
 def C6.at (c : C6) : Opcode → ℕ
   | .xor => c.c0
-  | .mulNative => c.c1
-  | .setConstant => c.c2
+  | .gfmul => c.c1
+  | .set => c.c2
   | .deref => c.c3
   | .jump => c.c4
   | .keccak => c.c5

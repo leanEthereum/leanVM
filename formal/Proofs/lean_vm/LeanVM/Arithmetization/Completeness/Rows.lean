@@ -59,8 +59,8 @@ order): the operand cells; for `DEREF` the pointer cell `fp·o₁`, the pointer'
 thirteen words it reads, then those from `[o_out]` that its output layout writes. -/
 noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsaInstruction → List K
   | .xor oA oB oC => [fp * oA, fp * oB, fp * oC]
-  | .mulNative oA oB oC => [fp * oA, fp * oB, fp * oC]
-  | .setConstant o _ => [fp * o]
+  | .gfmul oA oB oC => [fp * oA, fp * oB, fp * oC]
+  | .set o _ => [fp * o]
   | .deref o1 o2 o3 => [fp * o1, (mem.limbsAt (fp * o1))[0] * o2, fp * o3]
   | .jump oc od of => [fp * oc, fp * od, fp * of]
   | .keccak os o9 oout f =>
@@ -93,7 +93,7 @@ noncomputable def canonSends {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (next
   sendsOf sk.pc sk.fp next rbc (busEntry sk.ins) (readsOf mem sk.fp cnt sk.ins) ++
     skipSends (skipsOf mem sk cnt)
 
-/-! ## `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP` -/
+/-! ## `XOR`, `GFMUL`, `SET`, `DEREF`, `JUMP` -/
 
 /-- The `XOR` row of an execution sends the `XOR` messages: the third read carries the limbs of
 the word at `fp·o_C`, which the execution makes the sum. -/
@@ -114,14 +114,14 @@ theorem xor_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {n
   rw [hC']
   simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next]
 
-/-- The `MUL_NATIVE` row of an execution sends the `MUL_NATIVE` messages: the third read carries
+/-- The `GFMUL` row of an execution sends the `GFMUL` messages: the third read carries
 the limbs of the word at `fp·o_C`, which the execution makes the product. -/
 theorem mul_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K)
+    (hexec : execute mem ⟨pc, fp⟩ (.gfmul oA oB oC) = some next) (rA rB rC rbc : K)
     (data : ProverData K) :
     rowSends (opcodeComponent mulTable)
         (Environment.fromArray (rawRow (mulRowOf mem pc fp oA oB oC rA rB rC rbc)) data) =
-      sendsOf pc fp next rbc (busEntry (.mulNative oA oB oC))
+      sendsOf pc fp next rbc (busEntry (.gfmul oA oB oC))
         [(fp * oA, rA, mem.limbsAt (fp * oA)), (fp * oB, rB, mem.limbsAt (fp * oB)),
           (fp * oC, rC, mem.limbsAt (fp * oC))] := by
   obtain ⟨⟨hA, hB⟩, hC, rfl⟩ := (mul_refines_iff _ _ _).mp (mulRowOf_refines hexec rA rB rC rbc)
@@ -133,13 +133,13 @@ theorem mul_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {n
   rw [hC']
   simp [sendsOf, memMsgOf, bcMsgOf, busEntry, Registers.next]
 
-/-- The `SET_CONSTANT` row of an execution sends the `SET_CONSTANT` messages: its one read carries
+/-- The `SET` row of an execution sends the `SET` messages: its one read carries
 the limbs of the immediate. -/
 theorem set_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o : K} {k : E} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K)
+    (hexec : execute mem ⟨pc, fp⟩ (.set o k) = some next) (rc rbc : K)
     (data : ProverData K) :
     rowSends (opcodeComponent setTable) (Environment.fromArray (rawRow (setRowOf pc fp o k rc rbc)) data) =
-      sendsOf pc fp next rbc (busEntry (.setConstant o k)) [(fp * o, rc, mem.limbsAt (fp *
+      sendsOf pc fp next rbc (busEntry (.set o k)) [(fp * o, rc, mem.limbsAt (fp *
           o))] := by
   obtain ⟨hk, rfl⟩ := (set_refines_iff _ _ _).mp (setRowOf_refines hexec rc rbc)
   rw [rowSends_mk, set_sends_gen _ _ _ _ (eval_rowVar _ data)]
@@ -322,12 +322,12 @@ theorem readAddrs_valid_of_exec {κ : ℕ} {mem : MemoryImage κ} {pc fp : K}
     simp only [readAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro a (rfl | rfl | rfl)
     exacts [⟨_, hA⟩, ⟨_, hB⟩, ⟨_, hC⟩]
-  | mulNative oA oB oC =>
+  | gfmul oA oB oC =>
     obtain ⟨⟨hA, hB⟩, hC, -⟩ := (mul_refines_iff _ _ _).mp (mulRowOf_refines hexec 1 1 1 1)
     simp only [readAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro a (rfl | rfl | rfl)
     exacts [⟨_, hA⟩, ⟨_, hB⟩, ⟨_, hC⟩]
-  | setConstant o k =>
+  | set o k =>
     obtain ⟨hk, -⟩ := (set_refines_iff _ _ _).mp (setRowOf_refines hexec 1 1)
     simp only [readAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro a rfl
@@ -349,8 +349,8 @@ theorem readAddrs_valid_of_exec {κ : ℕ} {mem : MemoryImage κ} {pc fp : K}
 /-- The table of each opcode, in the ensemble's order (`leanIsaEnsemble`). -/
 def opComponent : Opcode → Component K
   | .xor => opcodeComponent xorTable
-  | .mulNative => opcodeComponent mulTable
-  | .setConstant => opcodeComponent setTable
+  | .gfmul => opcodeComponent mulTable
+  | .set => opcodeComponent setTable
   | .deref => opcodeComponent derefTable
   | .jump => opcodeComponent jumpTable
   | .keccak => opcodeComponent keccakTable
@@ -359,8 +359,8 @@ def opComponent : Opcode → Component K
 local witnesses. -/
 def opWidth : Opcode → ℕ
   | .xor => size XorRow
-  | .mulNative => size MulRow
-  | .setConstant => size SetRow
+  | .gfmul => size MulRow
+  | .set => size SetRow
   | .deref => size DerefRow
   | .jump => size JumpRow + 2
   | .keccak => size KeccakRow
@@ -372,8 +372,8 @@ noncomputable def rowOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ
     Array K :=
   match sk.ins with
   | .xor oA oB oC => rawRow (xorRowOf mem sk.pc sk.fp oA oB oC (cnt 0) (cnt 1) (cnt 2) rbc)
-  | .mulNative oA oB oC => rawRow (mulRowOf mem sk.pc sk.fp oA oB oC (cnt 0) (cnt 1) (cnt 2) rbc)
-  | .setConstant o k => rawRow (setRowOf sk.pc sk.fp o k (cnt 0) rbc)
+  | .gfmul oA oB oC => rawRow (mulRowOf mem sk.pc sk.fp oA oB oC (cnt 0) (cnt 1) (cnt 2) rbc)
+  | .set o k => rawRow (setRowOf sk.pc sk.fp o k (cnt 0) rbc)
   | .deref o1 o2 o3 => rawRow (derefRowOf mem sk.pc sk.fp o1 o2 o3 (cnt 0) (cnt 1) (cnt 2) rbc)
   | .jump oc od of =>
       jumpRaw (jumpRowOf mem sk.pc sk.fp oc od of (cnt 0) (cnt 1) (cnt 2) rbc)
@@ -404,11 +404,11 @@ theorem rowOf_sends {κ : ℕ} {mem : MemoryImage κ} {sk : Skel} {next : Regist
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [xor_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
-  | mulNative oA oB oC =>
+  | gfmul oA oB oC =>
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [mul_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
-  | setConstant o k =>
+  | set o k =>
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [set_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]

@@ -17,7 +17,7 @@ The parts, in order:
 
 A valid execution is unbounded: its steps are limited only by the memory `κ ≤ 30`, and `JUMP` loads
 the frame pointer from memory, so frames `g^(4 j)` can fill all `2^30` cells. For every program
-that starts with forty-one `SET_CONSTANT [g^0] g` and a `JUMP [g^1, g^2, g^3]` and has a
+that starts with forty-one `SET [g^0] g` and a `JUMP [g^1, g^2, g^3]` and has a
 sentinel slot (`Shape`), the run that loops over `2^28` frames, forty-one steps each, is a valid
 execution of `41 * 2^28 + 1` steps (`long_run_valid`).
 
@@ -53,7 +53,7 @@ theorem read_img (fin : K) (n : ℕ) (hn : n < 2 ^ 30) :
     (img fin).read (addressOfIndex n) = some (img fin ⟨n, hn⟩) :=
   MemoryImage.read_gpow (by decide) (img fin) ⟨n, hn⟩
 
-/-- Cell `4 j` of the image holds `g`: the operand of the `SET_CONSTANT`. -/
+/-- Cell `4 j` of the image holds `g`: the operand of the `SET`. -/
 theorem img_cell0 (fin : K) (j : ℕ) (hj : j < J) :
     img fin ⟨4 * j, by have := two_pow_30; omega⟩ = ofK g := by
   unfold img
@@ -99,11 +99,11 @@ theorem img_cell3_last (fin : K) :
   have h3 : (4 * (J - 1) + 3) / 4 = J - 1 := by unfold J; omega
   simp [h2, h3]
 
-/-- Slots `0 … 40` are `SET_CONSTANT [g^0] g`, slot `41` is `JUMP [g^1, g^2, g^3]`, and the
+/-- Slots `0 … 40` are `SET [g^0] g`, slot `41` is `JUMP [g^1, g^2, g^3]`, and the
 sentinel slot lies beyond them. -/
 structure Shape (prog : LeanIsaProgram) : Prop where
   /-- The first forty-one slots set the cell at the frame pointer to `g`. -/
-  sets : ∀ s, s ≤ 40 → prog.fetch (addressOfIndex s) = some (.setConstant (addressOfIndex 0)
+  sets : ∀ s, s ≤ 40 → prog.fetch (addressOfIndex s) = some (.set (addressOfIndex 0)
       (ofK g))
   /-- Slot `41` jumps to slot `1` in the frame its third cell names. -/
   jump : prog.fetch (addressOfIndex 41) = some (.jump (addressOfIndex 1) (addressOfIndex 2)
@@ -121,7 +121,7 @@ theorem Shape.pcFinal_ne {prog : LeanIsaProgram} (h : Shape prog) {s : ℕ} (hs 
 /-! ### Steps -/
 
 theorem set_step (prog : LeanIsaProgram) (fin : K) {s j : ℕ}
-    (hs : prog.fetch (addressOfIndex s) = some (.setConstant (addressOfIndex 0) (ofK g))) (hj :
+    (hs : prog.fetch (addressOfIndex s) = some (.set (addressOfIndex 0) (ofK g))) (hj :
         j < J) :
     step prog (img fin) ⟨addressOfIndex s, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex (s + 1),
         addressOfIndex (4 * j)⟩ := by
@@ -134,7 +134,7 @@ theorem set_step (prog : LeanIsaProgram) (fin : K) {s j : ℕ}
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex s, addressOfIndex (4 * j)⟩) hs]
   have hex := executeWith_set_of_read (read := (img fin).read) (r := ⟨addressOfIndex s, addressOfIndex (4 * j)⟩) (o := addressOfIndex 0)
     (k := ofK g) (by show (img fin).read (addressOfIndex (4 * j) * addressOfIndex 0) = _; rw [hmul]; exact hr)
-  show executeWith (img fin).read ⟨addressOfIndex s, addressOfIndex (4 * j)⟩ (.setConstant
+  show executeWith (img fin).read ⟨addressOfIndex s, addressOfIndex (4 * j)⟩ (.set
       (addressOfIndex 0) (ofK g)) = _
   rw [hex, gpow_succ]
   rfl
@@ -216,7 +216,7 @@ theorem run_sets (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) {j : ℕ} (
     rw [show 1 + m = m + 1 by omega, show s + 1 + m = s + (m + 1) by omega] at this
     exact this
 
-/-- The 40 `SET_CONSTANT`s of an iteration. -/
+/-- The 40 `SET`s of an iteration. -/
 theorem run_body (prog : LeanIsaProgram) (fin : K) (sh : Shape prog) {j : ℕ} (hj : j < J) :
     run prog (img fin) 40 ⟨addressOfIndex 1, addressOfIndex (4 * j)⟩ = some ⟨addressOfIndex 41,
         addressOfIndex (4 * j)⟩ :=
@@ -421,11 +421,11 @@ theorem completeness_fails_on_long_run (prog : LeanIsaProgram) (sh : Shape prog)
   omega
 
 
-/-- A program of `2^11` slots with the shape: `SET_CONSTANT [g^0] g` in slots `0 … 40`, the `JUMP`
-in slot `41`, and `SET_CONSTANT` elsewhere, the sentinel included. -/
+/-- A program of `2^11` slots with the shape: `SET [g^0] g` in slots `0 … 40`, the `JUMP`
+in slot `41`, and `SET` elsewhere, the sentinel included. -/
 def shapeProg : LeanIsaProgram :=
   ⟨11, by decide, fun i ↦
-    if (i : ℕ) = 41 then .jump (addressOfIndex 1) (addressOfIndex 2) (addressOfIndex 3) else .setConstant (addressOfIndex 0) (ofK g)⟩
+    if (i : ℕ) = 41 then .jump (addressOfIndex 1) (addressOfIndex 2) (addressOfIndex 3) else .set (addressOfIndex 0) (ofK g)⟩
 
 /-- It has the shape. -/
 theorem shapeProg_shape : Shape shapeProg where

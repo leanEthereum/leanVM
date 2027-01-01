@@ -16,7 +16,7 @@ import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 # Out-of-domain separation
 
 Annex B of the leanVM specification (leanVM `127510d1`,
-`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `lem:ood`, in count form, for CompPoly's
+`doc/leanvm/body/c-polynomial-commitment-scheme.tex`), `lem:ood`, in count form, for CompPoly's
 hypercube tables `CMlPolynomialEval F κ` and their multilinear extension `evalMle`, evaluated at
 points `z : Vector F κ`.
 
@@ -87,7 +87,7 @@ theorem card_evalMle_eq_le {κ : ℕ} {g g' : CMlPolynomialEval F κ} (hne : g �
     rw [map_sub, hPg, hPg', hz, sub_self]
   · exact Vector.ext fun i hi ↦ congrFun h ⟨i, hi⟩
 
-/-- **Out-of-domain separation** (Annex B, `lem:ood`, count form). For a finite set `L` of tables
+/-- **Out-of-domain separation** (Annex C, `lem:ood`, count form). For a finite set `L` of tables
 on `κ` variables, at most `C(|L|, 2) κ |F|^(κ-1)` points `z` have two distinct members whose
 extensions agree at `z`. -/
 theorem card_ood_collision_le {κ : ℕ} (L : Finset (CMlPolynomialEval F κ))

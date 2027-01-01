@@ -6,7 +6,7 @@ import LeanVMTests.Arithmetization.KeccakPermutation
 # Tests: the `KECCAK` step
 
 `KECCAK` (`Spec/LeanIsa.lean`), evaluated against a model written here on byte strings from the
-specification's description (§2): a word is `24` bytes.
+specification's description (§sec:vm): a word is `24` bytes.
 
 * The bytes `[a, b)` that each word holds, the prefix sums of the statement's tables, in closed form
   (`closedRange`, `closedRanges`).

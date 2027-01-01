@@ -19,7 +19,7 @@ import Mathlib.Tactic.FinCases
 /-!
 # The rows of a satisfying witness
 
-Specification §7 (the six AIRs, `doc/leanvm/body/07-*`) and §6 (their bus interactions): the
+Specification §sec:tables (the six AIRs, `doc/leanvm/body/04-leanvm-arithmetization.tex`) and §sec:omc (their bus interactions): the
 per-row soundness of the opcode tables, from the tables of `Arithmetization.Tables` and their Clean
 soundness theorems; the bus is `Soundness.Bus`'s.
 
@@ -191,12 +191,12 @@ theorem xor_opRow (env : Environment K) : OpRow (opcodeComponent xorTable) env :
     rw [← show ((opcodeComponent xorTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
 
-/-- A `SET_CONSTANT` row has the shape and, under the guarantees, steps. -/
+/-- A `SET` row has the shape and, under the guarantees, steps. -/
 theorem set_opRow (env : Environment K) : OpRow (opcodeComponent setTable) env := by
   set r := (opcodeComponent setTable).rowInput env with hr
   have hx : eval env (varFromOffset SetRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine opRow_of_assumptions ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc,
-    #v[Opcode.setConstant.busCode, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0, 0, 0, 0, 0],
+    #v[Opcode.set.busCode, r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0, 0, 0, 0, 0],
     [(r.fp * r.o, r.r, r.k)], []⟩, ?_, rfl, by simp, ?_⟩
   · rw [rowSends_mk, set_sends_gen _ _ _ _ hx]
     simp [RowRec.sends, sendsOf, gatedSends, memMsgOf, bcMsgOf]
@@ -204,17 +204,17 @@ theorem set_opRow (env : Environment K) : OpRow (opcodeComponent setTable) env :
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
     have hs' : SetRefines (imageOf env.data).2 r ((opcodeComponent setTable).rowOutput env) := hs
     obtain ⟨-, hnext⟩ := (set_refines_iff _ _ _).mp hs'
-    refine ⟨.setConstant r.o (E.ofLimbs r.k[0] r.k[1] r.k[2]), by simp [busEntry, limb_ofLimbs],
+    refine ⟨.set r.o (E.ofLimbs r.k[0] r.k[1] r.k[2]), by simp [busEntry, limb_ofLimbs],
       ?_, fun _ ↦ rfl⟩
     rw [← show ((opcodeComponent setTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
 
-/-- A `MUL_NATIVE` row has the shape and, under the guarantees, steps. -/
+/-- A `GFMUL` row has the shape and, under the guarantees, steps. -/
 theorem mul_opRow (env : Environment K) : OpRow (opcodeComponent mulTable) env := by
   set r := (opcodeComponent mulTable).rowInput env with hr
   have hx : eval env (varFromOffset MulRow 0) = r := eval_varFromOffset_valueFromOffset ..
   refine opRow_of_assumptions
-    ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, busEntry (.mulNative r.oA r.oB r.oC),
+    ⟨⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, busEntry (.gfmul r.oA r.oB r.oC),
     [(r.fp * r.oA, r.rA, r.vA), (r.fp * r.oB, r.rB, r.vB),
      (r.fp * r.oC, r.rC, #v[r.vA[0] * r.vB[0] + r.vA[1] * r.vB[2] + r.vA[2] * r.vB[1],
           r.vA[0] * r.vB[1] + r.vA[1] * r.vB[0] + r.vA[1] * r.vB[2] + r.vA[2] * r.vB[1] +
@@ -227,7 +227,7 @@ theorem mul_opRow (env : Environment K) : OpRow (opcodeComponent mulTable) env :
     obtain ⟨hs, -⟩ := Component.weakSoundness ha hc hg
     have hs' : MulRefines (imageOf env.data).2 r ((opcodeComponent mulTable).rowOutput env) := hs
     obtain ⟨-, -, hnext⟩ := (mul_refines_iff _ _ _).mp hs'
-    refine ⟨.mulNative r.oA r.oB r.oC, rfl, ?_, fun _ ↦ rfl⟩
+    refine ⟨.gfmul r.oA r.oB r.oC, rfl, ?_, fun _ ↦ rfl⟩
     rw [← show ((opcodeComponent mulTable).rowOutput env) = ⟨g * r.pc, r.fp⟩ from hnext]
     exact hs'.exec_eq
 
@@ -444,7 +444,7 @@ theorem xor_channelOk : ∀ a ∈ (opcodeComponent xorTable).operations.interact
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,
     channelOk_bytecodePush, and_self]
 
-/-- Every interaction of the `MUL_NATIVE` table is on one of the six channels. -/
+/-- Every interaction of the `GFMUL` table is on one of the six channels. -/
 theorem mul_channelOk : ∀ a ∈ (opcodeComponent mulTable).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]
@@ -454,7 +454,7 @@ theorem mul_channelOk : ∀ a ∈ (opcodeComponent mulTable).operations.interact
     channelOk_bytecodePull, channelOk_statePull, channelOk_statePush, channelOk_memPush,
     channelOk_bytecodePush, and_self]
 
-/-- Every interaction of the `SET_CONSTANT` table is on one of the six channels. -/
+/-- Every interaction of the `SET` table is on one of the six channels. -/
 theorem set_channelOk : ∀ a ∈ (opcodeComponent setTable).operations.interactions,
     ChannelOk a.channel := by
   rw [Component.interactions_eq]

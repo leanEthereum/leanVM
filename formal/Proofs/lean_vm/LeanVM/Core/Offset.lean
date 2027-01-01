@@ -50,8 +50,8 @@ def OffsetInstruction.immediateWord (k0 k1 k2 : ℕ) : E :=
 /-- The instruction of the ISA (`LeanIsaInstruction`) an offset-form instruction denotes. -/
 def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstruction
   | .xor a b c => .xor (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
-  | .mul a b c => .mulNative (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
-  | .set o k0 k1 k2 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1 k2)
+  | .mul a b c => .gfmul (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
+  | .set o k0 k1 k2 => .set (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1 k2)
   | .deref o1 o2 o3 => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3)
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
   | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out flags =>
@@ -62,7 +62,7 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :
-    OffsetInstruction.padding.toLeanIsaInstruction = .setConstant (LeanVM.Guest.Data.a 0) (LeanVM.Guest.Data.k 0 0 0) :=
+    OffsetInstruction.padding.toLeanIsaInstruction = .set (LeanVM.Guest.Data.a 0) (LeanVM.Guest.Data.k 0 0 0) :=
   rfl
 
 end

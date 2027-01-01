@@ -56,7 +56,7 @@ def Step.toSkel (st : Step) : Skel := ⟨st.pc, st.fp, st.ins⟩
 none) and the instruction fetched there (`skAt`'s default if none). -/
 noncomputable def stepOf (prog : LeanIsaProgram) (r : Registers K) : Step :=
   ⟨r.pc, r.fp, ((addressIndex? prog.logSize r.pc).map Fin.val).getD 0,
-    (prog.fetch r.pc).getD (.setConstant 0 0)⟩
+    (prog.fetch r.pc).getD (.set 0 0)⟩
 
 /-- The run through the indices is `run`, the steps recorded those of the states it passes
 through. -/
@@ -363,9 +363,9 @@ theorem rowIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (sk : Skel) (c : �
   cases ins with
   | xor oA oB oC =>
     simp only [rowIn, rowOf, rawRow, xorRow_toArray, xorRowOf, wordIn_powIndex hκ]
-  | mulNative oA oB oC =>
+  | gfmul oA oB oC =>
     simp only [rowIn, rowOf, rawRow, mulRow_toArray, mulRowOf, wordIn_powIndex hκ]
-  | setConstant o k =>
+  | set o k =>
     simp only [rowIn, rowOf, rawRow, setRow_toArray, setRowOf]
     simp
   | deref o1 o2 o3 =>

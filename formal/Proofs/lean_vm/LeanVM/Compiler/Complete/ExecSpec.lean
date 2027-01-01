@@ -115,7 +115,7 @@ def DynBufsPow (P : Core.Program) (T : Tree) : Prop :=
     ∃ e, e < 2 ^ 64 - 1 ∧ s.σ sz = ofK (g ^ e)
 
 /-- The `SET`s of the jump tables before `main`. -/
-def prologueOps {κ₀ : ℕ} (W : World κ₀) (op : Opcode) : ℕ := if op = .setConstant then W.slots.early else 0
+def prologueOps {κ₀ : ℕ} (W : World κ₀) (op : Opcode) : ℕ := if op = .set then W.slots.early else 0
 
 /-- The re-chosen run at the temporaries `ν`. -/
 noncomputable abbrev reT {κ₀ : ℕ} (W : World κ₀) (T : Tree) (ν : ℕ → FnId → Val → V → E) :
@@ -138,8 +138,8 @@ structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) (hdr 
   moded : ∀ ν, (reT W T ν).Moded W.core
   heapRuns : ∀ ν, HeapRunsIn W.core (reT W T ν) (2 ^ logMem (T.total W.fsB))
   dynBufs : ∀ ν, DynBufsPow W.core (reT W T ν)
-  budget : ∀ ν, W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
-    W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
+  budget : ∀ ν, W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .gfmul +
+    W.progCost keyed (reT W T ν) .set + W.progCost keyed (reT W T ν) .deref +
     W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.early ≤
     LeanVM.Prover.Exec.maxSteps
   ext : ∃ X : List Write, (∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧

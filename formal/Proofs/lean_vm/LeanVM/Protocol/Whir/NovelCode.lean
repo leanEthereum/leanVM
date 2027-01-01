@@ -14,7 +14,7 @@ import LeanVM.Parameters.Field
 /-!
 # The encoder's range
 
-The claims of Annex D Definition `def:enc` on the definitions of `NovelBasis`, for
+The claims of Annex B Definition `def:enc` on the definitions of `NovelBasis`, for
 `κ + R ≤ 64`: `enc_eq_evalOnPoints`, `range_enc` and `enc_injective`, from the message
 polynomials' span (`NovelSpan`).
 -/

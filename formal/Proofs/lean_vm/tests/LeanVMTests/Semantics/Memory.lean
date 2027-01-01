@@ -39,7 +39,7 @@ decoder tests need.
 
 /-! ### A program -/
 
-def i0 : LeanIsaInstruction := .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0 0)
+def i0 : LeanIsaInstruction := .set (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0 0)
 def i1 : LeanIsaInstruction := .xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def i2 : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def i3 : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
@@ -58,11 +58,11 @@ example : prog.fetch 0 = none := prog.fetch_zero
 
 /-! ### Opcodes -/
 
-#guard i0.opcode = .setConstant
+#guard i0.opcode = .set
 #guard i1.opcode = .xor
 #guard i2.opcode = .deref
 #guard i3.opcode = .jump
-#guard (LeanIsaInstruction.mulNative 1 g (addressOfIndex 2)).opcode = .mulNative
+#guard (LeanIsaInstruction.gfmul 1 g (addressOfIndex 2)).opcode = .gfmul
 
 /-! ### Equality -/
 
@@ -88,7 +88,7 @@ def kc (os : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
 #guard kc msg flagsA ≠ .keccak msg (addressOfIndex 9) (addressOfIndex 14) flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 3)
-#guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4) 0)
+#guard LeanIsaInstruction.set 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.set 1 (E.ofLimbs 1 (K.ofBits 4) 0)
 
 /-! ### The bytecode cap -/
 

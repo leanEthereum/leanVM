@@ -41,8 +41,8 @@ def offsetOf (x : K) : Except String Nat :=
 /-- An instruction of the statement's in offset form. -/
 def toOffset : LeanIsaInstruction → Except String OffsetInstruction
   | .xor a b c => return .xor (← offsetOf a) (← offsetOf b) (← offsetOf c)
-  | .mulNative a b c => return .mul (← offsetOf a) (← offsetOf b) (← offsetOf c)
-  | .setConstant o k =>
+  | .gfmul a b c => return .mul (← offsetOf a) (← offsetOf b) (← offsetOf c)
+  | .set o k =>
       return .set (← offsetOf o) (k.limb 0).lane.toNat (k.limb 1).lane.toNat (k.limb 2).lane.toNat
   | .deref a b c => return .deref (← offsetOf a) (← offsetOf b) (← offsetOf c)
   | .jump a b c => return .jump (← offsetOf a) (← offsetOf b) (← offsetOf c)
