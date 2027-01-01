@@ -1,0 +1,27 @@
+name: Install elan
+description: >
+  Install elan, of a fixed release checked against its SHA-256, with no default toolchain: each Lean
+  package's `lean-toolchain` names the Lean that elan installs for it. Linux runners only.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ELAN_VERSION: v4.5.0
+        # The SHA-256 of the release's archive for each runner architecture.
+        ELAN_SHA256_X64: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+        ELAN_SHA256_ARM64: bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695
+        ARCH: ${{ runner.arch }}
+      run: |
+        case "$RUNNER_OS/$ARCH" in
+          Linux/X64) target=x86_64-unknown-linux-gnu sha256=$ELAN_SHA256_X64 ;;
+          Linux/ARM64) target=aarch64-unknown-linux-gnu sha256=$ELAN_SHA256_ARM64 ;;
+          *) echo "::error::no elan archive for $RUNNER_OS/$ARCH"; exit 1 ;;
+        esac
+        dir=$(mktemp -d)
+        curl -sSfL -o "$dir/elan.tar.gz" "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-$target.tar.gz"
+        echo "$sha256  $dir/elan.tar.gz" | sha256sum -c -
+        tar -xzf "$dir/elan.tar.gz" -C "$dir"
+        "$dir/elan-init" -y --default-toolchain none --no-modify-path
+        rm -rf "$dir"
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"

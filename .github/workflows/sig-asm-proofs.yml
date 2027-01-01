@@ -138,12 +138,11 @@ jobs:
             formal/Bridge/.lake
           key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
           restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
-      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
-        with:
-          lake-package-directory: formal/Proofs/lean_sig_asm
-          use-github-cache: false
-          build: false
-      # They build small Lean projects, so they need the toolchain that `lean-action` installs.
+      - uses: ./.github/actions/install-elan
+      # The fetch installs the package's toolchain too, which the next step needs: it builds small Lean projects.
+      - name: Fetch Mathlib's build
+        working-directory: formal/Proofs/lean_sig_asm
+        run: lake exe cache get
       - name: Test the axiom footprint checker and the kernel replay
         run: |
           bash formal/tools/test-axiom-footprint.sh

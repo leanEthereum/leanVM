@@ -129,12 +129,11 @@ jobs:
             formal/Proofs/*/.lake/build
           key: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml', 'formal/Proofs/*/lean-toolchain', 'formal/Proofs/*/lake-manifest.json', 'formal/Proofs/*/lakefile.toml') }}-${{ hashFiles('formal/**/*.lean', 'formal/Bridge/rustc_vm/vm/asm/**', 'formal/Bridge/rustc_vm/ingest/**') }}
           restore-keys: lake-vm-asm-${{ runner.os }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml', 'formal/Proofs/*/lean-toolchain', 'formal/Proofs/*/lake-manifest.json', 'formal/Proofs/*/lakefile.toml') }}-
-      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
-        with:
-          lake-package-directory: formal/Proofs/lean_vm_asm
-          use-github-cache: false
-          build: false
-      # They build small Lean projects, so they need the toolchain that `lean-action` installs.
+      - uses: ./.github/actions/install-elan
+      # The fetch installs the package's toolchain too, which the next step needs: it builds small Lean projects.
+      - name: Fetch Mathlib's build
+        working-directory: formal/Proofs/lean_vm_asm
+        run: lake exe cache get
       - name: Test the axiom footprint checker and the kernel replay
         run: |
           bash formal/tools/test-axiom-footprint.sh
