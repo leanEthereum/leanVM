@@ -328,15 +328,19 @@ theorem cellsOfState_zero (odd : Bool) (c : Fin 12) :
   rw [limb_zero]
   cases odd <;> fin_cases c <;> fin_cases i <;> rfl
 
-/-- The cells of a state that a block is added to hold at most sixteen bytes: their top limbs are zero. -/
-theorem cellsOfState_limb2 (S : KeccakState) (odd : Bool) {c : Fin 12} (hc : c.val < 9) :
-    (cellsOfState S odd c).limb 2 = 0 := by
-  cases odd <;> fin_cases c <;> first | rfl | exact absurd hc (by decide)
-
 /-! ## A `KECCAK`'s input -/
 
 /-- Every one of a `KECCAK`'s twelve read words has a zero limb `2`, but words `9` and `10`, which hold three lanes. -/
 def TopsZero (cells : Fin 12 → E) : Prop := ∀ c : Fin 12, c.val ≠ 9 → c.val ≠ 10 → (cells c).limb 2 = 0
+
+/-- A state's cells hold at most sixteen bytes where a layout of cells says so. -/
+theorem topsZero_cellsOfState (S : KeccakState) (odd : Bool) : TopsZero (cellsOfState S odd) := by
+  intro c h9 h10
+  cases odd <;> fin_cases c <;> first | rfl | exact absurd rfl h9 | exact absurd rfl h10
+
+/-- The cells of a state that a block is added to have a zero limb `2`. -/
+theorem cellsOfState_limb2 (S : KeccakState) (odd : Bool) {c : Fin 12} (hc : c.val < 9) :
+    (cellsOfState S odd c).limb 2 = 0 := topsZero_cellsOfState S odd c (by omega) (by omega)
 
 /-- The bytes that twelve cells hold, lane by lane. -/
 theorem bytesOfWords_cells (odd : Bool) (cells : Fin 12 → E) :
