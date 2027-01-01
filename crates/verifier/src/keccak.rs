@@ -2,7 +2,7 @@
 //! committed states.
 //!
 //! The claim on the output weighs its bits. The VM's weighs its words ([`output_words`]), each a run of its bytes
-//! ([`WORD_BYTES`]).
+//! ([`OUTPUT_RUNS`]).
 //!
 //! A claim is a weighted sum of the bits of one state per segment: the weight of bit `j` of instance `i` of pack `y`
 //! in segment `m` is `eq(point, (y, m)) * weights[j] * mu[i]`. A pack is sixteen consecutive steps.
@@ -28,37 +28,62 @@ pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index.
 pub const LANE_BITS: usize = 5;
 
-/// The chunks of a state, its bytes 2 to 135, four a chunk but the last, of two.
-const CHUNKS: usize = 34;
-/// The first bytes of a state's heads, of two bytes each.
-const HEADS: [usize; 4] = [0, 8, 16, 32];
-/// The words a claim on the output weighs ([`WORD_BYTES`]).
-pub const OUTPUT_WORDS: usize = STATE_LANES + CHUNKS + HEADS.len() + 1;
-/// The run words, the input words that are runs of a slot's bits: the flags, bits of `F`, then the input's chunks and
-/// heads.
-pub const RUN_WORDS: usize = KECCAK_FLAGS + CHUNKS + HEADS.len();
-/// The input words: the run words, then the whole slots, the input lanes and the spare slots ([`whole_slot`]).
-pub const INPUT_WORDS: usize = RUN_WORDS + STATE_LANES + QKECCAK_SPARE;
-
-/// The bytes `[a, b)` of the output that each output word holds (§sec:tab-keccak): the lanes, the chunks, the heads and
-/// the tail, bytes 18 and 19. Of two words from one byte, the longer is first: the layout's `limb_words` relies on it.
-pub(crate) const WORD_BYTES: [(usize, usize); OUTPUT_WORDS] = {
-    let mut words = [(18, 20); OUTPUT_WORDS];
-    let mut w = 0;
-    while w < OUTPUT_WORDS - 1 {
-        words[w] = if w < STATE_LANES {
-            (8 * w, 8 * w + 8)
-        } else if w < STATE_LANES + CHUNKS {
-            let a = 4 * (w - STATE_LANES) + 2;
-            (a, if a + 4 < 136 { a + 4 } else { 136 })
-        } else {
-            let a = HEADS[w - STATE_LANES - CHUNKS];
-            (a, a + 2)
+/// The runs of a state's bytes `[a, b)`, but the lanes, that are output words and input words (§sec:tab-keccak): the
+/// chunks, bytes 2 to 135, four a chunk but the last, of two, then the heads.
+pub const KECCAK_RUNS: [(usize, usize); 38] = {
+    let mut runs = [(0, 0); 38];
+    let mut r = 0;
+    while r < runs.len() {
+        runs[r] = match r {
+            0..33 => (4 * r + 2, 4 * r + 6),
+            33 => (134, 136),
+            _ => [(0, 2), (8, 10), (16, 18), (32, 34)][r - 34],
         };
-        w += 1;
+        r += 1;
     }
-    words
+    runs
 };
+/// The bytes of the output that each output word holds: the lanes, [`KECCAK_RUNS`], then the tail.
+pub const OUTPUT_RUNS: [(usize, usize); STATE_LANES + KECCAK_RUNS.len() + 1] = {
+    let mut runs = [(18, 20); STATE_LANES + KECCAK_RUNS.len() + 1];
+    let mut r = 0;
+    while r < STATE_LANES + KECCAK_RUNS.len() {
+        runs[r] = match r {
+            0..STATE_LANES => slot_run(r),
+            _ => KECCAK_RUNS[r - STATE_LANES],
+        };
+        r += 1;
+    }
+    runs
+};
+/// The bytes of q_keccak's slots, eight a slot, that each input word past the flags holds: [`KECCAK_RUNS`], then whole
+/// slots, the input lanes (lane `l` is slot `l`) and the spare slots.
+pub const INPUT_RUNS: [(usize, usize); KECCAK_RUNS.len() + STATE_LANES + QKECCAK_SPARE] = {
+    let mut runs = [(0, 0); KECCAK_RUNS.len() + STATE_LANES + QKECCAK_SPARE];
+    let mut r = 0;
+    while r < runs.len() {
+        runs[r] = if r < KECCAK_RUNS.len() {
+            KECCAK_RUNS[r]
+        } else if r < KECCAK_RUNS.len() + STATE_LANES {
+            slot_run(r - KECCAK_RUNS.len())
+        } else {
+            slot_run(r - KECCAK_RUNS.len() - STATE_LANES + QKECCAK_SLOTS)
+        };
+        r += 1;
+    }
+    runs
+};
+/// The bytes of a whole slot, or lane.
+const fn slot_run(slot: usize) -> (usize, usize) {
+    (8 * slot, 8 * slot + 8)
+}
+
+/// The words a claim on the output weighs.
+pub const OUTPUT_WORDS: usize = OUTPUT_RUNS.len();
+/// The run words, the input words that are runs of a slot's bits: the flags, bits of `F`, then [`KECCAK_RUNS`].
+pub const RUN_WORDS: usize = KECCAK_FLAGS + KECCAK_RUNS.len();
+/// The input words: the flags, then [`INPUT_RUNS`].
+pub const INPUT_WORDS: usize = KECCAK_FLAGS + INPUT_RUNS.len();
 
 /// A word's run of bits: `len` bits of `slot` (a lane, or a committed slot of q_keccak) from bit `from`, placed at bit
 /// `to` of the word.
@@ -70,7 +95,7 @@ pub struct Window {
     pub to: usize,
 }
 
-/// The windows of the word holding the state's bytes `[from, to)`, at most eight, from its byte 0.
+/// The windows of the word holding the slots' bytes `[from, to)`, at most eight, from its byte 0.
 fn byte_windows((from, to): (usize, usize)) -> Vec<Window> {
     let lane_end = to.min(from / 8 * 8 + 8);
     let runs = [(from, lane_end), (lane_end, to)].into_iter().filter(|(a, b)| a < b);
@@ -85,17 +110,17 @@ fn byte_windows((from, to): (usize, usize)) -> Vec<Window> {
 
 /// Output word `w`'s windows over the output's lanes.
 pub fn output_word_windows(w: usize) -> Vec<Window> {
-    byte_windows(WORD_BYTES[w])
+    byte_windows(OUTPUT_RUNS[w])
 }
 
-/// Writes to `words` the state's first words past its lanes, as many as it holds.
+/// Writes to `words` the words holding the runs `runs`, of at most four bytes, of the state's bytes.
 #[inline(always)]
-fn write_runs(lanes: &[u64; STATE_LANES], words: &mut [u64]) {
+fn write_runs(lanes: &[u64; STATE_LANES], runs: &[(usize, usize)], words: &mut [u64]) {
     let mut bytes = [0; 8 * STATE_LANES];
     for (to, lane) in bytes.as_chunks_mut().0.iter_mut().zip(lanes) {
         *to = lane.to_le_bytes();
     }
-    for (word, &(from, to)) in words.iter_mut().zip(&WORD_BYTES[STATE_LANES..]) {
+    for (word, &(from, to)) in words.iter_mut().zip(runs) {
         let run = u32::from_le_bytes(bytes[from..from + 4].try_into().unwrap());
         *word = u64::from(run) & ((1 << (8 * (to - from))) - 1);
     }
@@ -105,23 +130,12 @@ fn write_runs(lanes: &[u64; STATE_LANES], words: &mut [u64]) {
 pub fn output_words(output: &[u64; STATE_LANES]) -> [u64; OUTPUT_WORDS] {
     let mut words = [0; OUTPUT_WORDS];
     words[..STATE_LANES].copy_from_slice(output);
-    write_runs(output, &mut words[STATE_LANES..]);
+    write_runs(output, &OUTPUT_RUNS[STATE_LANES..], &mut words[STATE_LANES..]);
     words
 }
 
 /// q_keccak's slot holding the KECCAK flag word `F`: the spare slots carry the table's head columns in order.
 pub const FLAG_SLOT: usize = QKECCAK_SLOTS + KECCAK_FLAG_COL - KECCAK_HEAD_AT;
-
-/// The slot input word `v` is whole, past the run words: input lane `l` is slot `l`, and spare slot `k` slot
-/// `QKECCAK_SLOTS + k`.
-pub const fn whole_slot(v: usize) -> usize {
-    let k = v - RUN_WORDS;
-    if k < STATE_LANES {
-        k
-    } else {
-        QKECCAK_SLOTS + k - STATE_LANES
-    }
-}
 
 /// Input word `v`'s windows over q_keccak's slots.
 pub fn input_word_windows(v: usize) -> Vec<Window> {
@@ -132,13 +146,7 @@ pub fn input_word_windows(v: usize) -> Vec<Window> {
             len: 1,
             to: 0,
         }],
-        KECCAK_FLAGS..RUN_WORDS => byte_windows(WORD_BYTES[STATE_LANES + v - KECCAK_FLAGS]),
-        _ => vec![Window {
-            slot: whole_slot(v),
-            from: 0,
-            len: 64,
-            to: 0,
-        }],
+        _ => byte_windows(INPUT_RUNS[v - KECCAK_FLAGS]),
     }
 }
 
@@ -148,7 +156,7 @@ pub fn run_words(lanes: &[u64; STATE_LANES], flags: u64) -> [u64; RUN_WORDS] {
     for (v, word) in words[..KECCAK_FLAGS].iter_mut().enumerate() {
         *word = flags >> v & 1;
     }
-    write_runs(lanes, &mut words[KECCAK_FLAGS..]);
+    write_runs(lanes, &KECCAK_RUNS, &mut words[KECCAK_FLAGS..]);
     words
 }
 

@@ -3,7 +3,7 @@
 use crate::bytecode::Bytecode;
 use crate::field::{E, K};
 use crate::hash::{STATE_LANES, keccak_f};
-use crate::keccak::{INPUT_WORDS, KeccakShape, OUTPUT_WORDS, RUN_WORDS, WORD_BYTES, output_words};
+use crate::keccak::{INPUT_RUNS, INPUT_WORDS, KeccakShape, OUTPUT_RUNS, OUTPUT_WORDS, RUN_WORDS, output_words};
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
 use crate::whir::INITIAL_FOLDING_FACTOR;
 use crate::{VerifierError, require};
@@ -467,26 +467,27 @@ impl KeccakFlags {
     }
 }
 
-/// The output words whose sum, each times `x^shift`, is limb `i` of the word holding the output's bytes `[a, b)`, as
-/// pairs `(word, shift)`: from each byte on, the longest that fits. An input limb is the same sum over the input.
-fn limb_words((a, b): (usize, usize), i: usize) -> Vec<(usize, u64)> {
+/// The columns whose sum, each times `x^shift`, is limb `i` of the word holding the bytes `[a, b)` of a state, as pairs
+/// `(column, shift)`: from each byte on, the longest of `runs` that fits, run `r` being column `first + r`.
+fn limb_columns(first: usize, runs: &[(usize, usize)], (a, b): (usize, usize), i: usize) -> Vec<(usize, u64)> {
     let from = a + 8 * i;
     let to = b.min(from + 8);
-    let (mut words, mut at) = (Vec::new(), from);
+    let (mut columns, mut at) = (Vec::new(), from);
     while at < to {
-        let fits = |&(start, end): &(usize, usize)| start == at && end <= to;
-        let w = WORD_BYTES.iter().position(fits).expect("a limb is a sum of words");
-        words.push((w, 8 * (at - from) as u64));
-        at = WORD_BYTES[w].1;
+        let fits = |&r: &usize| runs[r].0 == at && runs[r].1 <= to;
+        let longest = (0..runs.len()).filter(fits).max_by_key(|&r| runs[r].1);
+        let r = longest.expect("a limb is a sum of runs");
+        columns.push((first + r, 8 * (at - from) as u64));
+        at = runs[r].1;
     }
-    words
+    columns
 }
 
-/// Word `k` of a row, its limbs `Σ flag·limb` over `layouts`, each a flag's column and the layout's sizes: with exactly
-/// one flag set, the word in that flag's layout. `column` gives the column of an output word, or of the input's word of
-/// the same bytes. Words 9 to 12 are the same in every layout that has them, and take no flag.
-fn selected_word(layouts: &[(usize, &[usize])], k: usize, column: impl Fn(usize) -> usize) -> [Form; 3] {
-    let limb = |sizes, i| (limb_words(word_run(sizes, k), i).into_iter()).map(|(w, shift)| (column(w), shift));
+/// Word `k` of a row, its limbs `Σ flag·limb` over `layouts`, each a flag's column and the layout's sizes, the limbs
+/// from the columns of `runs`, which start at `first` ([`limb_columns`]): with exactly one flag set, the word in that
+/// flag's layout. Words 9 to 12 are the same in every layout that has them, and take no flag.
+fn selected_word(layouts: &[(usize, &[usize])], k: usize, first: usize, runs: &[(usize, usize)]) -> [Form; 3] {
+    let limb = |sizes, i| limb_columns(first, runs, word_run(sizes, k), i).into_iter();
     std::array::from_fn(|i| match k {
         0..KECCAK_O9 => Form::sum(
             (layouts.iter()).flat_map(|&(flag, sizes)| limb(sizes, i).map(move |(c, shift)| prod(flag, c, shift))),
@@ -502,25 +503,25 @@ fn flushes_keccak() -> Flushes {
     let offsets = KECCAK_O0_COL..=KECCAK_O0_COL + KECCAK_O9;
     let operands = offsets.chain([o_out, flag_word]).map(|i| col(i, 0));
     flushes.bytecode(pc, KECCAK_CNT_BC, OP_KECCAK, operands.collect());
-    // The words read, each flag's column with its layout. The input's lanes follow its chunks and heads.
-    let input = |w: usize| match w.checked_sub(STATE_LANES) {
-        None => KECCAK_IN + w,
-        Some(run) => KECCAK_INW + KECCAK_FLAGS + run,
-    };
+    // The words read, each flag's column with its layout.
     let layouts: Vec<_> = (KECCAK_INW..)
         .zip(KECCAK_INPUT_LAYOUTS.iter().map(|sizes| &sizes[..]))
         .collect();
     for c in 0..KECCAK_WORDS {
         let o = c.min(KECCAK_O9);
         let address = prod(fp, KECCAK_O0_COL + o, (c - o) as u64);
-        flushes.memory(address, KECCAK_CNT + c, &selected_word(&layouts, c, input));
+        flushes.memory(
+            address,
+            KECCAK_CNT + c,
+            &selected_word(&layouts, c, KECCAK_INW + KECCAK_FLAGS, &INPUT_RUNS),
+        );
     }
     // The words written. Every layout writes word 0, and a word past the layout's is cancelled.
     for k in 0..KECCAK_WORDS {
         let layouts: Vec<_> = ((KECCAK_INW + KECCAK_FLAG_OUTPUT..).zip(KECCAK_OUTPUT_LAYOUTS))
             .filter(|(_, sizes)| k < sizes.len())
             .collect();
-        let values = selected_word(&layouts, k, |w| KECCAK_OUT + w);
+        let values = selected_word(&layouts, k, KECCAK_OUT, &OUTPUT_RUNS);
         let (address, count) = (prod(fp, o_out, k as u64), KECCAK_CNT + KECCAK_WORDS + k);
         if k == 0 {
             flushes.memory(address, count, &values);
