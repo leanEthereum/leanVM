@@ -5,7 +5,7 @@ use super::*;
 pub use crate::witness::StackShape;
 use std::mem::MaybeUninit;
 use verifier::Placement;
-use verifier::layout::{GLOBAL_COLUMN_BASES, OP_KECCAK, stacked_placements, table_log_heights};
+use verifier::layout::{GLOBAL_COLUMN_BASES, KECCAK_FLAGS, OP_KECCAK, stacked_placements, table_log_heights};
 
 // The program is public: it rides the bytecode blocks as `Coord::Public`, and only its execution counts are committed.
 /// The Keccak reduction's committed states `q_keccak`, `2^(SLOT_LOG + τ)` words for `2^τ` steps: the one copy of the
@@ -66,7 +66,7 @@ impl Witness {
     /// One read-only view per column, in global column order: the window into the stack for a committed column or a
     /// KECCAK input word that is a whole slot of `q_keccak`, the private buffer for another virtual column.
     pub(crate) fn columns(&self) -> Vec<&[F64]> {
-        use verifier::keccak::{INPUT_WORDS, RUN_WORDS, whole_slot};
+        use verifier::keccak::{INPUT_RUNS, INPUT_WORDS, RUN_WORDS};
         use verifier::layout::KECCAK_INW;
         let (q_keccak, _) = self.layout.window(QKECCAK);
         let steps = 1 << self.layout.taus[OP_KECCAK];
@@ -78,7 +78,8 @@ impl Witness {
             *column = word;
         }
         for v in RUN_WORDS..INPUT_WORDS {
-            keccak[KECCAK_INW + v] = &self.q[q_keccak + whole_slot(v) * steps..][..steps];
+            let slot = INPUT_RUNS[v - KECCAK_FLAGS].0 / 8;
+            keccak[KECCAK_INW + v] = &self.q[q_keccak + slot * steps..][..steps];
         }
         cols
     }

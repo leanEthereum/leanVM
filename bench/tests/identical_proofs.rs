@@ -292,7 +292,6 @@ fn model_program(cases: &[Case]) -> Program {
         let b = base(i);
         prog.push(Op::Keccak {
             o: std::array::from_fn(|k| b + k as u32),
-            o9: b + 9,
             out: b + 13,
             flags: c.flags,
         });
@@ -325,8 +324,7 @@ fn keccak_row_reading_one_cell_many_times_proves_identically() {
     // Words 9 to 12 are cells 10 to 13: cell 10 is word 8, zero.
     prog.extend((11..14).map(|o| set(o, [0; 3])));
     prog.push(Op::Keccak {
-        o: [2, 3, 4, 5, 6, 10, 10, 9, 10],
-        o9: 10,
+        o: [2, 3, 4, 5, 6, 10, 10, 9, 10, 10],
         out: 20,
         flags: KeccakFlags { input: 2, output: 9 },
     });
@@ -343,8 +341,7 @@ fn keccak_faults_are_reported_in_one_order() {
             k: E::new(1, 1, 1),
         },
         Op::Keccak {
-            o: [2; 9],
-            o9: (1 << 28) - 1,
+            o: [2, 2, 2, 2, 2, 2, 2, 2, 2, (1 << 28) - 1],
             out: 40,
             flags: KeccakFlags { input: 0, output: 0 },
         },
@@ -391,8 +388,7 @@ fn keccak_rows_breaking_a_read_are_refused_identically() {
         );
     }
     let keccak = Op::Keccak {
-        o: [3; 9],
-        o9: 12,
+        o: [3; 10],
         out: 20,
         flags: KeccakFlags { input: 0, output: 15 },
     };

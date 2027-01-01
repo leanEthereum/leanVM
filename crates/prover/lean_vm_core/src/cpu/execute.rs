@@ -1369,30 +1369,28 @@ pub(super) fn walk<M: Machine>(
                     pc += 1;
                 }
             }
-            Op::Keccak { .. } => {
+            Op::Keccak { o, out, flags } => {
                 use crate::keccak::ROW_CELLS;
-                let k = isa::KeccakOp::of(&op);
-                let fl = k.flags;
                 // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
                 // A word not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
                 let mut reads = [[0; 3]; isa::KECCAK_WORDS];
                 let mut cells = [0u32; isa::KECCAK_WORDS];
                 for (c, cell) in cells.iter_mut().enumerate() {
-                    let (offset, step) = k.cell_parts(c);
-                    *cell = at(at(fp, offset)?, step)?;
+                    let i = c.min(isa::KECCAK_O9);
+                    *cell = at(at(fp, o[i])?, (c - i) as u32)?;
                 }
                 for (c, read) in reads.iter_mut().enumerate() {
                     let (word, count) = m.read(cells[c]);
                     (*read, r[c]) = (word.to_limbs(), count);
                 }
                 let mut lanes =
-                    isa::keccak_input(fl.input, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
+                    isa::keccak_input(flags.input, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_steps.push(lanes);
                 primitives::hash::keccak_f(&mut lanes);
                 // The written words' counts follow the reads'.
-                let base = at(fp, k.out())?;
-                for (j, word) in isa::keccak_writes(fl.output, &lanes).enumerate() {
+                let base = at(fp, out)?;
+                for (j, word) in isa::keccak_writes(flags.output, &lanes).enumerate() {
                     r[isa::KECCAK_WORDS + j] = m.put_counted(at(base, j as u32)?, F192::from_limbs(word))?;
                 }
                 m.row(Table::Keccak, keccak.len());
