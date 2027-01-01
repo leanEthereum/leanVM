@@ -25,7 +25,7 @@ doc = false
 
 # Each group of targets is a feature, all on by default, so a group builds alone.
 [features]
-default = ["isa", "soundness", "decoders", "aggregation", "kernels", "liveness", "schemes", "diff", "concurrency"]
+default = ["isa", "soundness", "decoders", "aggregation", "kernels", "liveness", "schemes", "diff", "concurrency", "deep"]
 # Random and edge-case bytecode straight into the VM: every valid run must prove, verify, and prove alike in every tier.
 isa = ["lean_vm_core/fuzzing"]
 # A malicious prover: mutated proofs, forged transcript messages, wrong statements.
@@ -38,6 +38,8 @@ aggregation = ["dep:lean_vm"]
 kernels = ["dep:sha3"]
 # Honest inputs past the other groups' caps: leanPCS at every size, recursion trees, the largest layouts, large programs.
 liveness = ["dep:lean_vm"]
+# Deep liveness hunts, one region of the prover per submodule.
+deep = ["liveness", "isa", "aggregation"]
 # leanXMSS, leanSPHINCS and leanVRF: keys at small parameters sign and verify, byte forms round-trip.
 schemes = ["dep:sha3", "dep:lean_vrf"]
 # The public API from several threads at once, over many calls in one process, and around `setup` and the memory

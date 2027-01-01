@@ -8,6 +8,8 @@ pub mod aggregation;
 pub mod concurrency;
 #[cfg(feature = "decoders")]
 pub mod decoders;
+#[cfg(feature = "deep")]
+pub mod deep;
 #[cfg(feature = "diff")]
 pub mod diff;
 #[cfg(feature = "isa")]
@@ -36,6 +38,8 @@ pub fn all() -> Vec<&'static Target> {
     all.extend(kernels::TARGETS);
     #[cfg(feature = "liveness")]
     all.extend(liveness::TARGETS);
+    #[cfg(feature = "deep")]
+    all.extend(deep::targets());
     #[cfg(feature = "schemes")]
     all.extend(schemes::TARGETS);
     #[cfg(feature = "diff")]
