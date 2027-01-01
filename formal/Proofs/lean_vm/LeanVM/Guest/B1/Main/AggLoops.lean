@@ -22,7 +22,7 @@ import Mathlib.Tactic.IntervalCases
 # `aggregate_claims`' callees, completely
 
 A permutation's outputs are the words of the cells it reads, so each holds at the honest words:
-the rows hold pointers to the thirteen cells of their sponges' states.
+the rows hold pointers to the twelve cells of their sponges' states.
 
 * `l26_iff`, `l27_iff`: an iteration of `aggregate_claims_loop1` (the records of `bc_chain`) and
   of `aggregate_claims_loop2` (the weights) is its condition, as `vc` computes it.
@@ -285,7 +285,7 @@ theorem l27_complete {m : ℕ} (hm0 : 0 < m) {lf lc pt1 ch w lam : E}
 
 /-! ## `batch_sumcheck__L23` -/
 
-/-- **`batch_sumcheck__L23`, completely**: from a pointer to the cells `8..12` of `S`, on the `23`
+/-- **`batch_sumcheck__L23`, completely**: from a pointer to the cells `8..11` of `S`, on the `23`
 rounds' words at `msgs`, `bsRun`'s challenges at `point` and a run of its last state at `p'`,
 returning `p'` and `bsRun`'s claim. -/
 theorem bs_complete {rounds : List (E × E)} (hl : rounds.length = 23)

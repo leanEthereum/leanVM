@@ -205,9 +205,10 @@ const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 20);
 /// One leanSPHINCS signature's witness: its claim's hint ([`lean_sphincs_claim_hint`]), `R`, the digest's bits no
 /// window reads, each layer's counter, its four bytes as the encoding's input holds them, the index's parts and the
 /// windows that spell it in the exponent, each FORS leaf index's halves in the exponent; each FORS tree's secret,
-/// siblings and the address words of its leaf and lower nodes, less its low half's bits; then per layer, bottom first, the
-/// path's siblings, the key's stream, its codeword's digits in the exponent and every chain's start; then the top
-/// windows' parts of the address words below them, the level in the top one's. The FORS key's stream is not hinted: the trees' top nodes write it.
+/// siblings and the address words of its leaf and lower nodes, less its low half's bits; then per layer, bottom
+/// first, the path's siblings, the key's stream, its codeword's digits in the exponent and every chain's start; then
+/// the top windows' parts of the address words below them, the level in the top one's. The FORS key's stream is not
+/// hinted: the trees' top nodes write it.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
@@ -292,7 +293,7 @@ pub(super) fn lean_sphincs_hints_at(
         ),
     ];
     for (ch, (&s, tree)) in leaves.iter().zip(sig_fors(sig)).enumerate() {
-        let high = (ch << FORS_HEIGHT | s / half * half) as u64;
+        let high = ((ch << FORS_HEIGHT) + s / half * half) as u64;
         hints.push(("sp_fors", vec![bytes_word(tree.secret())]));
         hints.push(("sp_fors_sibs", value_words(tree.path())));
         hints.push((
