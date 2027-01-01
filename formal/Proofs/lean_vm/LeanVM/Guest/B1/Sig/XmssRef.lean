@@ -181,8 +181,8 @@ def xNodeCmd (w b s : ℕ) : Cmd XName :=
   if b / 2 ^ (s - 1) % 2 = 0 then thNode xC0 xTt (xNodeAddr w b s) cur sib [xNode z] 0
   else thNode xC0 xTt (xNodeAddr w b s) sib cur [xNode z] 0
 
-/-- `lx_window`'s writes before `his[w]`: window `w`'s eight nodes in arm `b`, then, but for window `0`, the pins of the `q`
-cells of window `w`, its part of the address words of the nodes below it. -/
+/-- `lx_window`'s writes before `his[w]`: window `w`'s eight nodes in arm `b`, then, but for window `0`, the pins of
+the `q` cells of window `w`, its part of the address words of the nodes below it. -/
 def lxLevels (w b : ℕ) : List (Cmd XName) :=
   unroll 1 9 (fun s => [xNodeCmd w b s]) ++
     (if w = 0 then [] else

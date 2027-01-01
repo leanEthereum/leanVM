@@ -31,15 +31,17 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open Sphincs.OverPermutation (AddressType chain chunks tweakableHash wotsPublicKeyFromSignature)
+open HashSig (HashInput address valueBytes)
 
 @[expose] public section
 
 variable {rd : Reader} {ρ : LName → E}
 
 /-- **A chain's end** is the walk from its digit, from the value the signature carries. -/
-theorem sl_chain_walk {P : HashSig.HashInput} {l tree leaf i : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf)
+theorem sl_chain_walk {P : HashInput} {l tree leaf i : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf)
     (hi : i < 256) (hd : spDigit ρ i ≤ spSteps) (hs : Cmd.SatList rd ρ (slChain i (spDigit ρ i))) :
-    slEnd ρ i = kWalk (fun j => P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.chain leaf i j)
+    slEnd ρ i = kWalk (fun j => P ++ address l tree AddressType.chain leaf i j)
       (spDigit ρ i) (spSteps - spDigit ρ i) (spChainValue ρ i) := by
   rw [spChainValue, slEnd]
   exact wotsChain_sound (c0 := lv .c0) (tc := lv .t) (val := slVal i (spDigit ρ i)) (st := fun k => lv (.st k)) hd
@@ -47,9 +49,9 @@ theorem sl_chain_walk {P : HashSig.HashInput} {l tree leaf i : ℕ} (hc : HashWo
 
 /-- **A chain reaches its end**: from the value the signature carries at its digit, leanSPHINCS's
 `chain` reaches the end the key reads. -/
-theorem sl_chain_end {P : HashSig.HashInput} {l tree leaf i : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf)
+theorem sl_chain_end {P : HashInput} {l tree leaf i : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf)
     (hi : i < 256) (hk : spDigit ρ i < 16) (hs : Cmd.SatList rd ρ (slChain i (spDigit ρ i))) :
-    Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
+    Id.run (chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
       slEnd ρ i := by
   have hd : spDigit ρ i ≤ spSteps := Nat.le_of_lt_succ hk
   have e := sp_chain_kWalk hc.len l tree leaf i (spSteps - spDigit ρ i) (spDigit ρ i) _ (length_spChainValue ρ i)
@@ -69,15 +71,15 @@ theorem sl_key (hs : Cmd.SatList rd ρ slKey) :
 counter is below `2^32`, the layer's WOTS+C signature (the counter and the chains' values the call reads)
 on the signed value reaches the leaf the call returns. -/
 theorem sl_sound (hs : Cmd.SatList rd ρ spLayerRef.body) (hctr : ∃ n < 2 ^ 32, ρ .ctr = word n 0)
-    {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
-    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
+    {P : HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
+    Id.run (wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
         (wordValue (ρ .m)) (spCounterBytes (ρ .ctr) ++ spChainBytes ρ)) = some (wordValue (ρ .leaf)) := by
   obtain ⟨hdig, hsum, harm⟩ := sl_digits_sound hs hctr hc
   have hlen := length_spCounterBytes (ρ .ctr)
-  have hchunks : Sphincs.OverPermutation.chunks (spChainBytes ρ) HashSig.valueBytes = (List.range spV).map (spChainValue ρ) :=
+  have hchunks : chunks (spChainBytes ρ) valueBytes = (List.range spV).map (spChainValue ρ) :=
     chunks_flatMap (by decide) (length_spChainValue ρ) _
   have hends : Id.run (((List.range spV).map fun i => (spChainValue ρ i, i)).mapM fun (value, i) =>
-      Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i value
+      chain (m := Id) keccakF1600 P l tree leaf i value
         (((List.range spV).map (spDigit ρ)).getD i 0) (Sphincs.chainLength - 1)) =
       (List.range spV).map (slEnd ρ) := by
     rw [mapM_id, List.map_map]
@@ -85,17 +87,17 @@ theorem sl_sound (hs : Cmd.SatList rd ρ spLayerRef.body) (hctr : ∃ n < 2 ^ 32
     have hi := List.mem_range.mp hi
     have hgd : ((List.range spV).map (spDigit ρ)).getD i 0 = spDigit ρ i := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]; rfl
-    show Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) _ 15) = _
+    show Id.run (chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) _ 15) = _
     rw [hgd]
     exact sl_chain_end hc (by simp only [spV] at hi; omega) (harm i hi).1 (harm i hi).2
-  have hkey : wordValue (ρ .leaf) = Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P
-      (HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf)
+  have hkey : wordValue (ρ .leaf) = Id.run (tweakableHash (m := Id) keccakF1600 P
+      (address l tree AddressType.wotsPublicKey leaf)
       ((List.range spV).map (slEnd ρ)).flatten) := by
     simp only [spLayerRef, Cmd.satList_append] at hs
     rw [sl_key hs.2, (sl_rowPk hc).2, ← List.flatMap_def]
     rfl
   rw [hkey, ← hends, ← zipIdx_map_range, ← hchunks]
-  unfold Sphincs.OverPermutation.wotsPublicKeyFromSignature
+  unfold wotsPublicKeyFromSignature
   rw [List.take_left' hlen, List.drop_left' hlen]
   simp only [Id.run_bind, Id.run_map, hdig, hsum, ne_eq, not_true_eq_false, ↓reduceIte]
 

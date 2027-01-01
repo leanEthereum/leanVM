@@ -19,10 +19,10 @@ import Mathlib.Tactic.Ring
 Word `1` of a hash of `verify_lean_sphincs` sums the claim's hint, constants and the hinted pieces of the
 index. When the pieces are an index's (`IdxHx`: its two lower leaves and the parts of its top leaf), it is
 the number `addrWord1` of the layer, the tree and the key pair (`tc0_eval`, `tk0_eval` and the like), so that words
-`0` and `1` are a layer's at its position in the index (`layer_key_words`, `layer_tree_words`). Word `2` of a node is its arm's constant plus the hinted words of the windows
-above: `forsLow_a` for a FORS tree, `topA` for the top layer's path. A digest cell's
-accumulator is the sum of the steps' constants (`spAccTerm_eval`). Both directions read these: a verifying run's
-pieces are an index's (`sp_hx_idx`), and so are an honest prover's (`shHx_idx`).
+`0` and `1` are a layer's at its position in the index (`layer_key_words`, `layer_tree_words`). Word `2` of a node is
+its arm's constant plus the hinted words of the windows above: `forsLow_a` for a FORS tree, `topA` for the top layer's
+path. A digest cell's accumulator is the sum of the steps' constants (`spAccTerm_eval`). Both directions read these: a
+verifying run's pieces are an index's (`sp_hx_idx`), and so are an honest prover's (`shHx_idx`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -30,6 +30,7 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
   LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation (AddressType)
 
 @[expose] public section
 
@@ -224,12 +225,12 @@ theorem sp_position2 {I : ℕ} (h : I < 2 ^ 30) : Sphincs.position I 2 = (0, I /
 `0`, the top tree `0`. -/
 def spTb (l : ℕ) : Tm SphName := if l = 2 then .add (spH 4) (kn (2 ^ 33)) else spTc l
 
-theorem spTreeType_eq : spTreeType = Sphincs.OverPermutation.AddressType.tree * 2 ^ 104 := by
-  simp only [spTreeType, Sphincs.OverPermutation.AddressType.tree]
+theorem spTreeType_eq : spTreeType = AddressType.tree * 2 ^ 104 := by
+  simp only [spTreeType, AddressType.tree]
   decide +kernel
 
 theorem spTl_eval (l : ℕ) :
-    (spTl l).eval ρ = (spTb l).eval ρ + wordN (Sphincs.OverPermutation.AddressType.tree * 2 ^ 104) := by
+    (spTl l).eval ρ = (spTb l).eval ρ + wordN (AddressType.tree * 2 ^ 104) := by
   rw [← spTreeType_eq]
   unfold spTl spTb
   split <;> rfl

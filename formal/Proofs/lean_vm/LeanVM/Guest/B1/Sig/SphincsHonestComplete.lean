@@ -23,12 +23,14 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value LeanVM.Protocol.Verifier
+open Sphincs.OverPermutation (verifyWithKeccak)
+open HashSig (Message)
 
 @[expose] public section
 
 section Complete
 
-variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
+variable {pk : Sphincs.PublicKey} {m : Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
 /-- **The FORS windows at the honest words** are exponents below the arm count. -/
 theorem sph_honest_fw : ∀ i < 2 * spTrees, ∃ k < spArms, sphHonest pk m σ rd bb p (.fw i) = gpow k := by
@@ -47,7 +49,7 @@ theorem verify_lean_sphincs_complete_honest {C : CallRel} {σ' : Val}
     (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
     (hbbL : ∀ v < 256, LoadHolds rd bb v (word v 0))
     (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))))
-    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true)
+    (hv : verifyWithKeccak pk m σ = true)
     (hcall : ∀ l < 3, (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p))
     (hsg : p = σ' sphSigner) (hbb : bb = σ' sphBb)
     (hp : HonestPops (sphHonest pk m σ rd bb p) pk m σ) :

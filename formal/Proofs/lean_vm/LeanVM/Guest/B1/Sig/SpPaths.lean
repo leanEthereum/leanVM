@@ -32,6 +32,8 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation (AddressType climb treeNode)
+open HashSig (address)
 
 @[expose] public section
 
@@ -55,7 +57,7 @@ theorem spPath_step {l n z idx tree bit : ℕ} {top : E} {P : List UInt8} {a o :
     (ho : o.eval ρ = if z + 1 = n then top else (spCur l (z + 1)).eval ρ)
     (hn : (spNode (spTl l) a bit (spCur l z) (sv (.sib l z)) [o] 0).Sat rd ρ) :
     spPathVal ρ l n top (z + 1) =
-      kstep (P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
+      kstep (P ++ address l tree AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
         (nodeOrder (idx / 2 ^ z % 2) (spPathVal ρ l n top z) (spSibVal ρ l z)) := by
   have h := (spNode_one_iff.mp hn).2.2
   rw [spPathVal, ← ho, h, wordValue_valueWord (length_kstep _ _), ha, spTl_eval, (hc.row (by decide) hz _).2, hbit,
@@ -65,9 +67,9 @@ theorem spPath_step {l n z idx tree bit : ℕ} {top : E} {P : List UInt8} {a o :
 /-- A path from its call's leaf to its top climbs, when its nodes step. -/
 theorem spPath_climb {l n idx tree : ℕ} {top : E} {P : List UInt8} (hP : P.length = 20) (hn : 0 < n)
     (h : ∀ z < n, spPathVal ρ l n top (z + 1) =
-      kstep (P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
+      kstep (P ++ address l tree AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
         (nodeOrder (idx / 2 ^ z % 2) (spPathVal ρ l n top z) (spSibVal ρ l z))) :
-    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l tree)
+    Id.run (climb (treeNode (m := Id) keccakF1600 P l tree)
       (wordValue (ρ (.leaf l))) idx ((List.range n).map (spSibVal ρ l))) = wordValue top := by
   have e := climb_kstep (sib := spSibVal ρ l) (cur := spPathVal ρ l n top) (index := idx) hP n
     (fun _ _ => length_wordValue _) (fun _ _ => length_wordValue _) h
@@ -83,7 +85,7 @@ theorem spPath_climb {l n idx tree : ℕ} {top : E} {P : List UInt8} (hP : P.len
 next layer signs. -/
 theorem sp_low_arm {l b tree : ℕ} {P : List UInt8}
     (hc : HashWords (spC0.eval ρ) ((spTb l).eval ρ) P l tree 0) (hs : Cmd.SatList rd ρ (spLowArm l b)) :
-    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P l tree)
+    Id.run (climb (treeNode (m := Id) keccakF1600 P l tree)
         (wordValue (ρ (.leaf l))) b ((List.range 5).map (spSibVal ρ l))) =
       wordValue (ρ (.signed (l + 1))) := by
   have hs := ((Cmd.satList_append _ _).mp hs).1
@@ -130,7 +132,7 @@ theorem spTop_node {w b r z idx tree : ℕ} {P : List UInt8} (hr : r < spTopN w)
     (hz : z < 20) (ha : (spTopA w b (z + 1) r).eval ρ = wordN (adrsW (z + 1) (idx / 2 ^ (z + 1))))
     (hbit : b / 2 ^ r % 2 = idx / 2 ^ z % 2) :
     spPathVal ρ 2 20 (spRoot.eval ρ) (z + 1) =
-      kstep (P ++ HashSig.address 2 tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
+      kstep (P ++ address 2 tree AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
         (nodeOrder (idx / 2 ^ z % 2) (spPathVal ρ 2 20 (spRoot.eval ρ) z) (spSibVal ρ 2 z)) := by
   subst hzz
   refine spPath_step hz hc (by omega) ha hbit ?_ (spTopArm_node hr hs)
@@ -143,7 +145,7 @@ are, to the key's root. -/
 theorem sp_top_path {P : List UInt8} {top : ℕ} (ht : top < 2 ^ 20)
     (hc : HashWords (spC0.eval ρ) ((spTb 2).eval ρ) P 2 0 0)
     (hs : ∀ w < 3, Cmd.SatList rd ρ (spTopArm w (top / 2 ^ (7 * w) % 2 ^ (7 - w / 2)))) :
-    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P 2 0)
+    Id.run (climb (treeNode (m := Id) keccakF1600 P 2 0)
         (wordValue (ρ (.leaf 2))) top ((List.range 20).map (spSibVal ρ 2))) =
       wordValue (spRoot.eval ρ) := by
   refine spPath_climb hc.len (by norm_num) fun z hz => ?_

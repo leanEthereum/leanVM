@@ -41,7 +41,7 @@ open HashSig (HashInput valueBytes ofBigEndian address)
 /-- **Keccak-256 of a message shorter than a block**, in `Id`: the digest of one permutation of
 its padded block. -/
 theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
-    Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 data) =
+    Id.run (keccak (m := Id) keccakF1600 data) =
       digestBytes (digestOf (keccakF1600 (xorRate zeroState (padBlock data)))) := by
   rw [← keccak256_one data h]
   rfl
@@ -49,7 +49,7 @@ theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
 /-- **`Th(P, ADRS, x)` is one step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
 theorem sp_th_kstep {P adr x : HashInput} (h : (P ++ adr ++ x).length < 136) :
     Id.run (tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
-  show (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
+  show (Id.run (keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
   rw [sp_keccak_one _ h, kstep, outputValue_eq_take]
   rfl
 
@@ -92,7 +92,7 @@ theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : H
     Id.run (digits (m := Id) keccakF1600 P layer tree leaf M counter) =
       (List.range chainCount).map (nibble (outputValue (keccakF1600 (xorRate zeroState
         (padBlock (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)))))) := by
-  show (List.range chainCount).map (fun i => ofBigEndian (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600
+  show (List.range chainCount).map (fun i => ofBigEndian (Id.run (keccak (m := Id) keccakF1600
     (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter))) / 2 ^ (256 - 4 * (i + 1)) % 16) = _
   rw [sp_keccak_one _ h]
   generalize keccakF1600 (xorRate zeroState _) = o

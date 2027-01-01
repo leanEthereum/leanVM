@@ -19,8 +19,8 @@ import Common.LeanXmss.Codec
 
 Every hash of the verifier is the first 20 bytes of Keccak-256 of a message shorter than a block
 (`kstep pre x`, over the prefix `pre = P ‖ address`: a chain step, a node) or of the one-time key's
-80 values (`kHash`: the message digest, the leaf). `xmss_verify_iff_rows` (on a key and the fields' signature) and `xmss_verify_iff_bytes` (on the
-key's and the signature's bytes) say `verifyWithKeccak` holds exactly when
+80 values (`kHash`: the message digest, the leaf). `xmss_verify_iff_rows` (on a key and the fields' signature) and
+`xmss_verify_iff_bytes` (on the key's and the signature's bytes) say `verifyWithKeccak` holds exactly when
 
 * the digest `D` is the first 20 bytes of Keccak-256 of the 124-byte digest input
   (`xDigestBytes`) and its bytes' digit sums add to the target `160`;

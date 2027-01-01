@@ -94,7 +94,9 @@ theorem finRange_map_val {α : Type} (n : ℕ) (g : ℕ → α) :
   List.ext_getElem (by simp) fun i h1 h2 ↦ by simp
 
 /-- The digest, as bytes. -/
-theorem xdD_digest : littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) =
+theorem xdD_digest :
+    littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m
+      sig.fields.randomizer)) =
     xdD pk e m sig := by
   have h := xmssDigest_bytes pk.fields.parameter pk.fields.root e sig.fields m
   refine h.trans ?_
@@ -102,13 +104,15 @@ theorem xdD_digest : littleEndianBytes 20 (Id.run (Fields.messageDigest (m := Id
   rfl
 
 theorem xdDigit_eq (i : ChainIndex) :
-    (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i).val =
+    (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m
+      sig.fields.randomizer)) i).val =
       xDigit (xdD pk e m sig) i.val := by
   exact (digestDigits_xDigit _ i).trans (congrArg (fun L ↦ xDigit L i.val) (xdD_digest pk e m sig))
 
 theorem xdEnd_eq (i : ChainIndex) :
     littleEndianBytes 20 (Id.run (Fields.recoverChain (m := Id) keccakF1600 pk.fields.parameter e i
-      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m sig.fields.randomizer)) i)
+      (digestDigits (Id.run (Fields.messageDigest (m := Id) keccakF1600 pk.fields.parameter pk.fields.root e m
+        sig.fields.randomizer)) i)
       (sig.fields.chainValues i))) = xdEnd pk e m sig i.val := by
   rw [← xEnd_recover, xdDigit_eq, pk_parameter_bytes, sig_value_bytes]
   rfl

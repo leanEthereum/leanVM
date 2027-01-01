@@ -25,12 +25,14 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
   LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation (AddressType treeNode verifyWithKeccak)
+open HashSig (Message address)
 
 @[expose] public section
 
 section Hyper
 
-variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E} {l : ℕ}
+variable {pk : Sphincs.PublicKey} {m : Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E} {l : ℕ}
 
 /-! ## The layers' positions -/
 
@@ -45,11 +47,11 @@ theorem shHeight_low {l : ℕ} (hl : l < 2) : shHeight l = 5 := by unfold shHeig
 /-! ## What a verifying signature gives the paths -/
 
 /-- The layers' keys are values and the top path reaches the key's root. -/
-structure HyperOk (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) : Prop where
+structure HyperOk (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) : Prop where
   key : ∀ l < 3, (shKey pk m σ l).length = 20
   root : shPathNode pk m σ 2 20 = shRoot pk
 
-theorem hyperOk_of_verify (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) : HyperOk pk m σ := by
+theorem hyperOk_of_verify (hv : verifyWithKeccak pk m σ = true) : HyperOk pk m σ := by
   obtain ⟨hw, hr⟩ := sph_verify_parts hv
   exact ⟨fun l hl => length_shKey_of (hw l hl), hr⟩
 
@@ -61,11 +63,11 @@ theorem length_shPathNode (hk : (shKey pk m σ l).length = 20) (z : ℕ) :
   · exact length_tweakableHash _ _ _
 
 theorem shPathNode_kstep {l z : ℕ} (hl : l < 3) (hk : (shKey pk m σ l).length = 20) (hz : z < shHeight l) :
-    shPathNode pk m σ l (z + 1) = kstep (shP pk ++ HashSig.address l (shTreeL pk m σ l)
-      Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (shLeafL pk m σ l / 2 ^ (z + 1)))
+    shPathNode pk m σ l (z + 1) = kstep (shP pk ++ address l (shTreeL pk m σ l)
+      AddressType.tree 0 (z + 1) (shLeafL pk m σ l / 2 ^ (z + 1)))
       (if shLeafL pk m σ l / 2 ^ z % 2 = 0 then shPathNode pk m σ l z ++ shPathSib σ l z
         else shPathSib σ l z ++ shPathNode pk m σ l z) := by
-  show Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (z + 1) _ _) = _
+  show Id.run (treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (z + 1) _ _) = _
   refine treeNode_kstep length_shP _ _ _ _ ?_
   have h1 := length_shPathNode (z := z) hk
   have h2 := length_shPathSib (σ := σ) hl hz
@@ -93,8 +95,8 @@ theorem pathNode_row {l z : ℕ} (hl : l < 3) (hk : (shKey pk m σ l).length = 2
   obtain ⟨z, rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩
   have h20 := shHeight_le l
   rw [Nat.add_sub_cancel] at hbit ⊢
-  refine node_sat (by rw [ha, spTl_eval]; exact (sh_tree_words hl).row (by decide) (by omega) _) (length_shPathNode hk z)
-    (length_shPathSib hl (by omega)) (spCur_eval l z) rfl (.inl rfl) rfl ?_
+  refine node_sat (by rw [ha, spTl_eval]; exact (sh_tree_words hl).row (by decide) (by omega) _)
+    (length_shPathNode hk z) (length_shPathSib hl (by omega)) (spCur_eval l z) rfl (.inl rfl) rfl ?_
   rw [List.map_cons, List.map_nil, ho, shPathNode_kstep hl hk (by omega), hbit]
   rfl
 
@@ -278,7 +280,7 @@ theorem topMatch_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
 
 /-- **The hypertree holds** at the honest words of a verifying signature, given each layer's call
 (`sp_layer`, proved apart): the lower layers' and the top layer's path dispatches. -/
-theorem spLayers_sat (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true)
+theorem spLayers_sat (hv : verifyWithKeccak pk m σ = true)
     (hcall : ∀ l < 3, (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p)) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) spLayers := by
   have h := hyperOk_of_verify hv

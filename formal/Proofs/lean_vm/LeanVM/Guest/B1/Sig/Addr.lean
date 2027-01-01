@@ -25,9 +25,9 @@ The guest's words are words of numbers (`wordN n`, `eOfNat192 n`), and a sum of 
 numbers' `XOR` (`eOfNat192_xor`). Word `0` is the number of `P`'s first sixteen bytes (`word0_bytes`),
 word `1` is `addrWord1` (`addrWord1_bytes`; a type's constant adds to it, `addType`) and word `2` is
 `adrs_words(w2, w3)`, `adrsW` (`adrsW_bytes`): with these numbers the prefix is `P ‖ address`
-(`thPre_adr`): what `HashWords` gives of the words of any hash of a key pair. `be4 v`, the number of `v`'s four bytes big endian, is additive over `XOR` (`be4_xor`), so
-the pieces of an index that the arms and the hints hand over add up to it (`wordN_adrsW_add`,
-`nodeAddr_word`).
+(`thPre_adr`): what `HashWords` gives of the words of any hash of a key pair. `be4 v`, the number of `v`'s four bytes
+big endian, is additive over `XOR` (`be4_xor`), so the pieces of an index that the arms and the hints hand over add up
+to it (`wordN_adrsW_add`, `nodeAddr_word`).
 -/
 
 namespace LeanVM.Guest.B1.Sig

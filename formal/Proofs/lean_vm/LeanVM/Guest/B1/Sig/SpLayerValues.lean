@@ -19,7 +19,8 @@ import Mathlib.Tactic.NormNum
 
 In a layer's call (a valuation `ρl` of `LName`): chain `i`'s digit is the arm its dispatch takes
 (`spDigit`), and chain `i`'s value is the signature's: its hinted start, or at its top digit, which the
-call does not walk, the end the key reads in its stream (`spChainValue`). The counter's four bytes are its word's (`spCounterBytes`).
+call does not walk, the end the key reads in its stream (`spChainValue`). The counter's four bytes are its word's
+(`spCounterBytes`).
 
 The call's words `c0` and `t` spell `P ‖ ADRS` (`HashWords`), so the encoding's, the key's and each chain
 step's prefixes are the scheme's (`sl_rowE`, `sl_rowPk`, `HashWords.row_chain`).
@@ -29,6 +30,8 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation (AddressType)
+open HashSig (HashInput address)
 
 @[expose] public section
 
@@ -49,7 +52,7 @@ noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
 def spCounterBytes (ctr : E) : List UInt8 := firstBytes 4 ctr
 
 /-- Layer `l`'s chains' values. -/
-noncomputable def spChainBytes (ρl : LName → E) : HashSig.HashInput :=
+noncomputable def spChainBytes (ρl : LName → E) : HashInput :=
   (List.range Sphincs.chainCount).flatMap fun i => spChainValue ρl i
 
 theorem length_spChainValue (ρl : LName → E) (i : ℕ) : (spChainValue ρl i).length = 20 := by
@@ -83,25 +86,25 @@ theorem spCounterBytes_low {cb : List UInt8} (h : cb.length = 4) : spCounterByte
 
 /-! ## The prefixes -/
 
-theorem spEncType_eq : spEncType = Sphincs.OverPermutation.AddressType.encoding * 2 ^ 104 := by
-  simp only [spEncType, Sphincs.OverPermutation.AddressType.encoding]
+theorem spEncType_eq : spEncType = AddressType.encoding * 2 ^ 104 := by
+  simp only [spEncType, AddressType.encoding]
   decide +kernel
 
-theorem spPkType_eq : spPkType = Sphincs.OverPermutation.AddressType.wotsPublicKey * 2 ^ 104 := by
-  simp only [spPkType, Sphincs.OverPermutation.AddressType.wotsPublicKey]
+theorem spPkType_eq : spPkType = AddressType.wotsPublicKey * 2 ^ 104 := by
+  simp only [spPkType, AddressType.wotsPublicKey]
   decide +kernel
 
 /-- **The encoding row's first three words** hold `P ‖ ADRS(encoding)`. -/
-theorem sl_rowE {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
+theorem sl_rowE {ρ : LName → E} {P : HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
     ThHolds (ρ .c0) (ρ .t + wordN spEncType) 0 ∧ thPre (ρ .c0) (ρ .t + wordN spEncType) 0 =
-      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf := by
+      P ++ address l tree AddressType.encoding leaf := by
   rw [spEncType_eq]
   exact hc.row_zero (by decide)
 
 /-- **The key's first three words** hold `P ‖ ADRS(WOTS_PK)`. -/
-theorem sl_rowPk {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
+theorem sl_rowPk {ρ : LName → E} {P : HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
     ThHolds (ρ .c0) (ρ .t + wordN spPkType) 0 ∧ thPre (ρ .c0) (ρ .t + wordN spPkType) 0 =
-      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf := by
+      P ++ address l tree AddressType.wotsPublicKey leaf := by
   rw [spPkType_eq]
   exact hc.row_zero (by decide)
 

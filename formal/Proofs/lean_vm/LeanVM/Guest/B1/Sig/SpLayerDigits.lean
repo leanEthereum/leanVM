@@ -38,6 +38,8 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open Sphincs.OverPermutation (digits)
+open HashSig (HashInput)
 
 @[expose] public section
 
@@ -159,8 +161,8 @@ theorem list_sum_range (f : ℕ → ℕ) : ∀ n, ((List.range n).map f).sum = �
 digits leanSPHINCS derives from the signed value and the signature's counter are the arms the dispatches
 take, they sum to the target, and each arm's chain holds. -/
 theorem sl_digits_sound (hs : Cmd.SatList rd ρ spLayerRef.body) (hctr : ∃ n < 2 ^ 32, ρ .ctr = word n 0)
-    {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
-    Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 P l tree leaf (wordValue (ρ .m))
+    {P : HashInput} {l tree leaf : ℕ} (hc : HashWords (ρ .c0) (ρ .t) P l tree leaf) :
+    Id.run (digits (m := Id) keccakF1600 P l tree leaf (wordValue (ρ .m))
         (spCounterBytes (ρ .ctr))) = (List.range spV).map (spDigit ρ) ∧
       ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
       ∀ i < spV, spDigit ρ i < 16 ∧ Cmd.SatList rd ρ (slChain i (spDigit ρ i)) := by

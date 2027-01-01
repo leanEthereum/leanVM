@@ -34,27 +34,30 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
   LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation (AddressType chain chunks digits forsNode messageDigestInput treeNode
+  wotsPublicKeyFromSignature)
+open HashSig (Message address bigEndian ofBigEndian valueBytes)
 
 @[expose] public section
 
-variable (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature)
+variable (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature)
 
 /-! ## The digest -/
 
 /-- The key's `P` and root, the signature's bytes and its randomizer, the message. -/
-def shP : List UInt8 := pk.bytes.toList.take HashSig.valueBytes
-def shRoot : List UInt8 := pk.bytes.toList.drop HashSig.valueBytes
+def shP : List UInt8 := pk.bytes.toList.take valueBytes
+def shRoot : List UInt8 := pk.bytes.toList.drop valueBytes
 def shSig : List UInt8 := σ.bytes.toList
-def shR : List UInt8 := (shSig σ).take HashSig.valueBytes
+def shR : List UInt8 := (shSig σ).take valueBytes
 def shMsg : List UInt8 := m.bytes.toList
 
 /-- `H_msg`'s input and its digest. -/
-def shInput : List UInt8 := Sphincs.OverPermutation.messageDigestInput (shR σ) (shP pk) (shRoot pk) (shMsg m)
+def shInput : List UInt8 := messageDigestInput (shR σ) (shP pk) (shRoot pk) (shMsg m)
 def shDigest : List UInt8 := digestBytes (keccak256 (shInput pk m σ))
 
 /-- The first 27 bytes of the digest as one number, and its fields (`spE`, `spN`): the steps'
 values. -/
-def shT : ℕ := HashSig.ofBigEndian ((shDigest pk m σ).take 27)
+def shT : ℕ := ofBigEndian ((shDigest pk m σ).take 27)
 def shKv (s : ℕ) : ℕ := shT pk m σ / 2 ^ spE s % 2 ^ spN s
 
 /-- The index and the FORS leaf indices the digest spells. -/
@@ -96,23 +99,23 @@ def shHeight (l : ℕ) : ℕ := if l = 2 then 20 else 5
 
 /-- FORS tree `ch`'s opening: its secret, then its siblings. -/
 def shOpen (ch : ℕ) : List UInt8 :=
-  (Sphincs.OverPermutation.chunks (((shSig σ).drop HashSig.valueBytes).take
-    (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes)))
-    ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes)).getD ch []
-def shSec (ch : ℕ) : List UInt8 := (shOpen σ ch).take HashSig.valueBytes
+  (chunks (((shSig σ).drop valueBytes).take
+    (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * valueBytes)))
+    ((Sphincs.forsTreeHeight + 1) * valueBytes)).getD ch []
+def shSec (ch : ℕ) : List UInt8 := (shOpen σ ch).take valueBytes
 def shFsib (ch z : ℕ) : List UInt8 :=
-  (Sphincs.OverPermutation.chunks ((shOpen σ ch).drop HashSig.valueBytes) HashSig.valueBytes).getD z []
+  (chunks ((shOpen σ ch).drop valueBytes) valueBytes).getD z []
 
 /-- FORS tree `ch`'s node `z`. -/
 def shFors (ch z : ℕ) : List UInt8 :=
-  climbAt (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch)
-    (Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch 0
+  climbAt (forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch)
+    (Id.run (forsNode (m := Id) keccakF1600 (shP pk) (shTreeL pk m σ 0) (shLeafL pk m σ 0) ch 0
       (shS pk m σ ch) (shSec σ ch))) (shS pk m σ ch) (shFsib σ ch) z
 
 /-- The FORS trees' roots, the FORS key's input `P ‖ ADRS ‖ roots` and the FORS key. -/
 def shRoots : List (List UInt8) := (List.range Sphincs.forsTreeCount).map fun ch => shFors pk m σ ch 10
 def shKeyInput : List UInt8 :=
-  shP pk ++ HashSig.address 0 (shTreeL pk m σ 0) Sphincs.OverPermutation.AddressType.forsRoots (shLeafL pk m σ 0) ++
+  shP pk ++ address 0 (shTreeL pk m σ 0) AddressType.forsRoots (shLeafL pk m σ 0) ++
     (shRoots pk m σ).flatten
 def shForsKey : List UInt8 := kHash (shKeyInput pk m σ)
 
@@ -120,31 +123,31 @@ def shForsKey : List UInt8 := kHash (shKeyInput pk m σ)
 
 /-- Layer `l`'s part of the signature: its WOTS+C signature, then its path. -/
 def shPart (l : ℕ) : List UInt8 :=
-  let layers := (shSig σ).drop (HashSig.valueBytes +
-    Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))
-  let lower := 4 + Sphincs.chainCount * HashSig.valueBytes + 5 * HashSig.valueBytes
+  let layers := (shSig σ).drop (valueBytes +
+    Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * valueBytes))
+  let lower := 4 + Sphincs.chainCount * valueBytes + 5 * valueBytes
   [layers.take lower, (layers.drop lower).take lower, layers.drop (2 * lower)].getD l []
 
 /-- Layer `l`'s path's sibling `z`. -/
 def shPathSib (l z : ℕ) : List UInt8 :=
-  (Sphincs.OverPermutation.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * HashSig.valueBytes))
-    HashSig.valueBytes).getD z []
+  (chunks ((shPart σ l).drop (4 + Sphincs.chainCount * valueBytes))
+    valueBytes).getD z []
 
 /-- The leaf layer `l`'s WOTS+C signature reaches from the value `M` it signs. -/
 def shKeyOf (l : ℕ) (M : List UInt8) : List UInt8 :=
-  (Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
-    (shLeafL pk m σ l) M ((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes)))).getD []
+  (Id.run (wotsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
+    (shLeafL pk m σ l) M ((shPart σ l).take (4 + Sphincs.chainCount * valueBytes)))).getD []
 
 /-- The value layer `l` signs: the FORS key, then the root each layer below reaches. -/
 def shSigned : ℕ → List UInt8
   | 0 => shForsKey pk m σ
-  | l + 1 => climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l))
+  | l + 1 => climbAt (treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l))
       (shKeyOf pk m σ l (shSigned l)) (shLeafL pk m σ l) (shPathSib σ l) (shHeight l)
 
 /-- Layer `l`'s key (its leaf) and its path's node `z`. -/
 def shKey (l : ℕ) : List UInt8 := shKeyOf pk m σ l (shSigned pk m σ l)
 def shPathNode (l z : ℕ) : List UInt8 :=
-  climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)) (shKey pk m σ l)
+  climbAt (treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)) (shKey pk m σ l)
     (shLeafL pk m σ l) (shPathSib σ l) z
 
 /-! ## The hints -/
@@ -155,12 +158,12 @@ def shRndE (j : ℕ) : E := [Prover.cellOfBytes ((shR σ).take 16), Prover.lowBy
 
 /-- Layer `l`'s digits (the codeword's) and its chains' ends, which its key's stream holds. -/
 def shDigits (l : ℕ) : List ℕ :=
-  Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l)
+  Id.run (digits (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l)
     (shSigned pk m σ l) ((shPart σ l).take 4))
 def shEnds (l : ℕ) : List (List UInt8) :=
-  (Sphincs.OverPermutation.chunks (((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes)).drop 4)
-    HashSig.valueBytes).zipIdx.map fun (v, i) =>
-    Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l) i v
+  (chunks (((shPart σ l).take (4 + Sphincs.chainCount * valueBytes)).drop 4)
+    valueBytes).zipIdx.map fun (v, i) =>
+    Id.run (chain (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l) i v
       ((shDigits pk m σ l).getD i 0) (Sphincs.chainLength - 1))
 
 /-- Layer `l`'s counter (`sp_ctr`), its four bytes in `K`. -/
@@ -170,7 +173,7 @@ def shCtrE (l : ℕ) : E := Prover.lowBytesWord ((shPart σ l).take 4)
 def shHxE (j : ℕ) : E :=
   ([Prover.lowWord (shL0 pk m σ), Prover.lowWord (shL1 pk m σ)] ++ Prover.spTopWindows.flatMap fun w =>
     let v := Prover.spTopBits (shTop pk m σ) w
-    let kp := HashSig.bigEndian 4 v
+    let kp := bigEndian 4 v
     [Prover.treeWord (v * 2 ^ 5), Prover.treeWord v,
       Prover.lowBytesWord (List.replicate 7 0 ++ [kp.getD 1 0]),
       Prover.lowBytesWord [kp.getD 2 0, kp.getD 3 0]]).getD j 0
@@ -218,17 +221,17 @@ section Facts
 
 variable {pk m σ}
 
-theorem length_shP : (shP pk).length = 20 := by simp [shP, HashSig.valueBytes]
-theorem length_shRoot : (shRoot pk).length = 20 := by simp [shRoot, HashSig.valueBytes]
+theorem length_shP : (shP pk).length = 20 := by simp [shP, valueBytes]
+theorem length_shRoot : (shRoot pk).length = 20 := by simp [shRoot, valueBytes]
 theorem length_shMsg : (shMsg m).length = 40 := by simp [shMsg]
 theorem length_shSig : (shSig σ).length = 6772 := by
   simp only [shSig, Vector.length_toList]
   decide
 theorem length_shR : (shR σ).length = 20 := by
-  simp only [shR, List.length_take, length_shSig, HashSig.valueBytes]; rfl
+  simp only [shR, List.length_take, length_shSig, valueBytes]; rfl
 
 /-- The numbers of the claim's hint. -/
-abbrev shHint (pk : Sphincs.PublicKey) (m : HashSig.Message) : Hint := .ofBytes (shRoot pk) (shP pk) (shMsg m)
+abbrev shHint (pk : Sphincs.PublicKey) (m : Message) : Hint := .ofBytes (shRoot pk) (shP pk) (shMsg m)
 
 /-- The number of `R`'s last four bytes. -/
 def shRn (σ : Sphincs.Signature) : ℕ := leNat ((shR σ).drop 16)
@@ -254,26 +257,26 @@ theorem lowWord_eq' {n : ℕ} (h : n < 2 ^ 64) : Prover.lowWord n = eOfNat192 n 
 
 theorem treeWord_eq (v : ℕ) : Prover.treeWord v = eOfNat192 (2 ^ 8 * be4 v) := by
   have hv := be4_lt v
-  have h5 : (0 :: HashSig.bigEndian 4 v).length ≤ 8 := by simp
+  have h5 : (0 :: bigEndian 4 v).length ≤ 8 := by simp
   rw [Prover.treeWord_low, lowBytesWord_eq_leNat, List.take_of_length_le h5, leNat_cons,
     leNat_bigEndian_four, word_eq0 (by simp; omega)]
   simp
 
 theorem lowBytes_hi (v : ℕ) :
-    Prover.lowBytesWord [0, 0, 0, 0, 0, 0, 0, (HashSig.bigEndian 4 v)[1]] =
+    Prover.lowBytesWord [0, 0, 0, 0, 0, 0, 0, (bigEndian 4 v)[1]] =
       eOfNat192 (v / 2 ^ 16 % 256 * 2 ^ 56) := by
   rw [lowBytesWord_eq_leNat]
-  simp [HashSig.bigEndian, List.range_succ, leNat]
+  simp [bigEndian, List.range_succ, leNat]
   rw [word_eq0]
   · congr 1
     omega
   · omega
 
 theorem lowBytes_lo (v : ℕ) :
-    Prover.lowBytesWord [(HashSig.bigEndian 4 v)[2], (HashSig.bigEndian 4 v)[3]] =
+    Prover.lowBytesWord [(bigEndian 4 v)[2], (bigEndian 4 v)[3]] =
       eOfNat192 (v / 2 ^ 8 % 256 + v % 256 * 2 ^ 8) := by
   rw [lowBytesWord_eq_leNat]
-  simp [HashSig.bigEndian, List.range_succ, leNat]
+  simp [bigEndian, List.range_succ, leNat]
   rw [word_eq0]
   · congr 1
     omega
@@ -286,7 +289,7 @@ theorem shIndex_lt : shIndex pk m σ < 2 ^ 30 := by
   have h22 := leNat_lt (((shDigest pk m σ).drop 22).take 4)
   have h26 := ((shDigest pk m σ).getD 26 0).toNat_lt
   simp only [shIndex, spMdOf]
-  have := Nat.mod_lt (HashSig.ofBigEndian (((shDigest pk m σ).drop 22).take 4)) (show 2 ^ 25 > 0 by positivity)
+  have := Nat.mod_lt (ofBigEndian (((shDigest pk m σ).drop 22).take 4)) (show 2 ^ 25 > 0 by positivity)
   have h5 := Nat.mod_lt ((shDigest pk m σ).getD 26 0).toNat (show 2 ^ 5 > 0 by positivity)
   omega
 
@@ -295,9 +298,6 @@ theorem shL1_lt : shL1 pk m σ < 32 := by unfold shL1; omega
 theorem shTop_lt : shTop pk m σ < 2 ^ 20 := by
   have := shIndex_lt (pk := pk) (m := m) (σ := σ)
   unfold shTop; omega
-
-theorem shIndex_eq : shIndex pk m σ = shTop pk m σ * 2 ^ 10 + shL1 pk m σ * 2 ^ 5 + shL0 pk m σ := by
-  unfold shTop shL1 shL0; omega
 
 /-- **A lower layer's leaf** is its window of the index. -/
 theorem shLeafL_low {l : ℕ} (hl : l < 2) : shLeafL pk m σ l = shWin pk m σ l := by
@@ -334,7 +334,8 @@ theorem shHx_idx : IdxHx (sphHonest pk m σ rd bb p) (shL0 pk m σ) (shL1 pk m �
 
 /-- **A layer's key's words** `0` and `1` hold `P ‖ ADRS` of its position. -/
 theorem sh_key_words {l : ℕ} (hl : l < 3) :
-    HashWords ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p)) ((spTk l).eval (sphHonest pk m σ rd bb p)) (shP pk) l
+    HashWords ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p)) ((spTk l).eval (sphHonest pk m σ rd bb p))
+      (shP pk) l
       (shTreeL pk m σ l) (shLeafL pk m σ l) := by
   have h := layer_key_words (ρ := sphHonest pk m σ rd bb p) (shHint_words (pk := pk) (m := m)) shHint_ok shIndex_lt
     shHx_idx hl
@@ -342,7 +343,8 @@ theorem sh_key_words {l : ℕ} (hl : l < 3) :
 
 /-- **A layer's path's words** `0` and `1`, its key pair zero. -/
 theorem sh_tree_words {l : ℕ} (hl : l < 3) :
-    HashWords ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p)) ((spTb l).eval (sphHonest pk m σ rd bb p)) (shP pk) l
+    HashWords ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p)) ((spTb l).eval (sphHonest pk m σ rd bb p))
+      (shP pk) l
       (shTreeL pk m σ l) 0 := by
   have h := layer_tree_words (ρ := sphHonest pk m σ rd bb p) (shHint_words (pk := pk) (m := m)) shHint_ok shIndex_lt
     shHx_idx hl

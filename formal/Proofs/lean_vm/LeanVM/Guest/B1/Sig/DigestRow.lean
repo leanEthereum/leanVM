@@ -67,7 +67,8 @@ theorem digestRow_iff {h : Hint} {hv : ℕ → E} {r : E} {rn : ℕ} (hw : h.Wor
     simp only [length_leBytes, List.length_append, List.length_cons, List.length_replicate] at this
     omega
   have hlen : D.length = 120 + tl.length := by
-    simp only [hD, List.length_append, length_cellBytes, length_leBytes, length_pBytes, length_rootBytes, length_msgBytes]
+    simp only [hD, List.length_append, length_cellBytes, length_leBytes, length_pBytes, length_rootBytes,
+      length_msgBytes]
   obtain ⟨e1, e2, e3, e5, e6, e7⟩ := hw.gdg_eq ho hrn (f := f) (T := T)
   have hclose : WordHolds 8 (word (2 ^ 63) 0) ∧ firstBytes 8 (word (2 ^ 63) 0) = List.replicate 7 0 ++ [0x80] := by
     decide +kernel

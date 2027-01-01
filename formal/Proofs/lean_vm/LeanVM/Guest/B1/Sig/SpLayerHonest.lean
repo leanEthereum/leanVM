@@ -32,6 +32,8 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
+open Sphincs.OverPermutation (AddressType chain chunks digits keccak)
+open HashSig (address ofBigEndian valueBytes)
 
 @[expose] public section
 
@@ -49,7 +51,7 @@ structure SlData where
 namespace SlData
 
 /-- The bytes of a WOTS+C signature: the counter's, then the chains' values'. -/
-abbrev wotsBytes : ℕ := 4 + Sphincs.chainCount * HashSig.valueBytes
+abbrev wotsBytes : ℕ := 4 + Sphincs.chainCount * valueBytes
 
 variable (D : SlData)
 
@@ -65,17 +67,17 @@ def ctr : List UInt8 := D.wots.take 4
 
 /-- The digits of what the key signs under the counter. -/
 def digits : List ℕ :=
-  Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed D.ctr)
+  Id.run (digits (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed D.ctr)
 
 /-- Digit `i`. -/
 def d (i : ℕ) : ℕ := D.digits.getD i 0
 
 /-- The chains' values. -/
-def values : List (List UInt8) := Sphincs.OverPermutation.chunks (D.wots.drop 4) HashSig.valueBytes
+def values : List (List UInt8) := chunks (D.wots.drop 4) valueBytes
 
 /-- Chain `i`'s value after `k` steps from its digit. -/
 def chainAt (i k : ℕ) : List UInt8 :=
-  Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 D.P D.layer D.tree D.leaf i (D.values.getD i [])
+  Id.run (chain (m := Id) keccakF1600 D.P D.layer D.tree D.leaf i (D.values.getD i [])
     (D.d i) (D.d i + k))
 
 /-- Chain `i`'s end, the value the key reads. -/
@@ -83,12 +85,12 @@ def endAt (i : ℕ) : List UInt8 := D.chainAt i (spSteps - D.d i)
 
 /-- The chains' ends, as `Prover.sphincsLayer` computes them. -/
 def ends : List (List UInt8) :=
-  D.values.zipIdx.map fun (v, i) => Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 D.P D.layer D.tree
+  D.values.zipIdx.map fun (v, i) => Id.run (chain (m := Id) keccakF1600 D.P D.layer D.tree
     D.leaf i v (D.digits.getD i 0) (Sphincs.chainLength - 1))
 
 /-- The key's input: `P`, the key's address and the ends. -/
 def keyInput : List UInt8 :=
-  D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.wotsPublicKey D.leaf ++ D.ends.flatten
+  D.P ++ address D.layer D.tree AddressType.wotsPublicKey D.leaf ++ D.ends.flatten
 
 /-- The key the layer reaches: the truncated hash of its input. -/
 def key : List UInt8 := kHash D.keyInput
@@ -109,16 +111,16 @@ theorem ctr_length (hsig : wotsBytes ≤ D.sig.length) : D.ctr.length = 4 := by
 
 theorem values_eq (hsig : wotsBytes ≤ D.sig.length) :
     D.values = (List.range 40).map fun i => ((D.wots.drop 4).drop (20 * i)).take 20 := by
-  simp only [values, Sphincs.OverPermutation.chunks, HashSig.valueBytes, List.length_drop, wots_length hsig,
+  simp only [values, chunks, valueBytes, List.length_drop, wots_length hsig,
     wotsBytes, Sphincs.chainCount]
 
 theorem value_length (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) : (D.values.getD i []).length = 20 := by
   rw [values_eq hsig, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
-  simp [wots_length hsig, wotsBytes, Sphincs.chainCount, HashSig.valueBytes]; omega
+  simp [wots_length hsig, wotsBytes, Sphincs.chainCount, valueBytes]; omega
 
 theorem digits_eq : D.digits = (List.range 40).map fun i =>
-    HashSig.ofBigEndian (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (D.P ++
-      HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
+    ofBigEndian (Id.run (keccak (m := Id) keccakF1600 (D.P ++
+      address D.layer D.tree AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
       2 ^ (256 - 4 * (i + 1)) % 16 := rfl
 
 theorem d_lt (i : ℕ) : D.d i < 16 := by
@@ -128,8 +130,8 @@ theorem d_lt (i : ℕ) : D.d i < 16 := by
   · rw [List.getElem?_eq_none (by simp; omega)]; decide
 
 theorem chainAt_walk (hP : D.P.length = 20) (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
-    D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
-      Sphincs.OverPermutation.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) :=
+    D.chainAt i k = kWalk (fun j => D.P ++ address D.layer D.tree
+      AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) :=
   sp_chain_kWalk hP _ _ _ _ k _ _ (value_length hsig hi)
 
 theorem chainAt_length (hP : D.P.length = 20) (hsig : wotsBytes ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
@@ -242,15 +244,15 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : ∀ i < 256, 
       show ∑ j ∈ Finset.range _, _ = _
       rw [Nat.sub_add_cancel (Nat.pos_of_ne_zero h0)]).symm
   -- the encoding's value
-  have hXlen : (D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++
+  have hXlen : (D.P ++ address D.layer D.tree AddressType.encoding D.leaf ++ D.signed ++
       D.ctr).length < 136 := by simp [hP, hMl, hctr]
-  set o := kstep (D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf)
+  set o := kstep (D.P ++ address D.layer D.tree AddressType.encoding D.leaf)
     (D.signed ++ D.ctr) with ho
   have hdig : ∀ i < spV, D.d i = nibble o i := by
     intro i hi
     have hn := sp_digits_nibbles (P := D.P) D.layer D.tree D.leaf (M := D.signed) (counter := D.ctr) hXlen
-    have hoe : o = outputValue (keccakF1600 (xorRate zeroState (padBlock (D.P ++ HashSig.address D.layer D.tree
-        Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr)))) := by
+    have hoe : o = outputValue (keccakF1600 (xorRate zeroState (padBlock (D.P ++ address D.layer D.tree
+        AddressType.encoding D.leaf ++ D.signed ++ D.ctr)))) := by
       simp only [ho, kstep, List.append_assoc]
     rw [SlData.d, SlData.digits, hn, ← hoe, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range (show i < Sphincs.chainCount from hi)]
@@ -270,7 +272,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : ∀ i < 256, 
     intro i hi
     have hi40 : i < 40 := hi
     refine wotsChain_complete
-      (pre := fun j => D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.chain D.leaf i j)
+      (pre := fun j => D.P ++ address D.layer D.tree AddressType.chain D.leaf i j)
       (fun j => hc.row_chain (by omega) j) (SlData.value_length hsig hi40) (fun k => ?_) ?_
     · rw [← D.chainAt_walk hP hsig hi40]
       rcases k with _ | k

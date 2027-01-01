@@ -116,8 +116,8 @@ end Pushes
 
 /-! ## The pops -/
 
-/-- **A leanXMSS signature's hints as the guest pops them**: the claim's hint, the randomizer, the index, the windows, the digit groups, the chains' starts, the stream, the
-siblings, the Q cells. -/
+/-- **A leanXMSS signature's hints as the guest pops them**: the claim's hint, the randomizer, the index, the windows,
+the digit groups, the chains' starts, the stream, the siblings, the Q cells. -/
 def xmssPops (pk : PublicKey) (m : Message) (sig : Signature) : List Pop :=
   xdHints pk sig.fields.leafIndex m sig
 

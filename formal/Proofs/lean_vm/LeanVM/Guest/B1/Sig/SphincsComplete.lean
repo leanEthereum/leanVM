@@ -42,6 +42,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+open HashSig (Message)
 
 @[expose] public section
 
@@ -246,7 +247,7 @@ theorem verify_lean_sphincs_complete_of {C : CallRel} {rd : Reader} {σ : Val} {
 signature's hints**: the statements hold of `sphPatch σ ρ`; under any valuation agreeing with it
 below `sphHi` they pop the signature's hints, the layers' calls splicing in their entries. -/
 theorem verify_lean_sphincs_complete {C : CallRel} {rd : Reader} {σ : Val} {ρ : SphName → E}
-    {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
+    {pk : Sphincs.PublicKey} {m : Message} {sig : Sphincs.Signature}
     (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)
     (hs : Cmd.SatList rd ρ sphincsRef) (hsg : ρ .signer = σ sphSigner) (hbb : ρ .bb = σ sphBb)
     (hfw : ∀ i < 2 * spTrees, ∃ k < spArms, ρ (.fw i) = gpow k)

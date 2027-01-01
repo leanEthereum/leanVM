@@ -24,8 +24,8 @@ chains' starts, the digits' range checks and products, then per digit `i`, the v
 reaches in arm `0`, then the encoding's word every arm writes, then the other arms' values.
 `verify_lean_sphincs`'s are distinct numbers, family by family.
 
-The cuts of `sp_layer`'s link and the names `verify_lean_sphincs`'s starts from are here too: the links read them both as
-a proof's data and at elaboration.
+The cuts of `sp_layer`'s link and the names `verify_lean_sphincs`'s starts from are here too: the links read them both
+as a proof's data and at elaboration.
 -/
 
 namespace LeanVM.Guest.B1.Sig

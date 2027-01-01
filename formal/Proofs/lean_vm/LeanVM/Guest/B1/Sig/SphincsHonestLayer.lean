@@ -25,12 +25,14 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+open Sphincs.OverPermutation (verifyWithKeccak)
+open HashSig (Message valueBytes)
 
 @[expose] public section
 
 section Layer
 
-variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
+variable {pk : Sphincs.PublicKey} {m : Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
 /-- **The window table's pointers at the honest words** are the table's words below `256`. -/
 theorem sphHonest_tab :
@@ -39,7 +41,7 @@ theorem sphHonest_tab :
     simp [sphHonest, shJunk, show j ≠ 0 by omega, Prover.count, gpow]⟩
 
 /-- **`sp_layer`'s entries at the honest words** are its layer's. -/
-theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
+theorem slPops_honest (hv : verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
     slPops (slHonest rd (shSlData pk m σ l) (shArgs pk m σ rd bb p l)) = spLayerPops pk m σ l := by
   have hsig := length_shSl_sig (pk := pk) (m := m) (σ := σ) hl
   rw [slPops_eq, spLayerPops_eq hv hl, shLayerPops3, ← shSlData_digits, ← shSlData_ends]
@@ -63,7 +65,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
     rfl
   · refine Prod.ext rfl ?_
     show (List.range spV).map (fun i => valueWord (D.values.getD i [])) =
-      (HashSig.chunks Sphincs.chainCount HashSig.valueBytes ((shPart σ l).drop 4)).map valueWord
+      (HashSig.chunks Sphincs.chainCount valueBytes ((shPart σ l).drop 4)).map valueWord
     rw [shValues_eq hl]
     show _ = D.values.map valueWord
     conv_rhs => rw [← map_getD_range D.values [] hvl]
@@ -74,7 +76,7 @@ theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = t
 arguments' words, under which the body holds returning the layer's leaf's words, popping
 `spLayerPops`, calling and loading nothing. -/
 theorem sp_layer_honest {C : CallRel} (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
-    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
+    (hv : verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
     ∃ σl : Val, Fn.«sp_layer».core.params.map σl = (spLayerArgs l).map (Tm.eval (sphHonest pk m σ rd bb p)) ∧
       Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False
         (· = [sphHonest pk m σ rd bb p (.leaf l)]) ∧

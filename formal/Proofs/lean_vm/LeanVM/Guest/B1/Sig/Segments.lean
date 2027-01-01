@@ -13,9 +13,9 @@ import LeanVM.Core.Lemmas
 # A segment's link, assembled
 
 The signature checks are inline in `main`'s loops, and each segment's link (`LeanVM.Guest.Ref.Link`) is checked in
-pieces, each from the values that the one before leaves known (`SegsOk`). Assembled (`SegLink`), the segment holds as its
-commands: forward, the names' words (`Map.rho`) satisfy them (`SegLink.fwd`); backward, names that satisfy them make
-the segment hold of their values' words (`Map.sig`, `SegLink.bwd`).
+pieces, each from the values that the one before leaves known (`SegsOk`). Assembled (`SegLink`), the segment holds as
+its commands: forward, the names' words (`Map.rho`) satisfy them (`SegLink.fwd`); backward, names that satisfy them
+make the segment hold of their values' words (`Map.sig`, `SegLink.bwd`).
 -/
 
 namespace LeanVM.Guest.B1.Sig

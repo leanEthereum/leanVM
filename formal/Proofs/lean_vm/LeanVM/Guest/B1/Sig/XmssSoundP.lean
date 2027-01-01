@@ -39,7 +39,8 @@ theorem xPrologue_sound {rd : Reader} {ρ : XName → E} (hK : Cmd.SatList rd ρ
   have k2 : ∀ k < 6, IsInK (ρ (.h (2 * k))) ∧ IsInK (ρ (.h (2 * k + 1))) := fun k hk ↦
     (hK6 k (Nat.zero_le _) hk).1
   have kh : ∀ i < 13, IsInK (ρ (.h i)) := fun i hi ↦ by
-    rcases (by omega : i = 12 ∨ i = 2 * (i / 2) ∧ i / 2 < 6 ∨ i = 2 * (i / 2) + 1 ∧ i / 2 < 6) with rfl | ⟨e, h⟩ | ⟨e, h⟩
+    rcases (by omega : i = 12 ∨ i = 2 * (i / 2) ∧ i / 2 < 6 ∨ i = 2 * (i / 2) + 1 ∧ i / 2 < 6) with
+      rfl | ⟨e, h⟩ | ⟨e, h⟩
     · exact hK12.1
     · rw [e]; exact (k2 _ h).1
     · rw [e]; exact (k2 _ h).2

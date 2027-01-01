@@ -27,6 +27,7 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
   LeanVM.Core.Value.Keccak
+open HashSig (Message)
 
 @[expose] public section
 
@@ -214,13 +215,13 @@ theorem sp_cells_nat {N0 N1 : ℕ} (h0 : N0 < 2 ^ 128) (h1 : N1 < 2 ^ 128) :
 
 section Digest
 
-variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
+variable {pk : Sphincs.PublicKey} {m : Message} {σ : Sphincs.Signature}
 
 /-- The digest's two cells and their numbers. -/
-noncomputable def shDig (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) (j : ℕ) : E :=
+noncomputable def shDig (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) (j : ℕ) : E :=
   [(digestHalves (keccak256 (shInput pk m σ))).1, (digestHalves (keccak256 (shInput pk m σ))).2].getD j 0
 
-noncomputable def shN (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) (q : ℕ) : ℕ :=
+noncomputable def shN (pk : Sphincs.PublicKey) (m : Message) (σ : Sphincs.Signature) (q : ℕ) : ℕ :=
   cellNat (shDig pk m σ q)
 
 theorem shDig_limb2 (q : ℕ) : (shDig pk m σ q).limb 2 = 0 := by
@@ -344,7 +345,8 @@ variable {rd : Reader} {bb p : E}
 theorem shKv_funext : shKv pk m σ = kvOf (shN pk m σ 0) (shN pk m σ 1) := funext shKv_eq
 
 theorem shAcc_eq (q s : ℕ) :
-    shAcc pk m σ q s = wordN (xorL ((List.range (s + 1)).map fun s' => spCst s' (kvOf (shN pk m σ 0) (shN pk m σ 1) s') q)) := by
+    shAcc pk m σ q s =
+      wordN (xorL ((List.range (s + 1)).map fun s' => spCst s' (kvOf (shN pk m σ 0) (shN pk m σ 1) s') q)) := by
   unfold shAcc
   rw [shKv_funext]
 

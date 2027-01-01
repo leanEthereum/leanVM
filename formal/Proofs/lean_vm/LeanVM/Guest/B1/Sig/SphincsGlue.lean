@@ -85,7 +85,7 @@ theorem spg_tree_words (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3
 /-- **The FORS signature reaches the bottom layer's signed value** at the index and leaf indices the
 windows spell. -/
 theorem spg_fors (hs : Cmd.SatList rd ρ sphincsRef) :
-    Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes
+    Id.run (forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes
       (Sphincs.position (spIndexOf ρ) 0).1 (Sphincs.position (spIndexOf ρ) 0).2 (spIndicesOf ρ)
       (spForsBytes ρ)) = wordValue (ρ (.signed 0)) :=
   (sp_fors_sound ((Cmd.satList_unroll _ _ _).mpr fun ch _ hch => (sp_ref_parts hs).2.1 ch hch)
@@ -100,7 +100,7 @@ def SpLayerAt (rd : Reader) (ρ : SphName → E) (l : ℕ) (ρ' : LName → E) :
 /-- **A layer's call's WOTS+C signature reaches its leaf**, from its signed value. -/
 theorem spg_wots (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) {ρ' : LName → E}
     (hc : SpLayerAt rd ρ l ρ') :
-    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes l
+    Id.run (wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes l
       (Sphincs.position (spIndexOf ρ) l).1 (Sphincs.position (spIndexOf ρ) l).2
       (wordValue (ρ (.signed l))) (spCounterBytes (ρ (.ctr l)) ++ spChainBytes ρ')) =
       some (wordValue (ρ (.leaf l))) := by
@@ -114,9 +114,9 @@ theorem spg_wots (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) {ρ'
 
 /-- **A lower layer's path climbs** from its leaf to the value the next layer signs. -/
 theorem spg_low (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 2) :
-    Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes l
+    Id.run (climb (m := Id) (treeNode (m := Id) keccakF1600 (spHint ρ).pBytes l
       (Sphincs.position (spIndexOf ρ) l).1) (wordValue (ρ (.leaf l)))
-      (Sphincs.position (spIndexOf ρ) l).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ l) HashSig.valueBytes)) =
+      (Sphincs.position (spIndexOf ρ) l).2 (chunks (spPathBytes ρ l) valueBytes)) =
       wordValue (ρ (.signed (l + 1))) := by
   obtain ⟨hl', -⟩ := sp_layers_arms (sp_ref_parts hs).2.2.2.1
   obtain ⟨hlt, harm⟩ := hl' l hl
@@ -133,9 +133,9 @@ theorem spg_low (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 2) :
 
 /-- **The top layer's path climbs** from its leaf to the root the hint spells. -/
 theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
-    Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes 2
+    Id.run (climb (m := Id) (treeNode (m := Id) keccakF1600 (spHint ρ).pBytes 2
       (Sphincs.position (spIndexOf ρ) 2).1) (wordValue (ρ (.leaf 2)))
-      (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ 2) HashSig.valueBytes)) =
+      (Sphincs.position (spIndexOf ρ) 2).2 (chunks (spPathBytes ρ 2) valueBytes)) =
       (spHint ρ).rootBytes := by
   have hL := (sp_ref_parts hs).2.2.2.1
   obtain ⟨hI, -⟩ := sp_hx_idx hL

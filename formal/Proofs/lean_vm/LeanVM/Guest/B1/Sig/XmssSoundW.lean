@@ -59,7 +59,8 @@ private theorem arm_node {w b s : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) 
 the node's address word its window gives. -/
 private theorem arm_pin {w b z : ℕ} (h : Cmd.SatList rd ρ (xWindowArm w b)) (hw : w ≠ 0) (h1 : 1 ≤ z)
     (h8 : z ≤ 8 * w) : ρ (.q (4 * w * (w - 1) + z - 1)) = wordN (adrsW 0 (b * 2 ^ (8 * w - z))) := by
-  rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append, ite_eq_right hw, Cmd.satList_unroll, Cmd.satList_unroll] at h
+  rw [xWindowArm, Cmd.satList_append, lxLevels, Cmd.satList_append, ite_eq_right hw, Cmd.satList_unroll,
+    Cmd.satList_unroll] at h
   exact (h.1.2 z h1 (by omega)).1
 
 /-! ## The index -/
@@ -123,7 +124,8 @@ theorem xWindows_nodes {h : Hint} {rn e : ℕ} (c : XmssWords ρ h rn e)
   simp only [xNodeCmd] at hrow
   rw [← hz'] at ha
   rw [← hz', Nat.add_sub_cancel] at hrow
-  have key : ∀ {l r : Tm XName}, (thNode xC0 xTt (xNodeAddr w (e / 2 ^ (8 * w) % 256) s) l r [xNode (z + 1)] 0).Sat rd ρ →
+  have key : ∀ {l r : Tm XName},
+      (thNode xC0 xTt (xNodeAddr w (e / 2 ^ (8 * w) % 256) s) l r [xNode (z + 1)] 0).Sat rd ρ →
       xNodeVal ρ (z + 1) = kstep (xNodePre h.pBytes e (z + 1)) (wordValue (l.eval ρ) ++ wordValue (r.eval ρ)) :=
     fun hs ↦ ((eq_valueWord_iff (length_kstep _ _)).mp ((c.node_row (by omega) ha).mp hs).2).2
   rw [show xNodeVal ρ z = wordValue (ρ (.cur z)) from congrArg wordValue hcur, xSibl]

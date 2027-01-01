@@ -34,6 +34,8 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
   LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation (AddressType forsNode)
+open HashSig (Message address)
 
 @[expose] public section
 
@@ -63,22 +65,23 @@ theorem node_sat {rd : Reader} {ρ : SphName → E} {t a x s : Tm SphName} {outs
 
 section Fors
 
-variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
+variable {pk : Sphincs.PublicKey} {m : Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
 /-! ## The nodes' values -/
 
 theorem shFors_zero {ch : ℕ} (hch : ch < 17) :
-    shFors pk m σ ch 0 = kstep (shP pk ++ HashSig.address 0 (shTreeL pk m σ 0) Sphincs.OverPermutation.AddressType.forsTree (shLeafL pk m σ 0) 0
+    shFors pk m σ ch 0 = kstep (shP pk ++ address 0 (shTreeL pk m σ 0) AddressType.forsTree (shLeafL pk m σ 0) 0
       (ch * 2 ^ 10 + shS pk m σ ch)) (shSec σ ch) := by
-  show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 _ _ _ ch 0 _ _) = _
+  show Id.run (forsNode (m := Id) keccakF1600 _ _ _ ch 0 _ _) = _
   exact forsNode_kstep length_shP _ _ _ _ _ (by rw [length_shSec hch]; norm_num)
 
 theorem shFors_succ_kstep {ch z : ℕ} (hch : ch < 17) (hz : z < 10) :
-    shFors pk m σ ch (z + 1) = kstep (shP pk ++ HashSig.address 0 (shTreeL pk m σ 0) Sphincs.OverPermutation.AddressType.forsTree (shLeafL pk m σ 0) (z + 1)
-      (ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1)))
+    shFors pk m σ ch (z + 1) = kstep
+      (shP pk ++ address 0 (shTreeL pk m σ 0) AddressType.forsTree (shLeafL pk m σ 0) (z + 1)
+        (ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1)))
       (if shS pk m σ ch / 2 ^ z % 2 = 0 then shFors pk m σ ch z ++ shFsib σ ch z
         else shFsib σ ch z ++ shFors pk m σ ch z) := by
-  show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 _ _ _ ch (z + 1) _ _) = _
+  show Id.run (forsNode (m := Id) keccakF1600 _ _ _ ch (z + 1) _ _) = _
   rw [forsNode_kstep length_shP _ _ _ _ _]
   · rfl
   · have h1 := length_forsAt (P := shP pk) (tree := shTreeL pk m σ 0) (leaf := shLeafL pk m σ 0) (ch := ch)
@@ -96,7 +99,7 @@ theorem forsPre {a : Tm SphName} {z W3 : ℕ} (hz : z < 256)
         ((spTf : Tm SphName).eval (sphHonest pk m σ rd bb p)) (a.eval (sphHonest pk m σ rd bb p)) ∧
       thPre ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p))
         ((spTf : Tm SphName).eval (sphHonest pk m σ rd bb p)) (a.eval (sphHonest pk m σ rd bb p)) =
-        shP pk ++ HashSig.address 0 (shTreeL pk m σ 0) Sphincs.OverPermutation.AddressType.forsTree (shLeafL pk m σ 0) z W3 :=
+        shP pk ++ address 0 (shTreeL pk m σ 0) AddressType.forsTree (shLeafL pk m σ 0) z W3 :=
   ha ▸ (spForsType_eq ▸ (sh_key_words (l := 0) (by decide)).row (by decide) hz W3 :)
 
 /-! ## The rows -/

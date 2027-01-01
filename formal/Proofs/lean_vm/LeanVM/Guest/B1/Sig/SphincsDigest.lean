@@ -43,6 +43,8 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
+open Sphincs.OverPermutation (messageDigest messageDigestInput)
+open HashSig (Message frame)
 
 @[expose] public section
 
@@ -157,7 +159,7 @@ theorem spRoot_eq (hs : Cmd.SatList rd ρ sphincsRef) : spRoot.eval ρ = valueWo
 def spPk (h : Hint) : Sphincs.PublicKey := Sphincs.PublicKey.ofBytes (h.pBytes ++ h.rootBytes)
 
 /-- **The message the hint spells**. -/
-def spMsg (h : Hint) : HashSig.Message := ⟨Vector.ofFn fun i => h.msgBytes.getD i 0⟩
+def spMsg (h : Hint) : Message := ⟨Vector.ofFn fun i => h.msgBytes.getD i 0⟩
 
 theorem spPk_bytes (h : Hint) : (spPk h).bytes.toList = h.pBytes ++ h.rootBytes := by
   have hl : (h.pBytes ++ h.rootBytes).length = 40 := by simp [length_pBytes, length_rootBytes]
@@ -207,14 +209,14 @@ abbrev spFrameF : ℕ := spFrame0 / 2 ^ 32
 theorem spFrame0_word : wordN spFrame0 = word (2 ^ 32 * spFrameF) 0 := by decide +kernel
 
 /-- **The frame's bytes**: the first four, then the frame cell's sixteen. -/
-theorem spFrame_bytes : leBytes spFrameF 4 ++ cellBytes (wordN spFrame) = (HashSig.frame Sphincs.contextString) := by
+theorem spFrame_bytes : leBytes spFrameF 4 ++ cellBytes (wordN spFrame) = (frame Sphincs.contextString) := by
   decide +kernel
 
 /-- **The words `H_msg`'s row reads** are the guest's sums over the hint. -/
 theorem spDig_ins (ρ : SphName → E) :
     ([sv (.rnd 0), spDg1, spDg2, spDg3, cn spFrame, spDg5, spDg6, spDg7, kClose] ++ zeroRun).map (Tm.eval ρ) =
-      digestWords (fun k => ρ (.h k)) (ρ (.rnd 0)) (ρ (.rnd 1)) (word (2 ^ 32 * spFrameF) 0) (wordN spFrame) (word 1 0) ++
-        [0, 0, 0, 0] := by
+      digestWords (fun k => ρ (.h k)) (ρ (.rnd 0)) (ρ (.rnd 1)) (word (2 ^ 32 * spFrameF) 0) (wordN spFrame)
+        (word 1 0) ++ [0, 0, 0, 0] := by
   rw [← spFrame0_word, digestWords, gdg7, show (word 1 0 : E) = 1 from rfl, mul_one]
   rfl
 
@@ -222,17 +224,17 @@ theorem spDig_ins (ρ : SphName → E) :
 `R ‖ P ‖ root ‖ M'`, `R` being `rnd`'s bytes. -/
 theorem spDigCmd_iff {h : Hint} {rn : ℕ} (hw : h.Words (fun k => ρ (.h k)) (ρ (.rnd 1)) rn) (ho : h.Ok)
     (hrn : rn < 2 ^ 32) : spDigCmd.Sat rd ρ ↔ (ρ (.rnd 0)).limb 2 = 0 ∧ (ρ (.d 0), ρ (.d 1)) =
-      digestHalves (keccak256 (Sphincs.OverPermutation.messageDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4)
+      digestHalves (keccak256 (messageDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4)
         h.pBytes h.rootBytes h.msgBytes)) := by
-  set D := Sphincs.OverPermutation.messageDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes
+  set D := messageDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes
     h.msgBytes with hD
   have hlen : D.length < 136 := by
-    simp [hD, Sphincs.OverPermutation.messageDigestInput, length_pBytes, length_rootBytes, length_msgBytes,
-      HashSig.frame, Sphincs.contextString]
+    simp [hD, messageDigestInput, length_pBytes, length_rootBytes, length_msgBytes,
+      frame, Sphincs.contextString]
   have hrow := digestRow_iff hw ho hrn (w := 8) (outs := [ρ (.d 0), ρ (.d 1)]) (r0 := ρ (.rnd 0))
     (frame := wordN spFrame) (f := spFrameF) (T := 1) (tl := []) (D := D) (by decide +kernel) (by norm_num)
     (by decide +kernel) (by decide) (by
-      rw [hD, Sphincs.OverPermutation.messageDigestInput, spFrame_bytes, List.append_nil])
+      rw [hD, messageDigestInput, spFrame_bytes, List.append_nil])
   refine (and_iff_right rfl).trans ((and_iff_right rfl).trans ?_)
   rw [spDig_ins]
   refine hrow.trans (and_congr_right fun _ => ?_)
@@ -242,7 +244,7 @@ theorem spDigCmd_iff {h : Hint} {rn : ℕ} (hw : h.Words (fun k => ρ (.h k)) (�
 reads the index and the FORS leaves `(index, indices)` that the digest cells `d` spell. -/
 theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) {index : ℕ} {indices : List ℕ}
     (hmd : spMdOf (cellBytes (ρ (.d 0)) ++ cellBytes (ρ (.d 1))) = (index, indices)) :
-    Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 (spRandBytes ρ) (spHint ρ).pBytes
+    Id.run (messageDigest (m := Id) keccakF1600 (spRandBytes ρ) (spHint ρ).pBytes
       (spHint ρ).rootBytes (spHint ρ).msgBytes) = (index, indices) := by
   obtain ⟨-, -, -, hdig⟩ := sp_prologue hs
   obtain ⟨ho, hw, hrn⟩ := sp_hint hs

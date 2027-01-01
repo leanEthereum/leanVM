@@ -56,7 +56,8 @@ def AccA.name (a : AccA X) (d : V) (t : Tm X) : AccA X :=
         match a.pend.find? (·.1 == d.idx) with
         | some (_, s) =>
             let a := { a with pend := a.pend.filter (·.1 != d.idx) }
-            (a.give ⟨d.path, d.tag, s⟩ (t, true) (a.used ||| 1 <<< Coded.code x)).give d (t, false) (a.used ||| 1 <<< Coded.code x)
+            (a.give ⟨d.path, d.tag, s⟩ (t, true) (a.used ||| 1 <<< Coded.code x)).give d (t, false)
+              (a.used ||| 1 <<< Coded.code x)
         | none => a.give d (t, true) (a.used ||| 1 <<< Coded.code x)
   | _ => a.give d (t, false) a.used
 
@@ -80,11 +81,6 @@ def AccA.assign (a : AccA X) (d : V) (t : Tm X) (rs : List (Cmd X)) : AccA X × 
           (a.give d (.v x, true) (a.used ||| 1 <<< Coded.code x), rs')
         else (a.give d (t, false) a.used, rs)
     | rs => (a.give d (t, false) a.used, rs)
-
-/-- Whether the next command is an `eq`. -/
-def isEqCmd : List (Cmd X) → Bool
-  | .eq .. :: _ => true
-  | _ => false
 
 /-- The value a definition (`SET`, `XOR`, `MUL`, a copy) defines. -/
 def defOf : Atom → Option V

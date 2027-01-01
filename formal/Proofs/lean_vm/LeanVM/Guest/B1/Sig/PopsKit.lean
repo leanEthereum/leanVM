@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.PopsKit
 
-  Pops of blocks beyond `FallPops`: they depend only on the values a block names, survive a renaming of its values, and a block setting up calls pops its own entries with its callees' spliced in (`SplicePops`).
+  Pops of blocks beyond `FallPops`: they depend only on the values a block names, survive a renaming of its values,
+  and a block setting up calls pops its own entries with its callees' spliced in (`SplicePops`).
 -/
 
 module
@@ -52,20 +53,24 @@ theorem splice_append : ∀ (es es' : List Ev) (ks ks' : List (List Pop)), (call
       subst this; rfl
   | .atom a :: es, es', ks, ks', h => by
       simp only [List.cons_append, splice, List.append_assoc]
-      rw [splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons, Nat.add_right_cancel_iff] using h)]
+      rw [splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons,
+        Nat.add_right_cancel_iff] using h)]
   | .inK _ :: es, es', ks, ks', h => by
       simp only [List.cons_append, splice]
-      exact splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons, Nat.add_right_cancel_iff] using h)
+      exact splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons,
+        Nat.add_right_cancel_iff] using h)
   | .call .. :: es, es', ks, ks', h => by
       obtain ⟨k, ks, rfl⟩ : ∃ k t, ks = k :: t := List.exists_cons_of_ne_nil (by
         rintro rfl; simp only [calls, List.filterMap_cons, Ev.call?, List.length_cons, List.length_nil] at h; omega)
       simp only [List.cons_append, splice, List.headD_cons, List.tail_cons, List.append_assoc]
-      rw [splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons, Nat.add_right_cancel_iff] using h)]
+      rw [splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons,
+        Nat.add_right_cancel_iff] using h)]
   | .skip .. :: es, es', ks, ks', h => by
       obtain ⟨k, ks, rfl⟩ : ∃ k t, ks = k :: t := List.exists_cons_of_ne_nil (by
         rintro rfl; simp only [calls, List.filterMap_cons, Ev.call?, List.length_cons, List.length_nil] at h; omega)
       simp only [List.cons_append, splice, List.headD_cons, List.tail_cons, List.append_assoc]
-      rw [splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons, Nat.add_right_cancel_iff] using h)]
+      rw [splice_append es es' ks ks' (by simpa only [calls, List.filterMap_cons, Ev.call?, List.length_cons,
+        Nat.add_right_cancel_iff] using h)]
 
 theorem calls_append' (es es' : List Ev) : calls (es ++ es') = calls es ++ calls es' := List.filterMap_append
 

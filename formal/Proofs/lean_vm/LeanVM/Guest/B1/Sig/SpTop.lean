@@ -26,6 +26,8 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation (AddressType climb forsNode treeNode tweakableHash)
+open HashSig (HashInput address)
 
 @[expose] public section
 
@@ -69,32 +71,32 @@ end Rows
 /-! ## A path -/
 
 /-- **A tree node**, over at most 40 bytes, is one step. -/
-theorem treeNode_kstep {P : HashSig.HashInput} (hP : P.length = 20) (layer tree z i : ℕ)
-    {x : HashSig.HashInput} (hx : x.length ≤ 40) :
-    Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x) =
-      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 z i) x :=
+theorem treeNode_kstep {P : HashInput} (hP : P.length = 20) (layer tree z i : ℕ)
+    {x : HashInput} (hx : x.length ≤ 40) :
+    Id.run (treeNode (m := Id) keccakF1600 P layer tree z i x) =
+      kstep (P ++ address layer tree AddressType.tree 0 z i) x :=
   sp_th_kstep (by simp only [List.length_append, length_address, hP]; omega)
 
 /-- **A FORS node or leaf**, over at most 40 bytes, is one step. -/
-theorem forsNode_kstep {P : HashSig.HashInput} (hP : P.length = 20) (tree leaf c z i : ℕ)
-    {x : HashSig.HashInput} (hx : x.length ≤ 40) :
-    Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
-      kstep (P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf z
+theorem forsNode_kstep {P : HashInput} (hP : P.length = 20) (tree leaf c z i : ℕ)
+    {x : HashInput} (hx : x.length ≤ 40) :
+    Id.run (forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
+      kstep (P ++ address 0 tree AddressType.forsTree leaf z
         (c * 2 ^ (Sphincs.forsTreeHeight - z) + i)) x :=
   sp_th_kstep (by simp only [List.length_append, length_address, hP]; omega)
 
 /-- **A climb is its nodes**: when node `z + 1` is the hash of node `z` and the sibling `z` in the
 order of the index's bit `z`, the climb from node `0` over the first `n` siblings reaches node
 `n`. -/
-theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput} {index : ℕ}
-    {sib cur : ℕ → HashSig.HashInput} :
+theorem climb_of_nodes {node : ℕ → ℕ → HashInput → Id HashInput} {index : ℕ}
+    {sib cur : ℕ → HashInput} :
     ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
         (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
-      Id.run (Sphincs.OverPermutation.climb node (cur 0) index ((List.range n).map sib)) = cur n
+      Id.run (climb node (cur 0) index ((List.range n).map sib)) = cur n
   | 0, _ => rfl
   | n + 1, h => by
     have ih := climb_of_nodes n fun z hz => h z (by omega)
-    unfold Sphincs.OverPermutation.climb at ih ⊢
+    unfold climb at ih ⊢
     rw [zipIdx_map_range] at ih ⊢
     rw [List.range_succ, List.map_append, List.foldlM_append]
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
@@ -104,13 +106,13 @@ theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.
 /-- **A climb of steps**: when node `z + 1` is the step over the prefix of node `(z + 1,
 index / 2^(z + 1))` and the two values in the order of the index's bit `z`, the climb of the tree's
 nodes from node `0` reaches node `n`. -/
-theorem climb_kstep {P : HashSig.HashInput} (hP : P.length = 20) {layer tree index : ℕ}
-    {sib cur : ℕ → HashSig.HashInput} (n : ℕ) (hc : ∀ z < n, (cur z).length = 20)
+theorem climb_kstep {P : HashInput} (hP : P.length = 20) {layer tree index : ℕ}
+    {sib cur : ℕ → HashInput} (n : ℕ) (hc : ∀ z < n, (cur z).length = 20)
     (hs : ∀ z < n, (sib z).length = 20)
     (h : ∀ z < n, cur (z + 1) =
-      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (index / 2 ^ (z + 1)))
+      kstep (P ++ address layer tree AddressType.tree 0 (z + 1) (index / 2 ^ (z + 1)))
         (nodeOrder (index / 2 ^ z % 2) (cur z) (sib z))) :
-    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree) (cur 0) index
+    Id.run (climb (treeNode (m := Id) keccakF1600 P layer tree) (cur 0) index
       ((List.range n).map sib)) = cur n :=
   climb_of_nodes n fun z hz => by
     rw [treeNode_kstep hP layer tree (z + 1) _ (by
@@ -121,7 +123,7 @@ theorem climb_kstep {P : HashSig.HashInput} (hP : P.length = 20) {layer tree ind
     split <;> rfl
 
 theorem length_tweakableHash (P adr x : List UInt8) :
-    (Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
+    (Id.run (tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
   length_kHash _
 
 theorem zip_map_range {α β : Type} (n : ℕ) (f : ℕ → α) (g : ℕ → β) :
@@ -139,7 +141,7 @@ def climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UI
 /-- **A climb reaches its last node.** -/
 theorem climb_climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UInt8) (s : ℕ)
     (sib : ℕ → List UInt8) (n : ℕ) :
-    Id.run (Sphincs.OverPermutation.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
+    Id.run (climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
   climb_of_nodes (cur := climbAt node v s sib) n fun _ _ => rfl
 
 end
