@@ -206,7 +206,7 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) : SphName → E
   | .fq ch k => Prover.indexWord (shS pk m σ ch / 2 ^ 5 * 2 ^ 5 / 2 ^ k)
   | .fcur ch z => valueWord (shFors pk m σ ch z)
   | .acc q s => shAcc pk m σ q s
-  | .rst j => streamState (shKeyInput pk m σ) (j / 13 + 1) (j % 13)
+  | .rst j => streamState (shKeyInput pk m σ) (j / 12 + 1) (j % 12)
   | .signed l => valueWord (shSigned pk m σ l)
   | .sib l k => valueWord (shPathSib σ l k)
   | .cur l z => valueWord (shPathNode pk m σ l z)

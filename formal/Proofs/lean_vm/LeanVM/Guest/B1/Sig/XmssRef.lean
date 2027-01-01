@@ -122,7 +122,7 @@ def xClaim : List (Cmd XName) :=
 /-- The digest's row: `R[0..16]`, `dg[1..8]`, a fresh row in input layout `0`, its value into `digest`. -/
 def xDigCmd : Cmd XName :=
   .keccak ([xRnd 0, xDg1, xDg2, xDg3, cn (guest_const% LX_FRAME), xDg5, xDg6, xDg7, kClose] ++
-      zeroRun) [.v .dig] ⟨0, 9⟩
+      zeroRun) [.v .dig] ⟨0, 8⟩
 
 /-- `assert log groups[g] < 256`. -/
 def xGroupRange (g : ℕ) : Cmd XName :=

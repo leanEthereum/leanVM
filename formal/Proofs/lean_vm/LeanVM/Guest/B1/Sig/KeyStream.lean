@@ -121,7 +121,7 @@ theorem keyInput_value (c0 t : E) (st : ℕ → E) {n i x y : ℕ} (hi : i < n) 
 /-! ## The words of a block -/
 
 /-- The input layout of block `b`. -/
-def streamLayout (b : ℕ) : KeccakInputLayout := if b = 0 then 2 else .from3 (streamLayoutIndex b)
+def streamLayout (b : ℕ) : KeccakInputLayout := if b = 0 then 7 else .from2 (streamLayoutIndex b)
 
 /-- **The words of block `b`**: the input's words that hold its bytes, then the padding's. -/
 def streamMsg (c0 t : E) (st : ℕ → E) (n b j : ℕ) : E :=
@@ -151,7 +151,7 @@ its padding, in the last block; and in each block every word of the stream lies 
 every other word on the padding. -/
 def StreamOk (n : ℕ) : Prop :=
   1 < streamBlocks n ∧ 136 * (streamBlocks n - 1) ≤ 42 + 20 * n ∧ 42 + 20 * n + 1 < 136 * streamBlocks n ∧
-    (∀ j < 5, Covers n j ((2 : KeccakInputLayout).range (3 + j)).1 ((2 : KeccakInputLayout).range (3 + j)).2) ∧
+    (∀ j < 5, Covers n j ((7 : KeccakInputLayout).range (3 + j)).1 ((7 : KeccakInputLayout).range (3 + j)).2) ∧
     ∀ b < streamBlocks n, b ≠ 0 → ∀ j < 9,
       if streamHolds n b j then
         Covers n (streamFirst b + j) (136 * b + ((streamLayout b).range j).1) (136 * b + ((streamLayout b).range j).2)
@@ -345,11 +345,11 @@ abbrev keyInputOf (ρ : X → E) (c0 t : Tm X) (st : ℕ → Tm X) (n : ℕ) : L
 /-- What block `b` writes: the state after it, or, the last, the input's hash. -/
 def StreamWrote (ρ : X → E) (c0 t : Tm X) (st states : ℕ → Tm X) (out : Tm X) (n b : ℕ) : Prop :=
   if b + 1 = streamBlocks n then out.eval ρ = valueWord (kHash (keyInputOf ρ c0 t st n))
-  else ∀ c < 13, (states (13 * b + c)).eval ρ = streamState (keyInputOf ρ c0 t st n) (b + 1) c
+  else ∀ c < 12, (states (12 * b + c)).eval ρ = streamState (keyInputOf ρ c0 t st n) (b + 1) c
 
 /-- **Block `b ≥ 1`'s word `j`**: the block's word over the state's. -/
 theorem eval_streamX (b j : ℕ) : (streamX st states n b j).eval ρ =
-    (states (13 * (b - 1) + j)).eval ρ +
+    (states (12 * (b - 1) + j)).eval ρ +
       if streamHolds n b j then (st (streamFirst b + j)).eval ρ else wordN (streamPadding n b j) := by
   unfold streamX
   split_ifs with h1 h2
@@ -359,7 +359,7 @@ theorem eval_streamX (b j : ℕ) : (streamX st states n b j).eval ρ =
 
 /-- The words that block `b` reads are its words over the state before it. -/
 theorem cellsOf_streamIns {b : ℕ} (hb : b < streamBlocks n)
-    (hprev : b ≠ 0 → StreamWrote ρ c0 t st states out n (b - 1)) (c : Fin 13) :
+    (hprev : b ≠ 0 → StreamWrote ρ c0 t st states out n (b - 1)) (c : Fin 12) :
     cellsOf ((streamIns c0 t st states n b).map (Tm.eval ρ)) c =
       stateWord (streamLayout b) (absorbChunks b zeroState (padBytes (keyInputOf ρ c0 t st n))) c +
         if h : c.val < 9 then
@@ -373,7 +373,7 @@ theorem cellsOf_streamIns {b : ℕ} (hb : b < streamBlocks n)
   · have hw := hprev hb0
     rw [StreamWrote, ite_eq_right (by omega), show b - 1 + 1 = b by omega] at hw
     have hs : stateWord (streamLayout b) (absorbChunks b zeroState (padBytes (keyInputOf ρ c0 t st n))) c =
-        (states (13 * (b - 1) + c)).eval ρ := (hw c c.isLt).symm
+        (states (12 * (b - 1) + c)).eval ρ := (hw c c.isLt).symm
     rw [hs, cellsOf, streamIns, ite_eq_right hb0, List.map_append, List.map_map, List.map_map]
     by_cases hc : c.val < 9
     · rw [List.getD_append _ _ _ _ (by simpa using hc), List.getD_map_range _ hc, dite_eq_left_of_eq_true (eq_true hc)]
@@ -381,7 +381,7 @@ theorem cellsOf_streamIns {b : ℕ} (hb : b < streamBlocks n)
     · have := c.isLt
       rw [List.getD_append_right _ _ _ _ (by simpa using hc), List.length_map, List.length_range,
         List.getD_map_range _ (by omega), dite_eq_right_of_eq_false (eq_false hc), add_zero]
-      simp only [Function.comp, show 13 * (b - 1) + 9 + (c.val - 9) = 13 * (b - 1) + c.val by omega]
+      simp only [Function.comp, show 12 * (b - 1) + 9 + (c.val - 9) = 12 * (b - 1) + c.val by omega]
 
 /-- **Block `b`'s command**, over the state before it: its words hold their bytes and it writes the next
 state, or, the last, the input's hash. -/
@@ -391,7 +391,7 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
       (streamFlags (streamBlocks n) b)).Sat rd ρ ↔
     ((streamLayout b).Holds fun c ↦ streamMsg (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n b c) ∧
       StreamWrote ρ c0 t st states out n b := by
-  have hins : ((streamIns c0 t st states n b).map (Tm.eval ρ)).length = 13 := by
+  have hins : ((streamIns c0 t st states n b).map (Tm.eval ρ)).length = 12 := by
     unfold streamIns
     split <;> simp [zeroRun]
   have houts : ((streamOuts states out (streamBlocks n) b).map (Tm.eval ρ)).length =
@@ -414,10 +414,10 @@ theorem streamCmd_iff (hn : StreamOk n) {b : ℕ} (hb : b < streamBlocks n)
       rw [length_keyInput, rate]
       omega
     simp only [streamFlags, streamOuts, StreamWrote, hl, ↓reduceIte, List.map_cons, List.map_nil]
-    refine (keccakWrites_9 rfl).trans ?_
+    refine (keccakWrites_8 rfl).trans ?_
     rw [← hl, ← hB, outputValue_absorb]
   · simp only [streamFlags, streamOuts, StreamWrote, hl, ↓reduceIte, List.map_map]
-    refine (keccakWrites_asInput (o := .from3 (streamLayoutIndex (b + 1))) rfl).trans
+    refine (keccakWrites_asInput (o := .from2 (streamLayoutIndex (b + 1))) rfl).trans
       (Fin.forall_iff.trans (forall₂_congr fun c hc ↦ ?_))
     rw [List.getD_map_range _ hc]
     simp only [streamState, streamLayout, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte]
@@ -448,8 +448,8 @@ bytes, the states are the input's and the output is its hash. -/
 theorem streamHash_complete (hn : StreamOk n) (h0 : WordHolds 16 (c0.eval ρ)) (ht : WordHolds 18 (t.eval ρ))
     (hst : ∀ i < n, ∃ v : List UInt8, v.length = 20 ∧
       (streamCells st i).map (Tm.eval ρ) = cutWords (streamCut i) v)
-    (hs : ∀ j < 13 * (streamBlocks n - 1), (states j).eval ρ =
-      streamState (keyInput (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n) (j / 13 + 1) (j % 13))
+    (hs : ∀ j < 12 * (streamBlocks n - 1), (states j).eval ρ =
+      streamState (keyInput (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n) (j / 12 + 1) (j % 12))
     (ho : out.eval ρ = valueWord (kHash (keyInput (c0.eval ρ) (t.eval ρ) (fun k ↦ (st k).eval ρ) n))) :
     Cmd.SatList rd ρ (streamHash c0 t st states out n) := by
   have hw : ∀ b < streamBlocks n, StreamWrote ρ c0 t st states out n b := fun b hb ↦ by
@@ -457,7 +457,7 @@ theorem streamHash_complete (hn : StreamOk n) (h0 : WordHolds 16 (c0.eval ρ)) (
     split_ifs with hl
     · exact ho
     · intro c hc
-      rw [hs _ (by omega), show (13 * b + c) / 13 = b by omega, show (13 * b + c) % 13 = c by omega]
+      rw [hs _ (by omega), show (12 * b + c) / 12 = b by omega, show (12 * b + c) % 12 = c by omega]
   have hst' : ∀ i < n, ∃ v : List UInt8, v.length = 20 ∧
       streamCells (fun k ↦ (st k).eval ρ) i = cutWords (streamCut i) v := fun i hi ↦ by
     obtain ⟨v, hv, h⟩ := hst i hi

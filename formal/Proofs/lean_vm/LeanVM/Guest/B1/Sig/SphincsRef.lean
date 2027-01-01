@@ -129,7 +129,7 @@ def spStores : List (Cmd SphName) :=
 cells and `CLOSE`; its two output cells. -/
 def spDigCmd : Cmd SphName :=
   .keccak ([sv (.rnd 0), spDg1, spDg2, spDg3, cn spFrame, spDg5, spDg6, spDg7, kClose] ++ zeroRun)
-    [sv (.d 0), sv (.d 1)] ⟨0, 8⟩
+    [sv (.d 0), sv (.d 1)] ⟨0, 7⟩
 
 /-! ## The index's windows -/
 

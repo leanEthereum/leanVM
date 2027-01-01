@@ -214,7 +214,7 @@ noncomputable def slHonest (rd : Reader) (D : SlData) (args : List E) : LName �
   | .cv i v u => if v = D.d i then valueWord (D.chainAt i u) else 0
   | .prod i => gen ^ ∑ j ∈ Finset.range (i + 1), D.d j
   | .encd i => ∑ j ∈ Finset.range (i + 1), wordN (slEncConst j (D.d j))
-  | .state j => streamState D.keyInput (j / 13 + 1) (j % 13)
+  | .state j => streamState D.keyInput (j / 12 + 1) (j % 12)
   | .leaf => valueWord D.key
 
 /-! ## An honest call -/
