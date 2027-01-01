@@ -108,6 +108,9 @@ def stateCells : Nat := 13
 /-- The first words of a state, which hold a block's `136` bytes. -/
 def blockCells : Nat := 9
 
+/-- The words of a state past a block's. -/
+def capCells : Nat := 4
+
 /-- The byte `v < 256` at byte `pos % 16` of a message cell, little-endian in limb `0` then limb
 `1`, as the word XORed into the cell. -/
 def byteWord (pos v : Nat) : E :=
