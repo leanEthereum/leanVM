@@ -465,7 +465,10 @@ fn limb_columns(first: usize, runs: &[(usize, usize)], range: (usize, usize), i:
         return vec![(whole, 0)];
     }
     let halves = |&(_, m): &(usize, usize)| Some(vec![(column((a, m))?, 0), (column((m, b))?, 8 * (m - a) as u64)]);
-    runs.iter().find_map(halves).unwrap_or_default()
+    runs.iter()
+        .filter(|run| run.0 == a)
+        .find_map(halves)
+        .unwrap_or_default()
 }
 
 /// Word `k` of a row, its limbs `Σ flag·limb` over `layouts`, each a flag's column and the layout's sizes, the limbs
