@@ -464,11 +464,39 @@ jobs:
       id-token: write
     if: startsWith(github.ref, 'refs/tags/bindings-v')
     steps:
+      # Each artifact by its name, so that no other artifact of the run is published and a missing one fails here.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
+          name: wheels-ubuntu-latest-x86_64
           path: dist
-          pattern: wheels-*
-          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wheels-ubuntu-latest-aarch64
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wheels-macos-15-aarch64
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wheels-windows-latest-x64
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wheels-windows-11-arm-aarch64
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wheels-musllinux-x86_64
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wheels-musllinux-aarch64
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: wheels-sdist
+          path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist
@@ -553,7 +581,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: native
-          pattern: zig-native-*
+          # The four archives by name: no other artifact of the run.
+          pattern: zig-native-{x86_64-linux-gnu,aarch64-linux-gnu,universal-macos,x86_64-windows-gnu}
           merge-multiple: true
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
@@ -666,7 +695,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: native
-          pattern: zig-native-*
+          # The four archives by name: no other artifact of the run.
+          pattern: zig-native-{x86_64-linux-gnu,aarch64-linux-gnu,universal-macos,x86_64-windows-gnu}
           merge-multiple: true
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -797,7 +827,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: native
-          pattern: zig-native-*
+          # The four archives by name: no other artifact of the run.
+          pattern: zig-native-{x86_64-linux-gnu,aarch64-linux-gnu,universal-macos,x86_64-windows-gnu}
           merge-multiple: true
       - name: Stage the archives
         run: |
@@ -876,7 +907,12 @@ jobs:
       - name: Attach to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sh .github/scripts/attach-release-assets.sh nim-package/lean-pq-native-*
+        run: |
+          set --
+          for target in x86_64-linux-gnu aarch64-linux-gnu universal-macos x86_64-windows-gnu; do
+            set -- "$@" "nim-package/lean-pq-native-$target.a" "nim-package/lean-pq-native-$target.a.sha256"
+          done
+          sh .github/scripts/attach-release-assets.sh "$@"
 
   # One Node.js addon per napi target (bindings/node/package.json `napi.targets`). The version is
   # stamped before building because the generated loader (index.js) bakes it in.
@@ -1044,7 +1080,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: bindings/node/artifacts
-          pattern: node-binding-*
+          # The seven addons by name: no other artifact of the run.
+          pattern: node-binding-{x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu,x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,x86_64-apple-darwin,aarch64-apple-darwin,x86_64-pc-windows-msvc}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: node-loader
@@ -1370,7 +1407,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: native
-          pattern: java-native-*
+          # The four libraries by name: no other artifact of the run.
+          pattern: java-native-{linux-x86_64,linux-aarch64,macos-universal,windows-x86_64}
           merge-multiple: true
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
@@ -1492,7 +1530,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: native
-          pattern: java-native-*
+          # The four libraries by name: no other artifact of the run.
+          pattern: java-native-{linux-x86_64,linux-aarch64,macos-universal,windows-x86_64}
           merge-multiple: true
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
@@ -1506,12 +1545,10 @@ jobs:
           for library in linux-x64/native/liblean_pq_native.so linux-arm64/native/liblean_pq_native.so osx/native/liblean_pq_native.dylib win-x64/native/lean_pq_native.dll; do
             grep -qx "runtimes/$library" nupkg-contents.txt
           done
-      # dotnet-publish pushes dist/*.nupkg, so this package must be the only one, and its Linux
-      # libraries must be the ones verify-java-native-elfs checked.
+      # dotnet-publish pushes this package, so its Linux libraries must be the ones verify-java-native-elfs checked.
       - name: Check the package's Linux libraries are the checked ones
         run: |
           nupkg="dist/Ethereum.LeanPq.${RELEASE_TAG#bindings-v}.nupkg"
-          test "$(ls dist/*.nupkg)" = "$nupkg"
           for pair in linux-x64:linux-x86_64 linux-arm64:linux-aarch64; do
             rid=${pair%%:*}
             platform=${pair#*:}
@@ -1590,4 +1627,4 @@ jobs:
         if: env.NUGET_USER != ''
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push dist/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "dist/Ethereum.LeanPq.${RELEASE_TAG#bindings-v}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
