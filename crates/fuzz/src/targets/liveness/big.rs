@@ -8,9 +8,10 @@ use crate::honest::{self, fault_kind, program, same_everywhere};
 use crate::pick::other_tier;
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use dispatch::TieredProver;
-use isa::{KeccakFlags, Op, Stats};
+use isa::{KECCAK_WORDS, KeccakFlags, Op, Stats};
 use primitives::field::F192;
 use std::time::Instant;
+use verifier::layout::KECCAK_INPUT_LAYOUTS;
 
 /// The largest scale, as a log of rows and cells, at each depth: depth 1 stays within a campaign worker's memory limit at every rate.
 fn max_log(depth: u8) -> usize {
@@ -141,7 +142,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
 
 /// `counts` rows of `SET`, `XOR`, `MUL`, `DEREF`, `JUMP` and `KECCAK`, interleaved: each of the first four writes a
 /// fresh cell from cells written before, a `JUMP` is not taken, a `KECCAK` permutes the state the last one wrote into
-/// 13 fresh cells. Then a `SET` of the frame's last cell, and `SET`s of cell 2 to the program's power of two.
+/// 12 fresh cells, in a layout of its own that the next reads. Then a `SET` of the frame's last cell, and `SET`s of cell 2 to the program's power of two.
 fn straight_line(g: &mut Source, counts: [usize; 6], main_frame: u32) -> (isa::Program, [F192; 2]) {
     let set = |o: u32, v: F192| Op::Set { o, k: v.into() };
     let word = |g: &mut Source| match g.below(4) {
@@ -150,14 +151,19 @@ fn straight_line(g: &mut Source, counts: [usize; 6], main_frame: u32) -> (isa::P
         _ => g.f192(),
     };
     // Cell 2 holds 1, the address `g^0` of cell 0, so a `DEREF` through it reads a cell of the frame. Cells 4 to 7 hold
-    // zero: a `JUMP`'s condition and `KECCAK`'s value slots. Cells 8 to 20 hold the first `KECCAK` state.
+    // zero: a `JUMP`'s condition. Cells 8 to 19 hold the first `KECCAK` state.
     let mut ops = vec![set(2, F192::ONE), set(3, word(g)), set(main_frame - 1, word(g))];
     ops.extend((4..8).map(|c| set(c, F192::ZERO)));
-    ops.extend((8..21).map(|c| set(c, F192::new(g.u64(), g.u64(), 0))));
+    // Output layouts 0 to 6 write the state in input layouts 0 to 6.
+    let chained = 7;
+    let mut layout = g.below(chained);
+    let first: [u64; 25] = std::array::from_fn(|_| g.u64());
+    let words = isa::state_words(&KECCAK_INPUT_LAYOUTS[layout], &first);
+    ops.extend((8..).zip(words).map(|(c, w)| set(c, F192::from_limbs(w))));
     let mut written: Vec<u32> = vec![2, 3];
     let mut state = 8u32;
     let mut left = counts;
-    let mut fresh = 21u32;
+    let mut fresh = 20u32;
     while left.iter().any(|&n| n > 0) {
         let t = g.weighted(&left.map(|n| n.min(1 << 20) as u32));
         left[t] -= 1;
@@ -176,20 +182,13 @@ fn straight_line(g: &mut Source, counts: [usize; 6], main_frame: u32) -> (isa::P
                 continue;
             }
             _ => {
-                let s = state;
-                state = fresh;
-                fresh += 13;
+                let (s, input) = (state, layout);
+                (state, layout) = (fresh, g.below(chained));
+                fresh += KECCAK_WORDS as u32;
                 ops.push(Op::Keccak {
-                    m: [s, s + 1, s + 2, s + 3],
-                    tail: s + 4,
-                    b8: s + 8,
-                    cap: s + 9,
+                    o: std::array::from_fn(|k| s + k as u32),
                     out: state,
-                    x: [4, 6],
-                    flags: KeccakFlags {
-                        state: true,
-                        ..KeccakFlags::default()
-                    },
+                    flags: KeccakFlags { input, output: layout },
                 });
                 continue;
             }

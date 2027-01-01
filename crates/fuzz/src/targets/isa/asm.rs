@@ -4,10 +4,11 @@
 //! pops a stream of its own, whose entries the generator draws per run from the hint's [`Kind`]s.
 
 use crate::Source;
-use isa::{BitsDest, KeccakFlags, Op, RHint, STATE_CELLS};
+use isa::{BitsDest, KECCAK_O9, KECCAK_WORDS, KeccakFlags, Limbs, Op, RHint};
 use primitives::field::F192;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
+use verifier::layout::{KECCAK_FLAGS, KECCAK_INPUT_LAYOUTS, KECCAK_OUTPUT_LAYOUTS};
 
 /// What every run that writes a cell writes there, as far as an instruction reading it cares.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,7 +18,7 @@ pub struct Info {
     /// In `K`: limbs 1 and 2 zero.
     pub k: bool,
     pub nz: bool,
-    /// Limb 2 zero: a `KECCAK` cell.
+    /// Limb 2 zero.
     pub lanes: bool,
 }
 
@@ -570,21 +571,23 @@ impl Frame {
     }
 
     /// A fresh `KECCAK` cell holding only the bits `mask` allows.
-    fn kcell(&mut self, src: &mut Source, mask: u128) -> u32 {
-        self.set(F192::new(src.u64() & mask as u64, src.u64() & (mask >> 64) as u64, 0))
+    fn kcell(&mut self, src: &mut Source, mask: Limbs) -> u32 {
+        self.set(F192::from_limbs(mask.map(|m| src.u64() & m)))
     }
 
     /// Whether every run's word in a cell of `info` holds only the bits `mask` allows.
-    fn fits(info: &Info, mask: u128) -> bool {
-        info.lanes
-            && match info.val {
-                Some(v) => (u128::from(v.c0) | u128::from(v.c1) << 64) & !mask == 0,
-                None => mask == u128::MAX,
+    fn fits(info: &Info, mask: Limbs) -> bool {
+        match info.val {
+            Some(v) => v.to_limbs().iter().zip(mask).all(|(l, m)| l & !m == 0),
+            None => {
+                let full = |i: usize| mask[i] == u64::MAX;
+                full(0) && (info.k || full(1) && (info.lanes || full(2)))
             }
+        }
     }
 
     /// A cell for one `KECCAK` read of `mask`: a written one that fits, or a fresh one.
-    fn kread(&mut self, src: &mut Source, mask: u128) -> u32 {
+    fn kread(&mut self, src: &mut Source, mask: Limbs) -> u32 {
         if src.chance(2, 3)
             && let Some((o, _)) = self.pick(src, |i| Self::fits(i, mask))
         {
@@ -594,7 +597,7 @@ impl Frame {
     }
 
     /// A run of cells for consecutive `KECCAK` reads of `masks`: a previous output run that fits, or fresh cells.
-    fn krun(&mut self, src: &mut Source, masks: &[u128]) -> u32 {
+    fn krun(&mut self, src: &mut Source, masks: &[Limbs]) -> u32 {
         let n = masks.len();
         if src.bool() {
             let runs: Vec<u32> = (self.outs.iter())
@@ -612,8 +615,8 @@ impl Frame {
         o
     }
 
-    /// `KECCAK` of every flag word, its message from written cells where the flags leave a cell free and from fresh
-    /// cells shaped as they pin it elsewhere.
+    /// `KECCAK` of every flag word, its words read from written cells that fit its input layout, a previous output's
+    /// run (a multi-block hash) or fresh cells.
     pub fn keccak(&mut self, src: &mut Source) {
         let flags = *src.pick(valid_flags());
         self.keccak_with(src, flags);
@@ -621,49 +624,45 @@ impl Frame {
 
     /// `KECCAK` of `flags`.
     pub fn keccak_with(&mut self, src: &mut Source, flags: KeccakFlags) {
-        let masks = read_masks(flags);
-        let m: [u32; 4] = std::array::from_fn(|k| self.kread(src, masks[k]));
-        let tail = self.krun(src, &masks[4..8]);
-        let b8 = self.kread(src, masks[8]);
-        let cap = self.krun(src, &masks[9..13]);
-        let x = [self.krun(src, &masks[13..15]), self.krun(src, &masks[15..17])];
-        let out = self.fresh(STATE_CELLS as u32);
-        let op = Op::Keccak {
-            m,
-            tail,
-            b8,
-            cap,
-            out,
-            x,
-            flags,
-        };
-        self.op(op);
-        let k = isa::KeccakOp::of(&op);
-        let reads: Vec<Info> = (0..verifier::layout::KECCAK_READ_CELLS)
-            .map(|c| {
-                let (o, step) = k.cell_parts(c);
-                self.cells[&(o + step)]
-            })
-            .collect();
-        let written = flags.written();
-        let outs: Vec<Info> = match reads.iter().map(|i| i.val).collect::<Option<Vec<F192>>>() {
-            Some(vals) => {
-                let limbs: [[u64; 2]; verifier::layout::KECCAK_READ_CELLS] =
-                    std::array::from_fn(|c| [vals[c].c0, vals[c].c1]);
-                let (mut lanes, _) = isa::keccak_input(flags, &limbs).expect("a read the masks allow");
-                keccak256::keccak_f(&mut lanes);
-                let cells: Vec<[u64; 2]> = match flags.place {
-                    Some(o) => isa::place_value(&vec![[0; 2]; written], &lanes, o.into()).0,
-                    None => isa::cells_of_state(flags.out_odd, &lanes)[..written].to_vec(),
-                };
-                cells.iter().map(|&[a, b]| Info::of(F192::new(a, b, 0))).collect()
+        let masks = read_masks(flags.input);
+        let o: [u32; KECCAK_O9 + 1] = if src.chance(1, 3) {
+            let r = self.krun(src, &masks);
+            std::array::from_fn(|k| r + k as u32)
+        } else {
+            let mut o = [0; KECCAK_O9 + 1];
+            for (k, o) in o.iter_mut().enumerate().take(KECCAK_O9) {
+                *o = self.kread(src, masks[k]);
             }
-            None => vec![Kind::Lanes.info(); written],
+            o[KECCAK_O9] = self.krun(src, &masks[KECCAK_O9..]);
+            o
+        };
+        let sizes = KECCAK_OUTPUT_LAYOUTS[flags.output];
+        let out = self.fresh(sizes.len() as u32);
+        self.op(Op::Keccak { o, out, flags });
+        let cell = |c: usize| o[c.min(KECCAK_O9)] + (c - c.min(KECCAK_O9)) as u32;
+        let vals: Option<Vec<F192>> = (0..KECCAK_WORDS).map(|c| self.cells[&cell(c)].val).collect();
+        let outs: Vec<Info> = match vals {
+            Some(vals) => {
+                let reads = std::array::from_fn(|c| vals[c].to_limbs());
+                let mut lanes = isa::keccak_input(flags.input, &reads).expect("a read the masks allow");
+                keccak256::keccak_f(&mut lanes);
+                isa::keccak_writes(flags.output, &lanes)
+                    .map(|w| Info::of(F192::from_limbs(w)))
+                    .collect()
+            }
+            // A word of at most 8 bytes is in `K`, of at most 16 has limb 2 zero.
+            None => (sizes.iter())
+                .map(|&n| match n {
+                    0..=8 => Kind::K.info(),
+                    9..=16 => Kind::Lanes.info(),
+                    _ => Info::ANY,
+                })
+                .collect(),
         };
         for (j, info) in outs.into_iter().enumerate() {
             self.wrote(out + j as u32, info);
         }
-        self.outs.push((out, written));
+        self.outs.push((out, sizes.len()));
     }
 
     /// A hint that computes advice from a cell: bits, limbs, digits, windows, a log.
@@ -1057,42 +1056,30 @@ pub fn function(src: &mut Source, prog: &mut Prog, entry: u32, steps: usize, hal
     }
 }
 
-/// Every flag combination a bytecode word encodes.
+/// Every flag combination a bytecode word encodes: the layouts `KeccakFlags::word` accepts.
 pub fn valid_flags() -> &'static [KeccakFlags] {
     static FLAGS: std::sync::OnceLock<Vec<KeccakFlags>> = std::sync::OnceLock::new();
     FLAGS.get_or_init(|| {
-        let mut all = Vec::new();
-        for bits in 0..32u8 {
-            for place in std::iter::once(None).chain((0..16).step_by(2).map(Some)) {
-                let f = KeccakFlags {
-                    in_odd: bits & 1 != 0,
-                    out_odd: bits & 2 != 0,
-                    val: bits & 4 != 0,
-                    state: bits & 8 != 0,
-                    two: bits & 16 != 0,
-                    place,
-                };
-                if f.word().is_some() {
-                    all.push(f);
-                }
-            }
-        }
+        let all =
+            (0..KECCAK_FLAGS).flat_map(|input| (0..KECCAK_FLAGS).map(move |output| KeccakFlags { input, output }));
+        let all: Vec<KeccakFlags> = all.filter(|f| f.word().is_some()).collect();
+        assert_eq!(all.len(), KECCAK_INPUT_LAYOUTS.len() * KECCAK_OUTPUT_LAYOUTS.len());
         all
     })
 }
 
-/// Per read of a `KECCAK` of `flags`, the bits (low limb first) its cell may hold.
-fn read_masks(flags: KeccakFlags) -> [u128; verifier::layout::KECCAK_READ_CELLS] {
+/// Per word a `KECCAK` in input layout `input` reads, the bits its cell may hold: the bytes `isa::keccak_input` accepts.
+fn read_masks(input: usize) -> [Limbs; KECCAK_WORDS] {
     std::array::from_fn(|c| {
-        (0..16).fold(0u128, |mask, byte| {
-            let mut reads = [[0u64; 2]; verifier::layout::KECCAK_READ_CELLS];
+        let mut mask = [0; 3];
+        for byte in 0..24 {
+            let mut reads = [[0u64; 3]; KECCAK_WORDS];
             reads[c][byte / 8] = 0xff << (8 * (byte % 8));
-            if isa::keccak_input(flags, &reads).is_ok() {
-                mask | 0xff << (8 * byte)
-            } else {
-                mask
+            if isa::keccak_input(input, &reads).is_ok() {
+                mask[byte / 8] |= reads[c][byte / 8];
             }
-        })
+        }
+        mask
     })
 }
 
@@ -1119,12 +1106,8 @@ pub fn garbage(src: &mut Source) -> Op {
         3 => deref(o(src), o(src), o(src)),
         4 => jump(o(src), o(src), o(src)),
         _ => Op::Keccak {
-            m: std::array::from_fn(|_| o(src)),
-            tail: o(src),
-            b8: o(src),
-            cap: o(src),
+            o: std::array::from_fn(|_| o(src)),
             out: o(src),
-            x: [o(src), o(src)],
             flags: *src.pick(valid_flags()),
         },
     }

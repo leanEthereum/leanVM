@@ -9,9 +9,10 @@ use super::{Case, STATIC_BASE, check};
 use crate::honest::Witness;
 use crate::honest::program;
 use crate::{Ctx, Outcome, Severity, Source};
-use isa::{BitsDest, KeccakFlags, Op, RHint};
+use isa::{BitsDest, KECCAK_O9, KECCAK_WORDS, KeccakFlags, Op, RHint};
 use primitives::field::F192;
 use std::collections::HashMap;
+use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_OUTPUT_LAYOUTS};
 
 const CORNERS: &[&str] = &[
     "empty",
@@ -111,7 +112,7 @@ fn empty(src: &mut Source) -> Case {
 }
 
 /// Each table's rows drawn among `0`, `1` and `2^k - 1 ..= 2^k + 1`: `SET`s of constants, `XOR`s, `MUL`s, `DEREF`
-/// copies, untaken `JUMP`s and `KECCAK` rows of one input, and a padding table that takes the rest of the length.
+/// copies, untaken `JUMP`s and `KECCAK` rows of one state, and a padding table that takes the rest of the length.
 fn tables(src: &mut Source, ctx: &Ctx) -> Case {
     let count = |src: &mut Source, max_log: usize| match src.below(4) {
         0 => 0,
@@ -125,22 +126,17 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
         count(src, 6)
     };
     let mut ops = Vec::new();
-    // Cells: 2 = 1, 3 = 0, 4 = a word, 5.. the KECCAK input, then outputs and results.
+    // Cells: 2 = 1, 3 = 0, 4 = a word, 5.. one state in every input layout, then a run per output layout, then results.
     ops.extend([set(2, F192::ONE), set(3, F192::ZERO), set(4, word(src.u64() | 1))]);
-    let input = 5;
-    for c in 0..17u32 {
-        // The value slots, cells 13..17 of the run, hold zero.
-        let v = if c >= 13 {
-            F192::ZERO
-        } else {
-            F192::new(src.u64(), src.u64(), 0)
-        };
-        ops.push(set(input + c, v));
+    let input = |i: usize| 5 + (KECCAK_WORDS * i) as u32;
+    let state: [u64; 25] = std::array::from_fn(|_| src.u64());
+    for (i, sizes) in KECCAK_INPUT_LAYOUTS.iter().enumerate() {
+        let words = isa::state_words(sizes, &state);
+        ops.extend((input(i)..).zip(words).map(|(o, w)| set(o, F192::from_limbs(w))));
     }
-    let out = input + 17;
-    // Each flag word without `val` writes its own run of 13 cells: rows of one word write the same words.
-    let words: Vec<KeccakFlags> = valid_flags().iter().copied().filter(|f| !f.val).collect();
-    let results = out + 13 * words.len() as u32;
+    // Every row permutes the one state, so the rows of one output layout write the same words.
+    let out = |j: usize| input(KECCAK_INPUT_LAYOUTS.len()) + (KECCAK_WORDS * j) as u32;
+    let results = out(KECCAK_OUTPUT_LAYOUTS.len());
     for i in 0..xor as u32 {
         ops.push(Op::Xor {
             a: 4,
@@ -160,17 +156,14 @@ fn tables(src: &mut Source, ctx: &Ctx) -> Case {
         ops.push(jump(3, 4, 2));
     }
     let mixed = src.bool();
-    let fixed = src.below(words.len());
+    let fixed = *src.pick(valid_flags());
     for _ in 0..keccak {
-        let w = if mixed { src.below(words.len()) } else { fixed };
+        let flags = if mixed { *src.pick(valid_flags()) } else { fixed };
+        let at = input(flags.input);
         ops.push(Op::Keccak {
-            m: [input, input + 1, input + 2, input + 3],
-            tail: input + 4,
-            b8: input + 8,
-            cap: input + 9,
-            out: out + 13 * w as u32,
-            x: [input + 13, input + 15],
-            flags: words[w],
+            o: std::array::from_fn(|k| at + k as u32),
+            out: out(flags.output),
+            flags,
         });
     }
     let main_frame = r3 + derefs as u32 + 1;
@@ -285,38 +278,32 @@ fn keccak_flags(src: &mut Source) -> Case {
     super::case(prog, main_frame, src.public_input(), true)
 }
 
-/// A `KECCAK` row whose output run overlaps its own input: a placed write into its `b8` cell, as
-/// `identical_proofs.rs`'s row does, with the cell holding beforehand what the row writes.
+/// A `KECCAK` row whose output run overlaps its own input, as `identical_proofs.rs`'s row does: each word of no bytes
+/// of its input layout is read from a cell the row writes a word of no bytes to, which holds zero beforehand.
 fn keccak_in_place(src: &mut Source) -> Case {
-    let a: [u64; 25] = std::array::from_fn(|_| src.u64());
-    let mut h = a;
-    keccak256::keccak_f(&mut h);
-    let kept = src.u64();
-    let mut cells: Vec<(u32, (u64, u64))> = (0..8)
-        .map(|c| (2 + c, (a[2 * c as usize], a[2 * c as usize + 1])))
-        .collect();
-    cells.push((10, (a[16], h[0])));
-    cells.push((11, (h[1], h[2] & 0xffff_ffff | kept << 32)));
-    cells.extend((0..4).map(|k| (12 + k, (a[17 + 2 * k as usize], a[18 + 2 * k as usize]))));
-    cells.extend((16..20).map(|c| (c, (0, 0))));
-    let mut ops: Vec<Op> = cells
-        .iter()
-        .map(|&(o, (lo, hi))| set(o, F192::new(lo, hi, 0)))
-        .collect();
+    let zeros = |sizes: &[usize]| -> Vec<usize> { (0..KECCAK_O9).filter(|&c| sizes[c] == 0).collect() };
+    let input = src.range(2, 7);
+    let output = src.range(2, 6);
+    let (read, written) = (
+        zeros(&KECCAK_INPUT_LAYOUTS[input]),
+        zeros(KECCAK_OUTPUT_LAYOUTS[output]),
+    );
+    let state: [u64; 25] = std::array::from_fn(|_| src.u64());
+    let words = isa::state_words(&KECCAK_INPUT_LAYOUTS[input], &state);
+    let mut ops: Vec<Op> = (2..).zip(words).map(|(o, w)| set(o, F192::from_limbs(w))).collect();
+    let out = 20;
+    ops.extend(written.iter().map(|&k| set(out + k as u32, F192::ZERO)));
+    let mut o: [u32; KECCAK_O9 + 1] = std::array::from_fn(|k| 2 + k as u32);
+    for c in read {
+        o[c] = out + *src.pick(&written) as u32;
+    }
     ops.push(Op::Keccak {
-        m: [2, 3, 4, 5],
-        tail: 6,
-        b8: 10,
-        cap: 12,
-        out: 10,
-        x: [16, 18],
-        flags: KeccakFlags {
-            place: Some(8),
-            ..KeccakFlags::default()
-        },
+        o,
+        out,
+        flags: KeccakFlags { input, output },
     });
-    ops.push(set(21, F192::ONE));
-    simple(padded(ops, 21, 0), HashMap::new(), 64, src.public_input(), true)
+    ops.push(set(40, F192::ONE));
+    simple(padded(ops, 40, 0), HashMap::new(), 64, src.public_input(), true)
 }
 
 /// A witness stream missing, given twice, exhausted, or with an entry of the wrong length: a fault, never a panic.

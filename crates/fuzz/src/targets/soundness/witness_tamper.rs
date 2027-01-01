@@ -14,18 +14,15 @@ use lean_vm_core::cpu::tamper;
 use primitives::field::F64;
 use std::cell::RefCell;
 use std::rc::Rc;
-use verifier::keccak::{FLAG_SLOT, PART_A_SLOT, PART_B_SLOT};
+use verifier::keccak::FLAG_SLOT;
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KECCAK_CNT, KECCAK_FILL_A_COL, KECCAK_FILL_B_COL, KECCAK_FLAG_PLACE, KECCAK_FLAG_STATE,
-    KECCAK_READ_CELLS, KECCAK_STATE_CELLS, MEMORY_2, MEMORY_FINAL_COUNTERS, N_TABLES, NUM_GLOBAL_COLUMNS, OP_JUMP,
-    OP_KECCAK, OP_MUL, OP_SET, OP_XOR, QKECCAK, TABLE_WIDTHS, placed_cells,
+    GLOBAL_COLUMN_BASES, KECCAK_CNT, KECCAK_OUTPUT_LAYOUTS, KECCAK_WORDS, KeccakFlags, MEMORY_2, MEMORY_FINAL_COUNTERS,
+    N_TABLES, NUM_GLOBAL_COLUMNS, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR, QKECCAK, TABLE_WIDTHS,
 };
 
 /// `JUMP`'s condition and its inverse hint `w`, local columns.
 const JUMP_COND: usize = 5;
 const JUMP_W: usize = 12;
-/// The placed writes, flags `KECCAK_FLAG_PLACE + c` of `F` for `place = 2c`.
-const PLACES: usize = 8;
 
 /// The table and local column of a global column.
 fn table_of(column: usize) -> Option<(usize, usize)> {
@@ -55,36 +52,22 @@ fn free(
     if column <= MEMORY_2 && row >= 2 && word(MEMORY_FINAL_COUNTERS, row) == Some(1) {
         return Some("a memory cell no access touches");
     }
-    // The KECCAK row's flag word, from its slot of q_keccak, and whether the row writes under `state` or a placed
-    // write of three cells.
-    let steps = windows[GLOBAL_COLUMN_BASES[OP_KECCAK] + KECCAK_FILL_A_COL].map_or(0, |(_, v)| 1 << v);
-    let flags = |row: usize| word(QKECCAK, FLAG_SLOT * steps + row).unwrap_or(u64::MAX);
-    let placed = |f: u64| f >> KECCAK_FLAG_PLACE & ((1 << PLACES) - 1);
-    let state = |f: u64| f >> KECCAK_FLAG_STATE & 1 == 1;
-    let three = |f: u64| (0..PLACES).any(|c| placed(f) >> c & 1 == 1 && placed_cells(2 * c) == 3);
     match table_of(column) {
-        // A placed write's fills, which no other mode reads.
-        Some((OP_KECCAK, KECCAK_FILL_B_COL | KECCAK_FILL_A_COL)) if placed(flags(row)) == 0 => {
-            Some("a fill of a KECCAK row with no placed write")
-        }
-        // The count of a cell the row does not write, whose push and pull then cancel.
-        Some((OP_KECCAK, local))
-            if (2..KECCAK_STATE_CELLS).contains(&(local.wrapping_sub(KECCAK_CNT + KECCAK_READ_CELLS))) =>
-        {
-            let cell = local - KECCAK_CNT - KECCAK_READ_CELLS;
-            let f = flags(row);
-            (!state(f) && (cell > 2 || !three(f))).then_some("the count of a cell a KECCAK row does not write")
+        // The count of word `k` past those the row's output layout writes: the flush of that word is `memory_if_any`
+        // over the output layouts that write it, none of them the row's, so its push's counter is the count itself,
+        // its pull's too, and the two cancel whatever the count. The row's layout is its flag word `F`, from its
+        // slot of q_keccak (the table's height in steps, from a committed column's window). Every other KECCAK word is
+        // bound: the counts of the words read and of word 0 by an access, the head by the bytecode read and the
+        // addresses, the input lanes by the words read (every layout's bytes cover the whole state), and the
+        // committed states by the Keccak reduction.
+        Some((OP_KECCAK, local)) if (KECCAK_CNT + KECCAK_WORDS..KECCAK_CNT + 2 * KECCAK_WORDS).contains(&local) => {
+            let steps = windows[GLOBAL_COLUMN_BASES[OP_KECCAK] + KECCAK_CNT].map(|(_, v)| 1usize << v)?;
+            let flags = KeccakFlags::of_word(word(QKECCAK, FLAG_SLOT * steps + row)?)?;
+            (local - KECCAK_CNT - KECCAK_WORDS >= KECCAK_OUTPUT_LAYOUTS[flags.output].len())
+                .then_some("the count of a word a KECCAK row does not write")
         }
         Some((OP_JUMP, JUMP_W)) if word(GLOBAL_COLUMN_BASES[OP_JUMP] + JUMP_COND, row) == Some(0) => {
             Some("the inverse hint of a false JUMP condition")
-        }
-        None if column == QKECCAK && steps > 0 => {
-            let (slot, row) = (row / steps, row % steps);
-            if (slot == PART_B_SLOT || slot == PART_A_SLOT) && placed(flags(row)) == 0 {
-                Some("a partial fill of a KECCAK row with no placed write")
-            } else {
-                None
-            }
         }
         _ => None,
     }
