@@ -45,7 +45,8 @@ theorem op_mul_le_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 256) (hm : a 
 
 /-- A product of numbers below `2^192`: `27`. -/
 theorem op_mul_le_384 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) : op .multiply a b ≤ 27 :=
-  have hm : a * b < 2 ^ (64 * 6) := (Nat.mul_lt_mul'' ha hb).trans_eq (pow_add 2 192 192).symm
+  have hm : a * b < 2 ^ (64 * 6) :=
+    lt_pow ((Nat.mul_lt_mul'' ha hb).trans_eq (pow_add 2 192 192).symm) (by norm_num)
   (op_mul_le_limbs (limbs_le_three ha) (limbs_le_three hb) (limbs_le (by norm_num) hm)).trans
     (by decide)
 
@@ -191,11 +192,9 @@ theorem wordNat_lt (w : E) : wordNat w < 2 ^ 192 := by
   omega
 
 /-- The cut value's second word's number, shifted. -/
-theorem shiftedNat_lt {cut : ℕ} (hc : cut ≤ 20) (w : E) : 2 ^ (8 * cut) * wordNat w < 2 ^ 352 :=
-  calc 2 ^ (8 * cut) * wordNat w < 2 ^ (8 * cut) * 2 ^ 192 :=
-        Nat.mul_lt_mul_of_pos_left (wordNat_lt w) (Nat.two_pow_pos _)
-    _ = 2 ^ (8 * cut + 192) := (pow_add ..).symm
-    _ ≤ 2 ^ 352 := Nat.pow_le_pow_right (by norm_num) (by omega)
+theorem shiftedNat_lt {cut : ℕ} (hc : cut ≤ 20) (w : E) : 2 ^ (8 * cut) * wordNat w < 2 ^ (160 + 192) :=
+  lt_pow ((Nat.mul_lt_mul_of_pos_left (wordNat_lt w) (Nat.two_pow_pos _)).trans_eq
+    (pow_add ..).symm) (by omega)
 
 set_option exponentiation.threshold 384 in
 /-- A cut value's number is below `2^384`. -/
