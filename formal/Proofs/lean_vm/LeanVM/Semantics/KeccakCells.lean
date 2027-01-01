@@ -197,7 +197,7 @@ theorem runLimb_split (bytes : List UInt8) {a m b : ℕ} (ham : a ≤ m) (hmb : 
 /-! ## The table's words -/
 
 /-- The input words that are runs of the input's bytes but whole lanes, after the flags. -/
-def inputPartRuns : List (ℕ × ℕ) := keccakRuns ++ [(32, 34)]
+def inputPartRuns : List (ℕ × ℕ) := keccakRuns [0, 8, 16, 32]
 
 private theorem inputPartRuns_le : ∀ r ∈ inputPartRuns, r.1 < r.2 ∧ r.2 ≤ r.1 + 8 ∧ r.2 ≤ 136 := by decide
 
@@ -235,7 +235,7 @@ theorem runWordK_eq (L : KeccakState) (F : K) {v : ℕ} (hv : v < keccakRunWords
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hv]
   rfl
 
-theorem keccakRunWords_eq : keccakRunWords = keccakFlagCount + inputPartRuns.length := rfl
+theorem keccakRunWords_eq : keccakRunWords = keccakFlagCount + inputPartRuns.length := by decide
 
 /-- The run words past the flags are the input's runs of bytes. -/
 theorem runWordK_run (L : KeccakState) (F : K) {r : ℕ × ℕ} (hr : r ∈ inputPartRuns) :

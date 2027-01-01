@@ -19,6 +19,11 @@ namespace LeanVM.Guest.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 
+/-- The leanXMSS path windows' parts of the address words of the nodes below them (`lx_q`), at the leaf index `index`. -/
+def lxQ (index : Nat) : Entry :=
+  windowWords index LeanXmss.logLifetime
+    ((List.range (LeanXmss.logLifetime / lxWindow)).map fun u ↦ (lxWindow * u, lxWindow))
+
 /-- **A leanXMSS signature's hints on the fields** (`xmssHints`, on the key's and the signature's
 fields): the digits of the digest over Keccak-f[1600] and each chain recovered from its value. -/
 def xmssHintsFields (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
@@ -59,7 +64,7 @@ theorem xmssHints_eq_fields (pk : LeanXmss.PublicKey) (message : HashSig.Message
   have hp := sig_path sv
   generalize hF : LeanXmss.PublicKey.fields ⟨pkv⟩ = F at hP hR
   generalize hS : LeanXmss.Signature.fields ⟨sv⟩ = S at hρ he hc hp
-  unfold xmssHints xmssHintsFields
+  unfold xmssHints xmssHintsFields lxQ
   dsimp only
   rw [messageDigest_xmss, ← he, ← hP, ← hR, ← hρ]
   generalize hd : HashSig.keccak _ = d

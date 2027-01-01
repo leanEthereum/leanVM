@@ -45,7 +45,7 @@ theorem y_mul_eOfNat192 {N : ℕ} (h : N < 2 ^ 64) : y * eOfNat192 N = eOfNat192
 
 /-! ## The index's pieces -/
 
-/-- Top window `w`'s bits of the top leaf, at their place in it (`spTopBits`). -/
+/-- Top window `w`'s bits of the top leaf, at their place in it (`Prover.windowBits`). -/
 def topPart (top w : ℕ) : ℕ := top / 2 ^ (7 * w) % 2 ^ (7 - w / 2) * 2 ^ (7 * w)
 
 /-- The top leaf's three windows' bits, disjoint, make it. -/
