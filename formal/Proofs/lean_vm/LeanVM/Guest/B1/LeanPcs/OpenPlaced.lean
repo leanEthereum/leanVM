@@ -93,12 +93,12 @@ theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n 
   have hfit : cert fn_idx% «lean_pcs_open» oSp + 12 ≤ Deployed.fs fn_idx% «lean_pcs_open» :=
     hDR.fit _ fn hfind oSpPtr oSp (vRun (val% «lean_pcs_open» "sp" + 1) 11) (mem_blockAtoms (by
       rw [hbody]
-      -- the frame pointer, the tenth statement of the sponge's part
+      -- the frame pointer, the ninth statement of the sponge's part
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
             (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-              (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))))))))))))))
+              (List.mem_cons_of_mem _ List.mem_cons_self))))))))))))))
   have hfw : ∀ (fp : ℕ) (_ : List ℕ), Within (([] : Layout) ++
       [(fp + cert fn_idx% «lean_pcs_open» oSp, cellsList D.H0.S)]) fp
       (Deployed.fs fn_idx% «lean_pcs_open») := by
