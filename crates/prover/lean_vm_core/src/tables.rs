@@ -506,7 +506,7 @@ pub(crate) mod keccakt {
     };
 
     pub const FP: usize = PC + 1;
-    pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
+    pub const RBC: usize = R0 + verifier::layout::KECCAK_COUNTS;
     pub const N: usize = RBC + 1;
 }
 // Each table's columns as many as the verifier's, so its global columns start at `GLOBAL_COLUMN_BASES`.
