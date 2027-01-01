@@ -32,6 +32,9 @@ final class Native {
     static final int SPHINCS_SIGNATURE_LENGTH = 6772;
     static final int VRF_ROOT_LENGTH = 40;
     static final int LEANPCS_STATEMENT_LENGTH = 40;
+    static final int BLOB_LENGTH = 131072;
+    static final int MAX_BLOBS = 32;
+    static final int DA_COMMITMENT_LENGTH = 40;
 
     private static final int OK = 0;
     private static final int CHECKED_ERROR = 1;
@@ -49,7 +52,7 @@ final class Native {
     private static final FunctionDescriptor VERIFY = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE);
 
     /** The ABI revision marker: a library of another revision fails to load here. */
-    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_8", FunctionDescriptor.ofVoid());
+    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_9", FunctionDescriptor.ofVoid());
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
     private static final MethodHandle WARM_MEMORY = downcall("lpq_warm_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
@@ -78,14 +81,19 @@ final class Native {
     private static final MethodHandle SPHINCS_DESTROY = downcall("lpq_sphincs_secret_key_destroy", DESTROY);
     private static final MethodHandle SPHINCS_VERIFY = downcall("lpq_sphincs_verify", VERIFY);
 
-    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
-    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
-    private static final MethodHandle AGGREGATE_FROM_BYTES = downcall("lpq_aggregate_from_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_FROM_BYTES = downcall("lpq_aggregate_from_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle AGGREGATE_TO_BYTES = downcall("lpq_aggregate_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_XMSS_CLAIMS = downcall("lpq_aggregate_xmss_claims", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_SPHINCS_CLAIMS = downcall("lpq_aggregate_sphincs_claims", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_LEANPCS_STATEMENTS = downcall("lpq_aggregate_leanpcs_statements", HANDLE_TO_BUFFER);
+    private static final MethodHandle AGGREGATE_DA_COMMITMENT = downcall("lpq_aggregate_da_commitment", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_DESTROY = downcall("lpq_aggregate_destroy", DESTROY);
+
+    private static final MethodHandle BLOB_MATRIX_CREATE = downcall("lpq_blob_matrix_create", BYTES_TO_HANDLE);
+    private static final MethodHandle BLOB_MATRIX_COMMITMENT = downcall("lpq_blob_matrix_commitment", HANDLE_TO_BUFFER);
+    private static final MethodHandle BLOB_MATRIX_DESTROY = downcall("lpq_blob_matrix_destroy", DESTROY);
 
     private static final MethodHandle LEANPCS_COMMIT = downcall("lpq_leanpcs_commit", BYTES_TO_HANDLE);
     private static final MethodHandle LEANPCS_COMMITTED_COMMITMENT = downcall("lpq_leanpcs_committed_commitment", HANDLE_TO_BUFFER);
@@ -237,26 +245,31 @@ final class Native {
     /**
      * Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width;
      * {@code leanpcsOpeningProofs} is the raw leanPCS opening proofs of at most one statement, in
-     * the C ABI's length-prefixed form.
+     * the C ABI's length-prefixed form. {@code blobs} is a blob matrix, or NULL for none.
      */
     static MemorySegment aggregate(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] leanpcsOpeningProofs,
-            int logInvRate) {
+            MemorySegment blobs, int logInvRate) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,
                 pointerArray(arena, children), (long) children.size(),
                 copy(arena, xmss), xmssCount,
                 copy(arena, sphincs), sphincsCount,
                 copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length,
+                blobs,
                 logInvRate);
         }
     }
 
-    /** {@link #aggregate}, proving exactly the given claims, as {@link #aggregateFromBytes} takes them. */
+    /**
+     * {@link #aggregate}, proving exactly the given claims, statements and DA commitment, as
+     * {@link #aggregateFromBytes} takes them.
+     */
     static MemorySegment aggregateOnly(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount,
             byte[] xmssClaims, long xmssClaimCount, byte[] sphincsClaims, long sphincsClaimCount,
-            byte[] leanpcsOpeningProofs, byte[] leanpcsStatements, int logInvRate) {
+            byte[] leanpcsOpeningProofs, byte[] leanpcsStatements, MemorySegment blobs, byte[] daCommitment, int logInvRate) {
+        byte[] commitment = daCommitment == null ? new byte[0] : daCommitment;
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE_ONLY,
                 pointerArray(arena, children), (long) children.size(),
@@ -266,19 +279,27 @@ final class Native {
                 copy(arena, sphincsClaims), sphincsClaimCount,
                 copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length,
                 copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH,
+                blobs,
+                copy(arena, commitment), (long) commitment.length,
                 logInvRate);
         }
     }
 
-    /** Claims are concatenated 80-byte {@code pk|msg} records, statements concatenated 40-byte ones. */
+    /**
+     * Claims are concatenated 80-byte {@code pk|msg} records, statements concatenated 40-byte ones.
+     * {@code daCommitment} is null for none.
+     */
     static MemorySegment aggregateFromBytes(
-            byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount, byte[] leanpcsStatements) {
+            byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount, byte[] leanpcsStatements,
+            byte[] daCommitment) {
+        byte[] commitment = daCommitment == null ? new byte[0] : daCommitment;
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_FROM_BYTES,
                 copy(arena, bytes), (long) bytes.length,
                 copy(arena, xmssClaims), xmssCount,
                 copy(arena, sphincsClaims), sphincsCount,
-                copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH);
+                copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH,
+                copy(arena, commitment), (long) commitment.length);
         }
     }
 
@@ -299,6 +320,11 @@ final class Native {
     /** Returns concatenated 40-byte statements. */
     static byte[] leanpcsStatements(MemorySegment aggregate) {
         return buffer(AGGREGATE_LEANPCS_STATEMENTS, aggregate);
+    }
+
+    /** Returns the 40-byte DA commitment, or no bytes for none. */
+    static byte[] aggregateDaCommitment(MemorySegment aggregate) {
+        return buffer(AGGREGATE_DA_COMMITMENT, aggregate);
     }
 
     static void destroyAggregate(MemorySegment pointer) {
@@ -349,6 +375,31 @@ final class Native {
                 slot,
                 copy(arena, proof), (long) proof.length));
         }
+    }
+
+    /** The blobs are passed concatenated. */
+    static MemorySegment blobMatrixCreate(List<byte[]> blobs) {
+        List<byte[]> copy = List.copyOf(blobs);
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment records = MemorySegment.NULL;
+            // Another count is passed without its blobs: the library refuses it before reading any.
+            if (!copy.isEmpty() && copy.size() <= MAX_BLOBS) {
+                records = arena.allocate((long) copy.size() * BLOB_LENGTH, 1);
+                for (int index = 0; index < copy.size(); index++) {
+                    byte[] blob = requireLength(copy.get(index), BLOB_LENGTH, "blob");
+                    MemorySegment.copy(blob, 0, records, ValueLayout.JAVA_BYTE, (long) index * BLOB_LENGTH, BLOB_LENGTH);
+                }
+            }
+            return handle(BLOB_MATRIX_CREATE, records, (long) copy.size());
+        }
+    }
+
+    static byte[] blobMatrixCommitment(MemorySegment matrix) {
+        return buffer(BLOB_MATRIX_COMMITMENT, matrix);
+    }
+
+    static void destroyBlobMatrix(MemorySegment pointer) {
+        invoke(BLOB_MATRIX_DESTROY, pointer);
     }
 
     /** {@code words} holds native-order 64-bit words; a heap segment is copied off the heap. */

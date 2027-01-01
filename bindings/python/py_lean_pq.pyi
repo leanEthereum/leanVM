@@ -14,12 +14,16 @@ __all__ = [
     "VrfKey",
     "Aggregate",
     "LeanpcsCommitted",
+    "BlobMatrix",
     "LEANPCS_MIN_VARIABLES",
     "LEANPCS_MAX_VARIABLES",
     "LEANPCS_MAX_CLAIMS_PER_STATEMENT",
     "LEANPCS_ELEMENT_LEN",
     "LEANPCS_COMMITMENT_LEN",
     "LEANPCS_STATEMENT_LEN",
+    "BLOB_LEN",
+    "MAX_BLOBS",
+    "DA_COMMITMENT_LEN",
     "MIN_LOG_INV_RATE",
     "MAX_LOG_INV_RATE",
     "setup",
@@ -44,6 +48,10 @@ LEANPCS_MAX_CLAIMS_PER_STATEMENT: int
 LEANPCS_ELEMENT_LEN: int
 LEANPCS_COMMITMENT_LEN: int
 LEANPCS_STATEMENT_LEN: int
+# A BlobMatrix takes 1 to MAX_BLOBS blobs of BLOB_LEN bytes each.
+BLOB_LEN: int
+MAX_BLOBS: int
+DA_COMMITMENT_LEN: int
 # The bounds of log_inv_rate.
 MIN_LOG_INV_RATE: int
 MAX_LOG_INV_RATE: int
@@ -96,6 +104,14 @@ class VrfKey:
     def proof(self, slot: int) -> bytes: ...
 
 @final
+class BlobMatrix:
+    @classmethod
+    def build(cls, blobs: Sequence[bytes]) -> "BlobMatrix":
+        """Encodes 1 to `MAX_BLOBS` blobs of `BLOB_LEN` bytes each and commits to them."""
+
+    def commitment(self) -> bytes: ...
+
+@final
 class Aggregate:
     @classmethod
     def from_bytes(
@@ -104,6 +120,7 @@ class Aggregate:
         xmss_claims: Sequence[tuple[bytes, bytes]] = (),
         sphincs_claims: Sequence[tuple[bytes, bytes]] = (),
         leanpcs_statements: Sequence[bytes] = (),
+        da_commitment: bytes | None = None,
     ) -> "Aggregate": ...
     def to_bytes(self) -> bytes: ...
     @property
@@ -112,6 +129,8 @@ class Aggregate:
     def sphincs_claims(self) -> list[tuple[bytes, bytes]]: ...
     @property
     def leanpcs_statements(self) -> list[bytes]: ...
+    @property
+    def da_commitment(self) -> bytes | None: ...
 
 @final
 class LeanpcsCommitted:
@@ -142,12 +161,19 @@ def aggregate(
     sphincs_claims: Sequence[tuple[bytes, bytes]] | None = None,
     leanpcs_opening_proofs: Sequence[tuple[bytes, bytes]] = (),
     leanpcs_statements: Sequence[bytes] | None = None,
+    blobs: BlobMatrix | None = None,
+    da_commitment: bytes | None = None,
     *,
     log_inv_rate: int,
 ) -> Aggregate:
     """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement.
 
     None, or 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` of them, in order.
+
+    With `blobs`, the result proves them encoded and carries their DA commitment. Without, it carries
+    the first child's that has one, if any. With `xmss_claims`, `sphincs_claims` or
+    `leanpcs_statements`, it carries exactly `da_commitment`, which is accepted only then: the blobs'
+    one with `blobs`, otherwise none or a child's.
 
     `log_inv_rate` (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof but
     slower proving and more memory."""

@@ -58,20 +58,22 @@ let leaf = aggregate(
     &[(xmss_key.public_key(), message, xmss_key.sign(&message, 7)?)],
     &[(sphincs_key.public_key(), message, sphincs_key.sign(&message))],
     &[],
-    1, // rate 1/2: faster
+    None, // no blobs
+    1,    // rate 1/2: faster
 )?;
-let root = aggregate(&[&leaf], &[], &[], &[], 4)?; // rate 1/16: smaller
+let root = aggregate(&[&leaf], &[], &[], &[], None, 4)?; // rate 1/16: smaller
 
-let received = Aggregate::from_bytes(&root.to_bytes(), &root.xmss_claims(), &root.sphincs_claims(), &[])?;
+let received = Aggregate::from_bytes(&root.to_bytes(), &root.xmss_claims(), &root.sphincs_claims(), &[], None)?;
 assert_eq!(received.xmss_claims(), root.xmss_claims());
 # Ok::<(), lean_pq::Error>(())
 ```
 
 - `aggregate` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims and statements.
 - The last argument, `log_inv_rate` (1 to 4), sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory.
-- `aggregate_only` takes the claims and the statements the result proves too, in any order; each must be one the inputs cover.
-- `to_bytes` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
-- `Aggregate::from_bytes` accepts exactly the claims and the statements passed, in any order, and fails otherwise.
+- `aggregate_only` takes the claims, the statements and the DA commitment the result proves too, in any order; each must be one the inputs cover.
+- `da::BlobMatrix::build(&blobs)` encodes 1 to 32 blobs of `da::BLOB_LEN` bytes. Passed to `aggregate`, they are proven and the result carries `commitment()` as its `da_commitment()`, which `from_bytes` takes.
+- `to_bytes` is the proof alone: send the claims, the statements and the DA commitment alongside it, or let the receiver rebuild them.
+- `Aggregate::from_bytes` accepts exactly the claims, the statements and the DA commitment passed, in any order, and fails otherwise.
 - `setup(threads)`: see [Proving](../README.md#proving). A process forked after the prover started cannot aggregate, commit or open.
 
 ## leanPCS
@@ -88,9 +90,9 @@ let (claim, opening_proof) = committed.open(&point)?; // a commitment opens once
 claim.verify(&opening_proof)?;
 
 let statement = leanpcs::statement(&[claim.clone()])?; // 40 bytes
-let node = aggregate(&[], &[], &[], &[(claim, opening_proof)], 2)?; // the opening proofs of one statement
+let node = aggregate(&[], &[], &[], &[(claim, opening_proof)], None, 2)?; // the opening proofs of one statement
 assert_eq!(node.leanpcs_statements(), [statement]);
-let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement])?;
+let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement], None)?;
 # Ok::<(), lean_pq::Error>(())
 ```
 

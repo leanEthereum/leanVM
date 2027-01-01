@@ -61,7 +61,7 @@ pub fn main() !void {
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `sign` hashes only what the signature needs.
 - `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the full key. Restore a pruned leanXMSS key with `fromSeedPruned` and its `b`, or from its cache.
 - `XmssSecretKey.cacheToBytes(allocator)` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
-- Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
+- Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted`, `BlobMatrix` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
 - A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.InvalidOpeningProof`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
 
 ## Aggregate
@@ -79,9 +79,9 @@ var leaf = try lpq.Aggregate.create(&.{}, &.{.{
     .public_key = try sphincs_key.publicKey(),
     .message = message,
     .signature = sphincs_signature,
-}}, &.{}, 1); // rate 1/2: faster
+}}, &.{}, null, 1); // rate 1/2: faster
 defer leaf.deinit();
-var root = try lpq.Aggregate.create(&.{&leaf}, &.{}, &.{}, &.{}, 4); // rate 1/16: smaller
+var root = try lpq.Aggregate.create(&.{&leaf}, &.{}, &.{}, &.{}, null, 4); // rate 1/16: smaller
 defer root.deinit();
 
 const encoded = try root.toBytes(allocator);
@@ -92,15 +92,16 @@ var received = try lpq.Aggregate.fromBytes(encoded, &.{.{
 }}, &.{.{
     .public_key = try sphincs_key.publicKey(),
     .message = message,
-}}, &.{});
+}}, &.{}, null);
 defer received.deinit();
 ```
 
 - `Aggregate.create` verifies raw signatures first and takes at most `max_children` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor retains.
-- The last but one argument of `Aggregate.create` holds the raw [leanPCS](#leanpcs) opening proofs: pass `&.{}` for none, as for the lists of `createOnly` and `fromBytes`.
+- The fourth argument of `Aggregate.create` holds the raw [leanPCS](#leanpcs) opening proofs: pass `&.{}` for none, as for the lists of `createOnly` and `fromBytes`.
 - The last argument, `log_inv_rate` (1 to 4), sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory.
-- `Aggregate.createOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
-- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
+- `BlobMatrix.init(blobs)` encodes 1 to `max_blobs` (32) data-availability blobs of `blob_len` (131072) bytes each; `deinit` it. Passed before `log_inv_rate` (`null` for none), the aggregate proves them and carries their 40-byte DA commitment (`daCommitment`), which `fromBytes` expects as its last argument. A blob of another length is `error.InvalidBlobLength`.
+- `Aggregate.createOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover. It also takes the DA commitment to carry, after the blobs.
+- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`), statements (`leanpcsStatements`) and DA commitment (`daCommitment`) alongside it.
 - `Aggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails with `error.NativeFailure` for any other set, so every `Aggregate` is proven.
 - `setup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 - A process forked after the prover started cannot aggregate, commit or open.
@@ -126,11 +127,11 @@ try lpq.leanpcsVerify(opened.claim, opened.opening_proof);
 try std.testing.expectEqualSlices(u8, &commitment, opened.claim[2..][0..lpq.leanpcs_commitment_len]);
 
 const statement = try lpq.leanpcsStatement(&.{opened.claim});
-var leanpcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{opened}, 2);
+var leanpcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{opened}, null, 2);
 defer leanpcs_leaf.deinit();
 const leanpcs_encoded = try leanpcs_leaf.toBytes(leanpcs_allocator);
 defer leanpcs_allocator.free(leanpcs_encoded);
-var leanpcs_received = try lpq.Aggregate.fromBytes(leanpcs_encoded, &.{}, &.{}, &.{statement});
+var leanpcs_received = try lpq.Aggregate.fromBytes(leanpcs_encoded, &.{}, &.{}, &.{statement}, null);
 defer leanpcs_received.deinit();
 ```
 

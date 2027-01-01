@@ -282,6 +282,7 @@ func TestNilHandlesFail(t *testing.T) {
 	var vrfKey *VrfKey
 	var aggregate *Aggregate
 	var committed *LeanpcsCommitted
+	var blobs *BlobMatrix
 	message := bytes40(0x42)
 	calls := map[string]func() error{
 		"XmssSecretKey.Bytes":      func() error { _, err := xmssKey.Bytes(); return err },
@@ -300,8 +301,10 @@ func TestNilHandlesFail(t *testing.T) {
 		"VrfKey.Proof":                func() error { _, err := vrfKey.Proof(0); return err },
 		"Aggregate.Bytes":             func() error { _, err := aggregate.Bytes(); return err },
 		"Aggregate.LeanpcsStatements": func() error { _, err := aggregate.LeanpcsStatements(); return err },
+		"Aggregate.DaCommitment":      func() error { _, err := aggregate.DaCommitment(); return err },
 		"LeanpcsCommitted.Commitment": func() error { _, err := committed.Commitment(); return err },
 		"LeanpcsCommitted.Open":       func() error { _, _, err := committed.Open(nil); return err },
+		"BlobMatrix.Commitment":       func() error { _, err := blobs.Commitment(); return err },
 	}
 	for name, call := range calls {
 		if err := call(); err == nil {
@@ -313,6 +316,7 @@ func TestNilHandlesFail(t *testing.T) {
 	vrfKey.Close()
 	aggregate.Close()
 	committed.Close()
+	blobs.Close()
 }
 
 func TestVrfKeyLoadsFromItsCache(t *testing.T) {
@@ -373,7 +377,7 @@ func TestAggregateAtTheLastLeafIndexOfAPrunedKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, signature}}, nil, nil, testLogInvRate)
+	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, signature}}, nil, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +388,7 @@ func TestAggregateAtTheLastLeafIndexOfAPrunedKey(t *testing.T) {
 	}
 	moved := signature
 	moved[3]++
-	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil, nil, testLogInvRate)
+	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil, nil, nil, testLogInvRate)
 	if err == nil {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
@@ -406,7 +410,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil, nil, testLogInvRate)
+	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +420,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	right, err := AggregateSignatures(nil, nil, []SphincsSignedMessage{{sphincsPublicKey, first, sphincsSignature}}, nil, MinLogInvRate)
+	right, err := AggregateSignatures(nil, nil, []SphincsSignedMessage{{sphincsPublicKey, first, sphincsSignature}}, nil, nil, MinLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +431,8 @@ func TestAggregateRecursively(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, err := AggregateSignatures(
-		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil, nil, MaxLogInvRate,
+		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil, nil,
+		nil, MaxLogInvRate,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -451,6 +456,7 @@ func TestAggregateRecursively(t *testing.T) {
 	// The receiver rebuilds the claims in any order; a repeated claim counts once.
 	received, err := AggregateFromBytes(
 		encoded, []Claim{{xmssPublicKey, second}, {xmssPublicKey, first}, {xmssPublicKey, second}}, expectedSphincs, nil,
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -475,7 +481,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roundTrip, err := AggregateFromBytes(reencoded, xmssClaims, sphincsClaims, nil)
+	roundTrip, err := AggregateFromBytes(reencoded, xmssClaims, sphincsClaims, nil, nil)
 	if err != nil {
 		t.Fatalf("an aggregate must decode against its own claims: %v", err)
 	}
@@ -494,7 +500,7 @@ func TestAggregateRecursively(t *testing.T) {
 	copied.Close()
 
 	// Re-aggregating the root can keep only some of its claims, each one it covers.
-	only, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, expectedXmss[:1], nil, nil, nil, testLogInvRate)
+	only, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, expectedXmss[:1], nil, nil, nil, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +516,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if !reflect.DeepEqual(onlyXmss, expectedXmss[:1]) || len(onlySphincs) != 0 {
 		t.Fatalf("claims = %x and %x, want %x and none", onlyXmss, onlySphincs, expectedXmss[:1])
 	}
-	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes40(0x33)}}, nil, nil, nil, testLogInvRate); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
+	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes40(0x33)}}, nil, nil, nil, nil, nil, testLogInvRate); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		wrong.Close()
 		t.Fatalf("a claim the inputs do not cover must be rejected, got %v", err)
 	}
@@ -527,24 +533,24 @@ func TestAggregateRecursively(t *testing.T) {
 		{"claims of the wrong scheme", expectedSphincs, expectedXmss},
 	}
 	for _, claims := range wrongClaims {
-		if wrong, err := AggregateFromBytes(encoded, claims.xmss, claims.sphincs, nil); err == nil {
+		if wrong, err := AggregateFromBytes(encoded, claims.xmss, claims.sphincs, nil, nil); err == nil {
 			wrong.Close()
 			t.Fatalf("the proof must be rejected against %s", claims.name)
 		}
 	}
 
 	truncated := encoded[:len(encoded)-1]
-	if wrong, err := AggregateFromBytes(truncated, expectedXmss, expectedSphincs, nil); err == nil {
+	if wrong, err := AggregateFromBytes(truncated, expectedXmss, expectedSphincs, nil, nil); err == nil {
 		wrong.Close()
 		t.Fatal("truncated aggregate bytes must be rejected")
 	}
 	tampered := append([]byte(nil), encoded...)
 	tampered[len(tampered)/2] ^= 1
-	if wrong, err := AggregateFromBytes(tampered, expectedXmss, expectedSphincs, nil); err == nil {
+	if wrong, err := AggregateFromBytes(tampered, expectedXmss, expectedSphincs, nil, nil); err == nil {
 		wrong.Close()
 		t.Fatal("tampered aggregate bytes must be rejected")
 	}
-	if wrong, err := AggregateFromBytes(nil, expectedXmss, expectedSphincs, nil); err == nil {
+	if wrong, err := AggregateFromBytes(nil, expectedXmss, expectedSphincs, nil, nil); err == nil {
 		wrong.Close()
 		t.Fatal("empty aggregate bytes must be rejected")
 	}
@@ -553,13 +559,13 @@ func TestAggregateRecursively(t *testing.T) {
 func TestAggregateRefusesARateOutOfRange(t *testing.T) {
 	for _, logInvRate := range []uint32{MinLogInvRate - 1, MaxLogInvRate + 1} {
 		want := fmt.Sprintf("leanpq: log_inv_rate takes 1 to 4, got %d", logInvRate)
-		if refused, err := AggregateSignatures(nil, nil, nil, nil, logInvRate); err == nil || err.Error() != want {
+		if refused, err := AggregateSignatures(nil, nil, nil, nil, nil, logInvRate); err == nil || err.Error() != want {
 			if refused != nil {
 				refused.Close()
 			}
 			t.Fatalf("log_inv_rate %d: err = %v, want %q", logInvRate, err, want)
 		}
-		if refused, err := AggregateSignaturesOnly(nil, nil, nil, nil, nil, nil, nil, logInvRate); err == nil || err.Error() != want {
+		if refused, err := AggregateSignaturesOnly(nil, nil, nil, nil, nil, nil, nil, nil, nil, logInvRate); err == nil || err.Error() != want {
 			if refused != nil {
 				refused.Close()
 			}
@@ -569,7 +575,7 @@ func TestAggregateRefusesARateOutOfRange(t *testing.T) {
 }
 
 func TestAggregatesNoInput(t *testing.T) {
-	aggregate, err := AggregateSignatures(nil, nil, nil, nil, testLogInvRate)
+	aggregate, err := AggregateSignatures(nil, nil, nil, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,11 +595,145 @@ func TestAggregatesNoInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	received, err := AggregateFromBytes(encoded, nil, nil, nil)
+	received, err := AggregateFromBytes(encoded, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	received.Close()
+}
+
+// A leaf over one blob carries its commitment, and a parent without blobs carries the child's.
+func TestAggregatesBlobsAndCarriesTheirCommitment(t *testing.T) {
+	blobs, err := NewBlobMatrix([][]byte{bytes.Repeat([]byte{1}, BlobLen)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer blobs.Close()
+	commitment, err := blobs.Commitment()
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := AggregateSignatures(nil, nil, nil, nil, blobs, testLogInvRate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer leaf.Close()
+	wantDaCommitment(t, leaf, &commitment)
+	encoded, err := leaf.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	received, err := AggregateFromBytes(encoded, nil, nil, nil, &commitment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	received.Close()
+	if wrong, err := AggregateFromBytes(encoded, nil, nil, nil, nil); err == nil {
+		wrong.Close()
+		t.Fatal("the proof must be rejected without its DA commitment")
+	}
+	parent, err := AggregateSignatures([]*Aggregate{leaf}, nil, nil, nil, nil, testLogInvRate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer parent.Close()
+	wantDaCommitment(t, parent, &commitment)
+
+	exact, err := AggregateSignaturesOnly(nil, nil, nil, nil, nil, nil, nil, blobs, &commitment, testLogInvRate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer exact.Close()
+	wantDaCommitment(t, exact, &commitment)
+
+	// AggregateSignaturesOnly may drop the commitment, and refuses one that no input carries.
+	only, err := AggregateSignaturesOnly([]*Aggregate{leaf}, nil, nil, nil, nil, nil, nil, nil, nil, testLogInvRate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer only.Close()
+	wantDaCommitment(t, only, nil)
+	other := commitment
+	other[0] ^= 1
+	wrong, err := AggregateSignaturesOnly([]*Aggregate{leaf}, nil, nil, nil, nil, nil, nil, nil, &other, testLogInvRate)
+	wrong.Close()
+	if err == nil || !strings.Contains(err.Error(), "not a child's") {
+		t.Fatalf("a DA commitment no input carries must be rejected, got %v", err)
+	}
+}
+
+func TestCommitsToBlobsAsPinned(t *testing.T) {
+	data := make([][]byte, 2)
+	for k := range data {
+		data[k] = make([]byte, BlobLen)
+		for j := range data[k] {
+			data[k][j] = byte(j + 97*k)
+		}
+	}
+	blobs, err := NewBlobMatrix(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer blobs.Close()
+	commitment, err := blobs.Commitment()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45"
+	if got := hex.EncodeToString(commitment[:]); got != want {
+		t.Fatalf("DA commitment = %s, want %s", got, want)
+	}
+}
+
+func TestAClosedBlobMatrixFails(t *testing.T) {
+	blobs, err := NewBlobMatrix([][]byte{make([]byte, BlobLen)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := *blobs
+	blobs.Close()
+
+	_, commitmentErr := copied.Commitment()
+	aggregate, aggregateErr := AggregateSignatures(nil, nil, nil, nil, &copied, testLogInvRate)
+	aggregate.Close()
+	for _, err := range []error{commitmentErr, aggregateErr} {
+		if err == nil || err.Error() != errClosed("blob matrix").Error() {
+			t.Errorf("a copy of a closed blob matrix must report it closed, got %v", err)
+		}
+	}
+	copied.Close()
+}
+
+func TestRefusesABlobMatrixOfNoBlobTooManyOrAWrongLength(t *testing.T) {
+	tooMany := make([][]byte, MaxBlobs+1)
+	for i := range tooMany {
+		tooMany[i] = make([]byte, BlobLen)
+	}
+	for _, check := range []struct {
+		blobs [][]byte
+		want  string
+	}{
+		{nil, "leanpq: a blob matrix takes 1 to 32 blobs, got 0"},
+		{tooMany, "leanpq: a blob matrix takes 1 to 32 blobs, got 33"},
+		{[][]byte{make([]byte, BlobLen-1)}, "leanpq: blob must be 131072 bytes, got 131071"},
+	} {
+		refused, err := NewBlobMatrix(check.blobs)
+		refused.Close()
+		if err == nil || err.Error() != check.want {
+			t.Fatalf("error = %v, want %q", err, check.want)
+		}
+	}
+}
+
+func wantDaCommitment(t *testing.T, aggregate *Aggregate, want *[40]byte) {
+	t.Helper()
+	commitment, err := aggregate.DaCommitment()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(commitment, want) {
+		t.Fatalf("DA commitment = %x, want %x", commitment, want)
+	}
 }
 
 func TestProtocolVersion(t *testing.T) {
@@ -652,7 +792,7 @@ func TestConcurrentNativeErrors(t *testing.T) {
 					t.Errorf("XmssSecretKeyFromBytes error = %v, want %q", err, want)
 					return
 				}
-				aggregate, err := AggregateFromBytes([]byte{1, 2, 3}, nil, nil, nil)
+				aggregate, err := AggregateFromBytes([]byte{1, 2, 3}, nil, nil, nil, nil)
 				aggregate.Close()
 				if want := "leanpq: malformed aggregate: the bytes are not a leanVM aggregate proof"; err == nil || err.Error() != want {
 					t.Errorf("AggregateFromBytes error = %v, want %q", err, want)

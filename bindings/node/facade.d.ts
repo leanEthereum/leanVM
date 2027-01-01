@@ -33,6 +33,12 @@ export declare const LEANPCS_ELEMENT_LEN: number
 export declare const LEANPCS_COMMITMENT_LEN: number
 /** Byte length of a leanPCS statement. */
 export declare const LEANPCS_STATEMENT_LEN: number
+/** Byte length of a blob. */
+export declare const BLOB_LEN: number
+/** The most blobs in a `BlobMatrix`. */
+export declare const MAX_BLOBS: number
+/** Byte length of a DA commitment. */
+export declare const DA_COMMITMENT_LEN: number
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export declare const PROTOCOL_VERSION: number
@@ -183,24 +189,43 @@ export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
  */
 export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
 
+/** 1 to `MAX_BLOBS` data-availability blobs, encoded and committed to, built by `blobMatrix`. */
+export declare class BlobMatrix {
+  private constructor()
+  /** The 40-byte DA commitment an aggregation of these blobs carries. */
+  commitment(): Buffer
+}
+
+/**
+ * Encodes and commits to 1 to `MAX_BLOBS` blobs of `BLOB_LEN` bytes each. Rejects any other count or
+ * length.
+ */
+export declare function blobMatrix(blobs: Array<Buffer>): Promise<BlobMatrix>
+
 /**
  * A recursive proof that each listed public key signed its message, and that the opening proofs of
- * each listed leanPCS statement's claims verified. Every instance has been proven by `aggregate` or
- * verified by `Aggregate.fromBytes`. Its encoding is the proof alone: send the claims and statements
- * alongside it, or let the receiver rebuild them.
+ * each listed leanPCS statement's claims verified, and, with a DA commitment, that it commits to blobs
+ * proven encoded. Every instance has been proven by `aggregate` or verified by `Aggregate.fromBytes`.
+ * Its encoding is the proof alone: send the claims, statements and DA commitment alongside it, or let
+ * the receiver rebuild them.
  */
 export declare class Aggregate {
   private constructor()
   /**
-   * Verifies that a proof proves exactly the given claims and leanPCS statements, which may come in
-   * any order; a repeat counts once. An omitted list means none. Rejects when the bytes are not a
-   * proof of exactly these.
+   * Verifies that a proof proves exactly the given claims, leanPCS statements and DA commitment. The
+   * lists may come in any order; a repeat counts once. An omitted list or commitment means none.
+   * Rejects when the bytes are not a proof of exactly these.
    */
   static fromBytes(
     data: Buffer,
-    claims?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> },
+    claims?: {
+      xmss?: Array<Claim>
+      sphincs?: Array<Claim>
+      leanpcsStatements?: Array<Buffer>
+      daCommitment?: Buffer
+    },
   ): Promise<Aggregate>
-  /** The proof alone, without its claims and statements. */
+  /** The proof alone, without its claims, statements and DA commitment. */
   toBytes(): Buffer
   /** Strictly sorted. */
   get xmssClaims(): Array<Claim>
@@ -208,6 +233,8 @@ export declare class Aggregate {
   get sphincsClaims(): Array<Claim>
   /** The 40-byte leanPCS statements, strictly sorted by their bytes. */
   get leanpcsStatements(): Array<Buffer>
+  /** The 40-byte DA commitment, if the proof carries one. */
+  get daCommitment(): Buffer | null
 }
 
 /**
@@ -215,6 +242,9 @@ export declare class Aggregate {
  * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
  * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the claims of at most
  * one statement, in order, each with its opening proof: the result proves their `leanpcsStatement`.
+ * With `blobs`, the result proves them encoded and carries their DA commitment. Without, it carries the
+ * first child's that has one. With `only`, it carries exactly `only.daCommitment`: the blobs' when there
+ * are blobs, otherwise a child's or none.
  * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget.
  * `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but
  * slower proving and more memory.
@@ -224,6 +254,7 @@ export declare function aggregate(input: {
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
   leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim>
-  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> }
+  blobs?: BlobMatrix
+  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer>; daCommitment?: Buffer }
   logInvRate: number
 }): Promise<Aggregate>

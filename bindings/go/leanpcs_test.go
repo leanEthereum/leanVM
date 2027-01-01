@@ -158,7 +158,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 	first, second := opened[0], opened[1]
 	c1, c2 := first.Claim, second.Claim
 	s12, s21, s1 := mustLeanpcsStatement(t, c1, c2), mustLeanpcsStatement(t, c2, c1), mustLeanpcsStatement(t, c1)
-	leaf, err := AggregateSignatures(nil, nil, nil, []LeanpcsOpenedClaim{first, second}, testLogInvRate)
+	leaf, err := AggregateSignatures(nil, nil, nil, []LeanpcsOpenedClaim{first, second}, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statements := range [][][40]byte{{s12}, {s12, s12}} {
-		received, err := AggregateFromBytes(encoded, nil, nil, statements)
+		received, err := AggregateFromBytes(encoded, nil, nil, statements, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +178,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 		received.Close()
 	}
 	for _, statements := range [][][40]byte{nil, {s21}, {s12, s1}} {
-		wrong, err := AggregateFromBytes(encoded, nil, nil, statements)
+		wrong, err := AggregateFromBytes(encoded, nil, nil, statements, nil)
 		wrong.Close()
 		if err == nil || !strings.Contains(err.Error(), "does not prove the given claims") {
 			t.Fatalf("statements %x must be rejected, got %v", statements, err)
@@ -194,7 +194,8 @@ func TestLeanpcsAggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	mixed, err := AggregateSignatures(
-		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, []LeanpcsOpenedClaim{first}, testLogInvRate,
+		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, []LeanpcsOpenedClaim{first},
+		nil, testLogInvRate,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -212,13 +213,13 @@ func TestLeanpcsAggregates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	received, err := AggregateFromBytes(encoded, xmssClaims, nil, [][40]byte{s12, s1})
+	received, err := AggregateFromBytes(encoded, xmssClaims, nil, [][40]byte{s12, s1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	received.Close()
 
-	kept, err := AggregateSignaturesOnly([]*Aggregate{mixed}, nil, nil, nil, nil, nil, [][40]byte{s1, s1}, testLogInvRate)
+	kept, err := AggregateSignaturesOnly([]*Aggregate{mixed}, nil, nil, nil, nil, nil, [][40]byte{s1, s1}, nil, nil, testLogInvRate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,12 +230,12 @@ func TestLeanpcsAggregates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	received, err = AggregateFromBytes(encoded, nil, nil, [][40]byte{s1})
+	received, err = AggregateFromBytes(encoded, nil, nil, [][40]byte{s1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	received.Close()
-	wrong, err := AggregateSignaturesOnly([]*Aggregate{leaf}, nil, nil, nil, nil, nil, [][40]byte{s1}, testLogInvRate)
+	wrong, err := AggregateSignaturesOnly([]*Aggregate{leaf}, nil, nil, nil, nil, nil, [][40]byte{s1}, nil, nil, testLogInvRate)
 	wrong.Close()
 	if err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		t.Fatalf("a statement the inputs do not cover must be rejected, got %v", err)
@@ -259,7 +260,7 @@ func TestLeanpcsAggregationRefusesBadOpeningProofs(t *testing.T) {
 		{[]LeanpcsOpenedClaim{first, second, {second.Claim, tampered}}, "leanpq: leanPCS opening proof 2 does not verify"},
 		{tooMany, leanpcsClaimCount(len(tooMany))},
 	} {
-		refused, err := AggregateSignatures(nil, nil, nil, check.leanpcsOpeningProofs, testLogInvRate)
+		refused, err := AggregateSignatures(nil, nil, nil, check.leanpcsOpeningProofs, nil, testLogInvRate)
 		refused.Close()
 		wantLeanpcsError(t, err, check.want)
 	}

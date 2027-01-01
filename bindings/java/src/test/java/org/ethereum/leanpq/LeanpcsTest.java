@@ -137,7 +137,7 @@ class LeanpcsTest {
             assertFalse(LeanPq.leanpcsVerify(malformed, first.openingProof()));
             assertFails(MALFORMED, () -> LeanPq.leanpcsStatement(List.of(malformed)));
             assertFails(MALFORMED, () -> LeanPq.aggregate(
-                List.of(), List.of(), List.of(), List.of(new LeanpcsOpenedClaim(malformed, first.openingProof())), LOG_INV_RATE));
+                List.of(), List.of(), List.of(), List.of(new LeanpcsOpenedClaim(malformed, first.openingProof())), null, LOG_INV_RATE));
         }
     }
 
@@ -156,41 +156,41 @@ class LeanpcsTest {
         byte[] message = new byte[40];
         Arrays.fill(message, (byte) 0x11);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(new byte[32], 4);
-             Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(first, second), LOG_INV_RATE)) {
+             Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(first, second), null, LOG_INV_RATE)) {
             assertStatements(List.of(S12), leaf.leanpcsStatements());
             assertEquals(List.of(), leaf.xmssClaims());
             assertEquals(List.of(), leaf.sphincsClaims());
 
             byte[] proof = leaf.toBytes();
             for (List<byte[]> statements : List.of(List.of(S12), List.of(S12, S12))) {
-                try (Aggregate received = Aggregate.fromBytes(proof, List.of(), List.of(), statements)) {
+                try (Aggregate received = Aggregate.fromBytes(proof, List.of(), List.of(), statements, null)) {
                     assertStatements(List.of(S12), received.leanpcsStatements());
                 }
             }
             for (List<byte[]> statements : List.of(List.<byte[]>of(), List.of(S21), List.of(S12, S1))) {
-                assertDoesNotProve(() -> Aggregate.fromBytes(proof, List.of(), List.of(), statements));
+                assertDoesNotProve(() -> Aggregate.fromBytes(proof, List.of(), List.of(), statements, null));
             }
             assertDoesNotProve(() -> Aggregate.fromBytes(proof, List.of(), List.of()));
             assertThrows(IllegalArgumentException.class,
-                () -> Aggregate.fromBytes(proof, List.of(), List.of(), List.of(new byte[39])));
+                () -> Aggregate.fromBytes(proof, List.of(), List.of(), List.of(new byte[39]), null));
 
             SignedMessage signed = new SignedMessage(xmss.publicKey(), message, xmss.sign(message, 0));
             SignatureClaim signatureClaim = new SignatureClaim(xmss.publicKey(), message);
             try (Aggregate mixed = LeanPq.aggregate(
-                    List.of(leaf), List.of(signed), List.of(), List.of(first), LOG_INV_RATE)) {
+                    List.of(leaf), List.of(signed), List.of(), List.of(first), null, LOG_INV_RATE)) {
                 assertStatements(List.of(S1, S12), mixed.leanpcsStatements());
                 assertEquals(List.of(signatureClaim), mixed.xmssClaims());
-                Aggregate.fromBytes(mixed.toBytes(), List.of(signatureClaim), List.of(), List.of(S12, S1)).close();
+                Aggregate.fromBytes(mixed.toBytes(), List.of(signatureClaim), List.of(), List.of(S12, S1), null).close();
 
                 try (Aggregate kept = LeanPq.aggregateOnly(
-                        List.of(mixed), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(S1, S1), LOG_INV_RATE)) {
+                        List.of(mixed), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(S1, S1), null, null, LOG_INV_RATE)) {
                     assertStatements(List.of(S1), kept.leanpcsStatements());
                     assertEquals(List.of(), kept.xmssClaims());
-                    Aggregate.fromBytes(kept.toBytes(), List.of(), List.of(), List.of(S1)).close();
+                    Aggregate.fromBytes(kept.toBytes(), List.of(), List.of(), List.of(S1), null).close();
                 }
             }
             LeanPqException uncovered = assertThrows(LeanPqException.class, () -> LeanPq.aggregateOnly(
-                List.of(leaf), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(S1), LOG_INV_RATE));
+                List.of(leaf), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(S1), null, null, LOG_INV_RATE));
             assertTrue(uncovered.getMessage().contains("not covered by the inputs"), uncovered.getMessage());
         }
     }
@@ -199,14 +199,14 @@ class LeanpcsTest {
     void namesARawOpeningProofThatDoesNotVerify() {
         LeanpcsOpenedClaim bad = new LeanpcsOpenedClaim(first.claim(), tampered(first.openingProof()));
         assertFails("leanPCS opening proof 2 does not verify", () -> LeanPq.aggregate(
-            List.of(), List.of(), List.of(), List.of(first, second, bad), LOG_INV_RATE));
+            List.of(), List.of(), List.of(), List.of(first, second, bad), null, LOG_INV_RATE));
     }
 
     @Test
     void refusesMoreOpeningProofsThanAStatementTakesBeforeProving() {
         int count = LeanPq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1;
         assertFails(claimCount(count), () -> LeanPq.aggregate(
-            List.of(), List.of(), List.of(), Collections.nCopies(count, first), LOG_INV_RATE));
+            List.of(), List.of(), List.of(), Collections.nCopies(count, first), null, LOG_INV_RATE));
     }
 
     /** Opens the commitment of the vector's words at its point, checking the commitment. */

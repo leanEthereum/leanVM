@@ -340,6 +340,85 @@ public class LeanPqTests
     }
 
     [Test]
+    public void AggregatesBlobsAndCarriesTheirCommitment()
+    {
+        using BlobMatrix blobs = BlobMatrix.Build([Filled(LeanPq.BlobLength, 1)]);
+        byte[] commitment = blobs.GetCommitment();
+        Assert.That(commitment, Has.Length.EqualTo(LeanPq.DaCommitmentLength));
+        using Aggregate leaf = LeanPq.Aggregate([], [], [], LogInvRate, blobs: blobs);
+        Assert.That(leaf.GetDaCommitment(), Is.EqualTo(commitment));
+        byte[] proof = leaf.ToBytes();
+        using (Aggregate received = Aggregate.FromBytes(proof, [], [], daCommitment: commitment))
+        {
+            Assert.That(received.GetDaCommitment(), Is.EqualTo(commitment));
+        }
+        Assert.That(Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof, [], []))!.Message,
+            Does.Contain("does not prove the given claims"));
+        using (Aggregate parent = LeanPq.Aggregate([leaf], [], [], LogInvRate))
+        {
+            Assert.That(parent.GetDaCommitment(), Is.EqualTo(commitment));
+        }
+
+        // AggregateOnly may drop the commitment, and refuses one that no input carries.
+        using (Aggregate only = LeanPq.AggregateOnly([leaf], [], [], [], [], LogInvRate))
+        {
+            Assert.That(only.GetDaCommitment(), Is.Null);
+        }
+        byte[] other;
+        using (BlobMatrix otherBlobs = BlobMatrix.Build([Filled(LeanPq.BlobLength, 2)]))
+        {
+            other = otherBlobs.GetCommitment();
+        }
+        Assert.That(
+            Assert.Throws<LeanPqException>(
+                () => LeanPq.AggregateOnly([leaf], [], [], [], [], LogInvRate, daCommitment: other))!.Message,
+            Does.Contain("not a child's"));
+
+        // With exact claims and no child, the blobs give the commitment.
+        using Aggregate exact = LeanPq.AggregateOnly(
+            [], [], [], [], [], LogInvRate, blobs: blobs, daCommitment: commitment);
+        Assert.That(exact.GetDaCommitment(), Is.EqualTo(commitment));
+    }
+
+    [Test]
+    public void CommitsToBlobsAsPinned()
+    {
+        byte[][] blobs = [new byte[LeanPq.BlobLength], new byte[LeanPq.BlobLength]];
+        for (int k = 0; k < blobs.Length; k++)
+        {
+            for (int j = 0; j < LeanPq.BlobLength; j++)
+            {
+                blobs[k][j] = (byte)(j + 97 * k);
+            }
+        }
+        using BlobMatrix matrix = BlobMatrix.Build(blobs);
+        Assert.That(matrix.GetCommitment(), Is.EqualTo(Convert.FromHexString(
+            "8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45")));
+    }
+
+    [Test]
+    public void DisposedBlobMatrixRefusesCalls()
+    {
+        BlobMatrix blobs = BlobMatrix.Build([Filled(LeanPq.BlobLength, 1)]);
+        blobs.Dispose();
+        blobs.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => blobs.GetCommitment());
+        Assert.Throws<ObjectDisposedException>(() => LeanPq.Aggregate([], [], [], LogInvRate, blobs: blobs).Dispose());
+    }
+
+    [Test]
+    public void RefusesABlobMatrixOfNoBlobTooManyOrAWrongLength()
+    {
+        foreach (int count in new[] { 0, LeanPq.MaxBlobs + 1 })
+        {
+            byte[][] blobs = Enumerable.Repeat(new byte[LeanPq.BlobLength], count).ToArray();
+            Assert.That(Assert.Throws<LeanPqException>(() => BlobMatrix.Build(blobs).Dispose())!.Message,
+                Is.EqualTo($"a blob matrix takes 1 to 32 blobs, got {count}"));
+        }
+        Assert.Throws<ArgumentException>(() => BlobMatrix.Build([new byte[LeanPq.BlobLength - 1]]).Dispose());
+    }
+
+    [Test]
     public void ExportsTheProtocolVersion()
     {
         Assert.That(LeanPq.ProtocolVersion, Is.GreaterThanOrEqualTo(1u));

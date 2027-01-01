@@ -417,3 +417,47 @@ test('aggregation refuses bad leanPCS opening proofs before proving', async () =
     /malformed leanPCS claim/,
   )
 })
+
+test('commits to blobs as pinned', async () => {
+  const blobs = [0, 1].map((k) => Buffer.from(Array.from({ length: lpq.BLOB_LEN }, (_, j) => (j + 97 * k) % 256)))
+  assert.equal(
+    (await lpq.blobMatrix(blobs)).commitment().toString('hex'),
+    '8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45',
+  )
+})
+
+test('aggregates blobs and carries their DA commitment', async () => {
+  const blobs = await lpq.blobMatrix([Buffer.alloc(lpq.BLOB_LEN, 1)])
+  const daCommitment = blobs.commitment()
+  assert.equal(daCommitment.length, lpq.DA_COMMITMENT_LEN)
+  const leaf = await lpq.aggregate({ blobs, logInvRate: LOG_INV_RATE })
+  assert.deepEqual(leaf.daCommitment, daCommitment)
+  const proof = leaf.toBytes()
+  const received = await lpq.Aggregate.fromBytes(proof, { daCommitment })
+  assert.deepEqual(received.daCommitment, daCommitment)
+  await assert.rejects(lpq.Aggregate.fromBytes(proof), /does not prove the given claims/)
+  const parent = await lpq.aggregate({ children: [leaf], logInvRate: LOG_INV_RATE })
+  assert.deepEqual(parent.daCommitment, daCommitment)
+  const exact = await lpq.aggregate({ blobs, only: { daCommitment }, logInvRate: LOG_INV_RATE })
+  assert.deepEqual(exact.daCommitment, daCommitment)
+
+  // `only` may drop the commitment, and refuses one that no input carries.
+  const dropped = await lpq.aggregate({ children: [leaf], only: {}, logInvRate: LOG_INV_RATE })
+  assert.equal(dropped.daCommitment, null)
+  const other = (await lpq.blobMatrix([Buffer.alloc(lpq.BLOB_LEN, 2)])).commitment()
+  await assert.rejects(
+    lpq.aggregate({ children: [leaf], only: { daCommitment: other }, logInvRate: LOG_INV_RATE }),
+    /not a child's/,
+  )
+})
+
+test('refuses a blob matrix of no blob, too many or a wrong length', async () => {
+  for (const count of [0, lpq.MAX_BLOBS + 1]) {
+    await assert.rejects(lpq.blobMatrix(Array(count).fill(Buffer.alloc(lpq.BLOB_LEN))), {
+      message: `a blob matrix takes 1 to 32 blobs, got ${count}`,
+    })
+  }
+  await assert.rejects(lpq.blobMatrix([Buffer.alloc(lpq.BLOB_LEN - 1)]), {
+    message: 'blob must be 131072 bytes, got 131071',
+  })
+})

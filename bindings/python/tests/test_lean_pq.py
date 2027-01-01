@@ -175,6 +175,48 @@ def test_aggregates_no_input():
     assert lpq.Aggregate.from_bytes(empty.to_bytes()).to_bytes() == empty.to_bytes()
 
 
+def test_commits_to_blobs_as_pinned():
+    blobs = [bytes((j + 97 * k) % 256 for j in range(lpq.BLOB_LEN)) for k in range(2)]
+    commitment = "8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45"
+    assert lpq.BlobMatrix.build(blobs).commitment().hex() == commitment
+
+
+def test_aggregates_blobs_and_carries_their_commitment():
+    blobs = lpq.BlobMatrix.build([b"\x01" * lpq.BLOB_LEN])
+    commitment = blobs.commitment()
+    assert len(commitment) == lpq.DA_COMMITMENT_LEN
+
+    leaf = lpq.aggregate(blobs=blobs, log_inv_rate=LOG_INV_RATE)
+    assert leaf.da_commitment == commitment
+    proof = leaf.to_bytes()
+    assert lpq.Aggregate.from_bytes(proof, da_commitment=commitment).da_commitment == commitment
+    with pytest.raises(lpq.LeanPqError, match="does not prove"):
+        lpq.Aggregate.from_bytes(proof)
+
+    parent = lpq.aggregate([leaf], log_inv_rate=LOG_INV_RATE)
+    assert parent.da_commitment == commitment
+
+    exact = lpq.aggregate(xmss_claims=[], blobs=blobs, da_commitment=commitment, log_inv_rate=LOG_INV_RATE)
+    assert exact.da_commitment == commitment
+
+    # Exact claim lists may drop the commitment, and refuse one that no input carries.
+    assert lpq.aggregate([leaf], xmss_claims=[], log_inv_rate=LOG_INV_RATE).da_commitment is None
+    other = lpq.BlobMatrix.build([b"\x02" * lpq.BLOB_LEN]).commitment()
+    with pytest.raises(lpq.LeanPqError, match="not a child's"):
+        lpq.aggregate([leaf], xmss_claims=[], da_commitment=other, log_inv_rate=LOG_INV_RATE)
+    with pytest.raises(ValueError, match="da_commitment needs"):
+        lpq.aggregate([leaf], da_commitment=commitment, log_inv_rate=LOG_INV_RATE)
+
+
+def test_refuses_a_blob_matrix_of_no_blob_too_many_or_a_wrong_length():
+    blob = bytes(lpq.BLOB_LEN)
+    for count in (0, lpq.MAX_BLOBS + 1):
+        with pytest.raises(lpq.LeanPqError, match=f"a blob matrix takes 1 to 32 blobs, got {count}"):
+            lpq.BlobMatrix.build([blob] * count)
+    with pytest.raises(ValueError, match="blob must be 131072 bytes, got 131071"):
+        lpq.BlobMatrix.build([blob[1:]])
+
+
 def test_exports_the_protocol_version():
     assert isinstance(lpq.PROTOCOL_VERSION, int) and lpq.PROTOCOL_VERSION >= 1
 

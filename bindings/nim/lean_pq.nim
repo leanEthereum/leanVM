@@ -1,5 +1,5 @@
 ## Nim bindings for leanXMSS and leanSPHINCS signatures, their recursive aggregation, the leanPCS
-## polynomial commitment, and a VRF.
+## polynomial commitment, LeanDA blobs, and a VRF.
 ##
 ## - **leanXMSS** is stateful: a key signs at `2^32` leaf indices, and must never sign two
 ##   different messages at the same leaf index.
@@ -9,6 +9,8 @@
 ## - **leanPCS** commits to `2^n` 64-bit words and proves the polynomial's value at a point. An
 ##   aggregate proves statements: each is the hash of an ordered list of claims. It is not zero
 ##   knowledge.
+## - **LeanDA** encodes 1 to 32 blobs and commits to them. An aggregate over a blob matrix proves
+##   the blobs encoded and carries their DA commitment.
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. leanPCS claims,
@@ -18,10 +20,10 @@
 ## or opening proof that does not verify. A panic the native library caught is a bug, not an invalid
 ## signature, and raises a `Defect` with its message.
 ##
-## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted` and `LeanPqAggregate` are
-## references to native handles. The garbage collector frees a handle once nothing refers to it;
-## `close` frees it at once, after which every call on that value returns an error. Do not `close`
-## a value while another thread uses it.
+## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted`, `LeanPqBlobMatrix` and
+## `LeanPqAggregate` are references to native handles. The garbage collector frees a handle once
+## nothing refers to it; `close` frees it at once, after which every call on that value returns an
+## error. Do not `close` a value while another thread uses it.
 
 {.push raises: [], gcsafe.}
 
@@ -55,6 +57,11 @@ const
     ## A coordinate of a point, or a value. A point is `n` of them.
   LeanpcsCommitmentLen* = 40
   LeanpcsStatementLen* = 40
+  LeanPqBlobLen* = 131072
+    ## A blob's bytes: 8192 symbols of 16 bytes, each little-endian.
+  LeanPqMaxBlobs* = 32
+    ## The most blobs one `LeanPqBlobMatrix`, and so one aggregation, takes.
+  LeanPqDaCommitmentLen* = 40
 
 type
   LeanPqMessage* = array[LeanPqMessageLen, byte]
@@ -67,6 +74,7 @@ type
   VrfProof* = array[VrfProofLen, byte]
   LeanpcsCommitment* = array[LeanpcsCommitmentLen, byte]
   LeanpcsStatement* = array[LeanpcsStatementLen, byte]
+  LeanPqDaCommitment* = array[LeanPqDaCommitmentLen, byte]
   LeanpcsOpenedClaim* = tuple[claim: seq[byte], openingProof: seq[byte]]
     ## A claim and the opening proof that proves it: the result of `open`, and a raw input to
     ## `LeanPqAggregate.init`.
@@ -113,12 +121,19 @@ type
     ## Committed words, which open once. It holds the words and their encoding until it is opened
     ## or freed.
 
+  LeanPqBlobMatrixObj = object
+    handle: ptr LpqBlobMatrix
+
+  LeanPqBlobMatrix* = ref LeanPqBlobMatrixObj
+    ## Encoded and committed blobs. An aggregation does not consume it.
+
   LeanPqAggregateObj = object
     handle: ptr LpqAggregate
 
   LeanPqAggregate* = ref LeanPqAggregateObj
-    ## A verified proof that each listed public key signed its message, and that the opening proofs
-    ## of each listed leanPCS statement's claims verified.
+    ## A verified proof that each listed public key signed its message, that the opening proofs of
+    ## each listed leanPCS statement's claims verified, and that the blobs of its DA commitment, if it
+    ## carries one, are encoded.
 
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:
@@ -147,6 +162,11 @@ proc `=destroy`(committed: var LeanpcsCommittedObj) =
     lpqLeanpcsCommittedDestroy(committed.handle)
     committed.handle = nil
 
+proc `=destroy`(blobs: var LeanPqBlobMatrixObj) =
+  if not blobs.handle.isNil:
+    lpqBlobMatrixDestroy(blobs.handle)
+    blobs.handle = nil
+
 proc `=destroy`(aggregate: var LeanPqAggregateObj) =
   if not aggregate.handle.isNil:
     lpqAggregateDestroy(aggregate.handle)
@@ -156,6 +176,7 @@ proc `=copy`(dest: var XmssSecretKeyObj, source: XmssSecretKeyObj) {.error.}
 proc `=copy`(dest: var SphincsSecretKeyObj, source: SphincsSecretKeyObj) {.error.}
 proc `=copy`(dest: var VrfKeyObj, source: VrfKeyObj) {.error.}
 proc `=copy`(dest: var LeanpcsCommittedObj, source: LeanpcsCommittedObj) {.error.}
+proc `=copy`(dest: var LeanPqBlobMatrixObj, source: LeanPqBlobMatrixObj) {.error.}
 proc `=copy`(dest: var LeanPqAggregateObj, source: LeanPqAggregateObj) {.error.}
 
 ##############################################################
@@ -244,6 +265,12 @@ func nativeHandle(committed: LeanpcsCommitted): Result[ptr LpqLeanpcsCommitted, 
     err("leanPCS commitment is closed")
   else:
     ok(committed.handle)
+
+func nativeHandle(blobs: LeanPqBlobMatrix): Result[ptr LpqBlobMatrix, string] =
+  if blobs.isNil or blobs.handle.isNil:
+    err("blob matrix is closed")
+  else:
+    ok(blobs.handle)
 
 func nativeHandle(aggregate: LeanPqAggregate): Result[ptr LpqAggregate, string] =
   if aggregate.isNil or aggregate.handle.isNil:
@@ -565,6 +592,45 @@ proc leanpcsStatement*(claims: openArray[seq[byte]]): Result[LeanpcsStatement, s
   takeArray[LeanpcsStatementLen](buffer, "leanPCS statement")
 
 ##############################################################
+# LeanDA
+##############################################################
+
+doAssert lpqBlobLen == LeanPqBlobLen, "the header's LPQ_BLOB_LEN"
+doAssert lpqMaxBlobs == LeanPqMaxBlobs, "the header's LPQ_MAX_BLOBS"
+doAssert lpqDaCommitmentLen == LeanPqDaCommitmentLen, "the header's LPQ_DA_COMMITMENT_LEN"
+
+proc init*(
+    T: type LeanPqBlobMatrix, blobs: openArray[seq[byte]]
+): Result[LeanPqBlobMatrix, string] =
+  ## Encodes 1 to `LeanPqMaxBlobs` blobs of `LeanPqBlobLen` bytes each and commits to them.
+  if blobs.len < 1 or blobs.len > LeanPqMaxBlobs:
+    return err("a blob matrix takes 1 to " & $LeanPqMaxBlobs & " blobs, got " & $blobs.len)
+  for blob in blobs:
+    if blob.len != LeanPqBlobLen:
+      return err("blob must be " & $LeanPqBlobLen & " bytes, got " & $blob.len)
+  var records = newSeqOfCap[byte](blobs.len * LeanPqBlobLen)
+  for blob in blobs:
+    records.add blob
+  var handle: ptr LpqBlobMatrix
+  ? check(lpqBlobMatrixCreate(bytesPtr(records), csize_t(blobs.len), addr handle))
+  if handle.isNil:
+    return err("native blob matrix is null")
+  ok(LeanPqBlobMatrix(handle: handle))
+
+proc commitment*(blobs: LeanPqBlobMatrix): Result[LeanPqDaCommitment, string] =
+  ## The DA commitment an aggregation of these blobs carries.
+  let handle = ? blobs.nativeHandle()
+  var buffer: LpqBuffer
+  ? check(lpqBlobMatrixCommitment(handle, addr buffer))
+  takeArray[LeanPqDaCommitmentLen](buffer, "DA commitment")
+
+proc close*(blobs: LeanPqBlobMatrix) =
+  ## Frees the native blob matrix now. Safe to call more than once.
+  if not blobs.isNil and not blobs.handle.isNil:
+    lpqBlobMatrixDestroy(blobs.handle)
+    blobs.handle = nil
+
+##############################################################
 # Aggregation
 ##############################################################
 
@@ -605,6 +671,8 @@ proc create(
     sphincsClaims: openArray[LeanPqClaim] = [],
     leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
     leanpcsStatements: openArray[LeanpcsStatement] = [],
+    blobs: LeanPqBlobMatrix = nil,
+    daCommitment: Opt[LeanPqDaCommitment] = Opt.none(LeanPqDaCommitment),
 ): Result[LeanPqAggregate, string] =
   if children.len > MaxAggregateChildren:
     return err("at most " & $MaxAggregateChildren & " child aggregates, got " & $children.len)
@@ -624,7 +692,15 @@ proc create(
     ? encoded.addPrefixed(openingProof)
   let statementsPtr =
     if leanpcsStatements.len == 0: nil else: cast[ptr byte](addr leanpcsStatements[0])
-  var handle: ptr LpqAggregate
+  var blobsHandle: ptr LpqBlobMatrix
+  if not blobs.isNil:
+    blobsHandle = ? blobs.nativeHandle()
+  var
+    carried = daCommitment.get(default(LeanPqDaCommitment))
+    handle: ptr LpqAggregate
+  let
+    carriedPtr = if daCommitment.isSome: addr carried[0] else: nil
+    carriedLen = if daCommitment.isSome: carried.len else: 0
   if only:
     ? check(lpqAggregateCreateOnly(
       childrenPtr, csize_t(children.len),
@@ -634,6 +710,8 @@ proc create(
       sphincsClaimsPtr, csize_t(sphincsClaims.len),
       bytesPtr(encoded), csize_t(encoded.len),
       statementsPtr, csize_t(leanpcsStatements.len),
+      blobsHandle,
+      carriedPtr, csize_t(carriedLen),
       logInvRate,
       addr handle))
   else:
@@ -642,6 +720,7 @@ proc create(
       xmssPtr, csize_t(xmss.len),
       sphincsPtr, csize_t(sphincs.len),
       bytesPtr(encoded), csize_t(encoded.len),
+      blobsHandle,
       logInvRate,
       addr handle))
   if handle.isNil:
@@ -655,6 +734,7 @@ proc init*(
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
     leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
+    blobs: LeanPqBlobMatrix = nil,
 ): Result[LeanPqAggregate, string] =
   ## Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
   ## statements and the children's. Children are neither consumed nor closed.
@@ -662,9 +742,14 @@ proc init*(
   ## `leanpcsOpeningProofs` holds the claims of at most one statement, in order, each with its
   ## opening proof: the result proves their `leanpcsStatement`.
   ##
+  ## With `blobs`, the result proves them encoded and carries their DA commitment. Without, it
+  ## carries the first child's that has one, if any.
+  ##
   ## `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but
   ## slower proving and more memory.
-  create(logInvRate, children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs)
+  create(
+    logInvRate, children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs,
+    blobs = blobs)
 
 proc initOnly*(
     T: type LeanPqAggregate,
@@ -676,12 +761,15 @@ proc initOnly*(
     sphincsClaims: openArray[LeanPqClaim] = [],
     leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
     leanpcsStatements: openArray[LeanpcsStatement] = [],
+    blobs: LeanPqBlobMatrix = nil,
+    daCommitment: Opt[LeanPqDaCommitment] = Opt.none(LeanPqDaCommitment),
 ): Result[LeanPqAggregate, string] =
   ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `leanpcsStatements`, in
-  ## any order, a repeat counting once; each must be one the inputs cover.
+  ## any order, a repeat counting once; each must be one the inputs cover. It carries exactly
+  ## `daCommitment`: none, or the blobs' when there are `blobs`, and otherwise a child's.
   create(
     logInvRate, children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, leanpcsOpeningProofs,
-    leanpcsStatements)
+    leanpcsStatements, blobs, daCommitment)
 
 proc fromBytes*(
     T: type LeanPqAggregate,
@@ -689,29 +777,36 @@ proc fromBytes*(
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
     leanpcsStatements: openArray[LeanpcsStatement] = [],
+    daCommitment: Opt[LeanPqDaCommitment] = Opt.none(LeanPqDaCommitment),
 ): Result[LeanPqAggregate, string] =
   ## Verifies that a proof from `toBytes` proves exactly `xmssClaims`, `sphincsClaims` and
-  ## `leanpcsStatements`, in any order, a repeat counting once. The encoding holds no claims or
-  ## statements: send them alongside the proof or rebuild them on the receiving side. Every
-  ## `LeanPqAggregate` is proven.
+  ## `leanpcsStatements`, in any order, a repeat counting once, and carries exactly `daCommitment`.
+  ## The encoding holds no claims, statements or DA commitment: send them alongside the proof or
+  ## rebuild them on the receiving side. Every `LeanPqAggregate` is proven.
   let
     xmssPtr = if xmssClaims.len == 0: nil else: cast[ptr byte](addr xmssClaims[0])
     sphincsPtr = if sphincsClaims.len == 0: nil else: cast[ptr byte](addr sphincsClaims[0])
     statementsPtr =
       if leanpcsStatements.len == 0: nil else: cast[ptr byte](addr leanpcsStatements[0])
-  var handle: ptr LpqAggregate
+  var
+    carried = daCommitment.get(default(LeanPqDaCommitment))
+    handle: ptr LpqAggregate
+  let
+    carriedPtr = if daCommitment.isSome: addr carried[0] else: nil
+    carriedLen = if daCommitment.isSome: carried.len else: 0
   ? check(lpqAggregateFromBytes(
     bytesPtr(bytes), csize_t(bytes.len),
     xmssPtr, csize_t(xmssClaims.len),
     sphincsPtr, csize_t(sphincsClaims.len),
     statementsPtr, csize_t(leanpcsStatements.len),
+    carriedPtr, csize_t(carriedLen),
     addr handle))
   if handle.isNil:
     return err("native aggregate is null")
   ok(LeanPqAggregate(handle: handle))
 
 proc toBytes*(aggregate: LeanPqAggregate): Result[seq[byte], string] =
-  ## The proof alone, without its claims and statements.
+  ## The proof alone, without its claims, statements and DA commitment.
   let handle = ? aggregate.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqAggregateToBytes(handle, addr buffer))
@@ -743,6 +838,17 @@ proc leanpcsStatements*(aggregate: LeanPqAggregate): Result[seq[LeanpcsStatement
   if statements.len > 0:
     copyMem(addr statements[0], addr bytes[0], bytes.len)
   ok(statements)
+
+proc daCommitment*(aggregate: LeanPqAggregate): Result[Opt[LeanPqDaCommitment], string] =
+  ## The proven DA commitment, if the aggregate carries one.
+  let handle = ? aggregate.nativeHandle()
+  var buffer: LpqBuffer
+  ? check(lpqAggregateDaCommitment(handle, addr buffer))
+  if buffer.len == 0:
+    freeBuffer(buffer)
+    return ok(Opt.none(LeanPqDaCommitment))
+  let commitment = ? takeArray[LeanPqDaCommitmentLen](buffer, "DA commitment")
+  ok(Opt.some(commitment))
 
 proc close*(aggregate: LeanPqAggregate) =
   ## Frees the native aggregate now. Safe to call more than once.

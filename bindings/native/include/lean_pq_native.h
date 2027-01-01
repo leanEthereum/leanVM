@@ -20,6 +20,9 @@
  * version (1 byte, 1) | n (1 byte) | commitment (40) | point (24 n) | value (24): 66 + 24 n bytes.
  * A statement is 40 bytes.
  *
+ * A blob is LPQ_BLOB_LEN bytes: 8192 symbols of 16 bytes, each little-endian. An aggregation over a
+ * blob matrix carries its LPQ_DA_COMMITMENT_LEN-byte DA commitment.
+ *
  * A list of byte strings of varying lengths is one buffer: each string after its length, 4 bytes
  * little-endian. A length that runs past the buffer's end is a checked error.
  */
@@ -35,7 +38,7 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_8(void);
+void lpq_abi_9(void);
 
 /* The most children an aggregation takes. */
 #define LPQ_MAX_CHILDREN 32
@@ -47,11 +50,18 @@ void lpq_abi_8(void);
 #define LPQ_LEANPCS_MAX_VARIABLES 32
 /* The most claims in a leanPCS statement. */
 #define LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT 64
+/* The bytes of a blob. */
+#define LPQ_BLOB_LEN 131072
+/* The most blobs of a blob matrix. */
+#define LPQ_MAX_BLOBS 32
+/* The bytes of a DA commitment. */
+#define LPQ_DA_COMMITMENT_LEN 40
 
 typedef struct { uint8_t *data; size_t len; } lpq_buffer;
 typedef struct lpq_xmss_secret_key lpq_xmss_secret_key;
 typedef struct lpq_sphincs_secret_key lpq_sphincs_secret_key;
 typedef struct lpq_aggregate lpq_aggregate;
+typedef struct lpq_blob_matrix lpq_blob_matrix;
 typedef struct lpq_vrf_key lpq_vrf_key;
 typedef struct lpq_leanpcs_committed lpq_leanpcs_committed;
 
@@ -153,33 +163,48 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next,
  * as lpq_leanpcs_verify verifies them, and one that does not verify is named by its index.
  *
+ * With blobs (null for none), the result proves them encoded and carries their DA commitment.
+ * Without, it carries the first child's that has one, if any. The call does not consume blobs.
+ *
  * log_inv_rate (1 to 4) sets the proof's rate to 2^-log_inv_rate: higher gives a smaller proof
  * but slower proving and more memory.
  */
-int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, uint32_t log_inv_rate, lpq_aggregate **out);
+int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, lpq_blob_matrix *blobs, uint32_t log_inv_rate, lpq_aggregate **out);
 /*
  * lpq_aggregate_create, but the result proves exactly these claims and these leanPCS statements, given
- * as lpq_aggregate_from_bytes takes them; each must be one the inputs cover.
+ * as lpq_aggregate_from_bytes takes them; each must be one the inputs cover. It carries the DA
+ * commitment given (0 bytes for none): the blobs' when there are blobs, and otherwise a child's.
  */
-int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, uint32_t log_inv_rate, lpq_aggregate **out);
+int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, lpq_blob_matrix *blobs, const uint8_t *da_commitment, size_t da_commitment_len, uint32_t log_inv_rate, lpq_aggregate **out);
 /*
  * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
- * | message (40) records in any order, and exactly these leanPCS statements, given as concatenated
- * 40-byte records in any order; a repeated claim or statement counts once. A returned handle is
- * always a verified aggregate. Returning 1 does not always mean the proof is invalid: it also does
- * when the library cannot start the thread that verifies, a resource failure whose lpq_last_error
- * message starts with "cannot start a thread", and in a process forked while its parent was
- * building the aggregation guest.
+ * | message (40) records in any order, exactly these leanPCS statements, given as concatenated
+ * 40-byte records in any order, and this DA commitment (0 bytes for none); a repeated claim or
+ * statement counts once. A returned handle is always a verified aggregate. Returning 1 does not
+ * always mean the proof is invalid: it also does when the library cannot start the thread that
+ * verifies, a resource failure whose lpq_last_error message starts with "cannot start a thread",
+ * and in a process forked while its parent was building the aggregation guest.
  */
-int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, lpq_aggregate **out);
-/* The proof alone, without its claims and statements. */
+int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, const uint8_t *da_commitment, size_t da_commitment_len, lpq_aggregate **out);
+/* The proof alone, without its claims, statements and DA commitment. */
 int32_t lpq_aggregate_to_bytes(lpq_aggregate *aggregate, lpq_buffer *out);
 /* Claims are concatenated 80-byte public key (40) | message (40) records, strictly sorted. */
 int32_t lpq_aggregate_xmss_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 int32_t lpq_aggregate_sphincs_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 /* The proven leanPCS statements: concatenated 40-byte records, strictly sorted by their bytes. */
 int32_t lpq_aggregate_leanpcs_statements(lpq_aggregate *aggregate, lpq_buffer *out);
+/* The proven DA commitment: 40 bytes, or 0 for none. */
+int32_t lpq_aggregate_da_commitment(lpq_aggregate *aggregate, lpq_buffer *out);
 void lpq_aggregate_destroy(lpq_aggregate *aggregate);
+
+/*
+ * Encodes blob_count blobs, concatenated LPQ_BLOB_LEN-byte records, and commits to them. Fails unless
+ * there are 1 to LPQ_MAX_BLOBS. Build it once to aggregate the blobs and read their commitment.
+ */
+int32_t lpq_blob_matrix_create(const uint8_t *blobs, size_t blob_count, lpq_blob_matrix **out);
+/* The LPQ_DA_COMMITMENT_LEN-byte commitment an aggregation of these blobs carries. */
+int32_t lpq_blob_matrix_commitment(lpq_blob_matrix *blobs, lpq_buffer *out);
+void lpq_blob_matrix_destroy(lpq_blob_matrix *blobs);
 
 /*
  * Commits to word_count 64-bit words, which the call copies: words needs no alignment. Fails unless

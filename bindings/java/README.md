@@ -1,6 +1,6 @@
 # lean-pq for Java
 
-Java bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, the consensus VRF tree, and the leanPCS polynomial commitment, whose opening proofs aggregate with the signatures.
+Java bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, with data-availability (DA) blobs, the consensus VRF tree, and the leanPCS polynomial commitment, whose opening proofs aggregate with the signatures.
 
 ## Install
 
@@ -46,7 +46,7 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
 ```
 
 - Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian. A leaf index is an unsigned 32-bit value in a `long`; any other value throws `IllegalArgumentException`.
-- `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted` and `Aggregate` are `AutoCloseable`: use try-with-resources.
+- `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted`, `BlobMatrix` and `Aggregate` are `AutoCloseable`: use try-with-resources.
 - leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.fromSeedPruned(seed, b)` builds a key with the leaf indices `0` to `2^b - 1` only (the specification's `keygen S b`), for testnets as in the example. Never use one seed with two values of `b`. A `b` above 32 and a leaf index outside the key throw `LeanPqException`.
@@ -89,11 +89,12 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
 }
 ```
 
-- `aggregate(children, xmss, sphincs, leanpcsOpeningProofs, logInvRate)` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. `leanpcsOpeningProofs` may be left out.
+- `aggregate(children, xmss, sphincs, leanpcsOpeningProofs, blobs, logInvRate)` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. `leanpcsOpeningProofs` and `blobs` may be left out together.
 - `logInvRate` (1 to 4) sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and more memory.
-- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, logInvRate)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. `leanpcsOpeningProofs` and `leanpcsStatements` may be left out together.
-- `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
-- `Aggregate.fromBytes(bytes, xmssClaims, sphincsClaims, leanpcsStatements)` accepts exactly those claims and statements, in any order, and throws `LeanPqException` otherwise. `leanpcsStatements` may be left out. `xmssClaims()`, `sphincsClaims()` and `leanpcsStatements()` are sorted, statements by their bytes.
+- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, blobs, daCommitment, logInvRate)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. It carries `daCommitment`, null for none. The last four arguments before `logInvRate` may be left out together.
+- `BlobMatrix.build(blobs)` encodes 1 to 32 blobs of 131072 bytes. Aggregating it (`blobs`, null for none) proves the blobs and carries their 40-byte DA commitment, which `daCommitment()` returns. Without blobs, `aggregate` carries the first child's that has one.
+- `toBytes()` is the proof alone: send the claims, statements and DA commitment alongside it, or let the receiver rebuild them.
+- `Aggregate.fromBytes(bytes, xmssClaims, sphincsClaims, leanpcsStatements, daCommitment)` accepts exactly those claims and statements, in any order, and that DA commitment (null for none), and throws `LeanPqException` otherwise. `leanpcsStatements` and `daCommitment` may be left out together. `xmssClaims()`, `sphincsClaims()` and `leanpcsStatements()` are sorted, statements by their bytes.
 - `setup` throws `LeanPqException` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 
 ## leanPCS
@@ -112,8 +113,8 @@ try (LeanpcsCommitted committed = LeanPq.leanpcsCommit(words)) {
     boolean valid = LeanPq.leanpcsVerify(opened.claim(), opened.openingProof());
     byte[] statement = LeanPq.leanpcsStatement(List.of(opened.claim()));
 
-    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(opened), 2);
-         Aggregate received = Aggregate.fromBytes(leaf.toBytes(), List.of(), List.of(), List.of(statement))) {
+    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(opened), null, 2);
+         Aggregate received = Aggregate.fromBytes(leaf.toBytes(), List.of(), List.of(), List.of(statement), null)) {
         List<byte[]> statements = received.leanpcsStatements();
     }
 }

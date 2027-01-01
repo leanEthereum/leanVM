@@ -5,6 +5,8 @@ const message: lpq.Message = [_]u8{0x42} ** 40;
 const other_message: lpq.Message = [_]u8{0x43} ** 40;
 /// The `log_inv_rate` of most proofs here.
 const log_inv_rate = 2;
+const blob_of_ones = [_]u8{1} ** lpq.blob_len;
+const blob_of_twos = [_]u8{2} ** lpq.blob_len;
 
 test "leanXMSS signs and verifies" {
     const seed: lpq.Seed = [_]u8{1} ** 32;
@@ -143,7 +145,7 @@ test "aggregates at the last leaf index of a pruned key" {
         .public_key = public_key,
         .message = message,
         .signature = signature,
-    }}, &.{}, &.{}, log_inv_rate);
+    }}, &.{}, &.{}, null, log_inv_rate);
     aggregate.deinit();
     // The leaf index is the signature's first four bytes, big-endian: one more is refused.
     try std.testing.expectEqualSlices(u8, &std.mem.toBytes(std.mem.nativeToBig(u32, leaf)), signature[0..4]);
@@ -153,7 +155,7 @@ test "aggregates at the last leaf index of a pruned key" {
         .public_key = public_key,
         .message = message,
         .signature = moved,
-    }}, &.{}, &.{}, log_inv_rate));
+    }}, &.{}, &.{}, null, log_inv_rate));
     const reason = try lpq.lastError(std.testing.allocator);
     defer std.testing.allocator.free(reason);
     try std.testing.expectEqualStrings("leanXMSS input 0 (leaf index 8) does not verify", reason);
@@ -176,10 +178,10 @@ test "aggregates recursively and round trips through bytes" {
         .public_key = xmss_public_key,
         .message = message,
         .signature = try xmss_key.sign(message, 5),
-    }}, &.{}, &.{}, log_inv_rate);
+    }}, &.{}, &.{}, null, log_inv_rate);
     defer xmss_leaf.deinit();
     const too_many = [_]*const lpq.Aggregate{&xmss_leaf} ** (lpq.max_children + 1);
-    try std.testing.expectError(error.TooManyChildren, lpq.Aggregate.create(&too_many, &.{}, &.{}, &.{}, log_inv_rate));
+    try std.testing.expectError(error.TooManyChildren, lpq.Aggregate.create(&too_many, &.{}, &.{}, &.{}, null, log_inv_rate));
     const detail = try lpq.lastError(allocator);
     defer allocator.free(detail);
     try std.testing.expectEqual(@as(usize, 0), detail.len);
@@ -187,13 +189,13 @@ test "aggregates recursively and round trips through bytes" {
         .public_key = sphincs_public_key,
         .message = message,
         .signature = try sphincs_key.sign(message),
-    }}, &.{}, lpq.min_log_inv_rate);
+    }}, &.{}, null, lpq.min_log_inv_rate);
     defer sphincs_leaf.deinit();
     var root = try lpq.Aggregate.create(&.{ &xmss_leaf, &sphincs_leaf }, &.{.{
         .public_key = extra_public_key,
         .message = other_message,
         .signature = try extra_key.sign(other_message, 9),
-    }}, &.{}, &.{}, lpq.max_log_inv_rate);
+    }}, &.{}, &.{}, null, lpq.max_log_inv_rate);
     defer root.deinit();
 
     const encoded = try root.toBytes(allocator);
@@ -204,7 +206,7 @@ test "aggregates recursively and round trips through bytes" {
     const sphincs_claim: lpq.Claim = .{ .public_key = sphincs_public_key, .message = message };
 
     // The receiver lists the claims in any order; a repeated claim counts once.
-    var restored = try lpq.Aggregate.fromBytes(encoded, &.{ extra_claim, xmss_claim, extra_claim }, &.{sphincs_claim}, &.{});
+    var restored = try lpq.Aggregate.fromBytes(encoded, &.{ extra_claim, xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}, null);
     defer restored.deinit();
 
     var expected_xmss = [_]lpq.Claim{ xmss_claim, extra_claim };
@@ -218,7 +220,7 @@ test "aggregates recursively and round trips through bytes" {
     try std.testing.expectEqualSlices(lpq.Claim, &.{sphincs_claim}, sphincs_claims);
 
     // The getters' claims are exactly what verifying needs.
-    var reread = try lpq.Aggregate.fromBytes(encoded, xmss_claims, sphincs_claims, &.{});
+    var reread = try lpq.Aggregate.fromBytes(encoded, xmss_claims, sphincs_claims, &.{}, null);
     defer reread.deinit();
     const reencoded = try reread.toBytes(allocator);
     defer allocator.free(reencoded);
@@ -226,18 +228,18 @@ test "aggregates recursively and round trips through bytes" {
 
     // The same proof does not prove any other claim set.
     const other_sphincs_claim: lpq.Claim = .{ .public_key = sphincs_public_key, .message = other_message };
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{xmss_claim}, &.{sphincs_claim}, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim }, &.{}, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim }, &.{other_sphincs_claim}, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim }, &.{ sphincs_claim, other_sphincs_claim }, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim, sphincs_claim }, &.{sphincs_claim}, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(&.{0}, &.{}, &.{}, &.{}));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{xmss_claim}, &.{sphincs_claim}, &.{}, null));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim }, &.{}, &.{}, null));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim }, &.{other_sphincs_claim}, &.{}, null));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim }, &.{ sphincs_claim, other_sphincs_claim }, &.{}, null));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{ xmss_claim, extra_claim, sphincs_claim }, &.{sphincs_claim}, &.{}, null));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(&.{0}, &.{}, &.{}, &.{}, null));
     const reason = try lpq.lastError(allocator);
     defer allocator.free(reason);
     try std.testing.expectEqualStrings("malformed aggregate: the bytes are not a leanVM aggregate proof", reason);
 
     // Re-aggregating the root can keep only some of its claims, each one it covers.
-    var only = try lpq.Aggregate.createOnly(&.{&root}, &.{}, &.{}, &.{xmss_claim}, &.{}, &.{}, &.{}, log_inv_rate);
+    var only = try lpq.Aggregate.createOnly(&.{&root}, &.{}, &.{}, &.{xmss_claim}, &.{}, &.{}, &.{}, null, null, log_inv_rate);
     defer only.deinit();
     const only_xmss = try only.xmssClaims(allocator);
     defer allocator.free(only_xmss);
@@ -246,7 +248,7 @@ test "aggregates recursively and round trips through bytes" {
     defer allocator.free(only_sphincs);
     try std.testing.expectEqual(0, only_sphincs.len);
     const uncovered: lpq.Claim = .{ .public_key = xmss_public_key, .message = other_message };
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.createOnly(&.{&root}, &.{}, &.{}, &.{uncovered}, &.{}, &.{}, &.{}, log_inv_rate));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.createOnly(&.{&root}, &.{}, &.{}, &.{uncovered}, &.{}, &.{}, &.{}, null, null, log_inv_rate));
     const uncovered_reason = try lpq.lastError(allocator);
     defer allocator.free(uncovered_reason);
     try std.testing.expect(std.mem.indexOf(u8, uncovered_reason, "not covered by the inputs") != null);
@@ -254,22 +256,22 @@ test "aggregates recursively and round trips through bytes" {
     const tampered = try allocator.dupe(u8, encoded);
     defer allocator.free(tampered);
     tampered[tampered.len / 2] ^= 1;
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(tampered, &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded[0 .. encoded.len - 1], &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}));
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(&.{}, &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(tampered, &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}, null));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded[0 .. encoded.len - 1], &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}, null));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(&.{}, &.{ xmss_claim, extra_claim }, &.{sphincs_claim}, &.{}, null));
 }
 
 test "refuses a rate out of range" {
     inline for (.{ lpq.min_log_inv_rate - 1, lpq.max_log_inv_rate + 1 }) |rate| {
         const expected = std.fmt.comptimePrint("log_inv_rate takes 1 to 4, got {d}", .{rate});
-        try expectNative(error.NativeFailure, expected, lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{}, rate));
-        try expectNative(error.NativeFailure, expected, lpq.Aggregate.createOnly(&.{}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{}, rate));
+        try expectNative(error.NativeFailure, expected, lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{}, null, rate));
+        try expectNative(error.NativeFailure, expected, lpq.Aggregate.createOnly(&.{}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{}, null, null, rate));
     }
 }
 
 test "aggregates no input" {
     const allocator = std.testing.allocator;
-    var empty = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{}, log_inv_rate);
+    var empty = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{}, null, log_inv_rate);
     defer empty.deinit();
     const xmss_claims = try empty.xmssClaims(allocator);
     defer allocator.free(xmss_claims);
@@ -278,8 +280,64 @@ test "aggregates no input" {
     try std.testing.expectEqual(0, xmss_claims.len + sphincs_claims.len);
     const encoded = try empty.toBytes(allocator);
     defer allocator.free(encoded);
-    var received = try lpq.Aggregate.fromBytes(encoded, &.{}, &.{}, &.{});
+    var received = try lpq.Aggregate.fromBytes(encoded, &.{}, &.{}, &.{}, null);
     received.deinit();
+}
+
+test "aggregates blobs and carries their commitment" {
+    const allocator = std.testing.allocator;
+    var blobs = try lpq.BlobMatrix.init(&.{&blob_of_ones});
+    defer blobs.deinit();
+    const commitment = try blobs.commitment();
+
+    var leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{}, &blobs, log_inv_rate);
+    defer leaf.deinit();
+    try std.testing.expectEqual(commitment, (try leaf.daCommitment()).?);
+    const encoded = try leaf.toBytes(allocator);
+    defer allocator.free(encoded);
+    var received = try lpq.Aggregate.fromBytes(encoded, &.{}, &.{}, &.{}, &commitment);
+    received.deinit();
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(encoded, &.{}, &.{}, &.{}, null));
+
+    var parent = try lpq.Aggregate.create(&.{&leaf}, &.{}, &.{}, &.{}, null, log_inv_rate);
+    defer parent.deinit();
+    try std.testing.expectEqual(commitment, (try parent.daCommitment()).?);
+
+    var exact = try lpq.Aggregate.createOnly(&.{}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{}, &blobs, &commitment, log_inv_rate);
+    defer exact.deinit();
+    try std.testing.expectEqual(commitment, (try exact.daCommitment()).?);
+
+    // `createOnly` may drop the commitment, and refuses one that no input carries.
+    var dropped = try lpq.Aggregate.createOnly(&.{&leaf}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{}, null, null, log_inv_rate);
+    defer dropped.deinit();
+    try std.testing.expectEqual(null, try dropped.daCommitment());
+    var other = try lpq.BlobMatrix.init(&.{&blob_of_twos});
+    defer other.deinit();
+    const other_commitment = try other.commitment();
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.createOnly(&.{&leaf}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{}, null, &other_commitment, log_inv_rate));
+    const reason = try lpq.lastError(allocator);
+    defer allocator.free(reason);
+    try std.testing.expect(std.mem.indexOf(u8, reason, "not a child's") != null);
+}
+
+test "commits to blobs as pinned" {
+    const allocator = std.testing.allocator;
+    const data = try allocator.alloc([lpq.blob_len]u8, 2);
+    defer allocator.free(data);
+    for (data, 0..) |*blob, k| {
+        for (blob, 0..) |*byte, j| byte.* = @truncate(j + 97 * k);
+    }
+    var blobs = try lpq.BlobMatrix.init(&.{ &data[0], &data[1] });
+    defer blobs.deinit();
+    const expected = try fromHex(lpq.da_commitment_len, "8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45");
+    try std.testing.expectEqual(expected, try blobs.commitment());
+}
+
+test "refuses a blob matrix of no blob, too many or a wrong length" {
+    try expectNative(error.NativeFailure, "a blob matrix takes 1 to 32 blobs, got 0", lpq.BlobMatrix.init(&.{}));
+    const too_many = [_][]const u8{&blob_of_ones} ** (lpq.max_blobs + 1);
+    try expectNative(error.NativeFailure, "a blob matrix takes 1 to 32 blobs, got 33", lpq.BlobMatrix.init(&too_many));
+    try std.testing.expectError(error.InvalidBlobLength, lpq.BlobMatrix.init(&.{blob_of_ones[0 .. lpq.blob_len - 1]}));
 }
 
 test "exports the protocol version" {
@@ -490,7 +548,7 @@ test "aggregates leanPCS opening proofs" {
     const s21 = try fromHex(lpq.leanpcs_statement_len, statement_s21);
     const s1 = try fromHex(lpq.leanpcs_statement_len, statement_s1);
 
-    var leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ first, second }, log_inv_rate);
+    var leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ first, second }, null, log_inv_rate);
     defer leaf.deinit();
     try expectStatements(&leaf, &.{s12});
     const leaf_claims = try leaf.xmssClaims(allocator);
@@ -500,12 +558,12 @@ test "aggregates leanPCS opening proofs" {
     const leaf_bytes = try leaf.toBytes(allocator);
     defer allocator.free(leaf_bytes);
     for ([_][]const lpq.LeanpcsStatement{ &.{s12}, &.{ s12, s12 } }) |statements| {
-        var received = try lpq.Aggregate.fromBytes(leaf_bytes, &.{}, &.{}, statements);
+        var received = try lpq.Aggregate.fromBytes(leaf_bytes, &.{}, &.{}, statements, null);
         defer received.deinit();
         try expectStatements(&received, &.{s12});
     }
     for ([_][]const lpq.LeanpcsStatement{ &.{}, &.{s21}, &.{ s12, s1 } }) |statements| {
-        try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(leaf_bytes, &.{}, &.{}, statements));
+        try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(leaf_bytes, &.{}, &.{}, statements, null));
         const reason = try lpq.lastError(allocator);
         defer allocator.free(reason);
         try std.testing.expect(std.mem.indexOf(u8, reason, "does not prove the given claims") != null);
@@ -518,7 +576,7 @@ test "aggregates leanPCS opening proofs" {
         .public_key = claim.public_key,
         .message = message,
         .signature = try key.sign(message, 1),
-    }}, &.{}, &.{first}, log_inv_rate);
+    }}, &.{}, &.{first}, null, log_inv_rate);
     defer mixed.deinit();
     try expectStatements(&mixed, &.{ s1, s12 });
     const mixed_claims = try mixed.xmssClaims(allocator);
@@ -526,10 +584,10 @@ test "aggregates leanPCS opening proofs" {
     try std.testing.expectEqualSlices(lpq.Claim, &.{claim}, mixed_claims);
     const mixed_bytes = try mixed.toBytes(allocator);
     defer allocator.free(mixed_bytes);
-    var mixed_received = try lpq.Aggregate.fromBytes(mixed_bytes, &.{claim}, &.{}, &.{ s12, s1 });
+    var mixed_received = try lpq.Aggregate.fromBytes(mixed_bytes, &.{claim}, &.{}, &.{ s12, s1 }, null);
     mixed_received.deinit();
 
-    var kept = try lpq.Aggregate.createOnly(&.{&mixed}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{ s1, s1 }, log_inv_rate);
+    var kept = try lpq.Aggregate.createOnly(&.{&mixed}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{ s1, s1 }, null, null, log_inv_rate);
     defer kept.deinit();
     try expectStatements(&kept, &.{s1});
     const kept_claims = try kept.xmssClaims(allocator);
@@ -537,9 +595,9 @@ test "aggregates leanPCS opening proofs" {
     try std.testing.expectEqual(0, kept_claims.len);
     const kept_bytes = try kept.toBytes(allocator);
     defer allocator.free(kept_bytes);
-    var kept_received = try lpq.Aggregate.fromBytes(kept_bytes, &.{}, &.{}, &.{s1});
+    var kept_received = try lpq.Aggregate.fromBytes(kept_bytes, &.{}, &.{}, &.{s1}, null);
     kept_received.deinit();
-    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.createOnly(&.{&leaf}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{s1}, log_inv_rate));
+    try std.testing.expectError(error.NativeFailure, lpq.Aggregate.createOnly(&.{&leaf}, &.{}, &.{}, &.{}, &.{}, &.{}, &.{s1}, null, null, log_inv_rate));
     const uncovered = try lpq.lastError(allocator);
     defer allocator.free(uncovered);
     try std.testing.expect(std.mem.indexOf(u8, uncovered, "not covered by the inputs") != null);
@@ -555,7 +613,7 @@ test "refuses leanPCS opening proofs before proving" {
     tampered[tampered.len - 1] ^= 1;
     const bad: lpq.LeanpcsOpenedClaim = .{ .claim = first.claim, .opening_proof = tampered };
 
-    try expectNative(error.NativeFailure, "leanPCS opening proof 2 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ first, second, bad }, log_inv_rate));
+    try expectNative(error.NativeFailure, "leanPCS opening proof 2 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ first, second, bad }, null, log_inv_rate));
     const too_many_openings = [_]lpq.LeanpcsOpenedClaim{first} ** (lpq.leanpcs_max_claims_per_statement + 1);
-    try expectNative(error.NativeFailure, claimCount(too_many_openings.len), lpq.Aggregate.create(&.{}, &.{}, &.{}, &too_many_openings, log_inv_rate));
+    try expectNative(error.NativeFailure, claimCount(too_many_openings.len), lpq.Aggregate.create(&.{}, &.{}, &.{}, &too_many_openings, null, log_inv_rate));
 }

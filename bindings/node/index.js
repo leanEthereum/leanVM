@@ -701,12 +701,16 @@ if (!nativeBinding) {
 
 module.exports = nativeBinding
 module.exports.Aggregate = nativeBinding.Aggregate
+module.exports.BlobMatrix = nativeBinding.BlobMatrix
 module.exports.LeanpcsCommitted = nativeBinding.LeanpcsCommitted
 module.exports.SphincsSecretKey = nativeBinding.SphincsSecretKey
 module.exports.VrfKey = nativeBinding.VrfKey
 module.exports.XmssSecretKey = nativeBinding.XmssSecretKey
 module.exports.aggregate = nativeBinding.aggregate
 module.exports.aggregateFromBytes = nativeBinding.aggregateFromBytes
+module.exports.BLOB_LEN = nativeBinding.BLOB_LEN
+module.exports.blobMatrix = nativeBinding.blobMatrix
+module.exports.DA_COMMITMENT_LEN = nativeBinding.DA_COMMITMENT_LEN
 module.exports.generateSphincsSecretKey = nativeBinding.generateSphincsSecretKey
 module.exports.generateXmssSecretKey = nativeBinding.generateXmssSecretKey
 module.exports.LEANPCS_COMMITMENT_LEN = nativeBinding.LEANPCS_COMMITMENT_LEN
@@ -718,6 +722,7 @@ module.exports.LEANPCS_STATEMENT_LEN = nativeBinding.LEANPCS_STATEMENT_LEN
 module.exports.leanpcsCommit = nativeBinding.leanpcsCommit
 module.exports.leanpcsStatement = nativeBinding.leanpcsStatement
 module.exports.leanpcsVerify = nativeBinding.leanpcsVerify
+module.exports.MAX_BLOBS = nativeBinding.MAX_BLOBS
 module.exports.MAX_LOG_INV_RATE = nativeBinding.MAX_LOG_INV_RATE
 module.exports.MIN_LOG_INV_RATE = nativeBinding.MIN_LOG_INV_RATE
 module.exports.PROTOCOL_VERSION = nativeBinding.PROTOCOL_VERSION
