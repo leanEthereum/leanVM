@@ -33,10 +33,9 @@ to it by `lo + y·hi = cell` (`B.splitHalves`), or two constants of a constant c
 
 * `absorbCmds tk sp st P B out last`: that chain over any cells `P` in `B` blocks, from the state `st` (`[]` the zero
   one), the states' cells named `tk` (block `b`'s cell `c` is `tk (13 b + c)`), the halves of the `j`-th shared cell
-  `sp (2 j)` and `sp (2 j + 1)`, its last block writing `out` under the mode `last`;
-* `absorbCmds_writes`: its commands write `out` of the state after the cells' bytes;
-* `sponge tk sp msg m out`, `sponge_digest`: `keccak_cells` over `m` message cells, the padding cells constants, and the
-  digest it writes.
+  `sp (2 j)` and `sp (2 j + 1)`, its last block writing `out` in the output layout `last`;
+* `sponge tk sp msg m out`: `keccak_cells` over `m` message cells, the padding cells constants. Its digest is
+  `B1.Digest.sponge_hashR` and `HashR.sound` (`B1/Digest/Chain.lean`).
 -/
 
 namespace LeanVM.Guest.Ref
@@ -48,11 +47,8 @@ open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 variable {X : Type}
 
-/-- The padding cells after `m` message cells: `padCellsWith sfx` of `16 m` bytes past the message. -/
-def padTailWith (sfx m : Nat) : List E := (padCellsWith sfx (List.replicate m 0) (16 * m)).drop m
-
-/-- The padding cells after `m` message cells, Keccak-256's. -/
-def padTail (m : Nat) : List E := padTailWith 0x01 m
+/-- The padding cells after `m` message cells: `padCells` of `16 m` bytes past the message. -/
+def padTail (m : Nat) : List E := (padCells (List.replicate m 0) (16 * m)).drop m
 
 /-- The blocks a message of `m` cells takes. -/
 def blocks (m : Nat) : Nat := 16 * m / rate + 1
@@ -87,29 +83,24 @@ def spongeWord (sp : Nat → Tm X) (P : List (Tm X)) (B b c : Nat) : Tm X :=
   else if b % 2 = 0 ∧ c = 8 ∧ b + 1 < B then (halves sp (P.getD (17 * (b / 2) + 8) (.const 0)) (b / 2)).1
   else P.getD (17 * b / 2 + c) (.const 0)
 
-/-- Block `b`'s thirteen read words among `B` over the padded cells `P`: its nine message words, added to the rate cells of
-the state it continues, `st` or the one block `b - 1` wrote, and that state's capacity; the words alone, over the zero
-capacity, for a first block with no `st`. -/
+/-- Block `b`'s thirteen read words among `B` over the padded cells `P`: its nine words of `P`, added to the first nine
+of the state it continues, `st` or the one block `b - 1` wrote, and that state's capacity; the words alone, over the
+zero capacity, for a first block with no `st`. -/
 def absorbIns (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) : List (Tm X) :=
   (List.range 13).map fun c =>
     let m : Tm X := if c < 9 then spongeWord sp P B b c else .const 0
     if b = 0 then (if st.isEmpty then m else spongeAdd (st.getD c (.const 0)) m)
     else spongeAdd (tk (13 * (b - 1) + c)) m
 
-/-- Block `b`'s flags among `B`: its layout; each block but the last writes its state in the next
-block's layout, the last under the mode `last`. -/
-def absorbFlags (last : KeccakOutputLayout) (B b : Nat) : KeccakFlags :=
-  ⟨cellLayout (inLayout b), if b + 1 = B then last else .asInput (cellLayout (inLayout (b + 1)))⟩
-
 /-- **A chain over the cells `P`** in `B` blocks from the state `st`: the shared cells split, then one `KECCAK` a block,
-the last into `out` under the mode `last`, the others into their states' cells `tk`. -/
+the last into `out` in the output layout `last`, the others into their states' cells `tk`. -/
 def absorbCmds (tk sp : Nat → Tm X) (st P : List (Tm X)) (B : Nat) (out : List (Tm X)) (last : KeccakOutputLayout) :
     List (Cmd X) :=
   appR (splitCmds sp P B) (unroll 0 B fun b =>
     [.keccak (absorbIns tk sp st P B b) (if b + 1 = B then out else spongeState tk b) (absorbFlags last B b)])
 
-/-- **`keccak_cells msg out`**, `msg` of `m` cells, `out` two cells. The padding is a function of `m` alone, so the kernel
-evaluates it once per length. -/
+/-- **`keccak_cells msg out`**, `msg` of `m` cells, `out` two cells. The padding is a function of `m` alone, so the
+kernel evaluates it once per length. -/
 def sponge (tk sp : Nat → Tm X) (msg : List (Tm X)) (m : Nat) (out : List (Tm X)) : List (Cmd X) :=
   absorbCmds tk sp [] (appR msg ((padTail m).map Tm.const)) (blocks m) out 8
 
@@ -119,21 +110,18 @@ private theorem modify_append_ge {α : Type} (r : List α) (f : α → α) :
   | a :: l, i + 1, h => by
     simp [List.modify_succ_cons, modify_append_ge r f l (i := i) (by simpa using h)]
 
-theorem padCellsWith_eq (sfx : Nat) (cs : List E) :
-    padCellsWith sfx cs (16 * cs.length) = cs ++ padTailWith sfx cs.length := by
+/-- **The padded cells of a message of whole cells** are its cells, then the padding's. -/
+theorem padCells_eq (cs : List E) : padCells cs (16 * cs.length) = cs ++ padTail cs.length := by
   have h1 : cs.length ≤ 16 * cs.length / 16 := by omega
   have h2 : cs.length ≤ (rate * (16 * cs.length / rate + 1) - 1) / 16 := by simp only [rate]; omega
-  have e : ∀ l : List E, l.length = cs.length → padCellsWith sfx l (16 * cs.length) = l ++
+  have e : ∀ l : List E, l.length = cs.length → padCells l (16 * cs.length) = l ++
       ((List.replicate (padRead (16 * cs.length) - cs.length) 0).modify
-        (16 * cs.length / 16 - cs.length) (· + byteCell (16 * cs.length) sfx)).modify
+        (16 * cs.length / 16 - cs.length) (· + byteCell (16 * cs.length) 0x01)).modify
           ((rate * (16 * cs.length / rate + 1) - 1) / 16 - cs.length)
           (· + byteCell (rate * (16 * cs.length / rate + 1) - 1) 0x80) := fun l hl => by
-    rw [padCellsWith, xorByte, xorByte, hl, modify_append_ge _ _ _ (hl ▸ h1), modify_append_ge _ _ _ (by
+    rw [padCells, padCellsWith, xorByte, xorByte, hl, modify_append_ge _ _ _ (hl ▸ h1), modify_append_ge _ _ _ (by
       simpa [hl] using h2), hl]
-  rw [padTailWith, e cs rfl, e _ (List.length_replicate ..), List.drop_left' (List.length_replicate ..)]
-
-theorem padCells_eq (cs : List E) : padCells cs (16 * cs.length) = cs ++ padTail cs.length :=
-  padCellsWith_eq 0x01 cs
+  rw [padTail, e cs rfl, e _ (List.length_replicate ..), List.drop_left' (List.length_replicate ..)]
 
 /-- Evaluating an entry of a list of terms is the entry of the list of their values. -/
 theorem eval_getD (ρ : X → E) (P : List (Tm X)) (i : Nat) :
@@ -175,22 +163,7 @@ theorem splitCmds_sat {rd : Reader} {ρ : X → E} {sp : Nat → Tm X} {P : List
   cases P.getD (17 * j + 8) (.const 0) <;>
     simp [Cmd.satList_cons, Cmd.satList_nil, Cmd.Sat, Tm.eval, eq_comm, show LeanVM.Core.word 0 1 = y from rfl]
 
-/-- The halves of each shared cell are its own, or sum to it. -/
-theorem halves_of_split {rd : Reader} {ρ : X → E} {sp : Nat → Tm X} {P : List (Tm X)} {B : Nat}
-    (h : Cmd.SatList rd ρ (splitCmds sp P B)) (j : Nat) (hj : 2 * j + 1 < B) :
-    let c := (P.map (Tm.eval ρ)).getD (17 * j + 8) 0
-    halfLow ρ sp P j + y * halfHigh ρ sp P j = c ∨
-      halfLow ρ sp P j = lowHalf c ∧ halfHigh ρ sp P j = highHalf c := by
-  have h := splitCmds_sat.mp h j hj
-  unfold halfLow halfHigh
-  rw [← eval_getD] at h ⊢
-  cases hc : P.getD (17 * j + 8) (.const 0) with
-  | const w => exact .inr ⟨rfl, rfl⟩
-  | _ =>
-    rw [hc] at h
-    exact .inl (h.resolve_left (by simp))
-
-/-- Block `b`'s read words: its message words, zero past them, added to the cells of the state it continues. -/
+/-- Block `b`'s read words: its words of `P`, zero past them, added to the cells of the state it continues. -/
 theorem cellsOf_absorbIns (ρ : X → E) (tk sp : Nat → Tm X) (st P : List (Tm X)) (B b : Nat) (c : Fin 13) :
     cellsOf ((absorbIns tk sp st P B b).map (Tm.eval ρ)) c =
       (if b = 0 then (st.getD c (.const 0)).eval ρ else (tk (13 * (b - 1) + c)).eval ρ) +
@@ -211,39 +184,13 @@ theorem cellsOf_absorbIns (ρ : X → E) (tk sp : Nat → Tm X) (st P : List (Tm
     · rw [eval_spongeAdd, hm]
   · rw [eval_spongeAdd, hm]
 
-section Absorb
-
-variable {rd : Reader} {ρ : X → E} {tk sp : Nat → Tm X} {st P out : List (Tm X)} {B : Nat} {last : KeccakOutputLayout}
-  {S0 : KeccakState}
-
 /-- A chain's commands, on words: the halves tied to the shared cells, and each block's `KECCAK`. -/
-theorem absorbCmds_sat : Cmd.SatList rd ρ (absorbCmds tk sp st P B out last) ↔
+theorem absorbCmds_sat {rd : Reader} {ρ : X → E} {tk sp : Nat → Tm X} {st P out : List (Tm X)} {B : Nat}
+    {last : KeccakOutputLayout} : Cmd.SatList rd ρ (absorbCmds tk sp st P B out last) ↔
     Cmd.SatList rd ρ (splitCmds sp P B) ∧ ∀ b < B, KeccakWords ((absorbIns tk sp st P B b).map (Tm.eval ρ))
       ((if b + 1 = B then out else spongeState tk b).map (Tm.eval ρ)) (absorbFlags last B b) := by
   simp only [absorbCmds, appR_eq, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil, and_true,
     Cmd.Sat, Nat.zero_le, true_implies]
-
-/-- **What a chain's commands write**: the last block's output words are written of the state after the cells' bytes, from
-the state `S0` whose cells `st` are. -/
-theorem absorbCmds_writes (hB : 0 < B) (hst : ∀ c : Fin 13, (st.getD c (.const 0)).eval ρ = cellsOfState S0 false c)
-    (h : Cmd.SatList rd ρ (absorbCmds tk sp st P B out last)) :
-    KeccakWrites (absorbFlags last B (B - 1)) (absorbChunks B S0 (cellsBytes (P.map (Tm.eval ρ))))
-      (out.map (Tm.eval ρ)) := by
-  obtain ⟨hsplit, h⟩ := absorbCmds_sat.mp h
-  have := chain_writes (S0 := S0) (fl := absorbFlags last B)
-    (is := fun b ↦ (absorbIns tk sp st P B b).map (Tm.eval ρ))
-    (os := fun b ↦ (if b + 1 = B then out else spongeState tk b).map (Tm.eval ρ))
-    (fun _ _ ↦ rfl) (fun b hb ↦ by simp only [absorbFlags, show ¬ b + 1 = B by omega, ↓reduceIte])
-    (fun b hb ↦ (h b hb).2.2) (halves_of_split hsplit) (fun b hb c ↦ by
-      rw [cellsOf_absorbIns]
-      congr 1
-      rcases Nat.eq_zero_or_pos b with rfl | hb0
-      · exact hst c
-      · simp only [show b ≠ 0 by omega, show ¬ b - 1 + 1 = B by omega, ↓reduceIte, spongeState, List.map_map,
-          List.getD_map_range _ c.isLt, Function.comp_apply]) (B - 1) (by omega)
-  rwa [show B - 1 + 1 = B by omega, ite_eq_left rfl] at this
-
-end Absorb
 
 /-- A byte lands in limb `0` or `1`: `xorByte` keeps cells' top limbs zero. -/
 private theorem limb2_xorByte {l : List E} (h : ∀ i, (l.getD i 0).limb 2 = 0) (pos v i : Nat) :
@@ -270,69 +217,20 @@ theorem limb2_padCells {cs : List E} (h : ∀ c ∈ cs, c.limb 2 = 0) (len i : N
     · exact h a hm
     · rw [List.eq_of_mem_replicate hm]; exact limb_zero 2
 
-/-- **The half word of an even last block of padded cells holds eight bytes**: it is a padding cell, and its bytes past the
+/-- **Word `8` of an even last block of padded cells holds eight bytes**: it is a padding cell, and its bytes past the
 eighth are past the block. -/
-theorem wordHolds_padCells (sfx : Nat) (cs : List E) (h : 16 * cs.length / rate % 2 = 0) :
-    WordHolds 8 ((padCellsWith sfx cs (16 * cs.length)).getD (17 * (16 * cs.length / rate) / 2 + 8) 0) := by
+theorem wordHolds_padCells (cs : List E) (h : 16 * cs.length / rate % 2 = 0) :
+    WordHolds 8 ((padCells cs (16 * cs.length)).getD (17 * (16 * cs.length / rate) / 2 + 8) 0) := by
   have hb : ∀ pos v : Nat, pos % 16 < 8 → WordHolds 8 (byteCell pos v) := fun pos v hp ↦ by
     rw [byteCell, ite_eq_left hp]
     exact wordHolds_lowHalf (LeanVM.Core.word _ 0)
-  have hx : ∀ (l : List E) (pos v i : Nat), (pos / 16 = i → pos % 16 < 8) → WordHolds 8 (l.getD i 0) →
-      WordHolds 8 ((xorByte l pos v).getD i 0) := by
-    intro l pos v i hp hl
-    simp only [xorByte, List.getD_eq_getElem?_getD, List.getElem?_modify] at hl ⊢
-    cases hli : l[i]? with
-    | none => simpa [hli] using hl
-    | some a =>
-      rw [hli] at hl
-      by_cases hi : pos / 16 = i
-      · simpa [hi] using WordHolds.add (n := 8) hl (hb pos v (hp hi))
-      · simpa [hi] using hl
-  have hz : (cs ++ List.replicate (padRead (16 * cs.length) - cs.length) 0).getD
-      (17 * (16 * cs.length / rate) / 2 + 8) 0 = 0 := by
-    rw [List.getD_append_right _ _ _ _ (by simp only [rate] at h ⊢; omega), List.getD_eq_getElem?_getD,
-      List.getElem?_replicate]
-    split <;> rfl
-  unfold padCellsWith
-  refine hx _ _ _ _ (fun _ ↦ by simp only [rate] at h ⊢; omega) (hx _ _ _ _ (fun _ ↦ by omega) ?_)
-  rw [hz]
-  exact wordHolds_zero 8
-
-/-- **The sponge's digest**: when its commands hold, the two cells `out` are the first of the
-Keccak-256 digest of the message's bytes. -/
-theorem sponge_digest {rd : Reader} {ρ : X → E} (tk sp : Nat → Tm X) (msg : List (Tm X)) {m : Nat}
-    (hm : msg.length = m) (out : List (Tm X)) (ho : out.length = 2)
-    (h : Cmd.SatList rd ρ (sponge tk sp msg m out)) :
-    out.map (Tm.eval ρ) =
-      [(digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).1,
-        (digestHalves (keccak256 (cellsBytes (msg.map (Tm.eval ρ))))).2] := by
-  subst hm
-  set B := blocks msg.length with hB
-  set P := appR msg ((padTail msg.length).map Tm.const) with hPdef
-  set cs := msg.map (Tm.eval ρ)
-  have hP : P.map (Tm.eval ρ) = padCells cs (16 * cs.length) := by
-    have e := padCells_eq cs
-    simp only [cs, List.length_map] at e
-    simp [P, appR_eq, e, cs, Function.comp_def, Tm.eval]
-  have hBc : B = 16 * cs.length / rate + 1 := by
-    show blocks msg.length = _
-    rw [show cs.length = msg.length from List.length_map ..]
-    rfl
-  have hB0 : 0 < B := by rw [hBc]; exact Nat.succ_pos _
-  have hW := absorbCmds_writes (st := []) (S0 := zeroState) hB0 (fun c ↦ (cellsOfState_zero false c).symm) h
-  have htwo : (absorbFlags 8 B (B - 1)).output = 8 := by
-    simp only [absorbFlags, show B - 1 + 1 = B by omega, ↓reduceIte]
-  -- Its digest is Keccak-256 of the message.
-  have hdig : digestOf (absorbChunks B zeroState (cellsBytes (P.map (Tm.eval ρ)))) = keccak256 (cellsBytes cs) := by
-    rw [hP, ← absorbChunks_take, hBc, padCells_bytes cs _ le_rfl (getD_cellsBytes_of_le le_rfl),
-      List.take_of_length_le (by simp), keccak256_eq_absorbChunks, length_cellsBytes]
-  have h0 := hW.first (.inl htwo)
-  have h1 := hW.second (.inl htwo)
-  rw [hdig] at h0 h1
-  match out, ho with
-  | [o0, o1], _ =>
-    simp only [List.map_cons, List.map_nil, List.getD_cons_zero, List.getD_cons_succ] at h0 h1
-    simp [h0, h1]
+  rw [padCells, padCellsWith_getD _ _ _ (by unfold padRead; omega), List.getD_eq_default _ _ (by
+    simp only [rate] at h ⊢; omega), zero_add]
+  refine WordHolds.add ?_ ?_ <;> split
+  · exact hb _ _ (by omega)
+  · exact wordHolds_zero 8
+  · exact hb _ _ (by simp only [rate] at h ⊢; omega)
+  · exact wordHolds_zero 8
 
 /-! ## One `KECCAK` of 64 bytes -/
 

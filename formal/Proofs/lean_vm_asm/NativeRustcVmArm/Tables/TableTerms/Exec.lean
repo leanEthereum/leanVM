@@ -3,6 +3,7 @@ module
 public import Elf.Arm.Sym
 public import Bridge.NativeRustcVmArm.Code.Vm.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.TableTerms
+import NativeRustcVm.Tables.Rep
 public meta import Bridge.NativeRustcVmArm.Code.Vm.TableTerms
 
 /-!
@@ -20,6 +21,8 @@ buffers (`b4` to `b6`), the height (`b9`), and the 32-byte option result (`b12`,
 namespace NativeRustcVmArm.Tables.TableTerms
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TableTerms
+open NativeRustcVm.Layout (formBufBytes)
+open NativeRustcVm.Tables (tableEvalBytes)
 
 @[expose] public section
 
@@ -34,14 +37,14 @@ def entryS : SState := init [(280, true)] (.ptr 0 272)
 /-- At the loop head (`b1`): the table's entry, its width at byte `8`. -/
 def tabS : SState := init [(272, true), (32, false)] (.ptr 0 0) [] [] [] [(tabAddr, (1, 8))]
 /-- At `b2`: the table's evaluations' entry at X27. -/
-def evS : SState := init [(272, true), (5320, false)] (.ptr 0 0) [] [] [] [(.reg .X27, (1, 0))]
+def evS : SState := init [(272, true), (lit% tableEvalBytes, false)] (.ptr 0 0) [] [] [] [(.reg .X27, (1, 0))]
 /-- At `b4` to `b6`: the table's three forms at X21. -/
 def formS : SState :=
-  init [(272, true), (65016, false)] (.ptr 0 0) [] [] [] [(.reg .X21, (1, 0))]
+  init [(272, true), (lit% (3 * formBufBytes), false)] (.ptr 0 0) [] [] [] [(.reg .X21, (1, 0))]
 /-- At `b7`, where X23 points to the form values in the frame. -/
 def dotFormsS : SState := init [(272, true)] (.ptr 0 0) [] [] [] [(.reg .X23, (0, 56))]
 /-- At `b9`: the evaluations' entry at X27, the height at X22. -/
-def ptS : SState := init [(272, true), (5320, false), (8, false)] (.ptr 0 0) [] [] []
+def ptS : SState := init [(272, true), (lit% tableEvalBytes, false), (8, false)] (.ptr 0 0) [] [] []
   [(.reg .X27, (1, 0)), (.reg .X22, (2, 0))]
 /-- At `b12`, `b13`: `out`, the word at `16`. -/
 def outS : SState := init [(272, true), (32, false)] (.ptr 0 0) [] [] [] [(.load 0 16 8, (1, 0))]

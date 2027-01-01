@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.PlacementsOf.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets.Names
+import NativeRustcVm.Layout.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.PlacementsOf
 public meta import NativeRustcVmX64.Layout.BuildFrame
 
@@ -27,6 +28,7 @@ namespace NativeRustcVmX64.Layout.PlacementsOf
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Layout.BuildFrame (Keeps AOk)
+open NativeRustcVm.Layout (columnCountW kappasBytes)
 
 @[expose] public section
 
@@ -142,7 +144,7 @@ public theorem exit_b2 : exec b2 bodyS =
 public theorem ok_b2 : MidOk 4512 8 slots (after b2 bodyS) = true ∧
     (after b2 bodyS).mem = [] ∧
     (after b2 bodyS).reg .rcx = some (.lit 1) ∧
-    (after b2 bodyS).reg .rax = some (.lit 2096) ∧
+    (after b2 bodyS).reg .rax = some (.lit lit% kappasBytes) ∧
     (after b2 bodyS).reg .rbp = some (.label (NativeRustcVmX64.itemLabel .keccakVirtual)) ∧
     Keeps (after b2 bodyS) [.rbx, .r12, .r14, .r15] = true := by
   decide +kernel
@@ -277,7 +279,7 @@ public theorem exit_b15 : exec b15 gotS =
 public theorem ok_b15 : MidOk 4512 0 slots (after b15 gotS) = true ∧
     (after b15 gotS).reg .rdi = some (.ptr 0 2368) ∧
     (after b15 gotS).reg .rsi = some (.lit 0) ∧
-    (after b15 gotS).reg .rdx = some (.lit 2096) ∧
+    (after b15 gotS).reg .rdx = some (.lit lit% kappasBytes) ∧
     (after b15 gotS).reg .r13 = some (.reg .rdx) ∧
     (∀ w ∈ (after b15 gotS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     Keeps (after b15 gotS) [.rbx, .rbp, .r12, .r14, .r15] = true := by
@@ -305,7 +307,7 @@ public theorem ok_b17 : MidOk 4512 8 slots (after b17 bodyS) = true ∧
 
 public theorem exit_b18 : exec b18 rdS =
     some (after b18 rdS,
-      .cond (SBool.cmp .ult .W64 (.load 0 0 8) (.lit 262)).not
+      .cond (SBool.cmp .ult .W64 (.load 0 0 8) (.lit lit% columnCountW)).not
         NativeRustcVmX64.Vm.PlacementsOf.label_31) :=
   run_b18.trans (by rw [after_eq run_b18])
 public theorem ok_b18 : AOk slots (after b18 rdS) = true ∧

@@ -174,17 +174,17 @@ structure Facts (f : FormW) (t : TermW) (m0 : MachineData) : Prop where
   stack : StackOk m0 formBufAddTermStack
   form : FormBufAt m0.dmem (bb m0) f
   term : TermWAt m0.dmem (pp m0) t
-  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 21672
-  bn : NativeRustcVm.NoWrap (bb m0) 21672
-  bo : OffStack m0 (bb m0) 21672 formBufAddTermStack
+  bm : NativeRustcVm.Mapped m0.dmem (bb m0) lit% formBufBytes
+  bn : NativeRustcVm.NoWrap (bb m0) lit% formBufBytes
+  bo : OffStack m0 (bb m0) lit% formBufBytes formBufAddTermStack
   pm : NativeRustcVm.Mapped m0.dmem (pp m0) 32
   pn : NativeRustcVm.NoWrap (pp m0) 32
   po : OffStack m0 (pp m0) 32 formBufAddTermStack
   cm : NativeRustcVm.Mapped m0.dmem m0.regs.X2.toBitVec 24
   cn : NativeRustcVm.NoWrap m0.regs.X2.toBitVec 24
   co : OffStack m0 m0.regs.X2.toBitVec 24 formBufAddTermStack
-  apart : NativeRustcVm.Apart (bb m0) 21672 (pp m0) 32
-  coefApart : NativeRustcVm.Apart (bb m0) 21672 m0.regs.X2.toBitVec 24
+  apart : NativeRustcVm.Apart (bb m0) lit% formBufBytes (pp m0) 32
+  coefApart : NativeRustcVm.Apart (bb m0) lit% formBufBytes m0.regs.X2.toBitVec 24
 
 theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddTermPre f t m0) :
     Facts f t m0 := by
@@ -198,14 +198,14 @@ theorem Facts.deg_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m
     t.cols.size ≤ 2 := h.term.degree_le
 
 theorem Facts.bnat {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    (bb m0).toNat + 21672 ≤ 2 ^ 64 := h.bn
+    (bb m0).toNat + lit% formBufBytes ≤ 2 ^ 64 := h.bn
 
 theorem Facts.pnat {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     (pp m0).toNat + 32 ≤ 2 ^ 64 := h.pn
 
 /-- A sub-range of the buffer, readable in a state that kept memory. -/
 theorem Facts.sub_b {f : FormW} {t : TermW} {m0 st : MachineData} (h : Facts f t m0)
-    (hk : Kept m0.dmem st.dmem) {o n : Nat} (hon : o + n ≤ 21672) :
+    (hk : Kept m0.dmem st.dmem) {o n : Nat} (hon : o + n ≤ lit% formBufBytes) :
     NativeRustcVm.Mapped st.dmem (bb m0 + BitVec.ofNat 64 o) n ∧
       NativeRustcVm.NoWrap (bb m0 + BitVec.ofNat 64 o) n :=
   ⟨fun i hi ↦ hk _ ((h.bm.sub hon) i hi), h.bn.sub hon⟩
@@ -224,7 +224,7 @@ theorem Ctx.sameOff {m0 st : MachineData} (hc : Ctx m0 st) {b : BitVec 64} {n : 
 
 /-- A sub-range of the buffer and one of the term are apart. -/
 theorem Facts.apart_bp {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) {o n o' n' : Nat}
-    (hon : o + n ≤ 21672) (hon' : o' + n' ≤ 32) (hn : 0 < n) (hn' : 0 < n') :
+    (hon : o + n ≤ lit% formBufBytes) (hon' : o' + n' ≤ 32) (hn : 0 < n) (hn' : 0 < n') :
     NativeRustcVm.Apart (bb m0 + BitVec.ofNat 64 o) n (pp m0 + BitVec.ofNat 64 o') n' := by
   have hb := h.bnat
   have hp := h.pnat
@@ -288,7 +288,7 @@ private theorem ew_copied {d d' : Mem 64} {b p : BitVec 64} {n o : Nat} {x : EW}
 
 omit [Host] in
 private theorem slotA {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0) {o n : Nat}
-    (h : o + n ≤ 21672) (hn : 0 < n) : OffStack m0 (bb m0 + BitVec.ofNat 64 o) n formBufAddTermStack :=
+    (h : o + n ≤ lit% formBufBytes) (hn : 0 < n) : OffStack m0 (bb m0 + BitVec.ofNat 64 o) n formBufAddTermStack :=
   offStack_sub hF.bo hF.bn h hn
 
 omit [Host] in

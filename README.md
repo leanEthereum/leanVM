@@ -35,7 +35,7 @@
 
 leanVM is designed for security:
 
- * 128-bit ROM (64-bit QROM) soundness
+ * 128-bit soundness in the RPM (Random Permutation Model), ≈ 64-bit QRPM (quantum RPM)
  * no proximity gap conjecture
  * end-to-end formal verification
  * a traditional hash function (Keccak-256)
@@ -45,6 +45,7 @@ leanVM is designed for security:
 - leanVM is not yet stable
 - Formal statements are still under review
 - The Lean statements only describe the spec. Proving the Rust implem is faithful to the spec is still WIP.
+- The QRPM soundness proof is still WIP.
 
 **leanVM is not (yet) production ready.**
 

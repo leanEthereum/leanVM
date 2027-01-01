@@ -101,23 +101,23 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have fw1 := FW.of_dmem hd1 H.fw
   -- `b2`: the length, `read_scalars`.
   have eo := evi_out h hi
-  have hwf2 : (E1 m0 st1.data (evi m0 i) 5320).WF := wf1 hS hfr1.kept ⟨eo.1, eo.2.1⟩ eo.2.2.2.2.1
-  have hx27 : (Sym.reg .X27).eval (E1 m0 st1.data (evi m0 i) 5320) =
+  have hwf2 : (E1 m0 st1.data (evi m0 i) lit% tableEvalBytes).WF := wf1 hS hfr1.kept ⟨eo.1, eo.2.1⟩ eo.2.2.2.2.1
+  have hx27 : (Sym.reg .X27).eval (E1 m0 st1.data (evi m0 i) lit% tableEvalBytes) =
       evi m0 i + BitVec.ofInt 64 0 := by
     show (st1.data.regs.getXReg .X27).toBitVec = _
     rw [k1r .X27 (by simp)]
     exact H.x27.trans (BitVec.add_zero _).symm
-  have hm2 : Match (E1 m0 st1.data (evi m0 i) 5320) evS st1.data := match1 hS hfr1.sp hx27
+  have hm2 : Match (E1 m0 st1.data (evi m0 i) lit% tableEvalBytes) evS st1.data := match1 hS hfr1.sp hx27
   refine Bus.Gkr.at_pc (hpc1.trans (addr_eq (by rw [Nat.add_assoc, b1_next])))
     (exec_then (hb2 hp) run_b2 hwf2 hm2 fun st2 hm2a hpc2 ↦ ?_)
-  have hm2' : Match (E1 m0 st1.data (evi m0 i) 5320) (after b2 evS) st2.data := by
+  have hm2' : Match (E1 m0 st1.data (evi m0 i) lit% tableEvalBytes) (after b2 evS) st2.data := by
     rw [Bus.after_eq run_b2]; exact hm2a
   obtain ⟨sp2, mem2, k2, r0, r1, r2⟩ := ok_b2
-  have hfr2 := fr_block (szs := [272, 5320]) hfr1 hN hm2 hm2' hwf2 (sp2.trans rfl) rfl
+  have hfr2 := fr_block (szs := [272, lit% tableEvalBytes]) hfr1 hN hm2 hm2' hwf2 (sp2.trans rfl) rfl
     (hout_one fun _ hj ↦ evi_outs h hi hj) (by rw [Bus.after_eq run_b2]; decide)
-  have hw2 : ∀ w ∈ (after b2 evS).mem, w.r = 1 ∧ w.off + w.n ≤ 5320 := by
+  have hw2 : ∀ w ∈ (after b2 evS).mem, w.r = 1 ∧ w.off + w.n ≤ lit% tableEvalBytes := by
     rw [mem2]; intro w hw; simp only [List.mem_singleton] at hw; subst hw; exact ⟨rfl, by decide⟩
-  have wr2 : ∀ q, Written (E1 m0 st1.data (evi m0 i) 5320) (after b2 evS) q → Ch m0 i q :=
+  have wr2 : ∀ q, Written (E1 m0 st1.data (evi m0 i) lit% tableEvalBytes) (after b2 evS) q → Ch m0 i q :=
     fun q hq ↦ .inr (.inl (Bus.Written.inRange (r := 1) rfl (evi_noWrap h hi) hw2 hq))
   have ts2 := ts_keep h hi (hm2'.kept hwf2) (hm2'.sameOutside hwf2) wr2 (hd1 ▸ H.ts)
   have fw2 : FW m0 st2.data (cws m0) :=
@@ -146,7 +146,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     show (rg st1.data .X28).toNat = _
     rw [e28]; exact hwd
   have hle := rs_le
-  have hsub : 736 + 24 * (tb i).width ≤ 5320 := by omega
+  have hsub : 736 + 24 * (tb i).width ≤ lit% tableEvalBytes := by omega
   have hpre : ReadScalarsPre a si st2.data := by
     simp only [ReadScalarsPre]
     rw [ex0, ex1, ex2]
@@ -216,7 +216,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       refine NativeRustcVm.BytesAt.of_sameOutside hlen2 q3 fun j hj hq ↦ ?_
       rw [NativeRustcVm.length_wordBytes] at hj
       rw [NativeRustcVm.addr_add_add] at hq
-      have hj' : 728 + j < 5320 := by omega
+      have hj' : 728 + j < lit% tableEvalBytes := by omega
       rcases hq with hq | hq | hq
       · exact NativeRustcVm.not_inRange_sub (evi_noWrap h hi) hsub hj' (.inl (by omega)) hq
       · exact NativeRustcVm.Apart.not_inRange_add eo.2.2.1 (evi_noWrap h hi)

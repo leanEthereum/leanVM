@@ -271,7 +271,7 @@ theorem sizes_run (hp : Placed code k)
       trivial trivial trivial)
     fun st4 hm4 hpc4 ↦ ?_
   obtain ⟨hmid4, hw4, hwr4, hk4, hk5', hk6', hbd4, hmid5, hw5, hwr5, hbd5, hmid6, hw6, hwr6,
-    hbd6, hk7, hmid7, hw7, hwr7, hbd7⟩ := after_eq run_b2 ▸ ok_b234
+    hbd6, hk7, hmid7, hw7, hwr7, hbd7⟩ := after_eq run_b2 ▸ ok_b2345
   obtain ⟨bd4, hsz4⟩ := fw_copy hpre (j := 0) (by omega) bd3 (fun j hj ↦ absurd hj (by omega))
     hwf4 hm4 hmid4 hw4 hwr4 hbd4
   have rg4 := rg3.keep fun r hr ↦ hk4.reg' hm4 (by

@@ -106,7 +106,7 @@ def countCols : Fin 6 → List ℕ
   | 2 => [6, 7]
   | 3 => [9, 10, 11, 12]
   | 4 => [8, 9, 10, 11]
-  | 5 => (List.range 27).map (lit% Verifier.keccakCnt + ·)
+  | 5 => (List.range (Verifier.keccakCounts + 1)).map (lit% Verifier.keccakCnt + ·)
 
 /-- A component's constraints fit in its constraint push: it has no lookups, so Clean's constraints
 are its `assert` expressions, and at most fifteen of those. -/

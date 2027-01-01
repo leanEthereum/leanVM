@@ -107,10 +107,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         let zero_from = |first: usize| (first..1 << BUS_BITS).all(|s| slot(s) == 0);
         (0..3).all(|s| slot(s) == 0)
             && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
-                Some(OP_KECCAK) => {
-                    keccak_layouts(slot(KECCAK_BYTECODE_FLAG_SLOT)).is_some()
-                        && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
-                }
+                Some(OP_KECCAK) => KeccakFlags::of_word(slot(KECCAK_BYTECODE_FLAG_SLOT)).is_some(),
                 Some(OP_SET) => zero_from(8),
                 Some(_) => zero_from(7),
                 None => false,
@@ -122,8 +119,8 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// The bytecode slot of a `KECCAK`'s flag word, the tuple's last: after the opcode and the eleven offsets.
-pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 15;
+/// The bytecode slot of a `KECCAK`'s flag word, the tuple's last.
+const KECCAK_BYTECODE_FLAG_SLOT: usize = (1 << BUS_BITS) - 1;
 
 #[cfg(test)]
 mod tests {
@@ -179,13 +176,12 @@ mod tests {
         }
     }
 
-    /// A `KECCAK`'s flag word names an input and an output layout: no flag, one of the two alone, two input layouts,
-    /// two output layouts and a bit past the flags are no program.
+    /// A `KECCAK` whose flag word names no layouts, for want of an output layout or for a bit past the flags, is no
+    /// program.
     #[test]
     fn an_invalid_flag_word_is_refused() {
         let (mut stacked_bytecode, _) = one_instruction(OP_KECCAK);
-        let output = 1 << KECCAK_FLAG_OUTPUT;
-        for word in [0, 1, output, 3 | output, 1 | (3 * output), 1 | output | 1 << KECCAK_FLAGS] {
+        for word in [1, 1 | 1 << KECCAK_FLAG_OUTPUT | 1 << KECCAK_FLAGS] {
             stacked_bytecode[KECCAK_BYTECODE_FLAG_SLOT] = word;
             assert!(is_refused(&stacked_bytecode), "{word:#x}");
         }

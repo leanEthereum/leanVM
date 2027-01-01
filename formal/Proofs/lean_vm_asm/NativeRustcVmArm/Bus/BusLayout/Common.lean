@@ -154,7 +154,7 @@ theorem placementAt_transfer {d d' : Mem 64} {a b : BitVec 64} {n o : Nat} {p : 
 
 /-- **A side's layout moved** with its 920 bytes. -/
 theorem busLayoutWAt_transfer {d d' : Mem 64} {a b : BitVec 64} {BL : BusLayoutW}
-    (htr : ∀ i < 920, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
+    (htr : ∀ i < lit% busLayoutBytes, ∀ x, d.get? (a + BitVec.ofNat 64 i) = some x →
       d'.get? (b + BitVec.ofNat 64 i) = some x)
     (h : BusLayoutWAt d a BL) : BusLayoutWAt d' b BL := by
   obtain ⟨hdl, hd, ⟨hfs, hfl, hfi⟩, ⟨hts, htl, hti⟩⟩ := h

@@ -501,12 +501,12 @@ pub(crate) mod keccakt {
         KECCAK_HEAD_AT as PC, // the head, in the spare slots' order
         KECCAK_IN as V_IN,    // the 25 input lanes, in lane order
         KECCAK_INW as V_INW,  // the run words: the flags, then runs of the input's bytes
-        KECCAK_O0_COL as O_0, // the g-powers of the eleven offset operands, as `isa::KeccakOp` orders them
+        KECCAK_O0_COL as O_0, // the g-powers of the offset operands `o_0` to `o_9`, then `o_out`
         KECCAK_OUT as V_OUT,  // the output words
     };
 
     pub const FP: usize = PC + 1;
-    pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
+    pub const RBC: usize = R0 + verifier::layout::KECCAK_COUNTS;
     pub const N: usize = RBC + 1;
 }
 // Each table's columns as many as the verifier's, so its global columns start at `GLOBAL_COLUMN_BASES`.
@@ -547,12 +547,16 @@ impl Table for KeccakTable {
             primitives::hash::keccak_f_many(&mut outputs[..len]);
             for j in 0..len {
                 let r = ctx.trace.keccak.get(start + j);
-                let k = isa::KeccakOp::of(&ctx.prog[r.pc as usize]);
-                let word = k.flags.word().expect("a program's flags encode");
+                let Op::Keccak { o, out, flags } = ctx.prog[r.pc as usize] else {
+                    unreachable!("a KECCAK row's instruction")
+                };
+                let word = flags.word().expect("a program's flags encode");
                 let mut v = [F64::ZERO; N];
                 v[PC] = ctx.g_at(r.pc);
                 v[FP] = ctx.g_at(r.fp);
-                v[O_0..R0].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
+                for (v, offset) in v[O_0..R0].iter_mut().zip(o.into_iter().chain([out])) {
+                    *v = ctx.g_at(offset);
+                }
                 v[FLAG_WORD] = F64(word);
                 let input = verifier::keccak::run_words(&inputs[j], word);
                 v[V_INW..V_IN].copy_from_slice(&input.map(F64));

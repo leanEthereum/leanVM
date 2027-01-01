@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVmX64.Transcript.Frame
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyStackedOpening
+import NativeRustcVm.Layout.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyStackedOpening
 public meta import NativeRustcVmX64.Transcript.Frame
 
@@ -18,6 +19,7 @@ namespace NativeRustcVmX64.Whir.VerifyStackedOpening
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyStackedOpening
 open NativeRustcVmX64.Transcript
+open NativeRustcVm.Layout (layoutBytes)
 
 @[expose] public section
 
@@ -41,20 +43,20 @@ def copyS : SState :=
     1 0 8 (.label "memcpy")
 /-- The counting loop: the layout from `RAX − 128`, the pair of claims at RSI. -/
 def cntS : SState :=
-  init [616, 6416, 1808] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
+  init [616, lit% layoutBytes, 1808] [(.rsp, .ptr 0 8)] [] [] [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- The first claim of a pair has an in-range column in RDI. -/
 def cntAS : SState :=
-  init [616, 6416, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rdi), 784)]
+  init [616, lit% layoutBytes, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rdi), 784)]
     [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- The second claim of a pair has an in-range column in R9. -/
 def cntBS : SState :=
-  init [616, 6416, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .r9), 784)]
+  init [616, lit% layoutBytes, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .r9), 784)]
     [(.reg .rax, 1, 128), (.reg .rsi, 2, 0)]
 /-- `b16`: the claims from R14 and the last one's index in RCX. -/
 def tailS : SState := init [616, 144640] [(.rsp, .ptr 0 8)] [] [(.reg .rcx, 160)] [(.reg .r14, 1, 0)]
 /-- `b17`: the layout from `RAX − 128`, with the last claim's in-range column in RCX. -/
 def tail2S : SState :=
-  init [616, 6416, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rcx), 784)] [(.reg .rax, 1, 128)]
+  init [616, lit% layoutBytes, 1808] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rcx), 784)] [(.reg .rax, 1, 128)]
 /-- `b23`: the stack arguments and the scales' count word. -/
 def argScS : SState := init [616, 24, 8] [(.rsp, .ptr 0 8)] [] [] (argAl ++ [(.load 1 8 8, 2, 0)])
 /-- `b24`: the scales' count word at R15. -/
@@ -65,7 +67,7 @@ def sc0S : SState := init [616, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .rsi, 1, 0)]
 def claimS : SState := init [616, 904] [(.rsp, .ptr 0 8)] [] [] [(.reg .r14, 1, 880)]
 /-- `b35`: the placements from the spilled pointer, with an in-range column in RAX. -/
 def place2S : SState :=
-  init [616, 6416] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rax), 784)] [(.load 0 120 8, 1, 128)]
+  init [616, lit% layoutBytes] [(.rsp, .ptr 0 8)] [] [(t3 (.reg .rax), 784)] [(.load 0 120 8, 1, 128)]
 /-- `b37`, `b40`: the next scale at R15. -/
 def scaleS : SState := init [616, 24] [(.rsp, .ptr 0 8)] [] [] [(.reg .r15, 1, 0)]
 /-- `b39`, `b47`: the stack argument words. -/

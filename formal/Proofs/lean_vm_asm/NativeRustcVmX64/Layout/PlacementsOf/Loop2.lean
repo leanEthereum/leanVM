@@ -59,7 +59,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
   have hrsp := hF.rsp
   have hbl : i < blockList.length := by rw [blockList_length]; exact hi
   set c := blockList[i] with hc
-  have hclt : c < 262 := lt_of_mem_blockList (List.getElem_mem _)
+  have hclt : c < lit% columnCountW := lt_of_mem_blockList (List.getElem_mem _)
   have hfb := hF.fb_toNat
   -- `b18`: `c = block_cols[i]`
   have p0 := hF.part (o := 800 + 8 * i) (l := 8) hI.b (by omega)
@@ -82,7 +82,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
     load_ofMachine (o := 0) rfl (by rw [off_zero]; exact hI.cols i hi)
   have hc64 : c.toUInt64.toBitVec.toNat = c := toNat_toUInt64 (by omega)
   simp only [PcOk] at hpc1
-  obtain ⟨-, hno1⟩ := pc_of (P := ¬ c < 262) hpc1 (by
+  obtain ⟨-, hno1⟩ := pc_of (P := ¬ c < lit% columnCountW) hpc1 (by
     rw [SBool.eval, ult_eval, hld, hc64, decide_not]; rfl)
   have hK1 := fun r (hr : r ∈ Reg64.rax :: cs) ↦ kreg hm1 hK18 hr
   have hcx1 : (reg st1.data .rcx).toNat = c := by
@@ -174,7 +174,7 @@ theorem turn2 (hp : Placed code k) (hF : Facts m0) {i : Nat} (hi : i < 98) {st :
         · have hne : blockList[q]'(by rw [blockList_length]; exact hq) ≠ c := fun he ↦ by
             have := (List.Nodup.getElem_inj_iff hnd).mp he
             omega
-          have hqlt : blockList[q]'(by rw [blockList_length]; exact hq) < 262 :=
+          have hqlt : blockList[q]'(by rw [blockList_length]; exact hq) < lit% columnCountW :=
             lt_of_mem_blockList (List.getElem_mem _)
           exact keep (by omega) (by omega) (hd1 ▸ hI.done q hq h')
         · obtain rfl : q = i := by omega

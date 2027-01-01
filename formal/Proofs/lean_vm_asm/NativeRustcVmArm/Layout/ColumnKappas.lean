@@ -30,23 +30,6 @@ public section
 
 /-! ## The sources -/
 
-/-- A source's value: the memory's and the bytecode's log-sizes, `q_keccak`'s, a table's. -/
-def srcNat (lm lb : Nat) (hs : Array Nat) : Nat → Nat
-  | 0 => lm
-  | 1 => lb
-  | 2 => hs.getD 5 0 + 6
-  | s => hs.getD (s - 3) 0
-
-theorem kapF_eq (lm lb : Nat) (hs : Array Nat) (c : Nat) :
-    kapF lm lb hs c = srcNat lm lb hs (srcOf c) := by
-  unfold kapF srcOf
-  rw [show bytecodeFinalCounters = 4 from rfl, show qkeccak = 5 from rfl]
-  split_ifs <;> rfl
-
-theorem srcOf_le (c : Nat) : srcOf c ≤ 8 := by
-  unfold srcOf
-  split_ifs <;> decide
-
 /-- **A source's symbolic value** is its log-size. -/
 theorem colSym_eval [Labels] {env : Env} {lm lb : UInt64} {hs : Array Nat}
     (h22 : env.regs .X22 = lm.toBitVec) (h21 : env.regs .X21 = lb.toBitVec)
@@ -88,8 +71,7 @@ structure Filled (m0 : MachineData) (n : Nat) (st : MachineData) : Prop where
 /-- The `KECCAK` table's columns have its height. -/
 theorem κ_keccak (m0 : MachineData) {c : Nat} (hc : 71 ≤ c) : κ m0 c = κ m0 261 := by
   unfold κ
-  rw [kapF_eq, kapF_eq, show srcOf c = 8 by unfold srcOf; split_ifs <;> omega]
-  rfl
+  rw [kapF_keccak _ _ _ hc, kapF_keccak _ _ _ (by decide)]
 
 theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 2160) : NoWrap (fb m0) 2160 :=
   (Arrays.frame_ok hS (Nat.le_refl _)).2.1
@@ -101,10 +83,10 @@ theorem in_stack {m0 : MachineData} (hS : StackOk m0 2160) {o n : Nat} (hon : o 
   frame_in_stack hS (Nat.le_refl _) (NativeRustcVm.InRange.of_sub h (fb_noWrap hS) hon)
 
 /-- A part of the array is off the slots. -/
-theorem slots_off {m0 : MachineData} (hS : StackOk m0 2160) {o n : Nat} (hon : o + n ≤ 2096) :
+theorem slots_off {m0 : MachineData} (hS : StackOk m0 2160) {o n : Nat} (hon : o + n ≤ lit% kappasBytes) :
     ∀ q ∈ slots, ∀ i < 8, ¬InRange (fb m0 + BitVec.ofNat 64 o) n
       (fb m0 + BitVec.ofNat 64 q.1 + BitVec.ofNat 64 i) := fun q hq i hi ↦ by
-  obtain ⟨h1, h2⟩ := (show ∀ q ∈ slots, 2096 ≤ q.1 ∧ q.1 + 8 ≤ 2160 by decide) q hq
+  obtain ⟨h1, h2⟩ := (show ∀ q ∈ slots, lit% kappasBytes ≤ q.1 ∧ q.1 + 8 ≤ 2160 by decide) q hq
   rw [addr_add_add]
   exact NativeRustcVm.not_inRange_sub (fb_noWrap hS) (by omega) (by omega) (by omega)
 
@@ -133,12 +115,8 @@ theorem start (hp : Placed code k)
         s.data.regs.X8 = 0 ∧ Filled m0 71 s.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.ColumnKappas.b0Offset)⟩ := by
   obtain ⟨hS, -, -, hrh, hoh⟩ := hpre
-  have nt : nTables = 6 := by
-    unfold nTables
-    rw [← Array.size_map (f := fun t ↦ (t.opcode, t.width)), NativeVm.Math.Layout.tablesW_shape]
-    rfl
   have hS : StackOk m0 2160 := hS
-  rw [nt] at hrh hoh
+  rw [nTables_eq_six] at hrh hoh
   obtain ⟨hwf, hm⟩ := Arrays.entry_match hS (F := 2160) (by decide) (by decide)
   -- `b0`: the prologue
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st1 hm1 hpc1 ↦ ?_
@@ -179,12 +157,12 @@ theorem start (hp : Placed code k)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf2
     (hpc2.trans (by rw [Nat.add_assoc, b0_next])) hmf fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hk, hwr, hv⟩ := after_eq run_b1 ▸ b1_facts
-  have hw3 := frame_write (lo := 2096) (slots := slots) hS (Nat.le_refl _) hm3 hwf2 hwr (by decide)
+  have hw3 := frame_write (lo := lit% kappasBytes) (slots := slots) hS (Nat.le_refl _) hm3 hwf2 hwr (by decide)
     (by decide)
   have hval := colSym_eval (env := Env.ofMachine st2.data [(fb m0, 2160), (m0.regs.X3.toBitVec, 48)])
     (hs := heights m0) (congrArg UInt64.toBitVec g22) (congrArg UInt64.toBitVec g21)
     (fun t ht ↦ by
-      rw [show heights m0 = natsOf m0 m0.regs.X3 6 by simp only [heights, nt],
+      rw [show heights m0 = natsOf m0 m0.regs.X3 6 by simp only [heights, nTables_eq_six],
         natsOf_getD m0 _ ht, Arrays.load8_eq, UInt64.toNat_toBitVec]
       refine congrArg UInt64.toNat (NativeRustcVm.wordOf_congr fun i hi ↦ ?_)
       rw [addr_add_add]
@@ -303,10 +281,10 @@ theorem finish (hp : Placed code k)
   have hm := frame_match hS hI.fr.sp
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hk, hw, hv⟩ := after_eq run_b3 ▸ b3_facts
-  have hw1 := frame_write (lo := 2096) (slots := slots) hS (Nat.le_refl _) hm1 hwf
+  have hw1 := frame_write (lo := lit% kappasBytes) (slots := slots) hS (Nat.le_refl _) hm1 hwf
     (fun w h ↦ ⟨(hw w h).1, (hw w h).2.2⟩) (by decide) (by decide)
   have hf1 := Frame.of_block hI.fr hS (Nat.le_refl _) hm hm1 hwf hk hw1.1 hw1.2
-  have hcol : ∀ c < 262, WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 (8 * c)) (κ m0 c) := by
+  have hcol : ∀ c < lit% columnCountW, WordAt st1.data.dmem (fb m0 + BitVec.ofNat 64 (8 * c)) (κ m0 c) := by
     intro c hc
     by_cases hlt : c < 259
     · refine Arrays.bytesAt_congr (hI.cols c hlt) fun i hi ↦ hm1.get?_mem0 hwf ?_
@@ -330,9 +308,9 @@ theorem finish (hp : Placed code k)
     (UInt64.toBitVec_inj.mp (hm1.regs .X0 _ rfl)).trans hI.x19
   have g1 : st1.data.regs.X1.toBitVec = fb m0 :=
     (hm1.regs .X1 (.ptr 0 0) rfl).trans (by simp [Sym.eval])
-  have g2 : st1.data.regs.X2.toNat = 2096 := congrArg BitVec.toNat (hm1.regs .X2 _ rfl)
-  have hap : Apart m0.regs.X0.toBitVec 2096 (fb m0) 2096 := by
-    have h := apart_frame_sub hS (Nat.le_refl _) hoo (o := 0) (k := 2096) (by decide)
+  have g2 : st1.data.regs.X2.toNat = lit% kappasBytes := congrArg BitVec.toNat (hm1.regs .X2 _ rfl)
+  have hap : Apart m0.regs.X0.toBitVec lit% kappasBytes (fb m0) lit% kappasBytes := by
+    have h := apart_frame_sub hS (Nat.le_refl _) hoo (o := 0) (k := lit% kappasBytes) (by decide)
     rw [addr_add_zero] at h
     exact h.symm
   refine call_then hpc1 hmc (by
@@ -364,7 +342,7 @@ theorem finish (hp : Placed code k)
     unfold natWords
     rw [NativeRustcVm.wordsAt_iff]
     intro c hc
-    have hc' : c < 262 := by simpa [columnKappas_size'] using hc
+    have hc' : c < lit% columnCountW := by simpa [columnKappas_size'] using hc
     have h := wordAt_copied hcp (o := 8 * c) (by omega) (hcol c hc')
     have hc2 : c < (columnKappas m0.regs.X1.toNat m0.regs.X2.toNat (heights m0)).size := by
       rw [columnKappas_size']; exact hc'

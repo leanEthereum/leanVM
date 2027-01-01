@@ -23,7 +23,7 @@ import Mathlib.Tactic.IntervalCases
 `B = 16n/136 + 1` chained `KECCAK`s (`oqLeafT`): block `k` reads the previous output plus its words of the padded
 cells, the cells from `17k / 2` but the halves of those two blocks share (`halfWord`), the padding `0x01` at cell
 `n` (the zero/padding run's first cell) and `0x80` at cell `n + 1`. Such a chain is the Keccak-256 of the cells'
-bytes (`chain_digest`, on `chain_writes`), so `oqLeaf_sound`: its digest cells are
+bytes (`oqLeaf_chain`, `KeccakChain.digest`), so `oqLeaf_sound`: its digest cells are
 `digestHalves (merkleLeafDigest row)`, the packed cells' bytes being the row's words' bytes.
 -/
 
@@ -38,13 +38,6 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 variable {rd : Reader} {σ : Val}
 
 /-! ## The padded cells -/
-
-theorem getD_xorByte_cell (cs : List E) (pos v m : ℕ) (hm : m < cs.length) :
-    (xorByte cs pos v).getD m 0 = cs.getD m 0 + (if m = pos / 16 then byteCell pos v else 0) := by
-  simp only [xorByte, List.getD_eq_getElem?_getD, List.getElem?_modify, List.getElem?_eq_getElem hm]
-  by_cases h : pos / 16 = m
-  · simp [h]
-  · simp [h, Ne.symm h]
 
 /-- The last cell the last block reads: `17(B-1)/2 + 8`. -/
 def Oq.lc (s : Oq) : ℕ := 17 * (s.B - 1) / 2 + 8
@@ -90,53 +83,20 @@ theorem getD_padCells_leaf {s : Oq} (hL : LeafShape s) (cells : List E)
     (padCells cells (16 * s.ncells)).getD m 0 =
       if m < s.ncells then cells.getD m 0
       else if m = s.ncells then (if m = s.lc then oqW81 s else word 1 0) else oqW80 s := by
-  have hl : (cells ++ List.replicate (padRead (16 * s.ncells) - cells.length) 0).length =
-      s.lc + 1 := by have := hL.last; simp [hL.read, hc]; omega
   have h16 : 16 * s.ncells / 16 = s.ncells := by omega
-  unfold padCells padCellsWith
-  rw [getD_xorByte_cell _ _ _ _ (by rw [length_xorByte, hl]; omega),
-    getD_xorByte_cell _ _ _ _ (by rw [hl]; omega), hL.w80, h16]
-  have hz : m ≥ cells.length → (List.replicate (padRead (16 * s.ncells) - cells.length) (0 : E)).getD
-      (m - cells.length) 0 = 0 := fun _ ↦ by
-    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate]
-    split <;> rfl
+  rw [padCells, padCellsWith_getD _ _ _ (by rw [hL.read]; omega), hL.w80, h16]
+  have hlast := hL.last
   by_cases h1 : m < s.ncells
-  · rw [List.getD_append _ _ _ _ (by omega)]
-    have := hL.last
-    simp [h1, show m ≠ s.ncells by omega, show m ≠ s.lc by omega]
-  · rw [List.getD_append_right _ _ _ _ (by omega), hz (by omega)]
+  · simp [h1, show m ≠ s.ncells by omega, show m ≠ s.lc by omega]
+  · rw [List.getD_eq_default _ _ (by omega), ite_eq_right h1, zero_add]
     by_cases h2 : m = s.ncells
     · by_cases h3 : m = s.lc
       · simp [h2, ← h3, hL.pad1, hL.w81, hL.w80c]
       · simp [h2, hL.pad1, show s.ncells ≠ s.lc by omega]
-    · have h3 : m = s.lc := by have := hL.last; omega
-      simp [h3, hL.w80c, show s.lc ≠ s.ncells by omega, show ¬ s.lc < s.ncells by omega]
+    · have h3 : m = s.lc := by omega
+      simp [h3, hL.w80c, show s.lc ≠ s.ncells by omega]
 
 /-! ## The chain -/
-
-/-- **A chain of `KECCAK`s over padded cells is Keccak-256**: when block `k`, in its layout, reads the words the block
-before it wrote (zero at first) plus its words of the padded cells (`chainWord`), the halves of each cell two blocks
-share summing to it or being its own, the last block's two words are the digest of the message's `len` bytes. -/
-theorem chain_digest {cs : List E} {len B : ℕ} {L H : ℕ → E} {fl : ℕ → KeccakFlags} {is os : ℕ → List E}
-    (hB : len / rate + 1 = B) (hlen : len ≤ 16 * cs.length) (hz : ∀ j, len ≤ j → (cellsBytes cs).getD j 0 = 0)
-    (hr : ∀ k < B, (fl k).input = cellLayout (Keccak.inLayout k))
-    (hw : ∀ k < B, (fl k).output = if k + 1 = B then 8 else .asInput (cellLayout (Keccak.inLayout (k + 1))))
-    (hK : ∀ k < B, KeccakHolds (fl k) (is k) (os k))
-    (hs : ∀ j, 2 * j + 1 < B → L j + y * H j = (padCells cs len).getD (17 * j + 8) 0 ∨
-      L j = lowHalf ((padCells cs len).getD (17 * j + 8) 0) ∧ H j = highHalf ((padCells cs len).getD (17 * j + 8) 0))
-    (hi : ∀ k < B, ∀ c : Fin 13, cellsOf (is k) c =
-      (if k = 0 then 0 else (os (k - 1)).getD c 0) + if c.val < 9 then chainWord (padCells cs len) L H B k c else 0) :
-    ((os (B - 1)).getD 0 0, (os (B - 1)).getD 1 0) = digestHalves (keccak256 ((cellsBytes cs).take len)) := by
-  have hB0 : 0 < B := hB ▸ Nat.succ_pos _
-  have hW := chain_writes (P := padCells cs len) (S0 := zeroState) hr
-    (fun k hk ↦ by rw [hw k (by omega), ite_eq_right (by omega)]) hK hs
-    (fun k hk c ↦ by rw [hi k hk c, Value.Keccak.cellsOfState_zero]) (B - 1) (by omega)
-  have hwr : (fl (B - 1)).output = 8 := by rw [hw _ (by omega), ite_eq_left (by omega)]
-  have hdig : digestOf (absorbChunks (B - 1 + 1) zeroState (cellsBytes (padCells cs len))) =
-      keccak256 ((cellsBytes cs).take len) := by
-    rw [← absorbChunks_take, show B - 1 + 1 = len / rate + 1 by rw [hB]; omega, padCells_bytes cs len hlen hz,
-      keccak256_eq_absorbChunks, List.length_take, length_cellsBytes, Nat.min_eq_left hlen]
-  rw [hW.first (.inl hwr), hW.second (.inl hwr), hdig]
 
 theorem cellsOf_block (f g : ℕ → V) (c : Fin 13) :
     cellsOf ((((List.range 9).map f) ++ ((List.range 4).map g)).map σ) c =
@@ -166,9 +126,8 @@ theorem mem_oqLeafT {s : Oq} {pk : ℕ → ℕ} {h pr kL k : ℕ} (hk : k < s.B)
     (ha : Stmt.atom a ∈ oqBlockT s pk h pr kL k) : Stmt.atom a ∈ oqLeafT s pk h pr kL :=
   List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩, ha⟩
 
-theorem keccakOutCount_oqBlockFlags (s : Oq) (k : ℕ) :
-    keccakOutCount (oqBlockFlags s k) = oqOutN s k := by
-  unfold oqBlockFlags oqOutN keccakOutCount; split <;> simp
+theorem keccakOutCount_oq (s : Oq) (k : ℕ) : keccakOutCount (absorbFlags 8 s.B k) = oqOutN s k := by
+  unfold absorbFlags oqOutN keccakOutCount; split <;> simp
 
 /-- The words block `k` of the leaf hash reads. -/
 def oqIns (s : Oq) (pk : ℕ → ℕ) (h pr kL k : ℕ) : List V :=
@@ -180,7 +139,7 @@ def oqOuts (s : Oq) (kL k : ℕ) : List V := (List.range (oqOutN s k)).map fun c
 
 /-- Block `k` of the leaf hash ends in its `KECCAK`. -/
 theorem mem_oqBlockT_keccak (s : Oq) (pk : ℕ → ℕ) (h pr kL k : ℕ) :
-    Stmt.atom (.keccak (oqIns s pk h pr kL k) (oqOuts s kL k) (oqBlockFlags s k)) ∈ oqBlockT s pk h pr kL k := by
+    Stmt.atom (.keccak (oqIns s pk h pr kL k) (oqOuts s kL k) (absorbFlags 8 s.B k)) ∈ oqBlockT s pk h pr kL k := by
   unfold oqBlockT oqIns oqOuts
   split
   · subst_vars
@@ -279,8 +238,24 @@ theorem oqIns_eq {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ} {
 /-- The leaf hash's blocks hold. -/
 theorem oqLeaf_keccak {s : Oq} {pk : ℕ → ℕ} {h pr kL k : ℕ} (hk : k < s.B)
     (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk h pr kL → a.Holds rd σ) :
-    KeccakHolds (oqBlockFlags s k) ((oqIns s pk h pr kL k).map σ) ((oqOuts s kL k).map σ) :=
+    KeccakHolds (absorbFlags 8 s.B k) ((oqIns s pk h pr kL k).map σ) ((oqOuts s kL k).map σ) :=
   (hA _ (mem_oqLeafT hk (mem_oqBlockT_keccak ..))).2.2
+
+/-- **The leaf hash is a chain over the row's padded cells `cs`**, with the padding run `1, 0, 0, 0, 0` at `pr` and the
+shared cells' halves from `h`. -/
+theorem oqLeaf_chain {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ} {cs : List E}
+    (hH : ∀ a, Stmt.atom a ∈ halvesT (s.B / 2) pk h → a.Holds rd σ)
+    (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk h pr kL → a.Holds rd σ)
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
+    (hcl : cs.length = s.ncells) (hpk : ∀ j < s.ncells, σ (.n (pk j)) = cs.getD j 0) :
+    KeccakChain (padCells cs (16 * s.ncells)) (fun j ↦ σ (.n (h + 4 * j))) (fun j ↦ σ (.n (h + 4 * j + 1))) s.B
+      zeroState 8 (fun k ↦ (oqIns s pk h pr kL k).map σ) fun k ↦ (oqOuts s kL k).map σ where
+  holds _ hk := oqLeaf_keccak hk hA
+  halves j hj := by
+    have hn := hs.nums
+    rw [halves_sum hH (by omega), getD_padCells_leaf (leafShape_of s hs) cs hcl _ (by omega), ite_eq_left (by omega),
+      hpk _ (by omega)]
+  reads k hk c := by rw [oqIns_eq hs hA hpad hz hcl hpk hk c, Value.Keccak.cellsOfState_zero]
 
 /-- The packed cells' bytes are the row's words' bytes. -/
 theorem cellsBytes_packed (row : List K) (n : ℕ) (hn : row.length = 2 * n) :
@@ -340,18 +315,11 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : �
     (hbytes : cellsBytes cs = row.flatMap K.toBytes) :
     (σ (.n (oqOut s kL (s.B - 1) 0)), σ (.n (oqOut s kL (s.B - 1) 1))) =
       digestHalves (merkleLeafDigest row) := by
-  have hL := leafShape_of s hs
   have hn := hs.nums
-  have key := chain_digest (cs := cs) (len := 16 * s.ncells) (B := s.B) (L := fun j ↦ σ (.n (h + 4 * j)))
-    (H := fun j ↦ σ (.n (h + 4 * j + 1))) (fl := oqBlockFlags s) (is := fun k ↦ (oqIns s pk h pr kL k).map σ)
-    (os := fun k ↦ (oqOuts s kL k).map σ) rfl (by rw [hcl]) (getD_cellsBytes_of_le (by rw [hcl]))
-    (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun k hk ↦ oqLeaf_keccak hk hA)
-    (fun j hj ↦ .inl (by
-      rw [halves_sum hH (by omega), getD_padCells_leaf hL cs hcl _ (by omega), ite_eq_left (by omega),
-        hpk _ (by omega)]))
-    (fun k hk c ↦ oqIns_eq hs hA hpad hz hcl hpk hk c)
+  have key := (oqLeaf_chain hs hH hA hpad hz hcl hpk).digest (pre := []) (n := 0) rfl rfl (by rw [hcl])
+    (getD_cellsBytes_of_le (by rw [hcl]))
   have hN : oqOutN s (s.B - 1) = 2 := by rw [oqOutN, ite_eq_left (by omega)]
-  simp only [oqOuts, hN] at key
+  simp only [oqOuts, hN, List.nil_append] at key
   rw [getD_map_range (by omega), getD_map_range (by omega), List.take_of_length_le (by simp [hcl]), hbytes] at key
   exact key
 
@@ -368,15 +336,7 @@ theorem oqLeaf_tops {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ
   set cs := (List.range s.ncells).map fun j ↦ σ (.n (pk j)) with hcs
   have hcl : cs.length = s.ncells := by simp [hcs]
   have hpk : ∀ j < s.ncells, σ (.n (pk j)) = cs.getD j 0 := fun j hj ↦ by simp [hcs, List.getD_eq_getElem?_getD, hj]
-  have key := chain_tops (P := padCells cs (16 * s.ncells)) (B := s.B) (L := fun j ↦ σ (.n (h + 4 * j)))
-    (H := fun j ↦ σ (.n (h + 4 * j + 1))) (fl := oqBlockFlags s) (is := fun k ↦ (oqIns s pk h pr kL k).map σ)
-    (os := fun k ↦ (oqOuts s kL k).map σ) (fun _ _ ↦ rfl) (fun _ hk ↦ ite_eq_right (by omega))
-    (fun k hk ↦ oqLeaf_keccak hk hA)
-    (fun j hj ↦ by
-      rw [halves_sum hH (by omega), getD_padCells_leaf hL cs hcl _ (by omega), ite_eq_left (by omega),
-        hpk _ (by omega)])
-    (S0 := zeroState) (fun k hk c ↦ by rw [oqIns_eq hs hA hpad hz hcl hpk hk c, Value.Keccak.cellsOfState_zero])
-    (i := m) (by omega)
+  have key := (oqLeaf_chain hs hH hA hpad hz hcl hpk).tops (i := m) (by omega)
   rwa [getD_padCells_leaf hL cs hcl _ (by omega), ite_eq_left hm, ← hpk m hm] at key
 
 /-! ## Atoms and the padding run -/

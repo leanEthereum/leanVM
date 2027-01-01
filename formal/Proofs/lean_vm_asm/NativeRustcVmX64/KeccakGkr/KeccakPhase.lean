@@ -14,6 +14,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVmX64.KeccakGkr
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Layout (Same)
 open LeanVM.Protocol.Verifier (opKeccak)
+open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes valuesOff tableEvalsBytes_eq)
 
 public section
 
@@ -86,8 +87,9 @@ theorem keccakPhase_spec (hp : Placed code k)
   let inst := (evals[5]'hK).1
   let values := (evals[5]'hK).2
   have hKAt := hev.2 5 hK
-  have hp0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) 26600) 30 inst.toList := hKAt.1
-  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) 27328) 191 values.toList := by
+  have hp0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes)) 30 inst.toList := hKAt.1
+  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes + valuesOff)) 191
+    values.toList := by
     have h := hKAt.2
     rw [NativeRustcVm.addr_add_add] at h
     exact h
@@ -98,7 +100,7 @@ theorem keccakPhase_spec (hp : Placed code k)
   have hFm := frame_mapped hS hF
   have hE := Areas.ok hA (r := evalRegion m) (by simp)
   have hEra := Areas.stack_read hA (r := evalRegion m) (by simp)
-  let E := frameEnv m m 48 [(reg m .rdx, 31920)] (fun _ ↦ 0)
+  let E := frameEnv m m 48 [(reg m .rdx, lit% tableEvalsBytes)] (fun _ ↦ 0)
     (Host.addrOf (k + NativeRustcVmX64.Vm.KeccakPhase.b0Offset + b0.length)).toBitVec
   have hwf : E.WF := frame_wf ⟨hFm, hFn⟩
     (fun p hp ↦ by rw [List.mem_singleton] at hp; subst hp; exact hE)
@@ -149,9 +151,12 @@ theorem keccakPhase_spec (hp : Placed code k)
       (Apart.symm' (Areas.stack_read hA hr))
   have hEt := keepR (evalRegion m) (by simp)
   have hp1 := NativeRustcVm.Layout.BufEWAt.of_same hp0
-    (hEt.sub (o := 26600) (k := 728) (show 26600 + 728 ≤ 31920 by decide)) (by decide)
+    (hEt.sub (o := lit% (5 * tableEvalBytes)) (k := 728)
+      (show lit% (5 * tableEvalBytes) + 728 ≤ lit% tableEvalsBytes by decide)) (by decide)
   have hv1 := NativeRustcVm.Layout.BufEWAt.of_same hv0
-    (hEt.sub (o := 27328) (k := 4592) (show 27328 + 4592 ≤ 31920 by decide)) (by decide)
+    (hEt.sub (o := lit% (5 * tableEvalBytes + valuesOff)) (k := lit% (tableEvalBytes - valuesOff))
+      (show lit% (5 * tableEvalBytes + valuesOff) + lit% (tableEvalBytes - valuesOff) ≤ lit% tableEvalsBytes
+        by decide)) (by decide)
   have ht1 : TStateAt st.data.dmem (reg m .rdi) a s := by
     apply hts.frame fr.kept _ hSame
     intro q hq

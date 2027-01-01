@@ -48,7 +48,7 @@ abbrev outs (m0 : MachineData) (q : BitVec 64) : Prop := InRange m0.regs.X1.toBi
 abbrev InFrame (m0 m : MachineData) : Prop := Fr m0 80 tableColumnClaimsStack slots keep (outs m0) m
 
 abbrev valueAddr (m0 : MachineData) (i j : Nat) : BitVec 64 :=
-  m0.regs.X0.toBitVec + BitVec.ofNat 64 (5320 * i + 736 + 24 * j)
+  m0.regs.X0.toBitVec + BitVec.ofNat 64 (lit% tableEvalBytes * i + 736 + 24 * j)
 
 /-- The selected claims after examining the first `j` raw columns of table `i`. -/
 structure PrefixAt [Labels] (ev : Array (Array EW × Array EW)) (cs : Array ColumnClaimW)
@@ -65,7 +65,7 @@ structure LoopAt [Labels] (R : Regs) (ev : Array (Array EW × Array EW)) (cs : A
   a : (m.regs.getXReg R.a).toBitVec = valueAddr m0 i j
   c : (m.regs.getXReg R.c).toNat = globalColumnBasesW.getD i 0 + j
   n : (m.regs.getXReg R.n).toBitVec = BitVec.ofNat 64 (24 * ((valsOf ev i).size - j))
-  p : (m.regs.getXReg R.p).toBitVec = m0.regs.X0.toBitVec + BitVec.ofNat 64 (5320 * i + 8)
+  p : (m.regs.getXReg R.p).toBitVec = m0.regs.X0.toBitVec + BitVec.ofNat 64 (lit% tableEvalBytes * i + 8)
   l : (m.regs.getXReg R.l).toNat = (ptOf ev i).size
 
 abbrev addReg (r : XReg) (n : Nat) : Sym := .bin .add .W64 (.reg r) (.lit n)
@@ -134,10 +134,6 @@ theorem keep_callee : ∀ r ∈ keep, calleeSaved r = true := by decide
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 80 := by decide
 theorem F_le : 80 ≤ tableColumnClaimsStack := by decide
 theorem le_push : 80 + pushClaimStack ≤ tableColumnClaimsStack := Nat.le_refl _
-theorem evalsBytes_eq : tableEvalsBytes = 31920 := by
-  rw [tableEvalsBytes, nTables_eq_six]
-  rfl
-
 theorem evals_size {d : DataMem} {a : BitVec 64} {ev : Array (Array EW × Array EW)}
     (h : TableEvalsAt d a ev) : ev.size = 6 :=
   h.1.trans nTables_eq_six

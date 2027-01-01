@@ -114,7 +114,7 @@ The table has $191$ columns:
 \item $100$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $23$ bits of $F$; the same chunks and heads on the input, $\kinw{23+i}$ and $\kinw{57+j}$; the lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$; and the row's fourteen columns $\pc$, $\fp$, $F$, $o_0,\dots,o_9$, $o_{\mathit{out}}$, each held by one of the fourteen slots of $\qkeccak$ that the permutation leaves free;
 \item $27$ committed counts: $r_c$ for the word read $c<13$, $r_{13+k}$ for the word written $k<13$, and $r_{\mathrm{bc}}$.
 \end{itemize}
-The output and input words are virtual: none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them. That annex also commits the state after $12$ rounds, $\kmid{\ell}$.
+The output and input words are virtual: none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them.
 
 \paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk, a head or the tail, or the sum of two of them, the second shifted: $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
 

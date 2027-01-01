@@ -29,12 +29,12 @@ variable [Labels]
 /-- **The first loop**: the stacked columns below `c` gathered, in the turn at column `p`. -/
 structure I1 (m0 : MachineData) (c p : Nat) (d : MachineData) : Prop where
   b : B m0 8 d
-  le : c ≤ 262
+  le : c ≤ lit% columnCountW
   pc : p ≤ c
   cp : c ≤ p + 2
   even : p % 2 = 0
   rcx : (reg d .rcx).toNat = p + 1
-  rax : (reg d .rax).toNat = 2096 - 8 * p
+  rax : (reg d .rax).toNat = lit% kappasBytes - 8 * p
   r14 : (reg d .r14).toNat = (below c).length
   rbx : reg d .rbx = oo m0
   rbp : reg d .rbp = rodataAddr .keccakVirtual
@@ -75,7 +75,7 @@ theorem I1.of {c p : Nat} {d d' : MachineData} (h : I1 m0 c p d) (hb : B m0 8 d'
   sizes := by rw [hd]; exact h.sizes
 
 /-- A column not stacked leaves the stacked columns. -/
-theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < 262) (hp : c < p + 2)
+theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < lit% columnCountW) (hp : c < p + 2)
     (hn : isBlockF c = false) : I1 m0 (c + 1) p d := by
   have e : below (c + 1) = below c := by rw [below_succ, hn]; simp
   exact ⟨h.b, by omega, by have := h.pc; omega, by omega, h.even, h.rcx, h.rax, e ▸ h.r14, h.rbx,

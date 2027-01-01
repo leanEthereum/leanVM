@@ -38,8 +38,9 @@ pub fn disassemble(prog: &[Op]) -> String {
             Op::Jump { oc, od, of } => {
                 format!("JUMP   if fp[{oc}]≠0: pc=fp[{od}], fp=fp[{of}]")
             }
-            Op::Keccak { o, o9, out, flags } => {
-                let words = o.map(|o| format!("fp[{o}]")).join(",");
+            Op::Keccak { o, out, flags } => {
+                let [words @ .., o9] = o;
+                let words = words.map(|o| format!("fp[{o}]")).join(",");
                 format!(
                     "KECCAK fp[{out}..+{}] = keccak_f({words},fp[{o9}..+4]), input layout {}, output layout {}",
                     verifier::layout::KECCAK_OUTPUT_LAYOUTS[flags.output].len(),
@@ -76,8 +77,7 @@ mod tests {
             Op::Deref { o1: 1, o2: 2, o3: 3 },
             Op::Jump { oc: 1, od: 2, of: 3 },
             Op::Keccak {
-                o: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-                o9: 10,
+                o: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
                 out: 11,
                 flags: KeccakFlags { input: 0, output: 8 },
             },

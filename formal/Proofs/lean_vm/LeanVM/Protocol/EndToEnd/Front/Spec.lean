@@ -1,8 +1,9 @@
 /-
   LeanVM.Protocol.EndToEnd.Front.Spec
 
-  The front phases composed: the bus, the table sumcheck and the Keccak reduction, from the commitment's doom on a candidate set of at most `L ≤ 2^12` stacks to
-  `FrontPost`, every group within `2^-128`; the root's OOD sample's error within `2^-128`.
+  The front phases composed: the bus, the table sumcheck and the Keccak reduction, from the
+  commitment's doom on a candidate set of at most `L ≤ 2^12` stacks to `FrontPost`, every group
+  within `2^-128`; the root's OOD sample's error within `2^-128`.
 -/
 
 module
@@ -138,12 +139,12 @@ theorem errE_eq (L d : ℕ) : (L : ℝ≥0∞) * KeccakGkr.errE d = ((L * d : �
   rw [KeccakGkr.errE, ← div_eq_mul_inv, mul_div_card]
 
 /-- The Keccak phase's lead: the batching challenge and the segment challenge. -/
-noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE 164
+noncomputable abbrev keccakLead (L : ℕ) : ℝ≥0∞ := (L : ℝ≥0∞) * KeccakGkr.errE lit% nVirtualCols
 
 /-! ## The bus's depth -/
 
-/-- The instance's push leaves: the framework's (state, public input, memory, bytecode), then each opcode
-table's push flushes. -/
+/-- The instance's push leaves: the framework's (state, public input, memory, bytecode), then each
+opcode table's push flushes. -/
 theorem pushLeaves_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
     (leanIsaInstance prog s).pushLeaves = (1 + 2 + 2 ^ s.logMem + 2 ^ prog.logSize) +
       ∑ t : Fin 6, ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length *
@@ -218,7 +219,7 @@ theorem frontErrors (hs : s.Admissible prog) (hL : L ≤ 2 ^ 12) :
       (Nat.add_le_add_right (μBus_le_of_admissible hs) 2))).trans (by norm_num)
   have habε : abError (leanIsaInstance prog s) L ≤ εmsg := le_εmsg hab hμ
   refine ⟨habε.trans_lt εmsg_lt_one, by rwa [add_zero], le_εmsg (roundError_eq L 4) (by omega),
-    ?_, ?_, le_εmsg (roundError_eq L 3) (by omega), le_εmsg (errE_eq L 164) (by omega), ?_,
+    ?_, ?_, le_εmsg (roundError_eq L 3) (by omega), le_εmsg (errE_eq L lit% nVirtualCols) (by omega), ?_,
     le_εmsg (errE_eq L 92) (by omega), le_εmsg (errE_eq L 3) (by omega), ?_⟩
   · rw [interpLead_eq, Nat.cast_two, unitError_eq, lambdaError_eq, ← Nat.cast_two,
       mul_div_card, div_card_add]
@@ -263,8 +264,8 @@ theorem candsS_ncard (hS : S.Finite) (hSL : S.ncard ≤ L) (W : Word) :
     (candsS prog s S W).ncard ≤ L :=
   (Set.ncard_image_le hS).trans hSL
 
-/-- **The Keccak phase, to `FrontPost`**, for at most `nGlobalCols - 1` claims, its slices followed by a group
-of lead `T`. -/
+/-- **The Keccak phase, to `FrontPost`**, for at most `nGlobalCols - 1` claims, its slices followed
+by a group of lead `T`. -/
 noncomputable def keccakPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : L ≤ 2 ^ 12)
     {T : ℝ≥0∞} (hT : T ≤ εmsg) (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ lit% (nGlobalCols - 1)) :
     Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s (CS prog s S) claims)
@@ -282,8 +283,8 @@ noncomputable def keccakPart (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL 
     le_rfl le_rfl le_rfl
 
 open Classical in
-/-- **The Keccak phase at the table sumcheck's point** `pt`, after at most `nGlobalCols - 1` claims of
-the table phase holding the virtual claims at `pt`'s low coordinates: the batching and segment
+/-- **The Keccak phase at the table sumcheck's point** `pt`, after at most `nGlobalCols - 1` claims
+of the table phase holding the virtual claims at `pt`'s low coordinates: the batching and segment
 challenges, one group of lead `keccakLead L`. -/
 noncomputable def keccakAt (hs : s.Admissible prog) (hSL : S.ncard ≤ L) (hL : L ≤ 2 ^ 12)
     {T : ℝ≥0∞} (hT : T ≤ εmsg) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ lit% (nGlobalCols - 1))
