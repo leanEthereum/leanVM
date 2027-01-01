@@ -15,7 +15,7 @@ An element of $\K$ is a polynomial in $x$ of degree below $64$, written in hexad
 
 \vspace{5mm}
 
-LeanVM ISA, also known as leanISA, is inspired by Cairo \cite{cairo}. The Virtual Machine takes as input a bytecode (of $2^{\kbc}$ instructions) and some public input $\textsf{input} \in \cube{256} \simeq (\textsf{input}_0, \dots, \textsf{input}_3) \in \K^4$. The Virtual Machine then initializes its two $\K$-valued registers:
+LeanVM is a Virtual Machine optimized for simple and efficient cryptographic proofs of its execution. LeanVM ISA, also known as leanISA, is inspired by Cairo \cite{cairo}. The Virtual Machine takes as input a bytecode (of $2^{\kbc}$ instructions) and some 256-bit public input $(\textsf{input}_0, \dots, \textsf{input}_3) \in \K^4$. It then initializes its two $\K$-valued registers:
 \begin{itemize}
   \item the program counter $\pc \xleftarrow{} \pc_{\mathrm{initial}} = \one_\K$
   \item the frame pointer $\fp \xleftarrow{} \fp_{\mathrm{initial}} = \one_\K$
@@ -47,12 +47,12 @@ One way to construct this memory witness $\mem$ is to run the program with a mem
 
 \paragraph{Non determinism}
 
-The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen. More generally, for a given pair of bytecode and public input, there is in general more than one valid execution. A program may use this freedom to receive non-deterministic advice: \emph{hints}.
+The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen at the start of the execution. More generally, for a given pair of bytecode and public input, there is in general more than one valid execution.
 
 \paragraph{Operands.} An instruction is an opcode followed by a list of $\K$-valued operands. An operand is either:
 \begin{itemize}
   \item an fp-relative reference $o=\gen^{\,j}$, which names the memory word $\mem[\fp\cdot o]$;
-  \item one $\K$-limb of an immediate value ($k_0,k_1,k_2$ in \texttt{SET\_CONSTANT});
+  \item one $\K$-limb of an immediate value ($k_0,k_1,k_2$ in \texttt{SET});
   \item flags: bits that select a variant (\texttt{KECCAK}'s $F$).
 \end{itemize}
 
@@ -63,19 +63,14 @@ The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (exc
 Instruction & Operands & Semantics\\
 \hline
 \texttt{XOR}           & $[o_A,o_B,o_C]$ & $\loc{o_C}=\loc{o_A}+\loc{o_B}$ (addition in $\E$)\\
-\texttt{MUL\_NATIVE}   & $[o_A,o_B,o_C]$ & $\loc{o_C}=\loc{o_A}\cdot\loc{o_B}$ (multiplication in $\E$)\\
-\texttt{SET\_CONSTANT} & $[o,k_0,k_1,k_2]$ & $\loc{o}=k_0+k_1y+k_2y^2$\\
-\texttt{DEREF}         & $[o_1,o_2,o_3]$ & $\mem[\loc{o_1}\cdot o_2]=\loc{o_3}$ (see below)\\
+\texttt{GFMUL}   & $[o_A,o_B,o_C]$ & $\loc{o_C}=\loc{o_A}\cdot\loc{o_B}$ (multiplication in $\E$)\\
+\texttt{SET} & $[o,k_0,k_1,k_2]$ & $\loc{o}=k_0+k_1y+k_2y^2$\\
+\texttt{DEREF}         & $[o_1,o_2,o_3]$ & $\mem[\loc{o_1}\cdot o_2]=\loc{o_3}$ and $\loc{o_1} \in \K$\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}        & $[o_0,\dots,o_9,o_{\mathit{out}};\,F]$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}        & $[o_0,\dots,o_9,o_{\mathit{out}};\,F]$ & Keccak-$f[1600]$ permutation (see below)\\
 \hline
 \end{tabularx}
 \end{center}
-
-
-\texttt{DEREF} asserts that the word at the dereferenced address $\loc{o_1}\cdot o_2$ is the local word $\loc{o_3}$. Additionally, it asserts $\loc{o_1} \in \K$.
-
-\vspace{5mm}
 
 
 \texttt{JUMP} reads a condition $c=\loc{o_c}$, and branches on whether it is zero. When $c\neq0$ it transfers control, $\pc\gets\loc{o_d}$ and $\fp\gets\loc{o_f}$; when $c=0$ it defaults to $\pc\gets\gen\cdot\pc$ and $\fp\gets\fp$. Additionally, it asserts $\loc{o_c},\loc{o_f}, \loc{o_d} \in \K$ (unconditionally).

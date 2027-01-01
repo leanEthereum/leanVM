@@ -29,7 +29,7 @@ namespace LeanVM.Protocol.Whir.Sound
 /-!
 ## Escapes at the level interface
 
-Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), proof of Theorem `thm:rbr`, "The
+Annex C (`doc/leanvm/body/c-polynomial-commitment-scheme.tex`), proof of Theorem `thm:rbr`, "The
 level interface", "OOD points", "Query message", "Batching challenge", for the deployed order of
 messages (`verify_whir`, `crates/verifier/src/whir.rs`): the next oracle `Q'`, the out-of-domain
 point `z` and answer `y`, a grind, the queries and `λ`, the openings. The level's claims are glued with powers of `λ`: the running claim with
@@ -108,7 +108,7 @@ theorem joinMsg_injective {n m κ' : ℕ} (hn : n = m + κ') :
   simpa [joinMsg] using this
 
 open Classical in
-/-- **Out-of-domain separation of the next list** (Annex B, `lem:ood`): at most
+/-- **Out-of-domain separation of the next list** (Annex C, `lem:ood`): at most
 `C(|list|, 2) κ |E|^(κ−1)` points break `OodSep`, two members with distinct messages agreeing
 there. -/
 theorem card_oodSep_bad_le (P' : LevelCode) {m κ : ℕ} (hκ : κ = m + P'.κ)
@@ -197,7 +197,7 @@ def QDoom (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ) (Q' : (Fin P'.ℓ →
     ∑ x, Φ (bitsL x) * joinMsg hκ (msgT P'.κ U) x ≠ σ ∨ oodVal z (msgT P'.κ U) ≠ y ∨
       ∃ q ∈ qs, encAt P.κ P.R (joinMsg hκ (msgT P'.κ U)) q ≠ c' q
 
-/-- **The query step** (Annex B, proof of `thm:rbr`, "Query message"). Let every tuple of degree
+/-- **The query step** (Annex C, proof of `thm:rbr`, "Query message"). Let every tuple of degree
 at most `2^κ − 1` close to the folded word `C` violate the running claim, the out-of-domain point
 separate the next list, and `c' q` be `C` at `x_q`. The positions that break `QDoom` all lie in a
 set of at most `A − 1` columns. -/
@@ -288,7 +288,7 @@ def gluedV (σ y : E) (qs : List ℕ) (c' : ℕ → E) (lam : E) : E :=
   σ + lam * y + lam * lam * ∑ k : Fin qs.length, lam ^ (k : ℕ) * c' qs[k]
 
 open Classical in
-/-- **The batching step** (Annex B, proof of `thm:rbr`, "Batching challenge"): from `QDoom`, at
+/-- **The batching step** (Annex C, proof of `thm:rbr`, "Batching challenge"): from `QDoom`, at
 most `(t + 1)·|list|` values `λ` let a member of the next list satisfy the glued claim. -/
 theorem card_lambda_bad_le (P P' : LevelCode) (hκ : P.κ = P'.ℓ + P'.κ)
     (Q' : (Fin P'.ℓ → Bool) → Fin P'.n → E) (Φ : List E → E) (σ : E) (z : List E)

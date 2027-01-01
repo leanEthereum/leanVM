@@ -95,7 +95,7 @@ theorem krClosedAt_eq (J : List ℕ) (C : ℕ → List ℕ) (i : ℕ) : krClosed
 /-- Function `i` within the ratios `A op / 1000`: `pmaxOf (i + 1)`, the path maxima, against `fsN (i + 1)`
 (`krRatioAt_spec`), both read from the compiled data by the recursors (`elemR`), for the kernel. -/
 noncomputable def krRatioAt (A : Opcode → ℕ) (i : ℕ) : Bool :=
-  [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all fun op =>
+  [Opcode.xor, .gfmul, .set, .deref, .jump, .keccak].all fun op =>
     Nat.ble (1000 * (elemR Deployed.Data.pmax (i + 1) []).getD (opIx op) 0)
       (A op * (bif Nat.beq (i + 1) 1 then mainFrame else max 2 (elemR Deployed.Data.frameSizes (i + 1) 0)))
 

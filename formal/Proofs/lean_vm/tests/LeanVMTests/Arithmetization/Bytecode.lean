@@ -10,8 +10,8 @@ meta import Fast.FieldCopy
 # Tests: the bytecode encoding
 
 One instruction per constructor, laid out by `entry` and read back by `decode` under compiled
-evaluation. The slot positions are pinned against the table of specification §8.1
-(`08-end-to-end-protocol.tex`): `SET_CONSTANT`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven
+evaluation. The slot positions are pinned against the table of specification §sec:e2e-bc
+(`06-end-to-end-protocol.tex`): `SET`'s `k₁` at slot 6, `k₂` at slot 7, slot 8 spare, `KECCAK`'s eleven
 offsets at slots 4 to 14 (`o_0, …, o_8, o_9, o_out`) and its flag word at slot 15. So are the flag word's bits and the
 opcode words. The mutations at the end reject a `KECCAK` flag word that names no flags, an unknown opcode and a
 nonzero spare slot; `DEREF`'s slot 7 is also derived from `decode_eq_none_iff`, so the rejection is a theorem and not
@@ -30,9 +30,9 @@ public section
 /-! ## One instruction per constructor -/
 
 def xorI : LeanIsaInstruction := .xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
-def mulI : LeanIsaInstruction := .mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
+def mulI : LeanIsaInstruction := .gfmul (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def setI : LeanIsaInstruction :=
-  .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9))
+  .set (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) (K.ofBits 8) (K.ofBits 9))
 def derefI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5)
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def keccakI : LeanIsaInstruction :=
@@ -42,22 +42,22 @@ def keccakI : LeanIsaInstruction :=
 
 -- The six codes are the words `1, 2, 4, 8, 16, 32`; `0x40` and `0` are no opcode.
 #guard opcode? 0x01 = some .xor
-#guard opcode? (K.ofBits 0x02) = some .mulNative
-#guard opcode? (K.ofBits 0x04) = some .setConstant
+#guard opcode? (K.ofBits 0x02) = some .gfmul
+#guard opcode? (K.ofBits 0x04) = some .set
 #guard opcode? (K.ofBits 0x08) = some .deref
 #guard opcode? (K.ofBits 0x10) = some .jump
 #guard opcode? (K.ofBits 0x20) = some .keccak
 #guard opcode? (K.ofBits 0x40) = none
 #guard opcode? 0 = none
 
-/-! ## Slots 3 to 15 (specification §8.1) -/
+/-! ## Slots 3 to 15 (specification §sec:e2e-bc) -/
 
 #guard (busEntry xorI).toList = [Opcode.xor.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-#guard (busEntry mulI).toList = [Opcode.mulNative.busCode, addressOfIndex 2, addressOfIndex 3,
+#guard (busEntry mulI).toList = [Opcode.gfmul.busCode, addressOfIndex 2, addressOfIndex 3,
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 #guard (busEntry setI).toList =
-  [Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 0, 0, 0,
+  [Opcode.set.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 0, 0, 0,
       0, 0, 0, 0, 0]
 #guard (busEntry derefI).toList = [Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5,
     0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -75,7 +75,7 @@ def keccakI : LeanIsaInstruction :=
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
-  [0, 0, 0, Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 0, 0,
+  [0, 0, 0, Opcode.set.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 0, 0,
       0, 0, 0, 0, 0, 0]
 #guard (instructionSlots keccakI).toList =
   [0, 0, 0, Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 9,
@@ -83,7 +83,7 @@ def keccakI : LeanIsaInstruction :=
       addressOfIndex 15, addressOfIndex 19, K.ofBits (2 ^ 2 + 2 ^ 21)]
 
 /-- Slot 3 is the opcode, through `encodeSlots_getElem` and `entry_getElem_zero`. -/
-example : (instructionSlots setI)[3] = Opcode.setConstant.busCode := by
+example : (instructionSlots setI)[3] = Opcode.set.busCode := by
   simp [encodeSlots_getElem, entry_getElem_zero, setI, LeanIsaInstruction.opcode]
 
 /-- `k₁` rides slot 6, `k₂` slot 7 and slot 8 is a spare zero, checked in the kernel. -/
@@ -103,8 +103,8 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard KeccakInputLayout.all.all fun input ↦ KeccakOutputLayout.all.all fun output ↦
   keccakFlags? (keccakFlagWord ⟨input, output⟩) == some ⟨input, output⟩
 
-/-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/
-example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9,
+/-- The literal entry of `SET` decodes to it: `decode` is exact. -/
+example : decode #v[Opcode.set.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9,
     0, 0, 0, 0, 0, 0, 0, 0] = some setI :=
   decode_eq_some_iff.mpr rfl
 
@@ -118,9 +118,9 @@ example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.
 -- A nonzero spare entry coordinate is outside the canonical typed-program encoding.
 #guard decode #v[Opcode.xor.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 1, 0, 0,
     0, 0, 0, 0, 0, 0] = none
-#guard decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 1, 0,
+#guard decode #v[Opcode.set.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 1, 0,
     0, 0, 0, 0, 0, 0] = none
-#guard decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 0, 0,
+#guard decode #v[Opcode.set.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, K.ofBits 9, 0, 0,
     0, 0, 0, 0, 0, 1] = none
 #guard decode #v[Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5, 1, 0, 0, 0, 0, 0,
     0, 0, 0] = none

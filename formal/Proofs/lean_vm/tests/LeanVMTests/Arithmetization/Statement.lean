@@ -34,7 +34,7 @@ size `2^16` satisfies every conjunct of
 `SatisfiedBy` (`walk_satisfiedBy`) and represents the trace (`walk_represents`): the completeness
 instance for this program, by hand (`walk_t1_instance`). The witness is parametric in the
 `KECCAK` row's output words (written consistently in the row and in the image), the first
-`SET_CONSTANT` row's read count, the product row's read count of `x`, and the memory block's
+`SET` row's read count, the product row's read count of `x`, and the memory block's
 finalize counts, so that the rejections below are the honest witness with one thing changed.
 
 **What the proofs exercise.** The eight tables are the witness's `tables` in the ensemble's
@@ -103,9 +103,9 @@ block's first counter `d`, and its own frame `f`. The `KECCAK` reads the words a
 def walkProg : LeanIsaProgram :=
   ⟨5, by decide, fun i ↦
     match (i : ℕ) with
-    | 0 => .setConstant (addressOfIndex 2) mulX
-    | 1 => .setConstant (addressOfIndex 3) mulY
-    | 2 => .mulNative (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
+    | 0 => .set (addressOfIndex 2) mulX
+    | 1 => .set (addressOfIndex 3) mulY
+    | 2 => .gfmul (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
     | 3 => .jump (addressOfIndex 41) (addressOfIndex 42) (addressOfIndex 43)
     | 4 => .xor 1 1 1
     | 5 => .jump g (addressOfIndex 2) (addressOfIndex 6)
@@ -162,13 +162,13 @@ def bcCntFin (i : Fin (2 ^ walkProg.logSize)) : K := bcCnt i
 /-! ## The rows -/
 
 -- Frame `1`: the run.
-/-- Slot `0`, `SET_CONSTANT g^2 ← x`, with read count `c` (`1` for the honest prover). -/
+/-- Slot `0`, `SET g^2 ← x`, with read count `c` (`1` for the honest prover). -/
 def setRow0 (c : K) : SetRow K :=
   ⟨addressOfIndex 0, 1, addressOfIndex 2, #v[mulX.limb 0, mulX.limb 1, mulX.limb 2], c, 1⟩
-/-- Slot `1`, `SET_CONSTANT g^3 ← y`. -/
+/-- Slot `1`, `SET g^3 ← y`. -/
 def setRow1 : SetRow K :=
   ⟨addressOfIndex 1, 1, addressOfIndex 3, #v[mulY.limb 0, mulY.limb 1, mulY.limb 2], 1, 1⟩
-/-- Slot `2`, `MUL_NATIVE`: the read of `x` with count `rA` (`g` for the honest prover, the
+/-- Slot `2`, `GFMUL`: the read of `x` with count `rA` (`g` for the honest prover, the
 second read), the second read of `y`, the first of the product. -/
 def mulRow (rA : K) : MulRow K :=
   ⟨addressOfIndex 2, 1, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, #v[mulX.limb 0,
@@ -282,9 +282,9 @@ def opT {Row : TypeMap} [ProvableType Row] (c : GeneralFormalCircuit K Row Regis
   ownTable (opcodeComponent c) rows hw hlen trivial
 
 def xorT : Air.Flat.Table K := opT xorTable ([xorRow].map rawRow) (rawRows_size [xorRow])
-/-- The `MUL_NATIVE` table, its row's read count of `x` `rA`. -/
+/-- The `GFMUL` table, its row's read count of `x` `rA`. -/
 def mulT (rA : K) : Air.Flat.Table K := opT mulTable ([mulRow rA].map rawRow) (rawRows_size [mulRow rA])
-/-- The `SET_CONSTANT` table, its first row's read count `c`. -/
+/-- The `SET` table, its first row's read count `c`. -/
 def setT (c : K) : Air.Flat.Table K :=
   opT setTable ([setRow0 c, setRow1].map rawRow) (rawRows_size [setRow0 c, setRow1])
 def derefT : Air.Flat.Table K := opT derefTable ([derefRow].map rawRow) (rawRows_size [derefRow])
@@ -340,7 +340,7 @@ def mkW (ts : List (Air.Flat.Table K))
   same_data := Air.Flat.withDerivedData_data _ _
 
 /-- The witness, with the `KECCAK` row's output words `L` (in the row and in the image), the
-first `SET_CONSTANT` row's read count `c`, the product row's read count of `x` `rA`, and the
+first `SET` row's read count `c`, the product row's read count of `x` `rA`, and the
 memory block's finalize counts `cnt`; the honest one is `walkW kOut 1 g memCnt`. -/
 noncomputable def walkW (L : Vector K 64) (c rA : K) (cnt : ℕ → K) :
     EnsembleWitness (leanIsaEnsemble walkProg 16) :=
@@ -439,8 +439,8 @@ theorem fetch_at (i : ℕ) (ins : LeanIsaInstruction) (hi : i < 2 ^ walkProg.log
     LeanIsaProgram.fetch_gpow, hd]
 
 /-- The instruction at the counter `1 = g^0`. -/
-theorem fetch_one : walkProg.fetch 1 = some (.setConstant (addressOfIndex 2) mulX) := by
-  simpa using fetch_at 0 (.setConstant (addressOfIndex 2) mulX)
+theorem fetch_one : walkProg.fetch 1 = some (.set (addressOfIndex 2) mulX) := by
+  simpa using fetch_at 0 (.set (addressOfIndex 2) mulX)
 
 /-- The word at `g^k`. -/
 theorem read_at (L : Vector K 64) (k : ℕ) (v : E) (hk : k < 2 ^ 16 := by decide)
@@ -450,23 +450,23 @@ theorem read_at (L : Vector K 64) (k : ℕ) (v : E) (hk : k < 2 ^ 16 := by decid
 
 theorem walk_step0 : step walkProg (walkImage kOut) ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) fetch_one]
-  show execute (walkImage kOut) ⟨1, 1⟩ (.setConstant (addressOfIndex 2) mulX) = _
+  show execute (walkImage kOut) ⟨1, 1⟩ (.set (addressOfIndex 2) mulX) = _
   simp only [execute, executeWith, one_mul, read_at kOut 2 mulX]
   decide +kernel
 
 theorem walk_step1 : step walkProg (walkImage kOut) ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2,
     1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_at 1 (.setConstant (addressOfIndex
+  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_at 1 (.set (addressOfIndex
       3) mulY))]
-  show execute (walkImage kOut) ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) mulY) = _
+  show execute (walkImage kOut) ⟨addressOfIndex 1, 1⟩ (.set (addressOfIndex 3) mulY) = _
   simp only [execute, executeWith, one_mul, read_at kOut 3 mulY]
   decide +kernel
 
 theorem walk_step2 : step walkProg (walkImage kOut) ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3,
     1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_at 2 (.mulNative (addressOfIndex 2)
+  rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_at 2 (.gfmul (addressOfIndex 2)
       (addressOfIndex 3) (addressOfIndex 4)))]
-  show execute (walkImage kOut) ⟨addressOfIndex 2, 1⟩ (.mulNative (addressOfIndex 2)
+  show execute (walkImage kOut) ⟨addressOfIndex 2, 1⟩ (.gfmul (addressOfIndex 2)
       (addressOfIndex 3) (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_at kOut 2 mulX, read_at kOut 3 mulY,
     read_at kOut 4 mulXY]
@@ -816,7 +816,7 @@ theorem mkW_constraints (ts : List (Air.Flat.Table K)) (hc)
   exact h t₀ ht₀ row hrow _
 
 /-- Every component's constraints hold, for every count and every output word: the counts are
-never constrained, only balanced (§6.2), and only the `JUMP` table has constraints, so the
+never constrained, only balanced (§sec:lookup), and only the `JUMP` table has constraints, so the
 rejections below fail on their conjunct alone. The `JUMP` residuals hold with `w = b = 1`. -/
 theorem walk_constraints (L : Vector K 64) (c rA : K) (cnt : ℕ → K) :
     (walkW L c rA cnt).Constraints := by
@@ -956,7 +956,7 @@ every witness now (`indexColumnsAreRowIndices`, `seedRowsAreTheImage`,
 `bytecodeRowsAreTheProgram`); here they are on the fixture, and the rejections below show the
 fixed columns, not a hypothesis, carrying them. -/
 
-/-- The index column is the row index (§6.5), for every count and lane. -/
+/-- The index column is the row index (§sec:idxcol), for every count and lane. -/
 theorem walk_indexColumns (L : Vector K 64) (c rA : K) (cnt : ℕ → K) :
     IndexColumnsAreRowIndices (walkW L c rA cnt) :=
   indexColumnsAreRowIndices _ (by decide)
@@ -969,12 +969,12 @@ example (L : Vector K 64) (c rA : K) (cnt : ℕ → K) :
   rw [List.getElem_ofFn, memRowArr, rawRow, memRowAt_toElements]
   rfl
 
-/-- The memory block's rows are the image the data names (§6.2), for every count and lane. -/
+/-- The memory block's rows are the image the data names (§sec:lookup), for every count and lane. -/
 theorem walk_seedRows (L : Vector K 64) (c rA : K) (cnt : ℕ → K) :
     SeedRowsAreTheImage (walkW L c rA cnt) :=
   seedRowsAreTheImage _ (by decide)
 
-/-- The bytecode block's rows are the program's (§8.6). -/
+/-- The bytecode block's rows are the program's (§sec:e2e-unrolled). -/
 theorem walk_bytecodeRows (L : Vector K 64) (c rA : K) (cnt : ℕ → K) :
     BytecodeRowsAreTheProgram walkProg (walkW L c rA cnt) :=
   bytecodeRowsAreTheProgram _

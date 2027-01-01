@@ -184,8 +184,8 @@ instance : Encode Rpm.PermutationQuery where
 instance : Encode LeanIsaInstruction where
   encode
     | .xor a b c => 0 :: encode (a, b, c)
-    | .mulNative a b c => 1 :: encode (a, b, c)
-    | .setConstant o k => 2 :: encode (o, k)
+    | .gfmul a b c => 1 :: encode (a, b, c)
+    | .set o k => 2 :: encode (o, k)
     | .deref a b c => 3 :: encode (a, b, c)
     | .jump c d f => 4 :: encode (c, d, f)
     | .keccak om c o f => 5 :: encode (om, c, o, f)

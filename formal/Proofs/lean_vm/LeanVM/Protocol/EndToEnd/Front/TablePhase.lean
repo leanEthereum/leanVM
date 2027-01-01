@@ -353,7 +353,7 @@ section Challenges
 variable (I : M3Instance) (cands : Word → Set (∀ i, TheOracle I i)) (input : I.Stmt)
 
 /-- The error of the fingerprint challenges over at most `L₀` candidates:
-`L₀ · 2^{μ_bus + 2} / |E|` (Theorem 5.1). -/
+`L₀ · 2^{μ_bus + 2} / |E|` (Theorem `th:product_check`). -/
 noncomputable def abError (L₀ : ℕ) : ℝ≥0∞ := L₀ * (overE (2 ^ (I.μBus + 2)) : ℝ≥0∞)
 
 open Classical in

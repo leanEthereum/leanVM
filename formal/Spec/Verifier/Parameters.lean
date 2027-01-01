@@ -24,8 +24,8 @@ The leanVM verifier, in reading order:
 ## The WHIR parameters
 
 The deployed WHIR parameters: the ladder geometry (`ladderShape`) and the query counts
-(`queryTable`). The specification describes the protocol these parameters instantiate (Annex B,
-`fig:protocol`, `doc/leanvm/body/b-polynomial-commitment-scheme.tex`) and gives no numbers.
+(`queryTable`). The specification describes the protocol these parameters instantiate (Annex C,
+`fig:protocol`, `doc/leanvm/body/c-polynomial-commitment-scheme.tex`) and gives no numbers.
 
 An opening of a stack of `2^μ` elements of `K` at rate `2^-R` runs a *ladder* of levels
 (`ladderShape`): each level folds some variables, opens `queries` positions and, but for the last,
@@ -60,7 +60,7 @@ def minLogStack : Nat := 16
 
 def maxLogStack : Nat := 32
 
-/-- One level of an opening, in the notation of Annex B. -/
+/-- One level of an opening, in the notation of Annex C. -/
 structure Level where
   /-- `ℓ_i`: the fold rounds it makes. -/
   fold : Nat
@@ -91,7 +91,7 @@ def ladderShape (μ logInvRate : Nat) : List (Nat × Nat) :=
 
 /-- The query counts: row `R - 1` for the rate exponent `R`, entry `μ - minLogStack` for the
 stack size `μ`, one count per level. They are tabulated, not derived: a search minimises each
-level's queries subject to the round-by-round target `2^-securityBits` of Annex B's Theorem
+level's queries subject to the round-by-round target `2^-securityBits` of Annex C's Theorem
 `thm:rbr`, through an exact integer check of each count, which this file does not restate. -/
 def queryTable : List (List (List Nat)) := [
   [[222, 56, 30], [222, 56, 31], [222, 56, 32], [222, 56, 32], [222, 56, 32, 22], [223, 56, 32, 22],

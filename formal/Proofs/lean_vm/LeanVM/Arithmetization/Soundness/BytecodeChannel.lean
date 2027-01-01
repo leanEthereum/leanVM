@@ -17,8 +17,8 @@ import LeanVM.GetElemDecide
 # Soundness of the bytecode channel
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `b41c196b`. Specification
-Theorem 6.4 and Corollary 6.5 for the bytecode pair (`doc/leanvm/body/06-bus-interactions.tex`,
-§6.4), as `bytecode_channel_sound` in the strong form: every pulled entry is the public
+Theorem `thm:omc` and Corollary `cor:addrrange` for the bytecode pair (`doc/leanvm/body/03-m3-model.tex`,
+§sec:bytecode), as `bytecode_channel_sound` in the strong form: every pulled entry is the public
 program's at the pulled counter. It assumes the constraint statement `SatisfiedBy`, whose
 `BytecodeRowsAreTheProgram prog` pins the bytecode block's rows to the program, and serves
 `constraintSoundness`.
@@ -214,7 +214,7 @@ theorem bc_pulls_seeded (h : SatisfiedByB prog input w) :
   obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hmsg
   exact ⟨x, rfl, hkey x hx⟩
 
-/-- **Soundness of the bytecode channel** (specification Theorem 6.4 and Corollary 6.5 for the
+/-- **Soundness of the bytecode channel** (specification Theorem `thm:omc` and Corollary `cor:addrrange` for the
 bytecode pair), in the strong form: every pulled entry is the public program's at the pulled
 counter (from `BytecodeRowsAreTheProgram prog`). It implies the pull's guarantee, that the entry
 decodes, and is what `opRecs_step` joins to `execute` by `step_of_fetch_eq_some`. -/

@@ -22,7 +22,7 @@ public import VCVio.OracleComp.Constructions.SampleableType.Basic
   `KoalaBear.Ext6.sampleableType`.
 * `innerProductOracle`: the interface of the one committed oracle, the stack, on `Column n`,
   the value table of a `K`-multilinear on `n` variables. A query is a weight `W : Weight E n`
-  (specification Definition 3.13, `def:ipcs`, `doc/leanvm/body/03-proving-primitives.tex`
+  (specification Definition `def:ipcs`, `doc/leanvm/body/05-proving.tex`
   at `127510d14c98ade4e8a97646c44fa7f1ff5e752d`): a table over the cube with an evaluator of its
   extension the verifier can run. The answer is `⟨W, q⟩ = Σ_x W(x)·q(x)` in `E`. An evaluation
   `q̃(p)` at a point `p ∈ E^n` is the answer to the equality kernel `eqWeight p`
@@ -78,7 +78,7 @@ instance instSampleableTypeE : SampleableType E := SampleableType.ofEquiv limbsE
 /-! ## The inner-product oracle -/
 
 /-- The stack as an oracle: a query is a weight `W` on the cube, the answer is the inner
-product `⟨W, q⟩ = Σ_x W(x)·q(x)` in `E` (Definition 3.13). -/
+product `⟨W, q⟩ = Σ_x W(x)·q(x)` in `E` (Definition `def:ipcs`). -/
 instance innerProductOracle (n : ℕ) : OracleInterface (Column n) where
   Query := Weight E n
   toOC :=

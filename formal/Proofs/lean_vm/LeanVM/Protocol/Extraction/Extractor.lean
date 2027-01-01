@@ -20,7 +20,7 @@ read them (`crates/verifier/src/lib.rs`), with every hash and permutation answer
 down: a node's children are the two digests its unique answered 64-byte preimage holds, a leaf the
 words of its unique answered preimage; an unanswered node gives zero leaves. 3. **The subspace
 polynomials** (`subspacePoly`). 4. **Novel-basis coefficients from evaluations** (`novelInv`): the
-inverse additive NTT of Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ`
+inverse additive NTT of Annex B (`doc/leanvm/body/b-novel-basis.tex`); `stackOf`, the stack of `2^μ`
 words of `64` lanes' low parts. 5. **The execution** (`candidateExecutionIn`): a stack's memory
 image run from the initial state for at most as many steps as the announced tables have rows
 (`stepCap`; a halting run never repeats a state and each of its steps takes a row of its own, so a

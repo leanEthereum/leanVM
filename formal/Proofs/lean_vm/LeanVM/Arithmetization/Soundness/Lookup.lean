@@ -17,14 +17,14 @@ public import Spec.Field
 /-!
 # Offline memory checking
 
-At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`. Specification Lemma 6.3, Theorem 6.4 and
-Corollary 6.5 (`doc/leanvm/body/06-bus-interactions.tex`, §6.2 "Flush rules" and §6.3), stated over
+At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`. Specification Lemma `lem:invcnt`, Theorem `thm:omc` and
+Corollary `cor:addrrange` (`doc/leanvm/body/03-m3-model.tex`, §sec:lookup "Flush rules" and §sec:memchan), stated over
 abstract lists so that the memory pair and the bytecode pair (`Soundness.MemChannel`,
 `Soundness.BytecodeChannel`) are two instances of one argument: the counting argument of the
 lookup theorem. It uses only the field `K` and its generator `g` (`Parameters.Field`,
 `Parameters.Generator`), nothing about the witness.
 
-**Lemma 6.3** (`eq_nil_of_perm_map_mul_g`): a list `P` of nonzero elements of `K` with
+**Lemma `lem:invcnt`** (`eq_nil_of_perm_map_mul_g`): a list `P` of nonzero elements of `K` with
 `g · P` a permutation of `P` and fewer than `2^64 - 1` entries is empty. An entry `c` gives the
 entries `g^k · c` for every `k` (closure), which are pairwise distinct for `k < 2^64 - 1` since
 `c ≠ 0` and `g` has that order (`gpow_injOn`, from `orderOf_g`), so the list would have at least
@@ -36,7 +36,7 @@ the key); a seed pushes some messages and a finalize step pulls some. If the pus
 reads and the seeds) and the pulls (the reads and the finalizes) are permutations of each other,
 every read count is nonzero, there are fewer than `2^64 - 1` reads, and every finalized key is a
 seeded key, then every read key is a seeded key. Restricted to a key no seed holds, the balance
-says the read counts of that key are closed under multiplication by `g`, and Lemma 6.3 makes them
+says the read counts of that key are closed under multiplication by `g`, and Lemma `lem:invcnt` makes them
 empty.
 
 ## Wrong readings excluded
@@ -53,7 +53,7 @@ namespace LeanVM.Arithmetization
 
 open LeanVM.Parameters
 
-/-! ## Lemma 6.3 -/
+/-! ## Lemma `lem:invcnt` -/
 
 /-- Every entry of a list closed under multiplication by `g` gives all its multiples by powers
 of `g`. -/
@@ -65,7 +65,7 @@ theorem pow_mul_mem_of_perm {P : List K} (hp : (P.map (g * ·)).Perm P) {c : K} 
     rw [pow_succ', mul_assoc]
     exact hp.subset (List.mem_map_of_mem ih)
 
-/-- **Specification Lemma 6.3.** A list of nonzero counts closed under multiplication by `g`, with
+/-- **Specification Lemma `lem:invcnt`.** A list of nonzero counts closed under multiplication by `g`, with
 fewer than `2^64 - 1` entries, is empty: `g` has order `2^64 - 1`. -/
 theorem eq_nil_of_perm_map_mul_g (P : List K) (h0 : ∀ c ∈ P, c ≠ 0)
     (hp : (P.map (g * ·)).Perm P) (hlen : P.length < 2 ^ 64 - 1) : P = [] := by
@@ -86,7 +86,7 @@ theorem eq_nil_of_perm_map_mul_g (P : List K) (h0 : ∀ c ∈ P, c ≠ 0)
 
 /-! ## The lookup argument -/
 
-/-- **The lookup argument** (specification Theorem 6.4): if the bumped reads and the seed pushes
+/-- **The lookup argument** (specification Theorem `thm:omc`): if the bumped reads and the seed pushes
 are a permutation of the reads and the finalize pulls, every read count is nonzero, there are
 fewer than `2^64 - 1` reads, and every finalized key is seeded, then every read key is seeded. -/
 theorem lookup_sound {M κ : Type} [DecidableEq κ] (key : M → κ) (cnt : M → K) (bump : M → M)

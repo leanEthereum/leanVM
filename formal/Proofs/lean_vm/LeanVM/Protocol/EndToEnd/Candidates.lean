@@ -22,7 +22,7 @@ lanes, lane `0` first; the lanes past them are zero. Lane `u` of column `v` is w
 `v`, zero past the leaf (`laneOf`). Lane `u` of an honest word is the encoding (`enc`, the
 novel-basis Reed-Solomon code) of the stack's block `u`: the `2^(μ−6)` consecutive cells at offset
 `u · 2^(μ−6)`, so that the stack's coordinates are the message's `μ − 6` low bits and the lane's
-six high bits (`blockOf`, Annex B "Optimizations", `f(u, x) = q(x, u)`).
+six high bits (`blockOf`, Annex C "Optimizations", `f(u, x) = q(x, u)`).
 
 `Agrees μ R W q S` says the encoding of the stack `q` agrees with the word `W` on every lane at
 every column of `S`. `Candidates μ R A W` are the stacks whose encoding agrees with `W` on at
