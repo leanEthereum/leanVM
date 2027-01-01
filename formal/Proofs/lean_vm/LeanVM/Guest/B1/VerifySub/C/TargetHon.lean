@@ -73,7 +73,7 @@ theorem vs_holdsLd {C : CallRel} (hl : args.length = 6) (hb : VsKecOk ς)
     · exact holds_atom1.2 ⟨vs_ld_new (vs_goodS hl (hm _ List.mem_cons_self)) hS hv, ih⟩
 
 /-- The batching's statements other than its steps. -/
-theorem vsLamT_auto : ∀ t ∈ (permA (vsZeroRate ++ vRun v% "lambda_cap" 5) (vRun v% "lambda_run" 13) :: challengeT
+theorem vsLamT_auto : ∀ t ∈ (permA (vsZeroRate ++ vRun v% "lambda_cap" 4) (vRun v% "lambda_run" 12) :: challengeT
     (.n v% "lambda_run") (.n v% "lambda_run[1]") v% "lambda~0") ++
     [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) v% "x@11",
       vsAdd v% "batch_target" lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)], spAutoB t = true := by decide +kernel
@@ -85,7 +85,7 @@ theorem vs_lamHolds (hl : args.length = 6) (hb : VsKecOk ς)
     (hcew : ReadsAt rd (ς (.n v% "col_eval_words")) (((sc.drop 5).take lit% Tables.nColEvals).map (·.value))) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd ς vsLamT True (fun _ ↦ True) := by
   refine vs_holdsLd hl hb vsLamT vsLamT_mem (fun s hs ↦ ?_) trivial
-  have hs' : s ∈ (permA (vsZeroRate ++ vRun v% "lambda_cap" 5) (vRun v% "lambda_run" 13) :: challengeT
+  have hs' : s ∈ (permA (vsZeroRate ++ vRun v% "lambda_cap" 4) (vRun v% "lambda_run" 12) :: challengeT
       (.n v% "lambda_run") (.n v% "lambda_run[1]") v% "lambda~0") ++
       [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) v% "x@11",
         vsAdd v% "batch_target" lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)] ∨ ∃ i < vsBatched,

@@ -459,9 +459,9 @@ theorem lean_pcs_level_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n i
     simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false]
       at hq
     rcases hq with rfl | rfl | rfl
-    · exact ⟨(.n LevelV.sl, 13), by simp, h1, h2⟩
-    · exact ⟨(.n LevelV.sz, 13), by simp, h1, h2⟩
-    · exact ⟨(.n LevelV.sq, 13), by simp, h1, h2⟩
+    · exact ⟨(.n LevelV.sl, 12), by simp, h1, h2⟩
+    · exact ⟨(.n LevelV.sz, 12), by simp, h1, h2⟩
+    · exact ⟨(.n LevelV.sq, 12), by simp, h1, h2⟩
   · -- the frames match the callees
     rw [levelPre_callsFull, hGrind, hMu, hPair]
     have a0 : [σ (.n LevelV.fs0), σ (.n LevelV.cur), σ (.n LevelV.claim), σ (.n LevelV.pt),

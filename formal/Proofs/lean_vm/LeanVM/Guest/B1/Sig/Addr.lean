@@ -323,15 +323,6 @@ theorem idx_xor {k0 k1 k2 k3 : ℕ} (h0 : k0 < 256) (h1 : k1 < 256) (h2 : k2 < 2
   rw [Nat.mul_comm k1, Nat.mul_comm k2, Nat.mul_comm k3, xor_lt_mul (s := 8 * 1) (q := k1) (by omega),
     xor_lt_mul (s := 8 * 2) (q := k2) (by omega), xor_lt_mul (s := 8 * 3) (q := k3) (by omega)]
 
-/-- A number at bit `k`, shifted right by `z ≤ k`. -/
-theorem mul_two_pow_div {c k z : ℕ} (h : z ≤ k) : c * 2 ^ k / 2 ^ z = c * 2 ^ (k - z) := by
-  rw [show c * 2 ^ k = c * 2 ^ (k - z) * 2 ^ z by rw [mul_assoc, ← pow_add, Nat.sub_add_cancel h]]
-  exact Nat.mul_div_cancel _ (Nat.two_pow_pos z)
-
-/-- A number at bit `k`, shifted right past it. -/
-theorem mul_two_pow_div_add (c k s : ℕ) : c * 2 ^ k / 2 ^ (k + s) = c / 2 ^ s := by
-  rw [pow_add, Nat.mul_comm c, Nat.mul_div_mul_left _ _ (Nat.two_pow_pos _)]
-
 /-- Window `m`'s bits, shifted past a node above them: nothing. -/
 theorem div_low {k m z : ℕ} (hk : k < 256) (hmz : 8 * m + 8 ≤ z) : k * 2 ^ (8 * m) / 2 ^ z = 0 := by
   apply Nat.div_eq_of_lt

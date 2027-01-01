@@ -69,7 +69,7 @@ structure VtBIn where
 /-- The buffers the bus sides read and write: the cursor (the framework's words and the bytecode's
 value), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`, the point `zeta`. -/
 def vtBufsBIdx : List (ℕ × ℕ) :=
-  [(0, 13), (v% "cursor@1", 6), (v% "fp_w", 16),
+  [(0, 12), (v% "cursor@1", 6), (v% "fp_w", 16),
   (v% "claim_pool", 5),
     (v% "block_index_mle", lit% nBlocks), (v% "gkr_leaves", 3),
     (v% "zeta", 1)]

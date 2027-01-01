@@ -42,7 +42,7 @@ open LeanVM.Guest.B1.Fwd
 
 /-- The loop's call of its next iteration. -/
 def olCall : Stmt :=
-  .callIf (.n 79) fn_idx% «verify_keccak_loop0» [.n 81, .n 1, .n 2, .n 3, .n 4, .n 5]
+  .callIf (.n 76) fn_idx% «verify_keccak_loop0» [.n 78, .n 1, .n 2, .n 3, .n 4, .n 5]
 
 /-- The body but its call and its return. -/
 def olA : List Stmt := openLoopT.dropLast.dropLast
@@ -53,13 +53,13 @@ kernel_rfl ol_split : openLoopT = olA ++ [olCall, .ret []]
 /-- The loop's number of parameters. -/
 abbrev olNParams : ℕ := 6
 
-theorem ol_chk : Fwd.chk olNParams openLoopT = some 82 := by decide +kernel
+theorem ol_chk : Fwd.chk olNParams openLoopT = some 79 := by decide +kernel
 
 /-- The stores of the body. -/
 def olSt : List Atom := storesOf olNParams openLoopT
 
-theorem ol_st : olSt = [.load (.n 55) (.n 56) 0, .load (.n 59) (.n 9) 5, .load (.n 61) (.n 9) 6,
-    .load (.n 66) (.n 9) 7, .load (.n 71) (.n 9) 8, .load (.n 76) (.n 9) 9] := by
+theorem ol_st : olSt = [.load (.n 52) (.n 53) 0, .load (.n 56) (.n 9) 5, .load (.n 58) (.n 9) 6,
+    .load (.n 63) (.n 9) 7, .load (.n 68) (.n 9) 8, .load (.n 73) (.n 9) 9] := by
   decide +kernel
 
 /-- **The honest valuation of an iteration.** -/
@@ -89,12 +89,12 @@ theorem olA_atoms : olA.all isAtom = true := by decide +kernel
 def olRes : List Atom :=
   [.load (.n 10) (.n 9) 0, .load (.n 11) (.n 9) 1, .load (.n 12) (.n 11) 0,
     .load (.n 21) (.n 11) 1, .load (.n 30) (.n 10) 8, .load (.n 31) (.n 10) 9,
-    .load (.n 32) (.n 10) 10, .load (.n 33) (.n 10) 11, .load (.n 34) (.n 10) 12,
-    .keccak (rate2 11 36 ++ vRun 30 5) (vRun 40 13) fsFlags,
-    .load (.n 55) (.n 56) 0, .frameAddr (.n 59) (vRun 40 13), .load (.n 59) (.n 9) 5,
-    .load (.n 61) (.n 9) 6, .load (.n 62) (.n 9) 2, .load (.n 66) (.n 9) 7,
-    .load (.n 67) (.n 9) 3, .load (.n 69) (.n 68) 0, .load (.n 71) (.n 9) 8,
-    .load (.n 72) (.n 9) 4, .load (.n 74) (.n 73) 0, .load (.n 76) (.n 9) 9]
+    .load (.n 32) (.n 10) 10, .load (.n 33) (.n 10) 11,
+    .keccak (rate2 11 35 ++ vRun 30 4) (vRun 38 12) fsFlags,
+    .load (.n 52) (.n 53) 0, .frameAddr (.n 56) (vRun 38 12), .load (.n 56) (.n 9) 5,
+    .load (.n 58) (.n 9) 6, .load (.n 59) (.n 9) 2, .load (.n 63) (.n 9) 7,
+    .load (.n 64) (.n 9) 3, .load (.n 66) (.n 65) 0, .load (.n 68) (.n 9) 8,
+    .load (.n 69) (.n 9) 4, .load (.n 71) (.n 70) 0, .load (.n 73) (.n 9) 9]
 
 theorem ol_resid : resid (atomsL olA) = olRes := by decide +kernel
 
@@ -108,27 +108,27 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     (r2 : LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 2 cl)
     (r3 : LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 3 ep)
     (r4 : LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 4 ei)
-    (ht : ∀ j < 5, LoadHolds rd t (8 + j) ((capOf S).getD j 0))
+    (ht : ∀ j < 4, LoadHolds rd t (8 + j) ((capOf S).getD j 0))
     (lc0 : LoadHolds rd cur 0 c0) (lc2 : LoadHolds rd cur 1 c2)
     (llv : LoadHolds rd (σ (.n 4) * σ (.n 0)) 0 lv) (lpv : LoadHolds rd (σ (.n 5) * σ (.n 0)) 0 pv) :
     (σ (.n 9) = σ (.n 2) * σ (.n 0) ^ 5 ∧ σ (.n 10) = t ∧ σ (.n 11) = cur ∧
-      σ (.n 56) = σ (.n 3) * σ (.n 0) ∧ σ (.n 68) = σ (.n 4) * σ (.n 0) ∧
-      σ (.n 73) = σ (.n 5) * σ (.n 0) ∧ σ (.n 59) = w 59) ∧
-    σ (.n 55) = ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 ∧
-      RunOf σ (vRun 40 13) ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state ∧
+      σ (.n 53) = σ (.n 3) * σ (.n 0) ∧ σ (.n 65) = σ (.n 4) * σ (.n 0) ∧
+      σ (.n 70) = σ (.n 5) * σ (.n 0) ∧ σ (.n 56) = w 56) ∧
+    σ (.n 52) = ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 ∧
+      RunOf σ (vRun 38 12) ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state ∧
       ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.pend = [] ∧
-      σ (.n 79) = σ (.n 0) * gen + σ (.n 1) ∧ σ (.n 81) = σ (.n 0) * gen ∧
+      σ (.n 76) = σ (.n 0) * gen + σ (.n 1) ∧ σ (.n 78) = σ (.n 0) * gen ∧
       ∀ {next : Prop} {kret : List E → Prop},
-        LoadHolds rd (σ (.n 3) * σ (.n 0)) 0 (σ (.n 55)) →
-        (Atom.frameAddr (.n 59) (vRun 40 13)).Holds rd σ →
-        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 5 (σ (.n 59)) →
+        LoadHolds rd (σ (.n 3) * σ (.n 0)) 0 (σ (.n 52)) →
+        (Atom.frameAddr (.n 56) (vRun 38 12)).Holds rd σ →
+        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 5 (σ (.n 56)) →
         LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 6 (cur * gen ^ 2) →
-        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 7 (c0 + σ (.n 55) * (cl + (1 + σ (.n 55)) * c2)) →
-        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 8 (ep * ((1 + σ (.n 55)) + lv)) →
-        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 9 (ei * ((1 + σ (.n 55)) + pv)) →
-        IsInK (σ (.n 79)) →
-        (σ (.n 79) ≠ 0 → C fn_idx% «verify_keccak_loop0»
-          [σ (.n 81), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] []) →
+        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 7 (c0 + σ (.n 52) * (cl + (1 + σ (.n 52)) * c2)) →
+        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 8 (ep * ((1 + σ (.n 52)) + lv)) →
+        LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 9 (ei * ((1 + σ (.n 52)) + pv)) →
+        IsInK (σ (.n 76)) →
+        (σ (.n 76) ≠ 0 → C fn_idx% «verify_keccak_loop0»
+          [σ (.n 78), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] []) →
         kret [] → Stmt.HoldsList C rd σ openLoopT next kret := by
   have gA : ∀ a, Stmt.atom a ∈ olA → Good rd olSt w σ a := fun a ha ↦
     hg (.atom a) (by rw [ol_split]; exact List.mem_append_left _ ha)
@@ -138,16 +138,16 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
       σ (.n d) = σ (.n x) + σ (.n y) := fun d x y h ↦ gT _ h
   have mul : ∀ d x y, Stmt.atom (.mul (.n d) (.n x) (.n y)) ∈ openLoopT → x < d → y < d →
       σ (.n d) = σ (.n x) * σ (.n y) := fun d x y h hx hy ↦ good_mul ⟨hx, hy⟩ (gT _ h)
-  have nS : ∀ d p off, Atom.load (.n d) (.n p) off ∉ [Atom.load (.n 55) (.n 56) 0,
-      .load (.n 59) (.n 9) 5, .load (.n 61) (.n 9) 6, .load (.n 66) (.n 9) 7,
-      .load (.n 71) (.n 9) 8, .load (.n 76) (.n 9) 9] → Atom.load (.n d) (.n p) off ∉ olSt :=
+  have nS : ∀ d p off, Atom.load (.n d) (.n p) off ∉ [Atom.load (.n 52) (.n 53) 0,
+      .load (.n 56) (.n 9) 5, .load (.n 58) (.n 9) 6, .load (.n 63) (.n 9) 7,
+      .load (.n 68) (.n 9) 8, .load (.n 73) (.n 9) 9] → Atom.load (.n d) (.n p) off ∉ olSt :=
     fun d p off h ↦ by rw [ol_st]; exact h
   have ld : ∀ d p off, Stmt.atom (.load (.n d) (.n p) off) ∈ openLoopT →
       Atom.load (.n d) (.n p) off ∉ olSt → ∀ {v}, LoadHolds rd (σ (.n p)) off v → σ (.n d) = v :=
     fun d p off h hS v hv ↦ load_val (gT _ h) hS hv
-  have yS : ∀ d p off, Atom.load (.n d) (.n p) off ∈ [Atom.load (.n 55) (.n 56) 0,
-      .load (.n 59) (.n 9) 5, .load (.n 61) (.n 9) 6, .load (.n 66) (.n 9) 7,
-      .load (.n 71) (.n 9) 8, .load (.n 76) (.n 9) 9] → Atom.load (.n d) (.n p) off ∈ olSt :=
+  have yS : ∀ d p off, Atom.load (.n d) (.n p) off ∈ [Atom.load (.n 52) (.n 53) 0,
+      .load (.n 56) (.n 9) 5, .load (.n 58) (.n 9) 6, .load (.n 63) (.n 9) 7,
+      .load (.n 68) (.n 9) 8, .load (.n 73) (.n 9) 9] → Atom.load (.n d) (.n p) off ∈ olSt :=
     fun d p off h ↦ by rw [ol_st]; exact h
   -- the record's pointer
   have m6 := mul 6 0 0 (by simp [openLoopT]) (by norm_num) (by norm_num)
@@ -178,70 +178,71 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
   have c21 := fsPack_cells_limb2 (x := .n 21) (b := 22) (t := dsObserve) (by simp)
     fun s hs ↦ hg s (mN 1 21 (by simp) s (List.mem_cons_of_mem _ hs))
   -- the capacity, the padding run
-  have hld : ∀ j < 5, σ (.n (30 + j)) = (capOf S).getD j 0 := by
+  have hld : ∀ j < 4, σ (.n (30 + j)) = (capOf S).getD j 0 := by
     intro j hj
     refine ld (30 + j) 10 (8 + j) ?_ (nS _ _ _ ?_) (by rw [l10]; exact ht j hj) <;>
       interval_cases j <;> simp [openLoopT, stLoadT]
-  have hcap : CapV σ (vRun 30 5) S := by
+  have hcap : CapV σ (vRun 30 4) S := by
     unfold CapV
     refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
-    have hj : j < 5 := by simpa using h1
+    have hj : j < 4 := by simpa using h1
     rw [List.getElem_map, getElem_vRun, hld j hj, List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
-  have hz : σ (.n 36) = 0 := cst _ 0 (by simp [openLoopT, padRunT])
+  have hz : σ (.n 35) = 0 := cst _ 0 (by simp [openLoopT, padRunT])
   -- the permutation
-  have hins : ∀ v ∈ rate2 11 36, (σ v).limb 2 = 0 := by
+  have hins : ∀ v ∈ rate2 11 35, (σ v).limb 2 = 0 := by
     intro v hv
     rcases mem_rateIns hv with h | rfl
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl | rfl
       exacts [c12.1, c12.2, c21.1, c21.2]
     · exact zero_limb2 hz
-  have hk := keccakA_complete (ins := rate2 11 36 ++ vRun 30 5) (outs := vRun 40 13)
-    (by simp [rate2, rateIns]) (by simp) (gT _ (by simp [openLoopT, permA, openRate, rate2]))
+  have hk := keccakA_complete (ins := rate2 11 35 ++ vRun 30 4) (outs := vRun 38 12)
+    (by simp) (gT _ (by simp [openLoopT, permA, openRate, rate2]))
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
   -- `challenge_from_state`
-  have gc : ∀ x, Stmt.atom x ∈ challengeT (.n 40) (.n 41) 53 → Good rd olSt w σ x :=
+  have gc : ∀ x, Stmt.atom x ∈ challengeT (.n 38) (.n 39) 50 → Good rd olSt w σ x :=
     fun x hx ↦ gT x (by simp [openLoopT, hx])
-  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n 40) (.n 41) 53 → a.Holds rd σ := by
+  have HC : ∀ a, Stmt.atom a ∈ challengeT (.n 38) (.n 39) 50 → a.Holds rd σ := by
     intro a ha
     simp only [challengeT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     rcases ha with rfl | rfl | rfl
     · exact holds_of_pure rfl (gc _ (by simp [challengeT]))
     · exact holds_mul ⟨idx_lt (by omega), idx_lt (by omega)⟩ (gc _ (by simp [challengeT]))
     · exact holds_of_pure rfl (gc _ (by simp [challengeT]))
-  obtain ⟨q1, q2, q3⟩ := sq2_run (b := 11) (z := 36) (c := 40) (d := 53) p12 p21 hz hcap hk
+  obtain ⟨q1, q2, q3⟩ := sq2_run (b := 11) (z := 35) (c := 38) (d := 50) p12 p21 hz hcap hk
     (challengeT_facts HC)
   rw [e12, e21] at q1 q2 q3
   -- the rest's values
-  have m56 := mul 56 3 0 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have c57 := cst 57 (word 1 0) (by simp [openLoopT])
-  have a58 := add 58 57 55 (by simp [openLoopT])
-  have c60 := cst 60 (word 4 0) (by simp [openLoopT])
-  have m61 := mul 61 11 60 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have l62 := ld 62 9 2 (by simp [openLoopT]) (nS _ _ _ (by simp)) r2
-  have m63 := mul 63 58 21 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have a64 := add 64 62 63 (by simp [openLoopT])
-  have m65 := mul 65 55 64 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have a66 := add 66 12 65 (by simp [openLoopT])
-  have l67 := ld 67 9 3 (by simp [openLoopT]) (nS _ _ _ (by simp)) r3
-  have m68 := mul 68 4 0 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have l69 := ld 69 68 0 (by simp [openLoopT]) (nS _ _ _ (by simp)) (by rw [m68]; exact llv)
-  have a70 := add 70 58 69 (by simp [openLoopT])
-  have m71 := mul 71 67 70 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have l72 := ld 72 9 4 (by simp [openLoopT]) (nS _ _ _ (by simp)) r4
-  have m73 := mul 73 5 0 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have l74 := ld 74 73 0 (by simp [openLoopT]) (nS _ _ _ (by simp)) (by rw [m73]; exact lpv)
-  have a75 := add 75 58 74 (by simp [openLoopT])
-  have m76 := mul 76 72 75 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have m53 := mul 53 3 0 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have c54 := cst 54 (word 1 0) (by simp [openLoopT])
+  have a55 := add 55 54 52 (by simp [openLoopT])
+  have c57 := cst 57 (word 4 0) (by simp [openLoopT])
+  have m58 := mul 58 11 57 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have l59 := ld 59 9 2 (by simp [openLoopT]) (nS _ _ _ (by simp)) r2
+  have m60 := mul 60 55 21 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have a61 := add 61 59 60 (by simp [openLoopT])
+  have m62 := mul 62 52 61 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have a63 := add 63 12 62 (by simp [openLoopT])
+  have l64 := ld 64 9 3 (by simp [openLoopT]) (nS _ _ _ (by simp)) r3
+  have m65 := mul 65 4 0 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have l66 := ld 66 65 0 (by simp [openLoopT]) (nS _ _ _ (by simp)) (by rw [m65]; exact llv)
+  have a67 := add 67 55 66 (by simp [openLoopT])
+  have m68 := mul 68 64 67 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have l69 := ld 69 9 4 (by simp [openLoopT]) (nS _ _ _ (by simp)) r4
+  have m70 := mul 70 5 0 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have l71 := ld 71 70 0 (by simp [openLoopT]) (nS _ _ _ (by simp)) (by rw [m70]; exact lpv)
+  have a72 := add 72 55 71 (by simp [openLoopT])
+  have m73 := mul 73 69 72 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have c74 := cst 74 (word 2 0) (by simp [openLoopT])
+  have m75 := mul 75 0 74 (by simp [openLoopT]) (by norm_num) (by norm_num)
+  have a76 := add 76 75 1 (by simp [openLoopT])
   have c77 := cst 77 (word 2 0) (by simp [openLoopT])
   have m78 := mul 78 0 77 (by simp [openLoopT]) (by norm_num) (by norm_num)
-  have a79 := add 79 78 1 (by simp [openLoopT])
-  have c80 := cst 80 (word 2 0) (by simp [openLoopT])
-  have m81 := mul 81 0 80 (by simp [openLoopT]) (by norm_num) (by norm_num)
   have wg : word 2 0 = gen := by rw [show (2 : ℕ) = 2 ^ 1 from rfl, word_two_pow (by norm_num), pow_one]
-  have h79 : σ (.n 79) = σ (.n 0) * gen + σ (.n 1) := by rw [a79, m78, c77, wg]
-  have h81 : σ (.n 81) = σ (.n 0) * gen := by rw [m81, c80, wg]
-  refine ⟨⟨rfl, l10, l11, m56, m68, m73, gT (.frameAddr (.n 59) (vRun 40 13)) (by simp [openLoopT, addrT])⟩, q1, q2, q3, h79, h81,
+  have h76 : σ (.n 76) = σ (.n 0) * gen + σ (.n 1) := by rw [a76, m75, c74, wg]
+  have h78 : σ (.n 78) = σ (.n 0) * gen := by rw [m78, c77, wg]
+  refine ⟨⟨rfl, l10, l11, m53, m65, m70, gT (.frameAddr (.n 56) (vRun 38 12))
+      (by simp [openLoopT, addrT])⟩, q1, q2, q3, h76, h78,
     fun {next kret} sz hA s5 s6 s7 s8 s9 hK hC hr ↦ ?_⟩
   rw [ol_split, holdsList_append]
   refine block_holds olA_atoms hσ (fun s hs ↦ hg s (by rw [ol_split]; exact List.mem_append_left _ hs))
@@ -260,7 +261,7 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
       · exact h
       · simp [olCall] at h
     rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      rfl | rfl | rfl | rfl | rfl | rfl
     · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) r0
     · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) r1
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, fsNextT])) (nS _ _ _ (by simp)) (by rw [l11]; exact lc0)
@@ -269,24 +270,23 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 1 (by omega))
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 2 (by omega))
     · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 3 (by omega))
-    · exact rd' _ _ _ (mA _ (by simp [openLoopT, stLoadT])) (nS _ _ _ (by simp)) (by rw [l10]; exact ht 4 (by omega))
     · exact hk
-    · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp)) (by rw [m56]; exact sz)
+    · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp)) (by rw [m53]; exact sz)
     · exact hA
     · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp)) s5
     · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp))
-        (by rw [m61, c60, word_g2', l11]; exact s6)
+        (by rw [m58, c57, word_g2', l11]; exact s6)
     · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) r2
     · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp))
-        (by rw [a66, m65, a64, m63, a58, c57, word_one, l62, e12, e21]; exact s7)
+        (by rw [a63, m62, a61, m60, a55, c54, word_one, l59, e12, e21]; exact s7)
     · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) r3
-    · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) (by rw [m68]; exact llv)
+    · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) (by rw [m65]; exact llv)
     · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp))
-        (by rw [m71, a70, a58, c57, word_one, l67, l69]; exact s8)
+        (by rw [m68, a67, a55, c54, word_one, l64, l66]; exact s8)
     · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) r4
-    · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) (by rw [m73]; exact lpv)
+    · exact rd' _ _ _ (mA _ (by simp [openLoopT])) (nS _ _ _ (by simp)) (by rw [m70]; exact lpv)
     · exact st' _ _ _ (mA _ (by simp [openLoopT])) (yS _ _ _ (by simp))
-        (by rw [m76, a75, a58, c57, word_one, l72, l74]; exact s9)
+        (by rw [m73, a72, a55, c54, word_one, l69, l71]; exact s9)
   · simp only [olCall, Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil]
     exact ⟨hK, hC, hr⟩
 

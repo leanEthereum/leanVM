@@ -140,7 +140,7 @@ def MonoLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
         ∃ q, slot0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
       else ∃ gaps cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd slot0 mark gaps j cells) ∧
-        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8
+        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7
           [d0, d1] ∧
         ∃ q, slotW slot0 gaps k * word (slotStep k) 0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
   | _, _ => False
@@ -245,7 +245,7 @@ def MonoLastAt (k : ℕ) (rd : Reader) (gaps : List E) : List E → List E → P
         ∃ q, slot0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
       else ∃ cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd slot0 mark gaps j cells) ∧
-        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8
+        ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7
           [d0, d1] ∧
         ∃ q, slotW slot0 gaps k * word (slotStep k) 0 = q * ent ∧ RangeChecked rd q (limit ^ slotCells)
   | _, _ => False

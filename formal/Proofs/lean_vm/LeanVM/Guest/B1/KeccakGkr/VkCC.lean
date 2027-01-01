@@ -177,7 +177,7 @@ theorem flipsL_complete {s b : ℕ} (hs1 : 1 ≤ s) (hσ : ∀ v, σ v = σ (.n 
 
 /-- **The first step's call, completely**, but the call: the cursor `cursor·g`, `y_g` and the next
 claim's record `claims·g^22`. -/
-theorem tail0_complete {T : ℕ} (hT : 93 ≤ T) {tok cur cb pn io : ℕ}
+theorem tail0_complete {T : ℕ} (hT : v% "claims" + 1 ≤ T) {tok cur cb pn io : ℕ}
     (hg : ∀ st ∈ stepTailT 0 T tok cur cb pn io, GoodS rd vkSt w σ st) {τ : ℕ}
     (h11 : σ (.n v% "pack_g") = gen ^ (τ - 4)) (hτ : 4 ≤ τ) :
     σ (.n (T + 1)) = σ (.n v% "cursor@1") * gen ∧ σ (.n (T + 3)) = gen ^ (τ - 3) ∧

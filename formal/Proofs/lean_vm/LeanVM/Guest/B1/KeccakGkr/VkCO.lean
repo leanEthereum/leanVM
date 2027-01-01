@@ -45,7 +45,7 @@ open LeanVM.Guest.B1.Fwd
 
 variable {rd : Reader} {w : ℕ → E} {σ : Val}
 
-/-- The loads of the opening that read memory: the five through the layers' pointer, the last
+/-- The loads of the opening that read memory: the four through the layers' pointer, the last
 claim's value and point pointer, the last record's first three words. -/
 def openRd : List Atom :=
   [.load (.n v% "gamma_cap") (.n v% "layers_fs") 8, .load (.n lit% (v% "gamma_cap" + 1)) (.n v% "layers_fs") 9,
@@ -86,7 +86,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     (h53 : ReadsAt rd (σ (.n v% "rounds"))
       [σ (.n v% "fs0@13"), σ (.n v% "cursor@14"), σ (.n v% "value@2"), 1, eqEval (rs.take 4) zs])
     {rm : List E} (hrmL : 3 ≤ rm.length) (hrm : ReadsAt rd (σ (.n v% "rounds") * gen ^ (5 * (τ - 4))) rm) :
-    RunOf σ (vRun v% "gamma_run" 13) (⟨S2, []⟩ : Fs).perm ∧
+    RunOf σ (vRun v% "gamma_run" 12) (⟨S2, []⟩ : Fs).perm ∧
     σ (.n v% "gamma") = challengeOf (⟨S2, []⟩ : Fs).perm ∧
     σ (.n v% "value@1") = v + σ (.n v% "gamma") * (σ (.n v% "committed") + σ (.n v% "gamma") * σ (.n v% "in_value")) ∧
     σ (.n v% "pack_eq") = eqEval (rs.take 4) zs ∧ σ (.n v% "last_point") = pp ∧
@@ -100,8 +100,8 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
   have gx : ∀ a, Stmt.atom a ∈ vkOpenT → Good rd vkSt w σ a := fun a ha ↦
     hg _ ha (by simpa using List.all_eq_true.mp kP _ ha)
   have nst : ∀ a ∈ openRd, a ∉ vkSt := not_mem_of_noneIn kR
-  -- the five loads through the layers' pointer and `gamma`'s permutation
-  have hld : ∀ j < 5, σ (.n (v% "gamma_cap" + j)) = (capOf S2).getD j 0 := by
+  -- the four loads through the layers' pointer and `gamma`'s permutation
+  have hld : ∀ j < 4, σ (.n (v% "gamma_cap" + j)) = (capOf S2).getD j 0 := by
     intro j hj
     exact load_val (gx (.load (.n (v% "gamma_cap" + j)) (.n v% "layers_fs") (8 + j)) (by
       simp only [vkOpenT, stLoadT, List.mem_append, List.mem_cons]
@@ -110,10 +110,10 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
   have hst : StLoadOk rd σ (.n v% "layers_fs") v% "gamma_cap" := fun j hj ↦ by rw [hld j hj]; exact hS2 j hj
   have hcap := capV_of_load hst hS2.ptrOf
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S2, []⟩ : Fs).pend :=
-    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
-  have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 5)
-      (outs := vRun v% "gamma_run" 13)
-    (by simp [rateIns]) (by simp) (gx _ (by simp [vkOpenT, permA])) (permV_cells0 (s := ⟨S2, []⟩) hr hcap)
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := v% "pad[1]") (by simp) hpad.2.1 rfl
+  have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 4)
+      (outs := vRun v% "gamma_run" 12)
+    (by simp) (gx _ (by simp [vkOpenT, permA])) (permV_cells0 (s := ⟨S2, []⟩) hr hcap)
   have hrun := permV (s := ⟨S2, []⟩) hr hcap hk
   -- `gamma`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n v% "gamma_run") (.n v% "gamma_run[1]") v% "gamma~0" → Good rd vkSt w σ x
@@ -136,7 +136,7 @@ theorem vkOpen_complete (hσ : ∀ v, σ v = σ (.n v.idx))
       (by simp [vkOpenT]))
   have a678 : σ (.n v% "value@1") = σ (.n v% "last_value") + σ (.n v% "value@1~2") :=
     gx (.add (.n v% "value@1") (.n v% "last_value") (.n v% "value@1~2")) (by simp [vkOpenT])
-  have hA : (Atom.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 13)).Holds rd σ :=
+  have hA : (Atom.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 12)).Holds rd σ :=
     frameAddr_of_stateAt (by simp) h679 (runOf_cells hrun)
   -- `eq(rho, z)` on the pack
   have hE : ∀ s ∈ eqLowT v% "pack_eq~0", s ∈ vkOpenT := fun s hs ↦ by

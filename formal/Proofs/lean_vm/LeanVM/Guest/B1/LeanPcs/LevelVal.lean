@@ -220,7 +220,7 @@ def levelLoadOk (q : V × ℕ) : Bool :=
     decide (lsSqz ≤ q.2 ∧ q.2 < lsSqz + 5) || decide (lsMusel ≤ q.2 ∧ q.2 < lsMusel + 2))) ||
   (decide (q.1 = .n LevelV.cur1) && decide (q.2 < 4)) ||
   ((decide (q.1 = .n LevelV.p1) || decide (q.1 = .n LevelV.p2) ||
-      decide (q.1 = .n LevelV.p3)) && decide (8 ≤ q.2 ∧ q.2 < 13)) ||
+      decide (q.1 = .n LevelV.p3)) && decide (8 ≤ q.2 ∧ q.2 < 12)) ||
   gcLoadOk queryGrind LevelV.grind0 q
 
 /-- Every load of the body is one of `levelLoadOk`. -/
@@ -236,7 +236,7 @@ theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : �
     (h1l : w1.length = 1) (hls : (lsE + lsSqz, w5) ∈ L) (h5l : w5.length = 5)
     (hlsm : (lsE + lsMusel, w2) ∈ L) (h2l : w2.length = 2) (hcur : (curE, ws ++ tl) ∈ L)
     (hwsl : ws.length = m) (htl : tl.length = 4) (hsq : (sqE, expTabAllWords) ∈ L)
-    (hc1 : c1.length = 13) (hc2 : c2.length = 13) (h3 : (a3, c3) ∈ L3) (hc3 : c3.length = 13)
+    (hc1 : c1.length = 12) (hc2 : c2.length = 12) (h3 : (a3, c3) ∈ L3) (hc3 : c3.length = 12)
     (sLv : σ (.n LevelV.lv) = ptr lvE)
     (sLs : σ (.n LevelV.ls) = ptr lsE)
     (sCur1 : σ (.n LevelV.cur1) = ptr (curE + m))

@@ -320,7 +320,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
         (σ (.n osRate)) (σ (.n (osOodz c))) (σ (.n (osFch c))) (σ (.n (osQpos c)))
         (σ (.n osTabs)) (σ (.n (osZeros c))) ∧
       (osLevel c lvl lv st).2.run = true ∧
-      RunOf σ' (osRun (osLevel c lvl lv st).2.sp 13) (W.SL lv S (σ (.n st.claim)))) := by
+      RunOf σ' (osRun (osLevel c lvl lv st).2.sp 12) (W.SL lv S (σ (.n st.claim)))) := by
   set cl := σ (.n st.claim) with hcl
   set cur := st.cur σ with hcur
   set k := st.k with hk

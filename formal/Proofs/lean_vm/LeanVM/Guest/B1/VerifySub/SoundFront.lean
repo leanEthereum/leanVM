@@ -252,8 +252,9 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hzeta : ReadsAt rd (σ (.n v% "zeta")) r.2.1
   h525 : σ (.n v% "cursor@1") = σ (.n v% "fs0@2~6") * gen ^ xsG.length
   hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
-    ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", 26, 4, v% "fp_w", v% "beta", 6,
-        v% "chi", v% "idx_tab", v% "gkr_leaves", 25].map fun i ↦ σ (.n i))
+    ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", v% "table_rows", 4, v% "fp_w",
+        v% "beta", 6,
+        v% "chi", v% "idx_tab", v% "gkr_leaves", v% "stream"].map fun i ↦ σ (.n i))
   -- the tables
   xsT : List E
   bus : BusResult
@@ -284,7 +285,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hkcc : C fn_idx% «keccak_claims» ([v% "r_word", v% "out_weights", v% "word_weights"].map fun i ↦ σ (.n i))
     ([v% "out_claim", v% "in_claim"].map fun i ↦ σ (.n i))
   hvkc : C fn_idx% «verify_keccak» ([v% "fs0@3", v% "cursor@2", v% "tau_keccak_g", v% "rho", v% "word_weights",
-      v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", 25].map
+      v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", v% "stream"].map
     fun i ↦ σ (.n i)) ([v% "sp", v% "cursor@3", v% "map_first"].map fun i ↦ σ (.n i))
 
 /-- **`verify_sub`'s front.** -/
@@ -323,7 +324,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   dsimp only at hr63 hpend
   subst hpend
   have hlen4 : (vsChunk σ 1).length = rateScalars := by simp [vsChunk, vsWords, rateScalars]
-  have hr318 : RunOf σ (vRun v% "reads_run[1]" 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
+  have hr318 : RunOf σ (vRun v% "reads_run[1]" 12) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
     Tables.perm_next_of (b := v% "reads_run[0]") (vsRateOf_eq hw (i := 1) (by decide) z1) hr63 p1
   -- the placement and the stack's log
   rw [holdsList_append] at hb
