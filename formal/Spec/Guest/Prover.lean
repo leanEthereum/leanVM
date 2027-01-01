@@ -147,9 +147,9 @@ def lowWord (n : Nat) : E := ofK (K.ofBits n)
 a word of its first 16 bytes, then one of its last four. -/
 def randomizerHint (r : List UInt8) : Entry := [E.ofBytes (r.take 16), E.ofBytes (r.drop 16)]
 
-/-- `BE_32(v)` where a hash input's word `2` holds an address's `w3`: bytes `4` to `7` of its low
-limb; the part of a node's address that `v`'s bits give. -/
-def indexWord (v : Nat) : E := E.ofBytes (List.replicate 4 0 ++ HashSig.bigEndian 4 v)
+/-- `BE_32(w2) ‖ BE_32(w3)`, `w2 < 2^8`, where a hash input's word `2` holds an address's `w2` and
+`w3`, its low limb. -/
+def addressWord (w2 w3 : Nat) : E := E.ofBytes (HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3)
 
 /-- `BE_32(v)` where a hash input's word `1` holds a tree's last four bytes, bytes `1` to `4` of its
 limb `1`, as a low limb: the part of an address's tree that `v` gives. -/
@@ -176,12 +176,14 @@ def claimHint (root P message : List UInt8) : Entry :=
 /-! ## A leanXMSS signature -/
 
 /-- Each leanXMSS path window `u` above the first's part of the address words of the nodes `z`
-below it, `z` from `1` to `lxWindow · u` (`lx_q`): the window's bits of the leaf index `index`, at
-their place in it, shifted right by `z` (`indexWord`). -/
+below it, `z` from `1` to `lxWindow · u` (`lx_q`, `addressWord`): the window's bits of the leaf index
+`index`, at their place in it, shifted right by `z`, and in the top window's the level `z`. -/
 def lxQ (index : Nat) : Entry :=
-  (List.range' 1 (LeanXmss.logLifetime / lxWindow - 1)).flatMap fun u ↦
+  let windows := LeanXmss.logLifetime / lxWindow
+  (List.range' 1 (windows - 1)).flatMap fun u ↦
     (List.range' 1 (lxWindow * u)).map fun z ↦
-      indexWord ((index &&& (2 ^ lxWindow - 1) * 2 ^ (lxWindow * u)) / 2 ^ z)
+      addressWord (if u + 1 = windows then z else 0)
+        ((index &&& (2 ^ lxWindow - 1) * 2 ^ (lxWindow * u)) / 2 ^ z)
 
 /-- A leanXMSS signature's hints, at the leaf index `index` it carries: its claim's hint (`lx_claim`,
 `claimHint`), the randomizer (`lx_rand`), the leaf index shifted by each multiple of `lxWindow`
@@ -243,11 +245,11 @@ its bits `v` of the top leaf as their parts of the bottom layer's tree (`treeWor
 the middle layer's tree (`treeWord v`) and of the top layer's key pair, `BE_32(v)`'s byte `1`, then
 its bytes `2` and `3`; the windows that spell the index in the exponent (`sp_index_windows`); each
 FORS leaf index's halves in the exponent (`sp_fors_windows`); per FORS tree its secret (`sp_fors`),
-its siblings (`sp_fors_sibs`) and its leaf index's high half's part of the address words of the leaf
-and the nodes above it (`sp_fors_q`, `indexWord`); per layer, bottom first, the path's siblings
+its siblings (`sp_fors_sibs`) and the address words of the leaf and the nodes above it, less the low
+half of its leaf index (`sp_fors_q`, `addressWord`); per layer, bottom first, the path's siblings
 (`sp_sibs`), the key's stream (`sp_stream`, `keyStream`), its codeword's digits in the exponent
 (`sp_digits`) and every chain's start (`wots_chain`); then the upper top windows' parts of the
-address words below them (`sp_top_q`). The FORS key's stream is not hinted: the guest writes it. -/
+address words below them, the level in the top one's (`sp_top_q`). The FORS key's stream is not hinted: the guest writes it. -/
 def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
     List (String × Entry) :=
   let (P, root, R) := (pk.seed, pk.root, σ.randomizer)
@@ -284,11 +286,11 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
     ("sp_index_windows", [count l₀, count l₁] ++
       spTopWindows.map fun w ↦ count (spTopBits top w / 2 ^ w.1)),
     ("sp_fors_windows", indices.flatMap fun s ↦ [count (s % half), count (s / half)])] ++
-    (indices.zip openings).flatMap (fun (s, opening) ↦
+    (indices.zip openings).zipIdx.flatMap (fun ((s, opening), c) ↦
       [("sp_fors", [E.ofBytes (opening.take HashSig.valueBytes)]),
         ("sp_fors_sibs", (siblings opening).map E.ofBytes),
         ("sp_fors_q", (List.range (Sphincs.forsTreeHeight / 2 + 1)).map fun z ↦
-          indexWord (s / half * half / 2 ^ z))]) ++
+          addressWord z ((c * 2 ^ Sphincs.forsTreeHeight + s / half * half) / 2 ^ z))]) ++
     layers.flatMap (fun ((digits, stream, path), part) ↦
       [("sp_sibs", path.map E.ofBytes),
         ("sp_stream", stream),
@@ -296,7 +298,9 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
         ("wots_chain", (HashSig.chunks Sphincs.chainCount HashSig.valueBytes
           (part.drop 4)).map E.ofBytes)]) ++
     [("sp_top_q", (spTopWindows.drop 1).flatMap fun w ↦
-      (List.range' 1 w.1).map fun z ↦ indexWord (spTopBits top w / 2 ^ z))]
+      (List.range' 1 w.1).map fun z ↦
+        addressWord (if w.1 + w.2 = Sphincs.layerHeights.getD 2 0 then z else 0)
+          (spTopBits top w / 2 ^ z))]
 
 /-! ## LeanDA -/
 

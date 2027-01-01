@@ -11,7 +11,7 @@
 //!
 //! ## The mapping
 //!
-//! The VM's `KECCAK` is Keccak-f\[1600\] of the state whose bytes the thirteen words it reads hold, in its input layout
+//! The VM's `KECCAK` is Keccak-f\[1600\] of the state whose bytes the twelve words it reads hold, in its input layout
 //! (`verifier::layout::KECCAK_INPUT_LAYOUTS`). The committed input is that state, and the output is the permutation's.
 
 use fiat_shamir_prover::ProverState;
