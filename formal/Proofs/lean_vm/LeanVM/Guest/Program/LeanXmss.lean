@@ -27,17 +27,21 @@ inline_fn lxGroup (c : ThCells) (tc : Word) (stream starts powers : List V) (pro
   dsts[0] := product * powers[arrInt DIGIT_SUMS v]
   dsts[1] := encoded + (v * 2 ^ (8 * g) : Nat)
 
-/-- Window w of the path, whose index bits are b's: node z = LX_WINDOW w + s for s = 1 to LX_WINDOW, its children ordered by bit s - 1 of b. Node z's address words are (z, e >> z): the arm's constant for z and b's bits from s, plus q's cells of the windows above, each pinned by its window's arm. The top node writes the root, the claim's (`claim_cells`). Pins q's cells of window w, its part of the address words of the nodes below it, and writes his[w] as b and his[w + 1], the windows above, spell it into `dsts`, which the dispatch writes where the hinted his[w] already is. -/
+/-- Window w's part of the address words (z, e >> z) of node z, at the window's value b: its bits of e >> z, and z in the top window's, of every node. -/
+def lxPart (w b z : Nat) : Nat :=
+  adrsWords (if w + 1 = LX_WINDOWS then z else 0) (b * 2 ^ (LX_WINDOW * w) / 2 ^ z)
+
+/-- Window w of the path, whose index bits are b's: node z = LX_WINDOW w + s for s = 1 to LX_WINDOW, its children ordered by bit s - 1 of b. Node z's address words are (z, e >> z), a sum of a part a window (`lx_part`): the arm's constant, plus q's cells of the windows above, each pinned by its window's arm. The top node writes the root, the claim's (`claim_cells`). Pins q's cells of window w, its part of the address words of the nodes below it, and writes his[w] as b and his[w + 1], the windows above, spell it into `dsts`, which the dispatch writes where the hinted his[w] already is. -/
 inline_fn lxWindow (c : ThCells) (tt : Word) (root cur sib q his : List V) (w b : Nat) (dsts : List V) : Unit := do
   for s in [1:LX_WINDOW + 1] do
     let z := LX_WINDOW * w + s
-    let mut a : FW := adrsWords z (b / 2 ^ s)
+    let mut a : FW := lxPart w b z
     for u in [w + 1:LX_WINDOWS] do
       a ← fold (a + q[4 * u * (u - 1) + z - 1])
     thNode c tt a cur sib (if z = LX_HEIGHT then root else cur[z:z + 1]) z (b / 2 ^ (s - 1) % 2) 0
   if w ≠ 0 then
     for z in [1:LX_WINDOW * w + 1] do
-      q[4 * w * (w - 1) + z - 1] := adrsWords 0 (b * 2 ^ (LX_WINDOW * w - z))
+      q[4 * w * (w - 1) + z - 1] := lxPart w b z
   if w + 1 = LX_WINDOWS then
     dsts[0] := b
   else
@@ -78,7 +82,7 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   let tt ← val (h[4] + LX_NODE_TYPE)
   -- The digest Keccak-256(R | P | root | FRAME | M | BE32(e)), one row in input layout 0, its first 20 bytes the codeword's digits, one word.
   let digest ← B.stackBuf 1
-  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] digest (output := 9)
+  keccak_row [rnd[0], dg[1], dg[2], dg[3], dg[4], dg[5], dg[6], dg[7], dg[8]] digest (output := 8)
   -- The codeword: its digits a byte at a time, each byte hinted in the exponent, range checked and dispatched on, the arm walking its chains' remaining steps; the digits' sum must be the target, and the bytes the digest's.
   let groups ← B.stackBuf (V_CHAINS / DIGIT_GROUP)
   hint_witness groups "lx_digits"

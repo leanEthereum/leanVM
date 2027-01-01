@@ -425,9 +425,9 @@ theorem stateWord_zero (l : KeccakInputLayout) (c : ℕ) : stateWord l zeroState
     show E.toBytes 0 = List.replicate 24 0 from rfl, hr]
 
 /-- **The state written** in an output layout `o < 7` is its twelve words. -/
-theorem getD_keccakWritten_asInput {o : KeccakInputLayout} (ho : o.val < 7) (O : KeccakState) (c : Fin 12) :
-    (keccakWritten (.asInput o) O).getD c 0 = stateWord o O c := by
-  rw [keccakWritten_eq_map, KeccakOutputLayout.ranges_asInput ho, List.map_map, List.getD_map_range _ c.isLt]
+theorem getD_keccakWritten_asInput (o : Fin 7) (O : KeccakState) (c : Fin 12) :
+    (keccakWritten (.asInput o) O).getD c 0 = stateWord o.castSucc O c := by
+  rw [keccakWritten_eq_map, KeccakOutputLayout.ranges_asInput, List.map_map, List.getD_map_range _ c.isLt]
   rfl
 
 /-! ## The value an output carries -/

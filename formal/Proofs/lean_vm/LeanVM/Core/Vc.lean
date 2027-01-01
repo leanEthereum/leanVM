@@ -568,10 +568,16 @@ theorem keccakHolds_7 (hr : f.input = 7) {h0 h1 h2 v0 v1 v2 v3 e z : E} :
 /-! ### The words written -/
 
 /-- **The state written** in an output layout `o < 7`: its twelve words. -/
-theorem keccakWrites_asInput {o : KeccakInputLayout} (ho : o.val < 7) (hw : f.output = .asInput o) :
-    KeccakWrites f O outs ↔ ∀ c : Fin 12, outs.getD c.val 0 = stateWord o O c := by
-  simp only [KeccakWrites, hw, length_keccakWritten, KeccakOutputLayout.words_asInput ho, getD_keccakWritten_asInput ho]
+theorem keccakWrites_asInput {o : Fin 7} (hw : f.output = .asInput o) :
+    KeccakWrites f O outs ↔ ∀ c : Fin 12, outs.getD c.val 0 = stateWord o.castSucc O c := by
+  simp only [KeccakWrites, hw, length_keccakWritten, KeccakOutputLayout.words_asInput, getD_keccakWritten_asInput]
   exact forall_congr' fun c ↦ ⟨fun h ↦ h c.isLt, fun h _ ↦ h⟩
+
+/-- **The state written in a layout of cells**: its twelve cells. -/
+theorem keccakWrites_cells {odd : Bool} (hw : f.output = cellOutput odd) :
+    KeccakWrites f O outs ↔ ∀ c : Fin 12, outs.getD c.val 0 = cellsOfState O odd c := by
+  rw [keccakWrites_asInput hw]
+  exact forall_congr' fun c ↦ by rw [← stateWord_cells, cellLayout_eq]
 
 section Words
 
@@ -583,8 +589,7 @@ theorem keccakWrites_0 (hw : f.output = 0) :
       let F := cellsOfState O false
       y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
         y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 := by
-  rw [keccakWrites_asInput (o := 0) (by decide) hw]
-  simp only [show (0 : KeccakInputLayout) = cellLayout false from rfl, stateWord_cells]
+  rw [keccakWrites_cells (odd := false) hw]
   exact forall_fin_twelve
 
 /-- **The state written in layout `1`**, all twelve cells. -/
@@ -593,8 +598,7 @@ theorem keccakWrites_1 (hw : f.output = 1) :
       let F := cellsOfState O true
       y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
         y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 := by
-  rw [keccakWrites_asInput (o := 1) (by decide) hw]
-  simp only [show (1 : KeccakInputLayout) = cellLayout true from rfl, stateWord_cells]
+  rw [keccakWrites_cells (odd := true) hw]
   exact forall_fin_twelve
 
 private theorem keccakWrites_pair {w0 w1 : E} (hw : keccakWritten f.output O = [w0, w1]) :

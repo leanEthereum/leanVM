@@ -20,7 +20,7 @@ import Batteries.Data.List.Lemmas
 The statement's layouts are numbers, the rows of `keccakInputLayouts` and `keccakOutputLayouts`, and so are the proofs'.
 Every fact about a layout here is read off the tables by `decide`:
 
-* the rows that a parameter names: `KeccakOutputLayout.asInput i`, `i < 7`, the output layout as in input layout `i`;
+* the rows that a parameter names: `KeccakOutputLayout.asInput i`, the output layout `i < 7`, as in input layout `i`;
   `KeccakInputLayout.from2 p` and `KeccakOutputLayout.from9 p`, `p < 5`, the input layout `2 + p` and the output layout
   `9 + p`, whose word `0` holds `firstWordBytes p` bytes;
 * the bytes `[a, b)` that each word holds: `KeccakInputLayout.range` and `KeccakOutputLayout.ranges`, the tables' prefix
@@ -39,7 +39,7 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash
 
 /-! ## The rows that a parameter names -/
 
-/-- The bytes that output layouts `8` to `13` write. -/
+/-- The bytes that output layouts `8` to `12` write. -/
 def keccakValueBytes : Nat := 20
 
 /-- The number of bytes that word `0` holds in input layout `2 + p` and in output layout `9 + p`. -/
@@ -48,9 +48,8 @@ def firstWordBytes (p : Fin 5) : Nat := 2 + 4 * p.val
 /-- Input layout `2 + p`. -/
 def KeccakInputLayout.from2 (p : Fin 5) : KeccakInputLayout := ⟨2 + p.val, by omega⟩
 
-/-- The output layout as in input layout `i < 7`: the words written are those read in `i`. Input layout `7`, which only
-starts a hash, has none. -/
-def KeccakOutputLayout.asInput (i : KeccakInputLayout) : KeccakOutputLayout := ⟨i.val, by omega⟩
+/-- The output layout as in input layout `i < 7`: the words written are those read in `i`. -/
+def KeccakOutputLayout.asInput (i : Fin 7) : KeccakOutputLayout := ⟨i.val, by omega⟩
 
 /-- Output layout `9 + p`. -/
 def KeccakOutputLayout.from9 (p : Fin 5) : KeccakOutputLayout := ⟨9 + p.val, by omega⟩
@@ -74,7 +73,7 @@ theorem KeccakInputLayout.range_0 : ∀ c < 9, KeccakInputLayout.range 0 c = (16
 
 theorem KeccakInputLayout.range_1 : ∀ c < 9, KeccakInputLayout.range 1 c = (16 * c - 8, 16 * c + 8) := by decide
 
-/-- Words `9` to `11`, three lanes each but the last, two, the same in every input layout. -/
+/-- Words `9` to `11`, the same in every input layout. -/
 theorem KeccakInputLayout.range_last (l : KeccakInputLayout) :
     ∀ c < 12, 9 ≤ c → l.range c = (24 * c - 80, min (24 * c - 56) 200) := by
   revert l; decide
@@ -109,9 +108,9 @@ theorem flatMap_wordRun {α : Type} (sizes : List Nat) (bs : List α) (n : Nat) 
     rw [List.range_succ, List.flatMap_append, ih, List.flatMap_cons, List.flatMap_nil, List.append_nil, wordRun, e,
       List.take_append_drop]
 
-theorem KeccakOutputLayout.ranges_asInput {l : KeccakInputLayout} (hl : l.val < 7) :
-    (KeccakOutputLayout.asInput l).ranges = (List.range 12).map l.range := by
-  revert l; decide
+theorem KeccakOutputLayout.ranges_asInput (i : Fin 7) :
+    (KeccakOutputLayout.asInput i).ranges = (List.range 12).map (KeccakInputLayout.range i.castSucc) := by
+  revert i; decide
 
 theorem KeccakOutputLayout.ranges_from9 (p : Fin 5) :
     (KeccakOutputLayout.from9 p).ranges = [(0, firstWordBytes p), (firstWordBytes p, keccakValueBytes)] := by
@@ -120,9 +119,9 @@ theorem KeccakOutputLayout.ranges_from9 (p : Fin 5) :
 /-- The number of words an output layout has. -/
 def KeccakOutputLayout.words (w : KeccakOutputLayout) : Nat := w.sizes.length
 
-theorem KeccakOutputLayout.words_asInput {l : KeccakInputLayout} (hl : l.val < 7) :
-    (KeccakOutputLayout.asInput l).words = 12 := by
-  revert l; decide
+@[simp] theorem KeccakOutputLayout.words_asInput (i : Fin 7) :
+    (KeccakOutputLayout.asInput i).words = 12 := by
+  revert i; decide
 
 @[simp] theorem KeccakOutputLayout.words_0 : KeccakOutputLayout.words 0 = 12 := by decide
 

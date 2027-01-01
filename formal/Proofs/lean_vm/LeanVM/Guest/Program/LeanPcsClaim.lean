@@ -56,15 +56,15 @@ inline_fn leanPcsLastBlock (st : Sponge) (half : Option Word) (blk : Shifted) (j
     out[i] := v
   return out
 
-/-- Where a tail's last block starts, the whole block pairs absorbed in the state at `st` and `blk` the message cells after them: with no whole block left (`odd` 0), that state and those cells; with one (`odd` 1), the state it leaves, absorbed here into a frame run, and the cells from the one it shares with the last block, each reading one of its halves (`B.splitHalves`). Returns the sponge, its words 9 to 12, that cell's high half and a pointer to the last block's cells. -/
+/-- Where a tail's last block starts, the whole block pairs absorbed in the state at `st` and `blk` the message cells after them: with no whole block left (`odd` 0), that state and those cells; with one (`odd` 1), the state it leaves, absorbed here into a frame run, and the cells from the one it shares with the last block, each reading one of its halves (`B.splitHalves`). Returns the sponge, its words 9 to 11, that cell's high half and a pointer to the last block's cells. -/
 inline_fn leanPcsTailStart (odd : Nat) (st blk : Word) : Sponge × Cells × Option Word × Shifted := do
   if odd = 0 then
-    return (.ptr st, st[9:13], none, Shifted.of blk)
+    return (.ptr st, st[9:KECCAK_STATE], none, Shifted.of blk)
   else
     let prev ← B.stackBuf KECCAK_STATE
     let (lo, hi) ← B.splitHalves (← val blk[GEN ^ 8])
-    keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + lo] prev (cap := st[9:13]) (output := 1)
-    return (.state prev, prev[9:13], some hi, ⟨blk, 8⟩)
+    keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + lo] prev (cap := st[9:KECCAK_STATE]) (output := 1)
+    return (.state prev, prev[9:KECCAK_STATE], some hi, ⟨blk, 8⟩)
 
 /-- SHAKE256 of the message whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them and `pad` the padding's first byte, 0x1F, added to the cell after the message's last byte, a statement's count byte before it: one byte 0x9F with the last block's 0x80 when the message ends one byte short of a block. Returns the first three cells of its state. -/
 guest_fn leanPcsShakeTail (sel : Nat) (st blk pad : Word) : Word × Word × Word := do

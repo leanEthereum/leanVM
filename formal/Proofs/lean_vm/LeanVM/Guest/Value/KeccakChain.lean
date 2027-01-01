@@ -77,13 +77,10 @@ theorem KeccakHolds.out_duplex (h : KeccakHolds flags ins outs) (hr : flags.inpu
   have := h.out_cells (odd := false) hr
   rwa [stateOfCells_duplex hrate hcap] at this
 
-/-- The layouts of cells are output layouts too. -/
-theorem cellLayout_lt (odd : Bool) : (cellLayout odd).val < 7 := by revert odd; decide
-
 /-- A state written in a layout of cells is its twelve cells. -/
-theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hw : flags.output = .asInput (cellLayout odd))
-    (c : Fin 12) : outs.getD c.val 0 = cellsOfState O odd c := by
-  rw [(keccakWrites_asInput (cellLayout_lt odd) hw).mp h c, stateWord_cells]
+theorem KeccakWrites.cell_all (h : KeccakWrites flags O outs) (hw : flags.output = cellOutput odd)
+    (c : Fin 12) : outs.getD c.val 0 = cellsOfState O odd c :=
+  (keccakWrites_cells hw).mp h c
 
 /-- The first output word of a digest, or of a state in layout `0`, is the digest's first cell. -/
 theorem KeccakWrites.digest_fst (h : KeccakWrites flags O outs) (hw : flags.output = 7 ∨ flags.output = 0) :
@@ -142,7 +139,7 @@ theorem chainWord_eq {P : List E} {L H : ℕ → E} {B k c : ℕ} (hk : k < B)
 /-- Block `k`'s flags among `B`: it reads in the layout of its parity and writes its state in the next block's, the last
 block in the output layout `last`. -/
 def absorbFlags (last : KeccakOutputLayout) (B k : ℕ) : KeccakFlags :=
-  ⟨cellLayout (inLayout k), if k + 1 = B then last else .asInput (cellLayout (inLayout (k + 1)))⟩
+  ⟨cellLayout (inLayout k), if k + 1 = B then last else cellOutput (inLayout (k + 1))⟩
 
 /-- The last block's output layout. -/
 theorem absorbFlags_last (last : KeccakOutputLayout) {B : ℕ} (hB : 0 < B) :

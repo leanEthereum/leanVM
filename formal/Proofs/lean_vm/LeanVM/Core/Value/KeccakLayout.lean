@@ -134,6 +134,16 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
 /-- The layout of `16`-byte cells that the blocks of one parity take: layout `0` for even blocks, `1` for odd ones. -/
 def cellLayout (odd : Bool) : KeccakInputLayout := if odd then 1 else 0
 
+/-- The row of both tables that `cellLayout odd` is. -/
+def cellRow (odd : Bool) : Fin 7 := if odd then 1 else 0
+
+/-- The output layout that writes a state as `cellLayout odd` reads it. -/
+def cellOutput (odd : Bool) : KeccakOutputLayout := .asInput (cellRow odd)
+
+theorem cellLayout_eq (odd : Bool) : cellLayout odd = (cellRow odd).castSucc := by cases odd <;> rfl
+
+@[simp] theorem words_cellOutput (odd : Bool) : (cellOutput odd).words = 12 := KeccakOutputLayout.words_asInput _
+
 /-- The cell holding lane `l` in `cellLayout odd`. -/
 def laneCellIdx (odd : Bool) (l : ℕ) : ℕ :=
   if 17 ≤ l then 9 + (l - 17) / 3 else if odd then (l + 1) / 2 else l / 2

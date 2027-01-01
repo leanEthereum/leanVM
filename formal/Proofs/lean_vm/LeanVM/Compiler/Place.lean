@@ -612,7 +612,7 @@ def placeAtom (a : Atom) : P Unit := do
       let some out := los.head? | failP "a KECCAK with no output (a number that is no layout)"
       let c := fun (i : Nat) => cs.getD i 0
       -- The instruction reads the run from `o9` and writes the run from `out`.
-      if !(cs.length == 12 && consecutiveFrom (c 9) ((cs.drop 9).take 3) && consecutiveFrom out los &&
+      if !(cs.length == 12 && consecutiveFrom (c 9) (cs.drop 9) && consecutiveFrom out los &&
           los.length == keccakOutCount flags) then
         failP "a KECCAK whose cells are not its runs"
       emitOp (.keccak (c 0) (c 1) (c 2) (c 3) (c 4) (c 5) (c 6) (c 7) (c 8) (c 9) out flags)
