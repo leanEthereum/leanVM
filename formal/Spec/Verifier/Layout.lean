@@ -171,8 +171,8 @@ def slotRuns (slots : List Nat) : List (Nat × Nat) := slots.map fun s ↦ (8 * 
 /-- The runs `[a, b)` of a state's bytes that a limb can be made of beside the lanes
 (`sec:tab-keccak`, "Limbs"): the chunks, `[2 + 4i, 6 + 4i)`, the last one cut at byte `136`, where
 word `9` starts, then the heads, two bytes each. A `20`-byte word starts at a byte that is `2`
-modulo `4`, so each of its limbs is one or two chunks; a head completes a limb that starts or ends
-at another byte. -/
+modulo `4`, but for output layout `9`'s at byte `0`, so each of its limbs is one or two chunks; a
+head completes a limb that starts or ends at another byte. -/
 def keccakRuns : List (Nat × Nat) :=
   (List.range 34).map (fun i ↦ (2 + 4 * i, min (6 + 4 * i) 136)) ++
     [(0, 2), (8, 10), (16, 18), (32, 34)]
