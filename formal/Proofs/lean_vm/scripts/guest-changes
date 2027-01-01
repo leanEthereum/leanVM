@@ -135,8 +135,8 @@ def main():
             if not keys <= aliases.get(name, set()):
                 aliases[name] = aliases.get(name, set()) | keys
                 changed = True
-    # Each module read once: the stable names whose bodies it states, and the words it holds.
-    bodies, words = {}, {}
+    # Each module read once: the stable names whose bodies it states, the words it holds and the indices it names.
+    bodies, words, indexed = {}, {}, {}
     for p, text in texts.items():
         keys = body_reads(text, key_at, finds)
         keys |= set().union(*(aliases[w] for w in set(NAME.findall(text)) if w in aliases))
@@ -144,14 +144,14 @@ def main():
             bodies.setdefault(k, set()).add(p)
         for w in set(re.findall(r"«([^»]+)»|\"([^\"\s]+)\"|(?<![\w.])([A-Za-z_][\w]*)", text)):
             words.setdefault(next(g for g in w if g), set()).add(p)
+        for w in set(re.findall(r"\bData\.core(\d+)\b", text)):
+            indexed.setdefault(int(w), set()).add(p)
     for title, key in rows:
         names = {x[1] for x in (old.get(key), new.get(key)) if x} - {key}
         idxs = {x[0] for x in (old.get(key), new.get(key)) if x}
         print(f"{title}: {key}" + (f" ({', '.join(sorted(names))})" if names else ""))
         body = bodies.get(key, set())
-        index_words = {f"core{j}" for j in idxs}
-        named = set().union(*(words.get(w, set()) for w in {key} | names)) | {
-            p for p, t in texts.items() if any(re.search(rf"\bData\.{w}\b", t) for w in index_words)}
+        named = set().union(*(words.get(w, set()) for w in {key} | names), *(indexed.get(j, set()) for j in idxs))
         for p in sorted(body):
             print(f"    states its body: {p}")
         for p in sorted(named - body):

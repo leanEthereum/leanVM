@@ -20,11 +20,11 @@ open NativeRustcVm.Layout (formBufBytes)
 @[expose] public section
 
 /-- The blocks that load the bus pointer out of its saved slot. -/
-def sideBusS : SState := init [7080, lit% busBytes] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
+def sideBusS : SState := init [6984, lit% busBytes] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 104 8, 1, 0)])
 
 /-- Byte ranges of the persistent side inputs in the local frame. -/
 abbrev sideIv : List (Nat × Nat) :=
-  [(88, 112), (128, 152), (184, 232), (312, 384), (2024, 2192), (2288, 3880), (3880, 7024)]
+  [(88, 112), (128, 152), (184, 232), (312, 384), (2024, 2192), (2288, 3880), (3880, 6928)]
 
 /-- Every write in region zero misses every supplied frame interval. -/
 abbrev MissIv (ivs : List (Nat × Nat)) (s : SState) : Prop :=
@@ -58,7 +58,7 @@ abbrev accWords (sideL tree : Nat) (fo wt pt : Sym) : List (Nat × Sym) :=
     (80, .ptr 0 tree)]
 
 abbrev countWords : List (Nat × Sym) :=
-  [(8, .reg .r14), (16, .ptr 0 6104), (24, .lit 8), (32, .lit 0),
+  [(8, .reg .r14), (16, .ptr 0 6040), (24, .lit 8), (32, .lit 0),
     (40, .label (NativeRustcVmX64.itemLabel .one)), (48, .lit 1),
     (56, .label (NativeRustcVmX64.itemLabel .zero)), (64, .load 0 96 8), (72, .load 0 88 8),
     (80, .ptr 0 2336)]
@@ -124,7 +124,7 @@ theorem ok_b52 : Mid 0 (after b52 (fS 40)) ∧ W0 0 88 (after b52 (fS 40)) ∧
     (after b52 (fS 40)).reg .rdx = some (.reg .rbx) ∧
     (after b52 (fS 40)).reg .rcx = some (.lit 0) ∧
     (after b52 (fS 40)).reg .r8 = some (.label (NativeRustcVmX64.itemLabel .pushBlocks)) ∧
-    (after b52 (fS 40)).reg .r9 = some (.lit 52) ∧
+    (after b52 (fS 40)).reg .r9 = some (.lit 50) ∧
     (after b52 (fS 40)).reg .r12 = some (.ptr 0 2192) ∧
     (after b52 (fS 40)).reg .r15 = some (.reg .rbx) ∧
     Keeps [.rbx, .rbp, .r14] (after b52 (fS 40)) := by decide +kernel
@@ -156,13 +156,13 @@ theorem exit_b55 : exec b55 (fS 40) =
   run_b55.trans (by rw [after_eq run_b55])
 
 theorem ok_b55 : Mid 0 (after b55 (fS 40)) ∧ W0 0 88 (after b55 (fS 40)) ∧
-    Wrote 0 (accWords 5184 2312 (.reg .r12) (.reg .rbx) (.load 0 96 8)) (after b55 (fS 40)) ∧
+    Wrote 0 (accWords 5152 2312 (.reg .r12) (.reg .rbx) (.load 0 96 8)) (after b55 (fS 40)) ∧
     (after b55 (fS 40)).reg .rdi = some (.ptr 0 152) ∧
     (after b55 (fS 40)).reg .rsi = some (.load 0 104 8) ∧
     (after b55 (fS 40)).reg .rdx = some (.reg .r15) ∧
     (after b55 (fS 40)).reg .rcx = some (.lit 1) ∧
     (after b55 (fS 40)).reg .r8 = some (.label (NativeRustcVmX64.itemLabel .pullBlocks)) ∧
-    (after b55 (fS 40)).reg .r9 = some (.lit 52) ∧
+    (after b55 (fS 40)).reg .r9 = some (.lit 50) ∧
     Keeps [.rbx, .rbp, .r12, .r14, .r15] (after b55 (fS 40)) := by
   decide +kernel
 
@@ -183,7 +183,7 @@ theorem ok_b57 : Mid 0 (after b57 (fS 88)) ∧ W0 0 288 (after b57 (fS 88)) ∧
     (after b57 (fS 88)).reg .rdx = some (.reg .r15) ∧
     (after b57 (fS 88)).reg .rcx = some (.lit 2) ∧
     (after b57 (fS 88)).reg .r8 = some (.label (NativeRustcVmX64.itemLabel .countBlocks)) ∧
-    (after b57 (fS 88)).reg .r9 = some (.lit 45) := by decide +kernel
+    (after b57 (fS 88)).reg .r9 = some (.lit 43) := by decide +kernel
 
 theorem exit_b58 : exec b58 (fS 8) = some (after b58 (fS 8), .cond (tag8 416) lF) :=
   run_b58.trans (by rw [after_eq run_b58]; rfl)

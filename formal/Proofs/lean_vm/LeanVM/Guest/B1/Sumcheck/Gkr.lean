@@ -27,7 +27,7 @@ import Mathlib.Tactic.IntervalCases
 `gkr_layer__L{p}_L{o}`'s loop (`LeanVM/Guest/Program/`, `gkr_layer`'s `for y in mul_range(1,
 x_m)`), at `(y, x_m, head, qrow, nqrow)`, reads the record `head·y^3` (`ROUND_SLOTS = 3`: a
 pointer to the sponge's state, the cursor, the claim), runs eight rounds (`gkr_round`, inlined:
-four words at the cursor absorbed, the permutation and its challenge, the first from the five words
+four words at the cursor absorbed, the permutation and its challenge, the first from the four words
 loaded through the pointer, the eq factor `qrow·y^8[q]`, the challenge stored at `nqrow·y^8[q]`, the
 claim folded), stores a pointer to the last state, the cursor `32` words on and the claim in the
 next record, and runs on at `y·g` below `x_m`.
@@ -70,7 +70,7 @@ abbrev chCells (S : KeccakState) : E := cellsOfState S false 0 + y * y * cellsOf
 
 /-- `n` rounds from round `q` on the claim `claim` and the source `st`, as `vc` computes them:
 each round's four words at `cur[4q ..]`, each with its hinted top limb (`fs_pack`), its permutation
-(`PermFrom`, the first from the five words loaded through `t`), its eq factor at `pt[q]`, its
+(`PermFrom`, the first from the four words loaded through `t`), its eq factor at `pt[q]`, its
 challenge at `npt[noff + q]`, the claim folded; then `post` of the final claim and state. -/
 def GkLoopV (rd : Reader) (t cur pt npt : E) (noff : ℕ) (post : E → KeccakState → Prop) :
     ℕ → ℕ → E → Option KeccakState → Prop
@@ -363,7 +363,7 @@ theorem gkLoopV_some_iff (rd : Reader) (t cur pt npt : E) (noff : ℕ)
         ⟨cs, es, by simpa using hl, fun c' hc' => h4 c' (by simp [hc']), hcs.2.2.2.2,
           by simpa using hel, hes, by rwa [Nat.add_assoc] at hrs, hpost⟩⟩
 
-/-- **`GkLoopV` from the pointer `t`**: at least one round, the first from the five words `ws`
+/-- **`GkLoopV` from the pointer `t`**: at least one round, the first from the four words `ws`
 loaded through `t`, the rest `gkrRun` from `Fs.ofWords ws`. -/
 theorem gkLoopV_none_iff (rd : Reader) (t cur pt npt : E) (noff : ℕ)
     (post : E → KeccakState → Prop) (n q : ℕ) (claim : E) :
@@ -410,7 +410,7 @@ theorem gkLoopV_none_iff (rd : Reader) (t cur pt npt : E) (noff : ℕ)
         by simpa using hel, hes, by rwa [Nat.add_assoc] at hrs, hpost⟩⟩
 
 /-- **Rounds from the loaded words are the rounds from a state the pointer names**: at least one
-round, the five words loaded through a pointer naming `S` give the run from `⟨S, []⟩`. -/
+round, the four words loaded through a pointer naming `S` give the run from `⟨S, []⟩`. -/
 theorem gkrRun_ofWords {rd : Reader} {t : E} {ws : List E} {S : KeccakState} (hw : CapAt rd t ws)
     (hS : PtrOf rd t S) (c : List E) (cs : List (List E)) (e : E) (es : List E) (claim : E) :
     gkrRun (c :: cs) (e :: es) claim (Fs.ofWords ws) = gkrRun (c :: cs) (e :: es) claim ⟨S, []⟩ := by

@@ -86,7 +86,7 @@ def frAt : List Stmt → List (V × List V)
 non-final level's first round, commitment and positions, the final level's first round), each `13`
 long, no value in two of them or twice in one. -/
 def FrOk (c : OsCfg) : Prop :=
-  (frAt (osBodyA c)).length = 3 * c.yrLevel ∧ (∀ q ∈ frAt (osBodyA c), q.2.length = 13) ∧
+  (frAt (osBodyA c)).length = 3 * c.yrLevel ∧ (∀ q ∈ frAt (osBodyA c), q.2.length = 12) ∧
     ((frAt (osBodyA c)).map Prod.snd).flatten.Nodup
 
 /-- No two equal numbers, by raw comparisons. -/
@@ -104,7 +104,7 @@ theorem nodup_of_natNodupB : ∀ {l : List ℕ}, natNodupB l = true → l.Nodup
 
 /-- `FrOk`'s facts of the frame runs `fa`, by raw comparisons of the values' indices. -/
 def frOkB (y : ℕ) (fa : List (V × List V)) : Bool :=
-  Nat.beq fa.length (3 * y) && fa.all (fun q ↦ Nat.beq q.2.length 13) &&
+  Nat.beq fa.length (3 * y) && fa.all (fun q ↦ Nat.beq q.2.length 12) &&
     natNodupB (((fa.map Prod.snd).flatten).map V.idx)
 
 theorem frOk_of {c : OsCfg} (h : frOkB c.yrLevel (frAt (osBodyA c)) = true) : FrOk c := by

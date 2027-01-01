@@ -76,7 +76,7 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < lit% columnCountW) (hcp :
     {v : Sym} {kc : Nat} {Q : MachineState → Prop} (hk : ds.IsInfixAt Host.prog kc) {o : Int}
     (ho : o = (8 * j : Nat)) (hx : exec ds (colS o) = some (Sy1, x)) (hret : ∀ l, x ≠ .call l)
     (hpc : st.pc = Host.addrOf kc) (hok : AOk slots Sy1 = true)
-    (hw0 : ∀ w ∈ Sy1.mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ lit% (8 * stackedCount) ≤ w.off ∧ w.off + w.n ≤ 792))
+    (hw0 : ∀ w ∈ Sy1.mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ lit% (8 * stackedCount) ≤ w.off ∧ w.off + w.n ≤ 776))
     (hwa : ∀ t < 8, findWrite 0 (lit% (8 * stackedCount) + t) Sy1.mem = some (v, t))
     (hwb : ∀ t < 8, findWrite 0 t Sy1.mem = some (.load 1 0 8, t))
     (h14 : Sy1.reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)))
@@ -89,20 +89,20 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < lit% columnCountW) (hcp :
   have hrsp := hF.rsp
   set q0 := (below c).length with hq0
   have hjlt : q0 < lit% stackedCount := below_length_lt hc hblk
-  have hpt := hF.part (o := 16 + 8 * q0) (l := 792) hb (by omega)
+  have hpt := hF.part (o := 16 + 8 * q0) (l := 776) hb (by omega)
   have hkr : NativeRustcVm.Mapped m0.dmem (kk m0 + BitVec.ofNat 64 (8 * c)) 8 :=
     mapped_off (N := lit% kappasBytes) hF.kr.1 (by omega)
   have hkn : (kk m0).toNat + lit% kappasBytes ≤ 2 ^ 64 := hF.kr.2
   have hknw : NativeRustcVm.NoWrap (kk m0 + BitVec.ofNat 64 (8 * c)) 8 := by
     unfold NativeRustcVm.NoWrap; rw [toNat_off (by omega)]; omega
-  have hko : NativeRustcVm.Apart (off (fb m0) (16 + 8 * q0)) 792
+  have hko : NativeRustcVm.Apart (off (fb m0) (16 + 8 * q0)) 776
       (kk m0 + BitVec.ofNat 64 (8 * c)) 8 := by
-    have := hF.part_apart_off (o := 16 + 8 * q0) (l := 792) (by omega) hF.ko
+    have := hF.part_apart_off (o := 16 + 8 * q0) (l := 776) (by omega) hF.ko
     unfold NativeRustcVm.Apart at this ⊢
     rw [kappasBytes_eq, hF.off_toNat (by omega)] at this
     rw [hF.off_toNat (by omega), toNat_off (by omega)]
     omega
-  let env := Env.ofMachine st.data [(off (fb m0) (16 + 8 * q0), 792),
+  let env := Env.ofMachine st.data [(off (fb m0) (16 + 8 * q0), 776),
     (kk m0 + BitVec.ofNat 64 (8 * c), 8)] (fun _ ↦ 0) 0
   have hwf : env.WF := Env.wf_of ⟨⟨hpt.1, hpt.2⟩, ⟨Mapped.keeps hkr hb.fr.kept, hknw⟩, trivial⟩
     (List.pairwise_pair.mpr hko)
@@ -125,7 +125,7 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < lit% columnCountW) (hcp :
   have hok' := hok
   simp only [AOk, Bool.and_eq_true] at hok'
   have hw1 : ∀ q, Written env Sy1 q →
-      ∃ x, (x < 8 ∨ lit% (8 * stackedCount) ≤ x ∧ x < 792) ∧ q = off (off (fb m0) (16 + 8 * q0)) x :=
+      ∃ x, (x < 8 ∨ lit% (8 * stackedCount) ≤ x ∧ x < 776) ∧ q = off (off (fb m0) (16 + 8 * q0)) x :=
     fun q h ↦ by
       obtain ⟨w, hw, b, sz, hb', x, hx1, hx2, rfl⟩ := written_off hwf h
       obtain ⟨hr0, hwo⟩ := hw0 w hw
@@ -134,18 +134,18 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < lit% columnCountW) (hcp :
         Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact ⟨x, by omega, rfl⟩
-  have hb1 : B m0 8 st1.data := hb.of_written hF.stack (by decide) hwf hm1 hok (L := 4464)
+  have hb1 : B m0 8 st1.data := hb.of_written hF.stack (by decide) hwf hm1 hok (L := 4384)
     (by decide) slots_ge slots_le fun q h ↦ by
       obtain ⟨x, hx, rfl⟩ := hw1 q h
-      have hx' : x < 792 := by omega
+      have hx' : x < 776 := by omega
       rw [off_off]
       exact Or.inr (hF.part_low (o := 16 + 8 * q0 + x) (l := 1) (by omega)
         (inRange_off_self (b := off (fb m0) (16 + 8 * q0 + x)) (N := 1) (j := 0) (by omega)
           (by omega) |> fun h ↦ by rwa [off_zero] at h))
   -- the new words
-  have new1 : WordAt st1.data.dmem (off (fb m0) (800 + 8 * q0)) c.toUInt64 := by
+  have new1 : WordAt st1.data.dmem (off (fb m0) (784 + 8 * q0)) c.toUInt64 := by
     have := wordAt_write hm1 (r := 0) (o := lit% (8 * stackedCount)) rfl (by omega) hwa
-    rwa [off_off, show 16 + 8 * q0 + lit% (8 * stackedCount) = 800 + 8 * q0 by omega, u64_of (hv env rfl)] at this
+    rwa [off_off, show 16 + 8 * q0 + lit% (8 * stackedCount) = 784 + 8 * q0 by omega, u64_of (hv env rfl)] at this
   have new2 : WordAt st1.data.dmem (off (fb m0) (16 + 8 * q0)) (κ m0 c).toUInt64 := by
     have := wordAt_write hm1 (r := 0) (o := 0) rfl (by omega) (fun t ht ↦ by simpa using hwb t ht)
     rw [off_zero] at this
@@ -158,7 +158,7 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < lit% columnCountW) (hcp :
       toUInt64_toNat']
   -- the old words, kept
   have keep : ∀ {o : Nat} {v : UInt64}, (o + 8 ≤ 16 + 8 * q0 ∨
-      (24 + 8 * q0 ≤ o ∧ o + 8 ≤ 800 + 8 * q0)) → o < 4464 →
+      (24 + 8 * q0 ≤ o ∧ o + 8 ≤ 784 + 8 * q0)) → o < 4384 →
       WordAt st.data.dmem (off (fb m0) o) v → WordAt st1.data.dmem (off (fb m0) o) v := by
     intro o v ho ho' h
     refine bytesAt_congr h fun i hi ↦ ?_
@@ -167,7 +167,7 @@ theorem append (hF : Facts m0) {c p j : Nat} (hc : c < lit% columnCountW) (hcp :
     refine hm1.get?_mem0 hwf fun hw ↦ ?_
     obtain ⟨x, hx, he⟩ := hw1 _ hw
     rw [off_off] at he
-    have := off_inj (b := fb m0) (N := 4520) hF.fnw (by omega) (by omega) he
+    have := off_inj (b := fb m0) (N := 4440) hF.fnw (by omega) (by omega) he
     omega
   have hbl : below (c + 1) = below c ++ [c] := by rw [below_succ, hblk]; rfl
   have hK' := fun r (hr : r ∈ [Reg64.rcx, .rax, .rbx, .rbp, .r12, .r15]) ↦ kreg hm1 hK hr
@@ -241,7 +241,7 @@ theorem turn1a (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% col
   simp only [PcOk] at hpc2
   obtain ⟨-, hno2⟩ := pc_of (P := ¬ (below c).length < lit% stackedCount) hpc2 (by
     rw [SBool.eval, ult_eval, decide_not]
-    have e : ((Sym.reg .r14).eval (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat =
+    have e : ((Sym.reg .r14).eval (frameEnv m0 st1.data 4432 [] (fun _ ↦ 0) 0)).toNat =
       (below c).length := hI1.r14
     rw [e]; rfl)
   -- `b7`: appended
@@ -278,17 +278,17 @@ theorem turn1b (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c + 1 < lit%
   have hI2 : I1 m0 (c + 1) c st2.data := hI1.of hb2 hd2 fun r hr ↦ kreg hm2 hK9 hr
   have hn := below_length_lt hc hblk
   simp only [PcOk] at hpc2
-  obtain ⟨-, hno2⟩ := pc_of (P := 97 < (below (c + 1)).length) hpc2 (by
-    have e : ((Sym.reg .r14).eval (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat =
+  obtain ⟨-, hno2⟩ := pc_of (P := 95 < (below (c + 1)).length) hpc2 (by
+    have e : ((Sym.reg .r14).eval (frameEnv m0 st1.data 4432 [] (fun _ ↦ 0) 0)).toNat =
       (below (c + 1)).length := hI1.r14
-    have e105 : ((Sym.lit 97).eval (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat = 97 := rfl
+    have e105 : ((Sym.lit 95).eval (frameEnv m0 st1.data 4432 [] (fun _ ↦ 0) 0)).toNat = 95 := rfl
     simp only [SBool.eval]
-    rw [show CmpOp.apply .ult .W64 ((Sym.reg .r14).eval _) ((Sym.lit 97).eval _) =
-        decide ((below (c + 1)).length < 97) from
-        (ult_eval _ (.reg .r14) (.lit 97)).trans (by rw [e, e105]),
-      show CmpOp.apply .eq .W64 ((Sym.reg .r14).eval _) ((Sym.lit 97).eval _) =
-        decide ((below (c + 1)).length = 97) from
-        (eq_eval _ (.reg .r14) (.lit 97)).trans (by rw [e, e105]),
+    rw [show CmpOp.apply .ult .W64 ((Sym.reg .r14).eval _) ((Sym.lit 95).eval _) =
+        decide ((below (c + 1)).length < 95) from
+        (ult_eval _ (.reg .r14) (.lit 95)).trans (by rw [e, e105]),
+      show CmpOp.apply .eq .W64 ((Sym.reg .r14).eval _) ((Sym.lit 95).eval _) =
+        decide ((below (c + 1)).length = 95) from
+        (eq_eval _ (.reg .r14) (.lit 95)).trans (by rw [e, e105]),
       Bool.eq_iff_iff]
     simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq]
     omega)
@@ -326,7 +326,7 @@ theorem l1 (hp : Placed code k) (hF : Facts m0) {c : Nat} (hc : c < lit% columnC
   have he := hI.even
   have hle := hI.le
   have vax : ((Sym.bin .add .W64 (.lit 18446744073709551600) (.reg .rax)).eval
-      (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) 0)).toNat = lit% kappasBytes - 8 * (c + 2) := by
+      (frameEnv m0 st.data 4432 [] (fun _ ↦ 0) 0)).toNat = lit% kappasBytes - 8 * (c + 2) := by
     show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (reg st.data .rax)).toNat = _
     rw [addM16_eval (by rw [hI.rax]; omega), hI.rax]; omega
   have hI1 : I1 m0 (c + 2) (c + 2) st1.data :=

@@ -180,7 +180,6 @@ def mDefAtoms : List Atom :=
     .const (.n (val% «main» "da_cap0")) (word 0 0),
     .const (.n (val% «main» "da_cap1")) (word 0 0),
     .const (.n (val% «main» "da_cap2")) (word 0 0),
-    .const (.n (val% «main» "da_cap3")) (word 0 0),
     .mul (.n (val% «main» "child_pi_size")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")),
     .mul (.n (val% «main» "child_fresh_size~0")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")),
     .mul (.n (val% «main» "child_fresh_size~1")) (.n (val% «main» "child_fresh_size~0")) (.n (val% «main» "meta[9]")),

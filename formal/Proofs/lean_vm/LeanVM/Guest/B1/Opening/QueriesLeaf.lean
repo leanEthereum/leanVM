@@ -98,14 +98,14 @@ theorem getD_padCells_leaf {s : Oq} (hL : LeafShape s) (cells : List E)
 
 /-! ## The chain -/
 
-theorem cellsOf_block (f g : ℕ → V) (c : Fin 13) :
-    cellsOf ((((List.range 9).map f) ++ ((List.range 4).map g)).map σ) c =
+theorem cellsOf_block (f g : ℕ → V) (c : Fin 12) :
+    cellsOf ((((List.range 9).map f) ++ ((List.range 3).map g)).map σ) c =
       if c.val < 9 then σ (f c.val) else σ (g (c.val - 9)) := by
   fin_cases c <;> simp [cellsOf, List.range_succ]
 
 /-- The zero/padding run's cells `1` to `4`, the zero capacity. -/
-theorem capacity_range (pr : ℕ) : ([.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] : List V) =
-    (List.range 4).map fun c ↦ V.n (pr + 1 + c) := by simp [List.range_succ, Nat.add_assoc]
+theorem capacity_range (pr : ℕ) : ([.n (pr + 1), .n (pr + 2), .n (pr + 3)] : List V) =
+    (List.range 3).map fun c ↦ V.n (pr + 1 + c) := by simp [List.range_succ, Nat.add_assoc]
 
 theorem getD_map_range {f : ℕ → V} {N c : ℕ} (h : c < N) :
     (((List.range N).map f).map σ).getD c 0 = σ (f c) := by
@@ -126,20 +126,20 @@ theorem mem_oqLeafT {s : Oq} {pk : ℕ → ℕ} {h pr kL k : ℕ} (hk : k < s.B)
     (ha : Stmt.atom a ∈ oqBlockT s pk h pr kL k) : Stmt.atom a ∈ oqLeafT s pk h pr kL :=
   List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩, ha⟩
 
-theorem keccakOutCount_oq (s : Oq) (k : ℕ) : keccakOutCount (absorbFlags 8 s.B k) = oqOutN s k := by
+theorem keccakOutCount_oq (s : Oq) (k : ℕ) : keccakOutCount (absorbFlags 7 s.B k) = oqOutN s k := by
   unfold absorbFlags oqOutN keccakOutCount; split <;> simp
 
 /-- The words block `k` of the leaf hash reads. -/
 def oqIns (s : Oq) (pk : ℕ → ℕ) (h pr kL k : ℕ) : List V :=
-  if k = 0 then ((List.range 9).map fun c ↦ V.n (halfWord s.B pk h 0 c)) ++ (List.range 4).map fun c ↦ V.n (pr + 1 + c)
-  else ((List.range 9).map fun c ↦ V.n (oqIn s kL k c)) ++ (List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))
+  if k = 0 then ((List.range 9).map fun c ↦ V.n (halfWord s.B pk h 0 c)) ++ (List.range 3).map fun c ↦ V.n (pr + 1 + c)
+  else ((List.range 9).map fun c ↦ V.n (oqIn s kL k c)) ++ (List.range 3).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))
 
 /-- The words block `k` of the leaf hash writes. -/
 def oqOuts (s : Oq) (kL k : ℕ) : List V := (List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)
 
 /-- Block `k` of the leaf hash ends in its `KECCAK`. -/
 theorem mem_oqBlockT_keccak (s : Oq) (pk : ℕ → ℕ) (h pr kL k : ℕ) :
-    Stmt.atom (.keccak (oqIns s pk h pr kL k) (oqOuts s kL k) (absorbFlags 8 s.B k)) ∈ oqBlockT s pk h pr kL k := by
+    Stmt.atom (.keccak (oqIns s pk h pr kL k) (oqOuts s kL k) (absorbFlags 7 s.B k)) ∈ oqBlockT s pk h pr kL k := by
   unfold oqBlockT oqIns oqOuts
   split
   · subst_vars
@@ -166,7 +166,7 @@ theorem oqIns_eq {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ} {
     (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk h pr kL → a.Holds rd σ)
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
     (hcl : cs.length = s.ncells) (hpk : ∀ j < s.ncells, σ (.n (pk j)) = cs.getD j 0) {k : ℕ} (hk : k < s.B)
-    (c : Fin 13) :
+    (c : Fin 12) :
     cellsOf ((oqIns s pk h pr kL k).map σ) c =
       (if k = 0 then 0 else ((oqOuts s kL (k - 1)).map σ).getD c 0) + if c.val < 9 then
         chainWord (padCells cs (16 * s.ncells)) (fun j ↦ σ (.n (h + 4 * j))) (fun j ↦ σ (.n (h + 4 * j + 1))) s.B k c
@@ -193,7 +193,7 @@ theorem oqIns_eq {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ} {
       exact hword _ hc (by omega)
     · exact hz _ (by omega)
   · have hk0 : k ≠ 0 := by omega
-    have hN : oqOutN s (k - 1) = 13 := by rw [oqOutN, ite_eq_right (by omega)]
+    have hN : oqOutN s (k - 1) = 12 := by rw [oqOutN, ite_eq_right (by omega)]
     have hout : ((oqOuts s kL (k - 1)).map σ).getD c 0 = σ (.n (oqOut s kL (k - 1) c)) := by
       rw [oqOuts, hN]; exact getD_map_range c.isLt
     rw [oqIns, ite_eq_right hk0, cellsOf_block, ite_eq_right hk0, hout]
@@ -238,7 +238,7 @@ theorem oqIns_eq {s : Oq} (hs : s.RowShape) {pk : ℕ → ℕ} {h pr kL : ℕ} {
 /-- The leaf hash's blocks hold. -/
 theorem oqLeaf_keccak {s : Oq} {pk : ℕ → ℕ} {h pr kL k : ℕ} (hk : k < s.B)
     (hA : ∀ a, Stmt.atom a ∈ oqLeafT s pk h pr kL → a.Holds rd σ) :
-    KeccakHolds (absorbFlags 8 s.B k) ((oqIns s pk h pr kL k).map σ) ((oqOuts s kL k).map σ) :=
+    KeccakHolds (absorbFlags 7 s.B k) ((oqIns s pk h pr kL k).map σ) ((oqOuts s kL k).map σ) :=
   (hA _ (mem_oqLeafT hk (mem_oqBlockT_keccak ..))).2.2
 
 /-- **The leaf hash is a chain over the row's padded cells `cs`**, with the padding run `1, 0, 0, 0, 0` at `pr` and the

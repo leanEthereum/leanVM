@@ -91,7 +91,7 @@ def OpW (I : Inst) (Ψ : ℕ → E) : LOp → Prop
         rd ((fw I Ψ p).limb 0 * addressOfIndex off) = some (fw I Ψ d))
   | .jump oc od of => fw I Ψ oc = 0 ∧ IsInK (fw I Ψ od) ∧ IsInK (fw I Ψ of)
   | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
-      KeccakHolds f ((List.range 13).map fun c => fw I Ψ (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c))
+      KeccakHolds f ((List.range 12).map fun c => fw I Ψ (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c))
         ((List.range (keccakOutCount f)).map fun k => fw I Ψ (out + k))
   | .slot _ _ _ => False
   | .mulNextFrame _ _ _ => False

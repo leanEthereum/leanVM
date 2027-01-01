@@ -44,8 +44,8 @@ private theorem slot_bound (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
 theorem table_terms_ok (h : Pre L rows bl Fm SL m0) {m : MachineData} {V D} {Nc g : Nat}
     (hs : St m0 (outs m0) V D 0 m) (hle : F+Nc ≤ N) (hg : g ≤ lit% formCap) :
     InOk m (off (reg m0 .rdx) 8) (termBytes*g) Nc :=
-  hs.inOk h hle (table_in_prefix (table_in_slice h.scratchOk (l := 21664) (by decide) (by decide))
-    (by change 32*g ≤ 21664; omega))
+  hs.inOk h hle (table_in_prefix (table_in_slice h.scratchOk (l := 20000) (by decide) (by decide))
+    (by change 32*g ≤ 20000; omega))
 
 /-- **`b17` and `b18`**: update the form for this owner and side. -/
 theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
@@ -154,9 +154,9 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hap : Apart p formBufBytes (off (reg m0 .rdx) 8) (termBytes*g.size) := by
     have hb : Apart (reg m0 .rdx) formBufBytes p formBufBytes :=
       apart_sub (Apart.symm' h.formsScratch) h.forms_nw (slot_bound h ho) (by decide)
-    have hb' : Apart p formBufBytes (off (reg m0 .rdx) 8) 21664 :=
-      apart_sub (Apart.symm' hb) h.scratchOk.1.2 (o := 8) (l := 21664) (by decide) (by decide)
-    have hlen' : termBytes*g.size ≤ 21664 := by change 32*g.size ≤ 21664; omega
+    have hb' : Apart p formBufBytes (off (reg m0 .rdx) 8) 20000 :=
+      apart_sub (Apart.symm' hb) h.scratchOk.1.2 (o := 8) (l := 20000) (by decide) (by decide)
+    have hlen' : termBytes*g.size ≤ 20000 := by change 32*g.size ≤ 20000; omega
     exact hb'.imp id (fun h ↦ by omega)
   have hPre : FormBufAddScaledPre f g st.data := by
     refine ⟨hsc.stackOk h le_as, edx, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩

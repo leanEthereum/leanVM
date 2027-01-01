@@ -336,7 +336,7 @@ theorem ofFn_laneK (S : KeccakState) :
   refine Array.ext (by simp) fun l _ _ ↦ ?_
   simp [laneK, Keccak.lane, Array.getD_eq_getD_getElem?]
 
-/-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 25`. -/
+/-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 23`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
     (os : Vector K 9) (o9 oout : K) (f : KeccakFlags) :
     rowIn (powIndex κ) img pc fp c rbc (.keccak os o9 oout f) =

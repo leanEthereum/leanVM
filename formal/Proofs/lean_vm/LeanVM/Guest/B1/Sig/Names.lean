@@ -133,7 +133,7 @@ theorem length_cutValue {cut : ℕ} (h : cut ≤ 20) (ws : List E) : (cutValue c
   · rw [List.length_append, length_firstBytes (by omega), length_firstBytes (by omega)]
     omega
 
-/-- A value is cut nowhere, or where the first word of input layouts `3` to `7` ends. -/
+/-- A value is cut nowhere, or where the first word of input layouts `2` to `6` ends. -/
 theorem streamCut_eq (i : ℕ) : streamCut i = 0 ∨ ∃ p : Fin 5, streamCut i = firstWordBytes p := by
   unfold streamCut
   split_ifs with h
