@@ -73,7 +73,8 @@ theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {
     exact hTt
 
 /-- The plain rounds' frames, over the pack and over the slot. -/
-theorem plain_fs : LeanVM.Guest.Deployed.fs (plainName 4) ≤ lit% vkPlain4W ∧ LeanVM.Guest.Deployed.fs (plainName 6) ≤ lit% vkPlain6W := by
+theorem plain_fs : LeanVM.Guest.Deployed.fs (plainName 4) ≤ lit% vkPlain4W ∧
+    LeanVM.Guest.Deployed.fs (plainName 6) ≤ lit% vkPlain6W := by
   show LeanVM.Guest.Deployed.fs fn_idx% «keccak_plain_rounds__L4» ≤ lit% vkPlain4W ∧
     LeanVM.Guest.Deployed.fs fn_idx% «keccak_plain_rounds__L6» ≤ lit% vkPlain6W
   rw [fs_idx (j := idx% «keccak_plain_rounds__L4») (by decide +kernel),
@@ -118,7 +119,8 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     have hP1 := hKP 1 (by norm_num)
     have hR0 := hKR 0 (by norm_num)
     have hR1 := hKR 1 (by norm_num)
-    have hBs : (D.Bs LeanVM.Guest.Deployed.fs (lit% vkPackW) (lit% vkRemW)).sum = layerWords LeanVM.Guest.Deployed.fs 1 D.ny (lit% vkPackW) (lit% vkRemW) +
+    have hBs : (D.Bs LeanVM.Guest.Deployed.fs (lit% vkPackW) (lit% vkRemW)).sum =
+        layerWords LeanVM.Guest.Deployed.fs 1 D.ny (lit% vkPackW) (lit% vkRemW) +
         11 * layerWords LeanVM.Guest.Deployed.fs 0 D.ny (lit% vkPackW) (lit% vkRemW) + (LeanVM.Guest.Deployed.fs (plainName 4) +
         ((D.nm + 1) * LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» + LeanVM.Guest.Deployed.fs
             (plainName 6))) := by

@@ -134,7 +134,7 @@ theorem keccak256_eq_absorbChunks (data : List UInt8) :
 
 /-! ## The chain of `KECCAK`s -/
 
-/-- The layout block `k` is read in: its parity (`in_odd: k % 2 == 1`). -/
+/-- Whether block `k` is odd: it is read in `cellLayout (inLayout k)`. -/
 def inLayout (k : ℕ) : Bool := k % 2 == 1
 
 /-- Block `k` of cells `P` read from cell `17k / 2` in its layout is bytes `136k` on. -/

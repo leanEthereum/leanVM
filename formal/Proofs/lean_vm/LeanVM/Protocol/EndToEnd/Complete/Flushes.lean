@@ -14,8 +14,8 @@ import CompPoly.Multivariate.Eval
 # The verifier tables are the instance's
 
 Fidelity of the six instruction tables of `crates/verifier/src/layout.rs` (`Flushes`,
-`flushes_arith`, `flushes_set`, `flushes_deref`, `flushes_jump`, `keccak_cell_lanes`,
-`layout_limb`, `flushes_keccak`, `tables`), transcribed as `LeanVM.Protocol.Verifier.tables`,
+`flushes_arith`, `flushes_set`, `flushes_deref`, `flushes_jump`, `selected_word`,
+`flushes_keccak`, `tables`), transcribed as `LeanVM.Protocol.Verifier.tables`,
 against the leanISA instance's opcode tables (`LeanIsa.flushes`, `LeanIsa.counts` at `opIdx t`),
 which are Clean's components through `Component.toM3`. `JUMP`'s two constraints are its last flush
 pair on both sides: the verifier's `Flushes.constraints` and the constraint pair of Clean's `assert`

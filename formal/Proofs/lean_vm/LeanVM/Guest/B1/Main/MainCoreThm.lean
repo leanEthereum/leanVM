@@ -121,7 +121,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   -- an atom of `mDefAtoms`, found by the value it defines
   have mD : ∀ {a : Atom}, defAt mDefAtoms (defIdx a) = some a → a ∈ mDefAtoms := mem_of_defAt
   have gM : ∀ (d x y : ℕ), x < d → y < d → Atom.mul (.n d) (.n x) (.n y) ∈ mDefAtoms →
-      σ (.n d) = σ (.n x) * σ (.n y) := fun d x y hx hy h => good_mul' hx hy (hD _ h)
+      σ (.n d) = σ (.n x) * σ (.n y) := fun d x y hx hy h => good_mulN hx hy (hD _ h)
   have gA : ∀ (d x y : ℕ), Atom.add (.n d) (.n x) (.n y) ∈ mDefAtoms →
       σ (.n d) = σ (.n x) + σ (.n y) := fun d x y h => hD _ h
   have gC : ∀ (d : ℕ) (c : E), Atom.const (.n d) c ∈ mDefAtoms → σ (.n d) = c :=
@@ -277,7 +277,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have c83 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) = word 0 1 := hgA _ (inDa hc1)
   have m84 : σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1")) =
       σ (.n (val% «main» "z")) * σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#0")) :=
-    good_mul' (by norm_num) (by norm_num) (hgA _ (inDa hm1))
+    good_mulN (by norm_num) (by norm_num) (hgA _ (inDa hm1))
   have vtop : σ (.n (val% «main» "top[0]")) = ofK ((m.daR.getD 3 0).limb 2) := by
     have h : σ (.n (val% «main» "top[0]")) = limbAt (σ (.n (val% «main» "s63.t.s1.i0:top_limb.s1#1"))) 0 :=
       (hgA _ (inDa htl) : Good rd mStores (mOrc m) σ mTop) 0 (by decide)
@@ -285,7 +285,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     exact congrArg ofK (mul_y_limb0 _)
   have c86 : σ (.n (val% «main» "z_low~0")) = word 0 0 1 := hgA _ (inDa hc2)
   have m87 : σ (.n (val% «main» "z_low~1")) = σ (.n (val% «main» "z_low~0")) * σ (.n (val% «main» "top[0]")) :=
-    good_mul' (by norm_num) (by norm_num) (hgA _ (inDa hm2))
+    good_mulN (by norm_num) (by norm_num) (hgA _ (inDa hm2))
   have vlow : σ (.n (val% «main» "z_low")) =
       E.ofLimbs ((m.daR.getD 3 0).limb 0) ((m.daR.getD 3 0).limb 1) 0 := by
     rw [(hgA _ (inDa ha) : σ _ = σ _ + σ _), m87, c86, vtop, vz, word_y_sq, top_pin_eq]

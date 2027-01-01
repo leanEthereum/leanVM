@@ -179,9 +179,9 @@ theorem valSeg (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have hτ := h.1
   have g55 : D.σA fs cert rd A fp outs (.n v% "point~0") = word 16 0 :=
     gA (t := .const (.n v% "point~0") (word 16 0)) (rv_mem (by simp [rvList])) rfl
-  have m55 := mulG (by norm_num) (by norm_num)
+  have m55 := good_mulN (by norm_num) (by norm_num)
     (G (t := .mul (.n v% "point") (.n v% "rho") (.n v% "point~0")) (rv_mem (by simp [rvList])) rfl)
-  have m56 := mulG (by norm_num) (by norm_num)
+  have m56 := good_mulN (by norm_num) (by norm_num)
     (G (t := .mul (.n v% "segment") (.n v% "point") (.n v% "pack_g")) (rv_mem (by simp [rvList])) rfl)
   rw [m56, m55, g55, σA_params.2.2.2.1, val11 h, word_16, mul_assoc, ← pow_add,
     show 4 + (D.τ - 4) = D.τ by omega, ptr_mul_gen_pow]
@@ -191,13 +191,13 @@ theorem valOpened (h : D.Ok) (_hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n v% "opened") = ptr (vkB53 fs fp + 5 * D.nm) := by
   have G : ∀ {t : Atom}, Stmt.atom t ∈ vkT → pinB (.atom t) = false →
       Good rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) t := fun ht hp ↦ σA_good ht hp
-  have m715 := mulG (by norm_num) (by norm_num)
+  have m715 := good_mulN (by norm_num) (by norm_num)
     (G (t := .mul (.n v% "opened~0") (.n v% "pack_g") (.n v% "pack_g")) (rv_mem (by simp [rvList])) rfl)
-  have m716 := mulG (by norm_num) (by norm_num)
+  have m716 := good_mulN (by norm_num) (by norm_num)
     (G (t := .mul (.n v% "opened~1") (.n v% "opened~0") (.n v% "opened~0")) (rv_mem (by simp [rvList])) rfl)
-  have m717 := mulG (by norm_num) (by norm_num)
+  have m717 := good_mulN (by norm_num) (by norm_num)
     (G (t := .mul (.n v% "opened~2") (.n v% "opened~1") (.n v% "pack_g")) (rv_mem (by simp [rvList])) rfl)
-  have m718 := mulG (by norm_num) (by norm_num)
+  have m718 := good_mulN (by norm_num) (by norm_num)
     (G (t := .mul (.n v% "opened") (.n v% "rounds") (.n v% "opened~2")) (rv_mem (by simp [rvList])) rfl)
   have e53 : D.σA fs cert rd A fp outs (.n v% "rounds") = ptr (vkB53 fs fp) := by
     rw [σA_allocDyn (n := 52) (rv_mem (by simp [rvList])), w53]
@@ -221,7 +221,7 @@ theorem valStepPt (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) {s : 
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
   have e0 := rec_val h hc h1 (by omega) (by norm_num : 2 < 22) (stepCore_mem h1 h2 m0)
     (not_mem_of_noneIn hk.1 _ (List.mem_cons_self ..))
-  have m := mulG (by omega) (by omega) (G (stepCore_mem h1 h2 m1) (by simp [pinB]))
+  have m := good_mulN (by omega) (by omega) (G (stepCore_mem h1 h2 m1) (by simp [pinB]))
   rw [m, e0, val11 h]
   exact ptr_mul_gen_pow (layBase fs fps (s - 1)) (D.τ - 4)
 
@@ -249,7 +249,7 @@ theorem valLastPt (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
       Good rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) t := fun ht hp ↦ σA_good ht hp
   have e := rec_val (d := v% "last_point") (s := 12) (i := 2) h hc (by norm_num) (by norm_num) (by norm_num)
     (rv_mem (by simp [rvList])) (not_mem_of_noneIn rv_st _ (by simp))
-  have m := mulG (by norm_num) (by norm_num)
+  have m := good_mulN (by norm_num) (by norm_num)
     (G (t := .mul (.n v% "last_seg") (.n v% "last_point") (.n v% "pack_g")) (rv_mem (by simp [rvList])) rfl)
   rw [m, e, val11 h]
   exact ptr_mul_gen_pow (layBase fs fps 11) (D.τ - 4)

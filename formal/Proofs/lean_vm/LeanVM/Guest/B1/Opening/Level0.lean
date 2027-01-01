@@ -31,7 +31,7 @@ cells, its first `n`.
 
 * `l0Leaf_tops`: the hinted cells' top limbs are zero, an odd count's last cell is in `K`;
   `l0Leaf_sound`: the leaf hash's digest is `merkleLeafDigest` of the leaf. Block `k` of the hash adds
-  to the state before it the padded message cells of `l0Cs` (`l0In_val`, from `l0Pad_vals`).
+  to the state before it the padded message cells of `l0Cs` (`l0Pad_vals`).
 * `conj_sound`: `conjugate`'s value, its hinted limbs pinned; `l0Dot_sound`: a dot product of the cells;
   `l0Fold_sound`: the fold's value is `foldRow` of the leaf's lanes (`lanesOf 0 6`) at the level's
   challenges, where the loaded words are their weights (`foldRow_eq_cells`).

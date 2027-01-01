@@ -132,7 +132,8 @@ theorem vt_epcOk' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : 
     .free (exactFreeG_of_callee (j := idx% «verify_tables») (by decide +kernel))
   have m0 : (H.ownJ fs fp lit% (vtOwnZ + 3), H.ownW0 B lit% (vtOwnZ + 3)) ∈ L := List.mem_cons_self
   have m1 : (B.chi, H.chiW) ∈ L := List.mem_cons_of_mem _ List.mem_cons_self
-  have m2 : (H.ownJ fs fp lit% (vtOwnZ + 2), H.ownW0 B lit% (vtOwnZ + 2)) ∈ L := List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have m2 : (H.ownJ fs fp lit% (vtOwnZ + 2), H.ownW0 B lit% (vtOwnZ + 2)) ∈ L :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have m3 : (H.ownJ fs fp 16, H.point.map (1 + ·)) ∈ L :=
     List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have w130 : H.ownW0 B lit% (vtOwnZ + 3) = ((List.range (H.n + 1)).map (prefixProd 1 H.chiW ((H.point.map (1 + ·)).take H.n))).take 35 ++

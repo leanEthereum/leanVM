@@ -64,7 +64,7 @@ theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
     fun d e hd ↦ gd (.const (.n d) e) hd rfl
   have mul : ∀ d x y, Stmt.atom (.mul (.n d) (.n x) (.n y)) ∈ vkBitsT → x < d → y < d →
       σ (.n d) = σ (.n x) * σ (.n y) := fun d x y hd hx hy ↦
-    mulG hx hy (gd _ hd (by simp [pinB]; omega))
+    good_mulN hx hy (gd _ hd (by simp [pinB]; omega))
   have add : ∀ d x y, Stmt.atom (.add (.n d) (.n x) (.n y)) ∈ vkBitsT →
       σ (.n d) = σ (.n x) + σ (.n y) := fun d x y hd ↦ gd (.add (.n d) (.n x) (.n y)) hd rfl
   have c10 := cst 10 (word 8070450532247928836 0) (by simp [vkBitsT])
@@ -168,19 +168,19 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
     (fun s hs hp ↦ hg s (by simp only [vkHeadT, List.mem_append]; tauto) hp) h2 hbits
   -- the rounds
   have c48 : σ (.n v% "rounds~0") = word 2 0 := gx (.const (.n v% "rounds~0") _) (by simp [vkRoundsT])
-  have m49 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~1") (.n v% "pack_g") (.n v% "rounds~0"))
+  have m49 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~1") (.n v% "pack_g") (.n v% "rounds~0"))
       (by simp [vkRoundsT]))
-  have m50 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~2") (.n v% "rounds~1") (.n v% "rounds~1"))
+  have m50 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~2") (.n v% "rounds~1") (.n v% "rounds~1"))
       (by simp [vkRoundsT]))
-  have m51 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~3") (.n v% "rounds~2") (.n v% "rounds~2"))
+  have m51 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~3") (.n v% "rounds~2") (.n v% "rounds~2"))
       (by simp [vkRoundsT]))
-  have m52 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1"))
+  have m52 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1"))
       (by simp [vkRoundsT]))
   -- the point and the segment
   have c54 : σ (.n v% "point~0") = word 16 0 := gx (.const (.n v% "point~0") _) (by simp [vkSegT])
-  have m55 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "point") (.n v% "rho") (.n v% "point~0"))
+  have m55 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "point") (.n v% "rho") (.n v% "point~0"))
       (by simp [vkSegT]))
-  have m56 := mulG (by norm_num) (by norm_num) (gx (.mul (.n v% "segment") (.n v% "point") (.n v% "pack_g"))
+  have m56 := good_mulN (by norm_num) (by norm_num) (gx (.mul (.n v% "segment") (.n v% "point") (.n v% "pack_g"))
       (by simp [vkSegT]))
   have h56 : σ (.n v% "segment") = σ (.n v% "rho") * gen ^ τ := by
     rw [m56, m55, c54, h11, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by norm_num), mul_assoc,
@@ -213,7 +213,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n v% "seg_run") (.n v% "seg_run[1]") v% "seg_r~0" → Good rd vkSt w σ x :=
     fun x hx ↦ gx x (by simp [vkSegT, hx])
   have c80 : σ (.n v% "seg_r~0") = word 0 0 1 := gc (.const (.n v% "seg_r~0") _) (by simp [challengeT])
-  have m81 := mulG (by norm_num) (by norm_num) (gc (.mul (.n v% "seg_r~1") (.n v% "seg_r~0") (.n v% "seg_run[1]"))
+  have m81 := good_mulN (by norm_num) (by norm_num) (gc (.mul (.n v% "seg_r~1") (.n v% "seg_r~0") (.n v% "seg_run[1]"))
       (by simp [challengeT]))
   have a82 : σ (.n v% "seg_r") = σ (.n v% "seg_run") + σ (.n v% "seg_r~1") := gc
       (.add (.n v% "seg_r") (.n v% "seg_run") (.n v% "seg_r~1")) (by simp [challengeT])

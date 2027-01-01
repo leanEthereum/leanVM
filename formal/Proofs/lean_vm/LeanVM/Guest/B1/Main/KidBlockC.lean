@@ -84,7 +84,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Cor
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (good_mul good_load)
+open LeanVM.Guest.B1.Da (good_load)
 open LeanVM.Guest.B1 (LowDef)
 
 @[expose] public section
@@ -202,7 +202,7 @@ theorem kidSt_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   have p13 : σ (.n (val% «main_loop7» "da_digests")) = dadig := par 10 (by omega)
   have p16 : σ (.n (val% «main_loop7» "child_pi")) = cpi := par 13 (by omega)
   have mul' : ∀ {d x y : ℕ}, x < d → y < d → decide (Atom.mul (.n d) (.n x) (.n y) ∈ atomsIn kidStPre) = true →
-      σ (.n d) = σ (.n x) * σ (.n y) := fun hx hy h => good_mul hx hy (hmem _ h)
+      σ (.n d) = σ (.n x) * σ (.n y) := fun hx hy h => good_mulN hx hy (hmem _ h)
   have aBase : σ (.n (val% «main_loop7» "base~0")) = written * gen ^ c := by
     rw [mul' (d := (val% «main_loop7» "base~0")) (x := (val% «main_loop7» "written")) (y := (val% «main_loop7» "xc")) (by omega) (by omega) (by decide +kernel), p2, e0]
   have hSb : Atom.load (.n (val% «main_loop7» "base")) (.n (val% «main_loop7» "base~0")) 0 ∉ kidStS := by decide

@@ -371,7 +371,8 @@ theorem packRem_it (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
       σ (.n 70) = gen ^ k * gen ∧ σ (.n 56) = ptr (fp + cert f (.n lit% remRunV)) ∧
       ∀ q ∈ packRemPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
         (RegionL (D.packLin first fs cert f lit% remRunV rb bpp bcur b (D.y / 8) (D.y % 8) k a fp) i ∨
-          RegionL [(fp + cert f (.n lit% remRunV), cellsList (D.run first (D.recK (D.y / 8 + (k + 1)))).2.state)] i) := by
+          RegionL [(fp + cert f (.n lit% remRunV),
+            cellsList (D.run first (D.recK (D.y / 8 + (k + 1)))).2.state)] i) := by
   have hy : D.y = D.c.point.length := rfl
   obtain ⟨hrec, hpa, hpp, hxs, hpt⟩ := packLin_facts hL
   have e0 : loopRp fs cert f lit% remRunV (D.y / 8) k a fp (D.y / 8 + k) = ptr a := by simp [loopRp]

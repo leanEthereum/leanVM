@@ -213,13 +213,13 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   have g' : ∀ a, Stmt.atom a ∈ vkRoundsT → pinB (.atom a) = false → Good rd vkSt (D.w fs cert fp outs) σ a :=
     fun a ha hp ↦ gd _ (mem_vkT_head (List.mem_append_left _ (List.mem_append_right _ ha))) hp
   have c48 : σ (.n v% "rounds~0") = word 2 0 := g' (.const (.n v% "rounds~0") _) (by simp [vkRoundsT]) rfl
-  have m49 := mulG (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~1") (.n v% "pack_g") (.n v% "rounds~0"))
+  have m49 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~1") (.n v% "pack_g") (.n v% "rounds~0"))
       (by simp [vkRoundsT]) rfl)
-  have m50 := mulG (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~2") (.n v% "rounds~1") (.n v% "rounds~1"))
+  have m50 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~2") (.n v% "rounds~1") (.n v% "rounds~1"))
       (by simp [vkRoundsT]) rfl)
-  have m51 := mulG (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~3") (.n v% "rounds~2") (.n v% "rounds~2"))
+  have m51 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~3") (.n v% "rounds~2") (.n v% "rounds~2"))
       (by simp [vkRoundsT]) rfl)
-  have m52 := mulG (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1"))
+  have m52 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1"))
       (by simp [vkRoundsT]) rfl)
   have e49 : σ (.n v% "rounds~1") = gen ^ D.ny := by
     rw [m49, h11, c48, word_gen, ← pow_succ, show D.τ - 4 + 1 = D.ny by simp only [ny]; omega]

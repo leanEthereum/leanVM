@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.LeanPcs.LeafPlaced
 public import LeanVM.Guest.B1.LeanPcs.LevelParts
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.Basic
 
 /-!
 # `lean_pcs_queries`, placed as a leaf of the tree's shape
@@ -150,7 +151,7 @@ theorem flatMap_zipIdx {α β : Type} [Inhabited α] (f : α × ℕ → List β)
   | a :: l, k0 => by
     rw [List.zipIdx_cons, List.flatMap_cons, List.length_cons, List.range'_succ,
       List.flatMap_cons, flatMap_zipIdx f l (k0 + 1), Nat.sub_self]
-    refine congrArg (f (a, k0) ++ ·) (flatMap_congr_mem fun k hk ↦ ?_)
+    refine congrArg (f (a, k0) ++ ·) (List.flatMap_congr fun k hk ↦ ?_)
     have : k0 + 1 ≤ k := (List.mem_range'_1.mp hk).1
     rw [show k - k0 = (k - (k0 + 1)) + 1 by omega]
     rfl
@@ -179,7 +180,7 @@ theorem lvlOf_pops (depth : ℕ) (hd : depth - Prover.leanPcsCapDepth depth = qw
         Prover.leanPcsQueryPushes (depth - Prover.leanPcsCapDepth depth)
           ((Prover.leanPcsOpenedQueries openings).map (·.1.leafIndex)) x.2 x.1 := by
   rw [flatMap_zipIdx, opened_length, hd, Lvl.popsFrom, lvlOf_length, Nat.sub_zero]
-  refine flatMap_congr_mem fun k hk ↦ ?_
+  refine List.flatMap_congr fun k hk ↦ ?_
   have hk' : k < openings.length := by simpa using (List.mem_range'_1.mp hk).2
   rw [Nat.sub_zero]
   exact lvlOf_iterPops hk'

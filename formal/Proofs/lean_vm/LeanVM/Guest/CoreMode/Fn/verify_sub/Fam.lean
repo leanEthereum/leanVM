@@ -92,9 +92,9 @@ def vsTop : CIdx → Option ℕ
 def vsRoom (q : CRun) : Option ℕ :=
   (vsExt q.base.bases).bind fun t ↦ (vsTop q.hi).map fun H ↦ q.base.off + t + q.stride * (H - 1)
 
-/-- **`verify_sub`'s exponent family**: an order its bounds decide (`vsLt`), a read less than `vsCursRoom` words past a cursor
-inside its stream, a run within `vsCursRoom` words past a cursor inside it (`vsRoom`), each under branch conditions too
-(`EndExec.vsExp_inst`). -/
+/-- **`verify_sub`'s exponent family**: an order its bounds decide (`vsLt`), a read less than `vsCursRoom` words past a
+cursor inside its stream, a run within `vsCursRoom` words past a cursor inside it (`vsRoom`), each under branch
+conditions too (`EndExec.vsExp_inst`). -/
 def vsExp (fn : Fn) : CRes → Bool
   | .lt a b => fn.id == fn_idx% «verify_sub» && vsLt a b
   | .sub c q => fn.id == fn_idx% «verify_sub» && decide (q = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) &&

@@ -29,6 +29,7 @@ public import Spec.Prover.Prove
 public import LeanVM.Prover.Witness
 import LeanVM.Prover.Ntt
 import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.Basic
 
 /-!
 # The executable prover is the specification's honest prover
@@ -112,19 +113,12 @@ theorem toList_stackA (sizes : List ℕ) (tab : ℕ → Array E) (D : ℕ) :
   rw [stackA, Array.toList_append, hb, Array.toList_replicate, ← Array.length_toList, hb]
   rfl
 
-theorem flatMap_congr' {f g : ℕ → List E} : ∀ {l : List ℕ}, (∀ b ∈ l, f b = g b) →
-    l.flatMap f = l.flatMap g
-  | [], _ => rfl
-  | a :: l, h => by
-    rw [List.flatMap_cons, List.flatMap_cons, h a (by simp),
-      flatMap_congr' fun b hb ↦ h b (by simp [hb])]
-
 /-- Leaves of blocks equal on the blocks are equal. -/
 theorem stackLeaves_congr {sizes : List ℕ} {tabs tabs' : ℕ → List E} (D : ℕ)
     (h : ∀ b < sizes.length, tabs b = tabs' b) :
     stackLeaves sizes tabs D = stackLeaves sizes tabs' D := by
   have hf : (stackOrder sizes).flatMap tabs = (stackOrder sizes).flatMap tabs' :=
-    flatMap_congr' fun b hb ↦ h b (mem_stackOrder.mp hb)
+    List.flatMap_congr fun b hb ↦ h b (mem_stackOrder.mp hb)
   rw [stackLeaves, stackLeaves, hf]
 
 /-! ### Powers -/

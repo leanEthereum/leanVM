@@ -44,8 +44,8 @@ a `keccak` whose output lands on it are assertions about one word.
   `Cmd.ifNz c [] [Cmd.call f R args []]`, a `match` of calls a `Cmd.match_` of one call per arm.
   A reference function with calls means its core function when every call's `R` is its callee's
   relation (`Cmd.CallsOk`).
-* One `KECCAK` instruction on cells: `Cmd.keccak`, its own relation (`KeccakWords`); the builtins that lower to chains of them are Lean functions of these
-  (`LeanVM.Guest.Ref.Keccak`).
+* One `KECCAK` instruction on cells: `Cmd.keccak`, its own relation (`KeccakWords`); the builtins that lower to
+  chains of them are Lean functions of these (`LeanVM.Guest.Ref.Keccak`).
 * A hint is a name: it emits no command, and the commands that read it constrain it.
 
 `LeanVM.Guest.Ref.Link` ties a compiled specialization to its reference function.
@@ -97,8 +97,8 @@ the `0x01`, zeros, and the last rate byte's `0x80`. -/
 def hash2Msgs (l0 l1 r0 r1 : E) : List E :=
   [l0, l1, r0, r1, LeanVM.Core.word 1 0, 0, 0, 0, LeanVM.Core.word 9223372036854775808 0]
 
-/-- The thirteen words `keccak l r out` on two-cell runs reads: its message words, then the zero
-capacity. -/
+/-- The thirteen words `keccak l r out` on two-cell runs reads: its block's nine, then four zero
+words. -/
 def hash2Ins (l0 l1 r0 r1 : E) : List E := hash2Msgs l0 l1 r0 r1 ++ [0, 0, 0, 0]
 
 /-- The flags of `keccak l r out`: a fresh block in layout `0`, the digest's two cells

@@ -321,7 +321,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     fun x hx ↦ σA_good (mem_vkT_ch hx) (noPin_ch hx)
   have c0 : D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 13)) = word 0 0 1 :=
     gc (.const (.n (slP v% "slice" 15 + 13)) _) (by simp [challengeT])
-  have m1 := mulG (by simp) (by simp)
+  have m1 := good_mulN (by simp) (by simp)
     (gc (.mul (.n (slP v% "slice" 15 + 13 + 1)) (.n (slP v% "slice" 15 + 13)) (.n (slP v% "slice" 15 + 1)))
         (by simp [challengeT]))
   have a2 : D.σA fs cert rd A fp outs (.n (slP v% "slice" 15 + 13 + 2)) = D.σA fs cert rd A fp outs

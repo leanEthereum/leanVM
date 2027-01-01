@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.LeanPcs.PathPlacedMergeParts
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Exact.Free
+import Mathlib.Data.List.Basic
 
 /-!
 # `lean_pcs_path`, placed: a path that parts below the cap
@@ -380,7 +381,7 @@ theorem ppMerge_placed (hR : B1.VerifySub.DeployedRuns cert) (hsame : SameDigest
         (List.range (X.runs j)).map fun v ↦
           (mRunE cert (X.path j).leafIndex (ppI X.w d) a fps v, X.runW j v) := by
       rw [← flatMap_single]
-      exact flatMap_congr_mem fun v hv ↦
+      exact List.flatMap_congr fun v hv ↦
         (ite_eq_left (htk v)).trans (congrArg Prod.snd (hout v (List.mem_range.mp hv)).1)
     have e2 : (if (kid (X.runs j)).taken then (outs.getD (X.runs j) ([], [])).2 else []) = [] :=
       (ite_eq_left (htk _)).trans (congrArg Prod.snd hlast.1)

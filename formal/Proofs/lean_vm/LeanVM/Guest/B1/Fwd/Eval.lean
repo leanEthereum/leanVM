@@ -348,6 +348,17 @@ def GoodS (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Stmt → Pr
   | .call _ _ rets | .dispatch _ _ _ rets => ∀ v ∈ rets, σ v = w v.idx
   | _ => True
 
+/-- **A product's equation**, its factors' numbers below its own. -/
+theorem good_mul {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {d x y : V}
+    (h : x.idx < d.idx ∧ y.idx < d.idx) (hg : Good rd S w σ (.mul d x y)) : σ d = σ x * σ y := by
+  simp only [Good, h.1, h.2, and_self, ↓reduceIte] at hg
+  exact hg
+
+/-- `good_mul` on numbered values. -/
+theorem good_mulN {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {d x y : Nat} (hx : x < d) (hy : y < d)
+    (h : Good rd S w σ (.mul (.n d) (.n x) (.n y))) : σ (.n d) = σ (.n x) * σ (.n y) :=
+  good_mul ⟨hx, hy⟩ h
+
 theorem good_mono {rd : Reader} {S S' : List Atom} {w : Nat → E} {σ : Val} {a : Atom}
     (hS : ∀ b ∈ S, b ∈ S') (h : Good rd S w σ a) : Good rd S' w σ a := by
   cases a with

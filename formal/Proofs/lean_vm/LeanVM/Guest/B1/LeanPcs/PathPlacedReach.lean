@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.LeanPcs.PathPlacedWalk
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Exact.Free
+import Mathlib.Data.List.Basic
 
 /-!
 # `lean_pcs_path`, placed: a path that reaches the cap
@@ -415,7 +416,7 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
       outs dems) outs = (List.range X.w).map fun v ↦
         (winRunE cert (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v) := by
     rw [takenOuts_at _ h4 h5 h6, ← flatMap_single]
-    exact flatMap_congr_mem fun v hv ↦ by
+    exact List.flatMap_congr fun v hv ↦ by
       rw [(hout v (List.mem_range.mp hv)).1]
       rfl
   have hRes : PathOut X A j fp [0]

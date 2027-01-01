@@ -67,7 +67,7 @@ abbrev kClose : Tm X := kn (2 ^ 63)
 /-- The closing byte `0x80` in word `7` of input layout `2` (`CLOSE_HEAD`), byte `13` of it. -/
 abbrev kCloseHead : Tm X := cn (2 ^ 111)
 
-/-- The four zero words of the compiler's zero run: a fresh block's capacity. -/
+/-- The four zero words of the compiler's zero run: words `9` to `12` of a fresh block. -/
 def zeroRun : List (Tm X) := [kn 0, kn 0, kn 0, kn 0]
 
 /-! ## An addressed hash's row -/
@@ -80,7 +80,7 @@ def packAt (s : ℕ) : Fin 5 := ⟨(s - 2) / 4 % 5, Nat.mod_lt _ (by decide)⟩
 def thFlags (cut : ℕ) : KeccakFlags := ⟨2, if cut = 0 then 9 else .from10 (packAt cut)⟩
 
 /-- An addressed hash's row: the header's words `c0`, `t`, `a`, the words `x`, `y`, `z`, a zero word,
-the closing byte, an empty word, a zero capacity. -/
+the closing byte, then five zero words. -/
 def thRow (c0 t a x y z : Tm X) (outs : List (Tm X)) (cut : ℕ) : Cmd X :=
   .keccak ([c0, t, a, x, y, z, kn 0, kCloseHead, kn 0] ++ zeroRun) outs (thFlags cut)
 
@@ -117,8 +117,8 @@ def encodeTerm (encd : ℕ → X) (c : ℕ → ℕ → ℕ) (i v : ℕ) : Tm X :
 
 /-! ## A key's stream -/
 
-/-- Block `b ≥ 1` of a stream is read in input layout `3 + streamLayoutIndex b` (`stream_layout`): its word `0` holds the
-rest of the value that the block before cut. -/
+/-- Block `b ≥ 1` of a stream is read in input layout `3 + streamLayoutIndex b` (`stream_layout`): its word `0` holds
+the rest of the value that the block before cut. -/
 def streamLayoutIndex (b : ℕ) : Fin 5 := ⟨b % 5, Nat.mod_lt _ (by decide)⟩
 
 /-- `stream_first(b)`: the stream's word that block `b ≥ 1` reads as its word `0`. -/

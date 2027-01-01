@@ -287,12 +287,16 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
   have m12 : σ (.n 12) = σ (.n 4) * σ (.n 10) := hA (.mul (.n 12) (.n 4) (.n 10)) (gl_mem_of_eqb 7 (by decide +kernel))
   have l13 : LoadHolds rd (σ (.n 7)) 0 (σ (.n 13)) := hA (.load (.n 13) (.n 7) 0) (gl_mem_of_eqb 8 (by decide +kernel))
   have l14 : LoadHolds rd (σ (.n 7)) 1 (σ (.n 14)) := hA (.load (.n 14) (.n 7) 1) (gl_mem_of_eqb 9 (by decide +kernel))
-  have l549 : LoadHolds rd (σ (.n 7)) 3 (σ (.n 549)) := hA (.load (.n 549) (.n 7) 3) (gl_mem_of_eqb 489 (by decide +kernel))
+  have l549 : LoadHolds rd (σ (.n 7)) 3 (σ (.n 549)) :=
+    hA (.load (.n 549) (.n 7) 3) (gl_mem_of_eqb 489 (by decide +kernel))
   have c552 : σ (.n 552) = word 2 0 := hA (.const (.n 552) (word 2 0)) (gl_mem_of_eqb 494 (by decide +kernel))
-  have m553 : σ (.n 553) = σ (.n 0) * σ (.n 552) := hA (.mul (.n 553) (.n 0) (.n 552)) (gl_mem_of_eqb 495 (by decide +kernel))
-  have a554 : σ (.n 554) = σ (.n 553) + σ (.n 1) := hA (.add (.n 554) (.n 553) (.n 1)) (gl_mem_of_eqb 496 (by decide +kernel))
+  have m553 : σ (.n 553) = σ (.n 0) * σ (.n 552) :=
+    hA (.mul (.n 553) (.n 0) (.n 552)) (gl_mem_of_eqb 495 (by decide +kernel))
+  have a554 : σ (.n 554) = σ (.n 553) + σ (.n 1) :=
+    hA (.add (.n 554) (.n 553) (.n 1)) (gl_mem_of_eqb 496 (by decide +kernel))
   have c555 : σ (.n 555) = word 2 0 := hA (.const (.n 555) (word 2 0)) (gl_mem_of_eqb 497 (by decide +kernel))
-  have m556 : σ (.n 556) = σ (.n 0) * σ (.n 555) := hA (.mul (.n 556) (.n 0) (.n 555)) (gl_mem_of_eqb 498 (by decide +kernel))
+  have m556 : σ (.n 556) = σ (.n 0) * σ (.n 555) :=
+    hA (.mul (.n 556) (.n 0) (.n 555)) (gl_mem_of_eqb 498 (by decide +kernel))
   -- the pointers
   have P7 : σ (.n 7) = ptr (hE + 3 * k) := by
     rw [m7, m6, m5, p2, p0, ptr_add]; ring

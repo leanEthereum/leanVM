@@ -24,7 +24,7 @@ Transcribed from:
   `K` slots, the opcode in slot 3, the operands, immediate lanes and flags after it, zero
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
-  twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
+  twelve operand slots, offsets as g-powers, a `SET` immediate as its
   three limbs, `KECCAK`'s eleven offsets and flag word, unused slots zero; `Program::from` stacks
   them at slots `3..16` (`OPCODE_SLOT = 3`);
 * `crates/verifier/src/layout.rs` (`KeccakFlags::word`): `KECCAK`'s input layout and output layout as

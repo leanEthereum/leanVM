@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Exact.Pins
+import Mathlib.Data.List.Basic
 
 /-!
 # A window's levels, placed
@@ -38,13 +39,6 @@ variable {cert : FnId → V → ℕ}
 variable {rd : Reader} {k levels : ℕ} {node p : E} {d : Digest320} {sibs : List Digest320}
 
 /-! ## Lists -/
-
-theorem flatMap_congr_mem {α β : Type} {f g : α → List β} : ∀ {l : List α},
-    (∀ a ∈ l, f a = g a) → l.flatMap f = l.flatMap g
-  | [], _ => rfl
-  | a :: l, h => by
-    rw [List.flatMap_cons, List.flatMap_cons, h a (by simp),
-      flatMap_congr_mem fun b hb ↦ h b (by simp [hb])]
 
 theorem flatMap_single {α β : Type} (f : α → β) : ∀ l : List α, (l.flatMap fun a ↦ [f a]) = l.map f
   | [] => rfl
@@ -285,7 +279,7 @@ theorem popsOf_shakeLevelsA (σ : Val) :
       .atom (.copy (.n (shRet k levels)) (.n (shA k levels)))] : List Stmt) = [] := rfl
   unfold shakeLevelsA
   rw [popsOf_append, popsOf_append, popsOf_flatten_map, hl, ht, List.nil_append, List.append_nil]
-  exact flatMap_congr_mem fun r _ ↦ popsOf_shLevelT σ k r
+  exact List.flatMap_congr fun r _ ↦ popsOf_shLevelT σ k r
 
 /-- **A frame whose hinted cells are the siblings' pops the siblings.** -/
 theorem popsOf_shake_of_sibs {σ : Val} (hlen : sibs.length = levels)
@@ -302,7 +296,7 @@ theorem popsOf_shake_of_sibs {σ : Val} (hlen : sibs.length = levels)
     rw [Nat.add_zero] at s0
     rw [s0, s1, s2]
     rfl
-  rw [popsOf_shakeLevelsA, flatMap_congr_mem e,
+  rw [popsOf_shakeLevelsA, List.flatMap_congr e,
     flatMap_single (fun r ↦ ("lean_pcs_siblings", digestSib (sibs.getD r default))), ← hlen,
     map_range_getD (fun s ↦ ("lean_pcs_siblings", digestSib s)) sibs]
   rfl

@@ -142,7 +142,8 @@ theorem vkLoop_fs : LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» ≤
 /-- **The layers' pack loops**: `vkPackW` words per iteration and their frame, at most `vkPackW`. -/
 theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L1_loop0»],
     TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre
-      (fun a ↦ logG (a.getD 1 0) * lit% vkPackW + LeanVM.Guest.Deployed.fs f) ∧ LeanVM.Guest.Deployed.fs f ≤ lit% vkPackW := by
+      (fun a ↦ logG (a.getD 1 0) * lit% vkPackW + LeanVM.Guest.Deployed.fs f) ∧
+      LeanVM.Guest.Deployed.fs f ≤ lit% vkPackW := by
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
@@ -156,7 +157,8 @@ theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», f
 /-- **The layers' remainder loops**: `vkRemW` words per iteration and their frame, at most `vkRemW`. -/
 theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn_idx% «keccak_layer__L1_loop1»],
     TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre
-      (fun a ↦ logG (a.getD 1 0) * lit% vkRemW + LeanVM.Guest.Deployed.fs f) ∧ LeanVM.Guest.Deployed.fs f ≤ lit% vkRemW := by
+      (fun a ↦ logG (a.getD 1 0) * lit% vkRemW + LeanVM.Guest.Deployed.fs f) ∧
+      LeanVM.Guest.Deployed.fs f ≤ lit% vkRemW := by
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl

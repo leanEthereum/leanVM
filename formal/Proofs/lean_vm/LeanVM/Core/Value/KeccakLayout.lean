@@ -100,11 +100,6 @@ theorem cellsBytes_replicate_zero (n : ℕ) :
 
 /-! ## Lanes of bytes -/
 
-/-- **The lane of a word's bytes is the word.** -/
-theorem leLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
-    littleEndianLane (wordBytes w ++ rest) 0 = w :=
-  littleEndianLane_wordBytes_append w rest
-
 /-- A lane past the first reads the bytes past the first eight. -/
 theorem leLane_succ (bs : List UInt8) (l : ℕ) : littleEndianLane bs (l + 1) = littleEndianLane
     (bs.drop 8) l := by
@@ -117,15 +112,10 @@ theorem leLane_succ (bs : List UInt8) (l : ℕ) : littleEndianLane bs (l + 1) = 
 theorem leLane_nil (l : ℕ) : littleEndianLane [] l = 0 := by
   simp [littleEndianLane]
 
-/-- Lane `l` of a byte string is the bytes from `8l`. -/
-theorem leLane_eq_drop (bs : List UInt8) (l : ℕ) : littleEndianLane bs l = littleEndianLane (bs.drop
-    (8 * l)) 0 :=
-  littleEndianLane_eq_drop bs l
-
 /-- **Lane `l` of the bytes of cells** is limb `l % 2` of cell `l / 2` (zero past the end). -/
 theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
     littleEndianLane (cellsBytes cs) l = ((cs.getD (l / 2) 0).limb ⟨l % 2, by omega⟩).lane := by
-  rw [leLane_eq_drop, show 8 * l = 16 * (l / 2) + 8 * (l % 2) by omega, ← List.drop_drop,
+  rw [littleEndianLane_eq_drop, show 8 * l = 16 * (l / 2) + 8 * (l % 2) by omega, ← List.drop_drop,
     ← cellsBytes_drop]
   rw [List.getD_eq_getElem?_getD, show cs[l / 2]? = (cs.drop (l / 2))[0]? by simp]
   generalize cs.drop (l / 2) = ds
@@ -134,7 +124,7 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
     rw [limb_zero]; rfl
   · rcases Nat.mod_two_eq_zero_or_one l with h | h <;>
       simp only [h, cellsBytes_cons, cellBytes, K.toBytes, List.append_assoc, Nat.mul_zero,
-        List.drop_zero, Nat.mul_one, leLane_wordBytes_append, List.getElem?_cons_zero,
+        List.drop_zero, Nat.mul_one, littleEndianLane_wordBytes_append, List.getElem?_cons_zero,
         Option.getD_some, List.drop_left' (length_wordBytes _)]
     · rfl
     · rfl
