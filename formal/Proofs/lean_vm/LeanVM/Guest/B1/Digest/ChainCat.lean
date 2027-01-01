@@ -74,8 +74,8 @@ theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {last : KeccakOutputLa
     have e3 : (if k + 1 = B1 + B2 then o2 else ws k) = (if k + 1 = B1 then o1 else ws1 k) := by
       rw [ite_neg' (by omega)]
       simp only [ws, ite_pos' hk1]
-    have e4 : Ref.absorbFlags last (B1 + B2) k = Ref.absorbFlags 0 B1 k := by
-      simp only [Ref.absorbFlags, show ¬ k + 1 = B1 + B2 by omega, ↓reduceIte]
+    have e4 : absorbFlags last (B1 + B2) k = absorbFlags 0 B1 k := by
+      simp only [absorbFlags, show ¬ k + 1 = B1 + B2 by omega, ↓reduceIte]
       split
       · rw [show inLayout (k + 1) = false by simp [inLayout, show (k + 1) % 2 = 0 by omega]]
         rfl
@@ -106,10 +106,10 @@ theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {last : KeccakOutputLa
       · rw [ite_pos' (by omega), ite_pos' h]
       · rw [ite_neg' (by omega), ite_neg' h]
         simp only [ws, ite_neg' (show ¬ B1 + i < B1 by omega), show B1 + i - B1 = i by omega]
-    have e4 : Ref.absorbFlags last (B1 + B2) (B1 + i) = Ref.absorbFlags last B2 i := by
+    have e4 : absorbFlags last (B1 + B2) (B1 + i) = absorbFlags last B2 i := by
       have hl : ∀ i, inLayout (B1 + i) = inLayout i := fun i => by
         simp only [inLayout, show (B1 + i) % 2 = i % 2 by omega]
-      simp only [Ref.absorbFlags, hl, Nat.add_assoc, Nat.add_left_cancel_iff]
+      simp only [absorbFlags, hl, Nat.add_assoc, Nat.add_left_cancel_iff]
     rw [e1, e3, e4]
     exact hw2 i hi'
 
