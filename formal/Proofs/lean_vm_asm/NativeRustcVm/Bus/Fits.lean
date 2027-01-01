@@ -107,8 +107,8 @@ theorem sideTuples_two :
     ↓reduceIte, List.map_map]
   rfl
 
-theorem sideTuples_two_length : (sideTuples 2).length = 45 := by
-  have h : (tables.map fun t ↦ (Data.countCols t).length).sum = 45 := by decide +kernel
+theorem sideTuples_two_length : (sideTuples 2).length = 43 := by
+  have h : (tables.map fun t ↦ (Data.countCols t).length).sum = 43 := by decide +kernel
   simp only [Data.countCols_eq] at h
   rw [sideTuples_two, List.length_flatMap]
   simpa only [List.length_map] using h

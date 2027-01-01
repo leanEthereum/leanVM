@@ -147,8 +147,8 @@ def lowWord (n : Nat) : E := ofK (K.ofBits n)
 a word of its first 16 bytes, then one of its last four. -/
 def randomizerHint (r : List UInt8) : Entry := [E.ofBytes (r.take 16), E.ofBytes (r.drop 16)]
 
-/-- `BE_32(w2) ‖ BE_32(w3)`, `w2 < 2^8`, where a hash input's word `2` holds an address's `w2` and
-`w3`, its low limb. -/
+/-- `BE_32(w2) ‖ BE_32(w3)`, where a hash input's word `2` holds an address's `w2` and `w3`: its low
+limb. -/
 def addressWord (w2 w3 : Nat) : E := E.ofBytes (HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3)
 
 /-- `BE_32(v)` where a hash input's word `1` holds a tree's last four bytes, bytes `1` to `4` of its
@@ -249,7 +249,8 @@ its siblings (`sp_fors_sibs`) and the address words of the leaf and the nodes ab
 half of its leaf index (`sp_fors_q`, `addressWord`); per layer, bottom first, the path's siblings
 (`sp_sibs`), the key's stream (`sp_stream`, `keyStream`), its codeword's digits in the exponent
 (`sp_digits`) and every chain's start (`wots_chain`); then the upper top windows' parts of the
-address words below them, the level in the top one's (`sp_top_q`). The FORS key's stream is not hinted: the guest writes it. -/
+address words below them, the level in the top one's (`sp_top_q`). The FORS key's stream is not
+hinted: the guest writes it. -/
 def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
     List (String × Entry) :=
   let (P, root, R) := (pk.seed, pk.root, σ.randomizer)

@@ -24,7 +24,7 @@ The FORS rows' words `0` and `1` are the hashes' (`spC0`) and the bottom key pai
 type of the trees or of the key (`HashWords`), so a row's prefix is `P ‖ ADRS`.
 
 FORS tree `ch`'s rows (`sp_fors_tree`): the low arm's leaf over the hinted secret and its nodes `1`
-to `5`, their address words the arm's constant plus `fq[z]`, which the high arm pins; the high arm's
+to `5`, their address words `fq[z]`, which the high arm pins, plus the arm's constant; the high arm's
 nodes `6` to `10`, the top one writing the root into the key's stream. With the leaf index
 `s = 32 hb + b` of the two arms, node `z` is `Sphincs.OverPermutation.forsNode` of the node below and the
 sibling in the order of bit `z - 1` of `s` (`spf_low_arm`, `spf_high_arm`), so the climb from the leaf
@@ -72,12 +72,6 @@ theorem spf_pre {P : List UInt8} {tree leaf ch s z : ℕ} (hA : SpForsCells ρ P
   rw [ha, show spTf.eval ρ = (spTk 0).eval ρ + wordN spForsType from rfl, spForsType_eq, (hA.row (by decide) hz _).2]
   rfl
 
-/-- **A low node's place**: the arm's `ch 2^(10 - z) + b >> z` and the pin's `hb 2^(5 - z)` are the place at
-the leaf index `32 hb + b`. -/
-theorem spf_low_place {ch hb b z : ℕ} (hh : hb < 32) (hb' : b < 32) (hz : z ≤ 5) :
-    (ch * 2 ^ (10 - z) + b / 2 ^ z) ^^^ hb * 2 ^ (5 - z) = ch * 2 ^ (10 - z) + (32 * hb + b) / 2 ^ z := by
-  rw [Nat.xor_comm, show hb * 2 ^ (5 - z) = 32 * hb / 2 ^ z by interval_cases z <;> omega, fors_xor hz hb' hh]
-
 /-! ## A FORS tree -/
 
 /-- Tree `ch`'s secret value. -/
@@ -117,15 +111,13 @@ def SpfStep (ρ : SphName → E) (P : List UInt8) (tree leaf ch s z : ℕ) : Pro
 /-- **A tree's low arm** (`sp_fors_low`): the leaf over the secret and nodes `1` to `5`, over the
 pins `fq` the high arm makes. -/
 theorem spf_low_arm {ch b hb : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : SpForsCells ρ P tree leaf)
-    (hb' : b < 32) (hh : hb < 32) (hfq : ∀ z ≤ 5, ρ (.fq ch z) = wordN (adrsW 0 (hb * 2 ^ (5 - z))))
+    (hb' : b < 32) (hfq : ∀ z ≤ 5, ρ (.fq ch z) = wordN (spForsPart ch hb z))
     (hlow : Cmd.SatList rd ρ (spForsLow ch b)) :
     spfNode ρ ch 0 = kstep (spfPre P tree leaf ch (32 * hb + b) 0) (spfSec ρ ch) ∧
       ∀ z < 5, SpfStep ρ P tree leaf ch (32 * hb + b) z := by
   simp only [spForsLow, Cmd.satList_unroll] at hlow
-  have ha : ∀ z ≤ 5, (Tm.add (sv (.fq ch z)) (cn (adrsW z (ch * 2 ^ (spHeight - z) + b / 2 ^ z)))).eval ρ =
-      wordN (adrsW z (ch * 2 ^ (10 - z) + (32 * hb + b) / 2 ^ z)) := fun z hz => by
-    show ρ (.fq ch z) + wordN (adrsW z (ch * 2 ^ (10 - z) + b / 2 ^ z)) = _
-    rw [hfq z hz, add_comm, wordN_adrsW_add (by omega), spf_low_place hh hb' hz]
+  have ha : ∀ z ≤ 5, (spForsAddr ch b z).eval ρ = wordN (adrsW z (ch * 2 ^ (10 - z) + (32 * hb + b) / 2 ^ z)) :=
+    fun z hz => spForsAddr_eval hz hb' (hfq z hz)
   have hne : ∀ z ≤ 5, spfNode ρ ch z = wordValue (ρ (.fcur ch z)) := fun z hz => by
     rw [spfNode, ite_eq_right (by simp only [Sphincs.forsTreeHeight]; omega)]
   refine ⟨?_, fun z hz => ?_⟩
@@ -146,7 +138,7 @@ theorem spf_low_arm {ch b hb : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : SpF
 the root. -/
 theorem spf_high_arm {ch b hb : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : SpForsCells ρ P tree leaf)
     (hb' : b < 32) (hhigh : Cmd.SatList rd ρ (spForsHigh ch hb)) :
-    (∀ z ≤ 5, ρ (.fq ch z) = wordN (adrsW 0 (hb * 2 ^ (5 - z)))) ∧
+    (∀ z ≤ 5, ρ (.fq ch z) = wordN (spForsPart ch hb z)) ∧
       ∀ z, 5 ≤ z → z < 10 → SpfStep ρ P tree leaf ch (32 * hb + b) z := by
   simp only [spForsHigh, Cmd.satList_append, Cmd.satList_unroll] at hhigh
   obtain ⟨hpin, hnode⟩ := hhigh
@@ -156,9 +148,8 @@ theorem spf_high_arm {ch b hb : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : Sp
   have hbit : hb / 2 ^ (z - spHalf) % 2 = (32 * hb + b) / 2 ^ z % 2 := by
     show hb / 2 ^ (z - 5) % 2 = _
     interval_cases z <;> omega
-  have hplace : hb / 2 ^ (z + 1 - spHalf) = (32 * hb + b) / 2 ^ (z + 1) := by
-    show hb / 2 ^ (z + 1 - 5) = _
-    interval_cases z <;> omega
+  have hplace : spForsPart ch hb (z + 1) = adrsW (z + 1) (ch * 2 ^ (10 - (z + 1)) + (32 * hb + b) / 2 ^ (z + 1)) := by
+    rw [spForsPart, spHeight_eq, spHalf_eq, fors_high_index (by omega) (by omega) hb']
   have hbelow : spfNode ρ ch z = wordValue (ρ (.fcur ch z)) := by
     rw [spfNode, ite_eq_right (by simp only [Sphincs.forsTreeHeight]; omega)]
   rw [hbit, hplace] at hn
@@ -205,7 +196,7 @@ theorem sp_fors_tree {ch : ℕ} {P : List UInt8} {tree leaf : ℕ} (hA : SpForsC
   simp only [spForsLowArm, Cmd.satList_append] at hlo
   simp only [spForsHighArm, Cmd.satList_append] at hhi
   obtain ⟨hfq, hhigh⟩ := spf_high_arm hA hb hhi.1
-  obtain ⟨h0, hlow⟩ := spf_low_arm hA hb hh hfq hlo.1.1
+  obtain ⟨h0, hlow⟩ := spf_low_arm hA hb hfq hlo.1.1
   have hsib : ∀ z, (spfSib ρ ch z).length = 20 := fun _ => length_wordValue _
   refine ⟨?_, ?_⟩
   · rw [forsNode_kstep hA.len _ _ _ _ _ (by simp [spfSec, length_wordValue]), h0]

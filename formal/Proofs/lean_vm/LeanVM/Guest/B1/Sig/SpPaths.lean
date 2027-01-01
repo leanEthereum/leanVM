@@ -25,7 +25,7 @@ windows above pin (the top layer).
 * A lower layer `l` (`sp_low_arm`, arm `b`, `spLowPath l b`): five nodes at the leaf `b`, the root the
   word the next layer signs.
 * The top layer (`sp_top_path`): the windows `spTopArm w`, whose arms are the leaf's bits, climb `7`, `7`
-  and `6` levels (`topA` their address words), and the root is the key's word (`spRoot`).
+  and `6` levels (`spTopAddr` their address words), and the root is the key's word (`spRoot`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -97,22 +97,16 @@ theorem sp_low_arm {l b tree : ℕ} {P : List UInt8}
 
 /-! ## The top layer's windows -/
 
-/-- The top window `w`'s address words at node `z`, its arm `b`'s row `r`: the arm's constant plus the
-`q` cells of the windows above (`spTopWindow`). -/
-def spTopA (w b z r : ℕ) : Tm SphName :=
-  (List.range' (w + 1) (2 - w)).foldl (fun acc u => .add acc (sv (.q ((u - 1) * 7 + z - 1))))
-    (cn (adrsW z (b / 2 ^ (r + 1))))
-
 /-- **The `q` cells a window above pins**: window `w ≥ 1`'s arm `b` sets `q[(w - 1) 7 + z - 1]`
-to `adrs_words(0, b 2^(7 w - z))` for the nodes `z` up to its low level. -/
+to its part of node `z`'s address words, for the nodes `z` up to its low level. -/
 theorem spTopArm_q {w b : ℕ} (hw : w ≠ 0) (h : Cmd.SatList rd ρ (spTopArm w b)) {z : ℕ} (hz1 : 1 ≤ z)
-    (hz : z ≤ spTopLo w) : ρ (.q ((w - 1) * 7 + z - 1)) = wordN (adrsW 0 (b * 2 ^ (spTopLo w - z))) := by
+    (hz : z ≤ spTopLo w) : ρ (.q ((w - 1) * 7 + z - 1)) = wordN (spTopPart w b z) := by
   simp only [spTopArm, spTopWindow, Cmd.satList_append, Cmd.satList_unroll, hw, ↓reduceIte] at h
   exact (h.1.2 z hz1 (by omega)).1
 
 /-- **A top window's node row**, row `r` of window `w`'s arm. -/
 theorem spTopArm_node {w b r : ℕ} (hr : r < spTopN w) (hs : Cmd.SatList rd ρ (spTopArm w b)) :
-    (spNode (spTl 2) (spTopA w b (spTopLo w + r + 1) r) (b / 2 ^ r % 2) (spCur 2 (spTopLo w + r))
+    (spNode (spTl 2) (spTopAddr w b (spTopLo w + r + 1)) (b / 2 ^ r % 2) (spCur 2 (spTopLo w + r))
       (sv (.sib 2 (spTopLo w + r))) [if spTopLo w + r + 1 = 20 then spRoot else spCur 2 (spTopLo w + r + 1)]
       0).Sat rd ρ := by
   simp only [spTopArm, spTopWindow, Cmd.satList_append, Cmd.satList_unroll] at hs
@@ -129,7 +123,7 @@ theorem spRoot_holds {b : ℕ} (hs : Cmd.SatList rd ρ (spTopArm 2 b)) : WordHol
 values, when the arm's address words are the node's. -/
 theorem spTop_node {w b r z idx tree : ℕ} {P : List UInt8} (hr : r < spTopN w) (hzz : z = spTopLo w + r)
     (hs : Cmd.SatList rd ρ (spTopArm w b)) (hc : HashWords (spC0.eval ρ) ((spTb 2).eval ρ) P 2 tree 0)
-    (hz : z < 20) (ha : (spTopA w b (z + 1) r).eval ρ = wordN (adrsW (z + 1) (idx / 2 ^ (z + 1))))
+    (hz : z < 20) (ha : (spTopAddr w b (z + 1)).eval ρ = wordN (adrsW (z + 1) (idx / 2 ^ (z + 1))))
     (hbit : b / 2 ^ r % 2 = idx / 2 ^ z % 2) :
     spPathVal ρ 2 20 (spRoot.eval ρ) (z + 1) =
       kstep (P ++ address 2 tree AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
@@ -157,10 +151,8 @@ theorem sp_top_path {P : List UInt8} {top : ℕ} (ht : top < 2 ^ 20)
     · exact ⟨1, z - 7, by omega, by omega, by omega⟩
     · exact ⟨2, z - 14, by omega, by omega, by omega⟩
   refine spTop_node (w := w) (r := r) hr rfl (hs w hw) hc hz
-    (topA hw hr ht rfl (z := 7 * w + r + 1) rfl fun u hu hu3 => ?_) (topPart_bit hr)
-  have hzu : 7 * w + r + 1 ≤ 7 * u := by omega
-  rw [topPart, mul_two_pow_div hzu]
-  exact spTopArm_q (by omega) (hs u hu3) (by omega) hzu
+    (spTopAddr_eval hw hr ht rfl fun u hu hu3 => ?_) (topPart_bit hr)
+  exact spTopArm_q (by omega) (hs u hu3) (by omega) (show 7 * w + r + 1 ≤ 7 * u by omega)
 
 end
 end LeanVM.Guest.B1.Sig
