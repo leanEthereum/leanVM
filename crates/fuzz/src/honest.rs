@@ -67,7 +67,16 @@ pub fn execute(
 
 /// The program of `prog` with `hints` and a main frame of `main_frame` cells.
 pub fn program(prog: Vec<isa::Op>, hints: std::collections::HashMap<u32, Vec<isa::RHint>>, main_frame: u32) -> Program {
-    Program::from(isa::CompiledProgram {
+    try_program(prog, hints, main_frame).expect("a program")
+}
+
+/// [`program`], or why `isa::Program::new` refuses it.
+pub fn try_program(
+    prog: Vec<isa::Op>,
+    hints: std::collections::HashMap<u32, Vec<isa::RHint>>,
+    main_frame: u32,
+) -> Result<Program, isa::ProgramError> {
+    Program::new(isa::CompiledProgram {
         prog,
         hints,
         main_frame,

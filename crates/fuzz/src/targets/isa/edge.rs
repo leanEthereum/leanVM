@@ -7,8 +7,8 @@ use super::asm::{Frame, Prog, addr, deref, garbage, jump, set, valid_flags, word
 use super::random::ONE;
 use super::{Case, STATIC_BASE, check};
 use crate::honest::Witness;
-use crate::honest::program;
-use crate::{Ctx, Outcome, Severity, Source};
+use crate::honest::{program, try_program};
+use crate::{Ctx, Outcome, Source};
 use isa::{BitsDest, KECCAK_O9, KECCAK_WORDS, KeccakFlags, Op, RHint};
 use primitives::field::F192;
 use std::collections::HashMap;
@@ -41,24 +41,13 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         6 => keccak_flags(src),
         7 => keccak_in_place(src),
         8 => witness_misfit(src, ctx),
-        9 => hint_out_of_range(src, ctx),
+        9 => match hint_out_of_range(src, ctx) {
+            Some(case) => case,
+            None => return Ok(()),
+        },
         _ => halt_elsewhere(src),
     };
-    let outcome = check(src, ctx, &case, "isa-edge");
-    if which != 9 {
-        return outcome;
-    }
-    // A hint's parameters out of range reach the executor only from a hand-built program: `lean_vm` exposes no
-    // program, and the guest's are the compiler's, pinned by `guest/digests.txt`. So a panic there is Low.
-    outcome.map_err(|f| {
-        if f.key
-            .starts_with("isa-edge: execute: panic at crates/prover/lean_vm_core/src/cpu/execute.rs")
-        {
-            f.with_severity(Severity::Low)
-        } else {
-            f
-        }
-    })
+    check(src, ctx, &case, "isa-edge")
 }
 
 /// `ops`, then a `SET` of cell `pad` to `1` up to a power of two at least `2^min_log` long, then the halt slot.
@@ -346,8 +335,9 @@ fn witness_misfit(src: &mut Source, ctx: &Ctx) -> Case {
     }
 }
 
-/// A computed hint with a size out of its range: a fault or a run, never a panic or a hang.
-fn hint_out_of_range(src: &mut Source, ctx: &Ctx) -> Case {
+/// A computed hint with a size out of its range: refused by `isa::Program::new`, or a fault or a run, never a panic or
+/// a hang. `None` when refused.
+fn hint_out_of_range(src: &mut Source, ctx: &Ctx) -> Option<Case> {
     let big = |src: &mut Source| match src.below(3) {
         0 => src.range(129, 256) as u32,
         1 => u32::MAX - src.below(4) as u32,
@@ -420,7 +410,16 @@ fn hint_out_of_range(src: &mut Source, ctx: &Ctx) -> Case {
         set(3, F192::ONE),
     ];
     let hints = HashMap::from([(3, vec![hint])]);
-    simple(padded(ops, 3, 0), hints, 512, src.public_input(), false)
+    let Ok(program) = try_program(padded(ops, 3, 0), hints, 512) else {
+        ctx.note("hint refused at load");
+        return None;
+    };
+    Some(Case {
+        program,
+        witness: Vec::new(),
+        public_input: src.public_input(),
+        valid: false,
+    })
 }
 
 /// The halt pc reached from a frame other than `main`'s: `HaltOutsideMain`.

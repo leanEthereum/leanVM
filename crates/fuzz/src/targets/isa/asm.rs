@@ -775,7 +775,8 @@ impl Frame {
             _ => {
                 // The log of the integer whose bits are the run's nonzero cells.
                 // Cells of this frame only: past it, another run's cells.
-                let nbits = src.range(1, 128.min(self.next as usize - 1)) as u32;
+                // At most 64 bits: `isa::Program::new` refuses more.
+                let nbits = src.range(1, 64.min(self.next as usize - 1)) as u32;
                 let bits = self.next - nbits;
                 let floor = src.below(70) as u32;
                 let dst = self.fresh(1);
