@@ -78,9 +78,11 @@ theorem claimTrue_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (P : ℕ) (c :
 /-- The multilinear extension over the steps of a `K`-valued function, at `pt`. -/
 def stepMle (pt : List E) (f : ℕ → K) : E := ∑ x ∈ range (2 ^ h), eqAt pt x * ofK (f x)
 
-/-- A state's output word `w` (`outputWords`): lane `w` for `w < 25`, then the runs of bytes
-(`outputRuns`). -/
+/-- A state's output word `w` (`outputWords`). -/
 def outWord (a : KeccakState) (w : ℕ) : K := K.ofLane (wordOf (outputWordWindows w) (Keccak.lane a))
+
+/-- Output word `w < 25` is lane `w` whole. -/
+theorem outputWordWindows_lane : ∀ w < 25, outputWordWindows w = [⟨w, 0, 64, 0⟩] := by decide
 
 theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
     outWord a w = K.ofLane ((outputWords a).getD w 0) := by
@@ -88,7 +90,7 @@ theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
   rfl
 
 /-- Row `x`'s input word `v` (`inputWordWindows`), over the slots of `q_keccak`: a run word reads
-bits of the input lanes or of `F` (slot `flagSlot`), a whole-slot word its slot (`wholeSlot`). -/
+bits of the input lanes or of `F` (slot `flagSlot`), a whole-slot word its slot. -/
 def inWord (col : ℕ → K) (x v : ℕ) : K :=
   K.ofLane (wordOf (inputWordWindows v) fun s ↦ K.lane (col (x + 2 ^ h * s)))
 

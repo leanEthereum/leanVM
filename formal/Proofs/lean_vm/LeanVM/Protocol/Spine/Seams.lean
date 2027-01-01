@@ -194,8 +194,9 @@ def outWordE (a : KeccakState) (w : ℕ) : E := ofK (K.ofLane ((outputWords a).g
 theorem outputWords_getD_lane (a : KeccakState) {w : ℕ} (hw : w < 25) :
     (outputWords a).getD w 0 = Keccak.lane a w := by
   rw [outputWords, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range (by rw [keccakOutputWords]; omega)]
-  simp [outputWordWindows, hw, wordOf]
+    List.getElem?_range (hw.trans (by decide))]
+  have h : ∀ w < 25, outputWordWindows w = [⟨w, 0, 64, 0⟩] := by decide
+  simp [h w hw, wordOf]
 
 /-- Output word `w` of the difference at step `x`: word `w` of the first twelve rounds of the
 input state, minus word `w` of the state committed in slots `25 … 49`; zero past the steps. -/
@@ -217,7 +218,7 @@ theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c
   constructor
   · intro h x
     refine (state_ext fun l hl ↦ ?_).symm
-    have e := h ⟨l, by rw [keccakOutputWords]; omega⟩ x.val x.isLt
+    have e := h ⟨l, hl.trans (by decide)⟩ x.val x.isLt
     rw [dite_eq_left x.isLt, sub_eq_zero, outWordE, outWordE, outputWords_getD_lane _ hl,
       outputWords_getD_lane _ hl] at e
     have hl' : ∀ u : UInt64, (K.ofLane u).lane = u := fun _ ↦ rfl

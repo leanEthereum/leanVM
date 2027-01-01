@@ -199,7 +199,7 @@ theorem column_wholeSlot (c : Col) (h : IsVirtual c) (hrun : lit% keccakIn ≤ c
     ((leanIsaInstance prog s).column q c).values.get
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h).symm) x) =
       (keccakRegion prog s).word ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q)
-        (Verifier.wholeSlot (c.2.val - lit% keccakOutputWords)) x := by
+        (wholeSlot (c.2.val - lit% keccakOutputWords)) x := by
   refine (column_derived prog s q c h _).trans ?_
   refine (Vector.get_ofFn _ _).trans ?_
   have h1 : ¬ c.2.val < lit% keccakOutputWords := by omega
@@ -214,9 +214,9 @@ theorem column_inCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
       (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) l x := by
   have hl : IsVirtual (inCol l) := ⟨rfl, by have := l.isLt; simp only [inCol]; omega⟩
-  have hw : Verifier.wholeSlot ((inCol l).2.val - lit% keccakOutputWords) = l.val := by
+  have hw : wholeSlot ((inCol l).2.val - lit% keccakOutputWords) = l.val := by
     have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
-    simp only [inCol, Verifier.wholeSlot, hr]
+    simp only [inCol, wholeSlot, hr]
     split_ifs
     all_goals omega
   rw [← hw]
@@ -229,11 +229,11 @@ theorem column_spare (c : Col) (h : IsSpare c) (x : Fin (2 ^ s.τ 5)) :
         (Fin.cast (congrArg (2 ^ ·) (kappa_of_isVirtual prog s h.isVirtual).symm) x) =
       (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) (qSlot c) x := by
-  have hw : Verifier.wholeSlot (c.2.val - lit% keccakOutputWords) = (qSlot c).val := by
+  have hw : wholeSlot (c.2.val - lit% keccakOutputWords) = (qSlot c).val := by
     have hr : Verifier.keccakRunWords = lit% keccakRunWords := by decide
     have hs : Verifier.qkeccakSlots = 50 := by decide
     have h' := h.2
-    simp only [qSlot, Verifier.wholeSlot, hr, hs]
+    simp only [qSlot, wholeSlot, hr, hs]
     split_ifs
     all_goals omega
   rw [← hw]

@@ -23,19 +23,12 @@ open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC termsEval Coef)
 
 /-- `paddingRow` over `K`. -/
 def paddingRowK (t : Table) : List K :=
-  (List.range t.width).map fun i ↦
-    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + keccakOutputWords then
-      K.ofBits ((outputWords Keccak.keccakFZero).getD (i - keccakOut) 0).toNat
-    else 0
+  let output := if t.opcode = opKeccak then outputWords Keccak.keccakFZero else []
+  (List.range t.width).map fun i ↦ K.ofBits (output.getD i 0).toNat
 
 theorem paddingRow_eq (t : Table) : paddingRow t = (paddingRowK t).map ofK := by
-  unfold paddingRow paddingRowK
-  rw [List.map_map]
-  refine List.map_congr_left fun i _ ↦ ?_
-  simp only [Function.comp_apply]
-  split_ifs
-  · rfl
-  · exact ofK_zero.symm
+  rw [paddingRow, paddingRowK, List.map_map]
+  rfl
 
 /-- The padding tie of a side, as a boolean. -/
 def vtPadTieCheck (spec : List (List FormC)) (pads : List (List ℕ)) (row : List K) : Bool :=
