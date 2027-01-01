@@ -120,8 +120,7 @@ holds the twelve cells, in layout `0`, of `permOf` of the words. -/
 theorem keccakHolds_fs {ins outs : List E} :
     KeccakHolds fsFlags ins outs ↔
       Cells0 ins ∧ ∀ c : Fin 12, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
-  rw [keccakHolds_cells (odd := false) rfl, keccakWrites_asInput (o := 0) (by decide) rfl]
-  simp only [show (0 : KeccakInputLayout) = Value.Keccak.cellLayout false from rfl, Value.Keccak.stateWord_cells]
+  rw [keccakHolds_cells (odd := false) rfl, keccakWrites_cells (odd := false) rfl]
   rfl
 
 /-- **`fs_perm`'s atom holds** exactly when its twelve input words are as layout `0` says and its twelve output values
