@@ -73,16 +73,16 @@ test_runs runs := [
   -- The claim's hint is 13 cells; its values are pinned to the Rust's in `Guest/Inputs.lean`
   -- (`xmss_hint`, `sphincs_hint`). The leaf index `2^16 + 2` shifted right by `0, 8, 16, 24`, and
   -- those shifts' low bytes in the exponent; of the windows above the first, only the second has a
-  -- bit, `2^16`, so its part of node `z`'s address word is `BE32(2^(16 - z))`.
+  -- bit, `2^16`, so its part of node `z`'s address word is `BE32(2^(16 - z))`; the top one's is the level `z`.
   ("the claim, the leaf index, its windows and their address words", fun _ ↦
     (get "lx_claim").map List.length == [13] &&
     get "lx_index" == [[lowWord 0x10002, lowWord 0x100, lowWord 1, lowWord 0]] &&
     get "lx_windows" == [[count 2, count 0, count 1, count 0]] &&
-    get "lx_q" == [List.replicate 8 0 ++ (List.range' 1 16).map (fun z ↦ indexWord (2 ^ (16 - z))) ++
-      List.replicate 24 0]),
-  -- `BE32(0x8000)` at bytes 4 to 7 of the low limb, and `BE32(0x123456)` after a zero byte in it.
+    get "lx_q" == [List.replicate 8 0 ++ (List.range' 1 16).map (fun z ↦ addressWord 0 (2 ^ (16 - z))) ++
+      (List.range' 1 24).map (addressWord · 0)]),
+  -- `BE32(3)` then `BE32(0x8000)` in the low limb, and `BE32(0x123456)` after a zero byte in it.
   ("an address word and a tree word", fun _ ↦
-    indexWord 0x8000 == ofK (K.ofLane 0x0080000000000000) && indexWord 0 == 0 &&
+    addressWord 3 0x8000 == ofK (K.ofLane 0x0080000003000000) && addressWord 0 0 == 0 &&
     treeWord 0x123456 == ofK (K.ofLane 0x5634120000)),
   -- The randomizer `7`: its first 16 bytes, then its last four in the low limb of a second cell.
   -- The chains' starts, chain `i`'s value `i`, in chain order, one push.

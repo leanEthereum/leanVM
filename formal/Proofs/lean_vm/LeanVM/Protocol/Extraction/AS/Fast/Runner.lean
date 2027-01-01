@@ -190,11 +190,11 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
     match readD d κ mem (r.fp * oA), readD d κ mem (r.fp * oB), readD d κ mem (r.fp * oC) with
     | some vA, some vB, some vC => if vC = vA + vB then some r.next else none
     | _, _, _ => none
-  | .mulNative oA oB oC =>
+  | .gfmul oA oB oC =>
     match readD d κ mem (r.fp * oA), readD d κ mem (r.fp * oB), readD d κ mem (r.fp * oC) with
     | some vA, some vB, some vC => if vC = vA * vB then some r.next else none
     | _, _, _ => none
-  | .setConstant o k =>
+  | .set o k =>
     match readD d κ mem (r.fp * o) with
     | some v => if v = k then some r.next else none
     | none => none
@@ -235,11 +235,11 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * oA) <;> cases readD d κ mem (r.fp * oB) <;>
       cases readD d κ mem (r.fp * oC) <;> simp [guard_bind]
-  | mulNative oA oB oC =>
+  | gfmul oA oB oC =>
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * oA) <;> cases readD d κ mem (r.fp * oB) <;>
       cases readD d κ mem (r.fp * oC) <;> simp [guard_bind]
-  | setConstant o k =>
+  | set o k =>
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * o) <;> simp [guard_bind]
   | deref o1 o2 o3 =>

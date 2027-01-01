@@ -1,7 +1,7 @@
 //! LeanDA's membership challenge, which the statement of an aggregate binds with its root.
 //!
 //! A blob row is a codeword iff it is orthogonal to `L(X) = prod_j (1 + z^(2^j) * Vhat_j(X))`, `Vhat_j` the
-//! normalized subspace polynomial of degree `2^j` (doc/leanvm annex D). The guest builds `L` from `z`; the verifier
+//! normalized subspace polynomial of degree `2^j` (doc/leanvm annex B). The guest builds `L` from `z`; the verifier
 //! derives `z` from the root here, outside the SNARK.
 
 use crate::field::E;

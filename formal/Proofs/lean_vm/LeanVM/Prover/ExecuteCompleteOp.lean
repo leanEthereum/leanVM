@@ -127,7 +127,7 @@ theorem mul_tail {m0 : Mem} {M : ℕ → E} (h : Agree m0 M) {ca cb cc : ℕ} (w
 theorem mul_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
     {a b c : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : a < maxCells ∧ b < maxCells ∧ c < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
-    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.mulNative (g ^ a) (g ^ b) (g ^ c)) = some r')
+    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.gfmul (g ^ a) (g ^ b) (g ^ c)) = some r')
     (hmo : OpModed M s (.mul a b c)) :
     ∃ s', runOp C s (.mul a b c) = .ok s' ∧ OpDone C M s s' r' := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
@@ -198,7 +198,7 @@ theorem mul_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r
 theorem set_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
     {o : ℕ} {k : E} (hs : Fine M s) (hrd : RefRd rd M) (hsm : o < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
-    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.setConstant (g ^ o) k) = some r') :
+    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.set (g ^ o) k) = some r') :
     ∃ s', runOp C s (.set o k) = .ok s' ∧ OpDone C M s s' r' := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨v, hv, hg⟩ := hex

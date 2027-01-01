@@ -24,8 +24,8 @@ def kLin : Vector K 25 :=
     K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0]
 
 /-- The output words of the permutation of `kLin` (`outputWords`): the lanes, the 34 chunks (bytes `2 + 4 i` to
-`6 + 4 i`), the heads (two bytes at `0`, `8`, `16`, `32`), the tail (bytes `18, 19`). -/
-def kOut : Vector K 64 :=
+`6 + 4 i`), the heads (two bytes at `0`, `8`, `16`), then bytes `18, 19`. -/
+def kOut : Vector K 63 :=
   #v[K.ofBits 0x8dbfafed17b66d45, K.ofBits 0x30fd63be3bf8b935, K.ofBits 0x77167d7a851a2a5a,
     K.ofBits 0xd9174937e0d9005e, K.ofBits 0xa6a08643e0752e62, K.ofBits 0x96fa9d5eb49e3867,
     K.ofBits 0xd3075d1a22781d5, K.ofBits 0x81ae728bf7328686, K.ofBits 0xf51da81b6f1b6499,
@@ -43,18 +43,18 @@ def kOut : Vector K 64 :=
     K.ofBits 0x25e2993d, K.ofBits 0x59ac60e2, K.ofBits 0xabed47fd, K.ofBits 0x7d1d9e6,
     K.ofBits 0xa0f30366, K.ofBits 0x5561314c, K.ofBits 0x12e6cee, K.ofBits 0xee955c09,
     K.ofBits 0x3dcf3e20, K.ofBits 0x8dc9e22c, K.ofBits 0x8a92, K.ofBits 0x6d45, K.ofBits 0xb935,
-    K.ofBits 0x2a5a, K.ofBits 0x2e62, K.ofBits 0x851a]
+    K.ofBits 0x2a5a, K.ofBits 0x851a]
 
 /-- The row's flags: layout `0`, writing two words. -/
-def kFlags : KeccakFlags := ⟨0, 8⟩
+def kFlags : KeccakFlags := ⟨0, 7⟩
 
-/-- The row's run words (`runWords`) under `kFlags`'s word: the flags' bits (`0`, input layout `0`, and `16`,
-output layout `8`), the 34 chunks, the four heads (two bytes at `0`, `8`, `16`, `32`). -/
-def kInw : Vector K 61 :=
+/-- The row's run words (`runWords`) under `kFlags`'s word: the flags' bits (`0`, input layout `0`, and `15`,
+output layout `7`), the 34 chunks, two bytes at each of `0`, `8`, `16`, `32`. -/
+def kInw : Vector K 60 :=
   #v[K.ofBits 0x1, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
     K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x1, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x456789ab,
+    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x1, K.ofBits 0x0, K.ofBits 0x0,
+    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x456789ab,
     K.ofBits 0x32100123, K.ofBits 0xba987654, K.ofBits 0xbabefedc, K.ofBits 0xbeefcafe,
     K.ofBits 0xf00ddead, K.ofBits 0xf00d0bad, K.ofBits 0xcdef0bad, K.ofBits 0x456789ab,
     K.ofBits 0x32100123, K.ofBits 0xba987654, K.ofBits 0xbabefedc, K.ofBits 0xbeefcafe,

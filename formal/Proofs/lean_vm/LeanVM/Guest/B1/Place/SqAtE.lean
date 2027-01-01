@@ -424,7 +424,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     rw [List.pairwise_map]
     refine (List.pairwise_lt_range (n := m - 0)).imp_of_mem fun {a c} _ _ hac => Or.inl ?_
     have ha := sqRunT_frame (fs := fs) (cert := cert) (name := name) (fp := fp) (t' := 0 + a) hfit
-      (i := sqRunT fs cert name fp (0 + a) + 12) (by omega) (by omega)
+      (i := sqRunT fs cert name fp (0 + a) + 11) (by omega) (by omega)
     have hc := sqRunT_frame (fs := fs) (cert := cert) (name := name) (fp := fp) (t' := 0 + c) hfit
       (i := sqRunT fs cert name fp (0 + c)) le_rfl (by omega)
     have hle : fp + (0 + a + 1) * fs name ≤ fp + (0 + c) * fs name :=

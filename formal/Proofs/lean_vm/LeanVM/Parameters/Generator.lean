@@ -22,7 +22,7 @@ import Mathlib.FieldTheory.Finite.Basic
 `0x2`, is transcribed from `crates/primitives/src/field/gf2_64.rs` (`F64::G = F64(2)`, "with
 `ord(x) = 2^64 - 1`") at leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, cross-checked
 against `crates/verifier/src/field.rs` (`GEN: E = E::new(2, 0)`).
-Specification §2
+Specification §sec:vm
 (`02-vm-specification.tex`) fixes a generator of `K^×` of order `2^64 - 1` without naming it.
 The value appears exactly once, in `g` (`Spec.Field`), and is symbolic everywhere else.
 

@@ -73,7 +73,7 @@ example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ :
 
 example (prog : LeanIsaProgram) (s : Sizes) : (LeanVM.Protocol.LeanIsa.blocks prog s).total =
     4 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 15 * 2 ^ s.τ 0 + 15 * 2 ^ s.τ 1 +
-      8 * 2 ^ s.τ 2 + 13 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 27 * 2 ^ s.τ 5 :=
+      8 * 2 ^ s.τ 2 + 13 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 25 * 2 ^ s.τ 5 :=
   blocks_total_eq prog s
 
 /--
@@ -120,8 +120,8 @@ theorem committedSize_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Regi
     (h : run prog t.memory t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) :
     t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 166 * 2 ^ n + 50688 := by
   have h0 := height_le h hn .xor
-  have h1 := height_le h hn .mulNative
-  have h2 := height_le h hn .setConstant
+  have h1 := height_le h hn .gfmul
+  have h2 := height_le h hn .set
   have h3 := height_le h hn .deref
   have h4 := height_le h hn .jump
   have h5 := keccakHeight_le h hn
@@ -273,7 +273,7 @@ theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
         .jump) ≤ a) :
     t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 50741 := by
   simp only [Execution.committedSize, LeanVM.committedSizeOf_eq_clog, h0 .xor (by decide),
-    h0 .mulNative (by decide), h0 .setConstant (by decide), h0 .deref (by decide), h0 .keccak (by decide),
+    h0 .gfmul (by decide), h0 .set (by decide), h0 .deref (by decide), h0 .keccak (by decide),
     Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl, Nat.reducePow]
   omega
 

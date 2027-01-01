@@ -20,7 +20,7 @@ balances and its nonzero read counts:
 * `opcode_constraints_iff`: an opcode table's Clean constraints hold on every row exactly when
   they hold on the stack's executed rows of that table: Clean reads a row only within the
   component's width, and the table has no lookups.
-* `opcode_constraints_of_balanced`: **the constraints** (§6, `sec:constraints`). If the instance's
+* `opcode_constraints_of_balanced`: **the constraints** (§sec:omc, `sec:constraints`). If the instance's
   bus balances, every opcode table's Clean constraints hold: its `assert` expressions are pushed
   under the constraints' separator, which no channel has (`sideTuples_ne_consSep`), so each push is
   a constraint pull, zero past the separator (`constraintsHold_of_slotTuple`).
