@@ -47,7 +47,6 @@ they differ:
   (`digitDecomposeExp`) is refused there when the program loads;
 * hints at a `pc` outside the program are dropped here, where it panics, and two lists at one
   `pc`, which it cannot represent, keep the last here;
-* a program of `2^30` instructions makes its table of powers fail;
 * a print hint is none here, and there it faults when its cell lies past `maxCells`.
 -/
 
