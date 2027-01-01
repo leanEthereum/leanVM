@@ -82,7 +82,7 @@ theorem terms_window (i : Nat) (hi : i < Data.allForms.length) :
 /-! ## The data's sizes -/
 
 set_option Elab.async false in
-theorem allForms_length : Data.allForms.length = 651 := by decide +kernel
+theorem allForms_length : Data.allForms.length = lit% formCount := by decide +kernel
 
 set_option Elab.async false in
 theorem terms_length : Data.terms.length = lit% termCount := by decide +kernel
@@ -119,7 +119,7 @@ theorem formStart_lt (i : Nat) (hi : i < Data.allForms.length) : formStart i < D
   simpa only [decide_eq_true_eq] using h
 
 /-- The byte length of `FORMS`' spans. -/
-theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = 10416 := by
+theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = lit% formSpansBytes := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     length_forms, allForms_length]
 

@@ -25,11 +25,11 @@ theorem tuples_length : Data.tuples.length = 143 := by decide +kernel
 
 set_option Elab.async false in
 /-- Every span of `TUPLES` lies in `FORMS`. -/
-theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 651)) = true := by
+theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ lit% formCount)) = true := by
   decide +kernel
 
 theorem tuple_end_le (tu : Nat) (h : tu < Data.tuples.length) :
-    Data.tuples[tu].start + Data.tuples[tu].len ≤ 651 := by
+    Data.tuples[tu].start + Data.tuples[tu].len ≤ lit% formCount := by
   have := List.all_eq_true.mp tuples_end_le _ (List.getElem_mem h)
   simpa using this
 

@@ -39,6 +39,10 @@ open NativeRustcVm.Transcript (off)
 def termBytes : Nat := 32
 /-- `FORM_CAP`: the most terms of a `FormBuf`. -/
 def formCap : Nat := 625
+/-- The forms of every bus tuple, the length of `FORMS`. -/
+def formCount : Nat := 651
+/-- `FORMS`' bytes: `16` a span. -/
+def formSpansBytes : Nat := 16 * formCount
 /-- The terms of every form, the length of `TERMS`. -/
 def termCount : Nat := 1602
 /-- `FormBuf`'s bytes. -/

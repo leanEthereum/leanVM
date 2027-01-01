@@ -49,7 +49,7 @@ theorem tsp_eq {m0 : MachineData} (h : (reg m0 .rdi).toNat < NativeRustcVm.Data.
   simp [tsp, List.getElem?_eq_getElem h]
 
 theorem tsp_end {m0 : MachineData} (h : (reg m0 .rdi).toNat < NativeRustcVm.Data.tuples.length) :
-    (tsp m0).start + (tsp m0).len ≤ 651 := by
+    (tsp m0).start + (tsp m0).len ≤ lit% formCount := by
   rw [tsp_eq h]; exact tuple_end_le _ h
 
 /-- **The loop head** `NativeRustcVmX64.Vm.BlockForm.label_4`, `j` slots added. -/

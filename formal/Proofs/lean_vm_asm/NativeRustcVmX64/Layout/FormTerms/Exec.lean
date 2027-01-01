@@ -9,10 +9,10 @@ public meta import NativeRustcVmX64.Layout.Common
 /-!
 # `form_terms`'s blocks, run by the symbolic executor (x86-64)
 
-From `entryS`: region 0 the return address at RSP, region 1 `FORMS` (`651` spans of 16 bytes)
-at its label. `b0` compares the form with `650`: above, `b2` returns the empty slice; else `b1`
+From `entryS`: region 0 the return address at RSP, region 1 `FORMS` (`formCount` spans of 16 bytes)
+at its label. `b0` compares the form with `formCount - 1`: above, `b2` returns the empty slice; else `b1`
 shifts the form to its byte offset (`b1a`), then (`b1b`, from `idxS`: RDI the form, variable `0`,
-times `16`, below `651`) loads its span and returns `TERMS` plus `32` times its start and its
+times `16`, below `formCount`) loads its span and returns `TERMS` plus `32` times its start and its
 length, or the empty slice when the span leaves `TERMS`.
 -/
 
@@ -24,7 +24,8 @@ open NativeRustcVmX64.Transcript (after after_eq exec_after EpiOk)
 @[expose] public section
 
 /-- At the entry: the return address (region 0, RSP), `FORMS` (region 1) at its label. -/
-def entryS : SState := init [8, 10416] [(.rsp, .ptr 0 0)] [((NativeRustcVmX64.itemLabel .forms), 1)]
+def entryS : SState := init [8, lit% NativeRustcVm.Layout.formSpansBytes] [(.rsp, .ptr 0 0)]
+  [((NativeRustcVmX64.itemLabel .forms), 1)]
 
 /-- `b1`'s shift of the form. -/
 def b1a : List Directive := b1.take 1
@@ -32,10 +33,11 @@ def b1a : List Directive := b1.take 1
 /-- The rest of `b1`. -/
 def b1b : List Directive := b1.drop 1
 
-/-- The form's byte offset: the form (variable `0`, below `651`) times `16`. -/
+/-- The form's byte offset: the form (variable `0`, below `formCount`) times `16`. -/
 def idxS : SState :=
-  init [8, 10416] [(.rsp, .ptr 0 0), (.rdi, .bin .mul .W64 (.var 0) (.lit 16))] [((NativeRustcVmX64.itemLabel .forms), 1)]
-    [(.var 0, 651)]
+  init [8, lit% NativeRustcVm.Layout.formSpansBytes] [(.rsp, .ptr 0 0), (.rdi, .bin .mul .W64 (.var 0) (.lit 16))]
+    [((NativeRustcVmX64.itemLabel .forms), 1)]
+    [(.var 0, lit% NativeRustcVm.Layout.formCount)]
 
 /-- The span's start. -/
 def startS : Sym := .loadx 1 0 (.bin .mul .W64 (.var 0) (.lit 16)) 8
