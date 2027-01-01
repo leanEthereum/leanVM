@@ -106,10 +106,9 @@ pub(super) fn value_words(values: &[[u8; lx::N]]) -> Vec<F192> {
     values.iter().map(|value| bytes_word(value)).collect()
 }
 
-/// `BE32(v)` where an address's `w3` sits in a hash's word 2: bytes 4 to 7 of its low limb.
-pub(super) fn index_word(v: u64) -> F192 {
-    let [a, b, c, d] = (v as u32).to_be_bytes();
-    bytes_word(&[0, 0, 0, 0, a, b, c, d])
+/// `BE32(w2) | BE32(w3)` where a hash's word 2 holds an address's `w2` and `w3`, its low limb.
+pub(super) fn address_word(w2: u32, w3: u64) -> F192 {
+    F192::new((u64::from(w2) << 32 | w3).swap_bytes(), 0, 0)
 }
 
 /// `BE32(v)` where a hash's word 1 holds a tree's last four bytes, bytes 1 to 4 of its middle limb, as a low limb.
@@ -135,20 +134,21 @@ pub(super) fn key_stream(values: &[[u8; lx::N]]) -> Vec<F192> {
     words
 }
 // Every value boundary is 2 modulo 4 and every block boundary 0, so a block never ends where a value does: the cuts
-// are `KECCAK`'s output layouts 10 to 14, after 2, 6, 10, 14 or 18 bytes.
+// are `KECCAK`'s output layouts 9 to 13, after 2, 6, 10, 14 or 18 bytes.
 const _: () = assert!(PREFIX_LEN % 4 == 2 && lx::N.is_multiple_of(4) && keccak256::RATE.is_multiple_of(4));
 
 // The guest's `stream_hash` reads block 0 as five words of values: a stream has at least five.
 const _: () = assert!(lx::V >= 5 && lean_sphincs::internals::V >= 5 && lean_sphincs::internals::FORS_TREES >= 5);
 
 /// Each leanXMSS path window `u` above the first's part of the address words of the nodes `z` below it, `z` from 1 to
-/// `LX_WINDOW u`: `BE32` of its bits at their place in the index, shifted by `z`.
+/// `LX_WINDOW u`: its bits at their place in the index, shifted by `z`, and the level `z` in the top window's.
 pub(super) fn lean_xmss_q(index: u64) -> Vec<F192> {
-    let windows = 1..lean_xmss::LOG_LIFETIME / LX_WINDOW;
-    windows
+    let windows = lean_xmss::LOG_LIFETIME / LX_WINDOW;
+    (1..windows)
         .flat_map(|u| {
             let bits = index & (255 << (LX_WINDOW * u));
-            (1..=LX_WINDOW * u).map(move |z| index_word(bits >> z))
+            let level = move |z| if u + 1 == windows { z as u32 } else { 0 };
+            (1..=LX_WINDOW * u).map(move |z| address_word(level(z), bits >> z))
         })
         .collect()
 }
@@ -205,9 +205,9 @@ const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 20);
 /// One leanSPHINCS signature's witness: its claim's hint ([`lean_sphincs_claim_hint`]), `R`, the digest's bits no
 /// window reads, each layer's counter, its four bytes as the encoding's input holds them, the index's parts and the
 /// windows that spell it in the exponent, each FORS leaf index's halves in the exponent; each FORS tree's secret,
-/// siblings and its high half's part of the address words of the nodes below it; then per layer, bottom first, the
+/// siblings and the address words of its leaf and lower nodes, less its low half's bits; then per layer, bottom first, the
 /// path's siblings, the key's stream, its codeword's digits in the exponent and every chain's start; then the top
-/// windows' parts of the address words below them. The FORS key's stream is not hinted: the trees' top nodes write it.
+/// windows' parts of the address words below them, the level in the top one's. The FORS key's stream is not hinted: the trees' top nodes write it.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,
@@ -254,7 +254,8 @@ pub(super) fn lean_sphincs_hints_at(
     }
     let top_q = SP_TOP_WINDOWS[1..].iter().flat_map(|&(lo, n)| {
         let v = top & (((1 << n) - 1) << lo);
-        (1..=lo).map(move |z| index_word(v >> z))
+        let level = move |z| if lo + n == LAYER_HEIGHTS[2] as u32 { z } else { 0 };
+        (1..=lo).map(move |z| address_word(level(z), v >> z))
     });
     let half = 1 << (FORS_HEIGHT / 2);
     let key = OtsKey::of_index(0, idx);
@@ -290,13 +291,15 @@ pub(super) fn lean_sphincs_hints_at(
                 .collect(),
         ),
     ];
-    for (&s, tree) in leaves.iter().zip(sig_fors(sig)) {
-        let high = (s / half * half) as u64;
+    for (ch, (&s, tree)) in leaves.iter().zip(sig_fors(sig)).enumerate() {
+        let high = (ch << FORS_HEIGHT | s / half * half) as u64;
         hints.push(("sp_fors", vec![bytes_word(tree.secret())]));
         hints.push(("sp_fors_sibs", value_words(tree.path())));
         hints.push((
             "sp_fors_q",
-            (0..=FORS_HEIGHT / 2).map(|z| index_word(high >> z)).collect(),
+            (0..=FORS_HEIGHT / 2)
+                .map(|z| address_word(z as u32, high >> z))
+                .collect(),
         ));
     }
     for ((x, stream, path), layer_sig) in streams.into_iter().zip(layers) {
