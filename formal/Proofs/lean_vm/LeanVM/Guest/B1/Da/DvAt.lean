@@ -328,7 +328,8 @@ def dvVals (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (t :
     (tb : ℕ) : List E :=
   [gen ^ tb, gen ^ r, gen ^ (2 ^ L - r), z, gen ^ q.1, gen ^ (q.2.1 + 2 ^ 7), gen ^ q.2.2.1, gen ^ q.2.2.2,
     gen ^ bw, word 7607 0, gen ^ bb, word 1 0, word 1 0 + gen ^ r, word 1 0] ++ digestCells1 t ++
-  [gen ^ tb * gen ^ r, word r 0, word 31 0, word 0 9223372036854775808, word 1 0, word 0 0, word 0 0, word 0 0] ++ dvOut S ++ [stateCell S 0, stateCell S 1, stateCell S 2, z]
+  [gen ^ tb * gen ^ r, word r 0, word 31 0, word 0 9223372036854775808, word 1 0, word 0 0, word 0 0,
+    word 0 0] ++ dvOut S ++ [stateCell S 0, stateCell S 1, stateCell S 2, z]
 
 /-- **`da_verify`'s honest valuation exposing its challenge `z`.** -/
 def dvQz (r L : ℕ) (z : E) (σ : Val) : Prop := dvQ r L σ ∧ σ (.n (val% «da_verify» "z")) = z

@@ -238,17 +238,17 @@ theorem grindLoop_holdsAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bit
     (by rw [L 49 (by omega)]; rfl) fun i hi ↦ by
       rw [L (60 + i) (by omega), L 48 (by omega), L 49 (by omega)]
       interval_cases i <;> rfl
-  obtain ⟨h73, h70⟩ := challengeLanesT_values hcl (Tables.runOf_cells01 hrun).1
+  obtain ⟨hChal, hPow⟩ := challengeLanesT_values hcl (Tables.runOf_cells01 hrun).1
     (Tables.runOf_cells01 hrun).2
   -- The grind's expansion at its honest values.
   have h4 : σ (.n 4) = tabs := by rw [L 4 (by omega)]; rfl
   have hgc : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList C rd σ (gcInlineT bits 67 (.n 63) (.n 4)) next kret :=
     fun hn ↦ gcInline_complete_of (gcRc_of_lowDef hκ hlow) hb (by rw [h4]; exact ht)
-      (by rw [show σ (.n 63) = _ from h70]; exact powLane_isInK _)
-      (by rw [show σ (.n 63) = _ from h70]; exact (grindOk_iff r.2.2).mp hok)
+      (by rw [show σ (.n 63) = _ from hPow]; exact powLane_isInK _)
+      (by rw [show σ (.n 63) = _ from hPow]; exact (grindOk_iff r.2.2).mp hok)
       (fun k h2 hk ↦ by
-        rw [show σ (.n 63) = _ from h70, h4]
+        rw [show σ (.n 63) = _ from hPow, h4]
         exact grindVal_gc h2 hk) hn
   have h0 : σ (.n 0) = gen ^ j := by rw [L 0 (by omega)]; rfl
   have h1 : σ (.n 1) = N := by rw [L 1 (by omega)]; rfl
@@ -262,7 +262,7 @@ theorem grindLoop_holdsAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bit
   have h13 : σ (.n 13) = r.1 := by rw [L 13 (by omega)]; rfl
   have h22 : σ (.n 22) = r.2.1 := by rw [L 22 (by omega)]; rfl
   have h31 : σ (.n 31) = r.2.2 := by rw [L 31 (by omega)]; rfl
-  refine ⟨h70, fun {next kret} hn ↦ ?_⟩
+  refine ⟨hPow, fun {next kret} hn ↦ ?_⟩
   simp only [grindLoopA, holdsList_append]
   simp only [grindRoundHead, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
   refine ⟨by rw [L 6 (by omega), h0]; rfl, by rw [h7, h2, L 6 (by omega)]; rfl,
@@ -299,13 +299,13 @@ theorem grindLoop_holdsAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bit
     have t11 := T 11 (by omega)
     have t12 := T 12 (by omega)
     rw [Nat.add_zero] at t0
-    refine ⟨by rw [t0]; exact word_one.symm, by rw [t1, t0, show σ (.n 66) = _ from h73]; rfl,
+    refine ⟨by rw [t0]; exact word_one.symm, by rw [t1, t0, show σ (.n 66) = _ from hChal]; rfl,
       by rw [t2, t1, h22]; rfl, by rw [t3, h12, t2]; rfl,
-      by rw [t4, show σ (.n 66) = _ from h73, t3]; rfl, by rw [t5, h13, t4]; rfl,
+      by rw [t4, show σ (.n 66) = _ from hChal, t3]; rfl, by rw [t5, h13, t4]; rfl,
       ⟨by rw [t6]; exact hst.1, fun k hk w hw ↦ ?_⟩,
       by rw [h7, t6]; exact (chain_load (k := 2)).mpr l2,
       by rw [h7, t5]; exact (chain_load (k := 3)).mpr l3, by rw [t7, h5, h0]; rfl,
-      by rw [t7, show σ (.n 66) = _ from h73]
+      by rw [t7, show σ (.n 66) = _ from hChal]
          exact (loadHolds_mul_gen_pow rd alphas j 0 _).mpr la,
       by rw [t8]; exact word_gen.symm, by rw [t9, h0, t8]; rfl, by rw [t10, t9, h1]; rfl,
       by rw [t11]; exact word_gen.symm, by rw [t12, h0, t11]; rfl, hn⟩
@@ -339,7 +339,7 @@ theorem grindLoop_valAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bits 
       (∀ j, 2 ≤ j → j < gcLen bits → σ (.n (67 + j - 2)) =
         gcVals rd bits (powLane S') (ptr sqE * gen ^ winTabAt) j) ∧
       ∀ s ∈ gcInlineT bits 67 (.n 63) (.n 4), ∃ a, s = .atom a ∧ ∀ rd', a.Exact rd' σ := by
-  obtain ⟨h70, hHolds⟩ := grindLoop_holdsAt (C := C) hκ hlow hb hb0 (N := gen ^ n) ht h
+  obtain ⟨hPow, hHolds⟩ := grindLoop_holdsAt (C := C) hκ hlow hb hb0 (N := gen ^ n) ht h
   set σ := grindVal rd bits (gen ^ k) (gen ^ n) (ptr chE) (ptr curE) (ptr sqE * gen ^ winTabAt)
     (ptr alE) (ptr a) claim r S S' (ptr q0) with hσ
   have L : ∀ i, i < 67 → σ (.n i) = grindAt (gen ^ k) (gen ^ n) (ptr chE) (ptr curE)
@@ -362,7 +362,7 @@ theorem grindLoop_valAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bits 
   · rw [Tl 12 (by omega), s1, s2, s3, s4, s5]
     rfl
   · exact gcInline_exact_of_vals (rd0 := rd) hb fun j h2 hj ↦ by
-      rw [h70, s4]
+      rw [hPow, s4]
       exact G j h2 hj
 
 end
