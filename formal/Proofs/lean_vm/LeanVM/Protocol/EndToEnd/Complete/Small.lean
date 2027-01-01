@@ -15,6 +15,7 @@ import LeanVM.Arithmetization.Completeness.Theorem
 public import LeanVM.Arithmetization.Completeness.Skeletons
 import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanVM.Facts.CommittedSize
+import LeanVM.Facts.LayoutNumbers
 
 /-!
 # Completeness for executions within the budget
