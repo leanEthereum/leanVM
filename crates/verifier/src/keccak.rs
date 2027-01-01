@@ -28,8 +28,8 @@ pub const LOCAL_BITS: usize = 11;
 /// The variables of a lane's index.
 pub const LANE_BITS: usize = 5;
 
-/// The runs of a state's bytes `[a, b)`, but the lanes, that are output words and input words (§sec:tab-keccak): the
-/// chunks, bytes 2 to 135, four a chunk but the last, of two, then the heads.
+/// The runs `[a, b)` of a state's bytes that are both output words and input words, beside its lanes
+/// (§sec:tab-keccak): the 34 chunks `[2 + 4i, 6 + 4i)`, the last cut at byte 136, then the four heads, two bytes each.
 pub const KECCAK_RUNS: [(usize, usize); 38] = {
     let mut runs = [(0, 0); 38];
     let mut r = 0;

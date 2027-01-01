@@ -95,7 +95,7 @@ pub(super) fn digit_hints(codeword: &[u8], group: usize, base: usize) -> Vec<F19
 
 /// A randomizer as the guest hints it, where the message digest's input holds it: a word of its first 16 bytes, then
 /// one of its last four.
-pub(super) fn randomizer_cells(r: &[u8; lx::N]) -> [F192; 2] {
+pub(super) fn randomizer_words(r: &[u8; lx::N]) -> [F192; 2] {
     [bytes_word(&r[..16]), bytes_word(&r[16..])]
 }
 const _: () = assert!(lx::N == 20 && lean_sphincs::internals::N == 20 && lx::RANDOMIZER_LEN == lx::N);
@@ -182,7 +182,7 @@ pub(super) fn lean_xmss_hints(
     }
     let hints: SubHints = vec![
         ("lx_claim", lean_xmss_claim_hint(&(*pk, *message))),
-        ("lx_rand", randomizer_cells(sig_randomizer(sig)).to_vec()),
+        ("lx_rand", randomizer_words(sig_randomizer(sig)).to_vec()),
         ("lx_index", windows.clone().map(|x| F192::new(x, 0, 0)).collect()),
         (
             "lx_windows",
@@ -277,7 +277,7 @@ pub(super) fn lean_sphincs_hints_at(
         .map(|layer_sig| bytes_word(&layer_sig.counter().to_be_bytes()));
     let mut hints: SubHints = vec![
         ("sp_claim", lean_sphincs_claim_hint(&(*pk, *message))),
-        ("sp_rand", randomizer_cells(r).to_vec()),
+        ("sp_rand", randomizer_words(r).to_vec()),
         ("sp_junk", junk),
         ("sp_ctr", counters.collect()),
         ("sp_index", index),

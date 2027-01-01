@@ -422,14 +422,8 @@ pub const KECCAK_OUTPUT_LAYOUTS: [&[usize]; 15] = {
 };
 /// `KECCAK`'s flags, the bits of its flag word `F`: bit `i` for input layout `i`, bit `KECCAK_FLAG_OUTPUT + j` for
 /// output layout `j`. A valid program sets exactly one of each.
-pub const KECCAK_FLAGS: usize = KECCAK_FLAG_OUTPUT + KECCAK_OUTPUT_LAYOUTS.len();
 pub const KECCAK_FLAG_OUTPUT: usize = KECCAK_INPUT_LAYOUTS.len();
-
-/// The bytes `[a, b)` of a state that word `k` holds, words that hold `sizes` bytes being laid end to end.
-fn word_run(sizes: &[usize], k: usize) -> (usize, usize) {
-    let a = sizes[..k].iter().sum();
-    (a, a + sizes[k])
-}
+pub const KECCAK_FLAGS: usize = KECCAK_FLAG_OUTPUT + KECCAK_OUTPUT_LAYOUTS.len();
 
 /// A `KECCAK`'s layouts, which its flag word names: a row of [`KECCAK_INPUT_LAYOUTS`] and one of
 /// [`KECCAK_OUTPUT_LAYOUTS`].
@@ -452,6 +446,12 @@ impl KeccakFlags {
         let flags = Self { input, output };
         (flags.word() == Some(word)).then_some(flags)
     }
+}
+
+/// The bytes `[a, b)` of a state that word `k` holds, words that hold `sizes` bytes being laid end to end.
+fn word_run(sizes: &[usize], k: usize) -> (usize, usize) {
+    let a = sizes[..k].iter().sum();
+    (a, a + sizes[k])
 }
 
 /// The columns whose sum, each times `x^shift`, is limb `i` of the word that holds the bytes `range` of a state, as
@@ -537,10 +537,10 @@ const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "ptr", "v3_0", "v
 #[rustfmt::skip]
 const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"];
 // KECCAK's columns: the output words (`keccak::output_words`), the input words (`keccak::INPUT_WORDS`: the run words
-// `inw_v`, then the input lanes `in_l` and the head, each a whole slot of q_keccak), a read count `cnt_c` for each word
-// read then each written, and `cnt_bc`. The output and input words are virtual: their claims go to the Keccak
-// reduction, and only the counts are committed. The head's fourteen columns are each held by one of the slots of
-// q_keccak that the permutation leaves free, `F` by `keccak::FLAG_SLOT`.
+// `inw_v`, then the input lanes `in_l` and the head, the row's own columns, each a whole slot of q_keccak), a read
+// count `cnt_c` for each word read then each written, and `cnt_bc`. The output and input words are virtual: their
+// claims go to the Keccak reduction, and only the counts are committed. The head's fourteen columns are each held by
+// one of the slots of q_keccak that the permutation leaves free, `F` by `keccak::FLAG_SLOT`.
 #[rustfmt::skip]
 const KECCAK_HEAD: &[&str] = &[
     "pc", "fp", "F", "o_0", "o_1", "o_2", "o_3", "o_4", "o_5", "o_6", "o_7", "o_8", "o_9", "o_out",

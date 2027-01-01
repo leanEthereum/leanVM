@@ -5,7 +5,7 @@ use super::error::AggregateError;
 use super::guest::{COMPILED_GUEST, parse, unified_guest};
 use super::hints::{
     DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_sphincs_hints,
-    lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, randomizer_cells, value_words,
+    lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, randomizer_words, value_words,
 };
 use super::node::NODE_BUDGET;
 use super::proof::{AggregateProof, decode, encode};
@@ -958,7 +958,7 @@ fn forge_opening(key: &CraftedKey, opening: &LeanXmssSignature, x: [u8; lean_xms
     let stream = key_stream(&chain_ends(&CraftedKey::PP, e, &x, &values));
     let siblings = value_words(sig_path(opening));
     Box::new(move |hints: &mut Hints| {
-        *hints.entry_mut("lx_rand", 0) = randomizer_cells(&randomizer).to_vec();
+        *hints.entry_mut("lx_rand", 0) = randomizer_words(&randomizer).to_vec();
         *hints.entry_mut("lx_digits", 0) = digit_hints(&x, DIGIT_GROUP, lean_xmss::internals::CHAIN_LEN);
         *hints.entry_mut("lx_stream", 0) = stream;
         *hints.entry_mut("lx_sibs", 0) = siblings;
