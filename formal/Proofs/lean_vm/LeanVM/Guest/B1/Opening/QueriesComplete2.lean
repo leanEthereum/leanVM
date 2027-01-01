@@ -31,7 +31,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem fin13_ofNat {c : ℕ} (hc : c < 13) : Fin.ofNat 13 c = ⟨c, hc⟩ :=
+theorem fin12_ofNat {c : ℕ} (hc : c < 12) : Fin.ofNat 12 c = ⟨c, hc⟩ :=
   Fin.ext (Nat.mod_eq_of_lt hc)
 
 /-- The row shapes' numbers. -/
@@ -46,7 +46,7 @@ theorem oqTwo_iff (s : Oq) (k c : ℕ) :
     oqTwo s k c = true ↔ s.ncells < 17 * k / 2 + c ∨ (17 * k / 2 + c = s.ncells ∧ c = 8) := by
   simp [oqTwo]
 
-theorem oqBs_eq {kL k : ℕ} (hk : 1 ≤ k) : oqBs kL k = kL + (13 + (k - 1) * 22) := by
+theorem oqBs_eq {kL k : ℕ} (hk : 1 ≤ k) : oqBs kL k = kL + (12 + (k - 1) * 21) := by
   simp [oqBs, show k ≠ 0 by omega]; omega
 
 namespace QD
@@ -71,23 +71,23 @@ theorem leaf_lt_e {i : ℕ} (hi : i < d.s.chainLen) : d.b ≤ d.kL + i ∧ d.kL 
 
 /-- The leaf's blocks, decoded. -/
 theorem leafV_block (hs : d.s.RowShape) {k r : ℕ} (hk1 : 1 ≤ k) (hk : k < d.s.B)
-    (hr : r < (if k + 1 = d.s.B then 23 else 22)) :
-    d.leafV (13 + (k - 1) * 22 + r) =
+    (hr : r < (if k + 1 = d.s.B then 22 else 21)) :
+    d.leafV (12 + (k - 1) * 21 + r) =
       if k + 1 = d.s.B then
-        (if r < 8 then d.leafI k (Fin.ofNat 13 r)
+        (if r < 8 then d.leafI k (Fin.ofNat 12 r)
           else if r = 8 then d.P d.s.lc
           else if r = 9 then d.leafI k 8
-          else d.leafO (k + 1) (Fin.ofNat 13 (r - 10)))
-      else (if r < 9 then d.leafI k (Fin.ofNat 13 r) else d.leafO (k + 1) (Fin.ofNat 13 (r - 9))) := by
+          else d.leafO (k + 1) (Fin.ofNat 12 (r - 10)))
+      else (if r < 9 then d.leafI k (Fin.ofNat 12 r) else d.leafO (k + 1) (Fin.ofNat 12 (r - 9))) := by
   have hB : d.s.B = 4 ∨ d.s.B = 3 := by
     rcases shape_nums hs with h | h
     · exact Or.inl h.2.2.2.1
     · exact Or.inr h.2.2.2.1
   unfold leafV
-  have hm : min ((13 + (k - 1) * 22 + r - 13) / 22 + 1) (d.s.B - 1) = k := by
+  have hm : min ((12 + (k - 1) * 21 + r - 12) / 21 + 1) (d.s.B - 1) = k := by
     split at hr <;> omega
-  simp only [show ¬ 13 + (k - 1) * 22 + r < 13 by omega, ↓reduceIte, hm,
-    show 13 + (k - 1) * 22 + r - (13 + (k - 1) * 22) = r by omega]
+  simp only [show ¬ 12 + (k - 1) * 21 + r < 12 by omega, ↓reduceIte, hm,
+    show 12 + (k - 1) * 21 + r - (12 + (k - 1) * 21) = r by omega]
 
 theorem P_limb2 (m : ℕ) : (d.P m).limb 2 = 0 := by
   unfold P oqW80 oqW81; split_ifs <;> rfl
@@ -125,7 +125,7 @@ theorem leafO_limb2 : ∀ k c, (d.leafO k c).limb 2 = 0
   | 0, _ => limb_zero 2
   | _ + 1, _ => rfl
 
-theorem leafI_limb2 (k : ℕ) (c : Fin 13) : (d.leafI k c).limb 2 = 0 := by
+theorem leafI_limb2 (k : ℕ) (c : Fin 12) : (d.leafI k c).limb 2 = 0 := by
   unfold leafI
   split_ifs <;> simp only [limb_add, d.W_limb2, d.leafO_limb2, limb_zero, add_zero]
 
@@ -133,12 +133,12 @@ theorem leafI_limb2 (k : ℕ) (c : Fin 13) : (d.leafI k c).limb 2 = 0 := by
 theorem leafO_half : ∀ k, k < d.s.B → (d.leafO k (Value.Keccak.halfCell (inLayout k))).limb 1 = 0
   | 0, _ => limb_zero 1
   | k + 1, hk => by
-    have ho : outputIs1 (absorbFlags 8 d.s.B k) = inLayout (k + 1) := by
+    have ho : outputIs1 (absorbFlags 7 d.s.B k) = inLayout (k + 1) := by
       unfold outputIs1 absorbFlags
       rw [ite_eq_right (by omega)]
       cases inLayout (k + 1) <;> rfl
-    show (leafOutCell (absorbFlags 8 d.s.B k) _ (Value.Keccak.halfCell (inLayout (k + 1))).val).limb 1 = 0
-    rw [leafOutCell, ho, show Fin.ofNat 13 (Value.Keccak.halfCell (inLayout (k + 1))).val =
+    show (leafOutCell (absorbFlags 7 d.s.B k) _ (Value.Keccak.halfCell (inLayout (k + 1))).val).limb 1 = 0
+    rw [leafOutCell, ho, show Fin.ofNat 12 (Value.Keccak.halfCell (inLayout (k + 1))).val =
       Value.Keccak.halfCell (inLayout (k + 1)) from Fin.ext (Nat.mod_eq_of_lt (Fin.isLt _))]
     cases inLayout (k + 1) <;> rfl
 
@@ -154,7 +154,7 @@ theorem leafI_half (hs : d.s.RowShape) {k : ℕ} (hk : k < d.s.B) :
 theorem inputIs1_absorbFlags (last : KeccakOutputLayout) (B k : ℕ) : inputIs1 (absorbFlags last B k) = inLayout k := by
   unfold inputIs1 absorbFlags; cases inLayout k <;> rfl
 
-theorem cellFlags_absorbFlags (B k : ℕ) : cellFlags (absorbFlags 8 B k) = true := by
+theorem cellFlags_absorbFlags (B k : ℕ) : cellFlags (absorbFlags 7 B k) = true := by
   unfold absorbFlags
   generalize inLayout k = a
   generalize inLayout (k + 1) = b
@@ -238,26 +238,26 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
   have sleaf : ∀ i < d.s.chainLen, σ (.n (d.kL + i)) = d.leafV i := fun i hi => by
     obtain ⟨h1, h2⟩ := d.leaf_lt_e hi
     rw [hv _ h1 h2, val_leaf d hi]
-  have sout : ∀ k < d.s.B, ∀ c (hc : c < 13), (k + 1 < d.s.B ∨ c < 2) →
+  have sout : ∀ k < d.s.B, ∀ c (hc : c < 12), (k + 1 < d.s.B ∨ c < 2) →
       σ (.n (oqOut d.s d.kL k c)) = d.leafO (k + 1) ⟨c, hc⟩ :=
     fun k hk c hc hc2 => by
       rcases Nat.eq_zero_or_pos k with rfl | hpos
       · rw [show oqOut d.s d.kL 0 c = d.kL + c by simp [oqOut], sleaf c (by omega)]
         unfold leafV
-        simp only [hc, ↓reduceIte, fin13_ofNat hc]
+        simp only [hc, ↓reduceIte, fin12_ofNat hc]
       · by_cases hlast : k + 1 = d.s.B
-        · rw [show oqOut d.s d.kL k c = d.kL + (13 + (k - 1) * 22 + (10 + c)) by
+        · rw [show oqOut d.s d.kL k c = d.kL + (12 + (k - 1) * 21 + (10 + c)) by
             simp only [oqOut, show k ≠ 0 by omega, hlast, ↓reduceIte]; rw [oqBs_eq (by omega)]; omega,
             sleaf _ (by rcases hnums with h | h <;> omega),
             leafV_block d hs (by omega) hk (by simp only [hlast, ↓reduceIte]; omega)]
           simp only [hlast, ↓reduceIte, show ¬ 10 + c < 8 by omega, show 10 + c ≠ 8 by omega,
-            show 10 + c ≠ 9 by omega, show 10 + c - 10 = c by omega, fin13_ofNat hc]
-        · rw [show oqOut d.s d.kL k c = d.kL + (13 + (k - 1) * 22 + (9 + c)) by
+            show 10 + c ≠ 9 by omega, show 10 + c - 10 = c by omega, fin12_ofNat hc]
+        · rw [show oqOut d.s d.kL k c = d.kL + (12 + (k - 1) * 21 + (9 + c)) by
             simp only [oqOut, show k ≠ 0 by omega, hlast, ↓reduceIte]; rw [oqBs_eq (by omega)]; omega,
             sleaf _ (by rcases hnums with h | h <;> omega),
             leafV_block d hs (by omega) hk (by simp only [hlast, ↓reduceIte]; omega)]
           simp only [hlast, ↓reduceIte, show ¬ 9 + c < 9 by omega, show 9 + c - 9 = c by omega,
-            fin13_ofNat hc]
+            fin12_ofNat hc]
   -- which input cells take two values: only the last block's cell `8`
   have two_iff : ∀ k, 1 ≤ k → k < d.s.B → ∀ c < 9,
       (oqTwo d.s k c = true ↔ (k + 1 = d.s.B ∧ c = 8)) := fun k hk1 hk c hc => by
@@ -278,25 +278,25 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
     · by_cases h8 : c < 8
       · have ht : oqTwo d.s k c = false := by
           rw [← Bool.not_eq_true, two_iff k hk1 hk c hc]; omega
-        rw [show oqIn d.s d.kL k c = d.kL + (13 + (k - 1) * 22 + c) by
+        rw [show oqIn d.s d.kL k c = d.kL + (12 + (k - 1) * 21 + c) by
             simp only [oqIn, ht, Bool.false_eq_true, ↓reduceIte]; rw [oqBs_eq hk1]; omega,
           sleaf _ (by rcases hnums with h | h <;> omega),
           leafV_block d hs hk1 hk (by simp only [hlast, ↓reduceIte]; omega)]
-        simp only [hlast, h8, ↓reduceIte, fin13_ofNat (show c < 13 by omega)]
+        simp only [hlast, h8, ↓reduceIte, fin12_ofNat (show c < 12 by omega)]
       · obtain rfl : c = 8 := by omega
         have ht : oqTwo d.s k 8 = true := (two_iff k hk1 hk 8 (by omega)).mpr ⟨hlast, rfl⟩
-        rw [show oqIn d.s d.kL k 8 = d.kL + (13 + (k - 1) * 22 + 9) by
+        rw [show oqIn d.s d.kL k 8 = d.kL + (12 + (k - 1) * 21 + 9) by
             simp only [oqIn, ht, ↓reduceIte]; rw [oqBs_eq hk1]; omega,
           sleaf _ (by rcases hnums with h | h <;> omega),
           leafV_block d hs hk1 hk (by simp only [hlast, ↓reduceIte]; omega)]
         simp only [hlast, ↓reduceIte]; rfl
     · have ht : oqTwo d.s k c = false := by
         rw [← Bool.not_eq_true, two_iff k hk1 hk c hc]; omega
-      rw [show oqIn d.s d.kL k c = d.kL + (13 + (k - 1) * 22 + c) by
+      rw [show oqIn d.s d.kL k c = d.kL + (12 + (k - 1) * 21 + c) by
           simp only [oqIn, ht, Bool.false_eq_true, ↓reduceIte]; rw [oqBs_eq hk1]; omega,
         sleaf _ (by rcases hnums with h | h <;> omega),
         leafV_block d hs hk1 hk (by simp only [hlast, ↓reduceIte]; omega)]
-      simp only [hlast, hc, ↓reduceIte, fin13_ofNat (show c < 13 by omega)]
+      simp only [hlast, hc, ↓reduceIte, fin12_ofNat (show c < 12 by omega)]
   have hz' : ∀ i < 4, σ (.n (d.prV + 1 + i)) = 0 := fun i hi => by rw [hz i hi, word_zero]
   have hoN : ∀ k < d.s.B, ∀ c < oqOutN d.s k, k + 1 < d.s.B ∨ c < 2 := fun k hk c hc => by
     unfold oqOutN at hc; split_ifs at hc <;> omega
@@ -311,7 +311,7 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
     simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     subst ha
     have eI : cellsOf ((((List.range 9).map fun c ↦ V.n (halfWord d.s.B (d.b + ·) (oqK1 d.s d.b) 0 c)) ++
-        [V.n (d.prV + 1), V.n (d.prV + 2), V.n (d.prV + 3), V.n (d.prV + 4)]).map σ) = d.leafI 0 := by
+        [V.n (d.prV + 1), V.n (d.prV + 2), V.n (d.prV + 3)]).map σ) = d.leafI 0 := by
       funext c
       rw [capacity_range, cellsOf_block]
       by_cases hc : c.val < 9
@@ -323,8 +323,8 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
     simp only [List.length_map, List.length_range] at hc
     rw [eI, inputIs1_absorbFlags]
     simp only [List.getElem_map, List.getElem_range]
-    have hc13 : c < 13 := by unfold oqOutN at hc; split_ifs at hc <;> omega
-    exact sout 0 (by omega) c hc13 (hoN 0 (by omega) c hc)
+    have hc12 : c < 12 := by unfold oqOutN at hc; split_ifs at hc <;> omega
+    exact sout 0 (by omega) c hc12 (hoN 0 (by omega) c hc)
   · rename_i hk0
     simp only [List.mem_append, List.mem_flatten, List.mem_map, List.mem_range] at ha
     rcases ha with ⟨_, ⟨c, hc, rfl⟩, ha⟩ | ha
@@ -348,7 +348,7 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
           obtain ⟨hlast, rfl⟩ := (two_iff k (by omega) hk c hc).mp ht
           have hm8 : 17 * k / 2 + 8 = d.s.lc := by rw [hlc, show d.s.B - 1 = k by omega]
           have hw : σ (.n (oqBs d.kL k + 8)) = d.P d.s.lc := by
-            rw [oqBs_eq (by omega), show d.kL + (13 + (k - 1) * 22) + 8 = d.kL + (13 + (k - 1) * 22 + 8) by
+            rw [oqBs_eq (by omega), show d.kL + (12 + (k - 1) * 21) + 8 = d.kL + (12 + (k - 1) * 21 + 8) by
               omega, sleaf _ (by rcases hnums with h | h <;> omega),
               leafV_block d hs (by omega) hk (by simp only [hlast, ↓reduceIte]; omega)]
             simp [hlast]
@@ -390,7 +390,7 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
       simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       subst ha
       have eI : cellsOf ((((List.range 9).map fun c ↦ V.n (oqIn d.s d.kL k c)) ++
-          ((List.range 4).map fun c ↦ V.n (oqOut d.s d.kL (k - 1) (9 + c)))).map σ) = d.leafI k := by
+          ((List.range 3).map fun c ↦ V.n (oqOut d.s d.kL (k - 1) (9 + c)))).map σ) = d.leafI k := by
         funext c
         rw [cellsOf_block]
         split
@@ -405,8 +405,8 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
       simp only [List.length_map, List.length_range] at hc
       rw [eI, inputIs1_absorbFlags]
       simp only [List.getElem_map, List.getElem_range]
-      have hc13 : c < 13 := by unfold oqOutN at hc; split_ifs at hc <;> omega
-      exact sout k hk c hc13 (hoN k hk c hc)
+      have hc12 : c < 12 := by unfold oqOutN at hc; split_ifs at hc <;> omega
+      exact sout k hk c hc12 (hoN k hk c hc)
 
 theorem oqXorT_quiet (s : Oq) (pk : ℕ → ℕ) (h pr kL k c : ℕ) :
     quietB (oqXorT s pk h pr kL k c) = true := by

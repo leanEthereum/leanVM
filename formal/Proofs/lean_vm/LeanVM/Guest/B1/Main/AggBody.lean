@@ -60,7 +60,7 @@ noncomputable def aggFn : Fn :=
     params := (fn% «aggregate_claims»).params ++
       [.n (val% «aggregate_claims» "bc_msgs"), .n (val% «aggregate_claims» "bytecode_star")] }
 
-/-- The seed's thirteen cells: the batching label digest's two cells, then zeros. -/
+/-- The seed's twelve cells: the batching label digest's two cells, then zeros. -/
 def seedWords : List E :=
   [word 3225554803577962359 10440387594429029835, word 3141269080130101615 2858618447650156248,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

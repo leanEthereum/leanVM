@@ -11,12 +11,12 @@ public import LeanVM.Guest.B1.Digest.Chain
 /-!
 # Joining chains
 
-A chain of whole blocks without padding (`last = 0`) ends on the thirteen cells of its state;
+A chain of whole blocks without padding (`last = 0`) ends on the twelve cells of its state;
 a chain continuing that state reads on where it stopped. When the first chain's blocks are an even
 number `B1`, its cells are `17 B1 / 2` and the second chain's block `k` lies at block `B1 + k` of
 the joined cells, in the same layout (`ChainR.append`), so frames hashed one after the other are one
 chain (`ChainR.frames`). Cells of whole blocks before a padded message leave its padding in place
-(`padCells_append`). A chain continuing thirteen zero words is the fresh one
+(`padCells_append`). A chain continuing twelve zero words is the fresh one
 (`ChainR.replicate_zero`).
 -/
 
@@ -131,10 +131,10 @@ theorem ChainR.frames {Bf : ℕ} (hBf : 0 < Bf) (hev : Bf % 2 = 0) {P out : List
       show (N + 1) * Bf + B = Bf + (N * Bf + B) by rw [Nat.succ_mul]; omega]
     exact this
 
-/-- **A chain from thirteen zero words is the fresh chain**: both read the zero state. -/
+/-- **A chain from twelve zero words is the fresh chain**: both read the zero state. -/
 theorem ChainR.replicate_zero {P : List E} {B : ℕ} {last : KeccakOutputLayout} {out : List E} :
-    ChainR (List.replicate 13 0) P B last out ↔ ChainR [] P B last out := by
-  have h : ∀ lo hi ws k, blockIns (List.replicate 13 0) P lo hi B ws k = blockIns [] P lo hi B ws k :=
+    ChainR (List.replicate 12 0) P B last out ↔ ChainR [] P B last out := by
+  have h : ∀ lo hi ws k, blockIns (List.replicate 12 0) P lo hi B ws k = blockIns [] P lo hi B ws k :=
     fun lo hi ws k => List.map_congr_left fun c _ => by
       unfold prevCell
       split

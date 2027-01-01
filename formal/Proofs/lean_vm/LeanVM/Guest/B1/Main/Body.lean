@@ -139,7 +139,7 @@ noncomputable def preOk : Bool :=
   A.any (isAddAt (.n (val% «main» "s63#1")) (.n (val% «main» "meta[10]")) (.n (val% «main» "s63#0"))) &&
   A.any (isConstAt (.n (val% «main» "s63#0")) 2 0)
 
-/-- The thirteen words the direct DA check's `KECCAK` reads: the root's three, `z`'s low limbs, its top limb, the
+/-- The twelve words the direct DA check's `KECCAK` reads: the root's three, `z`'s low limbs, its top limb, the
 padding's first byte, two zeros, the padding's last byte, then the zero capacity. -/
 def mDaIns : List V :=
   [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "root_2"), .n (val% «main» "z_low"),

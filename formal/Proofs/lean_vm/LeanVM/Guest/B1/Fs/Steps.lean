@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Fs.Steps
 
-  A function's permutations as `vc` computes them: the first from the five words loaded through
+  A function's permutations as `vc` computes them: the first from the four words loaded through
   its pointer, the next from the output run before it, and its returned run.
 -/
 
@@ -15,13 +15,13 @@ import LeanVM.Core.Value.Tower
 # Permutations in `vc`'s form
 
 `vc` substitutes each permutation's output cells by their words, so a function's condition writes
-the permutation `keccakF1600 (stateOfCells (cellsOf (rate ++ cap)) false)`, `cap` the five words
-it loaded through its pointer `fs0` (its first permutation) or the cells `8..12` of the state the
+the permutation `keccakF1600 (stateOfCells (cellsOf (rate ++ cap)) false)`, `cap` the four words
+it loaded through its pointer `fs0` (its first permutation) or the cells `8..11` of the state the
 permutation before it wrote (`capOf`). A loop of permutations is a definition by recursion that
 the kernel compares with the computed condition (`kernel_rfl`), in these pieces:
 
 * `PermFrom rd fs0 rate st k`: the permutation of the rate words `rate` from the source `st`
-  (`none`: the five words loaded through `fs0`; `some S`: the state `S`), its thirteen words
+  (`none`: the four words loaded through `fs0`; `some S`: the state `S`), its twelve words
   as layout `0` says (`reads0`), `k` of its state;
 * `scalarRate xs ls t`: the rate words of the scalars `xs` packed by `fs_pack` on the hinted top
   limbs `ls`, zeros past them;
@@ -39,38 +39,34 @@ open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
-/-- The rate words `rate` and the five words `cap` a permutation reads are as layout `0` says, then `k`: the
-chain of conditions `vc` writes for them, each top limb zero, then `cap`'s first limb `1` (`rate` without the words
+/-- The rate words `rate` and the four words `cap` a permutation reads are as layout `0` says, then `k`: the
+chain of conditions `vc` writes for them, `rate`'s top limbs zero, then `CapHolds cap` (`rate` without the words
 `vc` knows to be zero). -/
 def reads0 (rate cap : List E) (k : Prop) : Prop :=
-  (rate ++ cap).foldr (fun w acc ↦ w.limb 2 = 0 ∧ acc) ((cap.getD 0 0).limb 1 = 0 ∧ k)
+  rate.foldr (fun w acc ↦ w.limb 2 = 0 ∧ acc)
+    ((cap.getD 0 0).limb 2 = 0 ∧ (cap.getD 3 0).limb 2 = 0 ∧ (cap.getD 0 0).limb 1 = 0 ∧ k)
 
 theorem reads0_iff (rate cap : List E) (k : Prop) : reads0 rate cap k ↔
-    (∀ w ∈ rate, w.limb 2 = 0) ∧ ((∀ w ∈ cap, w.limb 2 = 0) ∧ (cap.getD 0 0).limb 1 = 0) ∧ k := by
+    (∀ w ∈ rate, w.limb 2 = 0) ∧ CapHolds cap ∧ k := by
   have h : ∀ (us : List E) (k : Prop),
       us.foldr (fun w acc ↦ w.limb 2 = 0 ∧ acc) k ↔ (∀ w ∈ us, w.limb 2 = 0) ∧ k := fun us k ↦ by
     induction us with
     | nil => simp
     | cons w us ih => rw [List.foldr_cons, ih, List.forall_mem_cons, and_assoc]
-  rw [reads0, h, List.forall_mem_append, and_assoc, and_assoc]
-
-/-- The five words of a state are as the layout says. -/
-theorem reads0_capOf (S : KeccakState) :
-    (∀ w ∈ capOf S, w.limb 2 = 0) ∧ ((capOf S).getD 0 0).limb 1 = 0 := ⟨capOf_limb2 S, rfl⟩
+  rw [reads0, h, CapHolds, and_assoc, and_assoc]
 
 /-- **A permutation of the rate words `rate`** from the source `st`, as `vc` computes it: from
-`none`, the five words loaded through `fs0`; from `some S`, the cells `8..12` of `S`; `k` of the
+`none`, the four words loaded through `fs0`; from `some S`, the cells `8..11` of `S`; `k` of the
 state it writes. -/
 def PermFrom (rd : Reader) (fs0 : E) (rate : List E) (st : Option KeccakState)
     (k : KeccakState → Prop) : Prop :=
   match st with
   | none => ∃ w0, LoadHolds rd fs0 8 w0 ∧ ∃ w1, LoadHolds rd fs0 9 w1 ∧ ∃ w2, LoadHolds rd fs0 10 w2 ∧
-      ∃ w3, LoadHolds rd fs0 11 w3 ∧ ∃ w4, LoadHolds rd fs0 12 w4 ∧
-        reads0 rate [w0, w1, w2, w3, w4]
-          (k (keccakF1600 (stateOfCells (cellsOf (rate ++ [w0, w1, w2, w3, w4])) false)))
+      ∃ w3, LoadHolds rd fs0 11 w3 ∧
+        reads0 rate [w0, w1, w2, w3] (k (keccakF1600 (stateOfCells (cellsOf (rate ++ [w0, w1, w2, w3])) false)))
   | some S => reads0 rate (capOf S) (k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false)))
 
-/-- The state a source continues: `ofCap` of the five words loaded through `fs0`, or `S`. -/
+/-- The state a source continues: `ofCap` of the four words loaded through `fs0`, or `S`. -/
 def StartOf (rd : Reader) (fs0 : E) (st : Option KeccakState) (k : KeccakState → Prop) : Prop :=
   match st with
   | none => ∃ ws, CapAt rd fs0 ws ∧ k (ofCap ws)
@@ -87,16 +83,15 @@ theorem permFrom_iff {rd : Reader} {fs0 : E} {pend : List (E × ℕ)} (hl : pend
   | none =>
     simp only [PermFrom, StartOf, capAt_iff, reads0_iff]
     constructor
-    · rintro ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, -, ⟨ht, hh⟩, hk⟩
-      refine ⟨[w0, w1, w2, w3, w4], ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, ht _ (by simp), ht _ (by simp),
-        ht _ (by simp), ht _ (by simp), ht _ (by simp), hh⟩, ?_⟩
+    · rintro ⟨w0, h0, w1, h1, w2, h2, w3, h3, -, hc, hk⟩
+      refine ⟨[w0, w1, w2, w3], ⟨w0, w1, w2, w3, rfl, h0, h1, h2, h3, hc⟩, ?_⟩
       rwa [← permOf_ofCap]
-    · rintro ⟨_, ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4, t5⟩, hk⟩
+    · rintro ⟨_, ⟨w0, w1, w2, w3, rfl, h0, h1, h2, h3, hc⟩, hk⟩
       rw [← permOf_ofCap] at hk
-      exact ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, hr, ⟨by simp [t0, t1, t2, t3, t4], t5⟩, hk⟩
+      exact ⟨w0, h0, w1, h1, w2, h2, w3, h3, hr, hc, hk⟩
   | some S =>
     simp only [PermFrom, StartOf, reads0_iff]
-    rw [← permOf_carried, and_iff_right hr, and_iff_right (reads0_capOf S)]
+    rw [← permOf_carried, and_iff_right hr, and_iff_right (capHolds_capOf S)]
     rfl
 
 /-- The rate words of the scalars `xs` as `fs_pack` writes them on the hinted top limbs `ls`
@@ -136,7 +131,7 @@ theorem PermFrom.tops {rd : Reader} {fs0 : E} {rate : List E} {st : Option Kecca
     {k : KeccakState → Prop} (h : PermFrom rd fs0 rate st k) : ∀ w ∈ rate, w.limb 2 = 0 := by
   cases st with
   | none =>
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, h⟩ := h
+    obtain ⟨_, -, _, -, _, -, _, -, h⟩ := h
     exact ((reads0_iff _ _ _).mp h).1
   | some S => exact ((reads0_iff _ _ _).mp h).1
 
@@ -272,7 +267,7 @@ theorem readsAt_two_pow {rd : Reader} {p a b : E} {j : ℕ} {xs : List E} :
 
 /-- **A returned `addr` of a run of the state `S`**, as `vc` computes it: `k` of the address. -/
 def RetRun (rd : Reader) (S : KeccakState) (k : E → Prop) : Prop :=
-  ∃ x, IsInK x ∧ (∀ j < 13, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w →
+  ∃ x, IsInK x ∧ (∀ j < 12, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w →
     w = (cellsList S).getD j 0) ∧ k x
 
 theorem retRun_iff {rd : Reader} {S : KeccakState} {k : E → Prop} :

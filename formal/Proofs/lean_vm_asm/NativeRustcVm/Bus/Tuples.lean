@@ -21,20 +21,20 @@ open NativeVm.Model NativeRustcVm.Data NativeRustcVm.Layout
 @[expose] public section
 
 set_option Elab.async false in
-theorem tuples_length : Data.tuples.length = 149 := by decide +kernel
+theorem tuples_length : Data.tuples.length = 143 := by decide +kernel
 
 set_option Elab.async false in
 /-- Every span of `TUPLES` lies in `FORMS`. -/
-theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 677)) = true := by
+theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 651)) = true := by
   decide +kernel
 
 theorem tuple_end_le (tu : Nat) (h : tu < Data.tuples.length) :
-    Data.tuples[tu].start + Data.tuples[tu].len ≤ 677 := by
+    Data.tuples[tu].start + Data.tuples[tu].len ≤ 651 := by
   have := List.all_eq_true.mp tuples_end_le _ (List.getElem_mem h)
   simpa using this
 
 /-- The byte length of `TUPLES`' spans. -/
-theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2384 := by
+theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2288 := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     tuples_length]
 

@@ -73,7 +73,7 @@ padding block alone). -/
 def ClaimLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, blk], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ cells : List E,
       cells.length = claimCells * k ∧ SlotsAt rd blk cells ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 8 [d0, d1]
+      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7 [d0, d1]
   | _, _ => False
 
 variable {rd : Reader}

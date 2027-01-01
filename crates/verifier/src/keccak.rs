@@ -59,9 +59,9 @@ pub const OUTPUT_RUNS: [(usize, usize); STATE_LANES + KECCAK_RUNS.len() + 1] = {
 };
 /// The input words that are not a whole slot, past the flags: [`KECCAK_RUNS`], then `[32, 34)`, which ends word 1 of
 /// input layout 7.
-const INPUT_PARTS: usize = KECCAK_RUNS.len() + 1;
-/// The bytes of q_keccak's slots, eight a slot, that each input word past the flags holds: those of [`INPUT_PARTS`], then whole
-/// slots, the input lanes (lane `l` is slot `l`) and the spare slots.
+pub const INPUT_PARTS: usize = KECCAK_RUNS.len() + 1;
+/// The bytes of q_keccak's slots, eight a slot, that each input word past the flags holds: those of [`INPUT_PARTS`],
+/// then whole slots, the input lanes (lane `l` is slot `l`) and the spare slots.
 pub const INPUT_RUNS: [(usize, usize); INPUT_PARTS + STATE_LANES + QKECCAK_SPARE] = {
     let mut runs = [(32, 34); INPUT_PARTS + STATE_LANES + QKECCAK_SPARE];
     let mut r = 0;
@@ -84,8 +84,8 @@ const fn slot_run(slot: usize) -> (usize, usize) {
 
 /// The words a claim on the output weighs.
 pub const OUTPUT_WORDS: usize = OUTPUT_RUNS.len();
-/// The run words, the input words that are runs of a slot's bits: the flags, bits of `F`, then [`INPUT_PARTS`]
-/// runs.
+/// The run words, the input words that are runs of a slot's bits: the flags, bits of `F`, then those of
+/// [`INPUT_PARTS`].
 pub const RUN_WORDS: usize = KECCAK_FLAGS + INPUT_PARTS;
 /// The input words: the flags, then [`INPUT_RUNS`].
 pub const INPUT_WORDS: usize = KECCAK_FLAGS + INPUT_RUNS.len();

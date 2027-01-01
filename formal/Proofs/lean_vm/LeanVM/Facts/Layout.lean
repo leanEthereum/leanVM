@@ -27,7 +27,7 @@ import LeanVM.Facts.LayoutNumbers
   columns before `keccakBase`, and those from `keccakCommittedAt` on.
 * `keccakVirtualColumns_eq`: the virtual columns, by the layout's positions.
 * **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
-  `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 13·2^h₃ + 14·2^h₄ + 27·2^h₅`
+  `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 13·2^h₃ + 14·2^h₄ + 25·2^h₅`
   (`stackSum_columnKappas`), at least `2^16`.
 * `committedLanes_le`, `placementsOf_lanes_le`, `buildLayout_stackLanes_le`: the committed lanes
   fit a level-`0` leaf, `2^ℓ_0` words.
@@ -149,7 +149,7 @@ theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
 theorem stackLog_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     (placementsOf (columnKappas lm lb [h0, h1, h2, h3, h4, h5])).2.1 =
       max Whir.minLogStack (log2Ceil (4 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) +
-        15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 13 * 2 ^ h3 + 14 * 2 ^ h4 + 27 * 2 ^ h5)) := by
+        15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 13 * 2 ^ h3 + 14 * 2 ^ h4 + 25 * 2 ^ h5)) := by
   rw [← stackSum_columnKappas, ← stackOffsets_snd,
     ← columnKappas_length lm lb [h0, h1, h2, h3, h4, h5]]
   rfl
