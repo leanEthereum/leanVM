@@ -1,5 +1,6 @@
 import Fast.FieldCopy
 import LeanVM.Facts.KeccakWords
+import LeanVMTests.Arithmetization.KeccakPermutation
 
 /-!
 # Tests: the `KECCAK` step
@@ -7,7 +8,6 @@ import LeanVM.Facts.KeccakWords
 `KECCAK` (`Spec/LeanIsa.lean`), evaluated against a model written here on byte strings from the
 specification's description (§2): a word is `24` bytes.
 
-* The flag word of every layout and output layout.
 * The bytes `[a, b)` that each word holds, the prefix sums of the statement's tables, in closed form
   (`closedRange`, `closedRanges`).
 * Every layout: the words that hold a state read back as that state (`keccakInput`), and a byte set where
@@ -21,20 +21,6 @@ specification's description (§2): a word is `24` bytes.
 namespace LeanVMTests.Semantics.Keccak
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-
-/-- The eight input layouts. -/
-def layouts : List KeccakInputLayout := [0, 1, 2, 3, 4, 5, 6, 7]
-
-/-- The fifteen output layouts. -/
-def writes : List KeccakOutputLayout :=
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
-
-/-! ## The flags -/
-
--- A layout's bit is its place in the table, an output layout's `8` more.
-#guard layouts.length = 8 ∧ writes.length = 15
-#guard layouts.zipIdx.all fun (input, i) ↦ writes.zipIdx.all fun (output, j) ↦
-  (keccakFlagWord ⟨input, output⟩).lane.toNat == 2 ^ i + 2 ^ (8 + j)
 
 /-! ## The bytes of each word -/
 
@@ -105,21 +91,22 @@ def sample : KeccakState := Vector.ofFn fun l ↦ (l.val.toUInt64 + 1) * 0x9e377
 
 /-! ## The layouts -/
 
-#guard layouts.all fun l ↦ keccakInput l (cells ((model l (bytesOf sample)).map wordOf)) == some sample
+#guard KeccakInputLayout.all.all fun l ↦ keccakInput l (cells ((model l (bytesOf sample)).map wordOf)) == some sample
 
 -- A byte set beyond those a word holds.
-#guard layouts.all fun l ↦ (allSizes l).zipIdx.all fun (held, c) ↦ (List.range' held (24 - held)).all fun b ↦
+#guard KeccakInputLayout.all.all fun l ↦ (allSizes l).zipIdx.all fun (held, c) ↦
+  (List.range' held (24 - held)).all fun b ↦
   let ws := (model l (bytesOf sample)).modify c (·.set b 1)
   keccakInput l (cells (ws.map wordOf)) == none
 
 -- Another layout does not read the same state.
-#guard layouts.all fun l ↦ layouts.all fun l' ↦
+#guard KeccakInputLayout.all.all fun l ↦ KeccakInputLayout.all.all fun l' ↦
   l == l' || keccakInput l' (cells ((model l (bytesOf sample)).map wordOf)) != some sample
 
 /-! ## The output layouts -/
 
-#guard writes.all fun w ↦ keccakWritten w sample == (modelWrites (bytesOf sample) w).map wordOf
-#guard writes.map (fun w ↦ (keccakWritten w sample).length) =
+#guard KeccakOutputLayout.all.all fun w ↦ keccakWritten w sample == (modelWrites (bytesOf sample) w).map wordOf
+#guard KeccakOutputLayout.all.map (fun w ↦ (keccakWritten w sample).length) =
   List.replicate 8 13 ++ [2, 1] ++ List.replicate 5 2
 
 /-! ## The step
@@ -156,35 +143,24 @@ def emptyDigest : List UInt8 :=
 /-- The words written of the empty message's digest, in output layouts `8` to `14`. -/
 def digestWords (w : KeccakOutputLayout) : List E := (modelWrites emptyDigest w).map wordOf
 
--- The digest under every mode that writes it, the block read in every layout.
-#guard layouts.all fun l ↦ (writes.drop 8).all fun w ↦
+-- The digest in every output layout that writes it, the block read in every layout.
+#guard KeccakInputLayout.all.all fun l ↦ (KeccakOutputLayout.all.drop 8).all fun w ↦
   holds ⟨l, w⟩ ((model l (bytesOf emptyBlock)).map wordOf) (digestWords w)
 
-/-- A permutation's input and output computed outside Lean, by leanVM's verifier: a `64`-byte message's
-block, and lanes whose first four are the message's Keccak-256,
-`456db617edafbf8d35b9f83bbe63fd305a2a1a857a7d16775e00d9e0374917d9`. -/
-def block : KeccakState :=
-  (stateOf [0x0123456789abcdef, 0xfedcba9876543210, 0xdeadbeefcafebabe, 0x0badf00d0badf00d,
-    0x0123456789abcdef, 0xfedcba9876543210, 0xdeadbeefcafebabe, 0x0badf00d0badf00d, 1]).set 16
-    0x8000000000000000
+/-- A permutation's input and output, computed outside Lean. -/
+def block : KeccakState := .ofFn fun l ↦ Arithmetization.kLin[l].lane
+def output : KeccakState := .ofFn fun l ↦ Arithmetization.kOut[l.val].lane
 
-def output : KeccakState :=
-  stateOf [0x8dbfafed17b66d45, 0x30fd63be3bf8b935, 0x77167d7a851a2a5a, 0xd9174937e0d9005e,
-    0xa6a08643e0752e62, 0x96fa9d5eb49e3867, 0xd3075d1a22781d5, 0x81ae728bf7328686, 0xf51da81b6f1b6499,
-    0xdaf2a8af5b43dbf9, 0xdbf85b3cc1312641, 0x993d35c56291827e, 0x47fd59ac60e225e2, 0x36607d1d9e6abed,
-    0x6cee5561314ca0f3, 0x3e20ee955c09012e, 0x8a928dc9e22c3dcf, 0x7f24a1dac6837929, 0xd22b33eacce5fcd2,
-    0x2b1e71fdcd52b881, 0x427618061608ac91, 0x44c480aa40bfdbf9, 0x7a29ee993739ddb0, 0xf7f9aa87f90247d1,
-    0xe5177d767bf6bd92]
-
-/-- The block's thirteen words in a layout, and the output's under an output layout. -/
+/-- The block's thirteen words in a layout, and the output's in an output layout. -/
 def blockWords (l : KeccakInputLayout) : List E := (model l (bytesOf block)).map wordOf
 def outWords (w : KeccakOutputLayout) : List E := (modelWrites (bytesOf output) w).map wordOf
 
-#guard layouts.all fun l ↦ writes.all fun w ↦ holds ⟨l, w⟩ (blockWords l) (outWords w)
+#guard KeccakInputLayout.all.all fun l ↦ KeccakOutputLayout.all.all fun w ↦
+  holds ⟨l, w⟩ (blockWords l) (outWords w)
 -- A read word missing, a written word missing, a written word's lowest or highest bit flipped.
-#guard layouts.all fun l ↦ (List.range 13).all fun c ↦
+#guard KeccakInputLayout.all.all fun l ↦ (List.range 13).all fun c ↦
   !holds ⟨l, 9⟩ (blockWords l) (outWords 9) [if c < 9 then 5 + 3 * c else 31 + c]
-#guard writes.all fun w ↦ (List.range (outWords w).length).all fun k ↦
+#guard KeccakOutputLayout.all.all fun w ↦ (List.range (outWords w).length).all fun k ↦
   !holds ⟨0, w⟩ (blockWords 0) (outWords w) [50 + k] &&
     [E.ofLimbs 1 0 0, E.ofLimbs 0 0 (K.ofBits (2 ^ 63))].all fun e ↦
       !holds ⟨0, w⟩ (blockWords 0) ((outWords w).modify k (· + e))

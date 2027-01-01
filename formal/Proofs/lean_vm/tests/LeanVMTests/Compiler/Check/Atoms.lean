@@ -67,9 +67,9 @@ def outs (i : Nat) : List V := (List.range 13).map fun k => v (i + k)
 example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 fl)] = true := by
   decide +kernel
 
-/-- The output run starts a cell before its values, at a cell a known value holds. -/
-example : takes (.keccak ins ((List.range 13).map fun k => v (17 + k)) fl)
-    [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 26 fl)] = false := by decide +kernel
+/-- The output run starts a cell before its values'. -/
+example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 29 fl)] = false := by
+  decide +kernel
 
 /-- An output cell is written already, its value not known. -/
 example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 fl)] (st.wr 35) = false := by

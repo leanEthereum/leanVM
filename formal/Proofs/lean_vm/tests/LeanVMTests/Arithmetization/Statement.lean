@@ -7,6 +7,7 @@ import LeanVM.Arithmetization.Soundness.KeccakRow
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.MulN
 import LeanVM.GetElemDecide
+import LeanVMTests.Arithmetization.KeccakPermutation
 
 /-!
 # Tests: the constraint statement
@@ -19,13 +20,11 @@ tests, the executor's `mul_128bit_word` (`crates/leanvm_core/src/cpu/mod.rs` at 
 `4af2cddd`, `tests/LeanVMTests/Semantics/Execution.lean`), extended with closed walks: a `JUMP` to
 the sentinel after the three instructions, and three blocks run in frames disjoint from the
 program's own, each a loop ending in a `JUMP` back to its first instruction: one `XOR`, one
-`DEREF`, one `KECCAK`. The `KECCAK` row is a block in layout `0`, the first permutation of
-the executor test `keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM `4af2cddd`): the nine
-message words `a, b, a, b` (the third and fourth read at the first two's offsets), the padding's first byte
-`0x01`, three zero words, and the ninth, of eight bytes, the padding's last bit `0x8000000000000000`; then four
-zero capacity words. It writes two output words, the first `32` bytes of the pinned verifier's `keccak_f`
-(computed outside Lean, as in the table and execution tests). The ensemble's eight tables are the witness's:
-the six opcode tables, the memory block and the bytecode block.
+`DEREF`, one `KECCAK`. The `KECCAK` row is a block in layout `0`
+(`KeccakPermutation.lean`): the words `a, b, a, b` (the third and fourth read at the first two's offsets), the
+padding's first byte, three zero words, the padding's last bit in the ninth, of eight bytes, then four zero words. It
+writes two words, the first `32` bytes of the permutation. The ensemble's eight tables are the witness's: the six
+opcode tables, the memory block and the bytecode block.
 The statement accepts rows that are not steps of the run as long as the state pair balances (Prop.
 6.1: one walk from the initial to the final registers, and closed walks), and the fixture exercises
 that. The thirty-two-slot program `walkProg` runs four steps from `(1, 1)` to `(g^31, 1)`
@@ -50,7 +49,7 @@ through `instantiate` and `toSubcircuit`, which the kernel does not unfold. Ever
 sends are first put in the closed form of its `*_sends_gen` (`sends_closed`), so that each
 decision reads them off the rows' fields instead of evaluating the row and the circuit again, and
 their products of `K` on words (`K.mul_eq_ofBits_mulN`), which the kernel multiplies by native operations
-on `ℕ`. `KeccakTableValid` is one kernel evaluation of Keccak-f[1600] (`keccak_golden`), in the
+on `ℕ`. `KeccakTableValid` is one kernel evaluation of Keccak-f[1600] (`keccak_permutes`), in the
 scalar form the hash compiles to; the closed walk's `KECCAK` step follows from the row bound to the
 image (`executeWith_keccak_of_row`).
 
@@ -78,64 +77,12 @@ def mulY : E :=
 def mulXY : E :=
   E.ofLimbs (K.ofBits 0x45712c6f821b1e48) (K.ofBits 0xbf09692a72525ac9) (K.ofBits 0x1c0de0acc805725b)
 
--- The executor test `keccak_permutes_in_both_layouts` at leanVM 4af2cddd, its first permutation
--- (as in `tests/LeanVMTests/Arithmetization/Tables.lean` and `Semantics/Execution.lean`): the
--- input cells, the words `a, b` (each read twice through two message offsets), the padding's
--- first byte in the fifth word, its last bit in the ninth, and a zero capacity; the input lanes they hold in the
--- layout `0`, and their image under `keccak_f` (`hash.rs`, computed outside Lean).
+-- The words that hold the `KECCAK` row's input state (`kLin`) in layout `0`: `a, b`, each read twice, the padding's
+-- first byte in the fifth word and its last bit in the ninth.
 def kA : E := E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfedcba9876543210) 0
 def kB : E := E.ofLimbs (K.ofBits 0xdeadbeefcafebabe) (K.ofBits 0x0badf00d0badf00d) 0
 def kPad : E := E.ofLimbs (K.ofBits 0x01) 0 0
 def kEnd : E := E.ofLimbs (K.ofBits 0x8000000000000000) 0 0
-
-def kLin : Vector K 25 :=
-  #v[K.ofBits 0x123456789abcdef, K.ofBits 0xfedcba9876543210, K.ofBits 0xdeadbeefcafebabe,
-    K.ofBits 0xbadf00d0badf00d, K.ofBits 0x123456789abcdef, K.ofBits 0xfedcba9876543210,
-    K.ofBits 0xdeadbeefcafebabe, K.ofBits 0xbadf00d0badf00d, K.ofBits 0x1, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x8000000000000000, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0]
-
-/-- The output words of the permutation of `kLin` (`outputWords`): the lanes, the 34 chunks (bytes `2 + 4 i` to
-`6 + 4 i`), the heads (two bytes at `0`, `8`, `16`, `32`), the tail (bytes `18, 19`). -/
-def kOut : Vector K 64 :=
-  #v[K.ofBits 0x8dbfafed17b66d45, K.ofBits 0x30fd63be3bf8b935, K.ofBits 0x77167d7a851a2a5a,
-    K.ofBits 0xd9174937e0d9005e, K.ofBits 0xa6a08643e0752e62, K.ofBits 0x96fa9d5eb49e3867,
-    K.ofBits 0xd3075d1a22781d5, K.ofBits 0x81ae728bf7328686, K.ofBits 0xf51da81b6f1b6499,
-    K.ofBits 0xdaf2a8af5b43dbf9, K.ofBits 0xdbf85b3cc1312641, K.ofBits 0x993d35c56291827e,
-    K.ofBits 0x47fd59ac60e225e2, K.ofBits 0x36607d1d9e6abed, K.ofBits 0x6cee5561314ca0f3,
-    K.ofBits 0x3e20ee955c09012e, K.ofBits 0x8a928dc9e22c3dcf, K.ofBits 0x7f24a1dac6837929,
-    K.ofBits 0xd22b33eacce5fcd2, K.ofBits 0x2b1e71fdcd52b881, K.ofBits 0x427618061608ac91,
-    K.ofBits 0x44c480aa40bfdbf9, K.ofBits 0x7a29ee993739ddb0, K.ofBits 0xf7f9aa87f90247d1,
-    K.ofBits 0xe5177d767bf6bd92, K.ofBits 0xafed17b6, K.ofBits 0xb9358dbf, K.ofBits 0x63be3bf8,
-    K.ofBits 0x2a5a30fd, K.ofBits 0x7d7a851a, K.ofBits 0x5e7716, K.ofBits 0x4937e0d9,
-    K.ofBits 0x2e62d917, K.ofBits 0x8643e075, K.ofBits 0x3867a6a0, K.ofBits 0x9d5eb49e,
-    K.ofBits 0x81d596fa, K.ofBits 0x75d1a227, K.ofBits 0x86860d30, K.ofBits 0x728bf732,
-    K.ofBits 0x649981ae, K.ofBits 0xa81b6f1b, K.ofBits 0xdbf9f51d, K.ofBits 0xa8af5b43,
-    K.ofBits 0x2641daf2, K.ofBits 0x5b3cc131, K.ofBits 0x827edbf8, K.ofBits 0x35c56291,
-    K.ofBits 0x25e2993d, K.ofBits 0x59ac60e2, K.ofBits 0xabed47fd, K.ofBits 0x7d1d9e6,
-    K.ofBits 0xa0f30366, K.ofBits 0x5561314c, K.ofBits 0x12e6cee, K.ofBits 0xee955c09,
-    K.ofBits 0x3dcf3e20, K.ofBits 0x8dc9e22c, K.ofBits 0x8a92, K.ofBits 0x6d45, K.ofBits 0xb935,
-    K.ofBits 0x2a5a, K.ofBits 0x2e62, K.ofBits 0x851a]
-
-/-- The `KECCAK` row's flags: layout `0`, writing two words. -/
-def kFlags : KeccakFlags := ⟨0, 8⟩
-
-/-- The `KECCAK` row's run words (`runWords`) under `kFlags`'s word: the flags' bits (`0` and `16`), the 34 chunks,
-the four heads (two bytes at `0`, `8`, `16`, `32`). -/
-def kInw : Vector K 61 :=
-  #v[K.ofBits 0x1, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x1, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x456789ab,
-    K.ofBits 0x32100123, K.ofBits 0xba987654, K.ofBits 0xbabefedc, K.ofBits 0xbeefcafe,
-    K.ofBits 0xf00ddead, K.ofBits 0xf00d0bad, K.ofBits 0xcdef0bad, K.ofBits 0x456789ab,
-    K.ofBits 0x32100123, K.ofBits 0xba987654, K.ofBits 0xbabefedc, K.ofBits 0xbeefcafe,
-    K.ofBits 0xf00ddead, K.ofBits 0xf00d0bad, K.ofBits 0x10bad, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x8000, K.ofBits 0xcdef, K.ofBits 0x3210,
-    K.ofBits 0xbabe, K.ofBits 0xcdef]
 
 /-- The public input `[w(1), w(2)]`. -/
 def mulInput : PublicInput := ⟨![1, 0, K.ofBits 2, 0]⟩
@@ -151,9 +98,8 @@ def kOm : Vector K 9 :=
 sentinel (`3`), an `XOR` loop in frame `g^5` (`4`, `5`), a `DEREF` loop in the same frame
 (`6`, `7`), a `KECCAK` loop of one row in frame `g^14` (`8`, `9`), never-executed slots
 (`10..30`) and the sentinel (`31`, not a `JUMP`). Each block's `JUMP` reads `c = 1`, its
-block's first counter `d`, and its own frame `f`. The `KECCAK` operands are the executor
-test's block moved into the frame: the message words at `0, 1, 0, 1, 2, …, 6`, the capacity from `7`,
-the output from `11`, a block in layout `0` writing two words. -/
+block's first counter `d`, and its own frame `f`. The `KECCAK` reads the words at `0, 1, 0, 1, 2, …, 6` and from
+`7` in layout `0`, and writes two from `11`. -/
 def walkProg : LeanIsaProgram :=
   ⟨5, by decide, fun i ↦
     match (i : ℕ) with
@@ -174,7 +120,7 @@ the words `L`; every other cell of the image is `0`. Frame `1`: the public words
 operands and the product (`2..4`), the sentinel `JUMP`'s `c, d, f` (`41..43`). Frame `g^5`: the
 `XOR` and `DEREF` cell (`5`), `c` (`6`), the two blocks' `d` (`7`, `8`), the pointer and `f`
 (`11`). Frame `g^14`: the `KECCAK` words, `a, b` (`14`, `15`), the
-padding and three zero words (`16..19`), the ninth word (`20`), the zero capacity words
+padding and three zero words (`16..19`), the ninth word (`20`), the last four words
 (`21..24`), the two output words (`25`, `26`), and the block's `c, d, f` (`38..40`). -/
 def walkCells (L : Vector K 64) : Array E :=
   ([cellK 1, cellK (K.ofBits 2), mulX, mulY, mulXY,
@@ -250,7 +196,7 @@ def jumpRow7 : JumpRow K := ⟨addressOfIndex 7, addressOfIndex 5, g, addressOfI
 
 -- Frame `g^14`: the `KECCAK` block.
 /-- The `KECCAK` row's read counts: the first reads of `a, b`, their second reads (two
-message offsets each), then the first read or write of every other cell; the gated writes that are off
+offsets each), then the first read or write of every other cell; the gated writes that are off
 count `1`. -/
 def kCnt : Vector K 26 :=
   #v[1, 1, g, g, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
@@ -584,18 +530,15 @@ theorem walk_kReads (c : Fin 13) : (walkImage kOut).read (addressOfIndex 14 *
   rw [kOffset_eq]
   fin_cases c <;> exact read_at kOut _ _
 
-/-- The executor's input lanes permute to its output words (the table tests' `keccak_golden`):
-one kernel evaluation of Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
-theorem keccak_golden (L : Vector K 64) :
-    keccakF1600 (kRow L).lanes = Vector.ofFn fun l : Fin 25 ↦ kOut[l.val].lane := by
-  show keccakF1600 (Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane) = _
-  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
-  decide +kernel
+/-- The permutation of the row's lanes. -/
+theorem kRow_permutes (L : Vector K 64) :
+    keccakF1600 (kRow L).lanes = Vector.ofFn fun l : Fin 25 ↦ kOut[l.val].lane :=
+  keccak_permutes
 
 /-- The honest `KECCAK` row's words are its lanes'. -/
 theorem kRow_valid : KeccakRowValid (kRow kOut) := by
   unfold KeccakRowValid
-  rw [keccak_golden]
+  rw [kRow_permutes]
   decide +kernel
 
 /-- The honest row's cells are the image's. -/
@@ -607,7 +550,7 @@ output words written. -/
 theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
   cells c := (walk_kReads c).trans (congrArg some (kRow_cells c))
   writes k hk := by
-    rw [keccak_golden]
+    rw [kRow_permutes]
     have hk : k < 2 := hk
     interval_cases k
     · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 0 * addressOfIndex 11)) = _

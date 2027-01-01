@@ -148,7 +148,7 @@ part_programs() {
   # The test programs, as the Rust tests, the benchmark and the fixtures load them.
   step "programs: the test programs compiled (guest-backend export programs)"
   lakebuild guest-backend
-  capped .lake/build/bin/guest-backend export programs ../../../crates/prover/lean_vm_core/tests/compiled ${check[@]+"${check[@]}"}
+  capped .lake/build/bin/guest-backend export programs ${check[@]+"${check[@]}"}
 }
 
 part_core_ir() {

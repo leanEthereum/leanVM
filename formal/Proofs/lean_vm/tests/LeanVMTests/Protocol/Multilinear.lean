@@ -383,28 +383,28 @@ def slot6 : List K :=
     K.ofBits 33, K.ofBits 36, K.ofBits 40, K.ofBits 43, K.ofBits 46, K.ofBits 49, K.ofBits 60,
     K.ofBits 63, K.ofBits 67]
 
-/-- Slot 7: `KECCAK`'s fourth message offset, zero for the rest (`SET_CONSTANT`'s third limb, zero here). -/
+/-- Slot 7: `KECCAK`'s `o_3`, zero for the rest (`SET_CONSTANT`'s third limb, zero here). -/
 def slot7 : List K := [0, 0, 0, 0, 0, K.ofBits 20, 0, 0, 0, 0, 0, 0, K.ofBits 50, 0, 0, 0]
 
-/-- Slot 8: `KECCAK`'s fifth message offset. -/
+/-- Slot 8: `KECCAK`'s `o_4`. -/
 def slot8 : List K := [0, 0, 0, 0, 0, K.ofBits 21, 0, 0, 0, 0, 0, 0, K.ofBits 51, 0, 0, 0]
 
-/-- Slot 9: `KECCAK`'s sixth message offset. -/
+/-- Slot 9: `KECCAK`'s `o_5`. -/
 def slot9 : List K := [0, 0, 0, 0, 0, K.ofBits 22, 0, 0, 0, 0, 0, 0, K.ofBits 52, 0, 0, 0]
 
-/-- Slot 10: `KECCAK`'s seventh message offset. -/
+/-- Slot 10: `KECCAK`'s `o_6`. -/
 def slot10 : List K := [0, 0, 0, 0, 0, K.ofBits 23, 0, 0, 0, 0, 0, 0, K.ofBits 53, 0, 0, 0]
 
-/-- Slot 11: `KECCAK`'s eighth message offset. -/
+/-- Slot 11: `KECCAK`'s `o_7`. -/
 def slot11 : List K := [0, 0, 0, 0, 0, K.ofBits 24, 0, 0, 0, 0, 0, 0, K.ofBits 54, 0, 0, 0]
 
-/-- Slot 12: `KECCAK`'s ninth message offset. -/
+/-- Slot 12: `KECCAK`'s `o_8`. -/
 def slot12 : List K := [0, 0, 0, 0, 0, K.ofBits 25, 0, 0, 0, 0, 0, 0, K.ofBits 55, 0, 0, 0]
 
-/-- Slot 13: `KECCAK`'s capacity offset. -/
+/-- Slot 13: `KECCAK`'s `o_9`. -/
 def slot13 : List K := [0, 0, 0, 0, 0, K.ofBits 26, 0, 0, 0, 0, 0, 0, K.ofBits 56, 0, 0, 0]
 
-/-- Slot 14: `KECCAK`'s output offset. -/
+/-- Slot 14: `KECCAK`'s `o_out`. -/
 def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 27, 0, 0, 0, 0, 0, 0, K.ofBits 57, 0, 0, 0]
 
 /-- Slot 15: `KECCAK`'s flag word. -/

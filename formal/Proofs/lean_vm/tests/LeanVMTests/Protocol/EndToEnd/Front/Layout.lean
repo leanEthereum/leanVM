@@ -193,7 +193,7 @@ def wordLimb (range : ℕ × ℕ) (i : ℕ) : List ℕ :=
 
 #guard KeccakInputLayout.all.all fun layout ↦ (List.range 13).all fun c ↦ (List.range 3).all fun i ↦
   limbBytes inputRuns (layout.range c) i = some (wordLimb (layout.range c) i)
-#guard KeccakOutputLayout.all.all fun mode ↦ mode.ranges.all fun range ↦ (List.range 3).all fun i ↦
+#guard KeccakOutputLayout.all.all fun layout ↦ layout.ranges.all fun range ↦ (List.range 3).all fun i ↦
   limbBytes outputRuns range i = some (wordLimb range i)
 
 end LeanVMTests.Protocol.EndToEnd.Front.Layout

@@ -122,7 +122,7 @@ def wrongOut : Vector K 64 := kOut.set 0 (kOut[0] + 1)
 theorem kRow_wrong_not_valid : ¬ KeccakRowValid (kRow wrongOut) := by
   rintro ⟨h, -⟩
   have h0 := h 0
-  rw [keccak_golden] at h0
+  rw [kRow_permutes] at h0
   exact absurd h0 (by decide +kernel)
 
 /-- The permutation is checked (§8.6): the wrong output word fails `KeccakTableValid`. -/

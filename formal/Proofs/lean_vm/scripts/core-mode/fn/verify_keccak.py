@@ -9,7 +9,7 @@ FEATURES = {'verify_keccak': [{'postQ', 'hv', 'der'}]}
 
 from sigseed import sig, cell, num, ex, run, prun, stream, caller_stream
 import fnrules
-from fnrules import val, lean_def, lean_def_at
+from fnrules import val, lean_def
 
 # the output and input words' weights `verify_shift` writes, a round record's words
 WEIGHTS = fnrules.guest_const('KECCAK_OUT_WORDS') + fnrules.guest_const('KECCAK_IN_WORDS')
