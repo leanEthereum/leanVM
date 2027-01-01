@@ -65,7 +65,7 @@ def sphPre : List V :=
 /-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the last tree
 with the FORS key, the bottom layer, the middle layer, the top layer's call with its first window, its second
 window, its third with the digest's cells. -/
-def sphCuts : List ℕ := 235 :: List.replicate 5 21 ++ [30, 5, 5, 10, 2]
+def sphCuts : List ℕ := 234 :: List.replicate 5 21 ++ [30, 5, 5, 10, 2]
 
 /-- The commands' pieces, likewise. -/
 def sphRefCuts : List ℕ := 62 :: List.replicate 5 6 ++ [5, 2, 2, 2, 1]

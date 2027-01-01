@@ -565,9 +565,9 @@ theorem outTops_limb2 {f : KeccakFlags} (hpl : cellFlags f = true) {k' : ℕ} (h
       (by simpa [Nat.mod_eq_of_lt hc])
   have hw : ∀ i w, cellFlags ⟨i, w⟩ = true → w.words = bif stateOut ⟨i, w⟩ then 12 else 2 := by decide
   have hn : keccakOutCount f = bif stateOut f then 12 else 2 := hw f.input f.output hpl
-  rw [hn]
   unfold outTops at hr
-  cases h : stateOut f <;> simp only [h, cond_true, cond_false, List.mem_cons] at hr ⊢
+  rw [hn] at hr ⊢
+  cases h : stateOut f <;> simp only [h, Bool.cond_true, Bool.cond_false, List.mem_cons] at hr ⊢
   · rcases hr with rfl | hr
     · exact .inr ⟨le_rfl, fun j h1 h2 ↦ ⟨h1, top _ (by dsimp only at h2; omega) (by dsimp only at h2; omega)
         (by dsimp only at h2; omega)⟩⟩

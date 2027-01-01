@@ -58,7 +58,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- Slot challenge `i`'s value: the out-of-domain value's permutation's challenge, then the three
 squeezes'. -/
-def vsBcpV (i : ℕ) : ℕ := if i = 0 then v% "slot_ch[0]" else v% "slot_ch[1]" + 16 * (i - 1)
+def vsBcpV (i : ℕ) : ℕ := if i = 0 then v% "slot_ch[0]" else v% "slot_ch[1]" + 15 * (i - 1)
 
 /-- The slot point's challenges' values. -/
 def vsBcpL (σ : Val) : List E := (List.range busBits).map fun i ↦ σ (.n (vsBcpV i))
@@ -101,8 +101,8 @@ def vsSPbcp : List Atom := (List.range busBits).map fun i ↦ .load (.n (vsBcpV 
 def vsSPtree : List Atom :=
   (eqtreeT (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0" busBits).filterMap
     fun | .atom a => some a | _ => none
-def vsSPst1 : List Atom := (List.range 5).map fun j ↦ .load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j)
-def vsSPst2 : List Atom := (List.range 5).map fun j ↦ .load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j)
+def vsSPst1 : List Atom := (List.range 4).map fun j ↦ .load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j)
+def vsSPst2 : List Atom := (List.range 4).map fun j ↦ .load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j)
 def vsSPidx : List Atom := (List.range 34).map fun t ↦ .load (.n (v% "idx[0]" + t)) (.n v% "idx_tab") t
 def vsSPmaps : List Atom := (List.range 16).map fun i ↦ .load (.n (vsCh i)) (.n v% "map_challenges") i
 def vsSPctab : List Atom := (List.range 64).map fun j ↦ .load (.n (vsCtabV j)) (.n v% "c_table") j
@@ -116,8 +116,8 @@ def vsSPout : List Atom :=
     (List.range 4).map (fun k ↦ .load (.n (v% "bc_word[0]" + k)) (.n v% "defer_out") (19 + k)) ++
         [.load (.n v% "bc_value") (.n v% "defer_out") 23]
 def vsSPfa : List Atom :=
-  [.frameAddr (.n v% "fs0@1~1") (vRun v% "ood_run" 13), .frameAddr (.n v% "fs0@2~4") (vRun v% "beta_run" 13),
-    .frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 13)]
+  [.frameAddr (.n v% "fs0@1~1") (vRun v% "ood_run" 12), .frameAddr (.n v% "fs0@2~4") (vRun v% "beta_run" 12),
+    .frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 12)]
 def vsSPpk : List Atom := (List.range 9).map fun k ↦ .assertInK (.n (vsPkV k)) (.n (vsPkV k))
 
 /-- The atoms of the body needing a side condition, piece by piece, but the `KECCAK`s. -/
@@ -166,8 +166,8 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   /-- The stream's first eleven words: the eight sizes, the root's two halves, the out-of-domain
   value; the row counts in `table_rows`. -/
   ws : List E
-  hws : ∀ k < 11, LoadHolds rd (w 25) k (ws.getD k 0)
-  hrows : ∀ i < 6, LoadHolds rd (w 26) i (ws.getD (i + 1) 0)
+  hws : ∀ k < 11, LoadHolds rd (w v% "stream") k (ws.getD k 0)
+  hrows : ∀ i < 6, LoadHolds rd (w v% "table_rows") i (ws.getD (i + 1) 0)
   /-- The digests' halves and the root's halves are `KECCAK` cells. -/
   hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0
   hroot : (ws.getD 8 0).limb 2 = 0 ∧ (ws.getD 9 0).limb 2 = 0
@@ -200,9 +200,9 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   h316 : w v% "g_bus_mu" = gen ^ d
   /-- The three frame runs: the out-of-domain permutation, the bus challenges' state, the batching
   squeeze's permutation. -/
-  hfr1 : ReadsAt rd (w v% "fs0@1~1") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "ood_run" + k)))
-  hfr2 : ReadsAt rd (w v% "fs0@2~4") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "beta_run" + k)))
-  hfr3 : ReadsAt rd (w v% "sumcheck_target~1") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "lambda_run" + k)))
+  hfr1 : ReadsAt rd (w v% "fs0@1~1") ((List.range 12).map fun k ↦ vsσ rd w args (.n (v% "ood_run" + k)))
+  hfr2 : ReadsAt rd (w v% "fs0@2~4") ((List.range 12).map fun k ↦ vsσ rd w args (.n (v% "beta_run" + k)))
+  hfr3 : ReadsAt rd (w v% "sumcheck_target~1") ((List.range 12).map fun k ↦ vsσ rd w args (.n (v% "lambda_run" + k)))
   /-- `bc_point`, the slot weights' tree `fp_tree` (level `t` the equality kernel of the slot point's
   first `t` coordinates); the capacities of the states `squeeze_point_from` and `verify_keccak`
   return. -/
@@ -282,10 +282,10 @@ theorem vs_quot_holds {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
 
 /-- A `frameAddr` holds when its pointer's words are its run's values. -/
 theorem vs_fa_holds {rd : Reader} {σ : Val} {p b : ℕ}
-    (hr : ReadsAt rd (σ (.n p)) ((List.range 13).map fun k ↦ σ (.n (b + k)))) :
-    (Atom.frameAddr (.n p) (vRun b 13)).Holds rd σ := by
+    (hr : ReadsAt rd (σ (.n p)) ((List.range 12).map fun k ↦ σ (.n (b + k)))) :
+    (Atom.frameAddr (.n p) (vRun b 12)).Holds rd σ := by
   refine ⟨(hr 0 (by simp)).1, fun k hk x hx ↦ ?_⟩
-  have hk' : k < 13 := by simpa [vRun] using hk
+  have hk' : k < 12 := by simpa [vRun] using hk
   have h := (hr k (by simpa using hk')).2
   rw [hx, Option.some.injEq] at h
   rw [h, getElem_vRun]
@@ -478,10 +478,11 @@ theorem vsSPpk_holds (hl : args.length = 6) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ 
   exact ⟨ofK_isInK _, ofK_isInK _⟩
 
 /-- The words the permutations read that no earlier atom computes: the digests' halves, the announced
-words' and the out-of-domain value's packed cells, the root's halves, the two loaded states' cells. -/
+words' and the out-of-domain value's packed cells, the root's halves, the first and last of the two loaded states'
+cells. -/
 def vsKecBase : List ℕ :=
   List.range 4 ++ (List.range 9).map (vsPkX · + 4) ++ [vsWv 8, vsWv 9] ++
-    (List.range 5).map (v% "value_cap" + ·) ++ (List.range 5).map (v% "map_cap" + ·)
+    [v% "value_cap", v% "value_cap" + 3, v% "map_cap", v% "map_cap" + 3]
 
 /-- The ninth words the permutations read that no earlier permutation writes: the padding run's zero, the
 first cells of the two loaded states. -/
@@ -512,18 +513,19 @@ theorem vs_packAt : ∀ k < 9, stmtsEqb (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1
     ((vsCPre.drop (vsPackPos k)).take (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1) dsObserve).length) = true ∧
     vsPkX k - 2 < vsPkX k - 1 := by decide +kernel
 
-theorem vs_st1At : ∀ j < 5, stmtsEqb [vsLd (v% "value_cap" + j) v% "fs0@1" (8 + j)]
+theorem vs_st1At : ∀ j < 4, stmtsEqb [vsLd (v% "value_cap" + j) v% "fs0@1" (8 + j)]
     ((vsCPre.drop (pos% «verify_sub» "value_cap" + j)).take 1) = true ∧
     Atom.load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j) ∉ vsSL := by decide +kernel
 
-theorem vs_st2At : ∀ j < 5, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
+theorem vs_st2At : ∀ j < 4, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
     ((vsCPre.drop (pos% «verify_sub» "map_cap" + j)).take 1) = true ∧
     Atom.load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j) ∉ vsSL := by decide +kernel
 
 /-- **The words the permutations read first are cells** on the honest valuation, from the digests' halves, the
 root's halves and the loaded states' cells. -/
 theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0)
-    (h8 : ∃ v, LoadHolds rd (w 25) 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd (w 25) 9 v ∧ v.limb 2 = 0)
+    (h8 : ∃ v, LoadHolds rd (w v% "stream") 8 v ∧ v.limb 2 = 0) (h9 : ∃ v,
+        LoadHolds rd (w v% "stream") 9 v ∧ v.limb 2 = 0)
     (hst1 : ∃ T, PtrAt rd (w v% "fs0@1") T) (hst2 : ∃ T, PtrAt rd (w v% "sp") T) : VsKecOk ς := by
   obtain ⟨T1, hT1⟩ := hst1
   obtain ⟨T2, hT2⟩ := hst2
@@ -532,17 +534,14 @@ theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).lim
     have hk2 : 2 ≤ vsPkX k := by unfold vsPkX vsRB; split_ifs <;> omega
     have := (fsPack_cells_limb2 h2 (vs_goodL (rd := rd) (w := w) hl h1)).1
     rwa [show vsPkX k - 1 + 5 = vsPkX k + 4 by omega] at this
-  have hcap : ∀ (T : KeccakState), ∀ j < 5, ((capOf T).getD j 0).limb 2 = 0 := fun T j hj ↦ by
-    rw [List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
-    exact capOf_limb2 T _ (List.getElem_mem _)
-  have hst : ∀ {p b n j : ℕ} {T : KeccakState}, j < 5 → PtrAt rd (w p) T →
+  have hst : ∀ {p b n j : ℕ} {T : KeccakState}, j < 4 → PtrAt rd (w p) T →
       p ∈ vsWVars → stmtsEqb [vsLd (b + j) p (8 + j)] ((vsCPre.drop n).take 1) = true →
       Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → ς (.n (b + j)) = (capOf T).getD j 0 := by
     intro p b n j T hj hT hw hpos hS
     rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, Digest.rdAt_of_load (hT j hj)]
-  have h1 : ∀ j < 5, ς (.n (v% "value_cap" + j)) = (capOf T1).getD j 0 := fun j hj ↦
+  have h1 : ∀ j < 4, ς (.n (v% "value_cap" + j)) = (capOf T1).getD j 0 := fun j hj ↦
     hst hj hT1 (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
-  have h2 : ∀ j < 5, ς (.n (v% "map_cap" + j)) = (capOf T2).getD j 0 := fun j hj ↦
+  have h2 : ∀ j < 4, ς (.n (v% "map_cap" + j)) = (capOf T2).getD j 0 := fun j hj ↦
     hst hj hT2 (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
   have hr : ∀ k, k = 8 ∨ k = 9 → (ς (.n (vsWv k))).limb 2 = 0 := by
     rintro k (rfl | rfl)
@@ -558,13 +557,15 @@ theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).lim
     · exact congrArg (E.limb · 1) (h1 0 (by omega))
     · exact congrArg (E.limb · 1) (h2 0 (by omega))
   simp only [vsKecBase, List.mem_append, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at hv
-  rcases hv with (((hv | ⟨k, hk, rfl⟩) | rfl | rfl) | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩
+  rcases hv with ((hv | ⟨k, hk, rfl⟩) | rfl | rfl) | rfl | rfl | rfl | rfl
   · exact ha v hv
   · exact hpk k hk
   · exact hr 8 (Or.inl rfl)
   · exact hr 9 (Or.inr rfl)
-  · exact (congrArg (E.limb · 2) (h1 j hj)).trans (hcap _ j hj)
-  · exact (congrArg (E.limb · 2) (h2 j hj)).trans (hcap _ j hj)
+  · exact congrArg (E.limb · 2) (h1 0 (by omega))
+  · exact congrArg (E.limb · 2) (h1 3 (by omega))
+  · exact congrArg (E.limb · 2) (h2 0 (by omega))
+  · exact congrArg (E.limb · 2) (h2 3 (by omega))
 
 /-- **The words the permutations read first are cells** on the honest valuation of `VsSecData`. -/
 theorem vs_base (D : VsSecData rd w args) : VsKecOk ς :=

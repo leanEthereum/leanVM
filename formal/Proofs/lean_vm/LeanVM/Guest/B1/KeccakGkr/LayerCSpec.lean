@@ -42,19 +42,19 @@ def layerSt (first : ℕ) : List Atom :=
     .load (.n (layOff first + v% "s_addr")) (.n (layOff first + v% "rounds")) 0,
     .load (.n (layOff first + v% "rec_cursor")) (.n (layOff first + v% "rounds")) 11,
     .load (.n (layOff first + v% "prod_s")) (.n (layOff first + v% "rounds")) 22] ++
-  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + val% «keccak_layer__L0» "local[0]" + 51 * i))
+  (List.range 11).map (fun i ↦ Atom.load (.n (locOff first + val% «keccak_layer__L0» "local[0]" + 50 * i))
       (.n (layOff first + v% "local_point")) i) ++
-  [Atom.load (.n (weightEnd first (locOff first) + 24)) (.n 8) 0,
+  [Atom.load (.n (weightEnd first (locOff first) + 23)) (.n 8) 0,
     .load (.n (layOff first + v% "points")) (.n 8) 2, .load (.n (layOff first + v% "local_point")) (.n 8) 4] ++
-  (List.range 25).map (fun i ↦ Atom.load (.n (weightEnd first (locOff first) + 29 + 4 * i))
-    (.n (weightEnd first (locOff first) + 25)) i) ++
-  [Atom.load (.n (weightEnd first (locOff first) + 25)) (.n 8) 3] ++
-  (List.range 7).map (fun i ↦ Atom.load (.n (topV (weightEnd first (locOff first) + 13) + 46 + 43 * i))
-    (.n (topV (weightEnd first (locOff first) + 13) + 3)) i) ++
-  [Atom.load (.n (topV (weightEnd first (locOff first) + 13) + 3)) (.n 8) 5]
+  (List.range 25).map (fun i ↦ Atom.load (.n (weightEnd first (locOff first) + 28 + 4 * i))
+    (.n (weightEnd first (locOff first) + 24)) i) ++
+  [Atom.load (.n (weightEnd first (locOff first) + 24)) (.n 8) 3] ++
+  (List.range 7).map (fun i ↦ Atom.load (.n (topV (weightEnd first (locOff first) + 12) + 46 + 43 * i))
+    (.n (topV (weightEnd first (locOff first) + 12) + 3)) i) ++
+  [Atom.load (.n (topV (weightEnd first (locOff first) + 12) + 3)) (.n 8) 5]
 
 /-- The checker's count after the body: one past the returned cursor's value. -/
-def layerN (first : ℕ) : ℕ := topV (weightEnd first (locOff first) + 13) + 310
+def layerN (first : ℕ) : ℕ := topV (weightEnd first (locOff first) + 12) + 310
 
 /-- The checker's count and the stores, in one evaluation of the body. -/
 private theorem layer_chk_stores {first : ℕ} (hf : first < 2) :

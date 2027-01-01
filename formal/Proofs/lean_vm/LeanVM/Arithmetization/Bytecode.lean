@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 
 Transcribed from:
 
-* specification §8.1 (`doc/leanvm/body/08-end-to-end-protocol.tex`): instruction `z` is sixteen
+* specification §sec:e2e-bc (`doc/leanvm/body/06-end-to-end-protocol.tex`): instruction `z` is sixteen
   `K` slots, the opcode in slot 3, the operands, immediate lanes and flags after it, zero
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
@@ -44,7 +44,7 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 
 ## Wrong readings excluded
 
-* `SET_CONSTANT`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry;
+* `SET`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry;
   `KECCAK`'s eleven offsets and flag word ride slots 4 to 15 (`decode_entry` on every
   constructor).
 * A `KECCAK` flag word sets two bits, one of an input layout and one of an output layout: any other word
@@ -66,8 +66,8 @@ open LeanVM.Parameters LeanVM.Semantics
 /-- The opcode of a code, if it is one of the six. -/
 def opcode? (a : K) : Option Opcode :=
   if a = Opcode.xor.busCode then some .xor
-  else if a = Opcode.mulNative.busCode then some .mulNative
-  else if a = Opcode.setConstant.busCode then some .setConstant
+  else if a = Opcode.gfmul.busCode then some .gfmul
+  else if a = Opcode.set.busCode then some .set
   else if a = Opcode.deref.busCode then some .deref
   else if a = Opcode.jump.busCode then some .jump
   else if a = Opcode.keccak.busCode then some .keccak
@@ -94,9 +94,9 @@ instance (v : Vector K 13) : Decidable (Spare5 v) := by unfold Spare5; infer_ins
 def decode (v : Vector K 13) : Option LeanIsaInstruction :=
   match opcode? v[0] with
   | some .xor => if v[4] = 0 ∧ Spare5 v then some (.xor v[1] v[2] v[3]) else none
-  | some .mulNative => if v[4] = 0 ∧ Spare5 v then some (.mulNative v[1] v[2] v[3]) else none
-  | some .setConstant =>
-      if Spare5 v then some (.setConstant v[1] (E.ofLimbs v[2] v[3] v[4])) else none
+  | some .gfmul => if v[4] = 0 ∧ Spare5 v then some (.gfmul v[1] v[2] v[3]) else none
+  | some .set =>
+      if Spare5 v then some (.set v[1] (E.ofLimbs v[2] v[3] v[4])) else none
   | some .deref => if v[4] = 0 ∧ Spare5 v then some (.deref v[1] v[2] v[3]) else none
   | some .jump => if v[4] = 0 ∧ Spare5 v then some (.jump v[1] v[2] v[3]) else none
   | some .keccak =>
@@ -243,7 +243,7 @@ theorem entry_injective : Function.Injective busEntry := by
   rw [h, decode_entry] at hi
   exact (Option.some.inj hi).symm
 
-/-- The sixteen slots: the entry at slots 3 to 15, zero elsewhere (specification §8.1). -/
+/-- The sixteen slots: the entry at slots 3 to 15, zero elsewhere (specification §sec:e2e-bc). -/
 theorem encodeSlots_getElem (i : LeanIsaInstruction) (j : ℕ) (hj : j < 16) :
     (instructionSlots i)[j] = if h : 3 ≤ j ∧ j < 16 then (busEntry i)[j - 3] else 0 := by
   interval_cases j <;> simp [instructionSlots]

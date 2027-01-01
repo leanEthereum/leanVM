@@ -66,13 +66,13 @@ def lfSumT (m B h kL k c : ℕ) : List Stmt :=
 else its sums and the capacity of the state before. -/
 def lfIns (m B h pr kL k : ℕ) : List V :=
   if k = 0 then (List.range 9).map (fun c ↦ V.n (halfWord B (2 + ·) h 0 c)) ++
-    (List.range 4).map fun c ↦ V.n (pr + 1 + c)
+    (List.range 3).map fun c ↦ V.n (pr + 1 + c)
   else (List.range 9).map (fun c ↦ V.n (lfIn m B kL k c)) ++
-    (List.range 4).map fun c ↦ V.n (lfOut m B kL (k - 1) (9 + c))
+    (List.range 3).map fun c ↦ V.n (lfOut m B kL (k - 1) (9 + c))
 
 /-- Block `k`'s `KECCAK`: read in its layout, its state written in the next block's, the last block's in layout `1`. -/
 def lfKeccak (m B h pr kL k : ℕ) : Atom :=
-  .keccak (lfIns m B h pr kL k) ((List.range 13).map fun c ↦ V.n (lfOut m B kL k c))
+  .keccak (lfIns m B h pr kL k) ((List.range 12).map fun c ↦ V.n (lfOut m B kL k c))
     (absorbFlags 1 B k)
 
 /-- Block `k` of a leaf's hash. -/
@@ -90,10 +90,10 @@ def leafHashT (m B pr kL : ℕ) : List Stmt :=
 /-- The functions' parameters: `eqw, query`. -/
 def leanPcsLeafParams : List V := [.n 0, .n 1]
 
-/-- **The end of a leaf's body**: the address, the value `P`, of the run of thirteen cells from
+/-- **The end of a leaf's body**: the address, the value `P`, of the run of twelve cells from
 the value `O`, and its copy, which the body returns. -/
 def leafEnd (P O : ℕ) : List Stmt :=
-  [.atom (.frameAddr (.n P) ((List.range 13).map fun c ↦ .n (O + c))),
+  [.atom (.frameAddr (.n P) ((List.range 12).map fun c ↦ .n (O + c))),
     .atom (.copy (.n (P + 1)) (.n P))]
 
 /-- `lean_pcs_leaf0`'s hash: the row's `32` cells, in four blocks. -/

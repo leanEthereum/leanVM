@@ -20,7 +20,7 @@ import LeanVM.Guest.LitRef
 /-!
 # `verify_keccak` within its words
 
-`VkCompleteAtBKE`: by trees exact at every node. The caller's words are the run of `S`'s thirteen
+`VkCompleteAtBKE`: by trees exact at every node. The caller's words are the run of `S`'s twelve
 cells at `fsE` (a permutation's output run), the stream at `curE`, the instance coordinates at
 `rhoE` (with the segment the function stores after them), the output and input words' weights at
 `wtsE`, the opening's point at `zvE` and the slices at `slE`. It returns a pointer to the run of the

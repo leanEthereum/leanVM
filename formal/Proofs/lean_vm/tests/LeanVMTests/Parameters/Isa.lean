@@ -213,7 +213,7 @@ public section
 /-! ### Codes -/
 
 /-- `OP_XOR = 1, OP_MUL = 2, OP_SET = 4, OP_DEREF = 8, OP_JUMP = 16, OP_KECCAK = 32`. -/
-example : Opcode.xor.busCode = 0x01 ∧ Opcode.mulNative.busCode = K.ofBits 0x02 ∧ Opcode.setConstant.busCode = K.ofBits 0x04 ∧
+example : Opcode.xor.busCode = 0x01 ∧ Opcode.gfmul.busCode = K.ofBits 0x02 ∧ Opcode.set.busCode = K.ofBits 0x04 ∧
     Opcode.deref.busCode = K.ofBits 0x08 ∧ Opcode.jump.busCode = K.ofBits 0x10 ∧ Opcode.keccak.busCode = K.ofBits 0x20 := by
   decide +kernel
 

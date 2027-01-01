@@ -46,11 +46,11 @@ def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(.n v% "fs0", 8, 13), (.n v% "cursor@1", 0, 1), (.n v% "rho", 0, 4), (.n v% "weights", 0, lit% nVirtualCols),
+  [(.n v% "fs0", 8, 12), (.n v% "cursor@1", 0, 1), (.n v% "rho", 0, 4), (.n v% "weights", 0, lit% nVirtualCols),
     (.n v% "z_vals", 0, 4), (.n v% "slices", 0, 64),
     (.n v% "rounds", 0, 5), (.n v% "claims", 0, 286), (.n v% "inst_tree", 0, 30), (.n v% "segment", 0, 1),
         (.n v% "opened", 0, 5), (.n v% "slot_z", 0, 6),
-    (.n v% "layers_fs", 8, 13), (.n v% "slot_fs", 8, 13), (.n v% "slot_cursor", 0, 64), (.n v% "last_seg", 0, 1),
+    (.n v% "layers_fs", 8, 12), (.n v% "slot_fs", 8, 12), (.n v% "slot_cursor", 0, 64), (.n v% "last_seg", 0, 1),
         (.n v% "slice_point", 0, 6),
     (.n v% "kc_lanes", 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
 
@@ -243,12 +243,12 @@ theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
 
 /-- The three frame runs' atoms are the body's. -/
 theorem vk_addr_mem :
-    Stmt.atom (.frameAddr (.n step0I) (vRun v% "seg_run" 13)) ∈ (fn% «verify_keccak»).body ∧
-    Stmt.atom (.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 13)) ∈ (fn% «verify_keccak»).body ∧
-    Stmt.atom (.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13)) ∈ (fn% «verify_keccak»).body := by
-  have h : [Stmt.atom (.frameAddr (.n step0I) (vRun v% "seg_run" 13)),
-      .atom (.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 13)),
-      .atom (.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13))].all
+    Stmt.atom (.frameAddr (.n step0I) (vRun v% "seg_run" 12)) ∈ (fn% «verify_keccak»).body ∧
+    Stmt.atom (.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 12)) ∈ (fn% «verify_keccak»).body ∧
+    Stmt.atom (.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12)) ∈ (fn% «verify_keccak»).body := by
+  have h : [Stmt.atom (.frameAddr (.n step0I) (vRun v% "seg_run" 12)),
+      .atom (.frameAddr (.n v% "fs0@13~4") (vRun v% "gamma_run" 12)),
+      .atom (.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12))].all
         (fun t ↦ vkPre.any fun s ↦ stmtEqb s t) = true := by
     decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
@@ -263,11 +263,11 @@ theorem vk_runs_apart
       Atom.frameAddr p' (r' :: rs') ∈ blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
-    {p p' r r' : ℕ} (hm : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ (fn% «verify_keccak»).body)
-    (hm' : Stmt.atom (.frameAddr (.n p') (vRun r' 13)) ∈ (fn% «verify_keccak»).body)
-    (hne : r + 13 ≤ r' ∨ r' + 13 ≤ r) :
-    cert fn_idx% «verify_keccak» (.n r) + 13 ≤ cert fn_idx% «verify_keccak» (.n r') ∨
-      cert fn_idx% «verify_keccak» (.n r') + 13 ≤ cert fn_idx% «verify_keccak» (.n r) := by
+    {p p' r r' : ℕ} (hm : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ (fn% «verify_keccak»).body)
+    (hm' : Stmt.atom (.frameAddr (.n p') (vRun r' 12)) ∈ (fn% «verify_keccak»).body)
+    (hne : r + 12 ≤ r' ∨ r' + 12 ≤ r) :
+    cert fn_idx% «verify_keccak» (.n r) + 12 ≤ cert fn_idx% «verify_keccak» (.n r') ∨
+      cert fn_idx% «verify_keccak» (.n r') + 12 ≤ cert fn_idx% «verify_keccak» (.n r) := by
   rw [vRun_13] at hm hm'
   by_contra hc
   rcases le_total (cert fn_idx% «verify_keccak» (.n r)) (cert fn_idx% «verify_keccak» (.n r')) with h | h
@@ -305,8 +305,8 @@ theorem vk_runs (hfit : Lift.RunsFit fs cert)
   have a1 := vk_runs_apart hri m67 m658 (by omega)
   have a2 := vk_runs_apart hri m67 mL (by decide)
   have a3 := vk_runs_apart hri m658 mL (by decide)
-  have hb : ∀ {p r : ℕ}, Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ (fn% «verify_keccak»).body →
-      Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ vkPre := fun {p r} h ↦ by
+  have hb : ∀ {p r : ℕ}, Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ (fn% «verify_keccak»).body →
+      Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ vkPre := fun {p r} h ↦ by
     rw [vk_body, vkT_pre] at h
     rcases List.mem_append.mp h with h | h
     · exact h

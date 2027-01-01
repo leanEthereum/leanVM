@@ -20,9 +20,10 @@ Word `1` of a hash of `verify_lean_sphincs` sums the claim's hint, constants and
 index. When the pieces are an index's (`IdxHx`: its two lower leaves and the parts of its top leaf), it is
 the number `addrWord1` of the layer, the tree and the key pair (`tc0_eval`, `tk0_eval` and the like), so that words
 `0` and `1` are a layer's at its position in the index (`layer_key_words`, `layer_tree_words`). Word `2` of a node is
-its arm's constant plus the hinted words of the windows above: `spForsAddr_eval` for a FORS tree, `spTopAddr_eval` for the top layer's
-path. A digest cell's accumulator is the sum of the steps' constants (`spAccTerm_eval`). Both directions read these: a
-verifying run's pieces are an index's (`sp_hx_idx`), and so are an honest prover's (`shHx_idx`).
+its arm's constant plus the hinted words of the windows above: `spForsAddr_eval` for a FORS tree, `spTopAddr_eval` for
+the top layer's path. A digest cell's accumulator is the sum of the steps' constants (`spAccTerm_eval`). Both
+directions read these: a verifying run's pieces are an index's (`sp_hx_idx`), and so are an honest prover's
+(`shHx_idx`).
 -/
 
 namespace LeanVM.Guest.B1.Sig

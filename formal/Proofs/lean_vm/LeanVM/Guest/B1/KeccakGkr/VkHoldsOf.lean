@@ -107,7 +107,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
     (ptr := .n v% "slot_fs") (b := v% "slice") ht712.ptrOf hb
   -- the ring switch's first challenge
   obtain ⟨hch, hb⟩ := (holds_challengeT _ _ _ _ _).1 hb
-  have hmf : σ (.n (slP v% "slice" 15 + 15)) = _ := Tables.runOf_challenge hrunS hch
+  have hmf : σ (.n (slP v% "slice" 15 + 14)) = _ := Tables.runOf_challenge hrunS hch
   set slices := (List.range 64).map fun z ↦ σ (.n (slB v% "slice" z)) with hslE
   have hslices : slices.length = 64 := by simp [hslE]
   have hsget : ∀ z < 64, LoadHolds rd (σ (.n v% "slices")) z (slices.getD z 0) := fun z hz ↦ by

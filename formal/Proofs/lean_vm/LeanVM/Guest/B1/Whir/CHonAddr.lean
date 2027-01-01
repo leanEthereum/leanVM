@@ -376,7 +376,7 @@ theorem osPreA_spf (c : OsCfg) {l : ℕ} (hl : l ≠ c.yrLevel) :
       x.2.2.1.head? = some (osT1At c l (osLvA c l) (osStAt c l)) := by
   set s1 := osRndSt c l (osLvA c l) (osStAt c l)
   set pd := osPad s1.pad (s1.k + 10)
-  set o0 := osMatS c.plan (osOodz c) ((l + 1) * ligColsCap) { s1 with k := pd.2.2 + 17, pad := some pd.2.1 }
+  set o0 := osMatS c.plan (osOodz c) ((l + 1) * ligColsCap) { s1 with k := pd.2.2 + 16, pad := some pd.2.1 }
   refine ⟨(none, spfName (osLvA c l).logCols, [.n (pd.2.2 + 15), .n (pd.2.2 + 14), .n o0.2.1], [.n o0.2.2.k]),
     List.mem_filterMap.mpr ⟨.call (spfName (osLvA c l).logCols) [.n (pd.2.2 + 15), .n (pd.2.2 + 14), .n o0.2.1]
       [.n o0.2.2.k], ?_, rfl⟩, rfl, rfl⟩

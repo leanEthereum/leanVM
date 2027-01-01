@@ -75,9 +75,9 @@ private theorem finTail_mul {n : ℕ} (hn : v% "slot_cursor" < n)
 address of the slices' last run placed, the last state's challenge copied. -/
 theorem vkFinTail_complete (hg : ∀ s ∈ vkFinTail, GoodS rd vkSt w σ s)
     (hchk : σ (.n (vkE + 5)) = σ (.n v% "final_claim"))
-    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13)).Holds rd σ) :
+    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12)).Holds rd σ) :
     σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 ∧
-      σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 15)) ∧
+      σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 14)) ∧
       ∀ {next : Prop} {kret : List E → Prop},
         kret [σ (.n (vkE + 7)), σ (.n (vkE + 10)), σ (.n (vkE + 11))] →
         Stmt.HoldsList C rd σ vkFinTail next kret := by
@@ -89,8 +89,8 @@ theorem vkFinTail_complete (hg : ∀ s ∈ vkFinTail, GoodS rd vkSt w σ s)
   have p10 : σ (.n (vkE + 10)) = σ (.n (vkE + 9)) :=
     gA (.copy (.n (vkE + 10)) (.n (vkE + 9))) (by simp [vkFinTail])
   have e10 : σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 := by rw [p10, m9, c8, word_g64]
-  have p11 : σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 15)) :=
-    gA (.copy (.n (vkE + 11)) (.n (slP v% "slice" 15 + 15))) (by simp [vkFinTail])
+  have p11 : σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 14)) :=
+    gA (.copy (.n (vkE + 11)) (.n (slP v% "slice" 15 + 14))) (by simp [vkFinTail])
   refine ⟨p7, e10, p11, fun {next kret} hk ↦ ?_⟩
   simp only [vkFinTail, addrT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
   exact ⟨by rw [hchk]; exact e_add_self _, hA, p7, c8, m9, p10, p11, hk⟩

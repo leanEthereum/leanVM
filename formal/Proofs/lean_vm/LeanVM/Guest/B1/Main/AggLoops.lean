@@ -136,21 +136,19 @@ theorem loop_complete {m : ℕ} (hm0 : 0 < m) {I : ℕ → ℕ → Prop}
 
 /-- Every word of a run of the state's cells is its cell. -/
 theorem cells_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    ∀ j < 13, ∀ w : E, rd (q.limb 0 * addressOfIndex j) = some w → w = (cellsList S).getD j 0 :=
+    ∀ j < 12, ∀ w : E, rd (q.limb 0 * addressOfIndex j) = some w → w = (cellsList S).getD j 0 :=
   fun j hj w hw ↦ by
     have := (hq j (by simpa [cellsList] using hj)).2
     rw [hw] at this
     rw [Option.some.inj this, List.getD_eq_getElem _ _ (by simpa [cellsList] using hj)]
 
-/-- **A permutation from a pointer to the state's cells**: the five words loaded through it are its
-`capOf`, `KECCAK` cells. -/
+/-- **A permutation from a pointer to the state's cells**: the four words loaded through it are its
+`capOf`. -/
 theorem permFrom_of_reads {q : E} {S : KeccakState} {rate : List E} {k : KeccakState → Prop}
     (hq : ReadsAt rd q (cellsList S)) (hz : ∀ w ∈ rate, w.limb 2 = 0)
     (hk : k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
-  refine ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
-    _, hq 11 (by simp [cellsList]), _, hq 12 (by simp [cellsList]),
-    (reads0_iff _ _ _).mpr ⟨hz, ⟨?_, rfl⟩, hk⟩⟩
-  exact capOf_limb2 S
+  exact ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
+    _, hq 11 (by simp [cellsList]), (reads0_iff _ _ _).mpr ⟨hz, capHolds_capOf S, hk⟩⟩
 
 /-- **Packed blocks read and permuted, completely**: on the words at the sources and their honest
 top limbs, `K` of the chain of the blocks' permutations. -/

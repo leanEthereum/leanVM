@@ -48,7 +48,7 @@ def vkVs : List V := [.n (vkE + 7), .n (vkE + 10), .n (vkE + 11)]
 def vkPre : List Stmt :=
   vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n v% "slot_cursor") (.n v% "slices") (.n v% "slot_fs")
       v% "slice" ⧺
-    challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 13) ⧺ vkFinPre
+    challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 12) ⧺ vkFinPre
 
 open LeanVM.Guest.KernelLit in
 kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]

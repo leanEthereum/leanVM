@@ -17,7 +17,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # A deeper row's leaf hash, completeness
 
-`oqLeaf_complete`: with `σ` honest on the row's range and the padding run `1, 0, 0, 0, 0`, every
+`oqLeaf_complete`: with `σ` honest on the row's range and the padding run `1, 0, 0, 0`, every
 `XOR` and `KECCAK` of the leaf hash holds (the blocks' outputs the permutation's by the honest
 values' definition); `oqLeaf_digest`: its digest cells are then `digestHalves (merkleLeafDigest
 row)` (`oqLeaf_sound`).
@@ -36,8 +36,8 @@ theorem fin12_ofNat {c : ℕ} (hc : c < 12) : Fin.ofNat 12 c = ⟨c, hc⟩ :=
 
 /-- The row shapes' numbers. -/
 theorem shape_nums {s : Oq} (hs : s.RowShape) :
-    (s.base = 1 ∧ s.I = 64 ∧ s.ncells = 32 ∧ s.B = 4 ∧ s.chainLen = 69 ∧ s.lc = 33) ∨
-    (s.base = 0 ∧ s.I = 16 ∧ s.ncells = 24 ∧ s.B = 3 ∧ s.chainLen = 47 ∧ s.lc = 25) := by
+    (s.base = 1 ∧ s.I = 64 ∧ s.ncells = 32 ∧ s.B = 4 ∧ s.chainLen = 66 ∧ s.lc = 33) ∨
+    (s.base = 0 ∧ s.I = 16 ∧ s.ncells = 24 ∧ s.B = 3 ∧ s.chainLen = 45 ∧ s.lc = 25) := by
   rcases hs with ⟨hb, hI⟩ | ⟨hb, hI⟩
   · left; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, rate, hb, hI]
   · right; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, rate, hb, hI]
@@ -121,13 +121,16 @@ theorem W_half (hs : d.s.RowShape) {k : ℕ} (hk : k < d.s.B) :
       ite_eq_left (by omega)]
     rfl
 
-theorem leafO_limb2 : ∀ k c, (d.leafO k c).limb 2 = 0
-  | 0, _ => limb_zero 2
-  | _ + 1, _ => rfl
+theorem leafO_tops : ∀ k, Value.Keccak.TopsZero (d.leafO k)
+  | 0, _, _, _ => limb_zero 2
+  | k + 1, c, h9, h10 => by
+    show (leafOutCell _ _ c.val).limb 2 = 0
+    rw [leafOutCell, show Fin.ofNat 12 c.val = c from Fin.ext (Nat.mod_eq_of_lt c.isLt)]
+    exact Value.Keccak.topsZero_cellsOfState _ _ c h9 h10
 
-theorem leafI_limb2 (k : ℕ) (c : Fin 12) : (d.leafI k c).limb 2 = 0 := by
+theorem leafI_tops (k : ℕ) : Value.Keccak.TopsZero (d.leafI k) := fun c h9 h10 ↦ by
   unfold leafI
-  split_ifs <;> simp only [limb_add, d.W_limb2, d.leafO_limb2, limb_zero, add_zero]
+  split_ifs <;> simp only [limb_add, d.W_limb2, d.leafO_tops k c h9 h10, limb_zero, add_zero]
 
 /-- A state written in a layout has a zero limb `1` in its half cell. -/
 theorem leafO_half : ∀ k, k < d.s.B → (d.leafO k (Value.Keccak.halfCell (inLayout k))).limb 1 = 0
@@ -200,11 +203,11 @@ theorem oqHalves_block {Q : E → ℕ → Prop} (hs : d.s.RowShape) (hv : d.Hv �
 
 /-- **The leaf hash holds at the honest values.** -/
 theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
-    (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0) :
+    (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 3, σ (.n (d.prV + 1 + i)) = word 0 0) :
     ∀ a, Stmt.atom a ∈ oqLeafT d.s (d.b + ·) (oqK1 d.s d.b) d.prV d.kL → a.Holds rd σ := by
   have hL := leafShape_of d.s hs
-  have hnums : (d.s.ncells = 32 ∧ d.s.B = 4 ∧ d.s.chainLen = 69 ∧ d.s.lc = 33) ∨
-      (d.s.ncells = 24 ∧ d.s.B = 3 ∧ d.s.chainLen = 47 ∧ d.s.lc = 25) := by
+  have hnums : (d.s.ncells = 32 ∧ d.s.B = 4 ∧ d.s.chainLen = 66 ∧ d.s.lc = 33) ∨
+      (d.s.ncells = 24 ∧ d.s.B = 3 ∧ d.s.chainLen = 45 ∧ d.s.lc = 25) := by
     rcases shape_nums hs with h | h
     · exact Or.inl ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
     · exact Or.inr ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
@@ -297,7 +300,7 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
         sleaf _ (by rcases hnums with h | h <;> omega),
         leafV_block d hs hk1 hk (by simp only [hlast, ↓reduceIte]; omega)]
       simp only [hlast, hc, ↓reduceIte, fin12_ofNat (show c < 12 by omega)]
-  have hz' : ∀ i < 4, σ (.n (d.prV + 1 + i)) = 0 := fun i hi => by rw [hz i hi, word_zero]
+  have hz' : ∀ i < 3, σ (.n (d.prV + 1 + i)) = 0 := fun i hi => by rw [hz i hi, word_zero]
   have hoN : ∀ k < d.s.B, ∀ c < oqOutN d.s k, k + 1 < d.s.B ∨ c < 2 := fun k hk c hc => by
     unfold oqOutN at hc; split_ifs at hc <;> omega
   intro a ha
@@ -318,7 +321,7 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
       · simp only [hc, ↓reduceIte, leafI]
         rw [sW 0 hk _ hc (by rcases hnums with h | h <;> omega)]
       · simp only [hc, ↓reduceIte, leafI]; rw [hz' _ (by omega)]
-    refine keccak_holds_cells (cellFlags_absorbFlags _ _) (by simp) (fun c ↦ by rw [eI]; exact d.leafI_limb2 0 c)
+    refine keccak_holds_cells (cellFlags_absorbFlags _ _) (by simp) (eI ▸ d.leafI_tops 0)
       (by rw [eI, inputIs1_absorbFlags]; exact d.leafI_half hs hk) (by simp [keccakOutCount_oq]) fun c hc => ?_
     simp only [List.length_map, List.length_range] at hc
     rw [eI, inputIs1_absorbFlags]
@@ -399,7 +402,7 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
           rw [sout (k - 1) (by omega) _ (by omega) (by omega), show k - 1 + 1 = k by omega, leafI]
           simp only [hk0, hc, ↓reduceIte]
           congr 1; ext; simp; omega
-      refine keccak_holds_cells (cellFlags_absorbFlags _ _) (by simp) (fun c ↦ by rw [eI]; exact d.leafI_limb2 k c)
+      refine keccak_holds_cells (cellFlags_absorbFlags _ _) (by simp) (eI ▸ d.leafI_tops k)
         (by rw [eI, inputIs1_absorbFlags]; exact d.leafI_half hs hk)
         (by simp [keccakOutCount_oq]) fun c hc => ?_
       simp only [List.length_map, List.length_range] at hc
@@ -424,7 +427,7 @@ theorem oqLeafT_quiet (s : Oq) (pk : ℕ → ℕ) (h pr kL : ℕ) : quietB (oqLe
 
 /-- **The leaf hash, a block.** -/
 theorem oqLeaf_block {Q : E → ℕ → Prop} (hs : d.s.RowShape) (hv : d.Hv σ)
-    (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0) :
+    (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 3, σ (.n (d.prV + 1 + i)) = word 0 0) :
     BlockOkQ rd σ Q (oqLeafT d.s (d.b + ·) (oqK1 d.s d.b) d.prV d.kL) :=
   blockOkQ_of_quiet (oqLeafT_quiet _ _ _ _ _) (d.oqLeaf_complete hs hv hpad hz)
 
@@ -435,7 +438,7 @@ theorem leaf_bytes (hrow : d.row.length = 2 * d.s.ncells) :
 
 /-- **The leaf hash's digest** at the honest values: the digest of the row. -/
 theorem oqLeaf_digest (hs : d.s.RowShape) (hrow : d.row.length = 2 * d.s.ncells) (hv : d.Hv σ)
-    (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0) :
+    (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 3, σ (.n (d.prV + 1 + i)) = word 0 0) :
     (σ (.n (oqOut d.s d.kL (d.s.B - 1) 0)), σ (.n (oqOut d.s d.kL (d.s.B - 1) 1))) =
       digestHalves d.leaf :=
   oqLeaf_sound (rd := fun _ ↦ none) hs (d.oqHalves_complete (rd := fun _ ↦ none) hs hv)

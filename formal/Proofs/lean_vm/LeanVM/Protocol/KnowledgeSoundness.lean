@@ -51,7 +51,7 @@ is scaraven's (github.com/scaraven), from the lvm2 write-up's "advice decoding" 
 
 ## The extractor
 
-Notation is Annex B's (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`): levels `i < M`, fold
+Notation is Annex C's (`doc/leanvm/body/c-polynomial-commitment-scheme.tex`): levels `i < M`, fold
 rounds `j ≤ ℓ_i`, words `ω^(i,j)` (level `i`'s oracle folded by its first `j` challenges, each fold
 `(1 + α)·ω[0] + α·ω[1]` on one lane variable, `ω^(i,ℓ_i) = w^(i)`), degree `d_i = 2^κ_i − 1`, the
 level's threshold `A_i`, final polynomial `P^fin`.
@@ -72,15 +72,15 @@ interpolation on the first `d_i + 1` columns of the set finds the tuple (`Descen
 
 ## Correctness, with the opening's errors
 
-Replace the opening's invariant (Annex B, proof of `thm:rbr`) by a **bad set** that is empty at the
+Replace the opening's invariant (Annex C, proof of `thm:rbr`) by a **bad set** that is empty at the
 start:
 
 `Bad_(i,j) := { U ∈ lst^(i,j) : U satisfies (W^(i,j), σ^(i,j)) and Back_(i,j)(U) is not a member of
 lst^(0,0) satisfying all input claims }`,
 
 the invariant `(I'_(i,j))` being `Bad_(i,j) = ∅` (with the batching, OOD and query states as in
-Annex B). At the start of the opening `Back` is the identity and `Bad` is empty by definition. Each
-verifier message breaks the invariant with at most Annex B's probability, by the same events used
+Annex C). At the start of the opening `Back` is the identity and `Bad` is empty by definition. Each
+verifier message breaks the invariant with at most Annex C's probability, by the same events used
 forwards:
 
 * **Fold challenge `α` of round `(i,j)`.** Outside the lanes' exceptional sets (the MCA event of
@@ -89,13 +89,13 @@ forwards:
   `Dec_{i,j}(U) = (F, G)` by uniqueness. Outside the sumcheck's event (the round's quadratic meets
   the claim at two points at most), if `U` satisfies the new claim then `(F, G)` satisfies the old
   one. So `U ∈ Bad_(i,j)` gives `(F, G) ∈ Bad_(i,j−1) = ∅`. At most `2L + 2^m·mca` challenges escape
-  (`card_foldEsc_le`), as in Annex B.
+  (`card_foldEsc_le`), as in Annex C.
 * **Query message and `λ_(i+1)`.** By OOD separation at most one message `g*` of `lst^(i+1,0)`
   answers `y_(i+1)`. Outside the batching event, a `U ∈ Bad_(i+1,0)` satisfies all `J_(i+1)` claims,
   so `g_U = g*` and `Up_(i+1)(U)` matches `c_(i,q)` at every query. If it agrees with `w^(i)` on
   fewer than `A_i` columns, every query landed in that set (probability `((A_i − 1)/n_i)^(t_i)`, for
   the one `g*` fixed before the queries); otherwise `Up_(i+1)(U) ∈ lst^(i,ℓ_i)` satisfies the
-  residual claim, so it is in `Bad_(i,ℓ_i) = ∅`. Error as in Annex B.
+  residual claim, so it is in `Bad_(i,ℓ_i) = ∅`. Error as in Annex C.
 * **Final query message and tail.** If `P^fin` agrees with `w^(M−1)` on at least `A_(M−1)` columns
   it is in the last list, and with the invariant `Back(P^fin)` satisfies the input claims unless
   `P^fin` violates the last claim, which the tail sumcheck catches (`2/|E|` a round). Otherwise the

@@ -17,7 +17,7 @@ import Mathlib.Data.List.GetD
 # `keccak_plain_rounds`, completely
 
 Each of the function's permutations holds of the state the Spec's sponge reaches (`MeaningPlainRounds`
-is its relation, `keccak_plain_rounds_holds`), so the honest memory gives the rest: the five words at
+is its relation, `keccak_plain_rounds_holds`), so the honest memory gives the rest: the four words at
 `fs0·g^8` are the carried state's capacity (`PtrAt`), the point holds `plainRun`'s challenges, and
 the returned pointer `p` a run of its last state (`StateAt`, the function's own frame run).
 `keccak_plain_rounds_complete`: both specializations, at least one round.

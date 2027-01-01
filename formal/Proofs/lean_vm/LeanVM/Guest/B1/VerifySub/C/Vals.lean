@@ -166,13 +166,13 @@ def vsWv (k : ℕ) : ℕ :=
 
 /-- The position of the stream's word `k`'s read. -/
 def vsWpos (k : ℕ) : ℕ :=
-  [10, 20, 31, 42, 54, 65, 76, 87, pos% «verify_sub» "x@9", pos% «verify_sub» "x@10", pos% «verify_sub» "x@11"].getD k 0
+  [9, 19, 30, 41, 53, 64, 75, 86, pos% «verify_sub» "x@9", pos% «verify_sub» "x@10", pos% «verify_sub» "x@11"].getD k 0
 
 theorem vs_wsAt : ∀ k < 11, stmtsEqb [vsLd (vsWv k) v% "stream" k] ((vsCPre.drop (vsWpos k)).take 1) = true ∧
     Atom.load (.n (vsWv k)) (.n v% "stream") k ∉ vsSL := by decide +kernel
 
 /-- **The stream's word `k`**, `k < 11`. -/
-theorem vs_ws (hl : args.length = 6) {k : ℕ} (hk : k < 11) : ς (.n (vsWv k)) = rdAt rd (w 25) k := by
+theorem vs_ws (hl : args.length = 6) {k : ℕ} (hk : k < 11) : ς (.n (vsWv k)) = rdAt rd (w v% "stream") k := by
   obtain ⟨h1, h2⟩ := vs_wsAt k hk
   rw [vsg_rdAt (vs_goodL hl h1 _ List.mem_cons_self) h2, vs_w hl (by decide)]
 
@@ -305,7 +305,7 @@ bus `stream·g^11`, `τ`'s word read from `dims_g[6]`, the conditional call's co
 first argument `1`, the `KECCAK` claims' pointer
 `col_eval_words·g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`. -/
 theorem vs_callsV (hl : args.length = 6) :
-    ς (.n v% "fs0@2~6") = w 25 * gen ^ 11 ∧ ς (.n v% "tau_keccak_g") = rdAt rd (w v% "dims_g") 6 ∧
+    ς (.n v% "fs0@2~6") = w v% "stream" * gen ^ 11 ∧ ς (.n v% "tau_keccak_g") = rdAt rd (w v% "dims_g") 6 ∧
         ς (.n v% "s63#1") = 1 + rdAt rd (w v% "dims_g") 6 ∧
       ς (.n v% "s63#2") = 1 ∧ ς (.n v% "out_weights") = w v% "col_eval_words" * gen ^ lit% Tables.virtEval := by
   have hC := vsCallsT_good (rd := rd) (w := w) hl

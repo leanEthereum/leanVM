@@ -248,7 +248,7 @@ impl std::fmt::Display for Fault {
             ),
             Self::NotInK { what, value } => write!(f, "{what} is not a K-valued word ({})", word(*value)),
             Self::NotAGPower { what, value } => write!(f, "{what} is not a g-power in range (0x{:016x})", value.0),
-            Self::BackSolveThroughZero => write!(f, "cannot back-solve MUL through a zero operand"),
+            Self::BackSolveThroughZero => write!(f, "cannot back-solve GFMUL through a zero operand"),
             Self::Witness(problem) => write!(f, "{problem}"),
             Self::OutOfMemory => write!(
                 f,
@@ -1330,7 +1330,7 @@ pub(super) fn walk<M: Machine>(
                 // literal zeros above it (§sec:tab-jump), which the bus would
                 // otherwise not balance. A guest branches on g-powers; the one
                 // idiom that once branched on a word, `assert a != b`, takes an
-                // inverse hint instead (§sec:prog-div-ne).
+                // inverse hint instead.
                 let mut read = |what, cell| {
                     let (v, count) = m.read(cell);
                     Ok::<_, Fault>((in_k(what, v)?, count))

@@ -83,12 +83,12 @@ def cclRef (k : ℕ) : Func CcName where
   params := [.st, .ent, .marks, .lastg]
   body := if k = 0 then
       recLoads .rc (.v .st) 0 ++ absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
-          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 8
+          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 7
     else
       unroll 0 k cclClaim ++ recLoads .rc (.v .st) 0 ++
         absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
           (appR (cclMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k))
-          [.v (.out 0), .v (.out 1)] 8
+          [.v (.out 0), .v (.out 1)] 7
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- Claim `j` of a child's list, at the offset `o`: `o` passes the range check against `last_g`,

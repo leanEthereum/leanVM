@@ -35,7 +35,7 @@ open LeanVM.Guest.Data LeanVM.Guest.Budget LeanVM.Guest.B1.LeanPcs
 /-! ## The tables -/
 
 /-- The opcodes, in `Compiler.Complete.opIx`'s order. -/
-def opcodes : List Opcode := [.xor, .mulNative, .setConstant, .deref, .jump, .keccak]
+def opcodes : List Opcode := [.xor, .gfmul, .set, .deref, .jump, .keccak]
 
 /-- The sizes of a leanPCS claim, from `LEAN_PCS_MIN_VARIABLES` to `LEAN_PCS_MAX_VARIABLES`. -/
 def leanPcsSizes : List ℕ := List.range' leanPcsMinVars (leanPcsMaxVars + 1 - leanPcsMinVars)

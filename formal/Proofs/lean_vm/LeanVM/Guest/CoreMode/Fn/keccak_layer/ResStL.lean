@@ -83,7 +83,7 @@ def layTail (first : ℕ) : List Stmt :=
 /-- The last statements of a layer's tail: the returned pointer and cursor, `g^36` past the last
 record's. -/
 def layEnd (first : ℕ) : List Stmt :=
-  let W := weightEnd first (locOff first) + 13
+  let W := weightEnd first (locOff first) + 12
   [.atom (.const (.n (topV W + 307)) (word 68719476736 0)),
     .atom (.mul (.n (topV W + 308)) (.n (layOff first + v% "last_cursor")) (.n (topV W + 307))),
     .atom (.copy (.n (topV W + 309)) (.n (topV W + 308))),

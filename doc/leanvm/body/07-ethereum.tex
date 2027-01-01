@@ -1,4 +1,4 @@
-% !TeX root = ../drafts/10-ethereum.tex
+% !TeX root = ../drafts/07-ethereum.tex
 \section{Ethereum use cases}\label{sec:ethereum}
 
 An aggregate proof certifies signature claims, leanPCS statements and the correct encoding of blob data. One guest program establishes these claims by checking raw signatures, verifying leanPCS opening proofs, checking a blob matrix, or recursively verifying child proofs of the same program.
@@ -25,7 +25,7 @@ with $\nleanpcs$ as one byte. A node supports at most one statement directly, by
 
 \subsubsection{The public input}\label{sec:rec-stmt}
 
-Digests bind the three variable-length lists into a fixed-size statement. The VM's public input is the hash $H$ (Keccak-256, \S\ref{sec:prog-hashing}) of the following fields, in order:
+Digests bind the three variable-length lists into a fixed-size statement. The VM's public input is the hash $H$ (Keccak-256~\cite{keccak}) of the following fields, in order:
 \begin{center}
 \begin{tabular}{@{}rl@{}}
 \hline
@@ -40,7 +40,7 @@ $(\kbc+5)\times24$ bytes & deferred bytecode point and value\\
 \end{center}
 The deferred claim lets recursion postpone an expensive polynomial evaluation until the final verification (\S\ref{sec:deferred-claims}).
 
-Each list digest is the hash of that list, five cells an entry, a signature claim or a leanPCS statement (\S\ref{sec:prog-hashing}). A statement's cells hold its $40$ bytes and then $40$ zero bytes. A signature claim is its $80$ bytes $\mathit{root}\Vert P\Vert M$: the key's $20$-byte root, the key's $20$-byte value $P$ (leanXMSS's public parameter, leanSPHINCS's $\mathrm{PK.seed}$) and the $40$-byte message $M$, sixteen bytes a cell. A raw signature's check builds the claim's cells from the hint its hashes read. The native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
+Each list digest is the hash of that list, five cells an entry, a signature claim or a leanPCS statement: the Keccak-256 of its entries' cells one after another, and of the empty string for an empty list. A statement's cells hold its $40$ bytes and then $40$ zero bytes. A signature claim is its $80$ bytes $\mathit{root}\Vert P\Vert M$: the key's $20$-byte root, the key's $20$-byte value $P$ (leanXMSS's public parameter, leanSPHINCS's $\mathrm{PK.seed}$) and the $40$-byte message $M$, sixteen bytes a cell. A raw signature's check builds the claim's cells from the hint its hashes read. The native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
 
 \subsubsection{Checking coverage}
 

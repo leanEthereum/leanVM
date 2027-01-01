@@ -1,7 +1,7 @@
 /-
-  LeanVM.Arithmetization.Tables.SetConstant
+  LeanVM.Arithmetization.Tables.Set
 
-  The `SET_CONSTANT` table: one Clean component per row, sound and complete for the relation
+  The `SET` table: one Clean component per row, sound and complete for the relation
   the row refines, `execute` of the instruction it names.
 -/
 
@@ -17,19 +17,19 @@ import LeanVM.Parameters.Field
 @[expose] public section
 
 /-!
-# The `SET_CONSTANT` table
+# The `SET` table
 
 At Clean pin `b41c196b`. The columns
 are `crates/lean_vm_core/src/tables.rs` (`mod set`, in that order) and the flushes
-`tables.rs` (`SetTable::flushes`), matching specification §7.3
-(`doc/leanvm/body/07-instruction-tables.tex`). There is no constraint.
+`tables.rs` (`SetTable::flushes`), matching specification §sec:tab-set
+(`doc/leanvm/body/04-leanvm-arithmetization.tex`). There is no constraint.
 
 **The row** `SetRow` is the column list: `pc, fp`; the operand `o`; the immediate `k` as three
 limbs (`k_0, k_1, k_2`, the bytecode's spare slots); the memory count `r`; the bytecode
 count `r_bc`.
 
 **The relation.** `SetRefines mem r next` is one fact, `exec_eq`: from the row's registers the
-machine executes the instruction the row names, `SET_CONSTANT o k` with the row's immediate
+machine executes the instruction the row names, `SET o k` with the row's immediate
 `E.ofLimbs k[0] k[1] k[2]`, all three limbs, to `next`. There is no separate binding: the only
 cell read is the one `execute` checks against the immediate, and the immediate is the row's
 own, so a `SetBindings` would be empty (the other tables bind their input words). The table is
@@ -47,7 +47,7 @@ successor `(g·pc, fp)`, reads the bytecode entry `(SET, o, k₀, k₁, k₂, 0,
 reads the cell `fp·o` carrying the immediate. `Spec` is `SetSpec`.
 
 **Rows from executions.** `setRowOf pc fp o k r rbc` is the row of an execution of
-`SET_CONSTANT o k`: the immediate's limbs are the instruction's, so the builder reads nothing
+`SET o k`: the immediate's limbs are the instruction's, so the builder reads nothing
 back and is computable; `setRowOf_refines` and `set_exec_complete` are the `XOR` statements.
 
 ## Wrong readings excluded
@@ -66,7 +66,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## The row -/
 
-/-- The `SET_CONSTANT` columns, in the order of `tables.rs`. -/
+/-- The `SET` columns, in the order of `tables.rs`. -/
 structure SetRow (F : Type) where
   /-- The program counter. -/
   pc : F
@@ -84,13 +84,13 @@ structure SetRow (F : Type) where
 
 /-! ## The relation -/
 
-/-- The relation a `SET_CONSTANT` row refines: from its registers the machine executes the
-instruction it names, `SET_CONSTANT o k` with the row's immediate, to `next` (`execute`).
+/-- The relation a `SET` row refines: from its registers the machine executes the
+instruction it names, `SET o k` with the row's immediate, to `next` (`execute`).
 -/
 structure SetRefines {κ : ℕ} (mem : MemoryImage κ) (r : SetRow K) (next : Registers K) : Prop where
-  /-- From the row's registers the machine executes `SET_CONSTANT o k` to `next`. -/
+  /-- From the row's registers the machine executes `SET o k` to `next`. -/
   exec_eq :
-    execute mem ⟨r.pc, r.fp⟩ (.setConstant r.o (E.ofLimbs r.k[0] r.k[1] r.k[2])) = some next
+    execute mem ⟨r.pc, r.fp⟩ (.set r.o (E.ofLimbs r.k[0] r.k[1] r.k[2])) = some next
 
 /-- `SetRefines`, expanded: the cell `fp·o` holds the immediate, and the successor is the
 fall-through `(g·pc, fp)`. -/
@@ -110,14 +110,14 @@ def SetSpec (r : SetRow K) (next : Registers K) (data : ProverData K) : Prop :=
 
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
-private theorem setConstant_entry (o k0 k1 k2 : K) :
-    #v[Opcode.setConstant.busCode] ++ #v[o, k0, k1, k2, 0, 0, 0, 0, 0, 0, 0, 0] =
-      busEntry (.setConstant o (E.ofLimbs k0 k1 k2)) :=
+private theorem set_entry (o k0 k1 k2 : K) :
+    #v[Opcode.set.busCode] ++ #v[o, k0, k1, k2, 0, 0, 0, 0, 0, 0, 0, 0] =
+      busEntry (.set o (E.ofLimbs k0 k1 k2)) :=
   Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 
-/-- The `SET_CONSTANT` table (specification §7.3; `tables.rs`): state step, bytecode
+/-- The `SET` table (specification §sec:tab-set; `tables.rs`): state step, bytecode
 read of `(SET, o, k₀, k₁, k₂, 0, 0, 0)`, and the read of `fp·o` carrying the immediate. Returns
 the pushed successor `(g·pc, fp)`. -/
 def setTable : GeneralFormalCircuit K SetRow Registers where
@@ -128,7 +128,7 @@ def setTable : GeneralFormalCircuit K SetRow Registers where
     let next : Var Registers K := ⟨Expression.const g * r.pc, r.fp⟩
     StatePull.pull ⟨r.pc, r.fp⟩
     StatePush.push next
-    bytecodeRead r.pc r.rbc (Expression.const Opcode.setConstant.busCode)
+    bytecodeRead r.pc r.rbc (Expression.const Opcode.set.busCode)
       #v[r.o, r.k[0], r.k[1], r.k[2], 0, 0, 0, 0, 0, 0, 0, 0]
     memRead (r.fp * r.o) r.r r.k
     pure next
@@ -162,28 +162,28 @@ def setTable : GeneralFormalCircuit K SetRow Registers where
     obtain ⟨_, _, _, hvk, _, _⟩ := h_input
     subst hvk
     simp only [Vector.getElem_map] at hk ⊢
-    exact ⟨⟨_, by rw [setConstant_entry]; exact decode_entry _⟩, hk⟩
+    exact ⟨⟨_, by rw [set_entry]; exact decode_entry _⟩, hk⟩
 
 /-! ## Rows from executions -/
 
-/-- The row of an execution of `SET_CONSTANT o k` from `(pc, fp)`: the registers, the operand,
+/-- The row of an execution of `SET o k` from `(pc, fp)`: the registers, the operand,
 the immediate's limbs, and the counts as parameters. -/
 def setRowOf (pc fp o : K) (k : E) (rc rbc : K) : SetRow K :=
   ⟨pc, fp, o, #v[k.limb 0, k.limb 1, k.limb 2], rc, rbc⟩
 
-/-- A valid execution of `SET_CONSTANT o k` is represented by `setRowOf`, with any counts: the
+/-- A valid execution of `SET o k` is represented by `setRowOf`, with any counts: the
 honest prover's row refines the relation, which is `ProverAssumptions` over the data. -/
 theorem setRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp o : K} {k : E} {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
+    (hexec : execute mem ⟨pc, fp⟩ (.set o k) = some next) (rc rbc : K) :
     SetRefines mem (setRowOf pc fp o k rc rbc) next :=
   ⟨by
-    show execute mem ⟨pc, fp⟩ (.setConstant o (E.ofLimbs (k.limb 0) (k.limb 1) (k.limb 2))) = some next
+    show execute mem ⟨pc, fp⟩ (.set o (E.ofLimbs (k.limb 0) (k.limb 1) (k.limb 2))) = some next
     rw [ofLimbs_limb]; exact hexec⟩
 
-/-- Every valid `SET_CONSTANT` execution has a satisfying row, from the execution alone: the
+/-- Every valid `SET` execution has a satisfying row, from the execution alone: the
 constraints of `main` hold of `setRowOf` in the row environment over the data. -/
 theorem set_exec_complete {data : ProverData K} {pc fp o : K} {k : E} {next : Registers K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K) :
+    (hexec : execute (imageOf data).2 ⟨pc, fp⟩ (.set o k) = some next) (rc rbc : K) :
     ConstraintsHold.Completeness (rowEnv data)
       ((setTable.main (const (setRowOf pc fp o k rc rbc))).operations 0) :=
   (setTable.completeness 0 (rowEnv data) (const _)

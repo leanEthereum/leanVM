@@ -88,7 +88,7 @@ theorem eqLowT_holds {C : CallRel} {b : ℕ} {rs zs : List E} (hrs : 4 ≤ rs.le
   simp [eqEval]
 
 /-- **The opening up to the slices**, from the pointer `layers_fs` naming `S2` (the layers' end), the
-padding run at `pad[0]`, the last claim `c` at `claims·g^264`: `gamma` squeezed from the five
+padding run at `pad[0]`, the last claim `c` at `claims·g^264`: `gamma` squeezed from the four
 words loaded through it, then the plain rounds `ms` over the step and the slot from the batch, their
 point `pt` at `z_vals` and final claim `final_claim`; the slot point at `slot_z = z_vals·g^τ`, the record `opened`
 holding `eq(P, step)` and `eq(rho, step)`. -/
@@ -123,7 +123,7 @@ theorem vkOpenT_holds {S2 : KeccakState} (ht : PtrOf rd (σ (.n v% "layers_fs"))
   obtain ⟨l663, e664, e665, e666, e667, hA, cA, h⟩ := h
   -- gamma
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S2, []⟩ : Fs).pend :=
-    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := v% "pad[1]") (by simp) hpad.2.1
       rfl
   have hrun := permV (s := ⟨S2, []⟩) hr (capV_of_load hst ht) hk
   have c650 := Tables.runOf_challenge hrun hch

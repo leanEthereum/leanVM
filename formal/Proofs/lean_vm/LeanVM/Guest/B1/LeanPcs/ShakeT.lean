@@ -91,13 +91,13 @@ def partBits (a : ℕ) : ℕ := a - (2 ^ partLevels a - 2)
 /-! ## A level -/
 
 /-- The first value of level `r`, its sibling's first cell: after the node's loads and the levels
-before, a level `19` values and two more at bit `1`, level `0` five more for the padding run. -/
+before, a level `18` values and two more at bit `1`, level `0` four more for the padding run. -/
 def shC : ℕ → ℕ → ℕ
   | _, 0 => 4
-  | k, r + 1 => shC k r + 19 + 2 * (k / 2 ^ r % 2) + (if r = 0 then 5 else 0)
+  | k, r + 1 => shC k r + 18 + 2 * (k / 2 ^ r % 2) + (if r = 0 then 4 else 0)
 
-/-- The first of the thirteen cells level `r`'s `KECCAK` writes. -/
-def shO (k r : ℕ) : ℕ := shC k (r + 1) - 13
+/-- The first of the twelve cells level `r`'s `KECCAK` writes. -/
+def shO (k r : ℕ) : ℕ := shC k (r + 1) - 12
 
 /-- Cell `j` of the node entering level `r`: the loaded cells, or the state the level before
 wrote. -/
@@ -115,10 +115,10 @@ def shIns (k r : ℕ) : List V :=
     else
       [V.n c, .n (c + 2), .n (c + 5), .n (shNode k r 1), .n (shNode k r 2), .n (c + 6),
         .n (shPr k + 1), .n (shPr k + 1), .n (c + 7)]) ++
-    [.n (shPr k + 1), .n (shPr k + 2), .n (shPr k + 3), .n (shPr k + 4)]
+    [.n (shPr k + 1), .n (shPr k + 2), .n (shPr k + 3)]
 
 /-- The cells level `r`'s `KECCAK` writes. -/
-def shOuts (k r : ℕ) : List V := (List.range 13).map fun j ↦ V.n (shO k r + j)
+def shOuts (k r : ℕ) : List V := (List.range 12).map fun j ↦ V.n (shO k r + j)
 
 /-- Level `r`'s statements before its `KECCAK`: the sibling hinted, its middle cell in `K`, and
 the cells the block reads beside the node's and the sibling's. -/
@@ -152,20 +152,20 @@ the state it lies in and the level's sibling; the block after the last level's t
 no statement writes is a value numbered after the address. -/
 def shRunCell (k levels i : ℕ) : V :=
   let A := shA k levels
-  let r := i / 16
-  let j := i % 16
+  let r := i / 15
+  let j := i % 15
   if r < levels then
-    if 13 ≤ j then .n (shC k r + (j - 13))
+    if 12 ≤ j then .n (shC k r + (j - 12))
     else if r = 0 ∧ 3 ≤ j then .n (A + j - 2)
     else .n (shNode k r j)
-  else if i < 16 * levels + 13 then .n (shNode k levels (i - 16 * levels))
-  else .n (A + 11 + (i - (16 * levels + 13)))
+  else if i < 15 * levels + 12 then .n (shNode k levels (i - 15 * levels))
+  else .n (A + 10 + (i - (15 * levels + 12)))
 
 /-- The run's cells, `LEAN_PCS_RUN` of them. -/
-def shRun (k levels : ℕ) : List V := (List.range 109).map (shRunCell k levels)
+def shRun (k levels : ℕ) : List V := (List.range 102).map (shRunCell k levels)
 
 /-- The returned value: after the address and the run's unwritten cells. -/
-def shRet (k levels : ℕ) : ℕ := shA k levels + 11 + (96 - 16 * levels)
+def shRet (k levels : ℕ) : ℕ := shA k levels + 10 + (90 - 15 * levels)
 
 /-- The body's atoms: the node's loads, the levels, the run's address and its copy. -/
 def shakeLevelsA (k levels : ℕ) : List Stmt :=

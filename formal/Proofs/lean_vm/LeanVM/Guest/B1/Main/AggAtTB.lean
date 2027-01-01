@@ -303,7 +303,7 @@ def bsLin (qN b0 pt : ℕ) (cs : List ChildClaims) (h : BatchingHints) : Layout 
   [(qN, cellsList (aggAbs cs).perm), (b0, h.sumcheckMessages.flatMap fun g => [g.1, g.2]), (pt, (aggRun cs h).1.1)]
 
 /-- `batch_sumcheck__L23`'s body: a straight leaf returning the address of its one frame run. -/
-theorem bs_runLeaf : B1.RunLeafOk fn_idx% «batch_sumcheck__L23» [(0, 13), (1, 46), (3, 23)] 957 934 958 0 13 :=
+theorem bs_runLeaf : B1.RunLeafOk fn_idx% «batch_sumcheck__L23» [(0, 12), (1, 46), (3, 23)] 932 910 933 0 12 :=
   runLeafOk_of find% «batch_sumcheck__L23» (by decide +kernel)
 
 /-- **`batch_sumcheck__L23`, placed**: from the last row's permutation's run, returning its own run of
@@ -329,7 +329,7 @@ theorem bs_completeAtDem {SB : FnId → ℕ} (hrf : LeanVM.Guest.Lift.RunsFit fs
       exact ⟨pt + t, by simp only [List.getD_cons_succ, List.getD_cons_zero]; rw [limb0_genPow],
         ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), Nat.le_add_right _ _,
           by dsimp only; rw [hrs]; omega⟩⟩
-  · refine ⟨[ofK (addressOfIndex (fp' + cert _ (.n 934))), (aggRun cs h).1.2], cellsList (aggRun cs h).2.state,
+  · refine ⟨[ofK (addressOfIndex (fp' + cert _ (.n 910))), (aggRun cs h).1.2], cellsList (aggRun cs h).2.state,
       ⟨_, rfl, rfl⟩, by simp [cellsList], rfl, fun rd _ hL => ?_⟩
     have hN := reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     have hM := reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
@@ -362,32 +362,32 @@ theorem aggP_allocs : aggP.filterMap Stmt.allocSz = [(pv 0, .inl 46), (pv 2, .in
     (pv 5, .inr (pv 4)), (pv 13, .inr (pv 12)), (pv 18, .inl 23), (pv 21, .inl 23), (pv 23, .inr (pv 22))] := by
   decide +kernel
 
-/-- A run of thirteen values from `a`. -/
-def run13 (a : ℕ) : List V := .n a :: (List.range 12).map fun k => .n (a + 1 + k)
+/-- A run of twelve values from `a`. -/
+def run12 (a : ℕ) : List V := .n a :: (List.range 11).map fun k => .n (a + 1 + k)
 
 /-- The seed's and the last row's permutation's runs. -/
-theorem run13_get (a k : ℕ) (hk : k < (run13 a).length) : (run13 a)[k] = .n (a + k) := by
+theorem run12_get (a k : ℕ) (hk : k < (run12 a).length) : (run12 a)[k] = .n (a + k) := by
   rcases k with _ | k
   · rfl
-  · simp only [run13, List.getElem_cons_succ, List.getElem_map, List.getElem_range]
+  · simp only [run12, List.getElem_cons_succ, List.getElem_map, List.getElem_range]
     congr 1
     omega
 
-theorem aggP_addrs : aggP.filterMap Stmt.addrS = [(pv 27, .n 16), (pv 10, .n 67)] := by decide +kernel
+theorem aggP_addrs : aggP.filterMap Stmt.addrS = [(pv 27, .n 15), (pv 10, .n 64)] := by decide +kernel
 
-theorem agg_run16 : Atom.frameAddr (pv 27) (run13 16) ∈ blockAtoms (fn% «aggregate_claims»).body := by
+theorem agg_runSeed : Atom.frameAddr (pv 27) (run12 15) ∈ blockAtoms (fn% «aggregate_claims»).body := by
   decide +kernel
 
-theorem agg_run67 : Atom.frameAddr (pv 10) (run13 67) ∈ blockAtoms (fn% «aggregate_claims»).body := by
+theorem agg_runLast : Atom.frameAddr (pv 10) (run12 64) ∈ blockAtoms (fn% «aggregate_claims»).body := by
   decide +kernel
 
-theorem aggP_run16 : aggP[28]? = some (.atom (.frameAddr (pv 27) (run13 16))) := by kernel_rfl
+theorem aggP_runSeed : aggP[27]? = some (.atom (.frameAddr (pv 27) (run12 15))) := by kernel_rfl
 
-theorem aggP_run67 : aggP[82]? = some (.atom (.frameAddr (pv 10) (run13 67))) := by kernel_rfl
+theorem aggP_runLast : aggP[80]? = some (.atom (.frameAddr (pv 10) (run12 64))) := by kernel_rfl
 
-theorem aggQ0_eq (cert : FnId → V → ℕ) (fp : ℕ) : aggQ0 cert fp = fp + cert fn_idx% «aggregate_claims» (.n 16) := rfl
+theorem aggQ0_eq (cert : FnId → V → ℕ) (fp : ℕ) : aggQ0 cert fp = fp + cert fn_idx% «aggregate_claims» (.n 15) := rfl
 
-theorem aggQN_eq (cert : FnId → V → ℕ) (fp : ℕ) : aggQN cert fp = fp + cert fn_idx% «aggregate_claims» (.n 67) := rfl
+theorem aggQN_eq (cert : FnId → V → ℕ) (fp : ℕ) : aggQN cert fp = fp + cert fn_idx% «aggregate_claims» (.n 64) := rfl
 
 theorem aggP_calls : aggP.filterMap Stmt.callS =
     [(some (pv 6), fn_idx% «aggregate_claims_loop0», [pv 7, prm 0, pv 5, prm 2, pv 2, prm 3, pv 3, prm 1], []),
@@ -400,7 +400,7 @@ theorem aggP_calls : aggP.filterMap Stmt.callS =
 capacity, the first and last records, the point and the point plus one, the first and last weights,
 the claim at `defer_stmt`. -/
 noncomputable def aggLoadPtrs : List (V × ℕ × ℕ) :=
-  [(pv 5, 0, 9), (pv 8, 0, 9), (pv 28, 8, 13), (pv 13, 0, 2), (pv 16, 1, 2), (pv 18, 0, 23), (pv 21, 0, 23),
+  [(pv 5, 0, 9), (pv 8, 0, 9), (pv 28, 8, 12), (pv 13, 0, 2), (pv 16, 1, 2), (pv 18, 0, 23), (pv 21, 0, 23),
     (pv 23, 0, 1), (pv 26, 0, 1), (prm 4, 0, 24)]
 
 /-- A load's pointer and offset are among `aggLoadPtrs`' (pointer, first offset, bound). -/
@@ -543,10 +543,10 @@ theorem agg_params_length : (fn% «aggregate_claims»).params.length = 5 := by d
 /-- The frame runs fit `aggregate_claims`' frame, one value a cell. -/
 theorem aggLfr_fit (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert) (fp : ℕ) (cs : List ChildClaims) :
     Within (aggLfr cert fp cs) fp (fs fn_idx% «aggregate_claims») ∧ DisjL (aggLfr cert fp cs) := by
-  have f16 := hrf _ _ find_aggregate_claims (pv 27) (.n 16) ((List.range 12).map fun k => V.n (16 + 1 + k)) agg_run16
-  have f67 := hrf _ _ find_aggregate_claims (pv 10) (.n 67) ((List.range 12).map fun k => V.n (67 + 1 + k)) agg_run67
-  simp only [List.length_map, List.length_range] at f16 f67
-  have hl : ∀ S : KeccakState, (cellsList S).length = 13 := fun _ => rfl
+  have fSeed := hrf _ _ find_aggregate_claims (pv 27) (.n 15) ((List.range 11).map fun k => V.n (15 + 1 + k)) agg_runSeed
+  have fLast := hrf _ _ find_aggregate_claims (pv 10) (.n 64) ((List.range 11).map fun k => V.n (64 + 1 + k)) agg_runLast
+  simp only [List.length_map, List.length_range] at fSeed fLast
+  have hl : ∀ S : KeccakState, (cellsList S).length = 12 := fun _ => rfl
   refine ⟨fun q hq => ?_, ?_⟩
   · simp only [aggLfr, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
@@ -556,22 +556,22 @@ theorem aggLfr_fit (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert
       rw [hl, aggQN_eq]; omega
   · simp only [aggLfr, DisjL, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq,
       List.Pairwise.nil, and_true, hl, aggQ0_eq, aggQN_eq, IsEmpty.forall_iff, implies_true]
-    have hj := hri _ _ find_aggregate_claims (pv 27) (.n 16) ((List.range 12).map fun k => V.n (16 + 1 + k)) (pv 10)
-      (.n 67) ((List.range 12).map fun k => V.n (67 + 1 + k)) agg_run16 agg_run67
+    have hj := hri _ _ find_aggregate_claims (pv 27) (.n 15) ((List.range 11).map fun k => V.n (15 + 1 + k)) (pv 10)
+      (.n 64) ((List.range 11).map fun k => V.n (64 + 1 + k)) agg_runSeed agg_runLast
     by_contra hc
-    rcases Nat.le_total (cert fn_idx% «aggregate_claims» (.n 16)) (cert fn_idx% «aggregate_claims» (.n 67)) with h1 | h1
-    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 16) + k =
-          cert fn_idx% «aggregate_claims» (.n 67) + 0 :=
-        ⟨cert fn_idx% «aggregate_claims» (.n 67) - cert fn_idx% «aggregate_claims» (.n 16), by omega, by omega⟩
+    rcases Nat.le_total (cert fn_idx% «aggregate_claims» (.n 15)) (cert fn_idx% «aggregate_claims» (.n 64)) with h1 | h1
+    · obtain ⟨k, hk, he⟩ : ∃ k < 12, cert fn_idx% «aggregate_claims» (.n 15) + k =
+          cert fn_idx% «aggregate_claims» (.n 64) + 0 :=
+        ⟨cert fn_idx% «aggregate_claims» (.n 64) - cert fn_idx% «aggregate_claims» (.n 15), by omega, by omega⟩
       have := hj k (by simpa using hk) 0 (by simp) he
-      have e := (run13_get 16 k (by simp [run13]; omega)).symm.trans (this.trans (run13_get 67 0 (by simp [run13])))
+      have e := (run12_get 15 k (by simp [run12]; omega)).symm.trans (this.trans (run12_get 64 0 (by simp [run12])))
       simp at e
       omega
-    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 16) + 0 =
-          cert fn_idx% «aggregate_claims» (.n 67) + k :=
-        ⟨cert fn_idx% «aggregate_claims» (.n 16) - cert fn_idx% «aggregate_claims» (.n 67), by omega, by omega⟩
+    · obtain ⟨k, hk, he⟩ : ∃ k < 12, cert fn_idx% «aggregate_claims» (.n 15) + 0 =
+          cert fn_idx% «aggregate_claims» (.n 64) + k :=
+        ⟨cert fn_idx% «aggregate_claims» (.n 15) - cert fn_idx% «aggregate_claims» (.n 64), by omega, by omega⟩
       have := hj 0 (by simp) k (by simpa using hk) he
-      have e := (run13_get 16 0 (by simp [run13])).symm.trans (this.trans (run13_get 67 k (by simp [run13]; omega)))
+      have e := (run12_get 15 0 (by simp [run12])).symm.trans (this.trans (run12_get 64 k (by simp [run12]; omega)))
       simp at e
       omega
 
@@ -793,10 +793,10 @@ theorem aggregate_claims_completeAtTBR (fs : FnId → ℕ) (cert : FnId → V �
       intro i ⟨e, he, h1, h2⟩
       simp only [aggLfr, List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl
-      · exact ⟨(.n 16, 13), List.mem_filterMap.mpr ⟨_, List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? aggP_run16,
+      · exact ⟨(.n 15, 12), List.mem_filterMap.mpr ⟨_, List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? aggP_runSeed,
           List.mem_singleton_self _⟩, rfl⟩, by simp only [aggQ0_eq] at h1; exact h1, by
             simp only [aggQ0_eq, cellsList, List.length_cons, List.length_nil] at h2; exact h2⟩
-      · exact ⟨(.n 67, 13), List.mem_filterMap.mpr ⟨_, List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? aggP_run67,
+      · exact ⟨(.n 64, 12), List.mem_filterMap.mpr ⟨_, List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? aggP_runLast,
           List.mem_singleton_self _⟩, rfl⟩, by simp only [aggQN_eq] at h1; exact h1, by
             simp only [aggQN_eq, cellsList, List.length_cons, List.length_nil] at h2; exact h2⟩
     · -- the calls

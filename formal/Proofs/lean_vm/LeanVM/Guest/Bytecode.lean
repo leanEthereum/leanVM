@@ -51,8 +51,8 @@ instruction once and meets the statement's terms as written. -/
 private noncomputable def toIsaR (i : OffsetInstruction) : LeanIsaInstruction :=
   OffsetInstruction.casesOn (motive := fun _ ↦ LeanIsaInstruction) i
     (fun a b c ↦ .xor (Data.a a) (Data.a b) (Data.a c))
-    (fun a b c ↦ .mulNative (Data.a a) (Data.a b) (Data.a c))
-    (fun o k0 k1 k2 ↦ .setConstant (Data.a o) (Data.k k0 k1 k2))
+    (fun a b c ↦ .gfmul (Data.a a) (Data.a b) (Data.a c))
+    (fun o k0 k1 k2 ↦ .set (Data.a o) (Data.k k0 k1 k2))
     (fun a b c ↦ .deref (Data.a a) (Data.a b) (Data.a c))
     (fun a b c ↦ .jump (Data.a a) (Data.a b) (Data.a c))
     (fun o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out flags ↦

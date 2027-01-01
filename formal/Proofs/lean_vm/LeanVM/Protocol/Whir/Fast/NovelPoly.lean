@@ -19,7 +19,7 @@ import CompPoly.Univariate.Raw.Core
 # Novel-basis polynomials and the transforms
 
 An array `c` of `K` stands for the polynomial `novelPoly c = Σ_j c[j]·X_j` in the novel basis
-`X_j = novel j` (Annex D); an array is read with `getD _ 0`, so a short array is a zero-padded one
+`X_j = novel j` (Annex B); an array is read with `getD _ 0`, so a short array is a zero-padded one
 (`novelPoly_congr`). The basis is triangular, `deg X_j = j` below `2^64`, so every polynomial of
 degree `< n` is an array of size `n` (`exists_novelPoly`).
 
