@@ -20,7 +20,7 @@ pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 /// and builds the aggregation program.
 ///
 /// # Errors
-/// If the pool cannot start its threads. Proving and verifying then panic.
+/// If the pool cannot start its threads. Proving, and committing to or opening a leanPCS polynomial, then panic.
 ///
 /// # Panics
 /// If the pool already runs with another thread count, or `LEANVM_TIER` names a tier this build does not run on this CPU.

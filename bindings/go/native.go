@@ -641,7 +641,8 @@ func (committed *LeanpcsCommitted) acquire() (*C.lpq_leanpcs_committed, func(), 
 	return committed.state.acquire("leanPCS commitment")
 }
 
-// LeanpcsVerify returns nil when opening proof proves claim.
+// LeanpcsVerify returns nil when opening proof proves claim. It also returns an error when the library
+// cannot start the thread that verifies (the error then says "cannot start a thread").
 func LeanpcsVerify(claim, openingProof []byte) error {
 	return call(func() C.int32_t {
 		return C.lpq_leanpcs_verify(
