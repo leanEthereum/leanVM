@@ -102,10 +102,10 @@ def wordBit (x : E) (i : Nat) : Bool :=
   let l := if i / 64 = 0 then c0 else if i / 64 = 1 then c1 else if i / 64 = 2 then c2 else 0
   (l / 2 ^ (i % 64)) % 2 = 1
 
-/-- The cells a state takes: the nine a block is added to, then four. -/
+/-- The words that hold a state, in every input layout. -/
 def stateCells : Nat := 13
 
-/-- The message cells a block of `136` bytes covers. -/
+/-- The first words of a state, which hold a block's `136` bytes. -/
 def blockCells : Nat := 9
 
 /-- The byte `v < 256` at byte `pos % 16` of a message cell, little-endian in limb `0` then limb

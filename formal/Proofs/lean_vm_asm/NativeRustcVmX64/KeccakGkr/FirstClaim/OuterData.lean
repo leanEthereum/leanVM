@@ -21,7 +21,7 @@ def win1 (j : Nat) : Window := (outputWordWindows j).headD default
 
 def win2 (j : Nat) : Window := (outputWordWindows j)[1]?.getD default
 
-/-- Output word `j` has two windows (words `29` to `34`, the value windows that cross a lane). -/
+/-- Output word `j` has two windows: its run of bytes (`outputRuns`) crosses a lane. -/
 def twoWin (j : Nat) : Bool := (outputWordWindows j).length == 2
 
 def addWin (row : Array EW) (scale : EW) (w : Window) : Array EW :=
