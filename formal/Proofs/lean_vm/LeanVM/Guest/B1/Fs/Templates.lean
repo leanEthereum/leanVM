@@ -31,7 +31,7 @@ kernel evaluation (`stmtsEqb_sound`).
   dsObserve`: its cells `b + 6`, `b + 8`. `fsNextCellT` (`fs_next_cell`): the same with
   `fsPackCellT`, its cells `b + 1`, `b + 2`. `fsNonceT cur off b` (`fs_absorb_nonce`'s
   `fs_pack`): `fsNextT` with the tag `dsPowNonce`.
-* `padRunT b`: the constant run `[0x01, 0, 0, 0, 0]` a scope's first `KECCAK` sets, whose first zero every
+* `padRunT b`: the constant run `[0x01, 0, 0, 0]` a scope's first `KECCAK` sets, whose first zero every
   permutation's missing rate cells read;
   `rateIns k rate z` (`fs_perm(sp, rate, k)`): the eight rate values its `KECCAK` reads, `z` that zero.
 * `stLoadT p b` (`state=sp` with `sp` a pointer): the four loads of the state's cells `8..11`
@@ -208,15 +208,14 @@ def fsNonceT (cur : V) (off b : ℕ) : List Stmt :=
 /-! ## The padding run and the rate -/
 
 /-- The constant run a scope's first `KECCAK` sets: the padding byte at `b`,
-then the zeros `b + 1 … b + 4`, the first of which every permutation's missing rate cells read. -/
+then the zeros `b + 1 … b + 3`, the first of which every permutation's missing rate cells read. -/
 def padRunT (b : ℕ) : List Stmt :=
   [.atom (.const (.n b) keccakPadValue), .atom (.const (.n (b + 1)) 0),
-    .atom (.const (.n (b + 2)) 0), .atom (.const (.n (b + 3)) 0), .atom (.const (.n (b + 4)) 0)]
+    .atom (.const (.n (b + 2)) 0), .atom (.const (.n (b + 3)) 0)]
 
 /-- What `padRunT` asks of a valuation. -/
 def PadRunOk (σ : Val) (b : ℕ) : Prop :=
-  σ (.n b) = keccakPadValue ∧ σ (.n (b + 1)) = 0 ∧ σ (.n (b + 2)) = 0 ∧ σ (.n (b + 3)) = 0 ∧
-    σ (.n (b + 4)) = 0
+  σ (.n b) = keccakPadValue ∧ σ (.n (b + 1)) = 0 ∧ σ (.n (b + 2)) = 0 ∧ σ (.n (b + 3)) = 0
 
 theorem holds_padRunT (b : ℕ) (next : Prop) (kret : List E → Prop) :
     Stmt.HoldsList C rd σ (padRunT b) next kret ↔ PadRunOk σ b ∧ next := by

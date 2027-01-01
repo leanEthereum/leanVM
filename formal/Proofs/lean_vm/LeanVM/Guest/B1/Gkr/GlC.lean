@@ -18,7 +18,7 @@ import Mathlib.Tactic.Ring
 /-!
 # Radix-four layers, completely
 
-Every `KECCAK` of a layer holds at the honest thirteen cells: a permutation from a pointer loads the
+Every `KECCAK` of a layer holds at the honest twelve cells: a permutation from a pointer loads the
 capacity of the state the pointer names (`PtrAt`), and a pointer a layer stores is a run of the
 state it names (`StateAt`), what an honest memory holds.
 
@@ -54,7 +54,7 @@ theorem gkLoopV_of_run {rd : Reader} {t cur pt npt : E} {noff : ℕ} {post : E �
   (gkLoopV_some_iff rd t cur pt npt noff post n q claim S).mpr
     ⟨cs, es, hn, h4, hc, hl.symm.trans hn, he, hr, hp⟩
 
-/-- **Rounds from a pointer, completely**: at least one round, from a pointer whose cells `8..12`
+/-- **Rounds from a pointer, completely**: at least one round, from a pointer whose cells `8..11`
 hold the capacity of `S`, the rounds of `gkLoopV_of_run` give `GkLoopV` from the pointer. -/
 theorem gkLoopV_of_ptrAt {rd : Reader} {t cur pt npt : E} {noff : ℕ}
     {post : E → KeccakState → Prop} {S : KeccakState} (hS : PtrAt rd t S) {cs : List (List E)}
@@ -280,7 +280,7 @@ theorem glKids_complete {rd : Reader} {o : ℕ} {L row pos xm lam tt tcur c tok 
 
 /-- **Layer `j`'s memory** at the parity `o` (`L = 2j + 2 - o` rounds), on the step `D` from the
 sponge `s` (nothing waiting) and the state `st`: the slot of point length `L` in `layers` (a pointer
-`tl L` whose cells `8..12` hold the capacity of `s`'s state, the cursor `cur`, the values, the
+`tl L` whose cells `8..11` hold the capacity of `s`'s state, the cursor `cur`, the values, the
 position `g^(3P)`), the point in row `j + 1` of `pts` and the next point in row `j + 2` (a zero
 after it at an odd `o`), the step's words at the cursor, the `j / 4 + 1` round records from record
 `P` (a pointer `tr (P + i)` to a run of the state after `2 (j % 4) + 8i` rounds, the cursor and the

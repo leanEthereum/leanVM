@@ -140,7 +140,7 @@ def L0Pins.vals (p : L0Pins) : List E :=
 
 /-- The first block, its pointers pinned: the public input's two cells (`fs_pack_cell`), the
 fresh claim's first two words with their hinted top limbs (`fs_pack`), permuted over the cells
-`8..12` of `S`, then `K`. -/
+`8..11` of `S`, then `K`. -/
 def L0Head (rd : Reader) (cpi x : E) (p : L0Pins) (K : KeccakState → Prop) (S : KeccakState) : Prop :=
   p.pi0 = cpi * (x * x) ∧ ∃ a, LoadHolds rd p.pi0 0 a ∧ p.pi1 = cpi * (x * x) ∧ ∃ b, LoadHolds rd p.pi1 1 b ∧
   ∃ c, LoadHolds rd p.fr 0 c ∧ ∃ lc, IsInK lc ∧ IsInK lc ∧ ∃ e, LoadHolds rd p.fr 1 e ∧ ∃ le, IsInK le ∧ IsInK le ∧
