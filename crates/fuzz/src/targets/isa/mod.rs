@@ -5,9 +5,10 @@
 //! construction that faults is a finding; an executor panic is one on any program. A loop the executor may run as
 //! parallel segments runs as the serial executor runs it: memory, counts of rows, and, now and then, the proof's bytes.
 
-use crate::honest::{self, Witness, fault_kind, program};
+use crate::honest::{self, Proven, Witness, fault_kind, program};
 use crate::{Cost, Ctx, Finding, Outcome, Source, Target};
 use isa::{CompiledProgram, Op, Program};
+use lean_vm_core::cpu::{ExecError, Execution};
 use primitives::field::F192;
 
 mod asm;
@@ -160,6 +161,42 @@ fn mutate(src: &mut Source, case: &mut Case) {
     case.valid = false;
 }
 
+/// For the Lean reference (`crate::lean`), which refuses a program with an operand past its cells before it runs,
+/// reached or not (`formal/Spec/Prover/Execute.lean`): the program with every such operand brought below them, run.
+fn lean_decodable(case: &Case) {
+    const FAR: u32 = 1 << (verifier::MAX_STACKED_LOG - 3);
+    let changed = std::cell::Cell::new(false);
+    let near = |x: &mut u32, far: u32| {
+        if *x >= far {
+            *x &= FAR - 1;
+            changed.set(true);
+        }
+    };
+    let cells = 1u32 << (verifier::MAX_STACKED_LOG - 2);
+    let mut c: CompiledProgram = (*case.program).clone();
+    for op in &mut c.prog {
+        match op {
+            Op::Xor { a, b, c } | Op::Mul { a, b, c } => [a, b, c].into_iter().for_each(|x| near(x, cells)),
+            Op::Set { o, .. } => near(o, cells),
+            Op::Deref { o1, o2, o3 } => [o1, o2, o3].into_iter().for_each(|x| near(x, cells)),
+            Op::Jump { oc, od, of } => [oc, od, of].into_iter().for_each(|x| near(x, cells)),
+            Op::Keccak { o, out, .. } => {
+                let (last, rest) = o.split_last_mut().unwrap();
+                rest.iter_mut().chain([out]).for_each(|x| near(x, cells));
+                // The two words after the last offset are read too.
+                near(last, cells - 2);
+            }
+        }
+    }
+    if !changed.get() {
+        return;
+    }
+    let program = Program::from(c);
+    if let Ok(run) = honest::execute(&program, &case.witness, case.public_input) {
+        crate::lean::ran(&program, &case.witness, case.public_input, &run, None);
+    }
+}
+
 /// `f` in `what`'s context, the case's program in its detail.
 pub fn with_repro(f: Finding, case: &Case, what: &str) -> Finding {
     let mut f = f.in_context(what);
@@ -172,8 +209,30 @@ pub fn with_repro(f: Finding, case: &Case, what: &str) -> Finding {
 pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
     let run =
         honest::execute(&case.program, &case.witness, case.public_input).map_err(|f| with_repro(f, case, what))?;
-    match run {
+    check_run(src, ctx, case, what, run).map(|_| ())
+}
+
+/// [`check`] on the case's run, `run`: the honest proof, if one was made.
+pub fn check_run(
+    src: &mut Source,
+    ctx: &Ctx,
+    case: &Case,
+    what: &str,
+    run: Result<Execution, ExecError>,
+) -> Result<Option<Proven>, Finding> {
+    let lean = crate::lean::armed();
+    if lean {
+        crate::lean::register(&case.program);
+        lean_decodable(case);
+    }
+    let record = |proof: Option<(&[u8], usize)>| {
+        if lean {
+            crate::lean::ran(&case.program, &case.witness, case.public_input, &run, proof);
+        }
+    };
+    let proven = match &run {
         Err(e) => {
+            record(None);
             ctx.note(format!("fault {}", fault_kind(&e.fault)));
             if case.valid {
                 return Err(Finding::high(
@@ -184,10 +243,11 @@ pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
                     format!("{e}\n{}", repro(case)),
                 ));
             }
-            return Ok(());
+            return Ok(None);
         }
         Ok(exec) => {
             if !exec.unconstrained_reads.is_empty() {
+                record(None);
                 ctx.note("reads unwritten cells");
                 if case.valid {
                     return Err(Finding::high(
@@ -199,17 +259,25 @@ pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
                         ),
                     ));
                 }
-                return Ok(());
+                return Ok(None);
             }
             ctx.note(format!("mem 2^{}", exec.mem.len().trailing_zeros()));
             ctx.note(format!("bytecode 2^{}", case.program.prog.len().trailing_zeros()));
+            honest::prove_honest(src, ctx, &case.program, &case.witness, case.public_input, exec)
+                .map_err(|f| with_repro(f, case, what))
         }
-    }
-    let proven = honest::prove_honest(src, ctx, &case.program, &case.witness, case.public_input)
-        .map_err(|f| with_repro(f, case, what))?;
+    };
+    record(
+        proven
+            .as_ref()
+            .ok()
+            .and_then(|p| p.as_ref())
+            .map(|p| (&p.proof[..], p.log_inv_rate)),
+    );
+    let proven = proven?;
     // `LEANVM_FUZZ_DIGESTS=<file>`: a line per proof, the case's digest, the rate and the proof's, for runs of the
     // same seeds at other thread counts and tiers, or on other machines, to compare.
-    if let (Some(p), Some(path)) = (proven, std::env::var_os("LEANVM_FUZZ_DIGESTS")) {
+    if let (Some(p), Some(path)) = (&proven, std::env::var_os("LEANVM_FUZZ_DIGESTS")) {
         use std::io::Write;
         let hex = |bytes: &[u8]| {
             let mut out = [0; 32];
@@ -225,5 +293,5 @@ pub fn check(src: &mut Source, ctx: &Ctx, case: &Case, what: &str) -> Outcome {
         let file = std::fs::OpenOptions::new().create(true).append(true).open(path);
         let _ = file.and_then(|mut f| f.write_all(line.as_bytes()));
     }
-    Ok(())
+    Ok(proven)
 }

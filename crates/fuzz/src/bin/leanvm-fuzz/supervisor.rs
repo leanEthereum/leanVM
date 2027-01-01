@@ -65,12 +65,20 @@ struct Worker {
     closed: bool,
     threads: usize,
     tier: String,
+    /// The campaign's tiers, which decide whether it proves again in the base tier.
+    tiers: String,
     last_rss_check: Instant,
 }
 
 impl Worker {
     fn env(&self) -> String {
-        format!("LEANVM_TIER={} LEANVM_NUM_THREADS={}", self.tier, self.threads)
+        format!(
+            "LEANVM_TIER={} LEANVM_NUM_THREADS={} {}={}",
+            self.tier,
+            self.threads,
+            fuzz::pick::TIERS_ENV,
+            self.tiers
+        )
     }
 }
 
@@ -217,6 +225,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 .args(["--max-secs", &args.slice.as_secs().to_string()])
                 .env("LEANVM_NUM_THREADS", threads.to_string())
                 .env("LEANVM_TIER", &tier)
+                .env(fuzz::pick::TIERS_ENV, args.tiers.join(","))
                 .env("RUST_BACKTRACE", "1")
                 .envs(args.mem_limit_mb.map(|mb| (fuzz::MEM_LIMIT_ENV, mb.to_string())))
                 .stdout(Stdio::piped())
@@ -235,6 +244,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 closed: false,
                 threads,
                 tier,
+                tiers: args.tiers.join(","),
                 last_rss_check: Instant::now(),
             });
         }

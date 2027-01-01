@@ -138,6 +138,37 @@ enum Command {
         #[arg(long, value_parser = parse_severity)]
         fail_on: Option<fuzz::Severity>,
     },
+    /// Write cases for the Lean reference (`fuzz::lean`): a campaign's corpus replayed, then fresh cases, each run the
+    /// `isa` group checks and each proof a target verifies written under `--export`, for `fuzz/lean-diff.py`.
+    LeanExport {
+        /// Comma-separated target names or prefixes.
+        #[arg(
+            long,
+            default_value = "isa-,soundness-,diff-proof,diff-forge,diff-garbage,decode-vm-proof"
+        )]
+        targets: String,
+        /// A campaign's `corpus/` directory, read only.
+        #[arg(long)]
+        corpus: Option<PathBuf>,
+        #[arg(long)]
+        export: PathBuf,
+        /// This process's own campaign directory, for the targets' caches.
+        #[arg(long, default_value = "fuzz-out")]
+        out: PathBuf,
+        /// Fresh cases after the corpus: a corpus entry cut at a random length, or nothing, then a tail seed.
+        #[arg(long, default_value_t = 0)]
+        fresh: usize,
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+        /// Stop once this many proofs are written.
+        #[arg(long, default_value_t = 20_000)]
+        max_proofs: usize,
+        /// `i/n`: the `i`-th of `n` processes sharing the cases.
+        #[arg(long, default_value = "0/1")]
+        shard: String,
+        #[arg(long, default_value_t = 1)]
+        depth: u8,
+    },
     /// One worker process (the supervisor spawns these).
     #[command(hide = true)]
     Worker {
@@ -384,6 +415,87 @@ fn main() {
             {
                 std::process::exit(1);
             }
+        }
+        Command::LeanExport {
+            targets,
+            corpus,
+            export,
+            out,
+            fresh,
+            seed,
+            max_proofs,
+            shard,
+            depth,
+        } => {
+            fuzz::pick::init();
+            let (shard, shards) = shard
+                .split_once('/')
+                .and_then(|(i, n)| Some((i.parse::<usize>().ok()?, n.parse::<usize>().ok()?)))
+                .expect("--shard i/n");
+            let chosen = select(&targets, "");
+            let mut cases: Vec<(&'static fuzz::Target, String, CaseInput)> = Vec::new();
+            let mut prefixes: BTreeMap<&str, Vec<Vec<u8>>> = BTreeMap::new();
+            for t in &chosen {
+                let Some(corpus) = &corpus else { break };
+                let mut entries: Vec<PathBuf> = std::fs::read_dir(corpus.join(t.name))
+                    .map(|d| {
+                        d.filter_map(|e| e.ok().map(|e| e.path()))
+                            .filter(|p| p.extension().is_some_and(|x| x == "bin"))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                entries.sort();
+                for path in entries {
+                    let Ok(bytes) = std::fs::read(&path) else { continue };
+                    let case = CaseInput::decode(&bytes);
+                    prefixes.entry(t.name).or_default().push(case.prefix.clone());
+                    cases.push((t, format!("corpus {}", path.display()), case));
+                }
+            }
+            let mut rng = fuzz::Rng::new(seed);
+            for i in 0..fresh {
+                let t = chosen[rng.index(chosen.len())];
+                let prefix = match prefixes.get(t.name) {
+                    Some(p) if rng.below(4) != 0 => {
+                        let p = &p[rng.index(p.len())];
+                        p[..rng.index(p.len() + 1)].to_vec()
+                    }
+                    _ => Vec::new(),
+                };
+                let tail_seed = rng.next_u64();
+                cases.push((
+                    t,
+                    format!("fresh {seed}/{i} tail {tail_seed}"),
+                    CaseInput {
+                        prefix,
+                        tail_seed: Some(tail_seed),
+                    },
+                ));
+            }
+            let cases: Vec<_> = cases
+                .into_iter()
+                .enumerate()
+                .filter(|(i, _)| i % shards == shard)
+                .map(|(_, c)| c)
+                .collect();
+            fuzz::lean::arm(&export, max_proofs);
+            let store = Store::new(&out);
+            with_big_stack(move || {
+                let ctx = fuzz::Ctx::new(store.cache_dir(), depth);
+                let total = cases.len();
+                for (n, (t, name, case)) in cases.into_iter().enumerate() {
+                    fuzz::lean::set_context(&format!("{} {name}", t.name));
+                    let result = fuzz::run_case(t, &mut case.source(), &ctx);
+                    let (runs, proofs) = fuzz::lean::counts();
+                    let finding = result
+                        .finding
+                        .map_or(String::new(), |f| format!(" finding {:?} {}", f.severity, f.key));
+                    eprintln!("[{n}/{total}] {} {name}: {runs} runs, {proofs} proofs{finding}", t.name);
+                    if proofs >= max_proofs {
+                        break;
+                    }
+                }
+            });
         }
         Command::Worker {
             target: name,

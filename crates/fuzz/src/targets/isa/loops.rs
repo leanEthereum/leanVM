@@ -9,10 +9,11 @@
 
 use super::asm::{Frame, Info, Kind, LoopRun, Prog, addr, deref, jump, set, word};
 use super::random::{finish, start};
-use super::{Case, STATIC_BASE, check};
-use crate::honest::{self, Witness};
+use super::{Case, STATIC_BASE, check_run, with_repro};
+use crate::honest;
 use crate::{Ctx, Finding, Outcome, Source};
 use isa::{Op, Program, RHint};
+use lean_vm_core::cpu::{ExecError, Execution};
 use primitives::field::F192;
 
 /// The segments' own cells start here (`segments::LOW`).
@@ -57,8 +58,45 @@ enum Custom {
 
 pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let (case, alike) = build(src, ctx);
-    check(src, ctx, &case, "isa-loop")?;
-    serial_matches(src, ctx, &case, alike)
+    let serial_program = serial(&case.program);
+    let (w, public_input) = (&case.witness, case.public_input);
+    lean_vm_core::cpu::__take_segment_loops();
+    let run = honest::execute(&case.program, w, public_input).map_err(|f| with_repro(f, &case, "isa-loop"))?;
+    let segments = lean_vm_core::cpu::__take_segment_loops();
+    serial_matches(ctx, &case, alike, &serial_program, &run, segments)?;
+    let provable = run.as_ref().is_ok_and(|a| {
+        a.unconstrained_reads.is_empty()
+            && a.mem.len() <= 1 << honest::PROVE_MAX_LOG_MEM
+            && a.cycles <= honest::PROVE_MAX_CYCLES
+    });
+    let proven = check_run(src, ctx, &case, "isa-loop", run)?;
+    if provable && (ctx.depth >= 2 || src.chance(1, 4)) {
+        // The honest proof is the executor's, with segments: the serial program must prove to its bytes.
+        let (rate, pa) = match proven {
+            Some(p) => (p.log_inv_rate, Ok(p.proof)),
+            None => {
+                let rate = src.log_inv_rate();
+                (rate, honest::prove(&case.program, w, public_input, rate).map(|p| p.0))
+            }
+        };
+        let pb = honest::prove(&serial_program, w, public_input, rate).map(|p| p.0);
+        ctx.note("serial proof compared");
+        if pa != pb {
+            return Err(with_repro(
+                Finding::high(
+                    "isa-loop: segments: the run differs from the serial one",
+                    format!(
+                        "rate {rate}: the proofs differ ({:?} / {:?})",
+                        pa.map(|p| p.len()),
+                        pb.map(|p| p.len())
+                    ),
+                ),
+                &case,
+                "isa-loop",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The case, and whether its loops' iterations are all alike.
@@ -521,14 +559,16 @@ fn serial(program: &Program) -> Program {
     Program::from(c)
 }
 
-/// The run as the executor gives it and as the serial executor does: the same memory, cycles and rows, and with
-/// chance the same proof.
-fn serial_matches(src: &mut Source, ctx: &Ctx, case: &Case, alike: bool) -> Outcome {
-    let serial_program = serial(&case.program);
-    let w: &Witness = &case.witness;
-    lean_vm_core::cpu::__take_segment_loops();
-    let a = honest::execute(&case.program, w, case.public_input)?;
-    let (dispatched, merged, segments) = lean_vm_core::cpu::__take_segment_loops();
+/// The run as the executor gave it, `a`, with `segments` as `__take_segment_loops` counted them, and as the serial
+/// executor gives it: the same memory, cycles and rows.
+fn serial_matches(
+    ctx: &Ctx,
+    case: &Case,
+    alike: bool,
+    serial_program: &Program,
+    a: &Result<Execution, ExecError>,
+    (dispatched, merged, segments): (usize, usize, usize),
+) -> Outcome {
     if dispatched == 0 {
         ctx.note("segments: none");
     } else {
@@ -542,9 +582,9 @@ fn serial_matches(src: &mut Source, ctx: &Ctx, case: &Case, alike: bool) -> Outc
         }
         ctx.note(format!("segments: 2^{} per loop", (segments / dispatched).ilog2()));
     }
-    let b = honest::execute(&serial_program, w, case.public_input)?;
+    let b = honest::execute(serial_program, &case.witness, case.public_input)?;
     let differ = |what: String| {
-        Err(super::with_repro(
+        Err(with_repro(
             Finding::high("isa-loop: segments: the run differs from the serial one", what),
             case,
             "isa-loop",
@@ -570,29 +610,12 @@ fn serial_matches(src: &mut Source, ctx: &Ctx, case: &Case, alike: bool) -> Outc
             if let Some(i) = (0..a.mem_used).find(|&i| a.mem.word(i) != b.mem.word(i)) {
                 return differ(format!("cell {i}: {:?} / {:?}", a.mem.word(i), b.mem.word(i)));
             }
-            let provable = a.unconstrained_reads.is_empty()
-                && a.mem.len() <= 1 << honest::PROVE_MAX_LOG_MEM
-                && a.cycles <= honest::PROVE_MAX_CYCLES;
-            drop((a, b));
-            if provable && (ctx.depth >= 2 || src.chance(1, 4)) {
-                let rate = src.log_inv_rate();
-                let pa = honest::prove(&case.program, w, case.public_input, rate);
-                let pb = honest::prove(&serial_program, w, case.public_input, rate);
-                ctx.note("serial proof compared");
-                if pa.as_ref().map(|p| &p.0) != pb.as_ref().map(|p| &p.0) {
-                    return differ(format!(
-                        "rate {rate}: the proofs differ ({:?} / {:?})",
-                        pa.map(|p| p.0.len()),
-                        pb.map(|p| p.0.len())
-                    ));
-                }
-            }
             Ok(())
         }
-        (Err(a), Err(b)) if a == b => Ok(()),
+        (Err(a), Err(b)) if *a == b => Ok(()),
         (a, b) => differ(format!(
             "run {:?} / serial {:?}",
-            a.map(|e| e.cycles),
+            a.as_ref().map(|e| e.cycles),
             b.map(|e| e.cycles)
         )),
     }

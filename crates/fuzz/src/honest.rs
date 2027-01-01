@@ -51,6 +51,14 @@ pub fn verify(program: &Program, public_input: [F192; 2], proof: &[u8]) -> Resul
     if public_input.iter().any(|half| half.c2 != 0) {
         return Err("a public input half past 128 bits".into());
     }
+    if crate::lean::armed() {
+        let bytes = lean_vm_core::cpu::public_input_bytes(&public_input);
+        let verdict = catch(|| verifier::verify_execution(program.bytecode(), &bytes, proof).map(|_| ()));
+        if let Ok(verdict) = verdict {
+            crate::lean::register(program);
+            crate::lean::verified(program.bytecode(), &bytes, proof, verdict);
+        }
+    }
     lean_vm_core::cpu::verify(program, &public_input, proof)
         .map(|_| ())
         .map_err(|e| format!("{e:?}"))
@@ -84,6 +92,7 @@ pub fn try_program(
         src_lines: Vec::new(),
         src_files: Vec::new(),
     })
+    .inspect(crate::lean::register)
 }
 
 /// A short name for a fault, for notes and keys.
@@ -102,24 +111,19 @@ pub fn fault_kind(fault: &Fault) -> &'static str {
     }
 }
 
-/// Execute `program`; if the run is valid and within the caps, prove it at a drawn rate and verify the proof. A High
-/// finding when the prover refuses, panics or runs past [`PROVE_BUDGET`] on such a run, or the verifier rejects its
-/// proof. Now and then (always at depth 2) it proves again in another tier this build runs here, in low-memory mode or
-/// keeping no codeword, and the bytes must be equal; and records the proof's digest for [`same_everywhere`]. `None` when there is nothing to prove: the run fails, reads unwritten cells, or is past the caps.
+/// Given `exec`, the run of `program`: if it is valid and within the caps, prove it at a drawn rate and verify the
+/// proof. A High finding when the prover refuses, panics or runs past [`PROVE_BUDGET`] on such a run, or the verifier
+/// rejects its proof. Now and then (always at depth 2) it proves again in another tier this build runs here, in
+/// low-memory mode or keeping no codeword, and the bytes must be equal; and records the proof's digest for
+/// [`same_everywhere`]. `None` when there is nothing to prove: the run reads unwritten cells or is past the caps.
 pub fn prove_honest(
     src: &mut Source,
     ctx: &Ctx,
     program: &Program,
     witness: &Witness,
     public_input: [F192; 2],
+    exec: &Execution,
 ) -> Result<Option<Proven>, Finding> {
-    let exec = match execute(program, witness, public_input)? {
-        Ok(exec) => exec,
-        Err(e) => {
-            ctx.note(format!("run fails: {}", fault_kind(&e.fault)));
-            return Ok(None);
-        }
-    };
     if !exec.unconstrained_reads.is_empty() {
         ctx.note("run reads unwritten cells");
         return Ok(None);
@@ -132,7 +136,6 @@ pub fn prove_honest(
         ctx.note("public input past 128 bits");
         return Ok(None);
     }
-    drop(exec);
     let log_inv_rate = src.log_inv_rate();
     let detail = |extra: &str| {
         format!(
@@ -240,13 +243,12 @@ fn same_in_another_mode(
 ) -> Result<(), Finding> {
     use crate::pick::name;
     let here = crate::pick::tier();
-    let mut modes: Vec<Mode> = crate::pick::tiers_here()
-        .into_iter()
-        .filter(|&t| t != here)
-        .map(Mode::Tier)
-        .collect();
+    let mut modes: Vec<Mode> = crate::pick::recheck_tiers().into_iter().map(Mode::Tier).collect();
     modes.push(Mode::LowMemory);
-    modes.push(Mode::Keep(*src.pick(&[0, 1 << 10, 1 << 16, 1 << 20])));
+    // The hook is the base tier's.
+    if crate::pick::recheck_in_base() {
+        modes.push(Mode::Keep(*src.pick(&[0, 1 << 10, 1 << 16, 1 << 20])));
+    }
     let mode = *src.pick(&modes);
     let shown = match mode {
         Mode::Tier(t) => format!("tier {}", name(t)),
@@ -418,6 +420,7 @@ fn compiled(name: &str) -> (Program, Witness, [F192; 2]) {
     let read = |ext: &str| std::fs::read_to_string(compiled_dir().join(format!("{name}.{ext}")));
     let text = read("txt").unwrap_or_else(|e| panic!("{name}.txt: {e}"));
     let program = Program::__from_text(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+    crate::lean::register(&program);
     let (public_input, witness) = read("inputs").map_or(([F192::ZERO; 2], Vec::new()), |text| parse_inputs(&text));
     (program, witness, public_input)
 }

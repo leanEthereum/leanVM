@@ -5,6 +5,7 @@
 //! A word some valid witness may hold anything in is never edited (`free` gives the reason, which a case notes when
 //! every word it draws is free). So a proof of an edited witness that verifies is a hole (High, to triage). The prover
 //! may refuse or panic: a malicious prover owes nothing.
+//! An edit that changes no word stops the prover before it commits: there is nothing to judge.
 
 use super::{draw, prove_in_base};
 use crate::mutate_proof::{agree, walk_both};
@@ -159,7 +160,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
     let zero_count = src.chance(1, 4);
     let edits: Rc<RefCell<(Vec<Edit>, Option<&'static str>)>> = Rc::default();
     let record = edits.clone();
-    tamper::arm(Box::new(move |stack, windows, rows| {
+    let mut edit = move |stack: &mut [F64], windows: &[Option<(usize, usize)>], rows: &[usize]| {
         if zero_count {
             let edits = last_read_zeroed(stack, windows, rows, &mut rng);
             record.borrow_mut().1 = edits.is_empty().then_some("no last read of a cell found");
@@ -212,6 +213,14 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         edit_at(column, row, &mut rng);
         if let Some(other) = second {
             edit_at(other, row, &mut rng);
+        }
+    };
+    let changed = edits.clone();
+    tamper::arm(Box::new(move |stack, windows, rows| {
+        edit(stack, windows, rows);
+        // The witness is the honest one: nothing to attack, so the prover stops here.
+        if changed.borrow().0.iter().all(|e| e.before == e.after) {
+            panic!("witness tamper: no word changed");
         }
     }));
     let proved = prove_in_base(fixture, honest.log_inv_rate);

@@ -302,6 +302,12 @@ pub fn walk_both(
         .map_err(|f| f.in_context(&format!("verify_execution: {context}")))?;
     let replay = catch(|| verifier::replay_unchecked(bytecode, public_input, proof))
         .map_err(|f| f.in_context(&format!("replay_unchecked: {context}")))?;
+    crate::lean::verified(
+        bytecode,
+        public_input,
+        proof,
+        verdict.as_ref().map(|_| ()).map_err(|e| *e),
+    );
     Ok((verdict, replay))
 }
 

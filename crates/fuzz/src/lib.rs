@@ -7,6 +7,7 @@
 
 pub mod findings;
 pub mod honest;
+pub mod lean;
 #[cfg(any(feature = "soundness", feature = "decoders"))]
 pub mod mutate_proof;
 pub mod pick;

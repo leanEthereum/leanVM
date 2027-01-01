@@ -27,7 +27,7 @@ Each group is a feature of this crate, all on by default.
 | medium   | a crash, hang or unbounded allocation where the input deserves an error |
 | low      | a behaviour worth a look |
 
-Every honest proof (`honest::prove_honest`) is made in the worker's CPU tier and, now and then, again in another mode, whose bytes must be equal: another tier this build runs here, low-memory mode, or the build's own tier keeping no codeword. Some proofs also leave their digest under `<out>/cache/digests/v<PROTOCOL_VERSION>/` (`honest::same_everywhere`): a later process, in another tier, thread count or machine sharing the directory, must match it. Clear `digests/` after a change to the proof's bytes that keeps `PROTOCOL_VERSION`.
+Every honest proof (`honest::prove_honest`) is made in the worker's CPU tier and, now and then, again in another mode, whose bytes must be equal: another tier this build runs here, low-memory mode, or the build's own tier keeping no codeword. A worker outside the build's own tier proves again in it only if no worker of the campaign runs in it (`LEANVM_FUZZ_TIERS`, which the supervisor sets): those compare it with the others already, and it proves many times slower than a fast tier. Some proofs also leave their digest under `<out>/cache/digests/v<PROTOCOL_VERSION>/` (`honest::same_everywhere`): a later process, in another tier, thread count or machine sharing the directory, must match it. Clear `digests/` after a change to the proof's bytes that keeps `PROTOCOL_VERSION`.
 
 ## Running a campaign
 
@@ -39,6 +39,8 @@ fuzz/campaign.sh --duration 24h --tiers                # every CPU tier, per-tie
 ```
 
 `run` supervises `--jobs` worker processes, each given one target per time slice (`--slice`). A target gets at least its share of worker time (`--weights target=w,...`, 3 by default, 1 for `aggregate-forge`), and up to five times more while it reaches new notes. Each worker draws its CPU tier (`LEANVM_TIER`, among `--tiers`) and thread count (`LEANVM_NUM_THREADS`, up to `--max-threads`, unless `--threads`). A worker that panics, aborts, exceeds `--mem-limit-mb` or a case's timeout (`--timeout-scale`) is recorded against its case and replaced. Everything persists in `--out` (`fuzz-out`), and a restart resumes it.
+
+The malicious provers' hooks act in the build's own tier, so `soundness-transcript-tamper`, `soundness-witness-tamper` and `diff-forge` prove there. In a `cpu_tiers` build at the `x86-64` baseline that tier has no carry-less multiply: run those targets from a build without `cpu_tiers` at `-C target-cpu=native`, whose own tier is the fastest.
 
 `cargo leanvm-fuzz` builds the `fuzz` profile: release speed with `debug_assert!` and overflow checks. On a new machine, `LEANVM_FUZZ_SELFTEST=1 cargo leanvm-fuzz run --targets selftest --duration 3m --mem-limit-mb 4096` checks that each kind of failure is caught.
 
@@ -99,6 +101,22 @@ A sanitizer's report kills its worker, which the campaign records as a high find
 
 The sanitizers do not see `primitives::stream`'s non-temporal stores, which `core::arch` emits as inline assembly: AddressSanitizer would not check where they write, ThreadSanitizer would not count them as writes, and MemorySanitizer would take what they write as uninitialized. So the sanitized builds set `--cfg leanvm_sanitize`, under which they are plain copies.
 
+## AArch64 under qemu
+
+An x86-64 campaign never runs the AArch64 code: the NEON kernels, the `cfg(target_arch = "aarch64")` arms, the `armaes` and `armsha3` tiers, and the AArch64 assembly of the proved verifier. `fuzz/aarch64.sh` cross-compiles the campaign for `aarch64-unknown-linux-gnu` on an x86-64 Linux host and runs it under qemu's user mode, whose `-cpu max` has `aes` and `sha3`, so every tier runs:
+
+```bash
+sudo apt install qemu-user qemu-user-binfmt gcc-aarch64-linux-gnu clang && rustup target add aarch64-unknown-linux-gnu
+fuzz/aarch64.sh --duration 1h --jobs 4 --max-threads 2 --x86 fuzz-out   # fuzz-out: an x86-64 campaign's --out
+```
+
+It builds with `cpu_tiers` and, given clang and an `llvm-objcopy` of LLVM 19 or later (the toolchain's `llvm-tools`), `diff_asm`, and the `kernels` group again per tier with the tier's features as the baseline. Then:
+
+- `fingerprint` in every tier against the x86-64 one (a native build of the same tree, or `--x86-fingerprint FILE`), on qemu's `max` and again on a Cortex-A72, which lacks `sha3`, so `keccak256` takes its NEON backend without it: a differing line is a kernel computing differently on AArch64, a high finding;
+- with `--x86`, the x86-64 campaign's corpus of the chosen targets is copied into `--out` (`fuzz-out-aarch64`) and replayed into `<out>/replay`, so each case that left a digest there (`same_everywhere`) leaves one here to compare, and the campaign runs on it (`--targets`: the kernels, the `isa` group, the cheaper soundness, diff, decoder and scheme targets, at `--timeout-scale 40`); beside it, `--no-sha3-jobs` workers (1 by default) fuzz the hashing targets on the Cortex-A72 (`<out>/no-sha3`); at the end, every digest both campaigns left is compared.
+
+The workers are AArch64 executables the supervisor starts itself, so binfmt_misc must know `qemu-aarch64`; `QEMU_CPU=max` and `QEMU_LD_PREFIX=/usr/aarch64-linux-gnu` reach every one. `primitives::REBUILD_OVER_STORE` is false only on macOS, so the WHIR paths that store rather than rebuild run only in a campaign on Apple silicon. A finding reproduces with the same binary: `QEMU_CPU=max QEMU_LD_PREFIX=/usr/aarch64-linux-gnu target/aarch64/aarch64-unknown-linux-gnu/fuzz/leanvm-fuzz repro ...`.
+
 ## The bindings' C ABI
 
 `bindings/fuzz/` is a cargo-fuzz project of its own (its own workspace, outside the bindings'), over the `lpq_*` functions of `bindings/native` that every managed binding calls. It cannot be a group here: `lean-pq` installs jemalloc as the global allocator, and so does this crate's binary. Each input is read on read-only pages between two inaccessible ones, so a read past either end of a buffer, or a write to it, faults, in the proved assembly too, which no sanitizer instruments.
@@ -128,3 +146,15 @@ A malicious prover needs access no honest caller has. Each hook sits behind a `f
 - `lean_vm_core::cpu::__take_segment_loops`: counts the loops the executor ran as parallel segments, and those that merged.
 - `pcs::whir::__set_keep_codeword_max_bytes`: lowers the size above which a codeword is not kept, so those paths run at small sizes; `pcs::whir::__corrupt_final_level`: corrupts the final WHIR level's message, which only the final queries can catch.
 - `aggregation::fuzzing`: `forge_next` edits a node's hint streams before it is proved; `execute_next` stops it after its run, returning the run's stats. `lie_in_next_leaf` makes the next leaf defer a false bytecode claim, which only `AggregateProof::verify` can refuse.
+
+## The Lean reference
+
+`leanvm-fuzz lean-export` replays a corpus (and `--fresh N` new cases) and writes each program run and proof in the formats the Lean tools read; `fuzz/lean-diff.py` runs them in batches through the Lean specification's executor, verifier and prover (`leanvm-execute`, `leanvm-verify`, `leanvm-prove`, built in `formal/Proofs/lean_vm`) and keeps every case whose outcome differs from the Rust's:
+
+```bash
+leanvm-fuzz lean-export --targets isa- --corpus <corpus copy> --fresh 1000 --export E && touch E/DONE
+python3 -I fuzz/lean-diff.py --lean formal/Proofs/lean_vm --jobs 10 --follow E
+```
+
+Runs that `formal/Spec/Prover/Execute.lean` documents as diverging (an undecodable instruction, a read of an unwritten cell, a stream given twice) count as agreement, and so does a run both sides fail, the Lean one for memory or time.
+

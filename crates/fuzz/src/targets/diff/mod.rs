@@ -218,6 +218,12 @@ pub fn judge(
     };
     let (reference, reference_time, port_verdict, port_time) = timed();
     let reference = reference?;
+    crate::lean::verified(
+        program.bytecode(),
+        public_input,
+        proof,
+        reference.as_ref().map(|_| ()).map_err(|e| *e),
+    );
     let asm = asm(prepared, public_input, proof, placement);
     let show = |r: &Result<verifier::Summary, VerifierError>| match r {
         Ok(_) => "accepts".to_string(),
