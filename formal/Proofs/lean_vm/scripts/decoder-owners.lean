@@ -1,7 +1,7 @@
 /-
   The input of `scripts/decoder-owners` for leanXMSS: the values of `main_loop3` that own the names
   leanXMSS's reader reads (`Fast/Xmss.lean`, `XmssOwn`), off the map of the check's link (`xMap`,
-  `B1/Sig/XmssLinks.lean`), inferred again here by the link's own `xFnOf`, `xSegOfM` and `xFuncM`: one
+  `B1/Sig/XmssLinks.lean`), inferred again here by the link's own `xFnOf`, `xSegM` and `xFuncM`: one
   line `xmss_words: …`, the owners of the names `Fast.xWordName` gives, in order. A name no value owns is
   reported on a line `missing: …`, its entry `0`. `Fast/XmssTablesCheck.lean` checks the result against
   `xMap`.
@@ -16,7 +16,7 @@ meta import LeanVM.Guest.Fast.Xmss
 open Lean Meta LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 run_meta do
-  let m : Map XName := inferA (xFnOf (← xSegOfM xPP xEndPos)) xFuncM
+  let m : Map XName := inferA (xFnOf (← xSegM)) xFuncM
   let mut h : Std.HashMap ℕ ℕ := {}
   let mut k := 0
   for e in m.ent do

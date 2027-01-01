@@ -1,7 +1,7 @@
 /-
   The input of `scripts/decoder-owners` for leanSPHINCS: the values of `main_loop4` that own the
   names leanSPHINCS's reader reads (`Fast/Sphincs.lean`, `SphincsOwn`) in its link's map (`sphMap`,
-  `B1/Sig/SphincsLinks.lean`), inferred again here by the link's own `sphFnOf`, `sphSegOfM` and `sphFuncM`, one line
+  `B1/Sig/SphincsLinks.lean`), inferred again here by the link's own `sphFnOf`, `sphSegM` and `sphFuncM`, one line
   `sp_words: …`, and the values of `sp_layer` that own the names a layer's reader reads in its own (`slMap`,
   `B1/Sig/SpLayerLinks.lean`), as `sp_layer_map%` infers it, one line
   `sp_layer_words: …`. `Fast/SphincsTablesCheck.lean` checks the result against the maps. A name no
@@ -40,7 +40,7 @@ meta def ownerLine {X : Type} [Coded X] (h : Std.HashMap ℕ ℕ) (name : ℕ �
     | none => pure 0
 
 run_meta do
-  let m : Map SphName := inferA (sphFnOf (← sphSegOfM sphPP sphEndPos)) sphFuncM
+  let m : Map SphName := inferA (sphFnOf (← sphSegM)) sphFuncM
   IO.println s!"sp_words: {← ownerLine (ownersOf m) Fast.spWordName Fast.spWordsSize}"
   -- `sp_layer_map%`'s inference: `sp_layer`'s core function against `spLayerRef`
   let ml : Map LName := inferA (← Ref.Elab.decFn ``LeanVM.Guest.Fn.«sp_layer».core) spLayerRef
