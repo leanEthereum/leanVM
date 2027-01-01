@@ -252,7 +252,8 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hzeta : ReadsAt rd (σ (.n v% "zeta")) r.2.1
   h525 : σ (.n v% "cursor@1") = σ (.n v% "fs0@2~6") * gen ^ xsG.length
   hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
-    ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", v% "table_rows", 4, v% "fp_w", v% "beta", 6,
+    ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", v% "table_rows", 4, v% "fp_w", v%
+        "beta", 6,
         v% "chi", v% "idx_tab", v% "gkr_leaves", v% "stream"].map fun i ↦ σ (.n i))
   -- the tables
   xsT : List E

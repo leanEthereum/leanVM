@@ -282,14 +282,16 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
     (fun fp _ ↦ by rw [ol_frames]; exact List.pairwise_singleton _ _)
     (fun _ ↦ []) [] 0 (fun _ _ ↦ True) (fun _ ↦ trivial) (fun _ ↦ le_rfl) tk
     (fun _ _ _ _ ↦ olArgs rounds.length rE zpE lpE ptE (j + 1))
-    (fun fp _ _ _ _ ↦ olLinJ S rounds v e lps pts rE curE zpE lpE ptE (j + 1) (fp + cert fn_idx% «verify_keccak_loop0» (.n 38)))
+    (fun fp _ _ _ _ ↦ olLinJ S rounds v e lps pts rE curE zpE lpE ptE (j + 1)
+        (fp + cert fn_idx% «verify_keccak_loop0» (.n 38)))
     (OlOutJ fs cert S rounds v e lps pts rE curE (j + 1)) (fun _ _ _ _ h ↦ h.1) Bt BdT
     (fun h fp _ _ _ ↦ htail (by simpa [htkdef] using h) _) Bd
     (fun x h1 h2 y hy ↦ by
       obtain rfl : y = 0 := Nat.le_zero.mp hy
       exact hBd x (fun h ↦ h1 (by simpa [htkdef] using h)) (fun h ↦ h2 (by simpa [htkdef] using h)))
     (fun _ _ _ _ _ ↦ [])
-    (fun fp _ _ _ rest ↦ [(rE + 5 * (j + 1), olRec S rounds v e lps pts curE (j + 1) (fp + cert fn_idx% «verify_keccak_loop0» (.n 38)) ++
+    (fun fp _ _ _ rest ↦ [(rE + 5 * (j + 1), olRec S rounds v e lps pts curE (j + 1)
+        (fp + cert fn_idx% «verify_keccak_loop0» (.n 38)) ++
       if tk then (rest.2.headD (0, [])).2 else [])])
     (OlOutJ fs cert S rounds v e lps pts rE curE j) (fun _ _ _ _ ↦ True) ?_
   · exact CompleteAtLRDem.weaken hT (fun _ _ _ ↦ trivial) fun _ h ↦ h

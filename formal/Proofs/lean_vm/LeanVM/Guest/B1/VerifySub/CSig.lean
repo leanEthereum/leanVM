@@ -454,7 +454,8 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
   have wr : ∀ {j k n : ℕ}, j < 14 → k < (vsRetVarsV.getD j []).length → (vsRetVarsV.getD j []).getD k 0 = n →
       vsσ rd (vsWo kw bs ra outs) args (.n n) = (outs.getD j ([], [])).1.getD k 0 := fun hj hk hn ↦ by
     subst hn; exact vs_oracle_ret kw bs ra outs hl hj hk
-  have h25 : vsWo kw bs ra outs v% "stream" = ptr (bs.getD 1 0) := vsWo_alloc _ _ _ _ (i := 1) (a := v% "stream") (by norm_num) rfl
+  have h25 : vsWo kw bs ra outs v% "stream" = ptr (bs.getD 1 0) := vsWo_alloc _ _ _ _ (i := 1) (a := v% "stream")
+      (by norm_num) rfl
   have hws : ∀ k < 8, vsσ rd (vsWo kw bs ra outs) args (.n (vsWv k)) =
       (sizeWords S.logMem S.rowsN S.rate).getD k 0 := fun k hk ↦ by
     rw [vs_ws hl (by omega), Digest.rdAt_of_load (D.hws k (by omega)), hdW, Ow.stream, S.streamW_getD hk]

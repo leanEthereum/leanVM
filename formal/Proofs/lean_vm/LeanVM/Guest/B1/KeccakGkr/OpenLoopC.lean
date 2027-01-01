@@ -241,7 +241,8 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
   have wg : word 2 0 = gen := by rw [show (2 : ℕ) = 2 ^ 1 from rfl, word_two_pow (by norm_num), pow_one]
   have h76 : σ (.n 76) = σ (.n 0) * gen + σ (.n 1) := by rw [a76, m75, c74, wg]
   have h78 : σ (.n 78) = σ (.n 0) * gen := by rw [m78, c77, wg]
-  refine ⟨⟨rfl, l10, l11, m53, m65, m70, gT (.frameAddr (.n 56) (vRun 38 12)) (by simp [openLoopT, addrT])⟩, q1, q2, q3, h76, h78,
+  refine ⟨⟨rfl, l10, l11, m53, m65, m70, gT (.frameAddr (.n 56) (vRun 38 12)) (by simp
+      [openLoopT, addrT])⟩, q1, q2, q3, h76, h78,
     fun {next kret} sz hA s5 s6 s7 s8 s9 hK hC hr ↦ ?_⟩
   rw [ol_split, holdsList_append]
   refine block_holds olA_atoms hσ (fun s hs ↦ hg s (by rw [ol_split]; exact List.mem_append_left _ hs))

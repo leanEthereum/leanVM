@@ -208,7 +208,8 @@ def chainAdd8 : Atom → List ℕ
   | .keccak _ outs _ => [(outs.getD 8 default).idx]
   | _ => []
 
-/-- Every `KECCAK` of `as` is an `fs_perm` reading its words of at most sixteen bytes from the known cells (`base`, then what
+/-- Every `KECCAK` of `as` is an `fs_perm` reading its words of at most sixteen bytes from the known cells (`base`,
+then what
 each earlier atom adds, `chainAdd`) and its ninth from the known cells of eight bytes (`base8`, `chainAdd8`). -/
 def kecChainB : List ℕ → List ℕ → List Atom → Bool
   | _, _, [] => true
@@ -217,7 +218,8 @@ def kecChainB : List ℕ → List ℕ → List Atom → Bool
           base8.contains (ins.getD 8 default).idx
       | _ => true) && kecChainB (base ++ chainAdd base a) (base8 ++ chainAdd8 a) as
 
-/-- **An `fs_perm` `KECCAK` that holds writes `KECCAK` cells** but for words `9` and `10`, the ninth word of eight bytes. -/
+/-- **An `fs_perm` `KECCAK` that holds writes `KECCAK` cells** but for words `9` and `10`, the ninth word of eight
+bytes. -/
 theorem fsKec_outs {ins outs : List V} (hi : ins.length = 12) (ho : outs.length = 12)
     (h : (Atom.keccak ins outs fsFlags).Holds rd σ) :
     (∀ v ∈ lowWords outs, (σ v).limb 2 = 0) ∧ (σ (outs.getD 8 default)).limb 1 = 0 := by

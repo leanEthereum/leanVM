@@ -478,7 +478,8 @@ theorem vsSPpk_holds (hl : args.length = 6) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ 
   exact ⟨ofK_isInK _, ofK_isInK _⟩
 
 /-- The words the permutations read that no earlier atom computes: the digests' halves, the announced
-words' and the out-of-domain value's packed cells, the root's halves, the first and last of the two loaded states' cells. -/
+words' and the out-of-domain value's packed cells, the root's halves, the first and last of the two loaded states'
+cells. -/
 def vsKecBase : List ℕ :=
   List.range 4 ++ (List.range 9).map (vsPkX · + 4) ++ [vsWv 8, vsWv 9] ++
     [v% "value_cap", v% "value_cap" + 3, v% "map_cap", v% "map_cap" + 3]
@@ -523,7 +524,8 @@ theorem vs_st2At : ∀ j < 4, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
 /-- **The words the permutations read first are cells** on the honest valuation, from the digests' halves, the
 root's halves and the loaded states' cells. -/
 theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0)
-    (h8 : ∃ v, LoadHolds rd (w v% "stream") 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd (w v% "stream") 9 v ∧ v.limb 2 = 0)
+    (h8 : ∃ v, LoadHolds rd (w v% "stream") 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd
+        (w v% "stream") 9 v ∧ v.limb 2 = 0)
     (hst1 : ∃ T, PtrAt rd (w v% "fs0@1") T) (hst2 : ∃ T, PtrAt rd (w v% "sp") T) : VsKecOk ς := by
   obtain ⟨T1, hT1⟩ := hst1
   obtain ⟨T2, hT2⟩ := hst2

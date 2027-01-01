@@ -195,13 +195,19 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
   obtain ⟨l2, p2⟩ := fsNextT_facts m2
   have hch := challengeT_facts mc
   have l3 : LoadHolds rd (σ pt) q (σ (.n (c + 14))) := H (.load (.n (c + 14)) pt q) (by simp [packRoundT])
-  have e16 : σ (.n (c + 15)) = σ (.n b) + σ (.n (c + 14)) := H (.add (.n (c + 15)) (.n b) (.n (c + 14))) (by simp [packRoundT])
-  have e17 : σ (.n (c + 16)) = σ (.n (c + 15)) * σ (.n (b + 1)) := H (.mul (.n (c + 16)) (.n (c + 15)) (.n (b + 1))) (by simp [packRoundT])
+  have e16 : σ (.n (c + 15)) = σ (.n b) + σ (.n (c + 14)) := H (.add (.n (c + 15)) (.n b) (.n (c + 14))) (by simp
+      [packRoundT])
+  have e17 : σ (.n (c + 16)) = σ (.n (c + 15)) * σ (.n (b + 1)) := H (.mul (.n (c + 16)) (.n (c + 15)) (.n (b + 1)))
+      (by simp [packRoundT])
   have e18 : σ (.n (c + 17)) = σ cl + σ (.n (c + 16)) := H (.add (.n (c + 17)) cl (.n (c + 16))) (by simp [packRoundT])
-  have e19 : σ (.n (c + 18)) = σ (.n (c + 14)) * σ (.n (c + 14)) := H (.mul (.n (c + 18)) (.n (c + 14)) (.n (c + 14))) (by simp [packRoundT])
-  have e20 : σ (.n (c + 19)) = σ (.n b) + σ (.n (c + 18)) := H (.add (.n (c + 19)) (.n b) (.n (c + 18))) (by simp [packRoundT])
-  have e21 : σ (.n (c + 20)) = σ (.n (c + 19)) * σ (.n (b + 10)) := H (.mul (.n (c + 20)) (.n (c + 19)) (.n (b + 10))) (by simp [packRoundT])
-  have e22 : σ (.n (c + 21)) = σ (.n (c + 17)) + σ (.n (c + 20)) := H (.add (.n (c + 21)) (.n (c + 17)) (.n (c + 20))) (by simp [packRoundT])
+  have e19 : σ (.n (c + 18)) = σ (.n (c + 14)) * σ (.n (c + 14)) := H (.mul (.n (c + 18)) (.n (c + 14)) (.n
+      (c + 14))) (by simp [packRoundT])
+  have e20 : σ (.n (c + 19)) = σ (.n b) + σ (.n (c + 18)) := H (.add (.n (c + 19)) (.n b) (.n (c + 18))) (by simp
+      [packRoundT])
+  have e21 : σ (.n (c + 20)) = σ (.n (c + 19)) * σ (.n (b + 10)) := H (.mul (.n (c + 20)) (.n (c + 19)) (.n
+      (b + 10))) (by simp [packRoundT])
+  have e22 : σ (.n (c + 21)) = σ (.n (c + 17)) + σ (.n (c + 20)) := H (.add (.n (c + 21)) (.n (c + 17)) (.n
+      (c + 20))) (by simp [packRoundT])
   refine ⟨l0, l1, l2, l3, fun hz S hc ↦ ?_⟩
   obtain ⟨q1, q2, q3⟩ := sq2_run (by simpa [Nat.add_assoc] using p1)
     (by simpa [Nat.add_assoc] using p2) hz hc hk hch

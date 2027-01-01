@@ -357,7 +357,8 @@ theorem sp_front (H : VsSpongeIn S rd w args) :
     have := sp_wordAt H (k := k) hk (sp_readMem hk)
     rwa [show vsWv k = vsRB k by simp [vsWv, hk]] at this
   obtain ⟨p0, z0⟩ := sp_perm hl hb (rate := vsRateOf 0) (cap := vRun 19 4) (o := v% "reads_run[0]")
-    (by simp [vsRateOf]) (by simp) (vsReadsT_mem _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
+    (by simp [vsRateOf]) (by simp) (vsReadsT_mem _ (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_singleton_self _))))
   obtain ⟨hr, hp⟩ := vs_reads hw p0 z0 (S := keccakF1600 (seedInput iv (statementDigest iv c.statement))) hseed
   rw [sp_vsWords H] at hr hp
   have hs1 : S.s1.Sim ((⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), []⟩ : Fs).absorbAll

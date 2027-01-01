@@ -15,7 +15,8 @@ import LeanVM.Guest.B1.Common.Run
 # Output runs
 
 `vRun_drop8`: the cells `8 .. 11` of a run from `b`; `runOf_challenge`: a run's first two cells
-give its state's challenge (`challenge_from_state`); `perm_next`: a permutation reading a run's cells `8 .. 11` writes a run of the
+give its state's challenge (`challenge_from_state`); `perm_next`: a permutation reading a run's cells `8 .. 11`
+writes a run of the
 sponge's next state; `perm_ptr`: the same from four words loaded through a pointer.
 -/
 
