@@ -159,7 +159,7 @@ pub struct Layout<'a> {
     pub push: Vec<BusBlock>,
     pub pull: Vec<BusBlock>,
     pub count: Vec<BusBlock>,
-    /// Where each column sits, `None` for a column nothing commits: the `KECCAK` output and input words.
+    /// Where each column sits, `None` for a virtual column ([`keccak_virtual`]).
     pub placements: Vec<Option<Placement>>,
     pub stack_log: usize,
     /// The level-0 lanes the commitment encodes ([`committed_lanes`]).
