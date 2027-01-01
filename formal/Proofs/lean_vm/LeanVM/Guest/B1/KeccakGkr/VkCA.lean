@@ -228,7 +228,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
       (by simpa using List.all_eq_true.mp vkHeadRest_noPin s (by simp only [vkSegT, List.mem_append]; tauto)))
     (head_notSt (Or.inr rfl)) hcur
   have p83 : FsPackOk σ (.n v% "committed") v% "committed~0" dsObserve :=
-    (fsNextT_facts (rd := rd) (σ := σ) ((holdsList_atoms (C := C) (fsNextT_atoms (.n v% "cursor@1") 0 83) True
+    (fsNextT_facts (rd := rd) (σ := σ) ((holdsList_atoms (C := C) (fsNextT_atoms (.n v% "cursor@1") 0 v% "committed") True
       (fun _ ↦ False)).1 (H83 trivial)).1).2
   refine ⟨h11, h13, h27, h41, h56, hpad, hrun, c82, l83, p83, fun {next kret} l82 hn ↦ ?_⟩
   rw [vkHeadT, holdsList_append, holdsList_append]

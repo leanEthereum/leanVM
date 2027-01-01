@@ -628,7 +628,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
       (σ (.n (layOff first + v% "kappa_out")) + σ (.n (locOff first + val% «keccak_layer__L0» "t[1]"))) *
         σ (.n (locOff first + val% «keccak_layer__L0» "t[2]"))) =
             σ (.n (locOff first + val% «keccak_layer__L0» "local_value")) := by
-    rw [show locOff first + val% «keccak_layer__L0» "round_run[10]" + 23 = locOff first + val% «keccak_layer__L0»
+    rw [show locOff first + val% «keccak_layer__L0» "round_run[10]" + 22 = locOff first + val% «keccak_layer__L0»
         "local_value" by omega] at hvR
     rw [show tV first = weightVal first (locOff first) from rfl, hwv, hv690, et0, et1, et2, ← hvR]
     exact hD.final

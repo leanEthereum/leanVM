@@ -4346,7 +4346,6 @@ verify_keccak	pad[0]	0	2c396b093fa4	4d898afbc6c5
 verify_keccak	pad[1]	0	b5f40eaf1e1d	29c3c847128a
 verify_keccak	pad[2]	0	c8b068baf8a9	6f80a708218d
 verify_keccak	pad[3]	0	4d898afbc6c5	aabc8f8ea120
-verify_keccak	pad[4]	0	cb6c40d64bc4	7b43c63e27aa
 verify_keccak	point	0	5ba7c25bda5d	93cba8c8aaee
 verify_keccak	point~0	0	ae919953da7a	1ec1c4a98674
 verify_keccak	prefix[0]	0	787b2655471b	522b7c57e8cb
@@ -4809,7 +4808,6 @@ verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]	0	928ef6c68ead	91ae5a5f2afa:0/2
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]	0	5dc4f7521289	df435dcadff2:0/2
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]	0	333cc1787e6f:0/2	3df56cd9497a:0/2
-verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]	0	256bc5d3201a:0/2	5dec0fcc972e:0/2
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1	0	75e159cfbad0	4d898afbc6c5:1/2
 verify_tables	s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#1[1]	0	e93bdb0e0b5d	29c3c847128a
 verify_tables	s32.u0.s5#0	0	e61874652041	ea2c98ef85ad

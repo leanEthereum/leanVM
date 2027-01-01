@@ -434,7 +434,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     simp only [l10Atoms, fsNextT, fsPackT, stLoadT, padRunT, permA, challengeT, addrT,
       List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false,
       Stmt.atom.injEq] at hx
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
@@ -454,7 +454,6 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 1 (by norm_num))
     · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 2 (by norm_num))
     · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 3 (by norm_num))
-    · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 4 (by norm_num))
     · exact hk
     · refine ⟨by rw [v64]; exact hpq, fun c hc w' hw' ↦ ?_⟩
       have hc' : c < 12 := by simpa [vRun] using hc

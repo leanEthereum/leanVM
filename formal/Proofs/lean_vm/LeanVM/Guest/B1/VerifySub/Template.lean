@@ -203,7 +203,7 @@ stack's size), the value read, and its permutation over the state the point's la
 wrote, which draws the slot point's first challenge. -/
 def vsOodT : List Stmt :=
   [permA (rateIns 2 [.n v% "rate[0]@3", .n v% "rate[1]@3", .n v% "rate[2]@3", .n v% "rate[3]@3"] 8 ++ vRun
-      v% "root_cap" 5) (vRun v% "ood_run" 12)] ⧺
+      v% "root_cap" 4) (vRun v% "ood_run" 12)] ⧺
     challengeT (.n v% "ood_run") (.n v% "ood_run[1]") v% "ood_r~0" ⧺
   [vsAlloc v% "ood_z" 32, addrT v% "fs0@1~1" (vRun v% "ood_run" 12),
     .dispatch (.n v% "size_sel") vsSqpNames [.n v% "fs0@1~1", .n v% "ood_r", .n v% "ood_z"] [.n v% "fs0@1"]] ⧺

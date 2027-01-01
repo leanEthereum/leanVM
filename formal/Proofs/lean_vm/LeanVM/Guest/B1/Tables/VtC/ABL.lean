@@ -103,7 +103,7 @@ theorem vtF_loadsInBuf (hl : args.length = 16) {bufs : List (E × ℕ)}
       simp [vtFTagT, vtPermT, permA] at hsq
     · simp only [vtFTagT, vtCapT, stLoadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq,
         Atom.load.injEq] at hsq
-      rcases hsq with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ <;>
+      rcases hsq with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ <;>
         exact hsp.inBuf (by norm_num)
     · obtain ⟨a, t⟩ := q
       simp only at h3 ht
