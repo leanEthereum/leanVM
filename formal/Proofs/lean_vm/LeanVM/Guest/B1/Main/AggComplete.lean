@@ -427,8 +427,8 @@ theorem aggRow_pend (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc
 
 /-- The seed's words are as layout `0` says. -/
 theorem seedWords_cells0 : (∀ w ∈ seedWords.take 8, w.limb 2 = 0) ∧
-    (∀ w ∈ seedWords.drop 8, w.limb 2 = 0) ∧ ((seedWords.drop 8).getD 0 0).limb 1 = 0 := by
-  simp [seedWords, word, limb_zero, K.ofBits_zero]
+    CapHolds (seedWords.drop 8) := by
+  simp [CapHolds, seedWords, word, limb_zero, K.ofBits_zero]
 
 /-- **`aggregate_claims`' pinned condition, completely**: on `m ≥ 1` children of an accepting
 batching and a memory holding the honest words (`AggMem`), at the honest pins. -/

@@ -65,7 +65,7 @@ theorem hash_frames (t : ℕ → List E) (h0 : t 0 = zeroRec) {a bb : ℕ} {FB F
     (hB : ∀ j < a, (FB j).length = claimCells * claimBig ∧ ChainR (t j) (FB j) bigBlocks 0 (t (j + 1)))
     (hG : ∀ j < bb, (FG j).length = claimCells * claimGroup ∧
       ChainR (t (a + j)) (FG j) groupBlocks 0 (t (a + j + 1)))
-    (hT : ChainR (t (a + bb)) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 8
+    (hT : ChainR (t (a + bb)) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 7
       [d0, d1]) :
     HashR ((List.range a).flatMap FB ++ (List.range bb).flatMap FG ++ cs) [d0, d1] := by
   have c2 := ChainR.frames (Bf := groupBlocks) (by decide) (by decide) (Nat.succ_pos (16 * cs.length / rate)) bb
@@ -161,7 +161,7 @@ def FrameAt (rd : Reader) (chain : E) (R G nb : ℕ) (blk : E) : Prop :=
 cells of the claims in the slots from `blk` hashed, padded, from `recT R` into the digest. -/
 def TailAt (rd : Reader) (chain : E) (R : ℕ) (blk r d0 d1 : E) : Prop :=
   ∃ k < claimGroup, r = gen ^ k ∧ ∃ cs : List E, cs.length = claimCells * k ∧ SlotsAt rd blk cs ∧
-    ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 8
+    ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 7
       [d0, d1]
 
 private theorem tail_at {chain blk r d0 d1 : E} {R : ℕ}
