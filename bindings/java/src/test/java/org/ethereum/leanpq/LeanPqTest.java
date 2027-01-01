@@ -3,10 +3,12 @@ package org.ethereum.leanpq;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
@@ -224,6 +226,77 @@ class LeanPqTest {
                 assertThrows(LeanPqException.class, () -> Aggregate.fromBytes(new byte[0], xmssClaims, sphincsClaims));
             }
         }
+    }
+
+    @Test
+    void aggregatesBlobsAndCarriesTheirCommitment() {
+        // A leaf over one blob carries its commitment, and a parent without blobs carries the child's.
+        try (BlobMatrix blobs = BlobMatrix.build(List.of(filled(LeanPq.BLOB_LENGTH, 1)));
+             BlobMatrix other = BlobMatrix.build(List.of(filled(LeanPq.BLOB_LENGTH, 2)))) {
+            byte[] commitment = blobs.commitment();
+            assertEquals(LeanPq.DA_COMMITMENT_LENGTH, commitment.length);
+            try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(), blobs, LOG_INV_RATE);
+                 Aggregate parent = LeanPq.aggregate(List.of(leaf), List.of(), List.of(), LOG_INV_RATE)) {
+                assertArrayEquals(commitment, leaf.daCommitment());
+                assertArrayEquals(commitment, parent.daCommitment());
+                byte[] proof = leaf.toBytes();
+                Aggregate.fromBytes(proof, List.of(), List.of(), List.of(), commitment).close();
+                assertThrows(LeanPqException.class, () -> Aggregate.fromBytes(proof, List.of(), List.of()));
+
+                // aggregateOnly may drop the commitment, and refuses one that no input carries.
+                try (Aggregate only = LeanPq.aggregateOnly(
+                         List.of(leaf), List.of(), List.of(), List.of(), List.of(), LOG_INV_RATE)) {
+                    assertNull(only.daCommitment());
+                }
+                LeanPqException error = assertThrows(LeanPqException.class, () -> LeanPq.aggregateOnly(
+                    List.of(leaf), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                    null, other.commitment(), LOG_INV_RATE));
+                assertTrue(error.getMessage().contains("not a child's"), error.getMessage());
+            }
+
+            // With exact claims and no child, the blobs give the commitment.
+            try (Aggregate only = LeanPq.aggregateOnly(
+                     List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                     blobs, commitment, LOG_INV_RATE)) {
+                assertArrayEquals(commitment, only.daCommitment());
+            }
+        }
+    }
+
+    @Test
+    void commitsToBlobsAsPinned() {
+        byte[][] blobs = new byte[2][LeanPq.BLOB_LENGTH];
+        for (int k = 0; k < blobs.length; k++) {
+            for (int j = 0; j < LeanPq.BLOB_LENGTH; j++) {
+                blobs[k][j] = (byte) (j + 97 * k);
+            }
+        }
+        byte[] pinned = HexFormat.of().parseHex(
+            "8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45");
+        try (BlobMatrix matrix = BlobMatrix.build(List.of(blobs))) {
+            assertArrayEquals(pinned, matrix.commitment());
+        }
+    }
+
+    @Test
+    void aClosedBlobMatrixRefusesCalls() {
+        BlobMatrix blobs = BlobMatrix.build(List.of(filled(LeanPq.BLOB_LENGTH, 1)));
+        blobs.close();
+        blobs.close();
+        assertThrows(IllegalStateException.class, blobs::commitment);
+        assertThrows(IllegalStateException.class,
+            () -> LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(), blobs, LOG_INV_RATE));
+    }
+
+    @Test
+    void refusesABlobMatrixOfNoBlobTooManyOrAWrongLength() {
+        for (int count : new int[] {0, LeanPq.MAX_BLOBS + 1}) {
+            List<byte[]> blobs = Collections.nCopies(count, new byte[LeanPq.BLOB_LENGTH]);
+            assertEquals("a blob matrix takes 1 to 32 blobs, got " + count,
+                assertThrows(LeanPqException.class, () -> BlobMatrix.build(blobs)).getMessage());
+        }
+        assertEquals("blob must be exactly 131072 bytes, got 131071", assertThrows(IllegalArgumentException.class,
+            () -> BlobMatrix.build(List.of(new byte[LeanPq.BLOB_LENGTH - 1]))).getMessage());
     }
 
     @Test

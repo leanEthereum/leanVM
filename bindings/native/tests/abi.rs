@@ -114,7 +114,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            lpq_abi_8();
+            lpq_abi_9();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
@@ -329,6 +329,7 @@ fn native_abi_signs_verifies_and_aggregates() {
                     1,
                     ptr::null(),
                     0,
+                    ptr::null_mut(),
                     LOG_INV_RATE,
                     &mut aggregate
                 ),
@@ -352,6 +353,8 @@ fn native_abi_signs_verifies_and_aggregates() {
                     1,
                     sphincs_claim.as_ptr(),
                     1,
+                    ptr::null(),
+                    0,
                     ptr::null(),
                     0,
                     &mut decoded
@@ -381,6 +384,9 @@ fn native_abi_signs_verifies_and_aggregates() {
                     0,
                     ptr::null(),
                     0,
+                    ptr::null(),
+                    0,
+                    ptr::null_mut(),
                     ptr::null(),
                     0,
                     LOG_INV_RATE,
@@ -415,6 +421,9 @@ fn native_abi_signs_verifies_and_aggregates() {
                     0,
                     ptr::null(),
                     0,
+                    ptr::null_mut(),
+                    ptr::null(),
+                    0,
                     LOG_INV_RATE,
                     &mut rejected
                 ),
@@ -431,6 +440,8 @@ fn native_abi_signs_verifies_and_aggregates() {
                     aggregate_bytes.len(),
                     xmss_claim.as_ptr(),
                     1,
+                    ptr::null(),
+                    0,
                     ptr::null(),
                     0,
                     ptr::null(),
@@ -471,6 +482,7 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
                     0,
                     ptr::null(),
                     0,
+                    ptr::null_mut(),
                     LOG_INV_RATE,
                     &mut aggregate
                 ),
@@ -493,6 +505,7 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
                     0,
                     ptr::null(),
                     0,
+                    ptr::null_mut(),
                     LOG_INV_RATE,
                     &mut refused
                 ),
@@ -503,6 +516,78 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
         .expect("test thread starts")
         .join()
         .expect("test thread completes");
+}
+
+// An aggregation over blobs carries their commitment, which decoding checks.
+#[test]
+fn native_abi_aggregates_blobs() {
+    let _prover = prover();
+    unsafe {
+        let (null, len) = (ptr::null(), lean_pq::da::BLOB_LEN);
+        let mut matrix = ptr::null_mut();
+        for count in [0, lean_pq::da::MAX_BLOBS + 1] {
+            let code = lpq_blob_matrix_create(null, count, &mut matrix);
+            assert_error(code, &lean_pq::Error::BlobCount { count }.to_string());
+        }
+        let blob = vec![7u8; len];
+        assert_eq!(lpq_blob_matrix_create(blob.as_ptr(), 1, &mut matrix), OK);
+        let mut commitment = LpqBuffer::default();
+        assert_eq!(lpq_blob_matrix_commitment(matrix, &mut commitment), OK);
+        let commitment = take(commitment);
+        assert_eq!(commitment.len(), lean_pq::da::COMMITMENT_LEN);
+
+        let mut aggregate = ptr::null_mut();
+        let code = lpq_aggregate_create(
+            ptr::null(),
+            0,
+            null,
+            0,
+            null,
+            0,
+            null,
+            0,
+            matrix,
+            LOG_INV_RATE,
+            &mut aggregate,
+        );
+        assert_eq!(code, OK);
+        lpq_blob_matrix_destroy(matrix);
+        let mut carried = LpqBuffer::default();
+        assert_eq!(lpq_aggregate_da_commitment(aggregate, &mut carried), OK);
+        assert_eq!(take(carried), commitment);
+        let mut bytes = LpqBuffer::default();
+        assert_eq!(lpq_aggregate_to_bytes(aggregate, &mut bytes), OK);
+        let bytes = take(bytes);
+        lpq_aggregate_destroy(aggregate);
+
+        // Decoding takes the commitment, of 40 bytes or none, and checks it.
+        let decode = |da: &[u8], out: &mut *mut AggregateHandle| {
+            let data = if da.is_empty() { null } else { da.as_ptr() };
+            lpq_aggregate_from_bytes(
+                bytes.as_ptr(),
+                bytes.len(),
+                null,
+                0,
+                null,
+                0,
+                null,
+                0,
+                data,
+                da.len(),
+                out,
+            )
+        };
+        let mut received = ptr::null_mut();
+        assert_eq!(decode(&commitment, &mut received), OK);
+        lpq_aggregate_destroy(received);
+        let mut refused = ptr::null_mut();
+        assert_eq!(decode(&[], &mut refused), ERROR);
+        assert_error(
+            decode(&commitment[1..], &mut refused),
+            "DA commitment must be exactly 40 bytes, got 39",
+        );
+        assert!(refused.is_null());
+    }
 }
 
 // A higher `log_inv_rate` gives a smaller proof: the rate reaches the prover.
@@ -522,6 +607,7 @@ fn native_abi_proves_at_the_rate_asked() {
                 0,
                 null,
                 0,
+                ptr::null_mut(),
                 log_inv_rate as u32,
                 &mut aggregate,
             );
@@ -771,6 +857,7 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
                     0,
                     leanpcs_opening_proofs.as_ptr(),
                     leanpcs_opening_proofs.len(),
+                    ptr::null_mut(),
                     LOG_INV_RATE,
                     out,
                 )
@@ -787,6 +874,8 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
                 0,
                 statements,
                 count,
+                ptr::null(),
+                0,
                 out,
             )
         };
@@ -841,6 +930,9 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
                 0,
                 statements.as_ptr(),
                 count,
+                ptr::null_mut(),
+                ptr::null(),
+                0,
                 LOG_INV_RATE,
                 out,
             )
@@ -914,6 +1006,9 @@ fn the_header_states_the_limits_of_the_library() {
         ("LPQ_MAX_CHILDREN", lean_pq::MAX_CHILDREN),
         ("LPQ_MIN_LOG_INV_RATE", lean_pq::MIN_LOG_INV_RATE),
         ("LPQ_MAX_LOG_INV_RATE", lean_pq::MAX_LOG_INV_RATE),
+        ("LPQ_BLOB_LEN", lean_pq::da::BLOB_LEN),
+        ("LPQ_MAX_BLOBS", lean_pq::da::MAX_BLOBS),
+        ("LPQ_DA_COMMITMENT_LEN", lean_pq::da::COMMITMENT_LEN),
         ("LPQ_LEANPCS_MIN_VARIABLES", leanpcs::MIN_VARIABLES),
         ("LPQ_LEANPCS_MAX_VARIABLES", leanpcs::MAX_VARIABLES),
         (
@@ -1087,6 +1182,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                ptr::null_mut(),
                 LOG_INV_RATE,
                 &mut aggregate,
             );
@@ -1101,6 +1197,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             1 << 62,
             ptr::null(),
             0,
+            ptr::null_mut(),
             LOG_INV_RATE,
             &mut aggregate,
         );
@@ -1120,6 +1217,9 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             0,
             ptr::null(),
             0,
+            ptr::null_mut(),
+            ptr::null(),
+            0,
             LOG_INV_RATE,
             &mut aggregate,
         );
@@ -1134,6 +1234,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                ptr::null_mut(),
                 LOG_INV_RATE,
                 &mut aggregate,
             );
@@ -1176,6 +1277,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                ptr::null_mut(),
                 LOG_INV_RATE,
                 &mut aggregate,
             );
@@ -1195,6 +1297,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 null,
                 0,
+                ptr::null_mut(),
                 log_inv_rate as u32,
                 &mut aggregate,
             );
@@ -1214,6 +1317,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             0,
             null,
             5,
+            ptr::null_mut(),
             LOG_INV_RATE,
             &mut aggregate,
         );
@@ -1221,8 +1325,19 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             code,
             "leanPCS opening proofs must not be null when its length is non-zero",
         );
-        let code =
-            lpq_aggregate_from_bytes(null, 0, null, 0, null, 0, one, 1 << 60, &mut aggregate);
+        let code = lpq_aggregate_from_bytes(
+            null,
+            0,
+            null,
+            0,
+            null,
+            0,
+            one,
+            1 << 60,
+            ptr::null(),
+            0,
+            &mut aggregate,
+        );
         assert_error(code, "leanPCS statements length overflow");
         let mut committed = ptr::null_mut();
         for count in [0, 3, 1 << 15, 1 << 33, usize::MAX] {
@@ -1273,6 +1388,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             0,
             ptr::null(),
             0,
+            ptr::null_mut(),
             LOG_INV_RATE,
             &mut aggregate,
         );

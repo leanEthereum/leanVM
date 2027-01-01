@@ -5,6 +5,11 @@ export declare class Aggregate {
   get xmssClaims(): Array<Claim>
   get sphincsClaims(): Array<Claim>
   get leanpcsStatements(): Array<Buffer>
+  get daCommitment(): Buffer | null
+}
+
+export declare class BlobMatrix {
+  commitment(): Buffer
 }
 
 export declare class LeanpcsCommitted {
@@ -39,15 +44,23 @@ export declare class XmssSecretKey {
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, logInvRate: number, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, logInvRate: number, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null, blobs?: BlobMatrix | undefined | null, onlyDaCommitment?: Buffer | undefined | null): Promise<Aggregate>
 
-export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, leanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
+export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, leanpcsStatements?: Array<Buffer> | undefined | null, daCommitment?: Buffer | undefined | null): Promise<Aggregate>
+
+/** Byte length of a blob. */
+export const BLOB_LEN: number
+
+export declare function blobMatrix(blobs: Array<Buffer>): Promise<BlobMatrix>
 
 /** A `(public key, message)` pair an aggregate proves. */
 export interface Claim {
   publicKey: Buffer
   message: Buffer
 }
+
+/** Byte length of a DA commitment. */
+export const DA_COMMITMENT_LEN: number
 
 export declare function generateSphincsSecretKey(): Promise<SphincsSecretKey>
 
@@ -82,6 +95,9 @@ export interface LeanpcsOpenedClaim {
 export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
 
 export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
+
+/** The most blobs in a `BlobMatrix`. */
+export const MAX_BLOBS: number
 
 /** The largest `logInvRate`. */
 export const MAX_LOG_INV_RATE: number

@@ -3,7 +3,10 @@ using System.Buffers.Binary;
 
 namespace Ethereum.PostQuantum;
 
-/// <summary>Verifies single signatures, VRF proofs and leanPCS opening proofs, and aggregates signatures and opening proofs.</summary>
+/// <summary>
+/// Verifies single signatures, VRF proofs and leanPCS opening proofs, and aggregates signatures, opening proofs and
+/// blobs.
+/// </summary>
 public static unsafe class LeanPq
 {
     /// <summary>The length of a public key, in bytes.</summary>
@@ -44,6 +47,15 @@ public static unsafe class LeanPq
 
     /// <summary>The length of a leanPCS statement, in bytes.</summary>
     public const int LeanpcsStatementLength = 40;
+
+    /// <summary>The length of a blob, in bytes: 8192 symbols of 16 bytes, each little-endian.</summary>
+    public const int BlobLength = 131072;
+
+    /// <summary>The most blobs a <see cref="BlobMatrix"/> takes.</summary>
+    public const int MaxBlobs = 32;
+
+    /// <summary>The length of a DA commitment, in bytes.</summary>
+    public const int DaCommitmentLength = 40;
 
     /// <summary>The most children one aggregation takes.</summary>
     public const int MaxChildren = 32;
@@ -206,6 +218,10 @@ public static unsafe class LeanPq
     /// The claims of at most one leanPCS statement, in order, each with its opening proof. The result proves their
     /// <see cref="LeanpcsStatement"/>.
     /// </param>
+    /// <param name="blobs">
+    /// Blobs to prove encoded: the result carries their DA commitment. Without, it carries the first child's that has
+    /// one, if any.
+    /// </param>
     /// <exception cref="ArgumentException">
     /// A signature has the wrong length, or <paramref name="logInvRate"/> is negative.
     /// </exception>
@@ -215,32 +231,38 @@ public static unsafe class LeanPq
     /// </exception>
     public static Aggregate Aggregate(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs, int logInvRate,
-        IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null) =>
-        Prove(children, xmss, sphincs, null, null, LeanpcsRecords(leanpcsOpeningProofs), [], logInvRate);
+        IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null, BlobMatrix? blobs = null) =>
+        Prove(children, xmss, sphincs, null, null, LeanpcsRecords(leanpcsOpeningProofs), [], blobs, [], logInvRate);
 
     /// <summary>
     /// Like <c>Aggregate</c>,
     /// but the result proves exactly the given claims and 40-byte leanPCS statements, in any order, a repeat counting
-    /// once; each must be one the inputs cover.
+    /// once; each must be one the inputs cover. It carries <paramref name="daCommitment"/> (null for none): the
+    /// blobs' when there are blobs, and otherwise a child's.
     /// </summary>
-    /// <exception cref="ArgumentException">A signature or a statement has the wrong length.</exception>
+    /// <exception cref="ArgumentException">
+    /// A signature, a statement or the DA commitment has the wrong length.
+    /// </exception>
     /// <exception cref="LeanPqException">
-    /// A signature or an opening proof does not verify, a claim or a statement is not covered, or proving failed.
+    /// A signature or an opening proof does not verify, a claim, a statement or the DA commitment is not covered, or
+    /// proving failed.
     /// </exception>
     public static Aggregate AggregateOnly(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
         IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims, int logInvRate,
         IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null,
-        IReadOnlyList<byte[]>? leanpcsStatements = null) =>
+        IReadOnlyList<byte[]>? leanpcsStatements = null, BlobMatrix? blobs = null, byte[]? daCommitment = null) =>
         Prove(
             children, xmss, sphincs,
             Ethereum.PostQuantum.Aggregate.ClaimRecords(xmssClaims), Ethereum.PostQuantum.Aggregate.ClaimRecords(sphincsClaims),
-            LeanpcsRecords(leanpcsOpeningProofs), Ethereum.PostQuantum.Aggregate.StatementRecords(leanpcsStatements), logInvRate);
+            LeanpcsRecords(leanpcsOpeningProofs), Ethereum.PostQuantum.Aggregate.StatementRecords(leanpcsStatements),
+            blobs, Ethereum.PostQuantum.Aggregate.DaCommitmentBytes(daCommitment), logInvRate);
 
     /// <summary><paramref name="xmssClaims"/> and <paramref name="sphincsClaims"/> are both null to prove every covered claim.</summary>
     private static Aggregate Prove(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
-        byte[]? xmssClaims, byte[]? sphincsClaims, byte[] leanpcsRecords, byte[] leanpcsStatements, int logInvRate)
+        byte[]? xmssClaims, byte[]? sphincsClaims, byte[] leanpcsRecords, byte[] leanpcsStatements,
+        BlobMatrix? blobs, byte[] daCommitment, int logInvRate)
     {
         ArgumentNullException.ThrowIfNull(children);
         ArgumentOutOfRangeException.ThrowIfNegative(logInvRate);
@@ -256,6 +278,7 @@ public static unsafe class LeanPq
         AggregateHandle[] handles = new AggregateHandle[childCount];
         Span<nint> pointers = stackalloc nint[handles.Length];
         int borrowed = 0;
+        bool blobsAdded = false;
         try
         {
             for (; borrowed < handles.Length; borrowed++)
@@ -265,6 +288,13 @@ public static unsafe class LeanPq
                 child.DangerousAddRef(ref added);
                 handles[borrowed] = child;
                 pointers[borrowed] = child.DangerousGetHandle();
+            }
+
+            nint blobsPointer = 0;
+            if (blobs is not null)
+            {
+                blobs.Handle.DangerousAddRef(ref blobsAdded);
+                blobsPointer = blobs.Handle.DangerousGetHandle();
             }
 
             // The counts come from the packed records, not from the lists, whose sizes may have changed.
@@ -277,18 +307,20 @@ public static unsafe class LeanPq
             fixed (byte* sphincsClaimPointer = sphincsClaims)
             fixed (byte* leanpcsPointer = leanpcsRecords)
             fixed (byte* leanpcsStatementPointer = leanpcsStatements)
+            fixed (byte* daCommitmentPointer = daCommitment)
             {
                 AggregateHandle handle;
                 int status = xmssClaims is null || sphincsClaims is null
                     ? Native.AggregateCreate(
                         childPointers, (nuint)handles.Length, xmssPointer, xmssCount, sphincsPointer, sphincsCount,
-                        leanpcsPointer, (nuint)leanpcsRecords.Length, (uint)logInvRate, out handle)
+                        leanpcsPointer, (nuint)leanpcsRecords.Length, blobsPointer, (uint)logInvRate, out handle)
                     : Native.AggregateCreateOnly(
                         childPointers, (nuint)handles.Length, xmssPointer, xmssCount, sphincsPointer, sphincsCount,
                         xmssClaimPointer, (nuint)(xmssClaims.Length / Native.ClaimLength),
                         sphincsClaimPointer, (nuint)(sphincsClaims.Length / Native.ClaimLength),
                         leanpcsPointer, (nuint)leanpcsRecords.Length,
                         leanpcsStatementPointer, (nuint)(leanpcsStatements.Length / LeanpcsStatementLength),
+                        blobsPointer, daCommitmentPointer, (nuint)daCommitment.Length,
                         (uint)logInvRate, out handle);
                 return new(Native.Created(status, handle));
             }
@@ -298,6 +330,10 @@ public static unsafe class LeanPq
             for (int index = borrowed - 1; index >= 0; index--)
             {
                 handles[index].DangerousRelease();
+            }
+            if (blobsAdded)
+            {
+                blobs!.Handle.DangerousRelease();
             }
         }
     }

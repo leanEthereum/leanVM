@@ -8,9 +8,10 @@ import java.util.Objects;
 
 /**
  * A verified proof that every listed public key signed its message, across leanXMSS and
- * leanSPHINCS, and that the opening proofs of every listed leanPCS statement's claims verified. Its
- * encoding is the proof alone: send the claims and statements alongside it, or let the receiver
- * rebuild them, and check it with {@link #fromBytes(byte[], List, List, List)}.
+ * leanSPHINCS, and that the opening proofs of every listed leanPCS statement's claims verified.
+ * It may also prove blobs encoded, and then carries their DA commitment. Its encoding is the proof
+ * alone: send the claims, statements and DA commitment alongside it, or let the receiver rebuild them,
+ * and check it with {@link #fromBytes(byte[], List, List, List, byte[])}.
  */
 public final class Aggregate implements AutoCloseable {
     private final NativeHandle handle;
@@ -19,28 +20,35 @@ public final class Aggregate implements AutoCloseable {
         handle = new NativeHandle(pointer, Native::destroyAggregate);
     }
 
-    /** {@link #fromBytes(byte[], List, List, List)} with no leanPCS statement. */
+    /**
+     * {@link #fromBytes(byte[], List, List, List, byte[])} with no leanPCS statement or DA commitment.
+     */
     public static Aggregate fromBytes(byte[] bytes, List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims) {
-        return fromBytes(bytes, xmssClaims, sphincsClaims, List.of());
+        return fromBytes(bytes, xmssClaims, sphincsClaims, List.of(), null);
     }
 
     /**
      * Verifies that {@code bytes}, from {@link #toBytes()}, prove exactly the given claims and
-     * 40-byte leanPCS statements, in any order; a repeat counts once. Throws {@link LeanPqException}
-     * if the bytes are not a proof of exactly these.
+     * 40-byte leanPCS statements, in any order, a repeat counting once, and the 40-byte DA
+     * commitment {@code daCommitment}, null for none. Throws {@link LeanPqException} if the bytes are
+     * not a proof of exactly these.
      */
     public static Aggregate fromBytes(
-            byte[] bytes, List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims, List<byte[]> leanpcsStatements) {
+            byte[] bytes, List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims, List<byte[]> leanpcsStatements,
+            byte[] daCommitment) {
         Objects.requireNonNull(bytes, "bytes");
         byte[] xmssRecords = claimRecords(Objects.requireNonNull(xmssClaims, "xmssClaims"));
         byte[] sphincsRecords = claimRecords(Objects.requireNonNull(sphincsClaims, "sphincsClaims"));
         byte[] statements = statementRecords(Objects.requireNonNull(leanpcsStatements, "leanpcsStatements"));
+        if (daCommitment != null) {
+            Native.requireLength(daCommitment, Native.DA_COMMITMENT_LENGTH, "daCommitment");
+        }
         return new Aggregate(Native.aggregateFromBytes(
             bytes, xmssRecords, xmssRecords.length / Native.CLAIM_LENGTH,
-            sphincsRecords, sphincsRecords.length / Native.CLAIM_LENGTH, statements));
+            sphincsRecords, sphincsRecords.length / Native.CLAIM_LENGTH, statements, daCommitment));
     }
 
-    /** Returns the proof alone, without its claims. */
+    /** Returns the proof alone, without its claims or DA commitment. */
     public byte[] toBytes() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.aggregateToBytes(borrowed.pointer());
@@ -75,6 +83,14 @@ public final class Aggregate implements AutoCloseable {
             statements.add(Arrays.copyOfRange(records, offset, offset + Native.LEANPCS_STATEMENT_LENGTH));
         }
         return List.copyOf(statements);
+    }
+
+    /** The proven 40-byte DA commitment, or null for none. */
+    public byte[] daCommitment() {
+        try (NativeHandle.Borrow borrowed = handle.borrow()) {
+            byte[] commitment = Native.aggregateDaCommitment(borrowed.pointer());
+            return commitment.length == 0 ? null : commitment;
+        }
     }
 
     NativeHandle.Borrow borrow() {

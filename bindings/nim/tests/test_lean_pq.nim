@@ -36,6 +36,9 @@ const
   # `KNOWN_LEAF_INDEX`).
   xmssKnownLeafIndex = 0xA5C37E19'u32
 
+func blob(value: byte): seq[byte] =
+  newSeqWith(LeanPqBlobLen, value)
+
 func knownAnswerMessage(): LeanPqMessage =
   for index in 0 ..< result.len:
     result[index] = byte((7 * index + 3) mod 256)
@@ -294,6 +297,57 @@ suite "lean_pq":
     check:
       restored.toBytes().isErr()
       LeanPqAggregate.init(logInvRate, [root, restored]).error() == "aggregate is closed"
+
+  test "aggregates blobs and carries their commitment":
+    let
+      blobs = LeanPqBlobMatrix.init([blob(1)]).expect("blobs")
+      expected = blobs.commitment().expect("commitment")
+      leaf = LeanPqAggregate.init(logInvRate, blobs = blobs).expect("leaf")
+      encoded = leaf.toBytes().expect("bytes")
+      parent = LeanPqAggregate.init(logInvRate, [leaf]).expect("parent")
+    check:
+      leaf.daCommitment().expect("DA commitment") == Opt.some(expected)
+      LeanPqAggregate.fromBytes(encoded, daCommitment = Opt.some(expected)).isOk()
+      LeanPqAggregate.fromBytes(encoded).isErr()
+      parent.daCommitment().expect("DA commitment") == Opt.some(expected)
+
+    # `initOnly` may drop the commitment, and refuses one that no input carries.
+    let
+      dropped = LeanPqAggregate.initOnly(logInvRate, [leaf]).expect("dropped")
+      other = LeanPqBlobMatrix.init([blob(2)]).expect("blobs").commitment().expect("commitment")
+    check:
+      dropped.daCommitment().expect("DA commitment").isNone()
+      LeanPqAggregate.initOnly(logInvRate, [leaf], daCommitment = Opt.some(other)).error().contains(
+        "not a child's")
+
+    # Over no children, the blobs alone give the commitment `initOnly` is asked to carry.
+    let direct = LeanPqAggregate.initOnly(
+      logInvRate, blobs = blobs, daCommitment = Opt.some(expected)).expect("direct")
+    check direct.daCommitment().expect("DA commitment") == Opt.some(expected)
+
+    blobs.close()
+    blobs.close()
+    check:
+      blobs.commitment().error() == "blob matrix is closed"
+      LeanPqAggregate.init(logInvRate, blobs = blobs).error() == "blob matrix is closed"
+
+  test "commits to blobs as pinned":
+    var blobs = newSeqWith(2, newSeq[byte](LeanPqBlobLen))
+    for k in 0 ..< blobs.len:
+      for j in 0 ..< LeanPqBlobLen:
+        blobs[k][j] = byte((j + 97 * k) mod 256)
+    let commitment = LeanPqBlobMatrix.init(blobs).expect("blobs").commitment().expect("commitment")
+    check @commitment == fromHex(
+      "8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45")
+
+  test "refuses a blob matrix of no blob, too many or a wrong length":
+    let empty: seq[seq[byte]] = @[]
+    check:
+      LeanPqBlobMatrix.init(empty).error() == "a blob matrix takes 1 to 32 blobs, got 0"
+      LeanPqBlobMatrix.init(newSeqWith(LeanPqMaxBlobs + 1, blob(0))).error() ==
+        "a blob matrix takes 1 to 32 blobs, got 33"
+      LeanPqBlobMatrix.init([newSeq[byte](LeanPqBlobLen - 1)]).error() ==
+        "blob must be 131072 bytes, got 131071"
 
   test "refuses a rate out of range":
     for rate in [MinLogInvRate - 1, MaxLogInvRate + 1]:
