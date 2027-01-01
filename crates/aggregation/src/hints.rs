@@ -131,7 +131,6 @@ pub(super) fn key_stream(values: &[u8]) -> (Vec<F192>, [F192; 2]) {
     let mut input = [&[0; PREFIX_LEN][..], values].concat();
     let end = input.len();
     input[PREFIX_LEN..PREFIX_LEN + 2 * lx::N].fill(0);
-    input.resize(end.next_multiple_of(16), 0);
     let last = (end - 1) / 16;
     assert!(end - 16 * last > 8, "the last value ends in its cell's high limb");
     let grid = (GRID0..last).map(|k| pack_16_bytes(&input[16 * k..])).collect();
