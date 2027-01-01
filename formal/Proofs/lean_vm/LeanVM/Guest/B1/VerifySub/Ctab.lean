@@ -54,12 +54,6 @@ theorem loads_map {p : ℕ} (f : ℕ → ℕ) : ∀ (l : List ℕ) {nx : Prop},
       · exact li
       · exact hl x hx, hn⟩
 
-/-- The block of the ring map's squeeze `i`: the permutation, its challenge copied. -/
-def vsMapSqz (i : ℕ) : List Stmt :=
-  [permA (vsZeroRate ++ vRun (vsMapPrev i) 5) (vRun (v% "map_run[1]" + 17 * i) 13)] ⧺
-    challengeT (.n (v% "map_run[1]" + 17 * i)) (.n (v% "map_run[1][1]" + 17 * i)) (v% "map_ch[1]~0" + 17 * i) ⧺
-    [vsCopy (v% "map_ch[1]" + 17 * i) (v% "map_ch[1]~2" + 17 * i)]
-
 theorem vsMapPrev_succ (n : ℕ) : vsMapPrev (n + 1) = v% "map_run[1]" + 17 * n + 8 := by
   simp only [vsMapPrev, Nat.add_one_ne_zero, ↓reduceIte]; omega
 

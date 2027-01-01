@@ -177,8 +177,8 @@ theorem vs_targetHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : 
       List.take_left' hevl]
   have hcE : S.cE bs = bs.getD 1 0 + (11 + S.xsG.length + (6 + 3 * S.nT)) := by
     have e : S.cE bs = bs.getD 1 0 + 11 + S.xsG.length + S.xsT.length - Tables.nColEvals := rfl
-    rw [e, hlT, hCE, hNW]
-    omega
+    rewrite [e, hlT, hCE, hNW]
+    clear * -; omega
   have hcew' : ReadsAt rd (vsσ rd (vsWo 0 bs ra outs) args (.n v% "col_eval_words"))
       (((S.claims.drop 5).take lit% Tables.nColEvals).map (·.value)) := by
     rw [e570, List.map_take, List.map_drop, hval, List.drop_left' hx5, List.take_of_length_le hevl.le, hcE,

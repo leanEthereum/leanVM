@@ -208,12 +208,6 @@ theorem vsDepthT_holds {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : 
 
 /-! ## The bus challenges -/
 
-/-- One slot challenge's squeeze, challenge and store. -/
-def vsFpwBlk (i : ℕ) : List Stmt :=
-  [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 5) (vRun (v% "slot_run[1]" + 16 * i) 13)] ⧺
-    challengeT (.n (v% "slot_run[1]" + 16 * i)) (.n (v% "slot_run[1][1]" + 16 * i)) (v% "slot_ch[1]~0" + 16 * i) ⧺
-        [vsLd (v% "slot_ch[1]" + 16 * i) v% "bc_point" (i + 1)]
-
 /-- `n + 1` squeezes: `n`, then one more. -/
 theorem squeezeN_succ' : ∀ (n : ℕ) (s : Fs), s.squeezeN (n + 1) =
     ((s.squeezeN n).1 ++ [(s.squeezeN n).2.squeeze.1], (s.squeezeN n).2.squeeze.2)
