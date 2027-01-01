@@ -164,8 +164,7 @@ theorem xTreeNode_treeFold (P : PublicParameter) (e : LeafIndex) (path : Fin log
         nodePayload (path ⟨z, hz'⟩) (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf))
       else nodePayload (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf)) (path ⟨z, hz'⟩))
       rfl (hl _ (by split_ifs <;> exact hlen _ _))
-    refine Eq.trans ?_ hk
-    congr 1
+    refine Eq.trans (congrArg (kstep _) ?_) hk
     rw [ih]
     split_ifs
     · simp [nodePayload, hz']; rfl

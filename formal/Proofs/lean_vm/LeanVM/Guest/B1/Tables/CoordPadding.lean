@@ -26,14 +26,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- `Table.padding` with `keccakF1600` of zeros evaluated. -/
 def paddingRow (t : Table) : List E :=
-  (List.range t.width).map fun i ↦
-    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + keccakOutputWords then
-      eOfNat ((outputWords Keccak.keccakFZero).getD (i - keccakOut) 0).toNat
-    else 0
+  let output := if t.opcode = opKeccak then outputWords Keccak.keccakFZero else []
+  (List.range t.width).map fun i ↦ eOfNat (output.getD i 0).toNat
 
 theorem padding_eq (t : Table) : t.padding = paddingRow t := by
   unfold Table.padding paddingRow
-  rw [show (Vector.replicate 25 0 : KeccakState) = Keccak.zeroState from rfl, Keccak.keccakF_zero]
+  rw [show (.replicate 25 0 : KeccakState) = Keccak.zeroState from rfl, Keccak.keccakF_zero]
 
 end
 end LeanVM.Guest.B1.Tables

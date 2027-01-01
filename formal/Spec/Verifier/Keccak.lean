@@ -10,8 +10,7 @@ permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. A claim is
 the bits of one state per segment, the weight of bit `j` of instance `i` of pack `y` (sixteen
 consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
 a claim on the states after a round into one on the states before it. The claim on the output
-weighs its bits; the VM's weighs its words (`outputWords`, `Layout.lean`): the `25` lanes, then runs
-of its bytes, the four-byte chunks of its rate, its two-byte heads and its tail (`outputRuns`).
+weighs its bits; the VM's weighs its words, runs of its bytes (`outputWords`, `Layout.lean`).
 -/
 
 @[expose] public section
