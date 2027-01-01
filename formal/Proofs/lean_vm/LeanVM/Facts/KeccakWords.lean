@@ -39,7 +39,7 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash
 
 /-! ## The rows that a parameter names -/
 
-/-- The bytes that output layouts `8` to `12` write. -/
+/-- The bytes that output layouts `8` to `13` write. -/
 def keccakValueBytes : Nat := 20
 
 /-- The number of bytes that word `0` holds in input layout `2 + p` and in output layout `9 + p`. -/
