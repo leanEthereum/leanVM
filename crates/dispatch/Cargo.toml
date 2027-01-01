@@ -37,6 +37,8 @@ armaes = { package = "lean_vm_core_armaes", path = "../tiers/armaes/lean_vm_core
 [features]
 # The CPU tiers, which only a build with scripts/tier-rustc makes faster.
 cpu_tiers = ["dep:x86v4gfni", "dep:x86v3gfni", "dep:x86v3clmul", "dep:x86v4", "dep:x86avx2", "dep:armsha3", "dep:armaes"]
+# The `DBG_*` environment variables (AGENTS.md), read by every tier.
+dbg-env = ["base/dbg-env", "x86v4gfni?/dbg-env", "x86v3gfni?/dbg-env", "x86v3clmul?/dbg-env", "x86v4?/dbg-env", "x86avx2?/dbg-env", "armsha3?/dbg-env", "armaes?/dbg-env"]
 
 # Named by tiers.rs, which machete does not read.
 [package.metadata.cargo-machete]

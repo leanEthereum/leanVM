@@ -39,5 +39,5 @@ pub fn init() {
     if let Some(n) = std::env::var("LEANVM_NUM_THREADS").ok().and_then(|n| n.parse().ok()) {
         dispatch::TieredProver::set_num_threads(n);
     }
-    dispatch::TieredProver::init();
+    dispatch::TieredProver::init().expect("the pool starts its threads");
 }

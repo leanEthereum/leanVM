@@ -69,12 +69,12 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
             match src.below(8) {
                 0 => {
                     ctx.note("setup(0)");
-                    crate::catch(|| lean_vm::setup(0))
+                    crate::catch(|| lean_vm::setup(0).expect("the pool starts its threads"))
                         .map_err(|f| f.with_severity(crate::Severity::High).in_context("setup(0) again"))?;
                 }
                 1 => {
                     ctx.note("setup with the pool's count");
-                    crate::catch(|| lean_vm::setup(threads)).map_err(|f| {
+                    crate::catch(|| lean_vm::setup(threads).expect("the pool starts its threads")).map_err(|f| {
                         f.with_severity(crate::Severity::High)
                             .in_context("setup with the pool's count")
                     })?;
@@ -83,7 +83,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                     ctx.note("set_num_threads and init again");
                     crate::catch(|| {
                         TieredProver::set_num_threads(threads);
-                        TieredProver::init();
+                        TieredProver::init().expect("the pool starts its threads");
                     })
                     .map_err(|f| {
                         f.with_severity(crate::Severity::High)
@@ -96,7 +96,13 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
                     match crate::catch(|| lean_vm::setup(other)) {
                         Err(f) if f.detail.contains("already runs") => {}
                         Err(f) => return Err(f.in_context("setup with another count")),
-                        Ok(()) => {
+                        Ok(Err(e)) => {
+                            return Err(Finding::medium(
+                                "setup: the pool cannot start its threads",
+                                detail(&format!("setup({other}): {e}")),
+                            ));
+                        }
+                        Ok(Ok(())) => {
                             return Err(Finding::low(
                                 "setup: another thread count does not panic, as documented",
                                 detail(&format!("setup({other})")),
@@ -279,7 +285,7 @@ pub fn child(_: &mut Source, ctx: &Ctx) -> Outcome {
     let Some(out) = std::env::var_os(CHILD_OUT) else {
         return Ok(());
     };
-    lean_vm::setup(parallel::num_threads());
+    lean_vm::setup(parallel::num_threads()).expect("the pool starts its threads");
     // `repro --seed S` reads the tail of seed `S`: the parent drew its job from the same.
     let seed = std::env::args()
         .skip_while(|a| a != "--seed")

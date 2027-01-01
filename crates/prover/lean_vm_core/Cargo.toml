@@ -10,6 +10,8 @@ workspace = true
 [features]
 # For the fuzzer: counters of the loops the executor runs as parallel segments, and edits of the committed witness (`cpu::tamper`). Never in a real build.
 fuzzing = []
+# `dbg-env`: `DBG_PROF` and `DBG_PROF_DUMP` (AGENTS.md); without it they do nothing, as in a shipped build.
+dbg-env = []
 
 [dependencies]
 isa.workspace = true

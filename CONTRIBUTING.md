@@ -28,7 +28,7 @@ Security comes before performance. The verifiers, the guest and the signature sc
 
 ## Security issues
 
-leanVM is not in production yet: report security issues openly, in an issue or a pull request.
+leanVM is not in production yet: report security issues openly, in an issue or a pull request. [`SEVERITY.md`](SEVERITY.md) says how we classify them.
 
 ## Writing
 

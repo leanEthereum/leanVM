@@ -9,9 +9,11 @@ pub use isa::{BitsDest, RHint};
 /// so one of this many cells fills the largest stack alone.
 pub(crate) const MAX_CELLS: u32 = 1 << (verifier::MAX_STACKED_LOG - 2);
 
-/// The exponents the [`GPow`] table can cover: an address below [`MAX_CELLS`], or a `pc` of a
-/// bytecode a stack commits, below `2^30`.
+/// The exponents the [`GPow`] table can cover, this one included: an address below [`MAX_CELLS`], the end of an
+/// allocation that reaches it, or a `pc` of a bytecode a stack commits, below `2^30`.
 pub(crate) const MAX_INDEX: usize = 1 << verifier::MAX_LOG_BYTECODE;
+
+const _: () = assert!(MAX_CELLS as usize <= MAX_INDEX);
 
 /// The powers `g^k` paired with a reverse index `g^k ↦ k`, both grown on demand
 /// (recursion depth, and so the address range, is unbounded).
@@ -157,7 +159,7 @@ impl GPow {
 
     #[cold]
     fn extend(&mut self, upto: usize) {
-        assert!(upto < MAX_INDEX, "address space overflow (program too large)");
+        assert!(upto <= MAX_INDEX, "address space overflow (program too large)");
         let step = g_pow(STRIDE);
         for j in self.strides.len()..=upto / STRIDE {
             let p = self.strides[j - 1] * step;

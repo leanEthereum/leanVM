@@ -56,9 +56,9 @@ pub(super) fn parse(text: &str) -> Result<Program, String> {
     let program = Program::__from_text(program)?;
     let kbc = program.prog.len().trailing_zeros() as usize;
     let replacements = placeholder_map(kbc);
-    // `DBG_PLACEHOLDERS=path`: dump the baked guest constants, to read alongside
+    // `DBG_PLACEHOLDERS=path`, with the `dbg-env` feature: dump the baked guest constants, to read alongside
     // a `DBG_PROF_DUMP` profile (the guest's shape is entirely in these).
-    if let Ok(path) = std::env::var("DBG_PLACEHOLDERS") {
+    if let Some(path) = dbg_env("DBG_PLACEHOLDERS") {
         std::fs::write(&path, placeholder_lines(&replacements)).expect("write DBG_PLACEHOLDERS");
     }
     let placeholders = hex(&hash(placeholder_lines(&replacements).as_bytes()));
@@ -68,11 +68,11 @@ pub(super) fn parse(text: &str) -> Result<Program, String> {
              `formal/Proofs/lean_vm/scripts/compile-guest --digest`"
         ));
     }
-    // `DBG_DISASM=path`: dump the guest's disassembly, to read alongside a
+    // `DBG_DISASM=path`, with the `dbg-env` feature: dump the guest's disassembly, to read alongside a
     // `DBG_PROF_DUMP` per-pc profile. Function boundaries lead the dump, so the
     // pc a failed guest check reports can be resolved to a source function
     // without re-deriving the layout by hand.
-    if let Ok(path) = std::env::var("DBG_DISASM") {
+    if let Some(path) = dbg_env("DBG_DISASM") {
         let mut ranges: Vec<_> = program.fn_ranges.iter().collect();
         ranges.sort_by_key(|(_, entry, _)| *entry);
         let mut dump = String::new();
@@ -83,4 +83,9 @@ pub(super) fn parse(text: &str) -> Result<Program, String> {
         std::fs::write(&path, dump).expect("write DBG_DISASM");
     }
     Ok(program)
+}
+
+/// A `DBG_*` environment variable, read only with the `dbg-env` feature, which no shipped build enables.
+fn dbg_env(name: &str) -> Option<String> {
+    cfg!(feature = "dbg-env").then(|| std::env::var(name).ok()).flatten()
 }

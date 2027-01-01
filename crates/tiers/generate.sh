@@ -105,11 +105,12 @@ echo "$tiers" | while read -r tier arch features; do
             for dep in $deps; do
                 dependency "$tier" "$dep"
             done
-            # Features the sources gate code on, never enabled in a copy.
+            # Features the sources gate code on, never enabled in a copy but for `dbg-env`, which dispatch's enables.
             case "$name" in
             keccak256) printf '\n[features]\nstd = []\n' ;;
-            fiat_shamir_prover | lean_vm_core | pcs) printf '\n[features]\nfuzzing = []\n' ;;
+            fiat_shamir_prover | pcs) printf '\n[features]\nfuzzing = []\n' ;;
             primitives) printf '\n[features]\ntest-util = []\n' ;;
+            lean_vm_core) printf '\n[features]\nfuzzing = []\ndbg-env = []\n' ;;
             esac
         } > "$tier/$name/Cargo.toml"
         # Cargo tracks neither RUSTC_WRAPPER nor the wrapper and features it applies.
@@ -160,7 +161,9 @@ printf '\n#[cfg(%s)]\nconst TABLE: &[(&str, &[&str])] = &[];\n\n#[cfg(%s)]\ncons
 printf '\n#[cfg(%s)]\nfn on_cpu(_: &str) -> bool {\n    false\n}\n\n#[cfg(%s)]\nconst IN_BUILD: &[(&str, bool)] = &[];\n' "$others" "$others" >> "$dispatch/src/tiers.rs"
 names=$(echo "$tiers" | awk 'NF { printf "%s\"%s\"", (n++ ? ", " : ""), $1 }')
 deps=$(echo "$tiers" | awk 'NF { printf "%s\"dep:%s\"", (n++ ? ", " : ""), $1 }')
+dbg=$(echo "$tiers" | awk 'NF { printf ", \"%s?/dbg-env\"", $1 }')
 {
     printf '\n[features]\n# The CPU tiers, which only a build with scripts/tier-rustc makes faster.\ncpu_tiers = [%s]\n' "$deps"
+    printf '# The `DBG_*` environment variables (AGENTS.md), read by every tier.\ndbg-env = ["base/dbg-env"%s]\n' "$dbg"
     printf '\n# Named by tiers.rs, which machete does not read.\n[package.metadata.cargo-machete]\nignored = [%s]\n' "$names"
 } >> "$dispatch/Cargo.toml"

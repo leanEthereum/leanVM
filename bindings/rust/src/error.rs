@@ -196,7 +196,7 @@ pub enum Error {
     #[error("the aggregate does not prove the given claims")]
     AggregateRejected,
 
-    /// The thread that proves or verifies an aggregate did not start.
+    /// A thread that proves or verifies did not start: the library's, or one of the prover's pool.
     #[error("cannot start a thread: {reason}")]
     Thread {
         /// The operating system's reason.

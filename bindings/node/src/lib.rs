@@ -9,6 +9,8 @@ use napi::bindgen_prelude::{
 use napi::{Env, JsDeferred};
 use napi_derive::napi;
 
+lean_pq::__cpu_baseline_check!();
+
 /// libuv calls `Task::compute` through a C callback, which Rust cannot unwind across.
 fn native_work<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
     catch_unwind(AssertUnwindSafe(work)).map_err(|panic| {

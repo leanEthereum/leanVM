@@ -641,7 +641,8 @@ func (committed *LeanpcsCommitted) acquire() (*C.lpq_leanpcs_committed, func(), 
 	return committed.state.acquire("leanPCS commitment")
 }
 
-// LeanpcsVerify returns nil when opening proof proves claim.
+// LeanpcsVerify returns nil when opening proof proves claim. It also returns an error when the library
+// cannot start the thread that verifies (the error then says "cannot start a thread").
 func LeanpcsVerify(claim, openingProof []byte) error {
 	return call(func() C.int32_t {
 		return C.lpq_leanpcs_verify(
@@ -810,7 +811,10 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 // AggregateFromBytes checks that bytes, from Aggregate.Bytes, prove exactly the given claims and
 // leanPCS statements, with daCommitment (nil for none). The claims and statements may be in any
 // order; a repeat counts once. The encoding is the proof alone: send the claims, statements and DA
-// commitment alongside it or have the receiver rebuild them. Anything else is rejected.
+// commitment alongside it or have the receiver rebuild them. Anything else is rejected, and so are
+// the bytes when the library cannot start the thread that verifies (the error then says
+// "cannot start a thread") or in a process forked while its parent was building the aggregation
+// guest.
 func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim, leanpcsStatements [][40]byte, daCommitment *[40]byte) (*Aggregate, error) {
 	xmssRecords := claimRecords(xmssClaims)
 	sphincsRecords := claimRecords(sphincsClaims)

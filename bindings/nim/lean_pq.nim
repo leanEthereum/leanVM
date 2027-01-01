@@ -782,7 +782,9 @@ proc fromBytes*(
   ## Verifies that a proof from `toBytes` proves exactly `xmssClaims`, `sphincsClaims` and
   ## `leanpcsStatements`, in any order, a repeat counting once, and carries exactly `daCommitment`.
   ## The encoding holds no claims, statements or DA commitment: send them alongside the proof or
-  ## rebuild them on the receiving side. Every `LeanPqAggregate` is proven.
+  ## rebuild them on the receiving side. Every `LeanPqAggregate` is proven. It also fails when the
+  ## library cannot start the thread that verifies (the error then starts with "cannot start a
+  ## thread") and in a process forked while its parent was building the aggregation guest.
   let
     xmssPtr = if xmssClaims.len == 0: nil else: cast[ptr byte](addr xmssClaims[0])
     sphincsPtr = if sphincsClaims.len == 0: nil else: cast[ptr byte](addr sphincsClaims[0])

@@ -865,7 +865,7 @@ fn leaf() {
 /// Every case: the leaf, the repeat and the leanPCS ones apart, at once, each on its own thread (the `FORGE` hook is
 /// the thread's).
 pub fn run() {
-    TieredProver::init();
+    TieredProver::init().unwrap();
     std::thread::scope(|s| {
         s.spawn(leaf);
         s.spawn(repeat);

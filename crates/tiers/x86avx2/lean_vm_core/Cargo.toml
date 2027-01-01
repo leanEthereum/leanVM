@@ -35,3 +35,4 @@ tracing = { version = "0.1.26", default-features = false, features = ["std"] }
 
 [features]
 fuzzing = []
+dbg-env = []

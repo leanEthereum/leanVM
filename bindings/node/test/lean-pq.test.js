@@ -202,6 +202,13 @@ test('refuses a rate out of range or missing', async () => {
   }
 })
 
+test('refuses a misspelled key', async () => {
+  await assert.rejects(lpq.aggregate({ logInvRate: LOG_INV_RATE, blob: [] }), /aggregate takes .*, not blob$/)
+  await assert.rejects(lpq.aggregate({ logInvRate: LOG_INV_RATE, only: { dacommitment: null } }), /only takes .*, not dacommitment$/)
+  const empty = await lpq.aggregate({ logInvRate: LOG_INV_RATE })
+  await assert.rejects(lpq.Aggregate.fromBytes(empty.toBytes(), { da_commitment: null }), /fromBytes takes .*, not da_commitment$/)
+})
+
 test('aggregates no input', async () => {
   const empty = await lpq.aggregate({ logInvRate: LOG_INV_RATE })
   assert.deepEqual(empty.xmssClaims, [])

@@ -208,9 +208,13 @@ pub fn __with_tier<R>(tier: Tier, f: impl FnOnce() -> R) -> R {
 
 impl TieredProver {
     /// Warm up the thread pool and choose the tier, so that no timed work pays for either. Idempotent.
-    pub fn init() {
-        base::BaseProver::init();
+    ///
+    /// # Errors
+    /// If the thread pool cannot start its threads.
+    pub fn init() -> Result<(), String> {
+        base::BaseProver::init()?;
         tier();
+        Ok(())
     }
 
     /// Fixes the thread pool's size before it starts; `0` keeps the default. Panics if it is already another.

@@ -52,18 +52,35 @@ LeanpcsCommitted.prototype.open = rejecting(LeanpcsCommitted.prototype.open)
 
 const blobMatrix = rejecting(native.blobMatrix)
 
+// Destructuring ignores a misspelled key, so `{ dacommitment }` would verify against no DA commitment: refuse it.
+const refusingUnknown = (name, object, keys) => {
+  for (const key of Object.keys(object ?? {})) {
+    if (!keys.includes(key)) throw new TypeError(`${name} takes ${keys.join(', ')}, not ${key}`)
+  }
+  return object ?? {}
+}
+const CLAIM_KEYS = ['xmss', 'sphincs', 'leanpcsStatements', 'daCommitment']
+
 Aggregate.fromBytes = async function fromBytes(data, claims) {
-  const { xmss = [], sphincs = [], leanpcsStatements = [], daCommitment } = claims ?? {}
+  const { xmss = [], sphincs = [], leanpcsStatements = [], daCommitment } = refusingUnknown('fromBytes', claims, CLAIM_KEYS)
   return native.aggregateFromBytes(data, xmss, sphincs, leanpcsStatements, daCommitment)
 }
 async function aggregate(input) {
-  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], blobs, only, logInvRate } = input ?? {}
+  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], blobs, only, logInvRate } = refusingUnknown(
+    'aggregate',
+    input,
+    ['children', 'xmss', 'sphincs', 'leanpcsOpeningProofs', 'blobs', 'only', 'logInvRate'],
+  )
   // Required: the native side would report a missing one as a failed conversion.
   if (logInvRate == null) throw new TypeError('aggregate takes logInvRate, from MIN_LOG_INV_RATE to MAX_LOG_INV_RATE')
   if (only == null) {
     return native.aggregate(children, xmss, sphincs, logInvRate, null, null, leanpcsOpeningProofs, null, blobs)
   }
-  const { xmss: onlyXmss = [], sphincs: onlySphincs = [], leanpcsStatements = [], daCommitment } = only
+  const { xmss: onlyXmss = [], sphincs: onlySphincs = [], leanpcsStatements = [], daCommitment } = refusingUnknown(
+    'only',
+    only,
+    CLAIM_KEYS,
+  )
   return native.aggregate(
     children,
     xmss,

@@ -195,4 +195,4 @@ Procedures for agents, in `.agents/skills/`:
 | `KECCAK_N_LOG`, `KECCAK_DEPTH` | keccak_gkr batch size, rounds between committed states |
 | `PCS_LOG_N`, `PCS_LOG_INV_RATE`, `PCS_POINT_CLAIMS`, `PCS_RING_CLAIMS` | PCS throughput bench: size, rate, claims |
 | `WHIR_NUM_VARS`, `WHIR_LOG_INV_RATE` | `print_whir_query_counts`'s shape |
-| `DBG_PROF{,_DUMP}`, `DBG_DISASM`, `DBG_PLACEHOLDERS` | the guest's cycle profile, disassembly and constants |
+| `DBG_PROF{,_DUMP}`, `DBG_DISASM`, `DBG_PLACEHOLDERS` | the guest's cycle profile, disassembly and constants, read only with `aggregation`'s `dbg-env` feature, which the bench enables |

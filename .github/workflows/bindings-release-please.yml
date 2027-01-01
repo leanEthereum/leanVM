@@ -36,10 +36,12 @@ jobs:
     if: ${{ needs.release-please.outputs.pr_branch != '' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.release-please.outputs.pr_branch }}
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.101.0
       - name: Update the workspace crates in bindings/Cargo.lock
         working-directory: bindings
         run: |
@@ -81,7 +83,7 @@ jobs:
       actions: write
       contents: write
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
         with:
@@ -93,7 +95,7 @@ jobs:
               ref: process.env.TAG_NAME,
             });
       # The release names the specification commits README.md states at its tag.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
       - name: Name the specifications in the release notes
