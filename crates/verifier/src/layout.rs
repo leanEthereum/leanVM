@@ -411,7 +411,8 @@ pub const KECCAK_INPUT_LAYOUTS: [[usize; KECCAK_WORDS]; 8] = [
     [16, 18, 8, 20, 20, 20, 20, 14, 0, 24, 24, 16],
 ];
 /// The number of bytes that each word a `KECCAK` writes from `o_out` on holds, a row an output layout: the first bytes
-/// of the output state, laid end to end. The first seven are input layouts `0` to `6`: input layout `7` only starts a hash.
+/// of the output state, laid end to end. The first seven are input layouts `0` to `6`; no output layout writes the
+/// state in input layout `7`.
 #[rustfmt::skip]
 pub const KECCAK_OUTPUT_LAYOUTS: [&[usize]; 14] = {
     const INPUT: [[usize; KECCAK_WORDS]; 8] = KECCAK_INPUT_LAYOUTS;

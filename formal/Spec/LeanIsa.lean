@@ -104,8 +104,9 @@ def keccakInputLayouts : List (List Nat) :=
     [18, 20, 20, 20, 20, 20, 18, 0, 0, 24, 24, 16],
     [16, 18, 8, 20, 20, 20, 20, 14, 0, 24, 24, 16]]
 
-/-- The number of bytes that each word a `KECCAK` writes holds, a row an *output layout* (§sec:vm): the
-first seven are input layouts `0` to `6`, input layout `7` only starting a hash. -/
+/-- The number of bytes that each word a `KECCAK` writes holds, a row an *output layout*
+(§sec:vm): the first seven are input layouts `0` to `6`, and no output layout writes the state in
+input layout `7`. -/
 def keccakOutputLayouts : List (List Nat) :=
   keccakInputLayouts.take 7 ++
     [[16, 16], [20], [2, 18], [6, 14], [10, 10], [14, 6], [18, 2]]

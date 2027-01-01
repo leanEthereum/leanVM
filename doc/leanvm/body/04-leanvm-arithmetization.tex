@@ -166,13 +166,13 @@ One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{ann
 
 The table has $187$ columns:
 \begin{itemize}
-\item $63$ output words $\kout{w}$: the lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$, $\ell<25$; the \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the \emph{heads} $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2)=(0,8,16)$; the \emph{tail} $\kout{62}=\kob{18}{20}$;
-\item $99$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $22$ bits of $F$; the same chunks and heads on the input, $\kinw{22+i}$ and $\kinw{56+j}$, and a fourth head, $h_3=32$; the lanes $\kinw{60+\ell}=\kin{\ell}=\kib{8\ell}{8\ell+8}$; and the row's fourteen columns $\pc$, $\fp$, $F$, $o_0,\dots,o_9$, $o_{\mathit{out}}$: column $n<14$ of this list is $\kinw{85+n}$, held by slot $50+n$ of $\qkeccak$, which the permutation leaves free;
+\item $63$ output words $\kout{w}$: the lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$, $\ell<25$; the \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the \emph{heads} $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,18)$;
+\item $99$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $22$ bits of $F$; the same chunks on the input, $\kinw{22+i}$; the heads $\kinw{56+j}=\kib{h'_j}{h'_j+2}$, $(h'_0,h'_1,h'_2,h'_3)=(0,8,16,32)$; the lanes $\kinw{60+\ell}=\kin{\ell}=\kib{8\ell}{8\ell+8}$; and the row's fourteen columns $\pc$, $\fp$, $F$, $o_0,\dots,o_9$, $o_{\mathit{out}}$: column $n<14$ of this list is $\kinw{85+n}$, held by slot $50+n$ of $\qkeccak$, which the permutation leaves free;
 \item $25$ committed counts: $r_c$ for the word read $c<12$, $r_{12+k}$ for the word written $k<12$, and $r_{\mathrm{bc}}$.
 \end{itemize}
 An output or input word is one element of $\K$. They are virtual: none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them.
 
-\paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk, a head or the tail, or two of them laid end to end, $\kib{a}{b}=\kib{a}{m}+x^{8(m-a)}\,\kib{m}{b}$: so $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
+\paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk or a head, or two of them laid end to end, $\kib{a}{b}=\kib{a}{m}+x^{8(m-a)}\,\kib{m}{b}$: so $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
 
 \paragraph{Words.} Let $m^{L}_{c,i}$ be limb $i$ of the word read $c$ in input layout $L$, and $d^{M}_{k,i}$ limb $i$ of the word written $k$ in output layout $M$, zero if $M$ has no word $k$. With $F_n$ bit $n$ of $F$, which the bytecode read binds, the row's words $c,k<9$ are
 \[

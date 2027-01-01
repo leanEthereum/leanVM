@@ -176,8 +176,8 @@ head completes a limb that starts or ends at another byte. -/
 def keccakRuns (heads : List Nat) : List (Nat × Nat) :=
   (List.range 34).map (fun i ↦ (2 + 4 * i, min (6 + 4 * i) 136)) ++ heads.map fun a ↦ (a, a + 2)
 
-/-- The output words, runs of the output's bytes: its lanes, then `keccakRuns`, the head
-at `18` ending the word of output layout `8`. -/
+/-- The output words, runs of the output's bytes: its lanes, then `keccakRuns`, the head at `18`
+ending the word of output layout `8`. -/
 def outputRuns : List (Nat × Nat) := slotRuns (List.range 25) ++ keccakRuns [0, 8, 16, 18]
 
 /-- The number of output words, which a claim on the output weighs. -/
@@ -223,8 +223,8 @@ def inputWordWindows (v : Nat) : List Window :=
   if v < keccakFlagCount then [⟨flagSlot, v, 1, 0⟩]
   else byteWindows (inputRuns.getD (v - keccakFlagCount) (0, 0))
 
-/-- The run words, the input words that are not a whole slot: the flags, then
-`keccakRuns`. -/
+/-- The number of run words, the input words that are not a whole slot: all but the last, the
+input's `25` lanes and the columns of `keccakHead`. -/
 def keccakRunWords : Nat := keccakInputWords - 25 - qkeccakSpare
 
 /-- A row's run words, from its input lanes and its flag word. -/

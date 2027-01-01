@@ -44,7 +44,7 @@ theorem RecAt.unique {rd : Reader} {p : E} {ws ws' : List E} (h : RecAt rd p ws)
 /-- **The record at `p` holds the state `S`**: its cells in layout `0`. -/
 def RecState (rd : Reader) (p : E) (S : KeccakState) : Prop := RecAt rd p (stateCells S)
 
-/-- Thirteen words holding the state `S` are its cells. -/
+/-- Twelve words holding the state `S` are its cells. -/
 theorem InitR.eq_stateCells {ws : List E} {S : KeccakState} (hl : ws.length = keccakState)
     (h : InitR ws S) : ws = Digest.stateCells S := by
   refine List.ext_getElem (by rw [hl, length_stateCells]) fun i h1 h2 => ?_
@@ -63,7 +63,7 @@ theorem RecState.initR {rd : Reader} {p : E} {S : KeccakState} {ws : List E} (hS
 /-- The zero state's twelve words. -/
 abbrev zeroRec : List E := List.replicate keccakState 0
 
-/-- Thirteen zero words hold the zero state. -/
+/-- Twelve zero words hold the zero state. -/
 theorem InitR.zeroRec : InitR zeroRec zeroState := fun c => by
   rw [cellsOfState_zero]
   simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate, show c.val < keccakState from c.isLt,

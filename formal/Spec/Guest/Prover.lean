@@ -248,8 +248,8 @@ its siblings (`sp_fors_sibs`) and the address words of the leaf and the nodes ab
 half of its leaf index (`sp_fors_q`, `addressWord`); per layer, bottom first, the path's siblings
 (`sp_sibs`), the key's stream (`sp_stream`, `keyStream`), its codeword's digits in the exponent
 (`sp_digits`) and every chain's start (`wots_chain`); then the upper top windows' parts of the
-address words below them, the level in the top one's (`sp_top_q`, `windowWords`). The FORS key's stream is not
-hinted: the guest writes it. -/
+address words below them, the level in the top one's (`sp_top_q`, `windowWords`). The FORS
+key's stream is not hinted: the guest writes it. -/
 def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
     List (String × Entry) :=
   let (P, root, R) := (pk.seed, pk.root, σ.randomizer)
