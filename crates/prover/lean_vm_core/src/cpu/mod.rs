@@ -278,10 +278,7 @@ fn prove_execution(
     drop(std::mem::take(&mut w.virt));
 
     let output = keccak_output_claim(&mut ps, &table_claims);
-    let l = &w.layout;
-    // Memory binds every step's input and output words. Their columns are virtual: their
-    // claims are the Keccak reduction's.
-    let slots = finish_claims(l, bus.claims, &table_claims);
+    let slots = finish_claims(&w.layout, bus.claims, &table_claims);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
     // states; it ends on a ring-switched claim on the committed `q_keccak`,
@@ -376,6 +373,7 @@ pub fn verify(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Access counts are `u32`: every access of a row has a committed count column of its own, so a run of `2^32`
     /// accesses commits `2^32` count words and more, past the largest stack, which `prove_execution` refuses on the
@@ -451,13 +449,12 @@ mod tests {
         from_bytecode(prog, frame)
     }
 
-    /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes in
-    /// cells 2..19, padded, and cells 19..23 are a zero run. Cell 10 holds the first block's last eight bytes and the
-    /// second's first eight: its limbs are the words `L` (cell 23) and `H` (cell 24), tied to it by `L + y H`. The
-    /// first block (input layout 0, word 8 `L`, words 9 to 12 the zero run) writes its state at 30..43 in output layout
-    /// 1, nine `XOR`s add the second block's words, `H` then cells 11..19, to its first nine (cells 50..59), and the
-    /// second block (input layout 1, words 9 to 12 cells 39..43) writes the digest at 60 and 61. The duplex step reads
-    /// the first block's nine words and cells 39..43, and writes its state at 62..75.
+    /// A two-block hash through the state in memory, then a duplex step from that state. The message is 200 bytes,
+    /// padded: the first block's nine words in cells 2..11, as input layout 0 reads them, the second's in cells 11..20,
+    /// as input layout 1 does, and cells 20..24 are zero. The first block, its words 9 to 12 the zeros, writes its
+    /// state at 30..43 in output layout 1, nine `XOR`s add the second block's words to the state's first nine (cells
+    /// 50..59), and the second block, its words 9 to 12 cells 39..43, writes the digest at 60 and 61. The duplex step
+    /// reads the first block's nine words and cells 39..43, and writes its state at 62..75.
     fn sponge_program() -> (Program, Vec<u8>) {
         use primitives::hash::{PAD_FIRST, PAD_LAST};
         let msg: Vec<u8> = (0..200u32).map(|i| (i * 7 + 3) as u8).collect();
@@ -465,34 +462,34 @@ mod tests {
         padded.resize(272, 0);
         padded[200] ^= PAD_FIRST;
         padded[271] ^= PAD_LAST;
-        let cells = cells_of(&padded);
-        let shared = cells[8];
-        let mut prog: Vec<Op> = cells
-            .into_iter()
-            .enumerate()
-            .map(|(i, c)| set(2 + i as u32, c))
+        let mut sizes = [0, 1].map(|layout| &KECCAK_INPUT_LAYOUTS[layout][..9]).concat();
+        sizes.extend([0; 4]);
+        let mut rest = &padded[..];
+        let mut prog: Vec<Op> = (sizes.into_iter().zip(2..))
+            .map(|(size, o)| {
+                let (bytes, after) = rest.split_at(size);
+                rest = after;
+                set(o, word_of(bytes))
+            })
             .collect();
-        prog.extend((19..23).map(|c| set(c, F192::ZERO)));
-        let (low, high, y) = (23, 24, 25);
-        prog.extend([
-            set(low, F192::new(shared.c0, 0, 0)),
-            set(high, F192::new(shared.c1, 0, 0)),
-            set(y, F192::new(0, 1, 0)),
-            Op::Mul { a: high, b: y, c: 26 },
-            Op::Xor { a: low, b: 26, c: 10 },
-        ]);
-        let mut first = run_of(2);
-        first[8] = low;
-        prog.push(keccak(first, 19, 30, 0, 1));
-        prog.push(Op::Xor { a: 30, b: high, c: 50 });
-        prog.extend((1..9).map(|c| Op::Xor {
+        prog.push(keccak(run_of(2), 20, 30, 0, 1));
+        prog.extend((0..9).map(|c| Op::Xor {
             a: 30 + c,
-            b: 10 + c,
+            b: 11 + c,
             c: 50 + c,
         }));
         prog.push(keccak(run_of(50), 39, 60, 1, 8));
-        prog.push(keccak(first, 39, 62, 0, 0));
+        prog.push(keccak(run_of(2), 39, 62, 0, 0));
         (padded_program(prog, 64, 200), msg)
+    }
+
+    /// The word holding `bytes`, at most 24, zero past them.
+    fn word_of(bytes: &[u8]) -> F192 {
+        let mut word = [0; 24];
+        word[..bytes.len()].copy_from_slice(bytes);
+        F192::from_limbs(std::array::from_fn(|i| {
+            u64::from_le_bytes(word[8 * i..8 * i + 8].try_into().unwrap())
+        }))
     }
 
     /// A message hashed over two blocks through the state in memory is its Keccak-256, the duplex step writes the
@@ -509,15 +506,8 @@ mod tests {
             .flat_map(u64::to_le_bytes)
             .collect();
         assert_eq!(digest, primitives::hash::hash(&msg).to_vec());
-        // The duplex step's state, from its words in input layout 0: cells 2..10, `L`, then 39..43.
-        let words = std::array::from_fn(|c| {
-            let word = exec.mem.word(match c {
-                0..8 => 2 + c,
-                8 => 23,
-                _ => 30 + c,
-            });
-            word.to_limbs()
-        });
+        // The duplex step's state, from the words it reads.
+        let words = std::array::from_fn(|c| exec.mem.word(if c < 9 { 2 + c } else { 30 + c }).to_limbs());
         let mut state = isa::keccak_input(0, &words).expect("a state's words");
         primitives::hash::keccak_f(&mut state);
         for (c, word) in isa::keccak_writes(0, &state).enumerate() {
@@ -568,34 +558,18 @@ mod tests {
         assert_eq!(err.fault, Fault::KeccakInput { cell: o }, "{err}");
     }
 
-    /// Eight bytes from `at`, little endian.
-    fn limb(b: &[u8], at: usize) -> u64 {
-        u64::from_le_bytes(b[at..at + 8].try_into().unwrap())
-    }
-
-    /// Cells holding `bytes`, 16 to a cell.
-    fn cells_of(bytes: &[u8]) -> Vec<F192> {
-        bytes.chunks(16).map(|c| F192::new(limb(c, 0), limb(c, 8), 0)).collect()
-    }
-
     /// A row in each input layout, of a random state held by its words, writing 20 bytes of its output. A proof of the
     /// run with one input bit flipped, the word written that input's output, is refused: the words read pin every bit
     /// of the input, here bits on both sides of each word's boundaries.
     #[test]
     fn a_flipped_input_bit_is_refused_in_every_input_layout() {
         let pi = [w(7), w(11)];
-        let mut x = 0x9e37_79b9_7f4a_7c15u64;
-        let mut next = || {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            x
-        };
+        let mut rng = StdRng::seed_from_u64(0x9e37_79b9_7f4a_7c15);
         // Row `r` reads its thirteen words at `20 r + 20` and writes at `20 r + 35`.
         let mut prog = Vec::new();
         for r in 0..KECCAK_INPUT_LAYOUTS.len() {
             let at = 20 * r as u32 + 20;
-            let state: [u64; 25] = std::array::from_fn(|_| next());
+            let state: [u64; 25] = std::array::from_fn(|_| rng.random());
             let words = isa::keccak_writes(r, &state);
             prog.extend(words.zip(at..).map(|(word, o)| set(o, F192::from_limbs(word))));
             prog.push(keccak(run_of(at), at + 9, at + 15, r, 9));
