@@ -69,8 +69,8 @@ private theorem ltW_eval {env : Env} {o b v : Nat} (hv : env.load 1 o 8 = BitVec
   omega
 
 theorem valBytes_eval {env : Env} {t n : Nat} (hc : env.load 1 (lit% tableEvalBytes * t + 728) 8 = BitVec.ofNat 64 n)
-    (hn : n ≤ 191) : (valBytes t).eval env = BitVec.ofNat 64 (24 * n) := by
-  have hlt := ltW_eval hc (show n < 192 by omega) (by decide)
+    (hn : n ≤ lit% widthCap) : (valBytes t).eval env = BitVec.ofNat 64 (24 * n) := by
+  have hlt := ltW_eval hc (show n < lit% (widthCap + 1) by omega) (by decide)
   simp only [valBytes, Sym.eval, hlt, ↓reduceIte]
   change env.load 1 (lit% tableEvalBytes * t + 728) 8 * 8 + env.load 1 (lit% tableEvalBytes * t + 728) 8 * 8 * 2 = _
   rw [hc]
@@ -81,7 +81,7 @@ theorem valBytes_eval {env : Env} {t n : Nat} (hc : env.load 1 (lit% tableEvalBy
       rw [← BitVec.ofNat_mul, Nat.mul_comm n]
 
 theorem emptyTest_eval {env : Env} {t n : Nat} (hc : env.load 1 (lit% tableEvalBytes * t + 728) 8 = BitVec.ofNat 64 n)
-    (hn : n ≤ 191) : (emptyTest t).eval env = decide (n = 0) := by
+    (hn : n ≤ lit% widthCap) : (emptyTest t).eval env = decide (n = 0) := by
   rw [emptyTest, eval_test, valBytes_eval hc hn, ofNat_beq (by omega) (by decide)]
   simp
 
@@ -94,8 +94,8 @@ structure CountAt (ev : Array (Array EW × Array EW)) (m0 : MachineData) (R : Re
 
 theorem valueStart_eval {env : Env} {x : Sym} {t n : Nat} {R : Regs}
     (hx : x.eval env = reg m0 .rdi) (hc : env.load 1 (lit% tableEvalBytes * t + 728) 8 = BitVec.ofNat 64 n)
-    (hn : n ≤ 191) : (valueStart R t x).eval env = valAddr m0 t := by
-  have hlt := ltW_eval hc (show n < 192 by omega) (by decide)
+    (hn : n ≤ lit% widthCap) : (valueStart R t x).eval env = valAddr m0 t := by
+  have hlt := ltW_eval hc (show n < lit% (widthCap + 1) by omega) (by decide)
   have he : lit% tableEvalBytes * t + 736 - 8 = lit% tableEvalBytes * t + 728 := by omega
   cases R <;> simp only [valueStart, he, Sym.eval, SBool.eval, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] <;>
     rw [addE_eval, hx, valAddr]
@@ -104,7 +104,7 @@ theorem count_regs {R : Regs} {t : Nat} {x : Sym} {env : Env} {S : SState} {st :
     (hs : CountRegs R t x S) (hm : Match env S st) (hf : FrameAt m0 st)
     (hx : x.eval env = reg m0 .rdi) (he : R = .last → evPtr.eval env = reg m0 .rdi)
     (hc : env.load 1 (lit% tableEvalBytes * t + 728) 8 = BitVec.ofNat 64 (cnt ev t))
-    (hn : cnt ev t ≤ 191) : CountAt ev m0 R t st := by
+    (hn : cnt ev t ≤ lit% widthCap) : CountAt ev m0 R t st := by
   have ha := hm.regs _ _ (hs (R.a, valueStart R t x) (by simp))
   have hb := hm.regs _ _ (hs (R.n, valBytes t) (by simp))
   refine ⟨hf, ha.trans (valueStart_eval hx hc hn), hb.trans (valBytes_eval hc hn), ?_⟩

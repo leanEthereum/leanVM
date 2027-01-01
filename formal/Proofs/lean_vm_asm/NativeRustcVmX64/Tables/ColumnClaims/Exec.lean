@@ -18,7 +18,8 @@ namespace NativeRustcVmX64.Tables.ColumnClaims
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Field NativeRustcVmX64.Arrays
 open NativeRustcVmX64.Vm.TableColumnClaims
-open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes)
+open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes widthCap)
+open NativeRustcVm.Layout (columnCountW)
 
 @[expose] public section
 
@@ -98,7 +99,7 @@ def ltW (o b : Nat) : SBool := .cmp .ult .W64 (.load 1 o 8) (.lit b)
 def valBytes (t : Nat) : Sym :=
   let off := lit% tableEvalBytes * t + 728
   let w := Sym.bin .mul .W64 (.load 1 off 8) (.lit 8)
-  .ite (ltW off 192) (.bin .add .W64 w (.bin .mul .W64 w (.lit 2))) (.lit 0)
+  .ite (ltW off lit% (widthCap + 1)) (.bin .add .W64 w (.bin .mul .W64 w (.lit 2))) (.lit 0)
 
 def emptyTest (t : Nat) : SBool :=
   .cmp .eq .W64 (.bin .and .W64 (valBytes t) (valBytes t)) (.lit 0)
@@ -109,7 +110,7 @@ def addE (x : Sym) (o : Nat) (sw : Bool) : Sym :=
 
 def valueStart (R : Regs) (t : Nat) (x : Sym) : Sym :=
   let o := lit% tableEvalBytes * t + 736
-  let lt := ltW (o - 8) 192
+  let lt := ltW (o - 8) lit% (widthCap + 1)
   match R with
   | .direct => .ite lt.not (.lit 8) (addE x o false)
   | .held | .heldAlt => .ite lt (addE x o true) (.reg .r15)
@@ -157,7 +158,7 @@ instance (R : Regs) (t : Nat) (S : SState) : Decidable (PointOk R t S) := by
 
 def overBitmap (R : Regs) (b : Nat) : SBool :=
   let c := Sym.reg R.c
-  let z := Sym.lit (261 - b)
+  let z := Sym.lit (lit% (columnCountW - 1) - b)
   (.cmp .ult .W64 c z : SBool).not.and (.cmp .eq .W64 c z : SBool).not
 
 def bitmapExpr (R : Regs) (b : Nat) : Sym :=

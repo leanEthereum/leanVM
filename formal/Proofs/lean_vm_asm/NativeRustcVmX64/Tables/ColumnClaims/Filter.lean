@@ -16,24 +16,26 @@ public section
 variable [Host] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
 
 private theorem guard_eval {R : Regs} {m : MachineData} {rs : List (BitVec 64 × Nat)} {b j : Nat}
-    (hr : reg m R.c = BitVec.ofNat 64 j) (hb : b < 100) (hj : j ≤ 191) :
+    (hr : reg m R.c = BitVec.ofNat 64 j) (hb : b < 100) (hj : j ≤ lit% widthCap) :
     (overBitmap R b).eval (Env.ofMachine m rs) = decide (lit% columnCountW ≤ b + j) := by
-  have hz : 261 - b < 2 ^ 64 := by omega
+  have hz : lit% (columnCountW - 1) - b < 2 ^ 64 := by omega
   have ht : j < 2 ^ 64 := by omega
-  have hbv : ((BitVec.ofNat 64 j) == BitVec.ofNat 64 (261 - b)) = decide (j = 261 - b) :=
+  have hbv : ((BitVec.ofNat 64 j) == BitVec.ofNat 64 (lit% (columnCountW - 1) - b)) =
+    decide (j = lit% (columnCountW - 1) - b) :=
     ofNat_beq ht hz
-  have hui : BitVec.ult (BitVec.ofNat 64 j) (BitVec.ofNat 64 (261 - b)) = decide (j < 261 - b) := by
+  have hui : BitVec.ult (BitVec.ofNat 64 j) (BitVec.ofNat 64 (lit% (columnCountW - 1) - b)) =
+    decide (j < lit% (columnCountW - 1) - b) := by
     simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht, Nat.mod_eq_of_lt hz]
   simp only [overBitmap, SBool.eval, Sym.eval, Env.ofMachine_regs, CmpOp.apply, low_W64]
-  change (!BitVec.ult (reg m R.c) (BitVec.ofNat 64 (261 - b)) &&
-    !((reg m R.c) == BitVec.ofNat 64 (261 - b))) = decide (lit% columnCountW ≤ b + j)
+  change (!BitVec.ult (reg m R.c) (BitVec.ofNat 64 (lit% (columnCountW - 1) - b)) &&
+    !((reg m R.c) == BitVec.ofNat 64 (lit% (columnCountW - 1) - b))) = decide (lit% columnCountW ≤ b + j)
   rw [hr, hui, hbv]
   by_cases h : lit% columnCountW ≤ b + j
-  · simp [h, show ¬j < 261 - b by omega, show j ≠ 261 - b by omega]
-  · by_cases he : j = 261 - b
+  · simp [h, show ¬j < lit% (columnCountW - 1) - b by omega, show j ≠ lit% (columnCountW - 1) - b by omega]
+  · by_cases he : j = lit% (columnCountW - 1) - b
     · subst j
-      simp [show ¬lit% columnCountW ≤ b + (261 - b) by omega]
-    · simp [h, he, show j < 261 - b by omega]
+      simp [show ¬lit% columnCountW ≤ b + (lit% (columnCountW - 1) - b) by omega]
+    · simp [h, he, show j < lit% (columnCountW - 1) - b by omega]
 
 /-- Columns beyond the bitmap are real; the guard reaches the push block without dereferencing
  the value pointer. -/
@@ -51,7 +53,7 @@ theorem guard_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
   have hd := hm.dmem_eq (Env.wf_nil _) hmem
   have he : ∀ r, reg st'.data r = reg st.data r := fun r ↦ hk.reg_eq hm (by simp)
   refine cont st' (hL.congr (fun r _ ↦ he r) (he .rsp) hd) ?_
-  simpa only [PcOk, guard_eval hL.c (@base_lt t) (by omega : j ≤ 191),
+  simpa only [PcOk, guard_eval hL.c (@base_lt t) (by omega : j ≤ lit% widthCap),
     decide_eq_true_eq] using hpc'
 
 omit [Host] in

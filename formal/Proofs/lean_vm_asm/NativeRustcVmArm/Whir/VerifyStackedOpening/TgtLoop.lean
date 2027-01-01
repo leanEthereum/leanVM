@@ -351,14 +351,15 @@ theorem tgt_step (hp : Placed code k)
     exact tgt_tail hp h hi cont fin ⟨hd.com, he ▸ hd.x27, hd.x21,
       by simpa only [accOf, he] using hd.acc, by simpa only [accOf, he] using hd.accAt⟩
       hd.x28 hd.x25 hd.x22
-  by_cases hle : cs[i].column ≤ 261
+  by_cases hle : cs[i].column ≤ lit% (columnCountW - 1)
   swap
-  · have hc : (!decide (cs[i].column < 261) && !(cs[i].column.toUInt64.toBitVec == 261#64)) = true := by
-      have h1 : ¬cs[i].column < 261 := by omega
-      have h2 : cs[i].column.toUInt64.toBitVec ≠ 261#64 := fun he ↦ by
+  · have hc : (!decide (cs[i].column < lit% (columnCountW - 1)) && !(cs[i].column.toUInt64.toBitVec ==
+      (BitVec.ofNat 64 lit% (columnCountW - 1)))) = true := by
+      have h1 : ¬cs[i].column < lit% (columnCountW - 1) := by omega
+      have h2 : cs[i].column.toUInt64.toBitVec ≠ (BitVec.ofNat 64 lit% (columnCountW - 1)) := fun he ↦ by
         have hn := congrArg BitVec.toNat he
         rw [UInt64.toNat_toBitVec, hcolN] at hn
-        change cs[i].column = 261 at hn
+        change cs[i].column = lit% (columnCountW - 1) at hn
         omega
       simp [h1, h2]
     simp only [hc, ↓reduceIte] at hc1
@@ -367,10 +368,11 @@ theorem tgt_step (hp : Placed code k)
     simp only at hc1
     subst hc1
     exact absent ht1 (by rw [onStack_isSome h.lay cs[i]]; simp [show ¬cs[i].column < lit% columnCountW by omega])
-  have hc : (!decide (cs[i].column < 261) && !(cs[i].column.toUInt64.toBitVec == 261#64)) = false := by
-    by_cases hlt : cs[i].column < 261
+  have hc : (!decide (cs[i].column < lit% (columnCountW - 1)) && !(cs[i].column.toUInt64.toBitVec ==
+    (BitVec.ofNat 64 lit% (columnCountW - 1)))) = false := by
+    by_cases hlt : cs[i].column < lit% (columnCountW - 1)
     · simp [hlt]
-    · rw [show cs[i].column = 261 by omega]; rfl
+    · rw [show cs[i].column = lit% (columnCountW - 1) by omega]; rfl
   simp only [hc, Bool.false_eq_true, ↓reduceIte] at hc1
   have hlin := h.in_ok ht1.com.fr mem_lay
   simp only at hlin
@@ -382,7 +384,8 @@ theorem tgt_step (hp : Placed code k)
   have hm2 : Match env2 place2S st1.data :=
     match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
       ⟨ht1.x22, trivial⟩ trivial
-      ⟨by show ((t3 .X8).eval env2).toNat < 784; rw [t3_eval hx8 (by omega)]; omega, trivial⟩ trivial
+      ⟨by show ((t3 .X8).eval env2).toNat < lit% (3 * columnCountW - 2); rw [t3_eval hx8 (by omega)]; omega,
+        trivial⟩ trivial
   have hk23 := b23_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at hk23 run_b23 hwf2 hc1 hm2 fun st2 hm2' hc2 ↦ ?_
   have ht2 := ht1.same (Fr.ofBlock ht1.com.fr hm2 hm2' hwf2 rfl rfl rfl (by simp)) (hm2'.dmem_eq hwf2 rfl)

@@ -130,15 +130,16 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
   have hfs : FormBufAt st.data.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i) +
       BitVec.ofNat 64 (lit% formBufBytes * j)) (fm forms i j) :=
     FormBufAt.of_same hform (readIn_same h hfr1 (rin_sub fr hfj))
-  have hsz : (fm forms i j).size ≤ 677 := hfm.len_le
+  have hsz : (fm forms i j).size ≤ lit% formCap := hfm.len_le
   have hcnt : (Sym.load 1 (lit% formBufBytes * j) 8).eval
       (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i)) lit% (3 * formBufBytes)) =
       (fm forms i j).size.toUInt64.toBitVec := by
     rw [ld1, NativeRustcVm.wordOf_of_wordAt hfm.len]
   have hlt : SBool.eval (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i))
     lit% (3 * formBufBytes))
-      (.cmp .ult .W64 (.load 1 (lit% formBufBytes * j) 8) (.lit 678)) = true := by
-    show CmpOp.ult.apply .W64 ((Sym.load 1 (lit% formBufBytes * j) 8).eval _) (BitVec.ofNat 64 678) = true
+      (.cmp .ult .W64 (.load 1 (lit% formBufBytes * j) 8) (.lit lit% (formCap + 1))) = true := by
+    show CmpOp.ult.apply .W64 ((Sym.load 1 (lit% formBufBytes * j) 8).eval _) (BitVec.ofNat 64 lit% (formCap + 1)) =
+      true
     rw [hcnt, cmp_ult_lit _ _ (by norm_num), toNat_toUInt64 (by omega)]
     exact decide_eq_true (by omega)
   have e0 : st.data.regs.X0.toBitVec = base m0 272 + BitVec.ofNat 64 152 := by

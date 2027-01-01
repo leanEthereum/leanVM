@@ -178,7 +178,7 @@ theorem built [Labels] {d : Mem 64} {L : LayoutW} {bl : List NativeRustcVm.Data.
     BusLayoutWAt d (fa m0 904)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := by
   have hnf : nf m0 ≤ 4 := hpre.2.1
-  have hbl : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hbl : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [busLayout_depth]; exact pre_depth_lt hpre
   · rw [busLayout_depth]; exact hp.depth

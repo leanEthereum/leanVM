@@ -42,7 +42,7 @@ private theorem slot_bound (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
   omega
 
 theorem table_terms_ok (h : Pre L rows bl Fm SL m0) {m : MachineData} {V D} {Nc g : Nat}
-    (hs : St m0 (outs m0) V D 0 m) (hle : F+Nc ≤ N) (hg : g ≤ 677) :
+    (hs : St m0 (outs m0) V D 0 m) (hle : F+Nc ≤ N) (hg : g ≤ lit% formCap) :
     InOk m (off (reg m0 .rdx) 8) (termBytes*g) Nc :=
   hs.inOk h hle (table_in_prefix (table_in_slice h.scratchOk (l := 21664) (by decide) (by decide))
     (by change 32*g ≤ 21664; omega))
@@ -91,21 +91,23 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (infix_of b17_in_code (by simp [b17]) hp) run_b17 (fun _ _ ↦ rfl) hs.fr hs.same
     (hs.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
     (D' := D) (by decide) (by decide +kernel) fun st hm' hpc hs' hc ↦ ?_
-  have hlen : g.size ≤ 677 := hfb.len_le
+  have hlen : g.size ≤ lit% formCap := hfb.len_le
   have hnum : e.load 2 0 8 = BitVec.ofNat 64 g.size :=
     load_ofMachine (r := 2) (o := 0) (vs := fun _ ↦ 0) (ret := ret) (w := g.size.toUInt64) rfl
       (by simpa only [off_zero] using hfb.len)
-  have hsmall : CmpOp.apply .ult .W64 (e.load 2 0 8) 678#64 = true := by
-    change (e.load 2 0 8).ult 678#64 = true
+  have hsmall : CmpOp.apply .ult .W64 (e.load 2 0 8) (BitVec.ofNat 64 lit% (formCap + 1)) = true := by
+    change (e.load 2 0 8).ult (BitVec.ofNat 64 lit% (formCap + 1)) = true
     rw [hnum]; simp only [BitVec.ult, table_u64 (by omega : g.size < 2^64), decide_eq_true_eq]
     exact Nat.lt_succ_of_le hlen
-  have elen : (Sym.ite (.not (.cmp .ult .W64 (.load 2 0 8) (.lit 678))) (.lit 0) (.load 2 0 8)).eval e =
+  have elen : (Sym.ite (.not (.cmp .ult .W64 (.load 2 0 8) (.lit lit% (formCap + 1)))) (.lit 0) (.load 2 0 8)).eval e =
       BitVec.ofNat 64 g.size := by
-    change (if !CmpOp.apply .ult .W64 (e.load 2 0 8) 678#64 then 0#64 else e.load 2 0 8) = _
+    change (if !CmpOp.apply .ult .W64 (e.load 2 0 8) (BitVec.ofNat 64 lit% (formCap + 1)) then 0#64 else e.load 2 0
+      8) = _
     rw [hsmall]; exact hnum
-  have eterms : (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 678)) (Lw 152) (.lit 8)).eval e =
+  have eterms : (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit lit% (formCap + 1))) (Lw 152) (.lit 8)).eval e =
       off (reg m0 .rdx) 8 := by
-    change (if CmpOp.apply .ult .W64 (e.load 2 0 8) 678#64 then e.load 0 160 8 else 8#64) = _
+    change (if CmpOp.apply .ult .W64 (e.load 2 0 8) (BitVec.ofNat 64 lit% (formCap + 1)) then e.load 0 160 8 else
+      8#64) = _
     rw [hsmall]; exact table_load hs.hd (o := 152) (i := 8) (by decide)
   have edi : reg st.data .rdi = p := by
     change st.data.regs.get64 .rdi = _

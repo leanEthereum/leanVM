@@ -19,7 +19,7 @@ namespace NativeRustcVmArm.Tables.ColumnClaims
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Ring NativeVm.Model
 open NativeRustcVmArm.Vm.TableColumnClaims
 open NativeRustcVm.Tables
-open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap pointCap)
+open NativeRustcVm.Layout (claimsBytes ClaimsWAt claimCap pointCap columnCountW)
 
 @[expose] public section
 
@@ -75,7 +75,8 @@ abbrev failed : SBool := .cmp .eq .W32 (.reg .X0) (.lit 0)
 abbrev realFlag : SBool := .not (.bit .W32 (.load 1 0 1) 0)
 abbrev outsideFlag (R : Regs) (c : Nat) : SBool :=
   let off := subReg R.c c
-  .and (.not (.cmp .ult .W64 off (.lit (261 - c)))) (.not (.cmp .eq .W64 off (.lit (261 - c))))
+  .and (.not (.cmp .ult .W64 off (.lit (lit% (columnCountW - 1) - c))))
+    (.not (.cmp .eq .W64 off (.lit (lit% (columnCountW - 1) - c))))
 
 abbrev Preserves (S T : SState) (rs : List XReg) : Prop :=
   rs.all (fun r ↦ (S.reg r).isSome && T.reg r == S.reg r) = true

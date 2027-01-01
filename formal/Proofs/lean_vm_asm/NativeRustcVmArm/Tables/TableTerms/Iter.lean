@@ -39,7 +39,7 @@ structure It [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (f
   x24 : m.regs.X24 = f.c1
   x29 : m.regs.X29 = f.c2
   ts : TStateAt m.dmem m0.regs.X1.toBitVec a s'
-  vals : BufEWAt m.dmem (evi m0 i + BitVec.ofNat 64 728) 191 xs.toList
+  vals : BufEWAt m.dmem (evi m0 i + BitVec.ofNat 64 728) lit% widthCap xs.toList
   evs : ∀ j (h : j < o.size), TableEvalAt m.dmem (evi m0 j) o[j]
   osz : o.size = i
 
@@ -118,10 +118,10 @@ theorem keep_mem (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
     (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ q, W q → InRange (stackBelow m0 N) N q ∨ InRange (evi m0 i) 728 q)
     (ts : TStateAt d m0.regs.X1.toBitVec a s')
-    (vals : BufEWAt d (evi m0 i + BitVec.ofNat 64 728) 191 xs.toList)
+    (vals : BufEWAt d (evi m0 i + BitVec.ofNat 64 728) lit% widthCap xs.toList)
     (evs : ∀ j (h : j < o.size), TableEvalAt d (evi m0 j) o[j]) (osz : o.size = i) :
     TStateAt d' m0.regs.X1.toBitVec a s' ∧
-      BufEWAt d' (evi m0 i + BitVec.ofNat 64 728) 191 xs.toList ∧
+      BufEWAt d' (evi m0 i + BitVec.ofNat 64 728) lit% widthCap xs.toList ∧
       ∀ j (h : j < o.size), TableEvalAt d' (evi m0 j) o[j] := by
   have hch : ∀ q, W q → Ch m0 i q := fun q hq ↦
     (hW q hq).elim .inl fun h' ↦ .inr (.inl (e728_in h hi h'))

@@ -209,9 +209,9 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     exact ⟨hh.acc.congr (by rw [placedOf_succ hi, ite_eq_right he, Nat.add_zero]), hh.place, hi, hh.r14, hh.r13⟩
   simp only [PcOk] at hpc1
   rw [eval_gt _ (by decide)] at hpc1
-  change st1.pc = (if decide (261 < (E.load 1 0 8).toNat) then _ else _) at hpc1
+  change st1.pc = (if decide (lit% (columnCountW - 1) < (E.load 1 0 8).toNat) then _ else _) at hpc1
   rw [hcol] at hpc1
-  by_cases hc : 261 < cs[i].column
+  by_cases hc : lit% (columnCountW - 1) < cs[i].column
   · simp only [hc, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_26_at] at hpc1
     refine cont st1 hpc1 (hskip _ ht1 ?_)
@@ -226,9 +226,9 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     have hw : E1.load 0 120 8 = off (layA m0) 128 := fw_load (FW.one ht1.place) (o := 120) List.mem_cons_self
     have hm : Match E1 place2S st1.data := match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨hok1.fr.rsp_eval, trivial⟩ trivial
-      ⟨by show ((t3 (.reg .rax)).eval E1).toNat < 784
+      ⟨by show ((t3 (.reg .rax)).eval E1).toNat < lit% (3 * columnCountW - 2)
           rw [toNat_t3 _ (by show (reg st1.data .rax).toNat < _; omega)]
-          show 3 * (reg st1.data .rax).toNat < 784
+          show 3 * (reg st1.data .rax).toNat < lit% (3 * columnCountW - 2)
           omega, trivial⟩
       ⟨by show E1.load 0 120 8 = off (layA m0) 128; exact hw, trivial⟩
     refine h.run hp b35_in_code (List.cons_ne_nil _ _) (hpc1.trans (by rw [Nat.add_assoc, b34_next]))

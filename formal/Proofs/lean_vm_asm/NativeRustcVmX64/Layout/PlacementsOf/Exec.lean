@@ -6,6 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.PlacementsOf.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.StackOffsets.Names
+import NativeVm.Math.Layout
 import NativeRustcVm.Layout.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.PlacementsOf
 public meta import NativeRustcVmX64.Layout.BuildFrame
@@ -29,6 +30,7 @@ namespace NativeRustcVmX64.Layout.PlacementsOf
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Layout.BuildFrame (Keeps AOk)
 open NativeRustcVm.Layout (columnCountW kappasBytes)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -64,7 +66,7 @@ def ldS (o o' : Int) : SState :=
   init [8, 8] (aliases := [(idx .r12 .rax, (0, o)), (idx .rsp .rax, (1, o'))])
 def plS : SState := init [24] [(.r15, .ptr 0 16)]
 def plS0 : SState := init [24, 1] [(.r15, .ptr 0 40)] (aliases := [(bx .rax, (1, 0))])
-def sizS : SState := init [4520] [(.rsp, .ptr 0 8)] (bounds := [(.reg .rsi, 784)])
+def sizS : SState := init [4520] [(.rsp, .ptr 0 8)] (bounds := [(.reg .rsi, lit% (8 * stackedCount))])
 def outS : SState := init [24] [(.rbx, .ptr 0 0)]
 
 end
@@ -114,7 +116,7 @@ public theorem exit_b0 : exec b0 entryS =
 public theorem ok_b0 : ProOk 4512 0 slots (after b0 entryS) = true ∧
     (after b0 entryS).reg .rdi = some (.ptr 0 800) ∧
     (after b0 entryS).reg .rsi = some (.lit 0) ∧
-    (after b0 entryS).reg .rdx = some (.lit 784) ∧
+    (after b0 entryS).reg .rdx = some (.lit lit% (8 * stackedCount)) ∧
     (after b0 entryS).reg .r12 = some (.reg .rsi) ∧
     (after b0 entryS).reg .r15 = some (.reg .rdx) ∧
     (after b0 entryS).reg .r14 = some (.lit 0) ∧
@@ -132,7 +134,7 @@ public theorem exit_b1 : exec b1 cachedS =
 public theorem ok_b1 : MidOk 4512 0 slots (after b1 cachedS) = true ∧
     (after b1 cachedS).reg .rdi = some (.ptr 0 16) ∧
     (after b1 cachedS).reg .rsi = some (.lit 0) ∧
-    (after b1 cachedS).reg .rdx = some (.lit 784) ∧
+    (after b1 cachedS).reg .rdx = some (.lit lit% (8 * stackedCount)) ∧
     (∀ w ∈ (after b1 cachedS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     Keeps (after b1 cachedS) [.rbx, .r12, .r14, .r15] = true := by
   decide +kernel
@@ -173,7 +175,7 @@ public theorem ok_b5 : AOk slots (after b5 (tabS .rcx 1)) = true ∧
 
 public theorem exit_b6 : exec b6 bodyS =
     some (after b6 bodyS,
-      .cond (SBool.cmp .ult .W64 (.reg .r14) (.lit 98)).not
+      .cond (SBool.cmp .ult .W64 (.reg .r14) (.lit lit% stackedCount)).not
         NativeRustcVmX64.Vm.PlacementsOf.label_31) :=
   run_b6.trans (by rw [after_eq run_b6])
 public theorem ok_b6 : MidOk 4512 8 slots (after b6 bodyS) = true ∧
@@ -186,8 +188,8 @@ public theorem exit_b7 : exec b7 (colS 8) =
       .fall) :=
   run_b7.trans (by rw [after_eq run_b7])
 public theorem ok_b7 : AOk slots (after b7 (colS 8)) = true ∧
-    (∀ w ∈ (after b7 (colS 8)).mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 784 ≤ w.off ∧ w.off + w.n ≤ 792)) ∧
-    (∀ t < 8, findWrite 0 (784 + t) (after b7 (colS 8)).mem =
+    (∀ w ∈ (after b7 (colS 8)).mem, w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ lit% (8 * stackedCount) ≤ w.off ∧ w.off + w.n ≤ 792)) ∧
+    (∀ t < 8, findWrite 0 (lit% (8 * stackedCount) + t) (after b7 (colS 8)).mem =
         some (.bin .add .W64 (.reg .rcx) (.lit 18446744073709551615), t)) ∧
     (∀ t < 8, findWrite 0 (t) (after b7 (colS 8)).mem = some (.load 1 0 8, t)) ∧
     (after b7 (colS 8)).reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧
@@ -220,8 +222,8 @@ public theorem exit_b10 : exec b10 (colS 0) =
   run_b10.trans (by rw [after_eq run_b10])
 public theorem ok_b10 : AOk slots (after b10 (colS 0)) = true ∧
     (∀ w ∈ (after b10 (colS 0)).mem, w.r = 0 ∧
-        (w.off + w.n ≤ 8 ∨ 784 ≤ w.off ∧ w.off + w.n ≤ 792)) ∧
-    (∀ t < 8, findWrite 0 (784 + t) (after b10 (colS 0)).mem = some (.reg .rcx, t)) ∧
+        (w.off + w.n ≤ 8 ∨ lit% (8 * stackedCount) ≤ w.off ∧ w.off + w.n ≤ 792)) ∧
+    (∀ t < 8, findWrite 0 (lit% (8 * stackedCount) + t) (after b10 (colS 0)).mem = some (.reg .rcx, t)) ∧
     (∀ t < 8, findWrite 0 (t) (after b10 (colS 0)).mem = some (.load 1 0 8, t)) ∧
     (after b10 (colS 0)).reg .r14 = some (.bin .add .W64 (.reg .r14) (.lit 1)) ∧
     Keeps (after b10 (colS 0)) [.rcx, .rax, .rbx, .rbp, .r12, .r15] = true := by
@@ -234,7 +236,7 @@ public theorem exit_b11 : exec b11 gotS =
 public theorem ok_b11 : MidOk 4512 0 slots (after b11 gotS) = true ∧
     (after b11 gotS).reg .rdi = some (.ptr 0 1584) ∧
     (after b11 gotS).reg .rsi = some (.lit 0) ∧
-    (after b11 gotS).reg .rdx = some (.lit 784) ∧
+    (after b11 gotS).reg .rdx = some (.lit lit% (8 * stackedCount)) ∧
     (∀ w ∈ (after b11 gotS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     Keeps (after b11 gotS) cs = true := by
   decide +kernel
@@ -257,7 +259,7 @@ public theorem ok_b13 : MidOk 4512 0 slots (after b13 bodyS) = true ∧
     (after b13 bodyS).reg .rdi = some (.ptr 0 16) ∧
     (after b13 bodyS).reg .rsi = some (.reg .r14) ∧
     (after b13 bodyS).reg .rdx = some (.ptr 0 1584) ∧
-    (after b13 bodyS).reg .rcx = some (.lit 98) ∧
+    (after b13 bodyS).reg .rcx = some (.lit lit% stackedCount) ∧
     (∀ w ∈ (after b13 bodyS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     Keeps (after b13 bodyS) cs = true := by
   decide +kernel

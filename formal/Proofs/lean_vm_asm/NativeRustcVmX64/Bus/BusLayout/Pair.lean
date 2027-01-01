@@ -169,7 +169,7 @@ theorem pair_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Da
   have htop := hst.2.1
   have hlt := hI.lt
   have hev := hI.even
-  have hmb : bl.length ≤ 52 := hblmax
+  have hmb : bl.length ≤ lit% maxBlocks := hblmax
   have hn54 := pre_n hpre'
   have hbase : (fb m0).toNat = (rspOf m0).toNat - 1872 := stackBelow_toNat (by omega)
   have hnwF := frame_noWrap hst hN

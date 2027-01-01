@@ -14,7 +14,7 @@ open NativeVm.Model NativeRustcVm.Transcript NativeRustcVmX64.KeccakGkr
 open NativeRustcVm (Region InAny)
 open NativeRustcVm.Layout (Same)
 open LeanVM.Protocol.Verifier (opKeccak)
-open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes valuesOff tableEvalsBytes_eq)
+open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes valuesOff tableEvalsBytes_eq widthCap)
 
 public section
 
@@ -88,13 +88,13 @@ theorem keccakPhase_spec (hp : Placed code k)
   let values := (evals[5]'hK).2
   have hKAt := hev.2 5 hK
   have hp0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes)) 30 inst.toList := hKAt.1
-  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes + valuesOff)) 191
+  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) lit% (5 * tableEvalBytes + valuesOff)) lit% widthCap
     values.toList := by
     have h := hKAt.2
     rw [NativeRustcVm.addr_add_add] at h
     exact h
   have hi : inst.size ≤ 30 := by simpa only [Array.length_toList] using hp0.1
-  have hv : values.size ≤ 191 := by simpa only [Array.length_toList] using hv0.1
+  have hv : values.size ≤ lit% widthCap := by simpa only [Array.length_toList] using hv0.1
   have hF : 48 ≤ keccakPhaseStack := by simp [keccakPhaseStack]
   have hFn := frame_noWrap hS hF
   have hFm := frame_mapped hS hF
@@ -136,12 +136,12 @@ theorem keccakPhase_spec (hp : Placed code k)
     exact hpn
   have er8 : reg st.data .r8 = off (reg m .rdx) 27336 := by
     rw [NativeRustcX64.reg, hm0.regs .r8 _ hr8, slicePtrS]
-    change (if !(SBool.cmp .ult .W64 valuesLenS (.lit 192)).eval E then 8#64 else _) = _
+    change (if !(SBool.cmp .ult .W64 valuesLenS (.lit lit% (widthCap + 1))).eval E then 8#64 else _) = _
     rw [hcV]
     rfl
   have er9 : (reg st.data .r9).toNat = values.size := by
     rw [NativeRustcX64.reg, hm0.regs .r9 _ hr9, sliceLenS]
-    change (if (SBool.cmp .ult .W64 valuesLenS (.lit 192)).eval E then _ else 0#64).toNat = _
+    change (if (SBool.cmp .ult .W64 valuesLenS (.lit lit% (widthCap + 1))).eval E then _ else 0#64).toNat = _
     rw [hcV]
     exact hvn
   have eSc : keccakScratch st.data = reg m .rcx := args_word hm0 rfl hsp (i := 0) (by decide) harg0
