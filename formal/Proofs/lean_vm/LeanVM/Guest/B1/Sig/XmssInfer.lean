@@ -82,6 +82,11 @@ def AccA.assign (a : AccA X) (d : V) (t : Tm X) (rs : List (Cmd X)) : AccA X × 
         else (a.give d (t, false) a.used, rs)
     | rs => (a.give d (t, false) a.used, rs)
 
+/-- Whether the next command is an `eq`. -/
+def isEqCmd : List (Cmd X) → Bool
+  | .eq .. :: _ => true
+  | _ => false
+
 /-- The value a definition (`SET`, `XOR`, `MUL`, a copy) defines. -/
 def defOf : Atom → Option V
   | .const d _ | .copy d _ | .add d _ _ | .mul d _ _ => some d

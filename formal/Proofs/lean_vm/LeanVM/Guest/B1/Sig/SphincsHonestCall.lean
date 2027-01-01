@@ -24,7 +24,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak
-open Sphincs.OverPermutation (AddressType tweakableHash verifyWithKeccak wotsPublicKeyFromSignature)
+open Sphincs.OverPermutation
 open HashSig (Message address valueBytes)
 
 @[expose] public section

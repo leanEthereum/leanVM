@@ -32,7 +32,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value.Keccak
-open Sphincs.OverPermutation (AddressType climb treeNode)
+open Sphincs.OverPermutation
 open HashSig (address)
 
 @[expose] public section

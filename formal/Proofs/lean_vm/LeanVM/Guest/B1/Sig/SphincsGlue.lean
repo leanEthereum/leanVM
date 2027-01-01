@@ -31,13 +31,10 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Value.Keccak (cellBytes wordValue)
-
-@[expose] public section
-
-section Parts
-
 open Sphincs Sphincs.OverPermutation
 open HashSig (valueBytes)
+
+@[expose] public section
 
 /-- **The pieces of the check's verification**, for `P`, the key's root `root`, and the index and
 FORS leaf indices the digest spells. -/
@@ -60,8 +57,6 @@ structure SpParts (ρ : SphName → E) (ρl : ℕ → LName → E) (P root : Lis
   top : Id.run (climb (m := Id) (treeNode (m := Id) LeanVM.Semantics.keccakF1600 P 2
     (position index 2).1) (wordValue (ρ (.leaf 2))) (position index 2).2
     (chunks (spPathBytes ρ 2) valueBytes)) = root
-
-end Parts
 
 variable {rd : Reader} {ρ : SphName → E}
 

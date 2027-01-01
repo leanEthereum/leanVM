@@ -32,7 +32,7 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
-open Sphincs.OverPermutation (AddressType chain chunks digits keccak)
+open Sphincs.OverPermutation
 open HashSig (address ofBigEndian valueBytes)
 
 @[expose] public section
@@ -67,7 +67,7 @@ def ctr : List UInt8 := D.wots.take 4
 
 /-- The digits of what the key signs under the counter. -/
 def digits : List ℕ :=
-  Id.run (digits (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed D.ctr)
+  Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 D.P D.layer D.tree D.leaf D.signed D.ctr)
 
 /-- Digit `i`. -/
 def d (i : ℕ) : ℕ := D.digits.getD i 0
