@@ -497,14 +497,13 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
       rw [load_val g (hS805 _ _) (hptrL _ hj)]; exact hptrL _ hj
     have gp := gpre
     simp only [loc0Pre, stLoadT, List.cons_append, List.nil_append, List.forall_mem_cons, GoodS] at gp
-    obtain ⟨q0, q1, q2, q3, q4, -⟩ := gp
+    obtain ⟨q0, q1, q2, q3, -⟩ := gp
     intro j hj
     interval_cases j
     · exact one (j := 0) (by norm_num) q0
     · exact one (j := 1) (by norm_num) q1
     · exact one (j := 2) (by norm_num) q2
     · exact one (j := 3) (by norm_num) q3
-    · exact one (j := 4) (by norm_num) q4
   have hcapL : CapV σ (vRun (layOff first + v% "local_cap") 4) (D.pack first).2.state :=
     stLoadT_capOf hstOk hptrL.ptrOf
   have hpad : first = 1 → PadRunOk σ (padV 1) := fun h1 ↦ by
