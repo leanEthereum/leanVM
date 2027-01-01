@@ -41,7 +41,7 @@ or a tag word `0`), and on it a contract says nothing more than the frame.
   input_count, memory_count, bytecode_count)` (RDI through R9, then stack words 0 through 5): the
   four fingerprints at `out`. The field-element arguments are passed by address.
 - `bus_layout(out, framework_log_rows, blocks, layout)` (RDI, RSI and RDX, RCX and R8, R9; at most
-  4 framework sizes, 49 or 56 blocks, every size at most 30): `busLayout` of the sizes and the
+  4 framework sizes, 47 or 54 blocks, every size at most 30): `busLayout` of the sizes and the
   blocks (`blockW`, at the layout's heights) as the `Option<BusLayoutW>` at `out`, never `None`.
 - `block_form(tuple, side_weights, side_beta, form)` (RDI, RSI and RDX, RCX, R8; rustc
   passes the block's tuple alone and `side_beta` by address): `blockForm` of the tuple's forms
@@ -202,9 +202,9 @@ def FingerprintsPost (m m' : MachineData) : Prop :=
 /-! ## The sides' layouts, forms and totals -/
 
 
-/-- The stack `bus_layout` uses: 6 pushes, its 1816-byte frame, `stack_offsets`'s return address
+/-- The stack `bus_layout` uses: 6 pushes, its 1752-byte frame, `stack_offsets`'s return address
 and stack (`memset`'s and `memcpy`'s only their return address). -/
-def busLayoutStack : Nat := 1872 + stackOffsetsStack
+def busLayoutStack : Nat := 1808 + stackOffsetsStack
 /-- The stack `block_form` uses: 6 pushes, a 56-byte frame, and the return address and stack
 of its callees. -/
 def blockFormStack : Nat := 112 + max formTermsStack formBufAddScaledStack
@@ -213,11 +213,11 @@ stack. The scratch `FormBuf` is caller-owned. -/
 def accumulateSideStack : Nat :=
   288 + maxOf [eqEvalFnStack, ewMulStack, formBufAddScaledStack, blockFormStack,
     paddingWeightStack, evaluateStack]
-/-- The stack `verify_bus_balance` uses: 6 pushes, a 6936-byte frame, a callee's return address
+/-- The stack `verify_bus_balance` uses: 6 pushes, a 6840-byte frame, a callee's return address
 and stack; `fingerprints` uses 48 bytes and `accumulate_side` 80 bytes of caller arguments above
 their return addresses. -/
 def verifyBusBalanceStack : Nat :=
-  6992 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
+  6896 + maxOf [busLayoutStack, sampleChallengesStack, eqKernelStack, squeezeStack,
     verifyGkrStack, readScalarsStack, readScalarStack, pushClaimStack, indexMleFromStack,
     kpowStack, inputLimbsStack, 48 + fingerprintsStack, 80 + accumulateSideStack, bufEWExtendStack]
 
@@ -233,14 +233,14 @@ variable [Labels]
 
 /-- `bus_layout`'s precondition: at most 4 framework sizes (RSI, RDX), each at most 30; the
 blocks `bl` (RCX, R8), each of a table; the layout at R9 represents `L`; the output (RDI) apart
-from them. The push and pull sides have 56 blocks each, and the count side has 49; the compiled
+from them. The push and pull sides have 54 blocks each, and the count side has 47; the compiled
 pair loop specializes to these lengths. The loader slots are separate from all caller areas. -/
 def BusLayoutPre (L : LayoutW) (bl : List NativeRustcVm.Data.Block) (m : MachineData) : Prop :=
   let o := reg m .rdi; let f := reg m .rsi; let b := reg m .rcx
   let lay := reg m .r9; let N := busLayoutStack
   let nf := 8 * (reg m .rdx).toNat; let nb := 16 * bl.length
   StackOk m N ∧ (reg m .rdx).toNat ≤ 4 ∧ (∀ s ∈ natsOf m f (reg m .rdx).toNat, s ≤ 30) ∧
-    InOk m f nf N ∧ (bl.length = 45 ∨ bl.length = lit% maxBlocks) ∧ bl.length ≤ maxBlocks ∧
+    InOk m f nf N ∧ (bl.length = 43 ∨ bl.length = lit% maxBlocks) ∧ bl.length ≤ maxBlocks ∧
     (reg m .r8).toNat = bl.length ∧
     (∀ x ∈ bl, x.owner < nTables) ∧
     NativeRustcVm.BytesAt m.dmem b (bl.flatMap NativeRustcVm.Data.Block.bytes) ∧ InOk m b nb N ∧

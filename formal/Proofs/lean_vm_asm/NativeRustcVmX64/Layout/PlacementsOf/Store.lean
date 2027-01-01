@@ -60,7 +60,7 @@ theorem stored (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : Mach
       PcOk (Env.ofMachine st.data ((off (pp m0) (24 * c), 24) :: rest) (fun _ ↦ 0) 0) x
         (Host.addrOf (kc + ds.length)) st' →
       B m0 8 st'.data → SizesAt m0 st'.data.dmem →
-      (∀ c' ∈ blockList, WordAt st'.data.dmem (off (fb m0) (2368 + 8 * c'))
+      (∀ c' ∈ blockList, WordAt st'.data.dmem (off (fb m0) (2320 + 8 * c'))
         (sumF (κ m0) (keyF (κ m0) c')).toUInt64) →
       (∀ c' < c + 1, PlacementWAt st'.data.dmem (off (pp m0) (24 * c')) (plF (κ m0) c')) →
       Eventually (step1 Host.exe) Q st') :
@@ -87,12 +87,12 @@ theorem stored (hF : Facts m0) {c : Nat} (hc : c < lit% columnCountW) {st : Mach
     have hpb2 : NativeRustcVm.NoWrap (pp m0) lit% placementsBytes := hpb.2
     rw [inRange_iff' hpb2]
     omega
-  have hb1 : B m0 8 st1.data := hI.b.of_written hF.stack (by decide) hwf hm1 hok (L := 4464)
+  have hb1 : B m0 8 st1.data := hI.b.of_written hF.stack (by decide) hwf hm1 hok (L := 4384)
     (by decide) slots_ge slots_le fun q h ↦ Or.inl ⟨hinR q (hin q h), hF.R_frame (hinR q (hin q h))⟩
   have hsame : NativeRustcVm.SameOutside st.data.dmem st1.data.dmem (NativeRustcVm.InRange a 24) :=
     fun q hq ↦ hm1.get?_mem0 hwf fun h ↦ hq (hin q h)
   -- the words kept: the frame's, the other columns'
-  have kf : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 4512 →
+  have kf : ∀ {o : Nat} {v : UInt64}, o + 8 ≤ 4432 →
       WordAt st.data.dmem (off (fb m0) o) v → WordAt st1.data.dmem (off (fb m0) o) v :=
     fun ho h ↦ word_keep h hsame fun i hi h' ↦ hF.R_frame (hinR _ h')
       (fb_in hF.stack (by decide) (by omega))

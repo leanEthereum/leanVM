@@ -9,7 +9,7 @@ import LeanVM.Prover.ExecuteCompleteHint
 # The executor's `KECCAK`
 
 `keccak_ok` takes a successful `KECCAK` step apart, and `keccak_spec` makes it a step of the ISA:
-on a final memory extending the state after it, the step reads the thirteen cells the executor
+on a final memory extending the state after it, the step reads the twelve cells the executor
 read, forms the same input, and reads back the output cells it wrote. The permutation's value is
 never evaluated.
 -/
@@ -50,7 +50,7 @@ theorem forall₂_eq_map {α β : Type} {f : α → β} :
   | _, _, .cons h t => by rw [List.map_cons, h, forall₂_eq_map t]
 
 /-- A `KECCAK`'s cell `c`, at `fp`. -/
-def kCell (fp : ℕ) (ins : Array ℕ) (c : Fin 13) : ℕ := fp + ins.getD c.val 0
+def kCell (fp : ℕ) (ins : Array ℕ) (c : Fin 12) : ℕ := fp + ins.getD c.val 0
 
 /-- The cells a `KECCAK` at `fp` reads. -/
 def kReads (fp : ℕ) (ins : Array ℕ) : List ℕ := ins.toList.map (fp + ·)
@@ -109,10 +109,10 @@ theorem foldlM_cellAt_lt {fp out : ℕ} :
 /-- **A successful `KECCAK` step**, taken apart: its cells, their words `cells`, its input and its writes. -/
 theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : KeccakFlags}
     (e : runOp C s (.keccak ins out f) = .ok s') :
-    ∃ (cells : Fin 13 → E) (input : KeccakState) (m1 : Mem),
+    ∃ (cells : Fin 12 → E) (input : KeccakState) (m1 : Mem),
       (∀ c ∈ kReads s.fp ins, c < maxCells) ∧
-      (∀ c : Fin 13, c.val < ins.size → s.mem.get (kCell s.fp ins c) = some (cells c)) ∧
-      (ins.size = 13 → keccakInput f.input cells = some input) ∧
+      (∀ c : Fin 12, c.val < ins.size → s.mem.get (kCell s.fp ins c) = some (cells c)) ∧
+      (ins.size = 12 → keccakInput f.input cells = some input) ∧
       (∀ c ∈ (kWrites s.fp out f (keccakF1600 input)).map (·.1), c < maxCells) ∧
       (kWrites s.fp out f (keccakF1600 input)).foldlM (fun m x ↦ m.put x.1 x.2) s.mem = .ok m1 ∧
       s' = { s with mem := (kReads s.fp ins).foldl Mem.ensure m1, pc := s.pc + 1 } := by
@@ -157,10 +157,10 @@ theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecca
 
 /-- A successful `KECCAK` extends the memory and keeps it well formed, every write landing. -/
 theorem keccak_mem {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : KeccakFlags}
-    (hi : ins.size = 13) (hs : s.Good) (e : runOp C s (.keccak ins out f) = .ok s') :
-    ∃ (cells : Fin 13 → E) (input : KeccakState),
+    (hi : ins.size = 12) (hs : s.Good) (e : runOp C s (.keccak ins out f) = .ok s') :
+    ∃ (cells : Fin 12 → E) (input : KeccakState),
       s.mem ≤ s'.mem ∧ s'.Good ∧
-      (∀ c : Fin 13, c.val < ins.size → s.mem.get (kCell s.fp ins c) = some (cells c)) ∧
+      (∀ c : Fin 12, c.val < ins.size → s.mem.get (kCell s.fp ins c) = some (cells c)) ∧
       keccakInput f.input cells = some input ∧
       (∀ x ∈ kWrites s.fp out f (keccakF1600 input), s'.mem.get x.1 = some x.2) ∧
       s'.pc = s.pc + 1 ∧ s'.fp = s.fp ∧ s'.steps = s.steps := by
@@ -176,11 +176,11 @@ theorem keccak_mem {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecc
 theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {os : Vector K 9}
     {o9 : K} {l : List ℕ}
     (hl : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset os o9 c)
-      (List.finRange 13) l)
+      (List.finRange 12) l)
     (hs : s.Good) (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
     (e : runOp C s (.keccak l.toArray out f) = .ok s') :
     OpSpec (.keccak os o9 (g ^ out) f) C.ops.size s s' := by
-  have hll : l.length = 13 := by rw [← hl.length_eq, List.length_finRange]
+  have hll : l.length = 12 := by rw [← hl.length_eq, List.length_finRange]
   obtain ⟨cells, input, hle, hgood, hget, hin, hw, hpc', hfp', hst⟩ := keccak_mem (by simp [hll]) hs e
   refine ⟨hgood, hle, hst, by omega, by omega, fun M rd hM hF ↦ ?_⟩
   rw [hpc', hfp']

@@ -200,7 +200,7 @@ theorem rangeWordD_eq (bytes : List UInt8) (r : ℕ × ℕ) :
 
 /-- The number of the bytes that the words `cs` hold in a layout, one word after the other: `none`
 if a word is not zero beyond the bytes it holds. -/
-def packWordsD (layout : KeccakInputLayout) (cells : Fin 13 → E) : List (Fin 13) → Option ℕ
+def packWordsD (layout : KeccakInputLayout) (cells : Fin 12 → E) : List (Fin 12) → Option ℕ
   | [] => some 0
   | c :: cs =>
     match packWordsD layout cells cs with
@@ -213,7 +213,7 @@ def packWordsD (layout : KeccakInputLayout) (cells : Fin 13 → E) : List (Fin 1
 
 /-- **`keccakInput`, off the words' number**: the words `cs`, every one, packed (`packWordsD`),
 then the number's lanes. -/
-def keccakInputD (layout : KeccakInputLayout) (cells : Fin 13 → E) (cs : List (Fin 13)) :
+def keccakInputD (layout : KeccakInputLayout) (cells : Fin 12 → E) (cs : List (Fin 12)) :
     Option KeccakState :=
   match packWordsD layout cells cs with
   | some n => some (unpackState n)
@@ -226,12 +226,12 @@ theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
   split <;> rfl
 
 /-- A word holds at most its `24` bytes. -/
-theorem range_len_le (l : KeccakInputLayout) (c : Fin 13) : (l.range c).2 - (l.range c).1 ≤ 24 := by
+theorem range_len_le (l : KeccakInputLayout) (c : Fin 12) : (l.range c).2 - (l.range c).1 ≤ 24 := by
   have := l.range_le c c.isLt
   omega
 
 /-- **The words, packed**: the number of the bytes they hold, if each is zero beyond them. -/
-theorem packWordsD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) : ∀ cs : List (Fin 13),
+theorem packWordsD_eq (layout : KeccakInputLayout) (cells : Fin 12 → E) : ∀ cs : List (Fin 12),
     packWordsD layout cells cs =
       if cs.all fun c ↦
           ((cells c).toBytes.drop ((layout.range c).2 - (layout.range c).1)).all (· == 0) then
@@ -259,10 +259,10 @@ theorem packWordsD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) : ∀ 
         ↓reduceIte]
 
 /-- **`keccakInputD` is `keccakInput`.** -/
-theorem keccakInputD_eq (layout : KeccakInputLayout) (cells : Fin 13 → E) :
-    keccakInputD layout cells (List.finRange 13) = keccakInput layout cells := by
+theorem keccakInputD_eq (layout : KeccakInputLayout) (cells : Fin 12 → E) :
+    keccakInputD layout cells (List.finRange 12) = keccakInput layout cells := by
   rw [keccakInput_eq, keccakInputD, packWordsD_eq]
-  simp only [List.all_eq_true (l := List.finRange 13), List.mem_finRange, true_implies, unpackState,
+  simp only [List.all_eq_true (l := List.finRange 12), List.mem_finRange, true_implies, unpackState,
     littleEndianLane_eq_laneOf, KeccakInputLayout.size]
   split_ifs <;> rfl
 

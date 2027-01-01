@@ -227,7 +227,7 @@ theorem Ok.place_load {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j c : Nat
     exact mapped_off (Mapped.keeps hl hok.fr.kept) (by show _ ≤ lit% layoutBytes; omega)
   exact load_ofMachine (r := 1) rfl (NativeRustcVm.wordAt_of_mapped hm)
 
-/-- **The `present` bit** `setne` leaves for claim `i`, its column (at most `261`) in `X`. -/
+/-- **The `present` bit** `setne` leaves for claim `i`, its column (at most `257`) in `X`. -/
 theorem Ok.bit_val {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j i : Nat} (hi : i < cs.size)
     (hc : cs[i].column ≤ lit% (columnCountW - 1)) {ret : BitVec 64} (X : Sym)
     (hX : (X.eval (cntEnv m0 st j ret)).toNat = cs[i].column) :

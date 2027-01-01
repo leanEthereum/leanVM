@@ -103,9 +103,9 @@ end
 /-- A word of the frame no write of a block touched. -/
 theorem keep_frame [Labels] {m0 : MachineData} (hF : Facts m0) {env : Env} {S : SState}
     {st m : MachineData} (hm : Match env S m) (hwf : env.WF) (hd : env.mem0 = st.dmem) {o : Nat}
-    (ho : o + 8 ≤ 4528)
+    (ho : o + 8 ≤ 4448)
     (hW : ∀ w ∈ S.mem, ∀ b sz, env.regions[w.r]? = some (b, sz) → w.off + w.n ≤ sz ∧
-      ∃ o', b = fb m0 + BitVec.ofNat 64 o' ∧ o' + sz ≤ 4528 ∧ (o + 8 ≤ o' ∨ o' + sz ≤ o))
+      ∃ o', b = fb m0 + BitVec.ofNat 64 o' ∧ o' + sz ≤ 4448 ∧ (o + 8 ≤ o' ∨ o' + sz ≤ o))
     {v : UInt64} (h : WordAt st.dmem (fb m0 + BitVec.ofNat 64 o) v) :
     WordAt m.dmem (fb m0 + BitVec.ofNat 64 o) v := by
   refine NativeRustcVm.Layout.WordAt.of_same h (n := 8) (fun j hj ↦ ?_) (Nat.le_refl _)

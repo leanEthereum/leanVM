@@ -155,7 +155,7 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (by rw [tableEvalsBytes_eq]; omega)
     have he := H.evs j hj
     exact ⟨BufEWAt.of_same he.1 hs (by decide),
-      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 4592) (by decide)) (by decide)⟩
+      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 4496) (by decide)) (by decide)⟩
   · cases h'
     exact kts H.ts
 

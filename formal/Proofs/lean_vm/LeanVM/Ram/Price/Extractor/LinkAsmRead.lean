@@ -290,9 +290,9 @@ theorem flag_atoms : call 4 = 69 ∧ call 5 = 81 ∧ call 6 = 93 ∧ call 7 = 10
     num = 24 ∧ case = 29 := by
   and_intros <;> rfl
 
-/-- A flag's index among `n ≤ 15`: a flag built and compared an index. -/
+/-- A flag's index among `n ≤ 14`: a flag built and compared an index. -/
 theorem flagIndex?_price_le {b : ℕ} (hb : b < 2 ^ 64) :
-    ∀ n ≤ 15, flagIndex?.c0.price n b ≤ 230 * n + 100
+    ∀ n ≤ 14, flagIndex?.c0.price n b ≤ 230 * n + 100
   | 0, _ => by
     have := op_eq0_le_word (a := 0) (by decide)
     rw [flagIndex?.c0.price_eq]
@@ -312,12 +312,12 @@ theorem flagIndex?_price_le {b : ℕ} (hb : b < 2 ^ 64) :
 theorem keccakFlagsC_price_le (w : K) : keccakFlagsC.c0.price w ≤ 6000 := by
   have hw := w.lane.toNat_lt
   have := flagIndex?_price_le (b := w.lane.toNat % 256) (by omega) 8 (by norm_num)
-  have := flagIndex?_price_le (b := w.lane.toNat / 256) (by omega) 15 le_rfl
+  have := flagIndex?_price_le (b := w.lane.toNat / 256) (by omega) 14 le_rfl
   have h8 := fun i ↦ op_lt_le_word (a := i) (b := 8) (by decide)
-  have h15 := fun j ↦ op_lt_le_word (a := j) (b := 15) (by decide)
+  have h14 := fun j ↦ op_lt_le_word (a := j) (b := 14) (by decide)
   rw [keccakFlagsC.c0.price_eq]
   bound_ops
-  cases_opts <;> bound_by [h8, h15] <;> (try split_ifs) <;> kit_omega [flag_atoms]
+  cases_opts <;> bound_by [h8, h14] <;> (try split_ifs) <;> kit_omega [flag_atoms]
 
 end Flags
 

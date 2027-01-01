@@ -201,7 +201,7 @@ omit [Labels] in
 theorem TableEvalAt.of_same {d d' : Mem 64} {p : BitVec 64} {x : Array EW × Array EW}
     (hx : TableEvalAt d p x) (hs : Same d d' p lit% tableEvalBytes) : TableEvalAt d' p x :=
   ⟨BufEWAt.of_same hx.1 hs (by decide),
-    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 4592) (by decide)) (by decide)⟩
+    BufEWAt.of_same hx.2 (hs.sub (o := valuesOff) (k := 4496) (by decide)) (by decide)⟩
 
 /-- **A finished entry** across changes of a later iteration and of the `TState`. -/
 theorem ev_keep (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hji : j < i)

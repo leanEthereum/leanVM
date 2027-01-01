@@ -92,7 +92,7 @@ private theorem pair_wf (hpre : FirstClaimPre inst segment output m0) {st : Mach
       subst r
       exact hsep.elim Or.inr Or.inl) (.cons nofun .nil))
 
-private theorem frame_record (hpre : FirstClaimPre inst segment output m0) {w : Nat} (hw : w < 64)
+private theorem frame_record (hpre : FirstClaimPre inst segment output m0) {w : Nat} (hw : w < 63)
     {st : MachineData} (hb : Body m0 st) :
     (Env.ofMachine st [(fbA m0, 1344), (recordAddr w, 64)]).WF :=
   pair_wf hpre hb (record_read hpre hb hw).1 (by
@@ -120,7 +120,7 @@ private theorem keep_local_block (hpre : FirstClaimPre inst segment output m0)
   exact hc.args.keep hpre hc.body (n := 0) (by decide) (by omega) hargs hs (fun _ hh ↦ .inr (.inr hh))
 
 private theorem first_setup (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    {w : Nat} (hw : w < 64) {s : MachineState} (hpc : s.pc = Host.addrOf (k + b4Offset))
+    {w : Nat} (hw : w < 63) {s : MachineState} (hpc : s.pc = Host.addrOf (k + b4Offset))
     (h : WInv m0 output w s.data) : Eventually (step1 Host.exe) (fun s' ↦
       s'.pc = Host.addrOf (k + b7Offset) ∧
       BitInv .first m0 s'.data (weightsPrefix output w) (win0 w) (output.getD w 0) 0 s'.data ∧
@@ -223,9 +223,9 @@ private theorem first_setup (hp : Placed code k) (hpre : FirstClaimPre inst segm
     rw [hto]; exact hm3.regs .X24 (.lit 0) rfl
   have hwr : ewsRegion m0.regs.X4.toBitVec keccakOutputWords ∈ rsOf m0 inst.size := by simp
   have hok := Areas.ok (pre_areas hpre) (Or.inr hwr)
-  obtain ⟨hsmap, hsnw⟩ := sub_ok hok (o := 24 * w) (n := 24) (by change 24 * w + 24 ≤ 1536; omega)
+  obtain ⟨hsmap, hsnw⟩ := sub_ok hok (o := 24 * w) (n := 24) (by change 24 * w + 24 ≤ 1512; omega)
   have hap := arg_local_apart' hpre hwr (o := 24 * w) (l := 24)
-    (by change 24 * w + 24 ≤ 1536; omega) (o' := 0) (n' := 1344) (by decide)
+    (by change 24 * w + 24 ≤ 1512; omega) (o' := 0) (n' := 1344) (by decide)
   rw [addr_add_zero] at hap
   let env3 := Env.ofMachine s3.data [(fbA m0, 1344), (scalar, 24)]
   have wf3 : env3.WF := pair_wf hpre hc3.body ⟨Mapped.kept' hsmap hc3.body.kept, hsnw⟩ hap
@@ -259,7 +259,7 @@ private theorem first_setup (hp : Placed code k) (hpre : FirstClaimPre inst segm
   have hOut : NativeRustcVm.EWsAt m0.dmem m0.regs.X4.toBitVec output.toList :=
     hpre.2.2.2.2.2.2.2.2.2.1
   have hval := hc3.body.bytesAt (pre_areas hpre) hpre.1 hwr (o := 24 * w)
-    (by rw [NativeRustcVm.length_ewBytes]; change 24 * w + 24 ≤ 1536; omega)
+    (by rw [NativeRustcVm.length_ewBytes]; change 24 * w + 24 ≤ 1512; omega)
     (ewsAt_getD hOut (show w < output.size by rwa [hsz]))
   obtain ⟨l0, l1, l2⟩ := load_ew (env := env3) (r := 1) (o := 0) (by
     change NativeRustcVm.EWAt _ (scalar + 0#64) _; rwa [BitVec.add_zero])
@@ -295,7 +295,7 @@ private theorem saved_word {d d' : DataMem} {o : Nat} {v : UInt64}
   exact NativeRustcVm.Layout.WordAt.of_same h hd (by decide)
 
 private theorem second_setup (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    {w : Nat} (hw : w < 64) {s : MachineState} (hpc : s.pc = Host.addrOf (k + b12Offset))
+    {w : Nat} (hw : w < 63) {s : MachineState} (hpc : s.pc = Host.addrOf (k + b12Offset))
     (h : HeadAfter0 m0 output w s.data) (hone : s.data.regs.X13.toBitVec = 1#64) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b15Offset) ∧
       BitInv .second m0 s'.data (afterWin0 output w) (win1 w) (output.getD w 0) 0 s'.data ∧
@@ -411,7 +411,7 @@ private theorem second_setup (hp : Placed code k) (hpre : FirstClaimPre inst seg
     exact (congrArg UInt64.toBitVec (rs (r := .X13) (by simp))).trans hone
 
 private theorem second_or_done (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (hkmul : KmulSpec) {w : Nat} (hw : w < 64) {s : MachineState}
+    (hkmul : KmulSpec) {w : Nat} (hw : w < 63) {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b11Offset)) (h : HeadAfter0 m0 output w s.data) :
     Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b3Offset) ∧
       NextWord m0 output w s'.data) s := by
@@ -459,10 +459,10 @@ private theorem second_or_done (hp : Placed code k) (hpre : FirstClaimPre inst s
         rw [d1, weightsPrefix_next output hw, not_not.mp hh]; exact h.weights⟩
 
 private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0)
-    (hkmul : KmulSpec) {w : Nat} (hw : w < 64) {s : MachineState}
+    (hkmul : KmulSpec) {w : Nat} (hw : w < 63) {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b4Offset)) (h : WInv m0 output w s.data) :
     Eventually (step1 Host.exe) (fun s' ↦
-      s'.pc = Host.addrOf (k + if w + 1 = 64 then b20Offset else b4Offset) ∧
+      s'.pc = Host.addrOf (k + if w + 1 = 63 then b20Offset else b4Offset) ∧
       WInv m0 output (w + 1) s'.data) s := by
   obtain ⟨hlen, hroom, hto, hle, _⟩ := window_fit w hw
   have hrot : (win0 w).toBit + (win0 w).len ≤ 64 := by omega
@@ -485,31 +485,31 @@ private theorem word_step (hp : Placed code k) (hpre : FirstClaimPre inst segmen
   refine ⟨?_, hc4.body, hc4.args, (hm4.regs .X8 _ rfl).trans next, by rw [hd4]; exact h3.weights⟩
   simp only [PcOk] at hp4
   sym_simp at hp4
-  rw [next, natBV_eq (by omega) (by decide : 64 < 2 ^ 64)] at hp4
-  by_cases e : w + 1 = 64
+  rw [next, natBV_eq (by omega) (by decide : 63 < 2 ^ 64)] at hp4
+  by_cases e : w + 1 = 63
   · simp only [e, decide_true, ↓reduceIte] at hp4 ⊢
     exact hp4.trans (hp.label (j := b20Offset) label_12_at)
   · simpa only [e, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc,
       b3Offset, b3_length, b3Length, b4Offset] using hp4
 
-/-- All 64 output words contribute their exact packed window weights. -/
+/-- All 63 output words contribute their exact packed window weights. -/
 theorem w_loop (hp : Placed code k) (hpre : FirstClaimPre inst segment output m0) (hkmul : KmulSpec) :
-    ∀ w ≤ 64, ∀ {s : MachineState},
-      s.pc = Host.addrOf (k + if w = 64 then b20Offset else b4Offset) →
+    ∀ w ≤ 63, ∀ {s : MachineState},
+      s.pc = Host.addrOf (k + if w = 63 then b20Offset else b4Offset) →
       WInv m0 output w s.data →
       Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b20Offset) ∧
         Body m0 s'.data ∧ Args m0 s'.data ∧
-        ElemsAt s'.data.dmem (wtsA m0) ((weightsPrefix output 64).getD · 0) 1600) s := by
+        ElemsAt s'.data.dmem (wtsA m0) ((weightsPrefix output 63).getD · 0) 1600) s := by
   intro w hw
-  induction e : 64 - w generalizing w with
+  induction e : 63 - w generalizing w with
   | zero =>
-    have eq : w = 64 := by omega
+    have eq : w = 63 := by omega
     subst w
     intro s hpc h
     exact .done _ ⟨by simpa using hpc, h.body, h.args, h.weights⟩
   | succ n ih =>
     intro s hpc h
-    have hw' : w < 64 := by omega
+    have hw' : w < 63 := by omega
     exact (word_step hp hpre hkmul hw' (by simpa [Nat.ne_of_lt hw'] using hpc) h).bind fun _ ⟨hpc', h'⟩ ↦
       ih (w + 1) (by omega) (by omega) hpc' h'
 
