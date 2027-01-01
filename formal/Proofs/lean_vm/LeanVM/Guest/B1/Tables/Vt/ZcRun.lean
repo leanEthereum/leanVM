@@ -150,7 +150,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **The table sumcheck**, from the run of the state after `ξ`, `S`. -/
 theorem vt_zc_run {rd : Reader} {σ : Val} (h : VtH rd σ) {n : ℕ} (hn : n < 34)
     (hgn : σ (.n v% "g_zc_n") = gen ^ n) {S : KeccakState}
-    (ht : RunOf σ (vRun v% "nxt[0]@2" 13) S) :
+    (ht : RunOf σ (vRun v% "nxt[0]@2" 12) S) :
     σ (.n v% "bus_target@3") = σ (.n v% "challenge@1") ^ 0 * σ (.n v% "bus_table_total[0]") +
       σ (.n v% "challenge@1") ^ 1 * σ (.n v% "bus_table_total[1]") +
       σ (.n v% "challenge@1") ^ 2 * σ (.n v% "bus_table_total[2]") ∧
@@ -180,7 +180,7 @@ theorem vt_zc_run {rd : Reader} {σ : Val} (h : VtH rd σ) {n : ℕ} (hn : n < 3
   have a1929 := h.atomAt (pos% «verify_tables» "bus_target@3")
       (.add (.n v% "bus_target@3") (.n v% "bus_target@2") (.n v% "bus_target@3~0")) (by decide +kernel)
   have hadr := h.atomAt (pos% «verify_tables» "s47.i0:fs_store.s1#0")
-      (.frameAddr (.n v% "s47.i0:fs_store.s1#0") (vRun v% "nxt[0]@2" 13)) (by decide +kernel)
+      (.frameAddr (.n v% "s47.i0:fs_store.s1#0") (vRun v% "nxt[0]@2" 12)) (by decide +kernel)
   have a1932 := h.atomAt (pos% «verify_tables» "s47.i0:fs_store.s1#0" + 1)
       (.load (.n v% "s47.i0:fs_store.s1#0") (.n v% "zc_rounds") 0) (by decide +kernel)
   have a1933 := h.atomAt (pos% «verify_tables» "s48#0") (.const (.n v% "s48#0") (word 64 0)) (by decide +kernel)

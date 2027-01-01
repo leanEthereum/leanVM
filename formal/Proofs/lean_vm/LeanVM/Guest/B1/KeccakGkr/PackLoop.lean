@@ -32,7 +32,7 @@ import LeanVM.Guest.B1.Tables.Perms
 «keccak_layer__L0_loop0»`: the same body but for the self-call's name, `pack8T`). At `x = g^j` it
 reads the record `rounds·x` (`RoundRec`: a pointer to the carried state, a cursor and a claim), the
 eight coordinates `prev_point[8j ..]` (`prev_point·x⁸`), runs eight equality-mode rounds (`eqRound`,
-a round each `packRoundT`: its permutation on the five words loaded through the pointer, then on
+a round each `packRoundT`: its permutation on the four words loaded through the pointer, then on
 the run before), stores their challenges at `point[8j ..]` and writes the record `rounds·x·g`, its
 pointer the last run's address (`PackStep`). `for x1 in mul_range(1, rem_g)` (`fn%
 «keccak_layer__L1_loop1»`, `fn% «keccak_layer__L0_loop1»`, `packRemT`, parameters `[x1, rem_g,
@@ -107,18 +107,18 @@ def rate2 (b z : ℕ) : List V := rateIns 2 [.n (b + 7), .n (b + 9), .n (b + 16)
 
 /-- Round `q` reads its coordinate and two coefficients, then `pre` (the first round's loads through
 the record's pointer and the padding run), permutes into the run from `c`, takes its challenge at
-`c + 15` (`challengeT`), stores it and the next normalized claim. -/
+`c + 14` (`challengeT`), stores it and the next normalized claim. -/
 def packRoundT (pp cu pt : V) (q b c : ℕ) (pre : List Stmt) (cap : List V) (z : ℕ) (cl : V) :
     List Stmt :=
   [.atom (.load (.n b) pp q)] ⧺ fsNextT cu (2 * q) (b + 1) ⧺ fsNextT cu (2 * q + 1) (b + 10) ⧺
-    pre ⧺ [permA (rate2 b z ++ cap) (vRun c 13)] ⧺ challengeT (.n c) (.n (c + 1)) (c + 13) ⧺
-  [.atom (.load (.n (c + 15)) pt q), .atom (.add (.n (c + 16)) (.n b) (.n (c + 15))),
-    .atom (.mul (.n (c + 17)) (.n (c + 16)) (.n (b + 1))),
-    .atom (.add (.n (c + 18)) cl (.n (c + 17))),
-    .atom (.mul (.n (c + 19)) (.n (c + 15)) (.n (c + 15))),
-    .atom (.add (.n (c + 20)) (.n b) (.n (c + 19))),
-    .atom (.mul (.n (c + 21)) (.n (c + 20)) (.n (b + 10))),
-    .atom (.add (.n (c + 22)) (.n (c + 18)) (.n (c + 21)))]
+    pre ⧺ [permA (rate2 b z ++ cap) (vRun c 12)] ⧺ challengeT (.n c) (.n (c + 1)) (c + 12) ⧺
+  [.atom (.load (.n (c + 14)) pt q), .atom (.add (.n (c + 15)) (.n b) (.n (c + 14))),
+    .atom (.mul (.n (c + 16)) (.n (c + 15)) (.n (b + 1))),
+    .atom (.add (.n (c + 17)) cl (.n (c + 16))),
+    .atom (.mul (.n (c + 18)) (.n (c + 14)) (.n (c + 14))),
+    .atom (.add (.n (c + 19)) (.n b) (.n (c + 18))),
+    .atom (.mul (.n (c + 20)) (.n (c + 19)) (.n (b + 10))),
+    .atom (.add (.n (c + 21)) (.n (c + 17)) (.n (c + 20)))]
 
 theorem fsNextT_atoms (cu : V) (off b : ℕ) : AllAtoms (fsNextT cu off b) := by
   intro s hs
@@ -146,17 +146,17 @@ theorem sq2_run {b z c d : ℕ} {cap : List V} {S : KeccakState}
     (p1 : FsPackOk σ (.n (b + 1)) (b + 1 + 1) dsObserve)
     (p2 : FsPackOk σ (.n (b + 10)) (b + 10 + 1) dsObserve) (hz : σ (.n z) = 0)
     (hc : CapV σ cap S)
-    (hk : (Atom.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags).Holds rd σ)
+    (hk : (Atom.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags).Holds rd σ)
     (hch : ChallengeOk σ (.n c) (.n (c + 1)) d) :
     σ (.n (d + 2)) = ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))] dsObserve).squeeze.1 ∧
-      RunOf σ (vRun c 13) ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))]
+      RunOf σ (vRun c 12) ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))]
         dsObserve).squeeze.2.state ∧
       ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))] dsObserve).squeeze.2.pend = [] := by
   have habs : (⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))] dsObserve =
       ⟨S, [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)]⟩ := by
     rw [absorbAll_short _ _ _ (by simp)]
     rfl
-  have hcl := permV_cells (by simp [rate2, rateIns, hc.length]) hk
+  have hcl := Tables.rate_limb2 (by simp [rate2, rateIns]) hc.length hk
   have e1 := fsPackT_cells p1 (hcl _ (by simp [rate2, rateIns]))
   have e2 := fsPackT_cells p2 (hcl _ (by simp [rate2, rateIns]))
   simp only [Prod.ext_iff] at e1 e2
@@ -173,12 +173,12 @@ after are `eqRound`'s. -/
 theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List V} {z : ℕ}
     {cl : V} (H : ∀ a, Stmt.atom a ∈ packRoundT pp cu pt q b c pre cap z cl → a.Holds rd σ) :
     LoadHolds rd (σ pp) q (σ (.n b)) ∧ LoadHolds rd (σ cu) (2 * q) (σ (.n (b + 1))) ∧
-      LoadHolds rd (σ cu) (2 * q + 1) (σ (.n (b + 10))) ∧ LoadHolds rd (σ pt) q (σ (.n (c + 15))) ∧
+      LoadHolds rd (σ cu) (2 * q + 1) (σ (.n (b + 10))) ∧ LoadHolds rd (σ pt) q (σ (.n (c + 14))) ∧
       (σ (.n z) = 0 → ∀ S, CapV σ cap S →
-        σ (.n (c + 15)) = (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).1 ∧
-        σ (.n (c + 22)) =
+        σ (.n (c + 14)) = (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).1 ∧
+        σ (.n (c + 21)) =
           (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).2.1 ∧
-        RunOf σ (vRun c 13)
+        RunOf σ (vRun c 12)
           (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).2.2.state ∧
         (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).2.2.pend = []) := by
   have m1 : ∀ a, Stmt.atom a ∈ fsNextT cu (2 * q) (b + 1) → a.Holds rd σ := fun a ha ↦
@@ -187,25 +187,31 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
   have m2 : ∀ a, Stmt.atom a ∈ fsNextT cu (2 * q + 1) (b + 10) → a.Holds rd σ := fun a ha ↦
     H a (by simp only [packRoundT, List.mem_append]; exact Or.inl (Or.inl (Or.inl (Or.inl
       (Or.inr ha)))))
-  have mc : ∀ a, Stmt.atom a ∈ challengeT (.n c) (.n (c + 1)) (c + 13) → a.Holds rd σ := fun a ha ↦
+  have mc : ∀ a, Stmt.atom a ∈ challengeT (.n c) (.n (c + 1)) (c + 12) → a.Holds rd σ := fun a ha ↦
     H a (by simp only [packRoundT, List.mem_append]; exact Or.inl (Or.inr ha))
-  have hk := H (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags) (by simp [packRoundT, permA])
+  have hk := H (.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags) (by simp [packRoundT, permA])
   have l0 : LoadHolds rd (σ pp) q (σ (.n b)) := H (.load (.n b) pp q) (by simp [packRoundT])
   obtain ⟨l1, p1⟩ := fsNextT_facts m1
   obtain ⟨l2, p2⟩ := fsNextT_facts m2
   have hch := challengeT_facts mc
-  have l3 : LoadHolds rd (σ pt) q (σ (.n (c + 15))) := H (.load (.n (c + 15)) pt q) (by simp [packRoundT])
-  have e16 : σ (.n (c + 16)) = σ (.n b) + σ (.n (c + 15)) := H (.add (.n (c + 16)) (.n b) (.n (c + 15))) (by simp [packRoundT])
-  have e17 : σ (.n (c + 17)) = σ (.n (c + 16)) * σ (.n (b + 1)) := H (.mul (.n (c + 17)) (.n (c + 16)) (.n (b + 1))) (by simp [packRoundT])
-  have e18 : σ (.n (c + 18)) = σ cl + σ (.n (c + 17)) := H (.add (.n (c + 18)) cl (.n (c + 17))) (by simp [packRoundT])
-  have e19 : σ (.n (c + 19)) = σ (.n (c + 15)) * σ (.n (c + 15)) := H (.mul (.n (c + 19)) (.n (c + 15)) (.n (c + 15))) (by simp [packRoundT])
-  have e20 : σ (.n (c + 20)) = σ (.n b) + σ (.n (c + 19)) := H (.add (.n (c + 20)) (.n b) (.n (c + 19))) (by simp [packRoundT])
-  have e21 : σ (.n (c + 21)) = σ (.n (c + 20)) * σ (.n (b + 10)) := H (.mul (.n (c + 21)) (.n (c + 20)) (.n (b + 10))) (by simp [packRoundT])
-  have e22 : σ (.n (c + 22)) = σ (.n (c + 18)) + σ (.n (c + 21)) := H (.add (.n (c + 22)) (.n (c + 18)) (.n (c + 21))) (by simp [packRoundT])
+  have l3 : LoadHolds rd (σ pt) q (σ (.n (c + 14))) := H (.load (.n (c + 14)) pt q) (by simp [packRoundT])
+  have e16 : σ (.n (c + 15)) = σ (.n b) + σ (.n (c + 14)) := H (.add (.n (c + 15)) (.n b) (.n (c + 14)))
+      (by simp [packRoundT])
+  have e17 : σ (.n (c + 16)) = σ (.n (c + 15)) * σ (.n (b + 1)) := H (.mul (.n (c + 16)) (.n (c + 15)) (.n (b + 1)))
+      (by simp [packRoundT])
+  have e18 : σ (.n (c + 17)) = σ cl + σ (.n (c + 16)) := H (.add (.n (c + 17)) cl (.n (c + 16))) (by simp [packRoundT])
+  have e19 : σ (.n (c + 18)) = σ (.n (c + 14)) * σ (.n (c + 14)) := H (.mul (.n (c + 18)) (.n (c + 14))
+      (.n (c + 14))) (by simp [packRoundT])
+  have e20 : σ (.n (c + 19)) = σ (.n b) + σ (.n (c + 18)) := H (.add (.n (c + 19)) (.n b) (.n (c + 18)))
+      (by simp [packRoundT])
+  have e21 : σ (.n (c + 20)) = σ (.n (c + 19)) * σ (.n (b + 10)) := H (.mul (.n (c + 20)) (.n (c + 19))
+      (.n (b + 10))) (by simp [packRoundT])
+  have e22 : σ (.n (c + 21)) = σ (.n (c + 17)) + σ (.n (c + 20)) := H (.add (.n (c + 21)) (.n (c + 17))
+      (.n (c + 20))) (by simp [packRoundT])
   refine ⟨l0, l1, l2, l3, fun hz S hc ↦ ?_⟩
   obtain ⟨q1, q2, q3⟩ := sq2_run (by simpa [Nat.add_assoc] using p1)
     (by simpa [Nat.add_assoc] using p2) hz hc hk hch
-  replace q1 : σ (.n (c + 15)) = _ := q1
+  replace q1 : σ (.n (c + 14)) = _ := q1
   simp only [eqRound]
   refine ⟨q1, ?_, q2, q3⟩
   rw [e22, e21, e20, e19, e18, e17, e16, ← q1]
@@ -213,24 +219,24 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
 /-! ## The eight-round loop -/
 
 /-- Round `q`'s first value. -/
-def pkB (q : ℕ) : ℕ := if q = 0 then 17 else 27 + 42 * q
+def pkB (q : ℕ) : ℕ := if q = 0 then 17 else 25 + 41 * q
 
 /-- Round `q`'s permutation outputs. -/
-def pkC (q : ℕ) : ℕ := 46 + 42 * q
+def pkC (q : ℕ) : ℕ := 44 + 41 * q
 
 /-- The claim round `q` reads. -/
-def pkCl (q : ℕ) : ℕ := if q = 0 then 16 else pkC (q - 1) + 22
+def pkCl (q : ℕ) : ℕ := if q = 0 then 16 else pkC (q - 1) + 21
 
 /-- The loads through the record's pointer (`14`) and the padding run, round `0`'s. -/
-def pkPre (q : ℕ) : List Stmt := if q = 0 then stLoadT (.n 14) 36 ⧺ padRunT 41 else []
+def pkPre (q : ℕ) : List Stmt := if q = 0 then stLoadT (.n 14) 36 ⧺ padRunT 40 else []
 
-/-- The capacity round `q` reads: the loaded words, then the run before's cells `8..12`. -/
-def pkCap (q : ℕ) : List V := if q = 0 then vRun 36 5 else vRun (pkC (q - 1) + 8) 5
+/-- The capacity round `q` reads: the loaded words, then the run before's cells `8..11`. -/
+def pkCap (q : ℕ) : List V := if q = 0 then vRun 36 4 else vRun (pkC (q - 1) + 8) 4
 
 /-- Round `q` of the eight-round loop: the coordinates at `pp` (value `9`), the cursor (`15`),
-the challenges at `pt` (`13`), the zeros `42`, `43`. -/
+the challenges at `pt` (`13`), the zero `41`. -/
 def pkRound (q : ℕ) : List Stmt :=
-  packRoundT (.n 9) (.n 15) (.n 13) q (pkB q) (pkC q) (pkPre q) (pkCap q) 42 (.n (pkCl q))
+  packRoundT (.n 9) (.n 15) (.n 13) q (pkB q) (pkC q) (pkPre q) (pkCap q) 41 (.n (pkCl q))
 
 /-- The first value of the run that the pack loop hands on, its eighth round's. -/
 def pkRunV : ℕ := valf% «keccak_layer» «_loop0» "run"
@@ -253,13 +259,13 @@ def pk8Rounds : List Stmt := ((List.range 8).map pkRound).flatten
 
 /-- The next record written (the last run's address), the counter's step. -/
 def pk8Tail : List Stmt :=
-  [addrT 363 (vRun lit% pkRunV 13), .atom (.load (.n 363) (.n 5) 1),
-    .atom (.const (.n 364) (word 65536 0)),
-    .atom (.mul (.n 365) (.n 15) (.n 364)), .atom (.load (.n 365) (.n 5) 12),
-    .atom (.load (.n 362) (.n 5) 23),
-    .atom (.const (.n 366) (word 2 0)), .atom (.mul (.n 367) (.n 0) (.n 366)),
-    .atom (.add (.n 368) (.n 367) (.n 1)), .atom (.const (.n 369) (word 2 0)),
-    .atom (.mul (.n 370) (.n 0) (.n 369))]
+  [addrT 353 (vRun lit% pkRunV 12), .atom (.load (.n 353) (.n 5) 1),
+    .atom (.const (.n 354) (word 65536 0)),
+    .atom (.mul (.n 355) (.n 15) (.n 354)), .atom (.load (.n 355) (.n 5) 12),
+    .atom (.load (.n 352) (.n 5) 23),
+    .atom (.const (.n 356) (word 2 0)), .atom (.mul (.n 357) (.n 0) (.n 356)),
+    .atom (.add (.n 358) (.n 357) (.n 1)), .atom (.const (.n 359) (word 2 0)),
+    .atom (.mul (.n 360) (.n 0) (.n 359))]
 
 /-- The loop body's atoms. -/
 def pack8Pre : List Stmt := pk8Head ⧺ pk8Rounds ⧺ pk8Tail
@@ -268,33 +274,33 @@ theorem pack8Pre_atoms : pack8Pre.all isAtom = true := by decide +kernel
 
 /-- The loop body, the self-call named `name`. -/
 def pack8T (name : FnId) : List Stmt :=
-  pack8Pre ⧺ [.callIf (.n 368) name [.n 370, .n 1, .n 2, .n 3, .n 4], .ret []]
+  pack8Pre ⧺ [.callIf (.n 358) name [.n 360, .n 1, .n 2, .n 3, .n 4], .ret []]
 
 /-- The remainder loop's atoms (parameters `[x1, rem_g, rem_rounds, rem_prev, rem_point]`): one
 round on the record `rounds·x` (`5`), its coordinate at `rem_prev·x`. -/
 def packRemPre : List Stmt :=
   [.atom (.mul (.n 5) (.n 2) (.n 0)), .atom (.mul (.n 6) (.n 3) (.n 0)),
     .atom (.load (.n 7) (.n 6) 0), .atom (.load (.n 8) (.n 5) 0), .atom (.load (.n 9) (.n 5) 11)] ⧺
-    fsNextT (.n 9) 0 10 ⧺ fsNextT (.n 9) 1 19 ⧺ stLoadT (.n 8) 28 ⧺ padRunT 33 ⧺
-    [permA (rate2 9 34 ++ vRun 28 5) (vRun lit% remRunV 13)] ⧺ challengeT (.n lit% remRunV) (.n 39) 51 ⧺
-    [.atom (.mul (.n 54) (.n 4) (.n 0)), .atom (.load (.n 53) (.n 54) 0),
-      .atom (.add (.n 55) (.n 7) (.n 53)), addrT 56 (vRun lit% remRunV 13),
-      .atom (.load (.n 56) (.n 5) 1),
-      .atom (.const (.n 57) (word 4 0)), .atom (.mul (.n 58) (.n 9) (.n 57)),
-      .atom (.load (.n 58) (.n 5) 12), .atom (.load (.n 59) (.n 5) 22),
-      .atom (.mul (.n 60) (.n 55) (.n 10)), .atom (.add (.n 61) (.n 59) (.n 60)),
-      .atom (.mul (.n 62) (.n 53) (.n 53)), .atom (.add (.n 63) (.n 7) (.n 62)),
-      .atom (.mul (.n 64) (.n 63) (.n 19)), .atom (.add (.n 65) (.n 61) (.n 64)),
-      .atom (.load (.n 65) (.n 5) 23),
-      .atom (.const (.n 66) (word 2 0)), .atom (.mul (.n 67) (.n 0) (.n 66)),
-      .atom (.add (.n 68) (.n 67) (.n 1)), .atom (.const (.n 69) (word 2 0)),
-      .atom (.mul (.n 70) (.n 0) (.n 69))]
+    fsNextT (.n 9) 0 10 ⧺ fsNextT (.n 9) 1 19 ⧺ stLoadT (.n 8) 28 ⧺ padRunT 32 ⧺
+    [permA (rate2 9 33 ++ vRun 28 4) (vRun lit% remRunV 12)] ⧺ challengeT (.n lit% remRunV) (.n 37) 48 ⧺
+    [.atom (.mul (.n 51) (.n 4) (.n 0)), .atom (.load (.n 50) (.n 51) 0),
+      .atom (.add (.n 52) (.n 7) (.n 50)), addrT 53 (vRun lit% remRunV 12),
+      .atom (.load (.n 53) (.n 5) 1),
+      .atom (.const (.n 54) (word 4 0)), .atom (.mul (.n 55) (.n 9) (.n 54)),
+      .atom (.load (.n 55) (.n 5) 12), .atom (.load (.n 56) (.n 5) 22),
+      .atom (.mul (.n 57) (.n 52) (.n 10)), .atom (.add (.n 58) (.n 56) (.n 57)),
+      .atom (.mul (.n 59) (.n 50) (.n 50)), .atom (.add (.n 60) (.n 7) (.n 59)),
+      .atom (.mul (.n 61) (.n 60) (.n 19)), .atom (.add (.n 62) (.n 58) (.n 61)),
+      .atom (.load (.n 62) (.n 5) 23),
+      .atom (.const (.n 63) (word 2 0)), .atom (.mul (.n 64) (.n 0) (.n 63)),
+      .atom (.add (.n 65) (.n 64) (.n 1)), .atom (.const (.n 66) (word 2 0)),
+      .atom (.mul (.n 67) (.n 0) (.n 66))]
 
 theorem packRemPre_atoms : packRemPre.all isAtom = true := by decide +kernel
 
 /-- The remainder loop's body, the self-call named `name`. -/
 def packRemT (name : FnId) : List Stmt :=
-  packRemPre ⧺ [.callIf (.n 68) name [.n 70, .n 1, .n 2, .n 3, .n 4], .ret []]
+  packRemPre ⧺ [.callIf (.n 65) name [.n 67, .n 1, .n 2, .n 3, .n 4], .ret []]
 
 /-- The two helpers' names, by `keccak_layer` specialization: the eight-round loop. -/
 def packLoopName : ℕ → FnId
@@ -407,7 +413,7 @@ theorem pk8_mem_round {q : ℕ} (hq : q < 8) {a : Atom} (ha : Stmt.atom a ∈ pk
   List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatten.2 ⟨pkRound q, List.mem_map.2 ⟨q, List.mem_range.2 hq, rfl⟩, ha⟩))
 
-theorem pkCl_succ (q : ℕ) : pkCl (q + 1) = pkC q + 22 := by simp [pkCl]
+theorem pkCl_succ (q : ℕ) : pkCl (q + 1) = pkC q + 21 := by simp [pkCl]
 
 /-- **The eight-round loop's step**: at depth `d + 1` and `x`, an iteration's meaning, and the
 call at `x·g` one level shallower unless `x·g = step_g`. -/
@@ -435,19 +441,19 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
   simp only [pk8Head, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, Atom.Holds,
     Stmt.atom.injEq, forall_eq] at HH
   have ⟨e5, e6, e7, e8, e9, e10, e11, e12, e13, L14, L15, L16⟩ := HH
-  have hA := HT (.frameAddr (.n 363) (vRun lit% pkRunV 13)) (by simp [pk8Tail, addrT])
-  have S363 : LoadHolds rd (σ (.n 5)) 1 (σ (.n 363)) := HT (.load (.n 363) (.n 5) 1) (by simp [pk8Tail])
-  have e364 : σ (.n 364) = word 65536 0 := HT (.const (.n 364) (word 65536 0)) (by simp [pk8Tail])
-  have e365 : σ (.n 365) = σ (.n 15) * σ (.n 364) := HT (.mul (.n 365) (.n 15) (.n 364)) (by simp [pk8Tail])
-  have S365 : LoadHolds rd (σ (.n 5)) 12 (σ (.n 365)) := HT (.load (.n 365) (.n 5) 12) (by simp [pk8Tail])
-  have S362 : LoadHolds rd (σ (.n 5)) 23 (σ (.n 362)) := HT (.load (.n 362) (.n 5) 23) (by simp [pk8Tail])
-  have e366 : σ (.n 366) = word 2 0 := HT (.const (.n 366) (word 2 0)) (by simp [pk8Tail])
-  have e367 : σ (.n 367) = σ (.n 0) * σ (.n 366) := HT (.mul (.n 367) (.n 0) (.n 366)) (by simp [pk8Tail])
-  have e368 : σ (.n 368) = σ (.n 367) + σ (.n 1) := HT (.add (.n 368) (.n 367) (.n 1)) (by simp [pk8Tail])
-  have e369 : σ (.n 369) = word 2 0 := HT (.const (.n 369) (word 2 0)) (by simp [pk8Tail])
-  have e370 : σ (.n 370) = σ (.n 0) * σ (.n 369) := HT (.mul (.n 370) (.n 0) (.n 369)) (by simp [pk8Tail])
-  have hz : σ (.n 42) = 0 :=
-    HR 0 (by omega) (.const (.n 42) 0) (by simp [pkRound, packRoundT, pkPre, padRunT])
+  have hA := HT (.frameAddr (.n 353) (vRun lit% pkRunV 12)) (by simp [pk8Tail, addrT])
+  have S353 : LoadHolds rd (σ (.n 5)) 1 (σ (.n 353)) := HT (.load (.n 353) (.n 5) 1) (by simp [pk8Tail])
+  have e354 : σ (.n 354) = word 65536 0 := HT (.const (.n 354) (word 65536 0)) (by simp [pk8Tail])
+  have e355 : σ (.n 355) = σ (.n 15) * σ (.n 354) := HT (.mul (.n 355) (.n 15) (.n 354)) (by simp [pk8Tail])
+  have S355 : LoadHolds rd (σ (.n 5)) 12 (σ (.n 355)) := HT (.load (.n 355) (.n 5) 12) (by simp [pk8Tail])
+  have S352 : LoadHolds rd (σ (.n 5)) 23 (σ (.n 352)) := HT (.load (.n 352) (.n 5) 23) (by simp [pk8Tail])
+  have e356 : σ (.n 356) = word 2 0 := HT (.const (.n 356) (word 2 0)) (by simp [pk8Tail])
+  have e357 : σ (.n 357) = σ (.n 0) * σ (.n 356) := HT (.mul (.n 357) (.n 0) (.n 356)) (by simp [pk8Tail])
+  have e358 : σ (.n 358) = σ (.n 357) + σ (.n 1) := HT (.add (.n 358) (.n 357) (.n 1)) (by simp [pk8Tail])
+  have e359 : σ (.n 359) = word 2 0 := HT (.const (.n 359) (word 2 0)) (by simp [pk8Tail])
+  have e360 : σ (.n 360) = σ (.n 0) * σ (.n 359) := HT (.mul (.n 360) (.n 0) (.n 359)) (by simp [pk8Tail])
+  have hz : σ (.n 41) = 0 :=
+    HR 0 (by omega) (.const (.n 41) 0) (by simp [pkRound, packRoundT, pkPre, padRunT])
   have hst : StLoadOk rd σ (.n 14) 36 := fun j hj ↦ by
     exact HR 0 (by omega) (.load (.n (36 + j)) (.n 14) (8 + j))
       (by interval_cases j <;> simp [pkRound, packRoundT, pkPre, stLoadT])
@@ -457,10 +463,10 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
   let R : ℕ → E := fun q ↦ σ (.n (pkB q))
   let G1 : ℕ → E := fun q ↦ σ (.n (pkB q + 1))
   let G2 : ℕ → E := fun q ↦ σ (.n (pkB q + 10))
-  let CH : ℕ → E := fun q ↦ σ (.n (pkC q + 15))
+  let CH : ℕ → E := fun q ↦ σ (.n (pkC q + 14))
   let CL : ℕ → E := fun q ↦ σ (.n (pkCl q))
   let Inv : ℕ → KeccakState → Prop := fun q S ↦
-    if q = 0 then CapV σ (vRun 36 5) S else RunOf σ (vRun (pkC (q - 1)) 13) S
+    if q = 0 then CapV σ (vRun 36 4) S else RunOf σ (vRun (pkC (q - 1)) 12) S
   refine ⟨⟨σ (.n 14), σ (.n 15), CL 0, (List.range' 0 8).map R,
     (List.range' 0 8).map fun q ↦ (G1 q, G2 q), ?_, by simp, by simp, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [← e5]
@@ -480,8 +486,8 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
         exact ⟨by simpa using h1, by simpa using h2⟩
     simpa using this
   · rw [← e5]
-    rw [e365, e364, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)] at S365
-    simpa [krCap] using S365
+    rw [e355, e354, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)] at S355
+    simpa [krCap] using S355
   · intro S hS
     have h0 : Inv 0 S := by simpa [Inv] using capV_of_load hst hS
     obtain ⟨S', hrun, hS'⟩ := packRunF_chain R G1 G2 CH CL Inv 8 0 S h0 fun q hq S hI ↦ by
@@ -489,28 +495,28 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
       have hcap : CapV σ (pkCap q) S := by
         rcases Nat.eq_zero_or_pos q with rfl | hq0
         · simpa [Inv, pkCap] using hI
-        · have : RunOf σ (vRun (pkC (q - 1)) 13) S := by simpa [Inv, show q ≠ 0 by omega] using hI
+        · have : RunOf σ (vRun (pkC (q - 1)) 12) S := by simpa [Inv, show q ≠ 0 by omega] using hI
           simpa [pkCap, show q ≠ 0 by omega] using (runOf_vRun this).2.2
       obtain ⟨c1, c2, c3, c4⟩ := (F q hq).2.2.2.2 hz S hcap
       refine ⟨c1, ?_, by simpa [Inv] using c3, c4⟩
       simpa [CL, pkCl_succ] using c2
     rw [hrun]
     simp only
-    refine ⟨S', rfl, ?_, σ (.n 363), ?_, ?_⟩
+    refine ⟨S', rfl, ?_, σ (.n 353), ?_, ?_⟩
     · intro k hk
       simp only [List.length_map, List.length_range'] at hk
       have := (F k hk).2.2.2.1
       rw [e13, hx12] at this
       simpa [CH] using this
-    · have hr : RunOf σ (vRun lit% pkRunV 13) S' := by simpa [Inv, pkC] using hS'
+    · have hr : RunOf σ (vRun lit% pkRunV 12) S' := by simpa [Inv, pkC] using hS'
       exact addrT_stateAt (by simp) hA hr
     · rw [← e5]
-      refine ⟨S363, ?_, by simpa [CL, pkCl, pkC, krCap] using S362⟩
-      rw [e365, e364, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)] at S365
-      simpa [krCap] using S365
+      refine ⟨S353, ?_, by simpa [CL, pkCl, pkC, krCap] using S352⟩
+      rw [e355, e354, show (65536 : ℕ) = 2 ^ 16 from rfl, word_two_pow (by decide)] at S355
+      simpa [krCap] using S355
   · intro hne
-    have e : σ (.n 368) = σ (.n 0) * gen + σ (.n 1) := by rw [e368, e367, e366, word_gen]
-    have e' : σ (.n 370) = σ (.n 0) * gen := by rw [e370, e369, word_gen]
+    have e : σ (.n 358) = σ (.n 0) * gen + σ (.n 1) := by rw [e358, e357, e356, word_gen]
+    have e' : σ (.n 360) = σ (.n 0) * gen := by rw [e360, e359, word_gen]
     have := hcall (by rw [e]; exact hne)
     simpa [e'] using this
 
@@ -542,38 +548,38 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
   have n2 := fsNextT_facts (cu := .n 9) (off := 1) (b := 19) fun a ha ↦
     H a (by simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl
       (Or.inr ha))))))
-  have hch := challengeT_facts (s0 := .n lit% remRunV) (s1 := .n 39) (b := 51) fun a ha ↦
+  have hch := challengeT_facts (s0 := .n lit% remRunV) (s1 := .n 37) (b := 48) fun a ha ↦
     H a (by simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inr ha))
   have hst : StLoadOk rd σ (.n 8) 28 := fun j hj ↦ by
     exact H (.load (.n (28 + j)) (.n 8) (8 + j)) (by interval_cases j <;> simp [packRemPre, stLoadT])
-  have hz : σ (.n 34) = 0 := H (.const (.n 34) 0) (by simp [packRemPre, padRunT])
-  have hk := H (.keccak (rate2 9 34 ++ vRun 28 5) (vRun lit% remRunV 13) fsFlags)
+  have hz : σ (.n 33) = 0 := H (.const (.n 33) 0) (by simp [packRemPre, padRunT])
+  have hk := H (.keccak (rate2 9 33 ++ vRun 28 4) (vRun lit% remRunV 12) fsFlags)
     (by simp [packRemPre, permA])
-  have e54 : σ (.n 54) = σ (.n 4) * σ (.n 0) := H (.mul (.n 54) (.n 4) (.n 0)) (by simp [packRemPre])
-  have L53 : LoadHolds rd (σ (.n 54)) 0 (σ (.n 53)) := H (.load (.n 53) (.n 54) 0) (by simp [packRemPre])
-  have e55 : σ (.n 55) = σ (.n 7) + σ (.n 53) := H (.add (.n 55) (.n 7) (.n 53)) (by simp [packRemPre])
-  have hA := H (.frameAddr (.n 56) (vRun lit% remRunV 13)) (by simp [packRemPre, addrT])
-  have L56 : LoadHolds rd (σ (.n 5)) 1 (σ (.n 56)) := H (.load (.n 56) (.n 5) 1) (by simp [packRemPre])
-  have e57 : σ (.n 57) = word 4 0 := H (.const (.n 57) (word 4 0)) (by simp [packRemPre])
-  have e58 : σ (.n 58) = σ (.n 9) * σ (.n 57) := H (.mul (.n 58) (.n 9) (.n 57)) (by simp [packRemPre])
-  have L58 : LoadHolds rd (σ (.n 5)) 12 (σ (.n 58)) := H (.load (.n 58) (.n 5) 12) (by simp [packRemPre])
-  have L59 : LoadHolds rd (σ (.n 5)) 22 (σ (.n 59)) := H (.load (.n 59) (.n 5) 22) (by simp [packRemPre])
-  have e60 : σ (.n 60) = σ (.n 55) * σ (.n 10) := H (.mul (.n 60) (.n 55) (.n 10)) (by simp [packRemPre])
-  have e61 : σ (.n 61) = σ (.n 59) + σ (.n 60) := H (.add (.n 61) (.n 59) (.n 60)) (by simp [packRemPre])
-  have e62 : σ (.n 62) = σ (.n 53) * σ (.n 53) := H (.mul (.n 62) (.n 53) (.n 53)) (by simp [packRemPre])
-  have e63 : σ (.n 63) = σ (.n 7) + σ (.n 62) := H (.add (.n 63) (.n 7) (.n 62)) (by simp [packRemPre])
-  have e64 : σ (.n 64) = σ (.n 63) * σ (.n 19) := H (.mul (.n 64) (.n 63) (.n 19)) (by simp [packRemPre])
-  have e65 : σ (.n 65) = σ (.n 61) + σ (.n 64) := H (.add (.n 65) (.n 61) (.n 64)) (by simp [packRemPre])
-  have L65 : LoadHolds rd (σ (.n 5)) 23 (σ (.n 65)) := H (.load (.n 65) (.n 5) 23) (by simp [packRemPre])
+  have e51 : σ (.n 51) = σ (.n 4) * σ (.n 0) := H (.mul (.n 51) (.n 4) (.n 0)) (by simp [packRemPre])
+  have L50 : LoadHolds rd (σ (.n 51)) 0 (σ (.n 50)) := H (.load (.n 50) (.n 51) 0) (by simp [packRemPre])
+  have e52 : σ (.n 52) = σ (.n 7) + σ (.n 50) := H (.add (.n 52) (.n 7) (.n 50)) (by simp [packRemPre])
+  have hA := H (.frameAddr (.n 53) (vRun lit% remRunV 12)) (by simp [packRemPre, addrT])
+  have L53 : LoadHolds rd (σ (.n 5)) 1 (σ (.n 53)) := H (.load (.n 53) (.n 5) 1) (by simp [packRemPre])
+  have e54 : σ (.n 54) = word 4 0 := H (.const (.n 54) (word 4 0)) (by simp [packRemPre])
+  have e55 : σ (.n 55) = σ (.n 9) * σ (.n 54) := H (.mul (.n 55) (.n 9) (.n 54)) (by simp [packRemPre])
+  have L55 : LoadHolds rd (σ (.n 5)) 12 (σ (.n 55)) := H (.load (.n 55) (.n 5) 12) (by simp [packRemPre])
+  have L56 : LoadHolds rd (σ (.n 5)) 22 (σ (.n 56)) := H (.load (.n 56) (.n 5) 22) (by simp [packRemPre])
+  have e57 : σ (.n 57) = σ (.n 52) * σ (.n 10) := H (.mul (.n 57) (.n 52) (.n 10)) (by simp [packRemPre])
+  have e58 : σ (.n 58) = σ (.n 56) + σ (.n 57) := H (.add (.n 58) (.n 56) (.n 57)) (by simp [packRemPre])
+  have e59 : σ (.n 59) = σ (.n 50) * σ (.n 50) := H (.mul (.n 59) (.n 50) (.n 50)) (by simp [packRemPre])
+  have e60 : σ (.n 60) = σ (.n 7) + σ (.n 59) := H (.add (.n 60) (.n 7) (.n 59)) (by simp [packRemPre])
+  have e61 : σ (.n 61) = σ (.n 60) * σ (.n 19) := H (.mul (.n 61) (.n 60) (.n 19)) (by simp [packRemPre])
+  have e62 : σ (.n 62) = σ (.n 58) + σ (.n 61) := H (.add (.n 62) (.n 58) (.n 61)) (by simp [packRemPre])
+  have L62 : LoadHolds rd (σ (.n 5)) 23 (σ (.n 62)) := H (.load (.n 62) (.n 5) 23) (by simp [packRemPre])
+  have e63 : σ (.n 63) = word 2 0 := H (.const (.n 63) (word 2 0)) (by simp [packRemPre])
+  have e64 : σ (.n 64) = σ (.n 0) * σ (.n 63) := H (.mul (.n 64) (.n 0) (.n 63)) (by simp [packRemPre])
+  have e65 : σ (.n 65) = σ (.n 64) + σ (.n 1) := H (.add (.n 65) (.n 64) (.n 1)) (by simp [packRemPre])
   have e66 : σ (.n 66) = word 2 0 := H (.const (.n 66) (word 2 0)) (by simp [packRemPre])
   have e67 : σ (.n 67) = σ (.n 0) * σ (.n 66) := H (.mul (.n 67) (.n 0) (.n 66)) (by simp [packRemPre])
-  have e68 : σ (.n 68) = σ (.n 67) + σ (.n 1) := H (.add (.n 68) (.n 67) (.n 1)) (by simp [packRemPre])
-  have e69 : σ (.n 69) = word 2 0 := H (.const (.n 69) (word 2 0)) (by simp [packRemPre])
-  have e70 : σ (.n 70) = σ (.n 0) * σ (.n 69) := H (.mul (.n 70) (.n 0) (.n 69)) (by simp [packRemPre])
-  refine ⟨⟨σ (.n 8), σ (.n 9), σ (.n 59), [σ (.n 7)], [(σ (.n 10), σ (.n 19))], ?_, rfl, rfl,
+  refine ⟨⟨σ (.n 8), σ (.n 9), σ (.n 56), [σ (.n 7)], [(σ (.n 10), σ (.n 19))], ?_, rfl, rfl,
     ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [← e5]
-    exact ⟨L8, L9, L59⟩
+    exact ⟨L8, L9, L56⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     interval_cases k
@@ -585,31 +591,31 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
     · exact n1.1
     · exact n2.1
   · rw [← e5]
-    rw [e58, e57, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)] at L58
-    simpa [krCap] using L58
+    rw [e55, e54, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)] at L55
+    simpa [krCap] using L55
   · intro S hS
     obtain ⟨q1, q2, q3⟩ := sq2_run (b := 9) (by simpa using n1.2) (by simpa using n2.2) hz
       (capV_of_load hst hS) hk hch
-    replace q1 : σ (.n 53) = _ := q1
-    have hrun : packRunF [σ (.n 7)] [(σ (.n 10), σ (.n 19))] (σ (.n 59)) ⟨S, []⟩ =
-        ((σ (.n 65), [σ (.n 53)]),
+    replace q1 : σ (.n 50) = _ := q1
+    have hrun : packRunF [σ (.n 7)] [(σ (.n 10), σ (.n 19))] (σ (.n 56)) ⟨S, []⟩ =
+        ((σ (.n 62), [σ (.n 50)]),
           ((⟨S, []⟩ : Fs).absorbAll [σ (.n 10), σ (.n 19)] dsObserve).squeeze.2) := by
       rw [packRunF_cons]
       simp only [eqRound, packRunF, ← q1]
-      rw [e65, e64, e63, e62, e61, e60, e55]
+      rw [e62, e61, e60, e59, e58, e57, e52]
     rw [hrun]
-    refine ⟨_, Fs.eq_of_pend q3, ?_, σ (.n 56), addrT_stateAt (by simp) hA q2, ?_⟩
+    refine ⟨_, Fs.eq_of_pend q3, ?_, σ (.n 53), addrT_stateAt (by simp) hA q2, ?_⟩
     · intro k hk
       simp only [List.length_cons, List.length_nil] at hk
       interval_cases k
-      rw [← e54]; exact L53
+      rw [← e51]; exact L50
     · rw [← e5]
-      refine ⟨L56, ?_, L65⟩
-      rw [e58, e57, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)] at L58
-      simpa [krCap] using L58
+      refine ⟨L53, ?_, L62⟩
+      rw [e55, e54, show (4 : ℕ) = 2 ^ 2 from rfl, word_two_pow (by decide)] at L55
+      simpa [krCap] using L55
   · intro hne
-    have e : σ (.n 68) = σ (.n 0) * gen + σ (.n 1) := by rw [e68, e67, e66, word_gen]
-    have e' : σ (.n 70) = σ (.n 0) * gen := by rw [e70, e69, word_gen]
+    have e : σ (.n 65) = σ (.n 0) * gen + σ (.n 1) := by rw [e65, e64, e63, word_gen]
+    have e' : σ (.n 67) = σ (.n 0) * gen := by rw [e67, e66, word_gen]
     have := hcall (by rw [e]; exact hne)
     simpa [e'] using this
 

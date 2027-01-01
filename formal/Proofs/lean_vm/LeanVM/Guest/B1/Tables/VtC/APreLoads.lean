@@ -191,7 +191,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
   · simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (List.mem_append_left _ (List.mem_cons_self (a := (B.fsE, cellsList S₀))))
-        13 (by simp [cellsList])
+        12 (by simp [cellsList])
       exact ⟨q', h1, by rw [h2, p 0 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.cur, H.curW) (by simp [VtHonest.linL])) 6
         (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, List.length_singleton]; omega)

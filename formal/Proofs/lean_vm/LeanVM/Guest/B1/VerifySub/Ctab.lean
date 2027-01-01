@@ -54,15 +54,15 @@ theorem loads_map {p : ℕ} (f : ℕ → ℕ) : ∀ (l : List ℕ) {nx : Prop},
       · exact li
       · exact hl x hx, hn⟩
 
-theorem vsMapPrev_succ (n : ℕ) : vsMapPrev (n + 1) = v% "map_run[1]" + 17 * n + 8 := by
+theorem vsMapPrev_succ (n : ℕ) : vsMapPrev (n + 1) = v% "map_run[1]" + 16 * n + 8 := by
   simp only [vsMapPrev, Nat.add_one_ne_zero, ↓reduceIte]; omega
 
-/-- **The fifteen squeezes**: after `n` of them from the state `N` whose cells `8 .. 12` are at
+/-- **The fifteen squeezes**: after `n` of them from the state `N` whose cells `8 .. 11` are at
 `map_cap`, the next squeeze reads the state of the `n`, squeeze `i` the challenge `i + 1`. -/
 theorem maps_loop (hz : PadRunOk σ 7) {N : KeccakState} (hc :
-    (vRun v% "map_cap" 5).map σ = capOf N) :
+    (vRun v% "map_cap" 4).map σ = capOf N) :
     ∀ (n : ℕ) {nx : Prop}, Stmt.HoldsList C rd σ ((List.range n).flatMap vsMapSqz) nx kret →
-      (vRun (vsMapPrev n) 5).map σ = capOf ((⟨N, []⟩ : Fs).squeezeN n).2.state ∧
+      (vRun (vsMapPrev n) 4).map σ = capOf ((⟨N, []⟩ : Fs).squeezeN n).2.state ∧
         (∀ i < n, σ (.n (vsCh (i + 1))) = ((⟨N, []⟩ : Fs).squeezeN n).1.getD i 0) ∧ nx := by
   intro n
   induction n with
@@ -78,7 +78,7 @@ theorem maps_loop (hz : PadRunOk σ 7) {N : KeccakState} (hc :
     simp only [Atom.Holds] at hcp
     set T := ((⟨N, []⟩ : Fs).squeezeN n).2 with hT
     have hTp : T = ⟨T.state, []⟩ := vs_fs_eta (vs_squeezeN_pend n _ rfl)
-    have hr : RunOf σ (vRun (v% "map_run[1]" + 17 * n) 13) (⟨T.state, []⟩ : Fs).perm :=
+    have hr : RunOf σ (vRun (v% "map_run[1]" + 16 * n) 12) (⟨T.state, []⟩ : Fs).perm :=
       permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map hz, hcn]) hp
     have hsq : (⟨N, []⟩ : Fs).squeezeN (n + 1) =
         (((⟨N, []⟩ : Fs).squeezeN n).1 ++ [challengeOf (⟨T.state, []⟩ : Fs).perm],
@@ -87,10 +87,10 @@ theorem maps_loop (hz : PadRunOk σ 7) {N : KeccakState} (hc :
       rfl
     have hlen : ((⟨N, []⟩ : Fs).squeezeN n).1.length = n := vs_squeezeN_length n _
     have hcv : σ (.n (vsCh (n + 1))) = challengeOf (⟨T.state, []⟩ : Fs).perm := by
-      rw [show v% "map_run[1][1]" + 17 * n = v% "map_run[1]" + 17 * n + 1 by ring] at hch
+      rw [show v% "map_run[1][1]" + 16 * n = v% "map_run[1]" + 16 * n + 1 by ring] at hch
       have := Tables.runOf_challenge hr hch
-      rw [show vsCh (n + 1) = v% "map_ch[1]" + 17 * n by simp [vsCh]; omega, hcp]
-      rwa [show v% "map_ch[1]~0" + 17 * n + 2 = v% "map_ch[1]~2" + 17 * n by ring] at this
+      rw [show vsCh (n + 1) = v% "map_ch[1]" + 16 * n by simp [vsCh]; omega, hcp]
+      rwa [show v% "map_ch[1]~0" + 16 * n + 2 = v% "map_ch[1]~2" + 16 * n by ring] at this
     refine ⟨?_, fun i hi ↦ ?_, hn⟩
     · rw [hsq, vsMapPrev_succ, ← Tables.vRun_drop8, hr.cap_eq (by simp)]
     · rw [hsq]
@@ -101,7 +101,7 @@ theorem maps_loop (hz : PadRunOk σ 7) {N : KeccakState} (hc :
 
 /-- **The ring map's challenges**: from the sponge `s` whose first squeeze `verify_keccak` returns
 (`map_first`, copied as the first challenge) with a pointer `sp` naming the state it leaves,
-`ringSwitch` returns the target and weight of the sixteen challenges stored at `map_challenges`, and the cells `8 .. 12`
+`ringSwitch` returns the target and weight of the sixteen challenges stored at `map_challenges`, and the cells `8 .. 11`
 of the state it leaves are at `lambda_cap`. -/
 theorem vsMapsT_holds (hz : PadRunOk σ 7) {s : Fs} (ht : PtrOf rd (σ (.n v% "sp")) s.squeeze.2.state)
     (h586 : σ (.n v% "map_first") = s.squeeze.1) (h : Stmt.HoldsList C rd σ vsMapsT next kret) :
@@ -111,7 +111,7 @@ theorem vsMapsT_holds (hz : PadRunOk σ 7) {s : Fs} (ht : PtrOf rd (σ (.n v% "s
         (ringTarget sl (chs.take ringMapWidth) (chs.drop ringMapWidth),
           fun r ↦ ringWeight point r
             (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth))) ⟨S', []⟩) ∧
-      (vRun v% "lambda_cap" 5).map σ = capOf S' ∧ next := by
+      (vRun v% "lambda_cap" 4).map σ = capOf S' ∧ next := by
   simp only [vsMapsT, holdsList_append] at h
   obtain ⟨c587, h⟩ := holds_atom1.1 h
   simp only [Atom.Holds] at c587

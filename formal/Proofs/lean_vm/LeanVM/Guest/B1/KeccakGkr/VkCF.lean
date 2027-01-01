@@ -41,7 +41,7 @@ variable {C : CallRel} {rd : Reader} {w : ℕ → E} {σ : Val}
 def firstReads : List Atom :=
   .load (.n v% "seg_w[0]~0") (.n v% "segment") 0 :: ((List.range 16).map fun i ↦ .load (.n (v% "inst_w" + i))
       (.n v% "inst_tree") (14 + i)) ++
-    eqtreeReads (.n v% "rho") (.n v% "inst_tree") 0 97 4
+    eqtreeReads (.n v% "rho") (.n v% "inst_tree") 0 v% "inst_tree~0" 4
 
 theorem first_st : noneIn firstReads vkSt = true := by decide +kernel
 

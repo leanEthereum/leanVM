@@ -229,8 +229,8 @@ end LayerData
 
 /-- A run of a loop's body fits its frame. -/
 theorem runFit {f : FnId} {fn : Fn} (hrf : Lift.RunsFit fs cert) (hf : coreProgram.find? f = some fn)
-    {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ fn.body) : cert f (.n r) + 13 ≤ fs f := by
-  rw [vRun_13] at h
+    {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ fn.body) : cert f (.n r) + 12 ≤ fs f := by
+  rw [vRun_12] at h
   have := hrf f fn hf _ _ _ (mem_blockAtoms h)
   simpa using this
 
@@ -252,17 +252,17 @@ theorem remLoop_exactOk (first : ℕ) : ExactOk (remLoopName first) := by
   · exact .free layer1_loop1_exactFree
   · exact .free layer0_loop1_exactFree
 
-theorem pack8_run : Stmt.atom (.frameAddr (.n 363) (vRun lit% pkRunV 13)) ∈ pack8Pre := by
+theorem pack8_run : Stmt.atom (.frameAddr (.n 353) (vRun lit% pkRunV 12)) ∈ pack8Pre := by
   simp [pack8Pre, pk8Tail, addrT]
 
-theorem packRem_run : Stmt.atom (.frameAddr (.n 56) (vRun lit% remRunV 13)) ∈ packRemPre := by
+theorem packRem_run : Stmt.atom (.frameAddr (.n 53) (vRun lit% remRunV 12)) ∈ packRemPre := by
   simp [packRemPre, addrT]
 
-theorem pack8_kernel : pack8Pre.filterMap Main.Stmt.addrS = [(.n 363, .n lit% pkRunV)] ∧
+theorem pack8_kernel : pack8Pre.filterMap Main.Stmt.addrS = [(.n 353, .n lit% pkRunV)] ∧
     pack8Pre.filterMap Main.Stmt.allocSz = [] ∧ pack8Pre.all noLoadIte = true := by
   decide +kernel
 
-theorem packRem_kernel : packRemPre.filterMap Main.Stmt.addrS = [(.n 56, .n lit% remRunV)] ∧
+theorem packRem_kernel : packRemPre.filterMap Main.Stmt.addrS = [(.n 53, .n lit% remRunV)] ∧
     packRemPre.filterMap Main.Stmt.allocSz = [] ∧ packRemPre.all noLoadIte = true := by
   decide +kernel
 
@@ -270,7 +270,7 @@ theorem packRem_kernel : packRemPre.filterMap Main.Stmt.addrS = [(.n 56, .n lit%
 challenges. -/
 def pack8LoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 5) && [0, 11, 22, 1, 12, 23].contains q.2) ||
-    (decide (q.1 = .n 14) && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n 9) && decide (q.2 < 8)) ||
+    (decide (q.1 = .n 14) && decide (8 ≤ q.2 ∧ q.2 < 12)) || (decide (q.1 = .n 9) && decide (q.2 < 8)) ||
     (decide (q.1 = .n 15) && decide (q.2 < 16)) || (decide (q.1 = .n 13) && decide (q.2 < 8))
 
 theorem pack8_loads : (pack8Pre.filterMap Stmt.loadS).all pack8LoadOk = true := by decide +kernel
@@ -278,8 +278,8 @@ theorem pack8_loads : (pack8Pre.filterMap Stmt.loadS).all pack8LoadOk = true := 
 /-- The remainder loop's loads. -/
 def packRemLoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 5) && [0, 11, 22, 1, 12, 23].contains q.2) ||
-    (decide (q.1 = .n 8) && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n 6) && decide (q.2 = 0)) ||
-    (decide (q.1 = .n 9) && decide (q.2 < 2)) || (decide (q.1 = .n 54) && decide (q.2 = 0))
+    (decide (q.1 = .n 8) && decide (8 ≤ q.2 ∧ q.2 < 12)) || (decide (q.1 = .n 6) && decide (q.2 = 0)) ||
+    (decide (q.1 = .n 9) && decide (q.2 < 2)) || (decide (q.1 = .n 51) && decide (q.2 = 0))
 
 theorem packRem_loads : (packRemPre.filterMap Stmt.loadS).all packRemLoadOk = true := by decide +kernel
 
@@ -313,8 +313,8 @@ theorem pack8_it (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
     (a fp : ℕ) {rd : Reader} (hL : MemL rd (D.packLin first fs cert f lit% pkRunV rb bpp bcur b 0 (D.y / 8) k a fp))
     (hR : ReadsAt rd (ptr (fp + cert f (.n lit% pkRunV))) (cellsList (D.run first (D.recK (0 + (k + 1)))).2.state)) :
     ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ (D.y / 8), ptr rb, ptr bpp, ptr b] ∧
-      (∀ x, Stmt.atom x ∈ pack8Pre → x.Holds rd σ) ∧ σ (.n 368) = gen ^ k * gen + gen ^ (D.y / 8) ∧
-      σ (.n 370) = gen ^ k * gen ∧ σ (.n 363) = ptr (fp + cert f (.n lit% pkRunV)) ∧
+      (∀ x, Stmt.atom x ∈ pack8Pre → x.Holds rd σ) ∧ σ (.n 358) = gen ^ k * gen + gen ^ (D.y / 8) ∧
+      σ (.n 360) = gen ^ k * gen ∧ σ (.n 353) = ptr (fp + cert f (.n lit% pkRunV)) ∧
       ∀ q ∈ pack8Pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
         (RegionL (D.packLin first fs cert f lit% pkRunV rb bpp bcur b 0 (D.y / 8) k a fp) i ∨
           RegionL [(fp + cert f (.n lit% pkRunV), cellsList (D.run first (D.recK (0 + (k + 1)))).2.state)] i) := by
@@ -329,7 +329,7 @@ theorem pack8_it (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
   rw [e1] at hs
   obtain ⟨σ, hp, hall, v6, v10, v14, l15, l16, v244, v249, v251⟩ :=
     pack8Block_complete (N := gen ^ (D.y / 8))
-      (fun i ↦ if i = 363 then ptr (fp + cert f (.n lit% pkRunV)) else 0) (by simp) hs
+      (fun i ↦ if i = 353 then ptr (fp + cert f (.n lit% pkRunV)) else 0) (by simp) hs
   have e15 : σ (.n 14) = ptr a := by rw [← e0]; exact loadHolds_unique l15 r0.1
   have hk0 : D.recK k = 8 * k := by unfold recK; split <;> omega
   have e16 : σ (.n 15) = ptr bcur * gen ^ (47 + 16 * k) := by
@@ -367,8 +367,8 @@ theorem packRem_it (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
       (cellsList (D.run first (D.recK (D.y / 8 + (k + 1)))).2.state)) :
     ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ (D.y % 8), ptr rb * gen ^ (D.y / 8),
         ptr bpp * (gen ^ (D.y / 8)) ^ 8, ptr b * (gen ^ (D.y / 8)) ^ 8] ∧
-      (∀ x, Stmt.atom x ∈ packRemPre → x.Holds rd σ) ∧ σ (.n 68) = gen ^ k * gen + gen ^ (D.y % 8) ∧
-      σ (.n 70) = gen ^ k * gen ∧ σ (.n 56) = ptr (fp + cert f (.n lit% remRunV)) ∧
+      (∀ x, Stmt.atom x ∈ packRemPre → x.Holds rd σ) ∧ σ (.n 65) = gen ^ k * gen + gen ^ (D.y % 8) ∧
+      σ (.n 67) = gen ^ k * gen ∧ σ (.n 53) = ptr (fp + cert f (.n lit% remRunV)) ∧
       ∀ q ∈ packRemPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
         (RegionL (D.packLin first fs cert f lit% remRunV rb bpp bcur b (D.y / 8) (D.y % 8) k a fp) i ∨
           RegionL [(fp + cert f (.n lit% remRunV),
@@ -384,7 +384,7 @@ theorem packRem_it (hpl : D.product.length = 47) (hpm : D.packMsgs.length = D.y)
   rw [e1] at hs
   obtain ⟨σ, hp, hall, v6, v7, v40, l9, l10, v42, v54, v56⟩ :=
     packRemBlock_complete (N := gen ^ (D.y % 8))
-      (fun i ↦ if i = 56 then ptr (fp + cert f (.n lit% remRunV)) else 0) (by simp) hs
+      (fun i ↦ if i = 53 then ptr (fp + cert f (.n lit% remRunV)) else 0) (by simp) hs
   have hrx : ptr rb * gen ^ (D.y / 8) * gen ^ k = ptr rb * gen ^ (D.y / 8 + k) := by
     rw [mul_assoc, ← pow_add]
   rw [hrx] at l9 l10 v6
@@ -437,7 +437,7 @@ theorem packLoop_completeAtFBT {first : ℕ} (hf : first < 2) (hrf : Lift.RunsFi
       (D.y / 8 * fs (packLoopName first) + fs (tailKey (packLoopName first))) := by
   obtain ⟨fn, hfind, hbody, hpar⟩ := find_pack8 hf
   obtain ⟨ha, hal, hnl⟩ := pack8_kernel
-  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (packLoop_loop hf) κ (c0 := 368) (cx := 370)
+  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (packLoop_loop hf) κ (c0 := 358) (cx := 360)
     (by rw [hbody]; rfl) hpar (allAtoms_of_all pack8Pre_atoms) pack8_run ha hal hnl
     (runFit hrf hfind (by rw [hbody]; exact List.mem_append_left _ pack8_run)) (m := D.y / 8) (by omega)
     (ptr rb) (ptr bpp) (ptr b) (fun k ↦ (D.run first (D.recK (0 + k))).2.state)
@@ -462,7 +462,7 @@ theorem remLoop_completeAtFBT {first : ℕ} (hf : first < 2) (hrf : Lift.RunsFit
       (D.y % 8 * fs (remLoopName first) + fs (tailKey (remLoopName first))) := by
   obtain ⟨fn, hfind, hbody, hpar⟩ := find_packRem hf
   obtain ⟨ha, hal, hnl⟩ := packRem_kernel
-  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (remLoop_loop hf) κ (c0 := 68) (cx := 70)
+  have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hfind (remLoop_loop hf) κ (c0 := 65) (cx := 67)
     (by rw [hbody]; rfl) hpar (allAtoms_of_all packRemPre_atoms) packRem_run ha hal hnl
     (runFit hrf hfind (by rw [hbody]; exact List.mem_append_left _ packRem_run)) (m := D.y % 8) (by omega)
     (ptr rb * gen ^ (D.y / 8)) (ptr bpp * (gen ^ (D.y / 8)) ^ 8) (ptr b * (gen ^ (D.y / 8)) ^ 8)
