@@ -97,23 +97,23 @@ theorem rowSends_mk {Row : TypeMap} [ProvableType Row] (c : GeneralFormalCircuit
 
 /-! ## The `KECCAK` row -/
 
-/-- A `KECCAK` row's read `j < 26` as a gated read: its gate, its address, its count and its
+/-- A `KECCAK` row's read `j < 24` as a gated read: its gate, its address, its count and its
 limbs. -/
-def keccakGatedRead (r : KeccakRow K) (j : Fin 26) : K × K × K × Vector K 3 :=
+def keccakGatedRead (r : KeccakRow K) (j : Fin 24) : K × K × K × Vector K 3 :=
   (keccakGate id r j, keccakAddr id r j, r.cnt[j],
     #v[keccakLimb id r j 0, keccakLimb id r j 1, keccakLimb id r j 2])
 
-private theorem finRange_26 : List.finRange 26 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
-    15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25] := rfl
+private theorem finRange_24 : List.finRange 24 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+    15, 16, 17, 18, 19, 20, 21, 22, 23] := rfl
 
 /-- **The interactions of the `KECCAK` row circuit**, as `((channel name, message), multiplicity)`,
-in closed form: the state step and the bytecode read, then its twenty-six gated reads. -/
+in closed form: the state step and the bytecode read, then its twenty-four gated reads. -/
 theorem keccak_interactions (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
     (hx : eval env x = r) :
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ ((i.channel.name, i.msg), i.mult)) =
         (sendsOf r.pc r.fp ⟨g * r.pc, r.fp⟩ r.rbc r.entry []).map (·, 1) ++
-          gatedInteractions ((List.finRange 26).map (keccakGatedRead r)) := by
+          gatedInteractions ((List.finRange 24).map (keccakGatedRead r)) := by
   have hgate := eval_keccakGate env x
   have haddr := eval_keccakAddr env x
   have hlimb := eval_keccakLimb env x
@@ -124,7 +124,7 @@ theorem keccak_interactions (x : Var KeccakRow K) (env : Environment K) (n : ℕ
     bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
     memMsg_toArray, bytecodeMsg_toArray, hgate, haddr, hlimb,
     -BitVec.reduceNeg]
-  simp only [finRange_26, sendsOf, KeccakRow.entry, gatedInteractions, keccakGatedRead, memMsgOf,
+  simp only [finRange_24, sendsOf, KeccakRow.entry, gatedInteractions, keccakGatedRead, memMsgOf,
     bcMsgOf, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.map_cons, List.map_nil,
     List.cons_append, List.nil_append, gatedCount, Fin.getElem_fin, Vector.getElem_mk,
     List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ, Vector.getElem_map]
@@ -136,7 +136,7 @@ theorem keccak_sends_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (
     (((keccakTable.main x).operations n).interactionValues env).map
       (fun i ↦ (i.channel.name, i.msg)) =
         sendsOf r.pc r.fp ⟨g * r.pc, r.fp⟩ r.rbc r.entry [] ++
-          gatedSends ((List.finRange 26).map (keccakGatedRead r)) := by
+          gatedSends ((List.finRange 24).map (keccakGatedRead r)) := by
   have h := congrArg (List.map Prod.fst) (keccak_interactions x env n r hx)
   rw [List.map_map, List.map_append, gatedInteractions_map_fst, List.map_map] at h
   exact h.trans (congrArg (· ++ _) (List.map_id _))

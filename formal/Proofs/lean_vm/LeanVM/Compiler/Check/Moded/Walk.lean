@@ -411,7 +411,7 @@ def oDer (S o1 o2 o3 : ℕ) : R :=
   chk (bit S o1) (ife (bit S o3) (oSt n st cs o1 o2) (oRd E n st cs S o1 o2 o3))
 def oKec (S o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ) (f : KeccakFlags) : R :=
   chk (bit S o0 &. bit S o1 &. bit S o2 &. bit S o3 &. bit S o4 &. bit S o5 &. bit S o6 &. bit S o7 &. bit S o8 &.
-      runIn S o9 4) (natSeqK (keccakOutCount f) fun c => fS n st cs (insRun S out c))
+      runIn S o9 3) (natSeqK (keccakOutCount f) fun c => fS n st cs (insRun S out c))
 
 /-- `opAt`. -/
 def opK (o : LOp) : R :=

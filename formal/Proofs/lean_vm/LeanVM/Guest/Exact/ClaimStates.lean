@@ -19,7 +19,7 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # The claim digests, exact
 
-`claim_list_chain`, `child_claim_list_mono` and `child_claim_list_any` write thirteen zeros at `S`, then run two loops
+`claim_list_chain`, `child_claim_list_mono` and `child_claim_list_any` write twelve zeros at `S`, then run two loops
 over states and a last block, each continuing where the one before stopped:
 
 * `__loop0` from `S` over `n₀` iterations, `__loop1` from `S·n₀^K` over `n₁`, the last block from `S·n₀^K·n₁^K`

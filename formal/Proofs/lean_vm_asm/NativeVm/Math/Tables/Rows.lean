@@ -17,7 +17,7 @@ namespace NativeVm.Math.Tables
 open NativeVm.Model LeanVM.Parameters
 
 /-- The tables' widths (`tableWidths`). -/
-def widths : List Nat := [15, 15, 8, 13, 14, 191]
+def widths : List Nat := [15, 15, 8, 13, 14, 187]
 
 theorem tablesW_size : tablesW.size = 6 := by
   rw [← Array.length_toList, tablesW_toList]; rfl

@@ -295,7 +295,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
   have eRdi2 : reg st2.data .rdi = reg m0 .rdi := (hm2.regs .rdi _ hrdi2).trans (eval_ptr rfl)
   simp only [PcOk] at hpc2
   rw [cond_b1 _ (ldc st1.data 0 (hsm hd1) (i := 9) (by decide) hin.workCount)] at hpc2
-  by_cases hwc : a.workCount.toBitVec.toNat < 133000
+  by_cases hwc : a.workCount.toBitVec.toNat < 129000
   · simp only [decide_eq_true hwc, ↓reduceIte] at hpc2
     have hnc : ¬ Checks a bytes.length words.length := fun h ↦ by
       have := h.1.2.2
