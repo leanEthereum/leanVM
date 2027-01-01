@@ -31,10 +31,10 @@ open LeanVM NativeVm.Model NativeVm.Equiv LeanVM.Parameters LeanVM.Protocol.Veri
 /-! ## The columns -/
 
 /-- A stacked global column: not a `KECCAK` virtual column. -/
-def isBlockF (c : Nat) : Bool := decide (c < 71 ∨ 233 ≤ c)
+def isBlockF (c : Nat) : Bool := decide (c < 71 ∨ lit% (71 + keccakOutputWords + keccakInputWords) ≤ c)
 
 /-- A `KECCAK` virtual column. -/
-def virtualF (c : Nat) : Bool := decide (71 ≤ c ∧ c < 233)
+def virtualF (c : Nat) : Bool := decide (71 ≤ c ∧ c < lit% (71 + keccakOutputWords + keccakInputWords))
 
 theorem keccakVirtual_eq : ∀ c < lit% columnCount, decide (c ∈ keccakVirtualColumns) = virtualF c := by
   decide +kernel
