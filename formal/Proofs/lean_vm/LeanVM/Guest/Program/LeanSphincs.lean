@@ -111,7 +111,7 @@ guest_fn spLayer (c0 t signed ctr : Word) : Word := do
   let mut encoded : FW := 0
   for i in [0:SP_V] do
     if i = 32 then
-      noChain
+      noChain  -- two runs of chained `match`es
     vm_match log digits[i] into e = [_]
       for v < SP_CHAIN_LENGTH =>
         spDigit c t stream starts encoded i v e

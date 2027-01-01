@@ -97,7 +97,7 @@ inline_fn verifyLeanXmss (signer : Word) : Unit := do
   let mut encoded : FW := 0
   for g in [0:V_CHAINS / DIGIT_GROUP] do
     if g = 16 then
-      noChain
+      noChain  -- two runs of chained `match`es
     vm_match log groups[g] into sums = [_, _]
       for v < DIGIT_GROUPS =>
         lxGroup c tc stream starts powers digitProduct encoded g v sums
