@@ -3443,7 +3443,6 @@ main_loop2	s3#3	0	b42ddb9022f2	bd5f5bf1a61d
 main_loop2	s3#4	0	5d1110535df0	2314a332caac
 main_loop2	xd	0	d76c7f65f70a	e994f0e66f31
 main_loop3	bound	0	17a5f29a100f	6e4f0a3eaaac
-main_loop3	groups[0]	0	4a06ffdeb2ba	cd6df562f1e5
 main_loop3	h[0]	0	6933d3b7e912	a3f83b0c4d5c
 main_loop3	his[0]	0	7f49d0ec078e	2424ab7e4641
 main_loop3	idx	0	6e4f0a3eaaac	ca340aaea598
@@ -3452,7 +3451,6 @@ main_loop3	lx_table	0	e994f0e66f31	7aaea9f26757
 main_loop3	mark	0	d2fbc4ff8fd8	57e648aee530
 main_loop3	mark~0	0	ca340aaea598	6933d3b7e912
 main_loop3	q[0]	0	890034c24e81	3ccdf485e452
-main_loop3	rnd[0]	0	57e648aee530	7b2d8ca8679d
 main_loop3	s1#0	2	e81debcedad5	d2fbc4ff8fd8
 main_loop3	s1#1	3	e81debcedad5	d2fbc4ff8fd8
 main_loop3	s1#2	4	e81debcedad5	d2fbc4ff8fd8
@@ -3462,11 +3460,7 @@ main_loop3	s5#1	0	6c696abf07c6	5d1110535df0
 main_loop3	s5#2	0	b8e9372f933e	01b0d7253a9e
 main_loop3	s5#3	0	b42ddb9022f2	b5fc50867b2e
 main_loop3	s5#4	0	5d1110535df0	ee8f8609581b
-main_loop3	sib[0]	0	f442ac4cd549	321684c815b1
 main_loop3	slot	0	7aaea9f26757	e0819aa5f52e
-main_loop3	starts[0]	0	6bcc5b515771	ba41a9049537
-main_loop3	stream[0]	0	4c88849d64bf	d78f6beded80
-main_loop3	windows[0]	0	c38e6770fa50	90cae3dae6f3
 main_loop3	xi	0	d76c7f65f70a	e994f0e66f31
 main_loop4	bound	0	17a5f29a100f	e994f0e66f31:1/3
 main_loop4	fq[0]@1	0	232aeab61834	65c25f6ca6ce:0/17
