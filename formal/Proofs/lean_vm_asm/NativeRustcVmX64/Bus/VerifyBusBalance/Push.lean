@@ -59,7 +59,7 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
     ((hm.regs .rdi _ hdi).trans (eval_loc _)) ((hm.regs .rsi _ hsi).trans hBus)
     ((hm.regs .rdx _ hdx).trans hSc) (congrArg BitVec.toNat (hm.regs .rcx _ hcx))
     (hm.regs .r8 _ h8)
-    (congrArg BitVec.toNat (hm.regs .r9 _ h9)) fun m fm ho hF ht hsame hke hregs ↦ ?_
+    ((congrArg BitVec.toNat (hm.regs .r9 _ h9)).trans side0_len.symm) fun m fm ho hF ht hsame hke hregs ↦ ?_
   change OptEWAt m.dmem (loc m0 152) (some (acc0 L pub w beta pt tv mem value).2) at ho
   change FormsAt m.dmem (reg m0 .rcx) (acc0 L pub w beta pt tv mem value).1 at hF
   change FitsUpTo (acc0 L pub w beta pt tv mem value).1 1 at ht
