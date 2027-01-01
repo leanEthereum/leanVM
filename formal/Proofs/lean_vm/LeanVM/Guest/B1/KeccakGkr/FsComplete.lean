@@ -93,7 +93,7 @@ theorem cells0_of {rate cap : List V} {T : KeccakState} (hr : rate.length = 8)
 
 /-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once the words it reads are as layout
 `0` says: the evaluator computes its outputs from them. -/
-theorem keccakA_complete {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+theorem keccakA_complete {ins outs : List V} (hi : ins.length = 12) (ho : outs.length = 12)
     (hg : Good rd S w σ (.keccak ins outs fsFlags)) (he : Cells0 (ins.map σ)) :
     (Atom.keccak ins outs fsFlags).Holds rd σ := by
   obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := ins.map σ)

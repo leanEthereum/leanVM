@@ -54,7 +54,7 @@ def slResB (a : Atom) : Bool :=
   slRdB a || match a with
     | .load d p off => vEqb p (.n v% "slices") && decide (off < 64) && vEqb d (.n (slB v% "slice" off))
     | .keccak ins outs f => decide (f = fsFlags) && (List.range 16).any fun g ↦
-        vsEqb ins (slCells v% "slice" g ++ slCap v% "slice" g) && vsEqb outs (vRun (slP v% "slice" g) 13)
+        vsEqb ins (slCells v% "slice" g ++ slCap v% "slice" g) && vsEqb outs (vRun (slP v% "slice" g) 12)
     | _ => false
 
 theorem sl_ker : slSec.all isAtom = true ∧ (resid (atomsL slSec)).all slResB = true := by
@@ -85,7 +85,7 @@ theorem slSec_fsNext {z : ℕ} (hz : z < 64) : ∀ s ∈ fsNextT (.n v% "slot_cu
 
 /-- Group `g`'s permutation is in the section. -/
 theorem slSec_perm {g : ℕ} (hg : g < 16) : permA (slCells v% "slice" g ++ slCap v% "slice" g)
-    (vRun (slP v% "slice" g) 13) ∈ slSec := by
+    (vRun (slP v% "slice" g) 12) ∈ slSec := by
   simp only [slSec, slicesT, List.mem_flatten, List.mem_map, List.mem_range]
   exact ⟨_, ⟨g, hg, rfl⟩, List.mem_append_right _ (List.mem_singleton.mpr rfl)⟩
 
@@ -101,7 +101,7 @@ theorem slices_completeS {St : List Atom}
     (hp : PtrAt rd (σ (.n v% "slot_fs")) S) (hdst : ∀ z < 64, LoadHolds rd (σ (.n v% "slices")) z (sl.getD z 0)) :
     (∀ z < 64, σ (.n (slB v% "slice" z)) = sl.getD z 0) ∧
       ((⟨S, []⟩ : Fs).absorbAll sl dsObserve).pend.length = rateScalars ∧
-      RunOf σ (vRun (slP v% "slice" 15) 13) ((⟨S, []⟩ : Fs).absorbAll sl dsObserve).perm ∧
+      RunOf σ (vRun (slP v% "slice" 15) 12) ((⟨S, []⟩ : Fs).absorbAll sl dsObserve).perm ∧
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ slSec next kret := by
   obtain ⟨kA, kR⟩ := sl_ker
   have kRd : ∀ {d p : V} {off : ℕ}, .load d p off ∈ atomsL slSec → slRdB (.load d p off) = true →
@@ -116,16 +116,16 @@ theorem slices_completeS {St : List Atom}
   have cL : ∀ z < 64, (σ (.n (slB v% "slice" z + 6))).limb 2 = 0 ∧ (σ (.n (slB v% "slice" z + 8))).limb 2 = 0 :=
     fun z hz ↦ fsPack_cells_limb2 (x := .n (slB v% "slice" z)) (b := slB v% "slice" z + 1) (t := dsObserve) (by simp)
       fun s hs ↦ hg s (slSec_fsNext hz s (List.mem_cons_of_mem _ hs))
-  have hcap0 : CapV σ (vRun v% "slice_cap" 5) S := by
+  have hcap0 : CapV σ (vRun v% "slice_cap" 4) S := by
     refine List.ext_getElem (by simp [length_capOf]) fun j h1 h2 ↦ ?_
     simp only [List.length_map, length_vRun] at h1
     rw [List.getElem_map, getElem_vRun, ← List.getD_eq_getElem _ 0 h2]
     exact load_val (w := w) (hg (.atom _) (mem_of_any (sl_ld0 j h1)))
       (kRd (mem_atomsL.mpr (mem_of_any (sl_ld0 j h1))) (by simp [slRdB, vEqb]; omega)) (hp j h1)
   have KH : ∀ g < 16, ∃ X, CapV σ (slCap v% "slice" g) X ∧
-      (Atom.keccak (slCells v% "slice" g ++ slCap v% "slice" g) (vRun (slP v% "slice" g) 13) fsFlags).Holds rd σ := by
+      (Atom.keccak (slCells v% "slice" g ++ slCap v% "slice" g) (vRun (slP v% "slice" g) 12) fsFlags).Holds rd σ := by
     have KC : ∀ g < 16, ∀ {X}, CapV σ (slCap v% "slice" g) X →
-        (Atom.keccak (slCells v% "slice" g ++ slCap v% "slice" g) (vRun (slP v% "slice" g) 13) fsFlags).Holds rd σ :=
+        (Atom.keccak (slCells v% "slice" g ++ slCap v% "slice" g) (vRun (slP v% "slice" g) 12) fsFlags).Holds rd σ :=
       fun g h16 X hc ↦ by
         refine keccakA_complete (S := St) (slIns_length v% "slice" g) (by simp) (hg _ (slSec_perm h16))
           (cells0_of (by simp [slCells, List.range_succ]) (fun v hv ↦ ?_) hc)
@@ -193,7 +193,7 @@ theorem slices_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     (hp : PtrAt rd (σ (.n v% "slot_fs")) S) (hdst : ∀ z < 64, LoadHolds rd (σ (.n v% "slices")) z (sl.getD z 0)) :
     (∀ z < 64, σ (.n (slB v% "slice" z)) = sl.getD z 0) ∧
       ((⟨S, []⟩ : Fs).absorbAll sl dsObserve).pend.length = rateScalars ∧
-      RunOf σ (vRun (slP v% "slice" 15) 13) ((⟨S, []⟩ : Fs).absorbAll sl dsObserve).perm ∧
+      RunOf σ (vRun (slP v% "slice" 15) 12) ((⟨S, []⟩ : Fs).absorbAll sl dsObserve).perm ∧
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ slSec next kret :=
   slices_completeS sl_st hσ hg hslL hcur hp hdst
 

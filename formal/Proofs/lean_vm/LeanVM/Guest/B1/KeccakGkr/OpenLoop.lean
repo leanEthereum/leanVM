@@ -57,10 +57,10 @@ def openLoopT : List Stmt :=
     .atom (.mul (.n 8) (.n 7) (.n 0)), .atom (.mul (.n 9) (.n 2) (.n 8)),
     .atom (.load (.n 10) (.n 9) 0), .atom (.load (.n 11) (.n 9) 1)] ⧺
   fsNextT (.n 11) 0 12 ⧺ fsNextT (.n 11) 1 21 ⧺ stLoadT (.n 10) 30 ⧺ padRunT 35 ⧺
-  [permA (openRate ++ vRun 30 5) (vRun 40 13)] ⧺ challengeT (.n 40) (.n 41) 53 ⧺
+  [permA (openRate ++ vRun 30 4) (vRun 40 12)] ⧺ challengeT (.n 40) (.n 41) 53 ⧺
   [.atom (.mul (.n 56) (.n 3) (.n 0)), .atom (.load (.n 55) (.n 56) 0),
     .atom (.const (.n 57) (word 1 0)), .atom (.add (.n 58) (.n 57) (.n 55)),
-    addrT 59 (vRun 40 13), .atom (.load (.n 59) (.n 9) 5), .atom (.const (.n 60) (word 4 0)),
+    addrT 59 (vRun 40 12), .atom (.load (.n 59) (.n 9) 5), .atom (.const (.n 60) (word 4 0)),
     .atom (.mul (.n 61) (.n 11) (.n 60)), .atom (.load (.n 61) (.n 9) 6),
     .atom (.load (.n 62) (.n 9) 2), .atom (.mul (.n 63) (.n 58) (.n 21)),
     .atom (.add (.n 64) (.n 62) (.n 63)), .atom (.mul (.n 65) (.n 55) (.n 64)),
@@ -130,14 +130,14 @@ theorem word_g2' : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by decide)
 at `35` and the capacity loaded through the record's pointer naming `S`, the permutation writes the
 run of the sponge with both waiting, and the challenge at `55` is its squeeze. -/
 theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13 dsObserve)
-    (p21 : FsPackOk σ (.n 21) 22 dsObserve) (hz : PadRunOk σ 35) (hc : CapV σ (vRun 30 5) S)
-    (hk : (Atom.keccak (openRate ++ vRun 30 5) (vRun 40 13) fsFlags).Holds rd σ)
+    (p21 : FsPackOk σ (.n 21) 22 dsObserve) (hz : PadRunOk σ 35) (hc : CapV σ (vRun 30 4) S)
+    (hk : (Atom.keccak (openRate ++ vRun 30 4) (vRun 40 12) fsFlags).Holds rd σ)
     (hch : ChallengeOk σ (.n 40) (.n 41) 53) :
     σ (.n 55) = (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.1 ∧
-      RunOf σ (vRun 40 13)
+      RunOf σ (vRun 40 12)
         (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.state ∧
       (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.pend = [] := by
-  have htop := permV_cells (ins := openRate ++ vRun 30 5) (by simp [openRate, rateIns]) hk
+  have htop := permV_cells (ins := openRate ++ vRun 30 4) (by simp [openRate, rateIns]) hk
   have c12 := fsNext_scalar p12 (htop (.n 18) (by simp [openRate, rateIns]))
   have c21 := fsNext_scalar (b := 21) p21 (htop (.n 27) (by simp [openRate, rateIns]))
   have habs : ((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve =

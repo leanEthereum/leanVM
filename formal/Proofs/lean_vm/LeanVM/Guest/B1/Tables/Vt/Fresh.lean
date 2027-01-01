@@ -121,7 +121,7 @@ theorem vt_fresh {rd : Reader} {σ : Val} (h : VtH rd σ) {S0 : KeccakState}
     (ht : PtrOf rd (σ (.n v% "sp@1")) S0) :
     ReadsAt rd (σ (.n v% "cursor@1")) (vtFreshWords σ) ∧
       σ (.n v% "challenge@1") = (vtFreshFs S0 σ).squeeze.1 ∧
-      RunOf σ (vRun v% "nxt[0]@2" 13) (vtFreshFs S0 σ).squeeze.2.state ∧
+      RunOf σ (vRun v% "nxt[0]@2" 12) (vtFreshFs S0 σ).squeeze.2.state ∧
       (vtFreshFs S0 σ).squeeze.2.pend = [] := by
   obtain ⟨_, f0⟩ := h.sliceAt (pos% «verify_tables» "x@1") (fsNextT (.n v% "cursor@1") 0 v% "x@1")
     (by decide +kernel)

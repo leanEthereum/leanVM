@@ -47,7 +47,7 @@ def rate3 (a z : ℕ) : List V :=
 /-- Round `i` of the bit-position sumcheck, from the value `a`, its run from `c`. -/
 def localRoundT (cur loc vIn : V) (pre : List Stmt) (cap : List V) (z i a c : ℕ) : List Stmt :=
   fsNextT cur (3 * i) a ⧺ fsNextT cur (3 * i + 1) (a + 9) ⧺ fsNextT cur (3 * i + 2) (a + 18) ⧺ pre ⧺
-    [permA (rate3 a z ++ cap) (vRun c 13)] ⧺
+    [permA (rate3 a z ++ cap) (vRun c 12)] ⧺
     challengeT (.n c) (.n (c + 1)) (c + 13) ⧺
     [.atom (.load (.n (c + 15)) loc i), .atom (.const (.n (c + 16)) (word 1 0)),
       .atom (.add (.n (c + 17)) (.n (c + 16)) (.n (c + 15))),
@@ -70,7 +70,7 @@ def localRoundsT (cur loc vIn : V) (pre0 : List Stmt) (cap0 : List V) (z a0 c0 :
     List Stmt :=
   ((List.range n).map fun i ↦
     localRoundT cur loc (if i = 0 then vIn else .n (lrC a0 c0 (i - 1) + 23))
-      (if i = 0 then pre0 else []) (if i = 0 then cap0 else vRun (lrC a0 c0 (i - 1) + 8) 5)
+      (if i = 0 then pre0 else []) (if i = 0 then cap0 else vRun (lrC a0 c0 (i - 1) + 8) 4)
       z i (lrA a0 c0 i) (lrC a0 c0 i)).flatten
 
 /-- What a round's statements ask of a valuation. -/
@@ -83,7 +83,7 @@ structure LocalRoundOk (rd : Reader) (σ : Val) (cur loc vIn : V) (pre : List St
   ld3 : LoadHolds rd (σ cur) (3 * i + 2) (σ (.n (a + 18)))
   pk3 : FsPackOk σ (.n (a + 18)) (a + 18 + 1) dsObserve
   pre : ∀ x, Stmt.atom x ∈ pre → x.Holds rd σ
-  kc : (Atom.keccak (rate3 a z ++ cap) (vRun c 13) fsFlags).Holds rd σ
+  kc : (Atom.keccak (rate3 a z ++ cap) (vRun c 12) fsFlags).Holds rd σ
   ch : ChallengeOk σ (.n c) (.n (c + 1)) (c + 13)
   st : LoadHolds rd (σ loc) i (σ (.n (c + 15)))
   v : σ (.n (c + 23)) = σ (.n a) + σ (.n (c + 15)) * (σ vIn + (1 + σ (.n (c + 15))) *
@@ -117,11 +117,11 @@ theorem sq3_run {a z c b : ℕ} {cap : List V} {S : KeccakState}
     (p1 : FsPackOk σ (.n a) (a + 1) dsObserve) (p2 : FsPackOk σ (.n (a + 9)) (a + 9 + 1) dsObserve)
     (p3 : FsPackOk σ (.n (a + 18)) (a + 18 + 1) dsObserve)
     (hz : σ (.n z) = 0) (hc : CapV σ cap S)
-    (hk : (Atom.keccak (rate3 a z ++ cap) (vRun c 13) fsFlags).Holds rd σ)
+    (hk : (Atom.keccak (rate3 a z ++ cap) (vRun c 12) fsFlags).Holds rd σ)
     (hch : ChallengeOk σ (.n c) (.n (c + 1)) b) :
     σ (.n (b + 2)) = ((⟨S, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 9)), σ (.n (a + 18))]
         dsObserve).squeeze.1 ∧
-      RunOf σ (vRun c 13) ((⟨S, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 9)), σ (.n (a + 18))]
+      RunOf σ (vRun c 12) ((⟨S, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 9)), σ (.n (a + 18))]
         dsObserve).squeeze.2.state ∧
       ((⟨S, []⟩ : Fs).absorbAll [σ (.n a), σ (.n (a + 9)), σ (.n (a + 18))]
         dsObserve).squeeze.2.pend = [] := by
@@ -172,7 +172,7 @@ theorem localRunF_snoc : ∀ (ms : List (E × E × E)) (m : E × E × E) (v : E)
 theorem localRoundsT_succ (cur loc vIn : V) (pre0 : List Stmt) (cap0 : List V) (z a0 c0 n : ℕ) :
     localRoundsT cur loc vIn pre0 cap0 z a0 c0 (n + 1) = localRoundsT cur loc vIn pre0 cap0 z a0 c0 n ++
       localRoundT cur loc (if n = 0 then vIn else .n (lrC a0 c0 (n - 1) + 23))
-        (if n = 0 then pre0 else []) (if n = 0 then cap0 else vRun (lrC a0 c0 (n - 1) + 8) 5)
+        (if n = 0 then pre0 else []) (if n = 0 then cap0 else vRun (lrC a0 c0 (n - 1) + 8) 4)
         z n (lrA a0 c0 n) (lrC a0 c0 n) := by
   simp [localRoundsT, List.range_succ, List.map_append, List.flatten_append]
 
@@ -203,7 +203,7 @@ theorem localRounds_run {cur loc vIn : V} {pre0 : List Stmt} {cap0 : List V} {z 
       ReadsAt rd (σ loc) (localRunF msgs (σ vIn) ⟨S, []⟩).1.1 ∧
       (localRunF msgs (σ vIn) ⟨S, []⟩).1.2 = σ (.n (lrC a0 c0 (n - 1) + 23)) ∧
       (localRunF msgs (σ vIn) ⟨S, []⟩).2.pend = [] ∧
-      CapV σ (vRun (lrC a0 c0 (n - 1) + 8) 5) (localRunF msgs (σ vIn) ⟨S, []⟩).2.state ∧
+      CapV σ (vRun (lrC a0 c0 (n - 1) + 8) 4) (localRunF msgs (σ vIn) ⟨S, []⟩).2.state ∧
       σ (.n z) = 0) ∧ next
   | 0, _, _, h, _ => absurd h (by omega)
   | n + 1, next, kret, _, h => by
@@ -222,7 +222,7 @@ theorem localRounds_run {cur loc vIn : V} {pre0 : List Stmt} {cap0 : List V} {z 
           ReadsAt rd (σ loc) (localRunF msgs' (σ vIn) ⟨S, []⟩).1.1 ∧
           (localRunF msgs' (σ vIn) ⟨S, []⟩).1.2 = σ (.n (lrC a0 c0 (n + 1 - 1) + 23)) ∧
           (localRunF msgs' (σ vIn) ⟨S, []⟩).2.pend = [] ∧
-          CapV σ (vRun (lrC a0 c0 (n + 1 - 1) + 8) 5) (localRunF msgs' (σ vIn) ⟨S, []⟩).2.state ∧
+          CapV σ (vRun (lrC a0 c0 (n + 1 - 1) + 8) 4) (localRunF msgs' (σ vIn) ⟨S, []⟩).2.state ∧
           σ (.n z) = 0 := by
       intro msgs vI cap hl hr hs hv hpe hcp hz pre ok
       set a := lrA a0 c0 n with ha

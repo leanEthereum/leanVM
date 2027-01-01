@@ -85,7 +85,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
       (∀ z < 64, LoadHolds rd (σ dst) z (σ (.n (slB b z)))) ∧
       ((⟨S, []⟩ : Fs).absorbAll ((List.range 64).map fun z ↦ σ (.n (slB b z)))
         dsObserve).pend.length = rateScalars ∧
-      RunOf σ (vRun (slP b 15) 13) ((⟨S, []⟩ : Fs).absorbAll
+      RunOf σ (vRun (slP b 15) 12) ((⟨S, []⟩ : Fs).absorbAll
         ((List.range 64).map fun z ↦ σ (.n (slB b z))) dsObserve).perm ∧ next := by
   rw [slicesT, holdsList_range_flatten _ _ (fun g ↦ by
     rw [Core.noRetList_append, Core.noRetList_append, noRetList_flatten_map _ (fun j ↦ rfl)]
@@ -96,7 +96,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
         FsPackOk σ (.n (slB b (4 * g + j))) (slB b (4 * g + j) + 1) dsObserve) ∧
         LoadHolds rd (σ dst) (4 * g + j) (σ (.n (slB b (4 * g + j))))) ∧
       (g = 0 → StLoadOk rd σ ptr (b + 36)) ∧
-      (Atom.keccak (slCells b g ++ slCap b g) (vRun (slP b g) 13) fsFlags).Holds
+      (Atom.keccak (slCells b g ++ slCap b g) (vRun (slP b g) 12) fsFlags).Holds
         rd σ := by
     intro g hg16
     have hgg := hg g hg16

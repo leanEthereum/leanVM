@@ -89,7 +89,7 @@ theorem vt_freshR {rd : Reader} {σ : Val} (h : VtHS 0 (pos% «verify_tables» "
     (ht : PtrOf rd (σ (.n v% "sp@1")) S0) :
     ReadsAt rd (σ (.n v% "cursor@1")) (vtFreshWords σ) ∧
       σ (.n v% "challenge@1") = (vtFreshFs S0 σ).squeeze.1 ∧
-      RunOf σ (vRun v% "nxt[0]@2" 13) (vtFreshFs S0 σ).squeeze.2.state := by
+      RunOf σ (vRun v% "nxt[0]@2" 12) (vtFreshFs S0 σ).squeeze.2.state := by
   obtain ⟨_, f0⟩ := h.sliceAt (pos% «verify_tables» "x@1") (fsNextT (.n v% "cursor@1") 0 v% "x@1")
     (by decide +kernel)
   obtain ⟨_, f1⟩ := h.sliceAt (pos% «verify_tables» "x@2") (fsNextT (.n v% "cursor@1") 1 v% "x@2")
@@ -162,12 +162,12 @@ permutation reads. -/
 theorem vt_piR {rd : Reader} {σ : Val} (hF : VtF rd σ) (hz : σ (.n vtZ) = 0)
     (h : VtHS vtLastAt vtPiHi rd σ) {S : KeccakState} (hc : (vtStateIn 0).map σ = capOf S) :
     σ (.n v% "challenge@2") = (vtEvalFs S σ).squeeze.1 ∧
-      RunOf σ (vRun vtLastOut 13) (vtEvalFs S σ).squeeze.2.state := by
+      RunOf σ (vRun vtLastOut 12) (vtEvalFs S σ).squeeze.2.state := by
   obtain ⟨S', hc', he⟩ := vt_evalFs hF hz hc
   obtain ⟨_, hk⟩ := h.sliceAt vtLastAt [vtLastT] vtLast_check
   rw [vtLastT] at hk
   have hl := permLimbs_of (length_vtIns (by decide) _) hk
-  have hr : RunOf σ (vRun vtLastOut 13) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
+  have hr : RunOf σ (vRun vtLastOut 12) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
     permA_carried (by simp) (by rw [List.map_append, vt_lastRate hF hz
       (fun v hv ↦ hl v (List.mem_append_left _ hv)), hc'])
       (permHolds_of (length_vtIns (by decide) _) hk).1

@@ -73,7 +73,7 @@ def prodPosT (fs cur : V) (muB k : ℕ) (p : PPos) : List Stmt :=
       | some b => stLoadT fs b
       | none => []) ⧺
     (match p.kc with
-      | some (ins, cb, o) => [permA (ins.map .n ++ vRun cb 5) (vRun o 13)]
+      | some (ins, cb, o) => [permA (ins.map .n ++ vRun cb 4) (vRun o 12)]
       | none => []) ⧺
     fsPackT (.n p.a) p.fb dsObserve ⧺ [.atom (.mul (.n p.r) (.n (muB + p.rd)) (.n p.a))] ⧺
     (match p.accPrev with
@@ -101,7 +101,7 @@ theorem prodPos_facts {fs cur : V} {muB k : ℕ} {p : PPos}
     LoadHolds rd (σ cur) k (σ (.n p.a)) ∧
     (∀ b, p.ld = some b → StLoadOk rd σ fs b) ∧
     (∀ ins cb o, p.kc = some (ins, cb, o) →
-      (Atom.keccak (ins.map .n ++ vRun cb 5) (vRun o 13) fsFlags).Holds rd σ) ∧
+      (Atom.keccak (ins.map .n ++ vRun cb 4) (vRun o 12) fsFlags).Holds rd σ) ∧
     FsPackOk σ (.n p.a) p.fb dsObserve ∧
     σ (.n p.r) = σ (.n (muB + p.rd)) * σ (.n p.a) ∧
     (∀ q, p.accPrev = some q → σ (.n p.acc) = σ (.n q) + σ (.n p.r)) := by
@@ -165,8 +165,8 @@ the next capacity. -/
 def spStep (st : List V × List (V × V)) (p : PPos) : Option (List V × List (V × V)) :=
   match p.kc with
   | some (ins, cb, o) =>
-      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ∧ vRun cb 5 = st.1 then
-        some (vRun (o + 8) 5, [cellsOfPos p])
+      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ∧ vRun cb 4 = st.1 then
+        some (vRun (o + 8) 4, [cellsOfPos p])
       else none
   | none => if st.2.length < 4 then some (st.1, st.2 ++ [cellsOfPos p]) else none
 
@@ -226,8 +226,8 @@ theorem pendOk_cells : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk �
 from `o` is a run of `s.perm`. -/
 theorem spOk_perm_full {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st)
     (hl : st.2.length = 4) {o : ℕ}
-    (hk : (Atom.keccak (pendCellsV st.2 ++ st.1) (vRun o 13) fsFlags).Holds rd σ) :
-    RunOf σ (vRun o 13) s.perm := by
+    (hk : (Atom.keccak (pendCellsV st.2 ++ st.1) (vRun o 12) fsFlags).Holds rd σ) :
+    RunOf σ (vRun o 12) s.perm := by
   have hlen := pendOk_length h.2
   have hpl : (pendCellsV st.2).length = 8 := by
     simp only [pendCellsV, List.length_flatMap, List.length_cons, List.length_nil]
@@ -241,8 +241,8 @@ theorem spOk_perm_full {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st
 `o` is a run of `s.perm`. -/
 theorem spOk_perm {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st) (hl : st.2.length ≤ 4)
     {o z : ℕ} (hz : σ (.n z) = 0)
-    (hk : (Atom.keccak (rateIns st.2.length (pendCellsV st.2) z ++ st.1) (vRun o 13) fsFlags).Holds rd σ) :
-    RunOf σ (vRun o 13) s.perm := by
+    (hk : (Atom.keccak (rateIns st.2.length (pendCellsV st.2) z ++ st.1) (vRun o 12) fsFlags).Holds rd σ) :
+    RunOf σ (vRun o 12) s.perm := by
   have hlen := pendOk_length h.2
   have hpl : (pendCellsV st.2).length = 2 * st.2.length := by
     simp [pendCellsV, List.length_flatMap, Nat.mul_comm]
@@ -259,7 +259,7 @@ theorem spOk_perm {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st) (hl
 theorem spStep_sound {st st' : List V × List (V × V)} {p : PPos} (hs : spStep st p = some st')
     {s : Fs} (h : SpOk σ s st)
     (hk : ∀ ins cb o, p.kc = some (ins, cb, o) →
-      (Atom.keccak (ins.map .n ++ vRun cb 5) (vRun o 13) fsFlags).Holds rd σ)
+      (Atom.keccak (ins.map .n ++ vRun cb 4) (vRun o 12) fsFlags).Holds rd σ)
     (hp : FsPackOk σ (.n p.a) p.fb dsObserve) :
     SpOk σ (s.absorb (σ (.n p.a)) dsObserve) st' := by
   have hcells : (σ (cellsOfPos p).1).limb 2 = 0 → (σ (cellsOfPos p).1, σ (cellsOfPos p).2) =

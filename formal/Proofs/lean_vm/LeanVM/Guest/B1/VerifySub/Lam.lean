@@ -136,20 +136,20 @@ set_option linter.constructorNameAsVariable false in
 `8 .. 12` are at `lambda_cap`, its permutation's run a run of the state after it, and the target
 `dot (powers λ (vsBatched + 2))` of the ring switch's target, the claims kept (not a `KECCAK` virtual
 column's) and the out-of-domain value `v` (`x@11`). -/
-theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun v% "lambda_cap" 5).map σ = capOf S)
+theorem vsLamT_holds (hz : PadRunOk σ 7) {S : KeccakState} (hc : (vRun v% "lambda_cap" 4).map σ = capOf S)
     {sc : List ColumnClaim} (hcl : sc.length = lit% Tables.nClaims)
     (hpool : ReadsAt rd (σ (.n v% "claim_pool")) ((sc.take 5).map (·.value)))
     (hcew : ReadsAt rd (σ (.n v% "col_eval_words")) (((sc.drop 5).take lit% Tables.nColEvals).map (·.value)))
     {v : E} (hv : σ (.n v% "x@11") = v)
     (h : Stmt.HoldsList C rd σ vsLamT next kret) :
-    σ (.n v% "lambda") = (⟨S, []⟩ : Fs).squeeze.1 ∧ RunOf σ (vRun v% "lambda_run" 13) (⟨S, []⟩ : Fs).squeeze.2.state ∧
+    σ (.n v% "lambda") = (⟨S, []⟩ : Fs).squeeze.1 ∧ RunOf σ (vRun v% "lambda_run" 12) (⟨S, []⟩ : Fs).squeeze.2.state ∧
       σ (.n v% "batch_target") = dot (powers (σ (.n v% "lambda")) lit% (vsBatched + 2))
         (σ (.n v% "target@1") :: ((sc.take lit% Tables.virtAt ++ sc.drop lit% Tables.virtEnd).map (·.value) ++ [v])) ∧
             next := by
   rw [vsLamT, holdsList_append, holdsList_append, holds_cons1] at h
   obtain ⟨hp, h⟩ := Tables.permHolds_of (by simp [vsZeroRate, rateIns]) h
   obtain ⟨hch, h⟩ := (holds_challengeT _ _ _ _ _).1 h
-  have htk : RunOf σ (vRun v% "lambda_run" 13) (⟨S, []⟩ : Fs).squeeze.2.state :=
+  have htk : RunOf σ (vRun v% "lambda_run" 12) (⟨S, []⟩ : Fs).squeeze.2.state :=
     permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map hz, hc]) hp
   have hsq : σ (.n v% "lambda") = (⟨S, []⟩ : Fs).squeeze.1 := Tables.runOf_challenge htk hch
   set lam := σ (.n v% "lambda") with hlam

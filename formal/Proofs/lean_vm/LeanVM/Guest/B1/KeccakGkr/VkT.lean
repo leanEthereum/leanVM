@@ -240,7 +240,7 @@ def step0I : ℕ := iotaSegEnd 0 (flipsEnd 0 v% "flips")
 `seg_w[1]`), the address of the segment's run (`step0I`) and the call. -/
 def stepT0 : List Stmt :=
   flipsT 0 v% "flips" ⧺ iotaSegT 0 v% "flips" (flipsEnd 0 v% "flips") v% "seg_w[0]" v% "seg_w[1]" ⧺
-      [addrT step0I (vRun v% "seg_run" 13)] ⧺
+      [addrT step0I (vRun v% "seg_run" 12)] ⧺
   stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1)
 
 /-! ## The head -/
@@ -298,7 +298,7 @@ def vkSegT : List Stmt :=
   [.atom (.const (.n v% "point~0") (word 16 0)), .atom (.mul (.n v% "point") (.n v% "rho") (.n v% "point~0")),
     .atom (.mul (.n v% "segment") (.n v% "point") (.n v% "pack_g"))] ⧺ stLoadT (.n v% "fs0") v% "seg_cap" ⧺
         padRunT v% "pad[0]" ⧺
-  [permA (rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 5) (vRun v% "seg_run" 13)] ⧺
+  [permA (rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 4) (vRun v% "seg_run" 12)] ⧺
       challengeT (.n v% "seg_run") (.n v% "seg_run[1]") v% "seg_r~0" ⧺
   [.atom (.load (.n v% "seg_r") (.n v% "segment") 0)] ⧺ fsNextT (.n v% "cursor@1") 0 v% "committed"
 
@@ -370,14 +370,14 @@ the address of `gamma`'s run (`fs0@13~4`), `keccak_plain_rounds` over the pack (
 `keccak_plain_rounds` over it (from `slot_fs`). -/
 def vkOpenT : List Stmt :=
   stLoadT (.n v% "layers_fs") v% "gamma_cap" ⧺
-  [permA (rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 5) (vRun v% "gamma_run" 13)] ⧺
+  [permA (rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 4) (vRun v% "gamma_run" 12)] ⧺
       challengeT (.n v% "gamma_run") (.n v% "gamma_run[1]") v% "gamma~0" ⧺
   [.atom (.load (.n v% "last_value") (.n v% "claims") 264), .atom (.mul (.n v% "value@1~0") (.n v% "gamma")
       (.n v% "in_value")),
     .atom (.add (.n v% "value@1~1") (.n v% "committed") (.n v% "value@1~0")),
     .atom (.mul (.n v% "value@1~2") (.n v% "gamma") (.n v% "value@1~1")),
     .atom (.add (.n v% "value@1") (.n v% "last_value") (.n v% "value@1~2")),
-    addrT v% "fs0@13~4" (vRun v% "gamma_run" 13),
+    addrT v% "fs0@13~4" (vRun v% "gamma_run" 12),
     .call fn_idx% «keccak_plain_rounds__L4» [.n v% "fs0@13~4", .n v% "cursor@13", .n v% "value@1", .n v% "z_vals"]
       [.n v% "fs0@13", .n v% "cursor@14", .n v% "value@2"]] ⧺
   eqLowT v% "pack_eq~0" ⧺
@@ -412,7 +412,7 @@ def slP (b g : ℕ) : ℕ := if g = 0 then b + 41 else slG b g + 36
 
 /-- The capacity group `g`'s permutation reads: the five loaded words, then the run before's cells
 `8..12`. -/
-def slCap (b g : ℕ) : List V := if g = 0 then vRun (b + 36) 5 else vRun (slP b (g - 1) + 8) 5
+def slCap (b g : ℕ) : List V := if g = 0 then vRun (b + 36) 4 else vRun (slP b (g - 1) + 8) 4
 
 /-- The rate cells of group `g`'s four reads. -/
 def slCells (b g : ℕ) : List V :=
@@ -426,7 +426,7 @@ def slicesT (cur dst ptr : V) (b : ℕ) : List Stmt :=
       fsNextT cur (4 * g + j) (slB b (4 * g + j)) ⧺
         [.atom (.load (.n (slB b (4 * g + j))) dst (4 * g + j))]).flatten ++
     (if g = 0 then stLoadT ptr (b + 36) else []) ++
-    [permA (slCells b g ++ slCap b g) (vRun (slP b g) 13)]).flatten
+    [permA (slCells b g ++ slCap b g) (vRun (slP b g) 12)]).flatten
 
 /-! ## The shifts of the slices -/
 
@@ -639,7 +639,7 @@ def vkFinA : List Stmt :=
 
 /-- The check and the return. -/
 def vkFinTail : List Stmt :=
-  [.atom (.assertEq (.n (vkE + 5)) (.n v% "final_claim")), addrT (vkE + 6) (vRun (slP v% "slice" 15) 13),
+  [.atom (.assertEq (.n (vkE + 5)) (.n v% "final_claim")), addrT (vkE + 6) (vRun (slP v% "slice" 15) 12),
     .atom (.copy (.n (vkE + 7)) (.n (vkE + 6))), .atom (.const (.n (vkE + 8)) (word 27 0)),
     .atom (.mul (.n (vkE + 9)) (.n v% "slot_cursor") (.n (vkE + 8))), .atom (.copy (.n (vkE + 10)) (.n (vkE + 9))),
     .atom (.copy (.n (vkE + 11)) (.n (slP v% "slice" 15 + 15))),

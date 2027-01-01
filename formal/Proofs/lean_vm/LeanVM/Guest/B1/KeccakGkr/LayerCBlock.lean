@@ -201,7 +201,7 @@ def kecChainB : List ℕ → List ℕ → List Atom → Bool
       | _ => true) && kecChainB (base ++ chainAdd base a) (base8 ++ chainAdd8 a) as
 
 /-- **An `fs_perm` `KECCAK` that holds writes `KECCAK` cells**, the ninth of eight bytes. -/
-theorem fsKec_outs {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
+theorem fsKec_outs {ins outs : List V} (hi : ins.length = 12) (ho : outs.length = 12)
     (h : (Atom.keccak ins outs fsFlags).Holds rd σ) :
     (∀ v ∈ outs, (σ v).limb 2 = 0) ∧ (σ (outs.getD 8 default)).limb 1 = 0 := by
   have hc := ((holds_keccak_fs hi ho).mp h).2
@@ -227,7 +227,7 @@ theorem kecChain_holds (hσ : ∀ v, σ v = σ (.n v.idx)) :
     have hgA := hg a List.mem_cons_self
     have hbv : ∀ v : V, v.idx ∈ base → (σ v).limb 2 = 0 := fun v hv ↦ by rw [hσ v]; exact hb _ hv
     have hKec : ∀ ins' outs' f', a = .keccak ins' outs' f' →
-        f' = fsFlags ∧ ins'.length = 13 ∧ outs'.length = 13 ∧ (Atom.keccak ins' outs' fsFlags).Holds rd σ := by
+        f' = fsFlags ∧ ins'.length = 12 ∧ outs'.length = 12 ∧ (Atom.keccak ins' outs' fsFlags).Holds rd σ := by
       rintro ins' outs' f' rfl
       simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true,
         List.contains_iff_mem] at ha

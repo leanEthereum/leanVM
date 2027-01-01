@@ -122,7 +122,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
     (prodTab first).map (fun p ↦ σ (.n p.a)) = prod ∧
       (layerSq (plainStart first T w0) prod).1 = σ (.n (layOff first + v% "s_t")) ∧
       (layerSq (plainStart first T w0) prod).2.pend = [] ∧
-      RunOf σ (vRun (layOff first + v% "s_run") 13) (layerSq (plainStart first T w0) prod).2.state ∧
+      RunOf σ (vRun (layOff first + v% "s_run") 12) (layerSq (plainStart first T w0) prod).2.state ∧
       (first = 0 → σ (.n (zeroV first)) = 0) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList C rd σ (secA1 first ++ secA2 first) next kret := by
@@ -207,7 +207,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
   obtain ⟨hcp, hmu, hR, hP⟩ := headT_holds hP
   have hs : (∀ p ∈ prodTab first, ∀ b, p.ld = some b →
       StLoadOk rd σ (.n v% "sp@1") b) →
-      SpOk σ (plainStart first T w0) (vRun (ldV first) 5, pend0 first) := by
+      SpOk σ (plainStart first T w0) (vRun (ldV first) 4, pend0 first) := by
     intro hL
     obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hldV
     refine ⟨capV_of_load (hL p hp _ (by simpa using hpe)) hpa.ptrOf, ?_⟩

@@ -200,7 +200,7 @@ theorem olA_loadS : olA.filterMap Stmt.loadS =
       (.n 10, 12), (.n 56, 0), (.n 9, 5), (.n 9, 6), (.n 9, 2), (.n 9, 7), (.n 9, 3), (.n 68, 0),
       (.n 9, 8), (.n 9, 4), (.n 73, 0), (.n 9, 9)] := by decide +kernel
 
-theorem ol_frame : Atom.frameAddr (.n 59) (vRun 40 13) ∈
+theorem ol_frame : Atom.frameAddr (.n 59) (vRun 40 12) ∈
     blockAtoms (fn% «verify_keccak_loop0»).body := by
   rw [openLoop_body]
   exact List.mem_of_getElem? (i := 44) (by rfl)
@@ -410,7 +410,7 @@ theorem ol_iter (hfit : Lift.RunsFit fs cert) (κ : ℕ) {S : KeccakState} {roun
   -- the stores
   have hst : ∀ k (hk : k < 5), LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) (5 + k) (ws0[k]'(by omega)) :=
     fun k hk ↦ by rw [e10r]; exact readsAt_ptr hnext (by omega) (by ring)
-  have hA : (Atom.frameAddr (.n 59) (vRun 40 13)).Holds rd σ := by
+  have hA : (Atom.frameAddr (.n 59) (vRun 40 12)).Holds rd σ := by
     have hS := stateAt_of_readsAt hrun'
     rw [hS''] at hS
     refine ⟨by rw [P59]; exact hS.1, fun k hk w' hw' ↦ ?_⟩

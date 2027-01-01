@@ -84,7 +84,7 @@ theorem step0_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ step
     (hg1 : σ (.n v% "seg_w[1]") = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
     {cs : List E} (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n v% "weights")) cs)
     (hw : c.weights = keccakOutputWeights cs)
-    (hA : (Atom.frameAddr (.n step0I) (vRun v% "seg_run" 13)).Holds rd σ) :
+    (hA : (Atom.frameAddr (.n step0I) (vRun v% "seg_run" 12)).Holds rd σ) :
     σ (.n (step0I - 1)) = keccakIota τ 0 c ∧ σ (.n (step0I + 2)) = σ (.n v% "cursor@1") * gen ∧
       σ (.n (step0I + 4)) = gen ^ (τ - 3) ∧ σ (.n (step0I + 6)) = σ (.n v% "claims") * gen ^ (22 * 1) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →

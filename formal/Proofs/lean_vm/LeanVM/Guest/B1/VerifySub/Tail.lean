@@ -107,7 +107,7 @@ theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
 theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm32 : m ≤ 32)
     (h341 : σ (.n v% "size_sel") = gen ^ (m - Whir.minOpenLog))
     {rets : List E} (h : Stmt.HoldsList C rd σ vsTailT False (fun rs ↦ rs = rets)) :
-    rets = [] ∧ (Atom.frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 13)).Holds rd σ ∧
+    rets = [] ∧ (Atom.frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 12)).Holds rd σ ∧
     σ (.n v% "sumcheck_target~3") = σ (.n v% "g_squares") * gen ^ winTabAt ∧
         C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
     C fn_idx% «check_opening_terminal» ([4, v% "zeta", v% "chi", v% "g_bus_mu", v% "g_zc_n", v% "tau_keccak_g",

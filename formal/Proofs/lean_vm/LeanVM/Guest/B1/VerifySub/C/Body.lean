@@ -116,8 +116,8 @@ def vsSPout : List Atom :=
     (List.range 4).map (fun k ↦ .load (.n (v% "bc_word[0]" + k)) (.n v% "defer_out") (19 + k)) ++
         [.load (.n v% "bc_value") (.n v% "defer_out") 23]
 def vsSPfa : List Atom :=
-  [.frameAddr (.n v% "fs0@1~1") (vRun v% "ood_run" 13), .frameAddr (.n v% "fs0@2~4") (vRun v% "beta_run" 13),
-    .frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 13)]
+  [.frameAddr (.n v% "fs0@1~1") (vRun v% "ood_run" 12), .frameAddr (.n v% "fs0@2~4") (vRun v% "beta_run" 12),
+    .frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 12)]
 def vsSPpk : List Atom := (List.range 9).map fun k ↦ .assertInK (.n (vsPkV k)) (.n (vsPkV k))
 
 /-- The atoms of the body needing a side condition, piece by piece, but the `KECCAK`s. -/
@@ -283,7 +283,7 @@ theorem vs_quot_holds {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
 /-- A `frameAddr` holds when its pointer's words are its run's values. -/
 theorem vs_fa_holds {rd : Reader} {σ : Val} {p b : ℕ}
     (hr : ReadsAt rd (σ (.n p)) ((List.range 13).map fun k ↦ σ (.n (b + k)))) :
-    (Atom.frameAddr (.n p) (vRun b 13)).Holds rd σ := by
+    (Atom.frameAddr (.n p) (vRun b 12)).Holds rd σ := by
   refine ⟨(hr 0 (by simp)).1, fun k hk x hx ↦ ?_⟩
   have hk' : k < 13 := by simpa [vRun] using hk
   have h := (hr k (by simpa using hk')).2

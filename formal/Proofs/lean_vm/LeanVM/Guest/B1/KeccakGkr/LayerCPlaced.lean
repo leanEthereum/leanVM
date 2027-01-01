@@ -273,17 +273,17 @@ theorem alloc_good {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre
   | _ => simp [Main.Stmt.allocSz] at hsx
 
 theorem s_run_mem {first : ℕ} : Stmt.atom (.frameAddr (.n (layOff first + v% "s_addr"))
-    (vRun (layOff first + v% "s_run") 13)) ∈
+    (vRun (layOff first + v% "s_run") 12)) ∈
     layerPre first := by
   simp [layerPre, packSetupT, addrT]
 
 theorem beta_run_mem {first : ℕ} :
-    Stmt.atom (.frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 13)) ∈ layerPre first := by
+    Stmt.atom (.frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 12)) ∈ layerPre first := by
   simp [layerPre, tailPre, tailA3, addrT]
 
-theorem runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ pre) :
+theorem runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ pre) :
     (V.n r, 13) ∈ runs (pre.flatMap (flEvs σ)) :=
-  List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 13)),
+  List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 12)),
     List.mem_flatMap.mpr ⟨_, h, List.mem_singleton_self _⟩, by rw [vRun_13]; rfl⟩
 
 theorem inR0 {L : Main.Layout} {b : ℕ} {ws : List E} (hq : (b, ws) ∈ L) {off : ℕ} (h : off < ws.length) :
@@ -344,10 +344,10 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
   have hxl := LayerData.xs_length hpl hpm hlm
   have hbody' : fn.body = layerPre first ⧺ [.ret (layerVs first)] := hbody.trans (layerT_pre first)
   -- the frame runs fit and lie apart
-  have mS : Stmt.atom (.frameAddr (.n (layOff first + v% "s_addr")) (vRun (layOff first + v% "s_run") 13)) ∈ fn.body :=
+  have mS : Stmt.atom (.frameAddr (.n (layOff first + v% "s_addr")) (vRun (layOff first + v% "s_run") 12)) ∈ fn.body :=
       by
     rw [hbody']; exact List.mem_append_left _ s_run_mem
-  have mB : Stmt.atom (.frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 13)) ∈ fn.body := by
+  have mB : Stmt.atom (.frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 12)) ∈ fn.body := by
     rw [hbody']; exact List.mem_append_left _ beta_run_mem
   have fitS := runFit hrf hfind mS
   have fitB := runFit hrf hfind mB

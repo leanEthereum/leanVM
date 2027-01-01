@@ -47,7 +47,7 @@ abbrev vtZtHi : ℕ := pos% «verify_tables» "s73#0[5]" + 1
 /-- The tail's statements evaluation alone does not settle. -/
 noncomputable def zTRest : List Stmt := [
     vtLastT,
-    .atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))]
+    .atom (.frameAddr (.n vtPtr) (vRun vtLastOut 12))]
 
 theorem zTail_rest : stmtsEqb (((vtAt vtZtLo).take (vtZtHi - vtZtLo)).filter (fun s ↦ !autoB s)) zTRest = true := by
   decide +kernel
@@ -84,7 +84,7 @@ theorem vtZt_complete (hl : args.length = 16)
   have cp : ∀ (p d x : ℕ), stmtsEqb [.atom (.copy (.n d) (.n x))] ((vtAt p).take 1) = true →
       σv (.n d) = σv (.n x) := fun p d x heq ↦ vt_goodAt (rd := rd) (w := w) hl p _ heq
   have kk := vtZt_perm hl hst
-  have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))) := by
+  have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 12))) := by
     refine ⟨(hfa 0 (by norm_num)).1, fun k hk v hv ↦ ?_⟩
     simp only [length_vRun] at hk
     rw [(hfa k hk).2] at hv

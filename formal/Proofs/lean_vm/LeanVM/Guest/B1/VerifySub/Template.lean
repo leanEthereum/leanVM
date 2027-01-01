@@ -116,7 +116,7 @@ stream, `table_rows`. -/
 def vsHeadT : List Stmt :=
   [vsAlloc v% "claim_pool" Tables.nClaims] ⧺ padRunT 7 ⧺
   [permA (.n v% "iv_0" :: .n v% "iv_1" :: .n v% "pi_0" :: .n v% "pi_1" :: List.replicate 6 (.n v% "zero") ++ vRun
-      (v% "zero" + 1) 3) (vRun 12 13),
+      (v% "zero" + 1) 3) (vRun 12 12),
     vsAlloc v% "stream" 4096, .atom (.hint (.witness "stream" (.heap (.n v% "stream") 0 4096))),
         vsAlloc v% "table_rows" Tables.nTables]
 
@@ -135,7 +135,7 @@ def vsRateOf (i : ℕ) : List V :=
 /-- The eight announced words, a permutation after the first four (the next four wait for the
 root's). -/
 def vsReadsT : List Stmt :=
-  (List.range 4).flatMap vsRead ⧺ [permA (vsRateOf 0 ++ vRun 20 5) (vRun v% "reads_run[0]" 13)] ⧺
+  (List.range 4).flatMap vsRead ⧺ [permA (vsRateOf 0 ++ vRun 20 4) (vRun v% "reads_run[0]" 12)] ⧺
     (List.range 4).flatMap (fun k ↦ vsRead (4 + k))
 
 /-- The rate and the memory's log as `g`-powers, `dims_g`, `kb` in the frame and
@@ -175,7 +175,7 @@ def vsPushT : List Stmt :=
 
 /-- The last four announced words' permutation, then the root's two halves read. -/
 def vsRootsT : List Stmt :=
-  permA (vsRateOf 1 ++ vRun v% "reads_cap" 5) (vRun v% "reads_run[1]" 13) :: fsNextCellT (.n v% "stream") 8 v% "x@9" ⧺
+  permA (vsRateOf 1 ++ vRun v% "reads_cap" 4) (vRun v% "reads_run[1]" 12) :: fsNextCellT (.n v% "stream") 8 v% "x@9" ⧺
       fsNextCellT (.n v% "stream") 9 v% "x@10"
 
 /-- `LIG_MIN_SHIFT_INV = g^-20`. -/
@@ -203,13 +203,13 @@ stack's size), the value read, and its permutation over the state the point's la
 wrote, which draws the slot point's first challenge. -/
 def vsOodT : List Stmt :=
   [permA (rateIns 2 [.n v% "rate[0]@3", .n v% "rate[1]@3", .n v% "rate[2]@3", .n v% "rate[3]@3"] 8 ++ vRun
-      v% "root_cap" 5) (vRun v% "ood_run" 13)] ⧺
+      v% "root_cap" 5) (vRun v% "ood_run" 12)] ⧺
     challengeT (.n v% "ood_run") (.n v% "ood_run[1]") v% "ood_r~0" ⧺
-  [vsAlloc v% "ood_z" 32, addrT v% "fs0@1~1" (vRun v% "ood_run" 13),
+  [vsAlloc v% "ood_z" 32, addrT v% "fs0@1~1" (vRun v% "ood_run" 12),
     .dispatch (.n v% "size_sel") vsSqpNames [.n v% "fs0@1~1", .n v% "ood_r", .n v% "ood_z"] [.n v% "fs0@1"]] ⧺
     fsNextT (.n v% "stream") 10 v% "x@11" ⧺ stLoadT (.n v% "fs0@1") v% "value_cap" ⧺
-  [permA (rateIns 1 [.n v% "rate[0]@4", .n v% "rate[1]@4"] 8 ++ vRun v% "value_cap" 5)
-      (vRun v% "slot_run[0]" 13)] ⧺ challengeT (.n v% "slot_run[0]") (.n v% "slot_run[0][1]") v% "slot_ch[0]~0"
+  [permA (rateIns 1 [.n v% "rate[0]@4", .n v% "rate[1]@4"] 8 ++ vRun v% "value_cap" 4)
+      (vRun v% "slot_run[0]" 12)] ⧺ challengeT (.n v% "slot_run[0]") (.n v% "slot_run[0][1]") v% "slot_ch[0]~0"
 
 /-- `INV_GEN^BUS_MIN_MU = g^-20`. -/
 def vsGinvBus : E := word 14347465658197868555 0
@@ -226,7 +226,7 @@ def vsFpPrev (i : ℕ) : ℕ := if i = 0 then v% "slot_run[0]" else lit% (v% "sl
 
 /-- One slot challenge's squeeze, challenge and store. -/
 def vsFpwBlk (i : ℕ) : List Stmt :=
-  [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 5) (vRun (v% "slot_run[1]" + 16 * i) 13)] ⧺
+  [permA (vsZeroRate ++ vRun (vsFpPrev i + 8) 4) (vRun (v% "slot_run[1]" + 16 * i) 12)] ⧺
     challengeT (.n (v% "slot_run[1]" + 16 * i)) (.n (v% "slot_run[1][1]" + 16 * i)) (v% "slot_ch[1]~0" + 16 * i) ⧺
     [vsLd (v% "slot_ch[1]" + 16 * i) v% "bc_point" (i + 1)]
 
@@ -238,9 +238,9 @@ def vsFpwT : List Stmt :=
   [vsAlloc v% "bc_point" busBits, vsLd v% "slot_ch[0]" v% "bc_point" 0] ⧺
   (List.range (busBits - 1)).flatMap vsFpwBlk ⧺
   [vsAlloc v% "fp_tree" (2 * 2 ^ busBits - 2)] ⧺ eqtreeT (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0" busBits ⧺
-  [permA (vsZeroRate ++ vRun v% "beta_cap" 5) (vRun v% "beta_run" 13)] ⧺
+  [permA (vsZeroRate ++ vRun v% "beta_cap" 4) (vRun v% "beta_run" 12)] ⧺
       challengeT (.n v% "beta_run") (.n v% "beta_run[1]") v% "beta~0" ⧺
-    [addrT v% "fs0@2~4" (vRun v% "beta_run" 13)]
+    [addrT v% "fs0@2~4" (vRun v% "beta_run" 12)]
 
 /-- `INDEX_MLE_FACTORS`: `1 + g^(2^t)`, `t < 34`, as low limbs. -/
 def vsIdxWords : List ℕ :=
@@ -295,7 +295,7 @@ def vsMapPrev (i : ℕ) : ℕ := if i = 0 then v% "map_cap" else
 
 /-- The block of the ring map's squeeze `i`: the permutation, its challenge copied. -/
 def vsMapSqz (i : ℕ) : List Stmt :=
-  [permA (vsZeroRate ++ vRun (vsMapPrev i) 5) (vRun (v% "map_run[1]" + 17 * i) 13)] ⧺
+  [permA (vsZeroRate ++ vRun (vsMapPrev i) 4) (vRun (v% "map_run[1]" + 17 * i) 12)] ⧺
     challengeT (.n (v% "map_run[1]" + 17 * i)) (.n (v% "map_run[1][1]" + 17 * i)) (v% "map_ch[1]~0" + 17 * i) ⧺
     [vsCopy (v% "map_ch[1]" + 17 * i) (v% "map_ch[1]~2" + 17 * i)]
 
@@ -354,7 +354,7 @@ abbrev vsBatched : ℕ := Tables.nClaims - lit% nVirtualCols
 /-- The batching challenge, squeezed from the state the ring map's last permutation wrote, and the
 target: the ring switch's, the `vsBatched` batched claims, the out-of-domain value. -/
 def vsLamT : List Stmt :=
-  permA (vsZeroRate ++ vRun v% "lambda_cap" 5) (vRun v% "lambda_run" 13) :: challengeT (.n v% "lambda_run")
+  permA (vsZeroRate ++ vRun v% "lambda_cap" 4) (vRun v% "lambda_run" 12) :: challengeT (.n v% "lambda_run")
       (.n v% "lambda_run[1]") v% "lambda~0" ⧺
     (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul lit% (vsPw vsBatched + 1) lit% (vsPw vsBatched) v% "x@11",
         vsAdd v% "batch_target" lit% (vsTg vsBatched) lit% (vsPw vsBatched + 1)]
@@ -369,7 +369,7 @@ def vsOpenNames : List FnId :=
 /-- The address of `λ`'s run, the dispatch to `open_stacked` on the stack's size `size_sel`, the
 rate `rate_sel` its first argument, the terminal, the deferred claim. -/
 def vsTailT : List Stmt :=
-  [addrT v% "sumcheck_target~1" (vRun v% "lambda_run" 13)] ⧺ vsTabsT v% "tabs_at" v% "sumcheck_target~3" ⧺
+  [addrT v% "sumcheck_target~1" (vRun v% "lambda_run" 12)] ⧺ vsTabsT v% "tabs_at" v% "sumcheck_target~3" ⧺
   [.dispatch (.n v% "size_sel") vsOpenNames
       [.n v% "rate_sel", .n v% "sumcheck_target~1", .n v% "batch_target", .n v% "x@9", .n v% "x@10", .n v% "g_total",
         .n v% "cursor@3", .n v% "sumcheck_target~3", .n v% "g_squares"] (vsRun v% "sumcheck_target" 5),

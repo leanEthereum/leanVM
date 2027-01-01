@@ -251,7 +251,7 @@ theorem vt_ret {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   obtain ⟨_, hk⟩ := h.sliceAt vtLastAt [vtLastT] vtLast_check
   rw [vtLastT] at hk
   have hl := permLimbs_of (length_vtIns (by decide) _) hk
-  have hr : RunOf σ (vRun vtLastOut 13) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
+  have hr : RunOf σ (vRun vtLastOut 12) (⟨S', (vtLastEvs σ).map (·, dsObserve)⟩ : Fs).perm :=
     permA_carried (by simp) (by rw [List.map_append, vt_lastRate h.toF hz (fun v hv ↦
       hl v (List.mem_append_left _ hv)), hc'])
       (permHolds_of (length_vtIns (by decide) _) hk).1
@@ -259,7 +259,7 @@ theorem vt_ret {rd : Reader} {σ : Val} (h : VtH rd σ) {S : KeccakState}
   obtain ⟨_, hch⟩ := h.sliceAt (pos% «verify_tables» "challenge@2~0")
     (challengeT (.n vtLastOut) (.n (vtLastOut + 1)) v% "challenge@2~0") (by decide +kernel)
   rw [holds_challengeT] at hch
-  have ha := h.atomAt vtPtrAt (.frameAddr (.n vtPtr) (vRun vtLastOut 13)) vtPtr_check
+  have ha := h.atomAt vtPtrAt (.frameAddr (.n vtPtr) (vRun vtLastOut 12)) vtPtr_check
   have hst := addrT_stateAt (by simp) ha hr
   have r0 := h.atomAt (pos% «verify_tables» "s73#0") (.copy (.n v% "s73#0") (.n vtPtr)) (by decide +kernel)
   have c1 := h.atomAt (pos% «verify_tables» "s73#2") (.const (.n v% "s73#2") (word vtGNEv 0)) (by decide +kernel)

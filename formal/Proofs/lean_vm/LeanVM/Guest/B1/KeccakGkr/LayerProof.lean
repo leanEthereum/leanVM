@@ -494,7 +494,7 @@ theorem tailT_holds {o q W wv z : ℕ}
     {locPt : List E} {SR : KeccakState} (hlocL : locPt.length = 11)
     (hloc : ReadsAt rd (σ (.n (o + v% "local_point"))) locPt)
     (hf : ∀ i < 25, σ (.n (laneW q i)) = eqAt (locPt.drop 6) i)
-    (hcR : CapV σ (vRun (q + val% «keccak_layer__L0» "round_cap[10]") 5) SR) (hz : σ (.n z) = 0)
+    (hcR : CapV σ (vRun (q + val% «keccak_layer__L0» "round_cap[10]") 4) SR) (hz : σ (.n z) = 0)
     (p1 : FsPackOk σ (.n (q + val% «keccak_layer__L0» "t[0]")) (q + val% «keccak_layer__L0» "t[0]" + 1) dsObserve)
     (p2 : FsPackOk σ (.n (q + val% «keccak_layer__L0» "t[1]")) (q + val% «keccak_layer__L0» "t[1]" + 1) dsObserve)
     (p3 : FsPackOk σ (.n (q + val% «keccak_layer__L0» "t[2]")) (q + val% «keccak_layer__L0» "t[2]" + 1) dsObserve)

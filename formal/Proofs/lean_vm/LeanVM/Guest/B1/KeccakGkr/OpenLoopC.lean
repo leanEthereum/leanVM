@@ -90,8 +90,8 @@ def olRes : List Atom :=
   [.load (.n 10) (.n 9) 0, .load (.n 11) (.n 9) 1, .load (.n 12) (.n 11) 0,
     .load (.n 21) (.n 11) 1, .load (.n 30) (.n 10) 8, .load (.n 31) (.n 10) 9,
     .load (.n 32) (.n 10) 10, .load (.n 33) (.n 10) 11, .load (.n 34) (.n 10) 12,
-    .keccak (rate2 11 36 ++ vRun 30 5) (vRun 40 13) fsFlags,
-    .load (.n 55) (.n 56) 0, .frameAddr (.n 59) (vRun 40 13), .load (.n 59) (.n 9) 5,
+    .keccak (rate2 11 36 ++ vRun 30 4) (vRun 40 12) fsFlags,
+    .load (.n 55) (.n 56) 0, .frameAddr (.n 59) (vRun 40 12), .load (.n 59) (.n 9) 5,
     .load (.n 61) (.n 9) 6, .load (.n 62) (.n 9) 2, .load (.n 66) (.n 9) 7,
     .load (.n 67) (.n 9) 3, .load (.n 69) (.n 68) 0, .load (.n 71) (.n 9) 8,
     .load (.n 72) (.n 9) 4, .load (.n 74) (.n 73) 0, .load (.n 76) (.n 9) 9]
@@ -115,12 +115,12 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
       σ (.n 56) = σ (.n 3) * σ (.n 0) ∧ σ (.n 68) = σ (.n 4) * σ (.n 0) ∧
       σ (.n 73) = σ (.n 5) * σ (.n 0) ∧ σ (.n 59) = w 59) ∧
     σ (.n 55) = ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 ∧
-      RunOf σ (vRun 40 13) ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state ∧
+      RunOf σ (vRun 40 12) ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state ∧
       ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.pend = [] ∧
       σ (.n 79) = σ (.n 0) * gen + σ (.n 1) ∧ σ (.n 81) = σ (.n 0) * gen ∧
       ∀ {next : Prop} {kret : List E → Prop},
         LoadHolds rd (σ (.n 3) * σ (.n 0)) 0 (σ (.n 55)) →
-        (Atom.frameAddr (.n 59) (vRun 40 13)).Holds rd σ →
+        (Atom.frameAddr (.n 59) (vRun 40 12)).Holds rd σ →
         LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 5 (σ (.n 59)) →
         LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 6 (cur * gen ^ 2) →
         LoadHolds rd (σ (.n 2) * σ (.n 0) ^ 5) 7 (c0 + σ (.n 55) * (cl + (1 + σ (.n 55)) * c2)) →
@@ -182,7 +182,7 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     intro j hj
     refine ld (30 + j) 10 (8 + j) ?_ (nS _ _ _ ?_) (by rw [l10]; exact ht j hj) <;>
       interval_cases j <;> simp [openLoopT, stLoadT]
-  have hcap : CapV σ (vRun 30 5) S := by
+  have hcap : CapV σ (vRun 30 4) S := by
     unfold CapV
     refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
     have hj : j < 5 := by simpa using h1
@@ -196,7 +196,7 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
       rcases h with rfl | rfl | rfl | rfl
       exacts [c12.1, c12.2, c21.1, c21.2]
     · exact zero_limb2 hz
-  have hk := keccakA_complete (ins := rate2 11 36 ++ vRun 30 5) (outs := vRun 40 13)
+  have hk := keccakA_complete (ins := rate2 11 36 ++ vRun 30 4) (outs := vRun 40 12)
     (by simp [rate2, rateIns]) (by simp) (gT _ (by simp [openLoopT, permA, openRate, rate2]))
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
   -- `challenge_from_state`
@@ -241,7 +241,7 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
   have wg : word 2 0 = gen := by rw [show (2 : ℕ) = 2 ^ 1 from rfl, word_two_pow (by norm_num), pow_one]
   have h79 : σ (.n 79) = σ (.n 0) * gen + σ (.n 1) := by rw [a79, m78, c77, wg]
   have h81 : σ (.n 81) = σ (.n 0) * gen := by rw [m81, c80, wg]
-  refine ⟨⟨rfl, l10, l11, m56, m68, m73, gT (.frameAddr (.n 59) (vRun 40 13)) (by simp [openLoopT, addrT])⟩, q1, q2, q3, h79, h81,
+  refine ⟨⟨rfl, l10, l11, m56, m68, m73, gT (.frameAddr (.n 59) (vRun 40 12)) (by simp [openLoopT, addrT])⟩, q1, q2, q3, h79, h81,
     fun {next kret} sz hA s5 s6 s7 s8 s9 hK hC hr ↦ ?_⟩
   rw [ol_split, holdsList_append]
   refine block_holds olA_atoms hσ (fun s hs ↦ hg s (by rw [ol_split]; exact List.mem_append_left _ hs))

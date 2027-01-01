@@ -323,7 +323,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   dsimp only at hr63 hpend
   subst hpend
   have hlen4 : (vsChunk σ 1).length = rateScalars := by simp [vsChunk, vsWords, rateScalars]
-  have hr318 : RunOf σ (vRun v% "reads_run[1]" 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
+  have hr318 : RunOf σ (vRun v% "reads_run[1]" 12) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
     Tables.perm_next_of (b := v% "reads_run[0]") (vsRateOf_eq hw (i := 1) (by decide) z1) hr63 p1
   -- the placement and the stack's log
   rw [holdsList_append] at hb

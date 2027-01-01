@@ -110,7 +110,7 @@ words `Lin k a fp` (the run it starts from at `a`), its run at `fp + cert f r` h
 theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = true) (κ : ℕ) {pre : List Stmt} {c0 cx p r : ℕ}
     (hb : fn.body = loopBody pre c0 cx f) (hpar : fn.params = loopParams) (hat : AllAtoms pre)
-    (hrun : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ pre)
+    (hrun : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ pre)
     (hfa : pre.filterMap Main.Stmt.addrS = [(.n p, .n r)])
     (hal : pre.filterMap Main.Stmt.allocSz = []) (hnl : pre.all noLoadIte = true)
     (hfit : cert f (.n r) + 13 ≤ fs f) {m : ℕ} (hm : m < 2 ^ 64 - 1) (a2 a3 a4 : E)
@@ -138,7 +138,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     rw [List.filterMap_eq_nil_iff.mpr fun s hs ↦ by obtain ⟨a, rfl⟩ := hat s hs; rfl]
     rfl
   have hruns : ∀ σ : Val, (.n r, 13) ∈ runs (pre.flatMap (flEvs σ)) := fun σ ↦
-    List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 13)),
+    List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n p) (vRun r 12)),
       List.mem_flatMap.mpr ⟨_, hrun, List.mem_singleton_self _⟩, rfl⟩
   have hlen : ∀ fp, (fp + cert f (.n r)) + (cellsList (St 0)).length ≤ fp + fs f := fun fp ↦ by
     rw [cellsList_length]; omega

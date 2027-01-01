@@ -150,9 +150,9 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦
     σA_good (mem_vkT_open hs) hp
   have g668 : D.σA fs cert rd A fp outs (.n v% "fs0@13~4") = D.w fs cert fp outs v% "fs0@13~4" :=
-    gO (addrT v% "fs0@13~4" (vRun v% "gamma_run" 13)) (by simp [vkOpenT]) rfl
+    gO (addrT v% "fs0@13~4" (vRun v% "gamma_run" 12)) (by simp [vkOpenT]) rfl
   have gE6 : D.σA fs cert rd A fp outs (.n (vkE + 6)) = D.w fs cert fp outs (vkE + 6) :=
-    σA_good (s := addrT (vkE + 6) (vRun (slP v% "slice" 15) 13))
+    σA_good (s := addrT (vkE + 6) (vRun (slP v% "slice" 15) 12))
       (mem_vkT_fin (by rw [vkFinT]; exact List.mem_append_right _ (by simp [vkFinTail]))) rfl
   -- the last layer's run
   set S2 := (D.layer 11).betaSt (firstOf 11) with hS2d
@@ -299,7 +299,7 @@ theorem ct_rest (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     exact hR
   have wE6 : D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP v% "slice" 15))) := by
     kernel_rfl
-  have hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13)).Holds rd (D.σA fs cert rd A fp outs) := by
+  have hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12)).Holds rd (D.σA fs cert rd A fp outs) := by
     refine frameAddr_of_stateAt (by simp) ?_ (runOf_cells hrunS)
     rw [gE6, wE6]
     have := ct_rL hc

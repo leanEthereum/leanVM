@@ -129,9 +129,9 @@ theorem sp_sqGet : ∀ (n : ℕ) (s : Fs) (i : ℕ), i < n →
 /-- **Squeezes from loaded words**: the permutations from the cells `c i` (the capacity of `N`, then
 cells `8 .. 12` of the run before) write the runs `o i` of the squeezes' states. -/
 theorem sp_sqLoop {σ : Val} (hz : vsZeroRate.map σ = rateOf []) {N : KeccakState} {c o : ℕ → ℕ}
-    (hc0 : (vRun (c 0) 5).map σ = capOf N) (hco : ∀ i, c (i + 1) = o i + 8) (n : ℕ)
-    (hp : ∀ i < n, PermHolds σ (vsZeroRate ++ vRun (c i) 5) (o i)) :
-    ∀ i < n, RunOf σ (vRun (o i) 13) ((⟨N, []⟩ : Fs).squeezeN (i + 1)).2.state := by
+    (hc0 : (vRun (c 0) 4).map σ = capOf N) (hco : ∀ i, c (i + 1) = o i + 8) (n : ℕ)
+    (hp : ∀ i < n, PermHolds σ (vsZeroRate ++ vRun (c i) 4) (o i)) :
+    ∀ i < n, RunOf σ (vRun (o i) 12) ((⟨N, []⟩ : Fs).squeezeN (i + 1)).2.state := by
   intro i
   induction i with
   | zero => intro h; exact permA_carried (by simp) (by rw [List.map_append, hz, hc0]) (hp 0 h)
@@ -149,7 +149,7 @@ theorem sp_sqLoop {σ : Val} (hz : vsZeroRate.map σ = rateOf []) {N : KeccakSta
     rw [List.map_append, hz, hco, ← vRun_drop8, hr.cap_eq (by simp)]
 
 /-- A run's cells as `cellsList`. -/
-theorem sp_runCells {σ : Val} {b : ℕ} {T : KeccakState} (h : RunOf σ (vRun b 13) T) :
+theorem sp_runCells {σ : Val} {b : ℕ} {T : KeccakState} (h : RunOf σ (vRun b 12) T) :
     (List.range 13).map (fun k ↦ σ (.n (b + k))) = cellsList T := by
   apply List.ext_getElem (by simp [cellsList])
   intro k h1 h2
@@ -203,16 +203,16 @@ theorem sp_holdsAuto {C : CallRel} (hl : args.length = 6) (hb : VsKecOk ς)
 
 /-- **A permutation of the body holds**, reading `KECCAK` cells. -/
 theorem sp_perm (hl : args.length = 6) (hb : VsKecOk ς) {ins : List V} {o : ℕ}
-    (hi : ins.length = 13) (hm : permA ins (vRun o 13) ∈ vsCPre) :
+    (hi : ins.length = 12) (hm : permA ins (vRun o 12) ∈ vsCPre) :
     PermHolds ς ins o ∧ ∀ v ∈ ins, (ς v).limb 2 = 0 := by
-  have h := sp_holdsAuto (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True) hl hb [permA ins (vRun o 13)]
+  have h := sp_holdsAuto (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True) hl hb [permA ins (vRun o 12)]
     (fun s hs ↦ by rw [List.mem_singleton.1 hs]; exact hm) (by simp [spAutoB, permA, isKeccakA]) trivial
   exact ⟨(permHolds_of hi h).1, permLimbs_of hi h⟩
 
 /-- **Five loads through a pointer to a state's cells** read its capacity. -/
 theorem sp_stLoad {sec : List Stmt} (hg : ∀ s ∈ sec, GoodS rd vsSL w ς s) {p b : ℕ}
     (hsub : ∀ s ∈ stLoadT (.n p) b, s ∈ sec) (hS : ∀ j < 5, Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL)
-    {T : KeccakState} (hT : PtrAt rd (ς (.n p)) T) : (vRun b 5).map ς = capOf T := by
+    {T : KeccakState} (hT : PtrAt rd (ς (.n p)) T) : (vRun b 4).map ς = capOf T := by
   refine stLoadT_capOf (p := .n p) (b := b) (fun j hj ↦ ?_) hT.ptrOf
   have hm : Stmt.atom (.load (.n (b + j)) (.n p) (8 + j)) ∈ stLoadT (.n p) b := by
     interval_cases j <;> simp [stLoadT]
@@ -341,7 +341,7 @@ theorem sp_vsWords (H : VsSpongeIn S rd w args) : vsWords ς = sizeWords S.logMe
 /-- **The announced words' sponge**: the run `reads_run[1]` is `S.s1`'s permutation, and `S.s1` waits on four
 words. -/
 theorem sp_front (H : VsSpongeIn S rd w args) :
-    RunOf ς (vRun v% "reads_run[1]" 13) S.s1.perm ∧ S.s1.pend.length = 4 := by
+    RunOf ς (vRun v% "reads_run[1]" 12) S.s1.perm ∧ S.s1.pend.length = 4 := by
   have hl := H.hl
   have hb := sp_base H
   obtain ⟨-, hk, hkl, -⟩ := vsHeadT_holds (C := fun _ _ _ ↦ True) (kret := fun _ ↦ True)
@@ -356,14 +356,14 @@ theorem sp_front (H : VsSpongeIn S rd w args) :
   have hw : ∀ k < 8, WordAt rd ς k (vsRB k) := fun k hk ↦ by
     have := sp_wordAt H (k := k) hk (sp_readMem hk)
     rwa [show vsWv k = vsRB k by simp [vsWv, hk]] at this
-  obtain ⟨p0, z0⟩ := sp_perm hl hb (ins := vsRateOf 0 ++ vRun 20 5) (o := v% "reads_run[0]") (by simp [vsRateOf])
+  obtain ⟨p0, z0⟩ := sp_perm hl hb (ins := vsRateOf 0 ++ vRun 20 4) (o := v% "reads_run[0]") (by simp [vsRateOf])
     (vsReadsT_mem _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _))))
   obtain ⟨hr, hp⟩ := vs_reads hw p0 (fun v hv ↦ z0 v (List.mem_append_left _ hv))
     (S := keccakF1600 (seedInput iv (statementDigest iv c.statement))) hseed
   rw [sp_vsWords H] at hr hp
   have hs1 : S.s1.Sim ((⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), []⟩ : Fs).absorbAll
       (sizeWords S.logMem S.rowsN S.rate) dsObserve) := S.sp_s1
-  obtain ⟨p1, z1⟩ := sp_perm hl hb (ins := vsRateOf 1 ++ vRun v% "reads_cap" 5) (o := v% "reads_run[1]")
+  obtain ⟨p1, z1⟩ := sp_perm hl hb (ins := vsRateOf 1 ++ vRun v% "reads_cap" 4) (o := v% "reads_run[1]")
       (by simp [vsRateOf])
     (vsRootsT_mem _ List.mem_cons_self)
   have r := perm_next_of (b := v% "reads_run[0]") (vsRateOf_eq hw (i := 1) (by omega)
@@ -392,14 +392,14 @@ theorem sp_halfAt (H : VsSpongeIn S rd w args) {k b : ℕ} (hk : k = 8 ∧ b = v
   rw [vs_w hl (by decide), ← hb', sp_word H hk11]; exact H.hws k hk11
 
 /-- **The out-of-domain permutation's run** is `S.oodSt`'s. -/
-theorem sp_oodRun (H : VsSpongeIn S rd w args) : RunOf ς (vRun v% "ood_run" 13) S.oodSt := by
+theorem sp_oodRun (H : VsSpongeIn S rd w args) : RunOf ς (vRun v% "ood_run" 12) S.oodSt := by
   have hl := H.hl
   have hb := sp_base H
   obtain ⟨ht, h4⟩ := sp_front H
   have h1 := sp_halfAt H (k := 8) (b := v% "x@9") (Or.inl ⟨rfl, rfl⟩)
   have h2 := sp_halfAt H (k := 9) (b := v% "x@10") (Or.inr ⟨rfl, rfl⟩)
   obtain ⟨p, z⟩ := sp_perm hl hb (ins := rateIns 2 [.n v% "rate[0]@3", .n v% "rate[1]@3", .n v% "rate[2]@3",
-      .n v% "rate[3]@3"] 8 ++ vRun v% "root_cap" 5) (o := v% "ood_run")
+      .n v% "rate[3]@3"] 8 ++ vRun v% "root_cap" 4) (o := v% "ood_run")
     (by simp [rateIns]) (vsOodT_mem _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_singleton_self _)))))))))
@@ -416,16 +416,16 @@ theorem sp_oodRun (H : VsSpongeIn S rd w args) : RunOf ς (vRun v% "ood_run" 13)
   have hsR : S.sR = vsOodFs S.s1.perm ς := by
     have h4' : S.s1.pend.length = rateScalars := h4
     simp [ChildSegs.sR, Fs.absorb, h4', rateScalars, e331, e334]
-  show RunOf ς (vRun v% "ood_run" 13) S.sR.perm
+  show RunOf ς (vRun v% "ood_run" 12) S.sR.perm
   rw [hsR]
   exact r
 
 /-- **The bus challenges' runs**: the out-of-domain value's permutation, then squeeze `i` from it (`vsBusO`). -/
-theorem sp_busRun0 (H : VsSpongeIn S rd w args) : RunOf ς (vRun v% "slot_run[0]" 13) S.busSt := by
+theorem sp_busRun0 (H : VsSpongeIn S rd w args) : RunOf ς (vRun v% "slot_run[0]" 12) S.busSt := by
   have hl := H.hl
   have hb := sp_base H
   have hO := vsOodT_good (rd := rd) (w := w) hl
-  have hc : (vRun v% "value_cap" 5).map ς = capOf S.spfFs.state :=
+  have hc : (vRun v% "value_cap" 4).map ς = capOf S.spfFs.state :=
     sp_stLoad hO (p := v% "fs0@1") (b := v% "value_cap")
       (fun s hs ↦ List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs)))
       (by decide +kernel) (by rw [vs_w hl (by decide)]; exact H.h364)
@@ -456,10 +456,10 @@ theorem sp_busRun0 (H : VsSpongeIn S rd w args) : RunOf ς (vRun v% "slot_run[0]
 def vsBusO (i : ℕ) : ℕ := if i < busBits - 1 then v% "slot_run[1]" + 16 * i else v% "beta_run"
 
 theorem sp_busRuns (H : VsSpongeIn S rd w args) :
-    ∀ i < busBits, RunOf ς (vRun (vsBusO i) 13) ((⟨S.busSt, []⟩ : Fs).squeezeN (i + 1)).2.state := by
+    ∀ i < busBits, RunOf ς (vRun (vsBusO i) 12) ((⟨S.busSt, []⟩ : Fs).squeezeN (i + 1)).2.state := by
   have hl := H.hl
   have hb := sp_base H
-  have hc0 : (vRun v% "slot_cap[0]" 5).map ς = capOf S.busSt := by
+  have hc0 : (vRun v% "slot_cap[0]" 4).map ς = capOf S.busSt := by
     rw [show (v% "slot_cap[0]" : ℕ) = v% "slot_run[0]" + 8 from rfl, ← vRun_drop8, (sp_busRun0 H).cap_eq (by simp)]
   refine sp_sqLoop (vsZeroRate_map (sp_padRun H)) (c := fun i ↦ if i = 0 then v% "slot_cap[0]" else vsBusO (i - 1) + 8)
     (o := vsBusO) hc0 (fun i ↦ by simp) busBits fun i hi ↦ ?_
@@ -509,13 +509,13 @@ theorem sp_bcp (H : VsSpongeIn S rd w args) : vsBcpL ς = S.wb.1 := by
 
 /-- **The ring map's challenges and `λ`'s run.** -/
 theorem sp_maps (H : VsSpongeIn S rd w args) :
-    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun v% "lambda_run" 13) S.s7.perm ∧
-      (vRun v% "lambda_cap" 5).map ς = capOf ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state := by
+    (List.range 16).map (fun i ↦ ς (.n (vsCh i))) = S.rchs ∧ RunOf ς (vRun v% "lambda_run" 12) S.s7.perm ∧
+      (vRun v% "lambda_cap" 4).map ς = capOf ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2.state := by
   have hl := H.hl
   have hb := sp_base H
   have hM := vsMapsT_good (rd := rd) (w := w) hl
   obtain ⟨T, hT, hP⟩ := H.h584
-  have hc : (vRun v% "map_cap" 5).map ς = capOf S.ringSt := by
+  have hc : (vRun v% "map_cap" 4).map ς = capOf S.ringSt := by
     rw [show S.ringSt = S.s6.perm from rfl, ← hT]
     exact sp_stLoad hM (p := v% "sp") (b := v% "map_cap")
         (fun s hs ↦ List.mem_append_left _ (List.mem_append_left _
@@ -536,7 +536,7 @@ theorem sp_maps (H : VsSpongeIn S rd w args) :
     rcases i with _ | j
     · rw [List.getElem_cons_zero, e587]
     · rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, hv15 j (by omega)]
-  · obtain ⟨p, -⟩ := sp_perm hl hb (ins := vsZeroRate ++ vRun v% "lambda_cap" 5) (o := v% "lambda_run")
+  · obtain ⟨p, -⟩ := sp_perm hl hb (ins := vsZeroRate ++ vRun v% "lambda_cap" 4) (o := v% "lambda_run")
         (by simp [vsZeroRate, rateIns])
       (vsLamT_mem _ (List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)))
     have r := permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map (sp_padRun H), hr15]) p

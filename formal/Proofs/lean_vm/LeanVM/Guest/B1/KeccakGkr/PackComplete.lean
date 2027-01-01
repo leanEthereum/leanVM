@@ -78,8 +78,8 @@ theorem frameAddr_of_stateAt {p : V} {run : List V} {T : KeccakState} (hl : run.
     (Atom.frameAddr p run).Holds rd σ :=
   ⟨hS.1, fun k hk v hv ↦ by rw [hS.2 k (by omega) v ⟨hS.1, hv⟩, hc k (by omega)]⟩
 
-theorem runOf_cells {o : ℕ} {T : KeccakState} (h : RunOf σ (vRun o 13) T) :
-    ∀ k (hk : k < 13), σ ((vRun o 13)[k]'(by simp; omega)) = cellsOfState T false ⟨k, hk⟩ :=
+theorem runOf_cells {o : ℕ} {T : KeccakState} (h : RunOf σ (vRun o 12) T) :
+    ∀ k (hk : k < 13), σ ((vRun o 12)[k]'(by simp; omega)) = cellsOfState T false ⟨k, hk⟩ :=
   fun k hk ↦ by
     have := h k hk
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega),
@@ -147,7 +147,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
     (∀ a, Stmt.atom a ∈ packRoundT pp cu pt q b c pre cap z cl → a.Holds rd σ) ∧
       σ (.n (c + 15)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).1 ∧
       σ (.n (c + 22)) = (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).2.1 ∧
-      RunOf σ (vRun c 13) (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).2.2.state := by
+      RunOf σ (vRun c 12) (eqRound ⟨T, []⟩ g1 g2 r (σ cl)).2.2.state := by
   obtain ⟨m1, m2, m3, m4⟩ := packRound_mem (pp := pp) (cu := cu) (pt := pt) (q := q) (b := b)
     (c := c) (pre := pre) (cap := cap) (z := z) (cl := cl)
   have g0 : Good rd S w σ (.load (.n b) pp q) := hg (.atom (.load (.n b) pp q)) (by simp [packRoundT])
@@ -170,8 +170,8 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
       exacts [c1.1, c1.2, c2.1, c2.2]
     · exact zero_limb2 hz
   -- the permutation
-  have gk : Good rd S w σ (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags) :=
-    hg (.atom (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags))
+  have gk : Good rd S w σ (.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags) :=
+    hg (.atom (.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags))
       (by simp [packRoundT, permA])
   have hk := keccakA_complete (by simp [rate2, rateIns, hcap.length]) (by simp) gk
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
@@ -358,14 +358,14 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
   -- the rounds
   have key : ∀ k ≤ 8, CapV σ (pkCap k) (eqChain R G1 G2 claim T k).2 ∧
       σ (.n (pkCl k)) = (eqChain R G1 G2 claim T k).1 ∧
-      (0 < k → RunOf σ (vRun (pkC (k - 1)) 13) (eqChain R G1 G2 claim T k).2) ∧
+      (0 < k → RunOf σ (vRun (pkC (k - 1)) 12) (eqChain R G1 G2 claim T k).2) ∧
       ∀ q < k, ∀ a, Stmt.atom a ∈ pkRound q → a.Holds rd σ := by
     intro k hk
     induction k with
     | zero =>
       refine ⟨?_, by simp [pkCl, v16, eqChain], fun h ↦ absurd h (by omega),
         fun q hq ↦ absurd hq (Nat.not_lt_zero _)⟩
-      show (vRun 36 5).map σ = capOf T
+      show (vRun 36 4).map σ = capOf T
       apply List.ext_getElem (by simp [capOf])
       intro j h1 h2
       have hj : j < 5 := by simpa using h1
@@ -404,7 +404,7 @@ theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 =
   rw [show pkC (8 - 1) = lit% pkRunV from rfl] at kr
   -- the tail
   have e363 : σ (.n 363) = tN := by
-    have := gT (.frameAddr (.n 363) (vRun lit% pkRunV 13)) (by simp [pk8Tail, addrT])
+    have := gT (.frameAddr (.n 363) (vRun lit% pkRunV 12)) (by simp [pk8Tail, addrT])
     simpa [Good, hw] using this
   have e364 : σ (.n 364) = word 65536 0 := gT (.const (.n 364) (word 65536 0)) (by simp [pk8Tail])
   have e365 : σ (.n 365) = σ (.n 15) * σ (.n 364) := good_mul (by decide) (gT _ (by simp [pk8Tail]))
@@ -539,8 +539,8 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   have ecap : ∀ j < 5, σ (.n (28 + j)) = (capOf T).getD j 0 := fun j hj ↦
     load_val (w := w) (gA (.load (.n (28 + j)) (.n 8) (8 + j))
       (by interval_cases j <;> simp [packRemPre, stLoadT])) (packRemS_head j hj) (hload j hj)
-  have hcap : CapV σ (vRun 28 5) T := by
-    show (vRun 28 5).map σ = capOf T
+  have hcap : CapV σ (vRun 28 4) T := by
+    show (vRun 28 4).map σ = capOf T
     apply List.ext_getElem (by simp [capOf])
     intro j h1 h2
     have hj : j < 5 := by simpa using h1
@@ -554,7 +554,7 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
       rcases h with rfl | rfl | rfl | rfl
       exacts [c1.1, c1.2, c2.1, c2.2]
     · exact zero_limb2 hz
-  have gk : Good rd packRemS w σ (.keccak (rate2 9 34 ++ vRun 28 5) (vRun lit% remRunV 13)
+  have gk : Good rd packRemS w σ (.keccak (rate2 9 34 ++ vRun 28 4) (vRun lit% remRunV 12)
       fsFlags) := gA _ (by simp [packRemPre, permA])
   have hk := keccakA_complete (by simp [rate2, rateIns]) (by simp) gk
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
@@ -571,7 +571,7 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 
   have v54 : σ (.n 54) = pt * x := by rw [e54, p4, p0]
   have e55 : σ (.n 55) = σ (.n 7) + σ (.n 53) := gA (.add (.n 55) (.n 7) (.n 53)) (by simp [packRemPre])
   have e56 : σ (.n 56) = tN := by
-    have := gA (.frameAddr (.n 56) (vRun lit% remRunV 13)) (by simp [packRemPre, addrT])
+    have := gA (.frameAddr (.n 56) (vRun lit% remRunV 12)) (by simp [packRemPre, addrT])
     simpa [Good, hw] using this
   have e57 : σ (.n 57) = word 4 0 := gA (.const (.n 57) (word 4 0)) (by simp [packRemPre])
   have e58 : σ (.n 58) = σ (.n 9) * σ (.n 57) := good_mul (by decide) (gA _ (by simp [packRemPre]))

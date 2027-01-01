@@ -291,7 +291,7 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have e61' : σh (.n v% "challenge@2") = H.rWord := e61
   have ePtr : σh (.n vtPtr) = ptr (vtRunAt cert vtLastOut fp) := by
     have g := vt_goodAt (rd := rd) (w := vtWb H cert fs fp) hl vtPtrAt
-      (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 13))) (by decide +kernel)
+      (.atom (.frameAddr (.n vtPtr) (vRun vtLastOut 12))) (by decide +kernel)
     simp only [GoodS, fixNe, Good] at g
     rw [g]; exact (vtWb_frames H cert fs fp).2
   have hfa : ∀ k < 13, LoadHolds rd (σh (.n vtPtr)) k (σh (.n (vtLastOut + k))) := by

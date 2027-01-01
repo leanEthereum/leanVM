@@ -120,7 +120,7 @@ def vtXiRate : List V :=
     .n v% "rate[2]@2", .n v% "rate[3]@2"] vtZ
 
 /-- The first permutation's capacity cells, which the batching challenge's reads. -/
-def vtXiCap : List V := vRun v% "nxt[8]@1" 5
+def vtXiCap : List V := vRun v% "nxt[8]@1" 4
 
 /-- The statements of `vtZLo ..< vtZHi` evaluation does not settle. -/
 noncomputable def zRest : List Stmt := [
@@ -159,8 +159,8 @@ noncomputable def zRest : List Stmt := [
         v% "g_zc_n")),
     .atom (.rangeCheck (.n v% "s38#1") (.n v% "s38#2") (.n
         v% "s38#3") (.n v% "s38#4") (.n v% "s38#0")),
-    .atom (.keccak (vtXiRate ++ vtXiCap) (vRun v% "nxt[0]@2" 13) fsFlags),
-    .atom (.frameAddr (.n v% "s47.i0:fs_store.s1#0") (vRun v% "nxt[0]@2" 13)),
+    .atom (.keccak (vtXiRate ++ vtXiCap) (vRun v% "nxt[0]@2" 12) fsFlags),
+    .atom (.frameAddr (.n v% "s47.i0:fs_store.s1#0") (vRun v% "nxt[0]@2" 12)),
     .atom (.load (.n v% "s47.i0:fs_store.s1#0") (.n v% "zc_rounds") 0),
     .atom (.load (.n v% "s48#1") (.n v% "zc_rounds") 1),
     .atom (.load (.n v% "bus_target@3") (.n v% "zc_rounds") 2),
@@ -374,10 +374,10 @@ theorem vtZ_complete (hl : args.length = 16) {m n : ℕ} {τ : ℕ → ℕ} (hτ
       v% "x@6" + 1) (t := dsObserve)
     (pos := (pos% «verify_tables» "x@6") + 1) (by simp) (by decide +kernel)
   have kk := vtB_keccakAt (rd := rd) (wo := w) (rate := vtXiRate) (cap := vtXiCap)
-    (outs := vRun v% "nxt[0]@2" 13) hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel)
+    (outs := vRun v% "nxt[0]@2" 12) hl (pos% «verify_tables» "nxt[0]@2") (by decide +kernel)
     (by simp [vtXiRate, rateIns]) (by simp) (vt_xiRate (vt_zero hl) ⟨hp5.1, hp5.2, hpk.1, hpk.2⟩) hst
   have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n v% "s47.i0:fs_store.s1#0")
-      (vRun v% "nxt[0]@2" 13))) := by
+      (vRun v% "nxt[0]@2" 12))) := by
     refine ⟨(hfa 0 (by norm_num)).1, fun k hk v hv ↦ ?_⟩
     simp only [length_vRun] at hk
     rw [(hfa k hk).2] at hv

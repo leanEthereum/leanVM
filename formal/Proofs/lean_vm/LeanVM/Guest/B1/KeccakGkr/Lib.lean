@@ -138,14 +138,14 @@ theorem CapV.length {cap : List V} {S : KeccakState} (h : CapV σ cap S) : cap.l
 
 /-- **The five loads through a pointer naming `S`** (`stLoadT`) hold its `capOf`. -/
 theorem capV_of_load {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p b)
-    (hp : PtrOf rd (σ p) S) : CapV σ (vRun b 5) S :=
+    (hp : PtrOf rd (σ p) S) : CapV σ (vRun b 4) S :=
   stLoadT_capOf h hp
 
 /-- **A run of `S`** from `o` (a permutation's thirteen outputs): its first two cells, and its
 cells `8..12`, the capacity the next permutation reads. -/
-theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S) :
+theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 12) S) :
     σ (.n o) = cellsOfState S false 0 ∧ σ (.n (o + 1)) = cellsOfState S false 1 ∧
-      CapV σ (vRun (o + 8) 5) S := by
+      CapV σ (vRun (o + 8) 4) S := by
   have hc := h.cap_eq (by simp)
   refine ⟨?_, ?_, ?_⟩
   · have := h 0 (by omega)
@@ -160,8 +160,8 @@ theorem runOf_vRun {o : ℕ} {S : KeccakState} (h : RunOf σ (vRun o 13) S) :
 capacity of its state, its output run from `o` is a run of `s.perm`. -/
 theorem permV {rate cap : List V} {o : ℕ} {s : Fs} (hr : rate.map σ = rateOf s.pend)
     (hc : CapV σ cap s.state)
-    (hk : (Atom.keccak (rate ++ cap) (vRun o 13) fsFlags).Holds rd σ) :
-    RunOf σ (vRun o 13) s.perm := by
+    (hk : (Atom.keccak (rate ++ cap) (vRun o 12) fsFlags).Holds rd σ) :
+    RunOf σ (vRun o 12) s.perm := by
   have hrl : rate.length = 8 := by simpa [rateOf] using congrArg List.length hr
   rw [holds_keccak_fs (by simp [hrl, hc.length]) (by simp)] at hk
   exact permA_carried (S := s.state) (pend := s.pend) (by simp) (by rw [List.map_append, hr, hc])
@@ -174,8 +174,8 @@ theorem permV_cells0 {rate cap : List V} {s : Fs} (hr : rate.map σ = rateOf s.p
   exact cells0_carried _ _
 
 /-- **The words a permutation reads are `KECCAK` cells**: their top limbs are zero. -/
-theorem permV_cells {ins : List V} {o : ℕ} (hi : ins.length = 13)
-    (hk : (Atom.keccak ins (vRun o 13) fsFlags).Holds rd σ) :
+theorem permV_cells {ins : List V} {o : ℕ} (hi : ins.length = 12)
+    (hk : (Atom.keccak ins (vRun o 12) fsFlags).Holds rd σ) :
     ∀ v ∈ ins, (σ v).limb 2 = 0 := by
   rw [holds_keccak_fs hi (by simp)] at hk
   intro v hv

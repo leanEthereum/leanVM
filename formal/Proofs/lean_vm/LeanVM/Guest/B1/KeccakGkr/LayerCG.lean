@@ -446,12 +446,12 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     gP (.atom (.hint (.allocDyn (.n (layOff first + v% "points")) (.n v% "y_g"))))
       (by simp [packSetupT])
   have g786 : σ (.n (layOff first + v% "s_addr")) = w (layOff first + v% "s_addr") :=
-    gP (addrT (layOff first + v% "s_addr") (vRun (layOff first + v% "s_run") 13)) (by simp [packSetupT])
+    gP (addrT (layOff first + v% "s_addr") (vRun (layOff first + v% "s_run") 12)) (by simp [packSetupT])
   have hk0 : D.recK 0 = 0 := by simp [LayerData.recK]
   have hst0 : ReadsAt rd (rp 0) (cellsList (D.stS first)) := by
     have := hrp 0 (by omega)
     rwa [hk0, LayerData.run_zero] at this
-  have hA : (Atom.frameAddr (.n (layOff first + v% "s_addr")) (vRun (layOff first + v% "s_run") 13)).Holds rd σ :=
+  have hA : (Atom.frameAddr (.n (layOff first + v% "s_addr")) (vRun (layOff first + v% "s_run") 12)).Holds rd σ :=
     frameAddr_of_stateAt (by simp) (by rw [g786, hrp0]; exact stateAt_of_readsAt hst0)
       (runOf_cells hrun0)
   have hrec0 : RoundRec rd (σ (.n (layOff first + v% "rounds"))) 0 (σ (.n (layOff first + v% "s_addr")))
@@ -505,7 +505,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     · exact one (j := 2) (by norm_num) q2
     · exact one (j := 3) (by norm_num) q3
     · exact one (j := 4) (by norm_num) q4
-  have hcapL : CapV σ (vRun (layOff first + v% "local_cap") 5) (D.pack first).2.state :=
+  have hcapL : CapV σ (vRun (layOff first + v% "local_cap") 4) (D.pack first).2.state :=
     stLoadT_capOf hstOk hptrL.ptrOf
   have hpad : first = 1 → PadRunOk σ (padV 1) := fun h1 ↦ by
     subst h1
@@ -527,7 +527,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   obtain ⟨hvR, hpeR, hrunR, HLR⟩ := localRounds_complete (C := C)
     (S := layerSt first) (w := w) (cur := .n (layOff first + v% "last_cursor"))
     (loc := .n (layOff first + v% "local_point")) (vIn := .n (layOff first + v% "last_value")) (pre0 := loc0Pre first)
-    (cap0 := vRun (layOff first + v% "local_cap") 5) (z := zeroV first) (a0 := layOff first + v% "round")
+    (cap0 := vRun (layOff first + v% "local_cap") 4) (z := zeroV first) (a0 := layOff first + v% "round")
     (c0 := locOff first + val% «keccak_layer__L0» "round_run[0]") (by unfold layOff locOff; omega) hpA (hS806 · ·) hz
         hcapL 11 D.localMsgs hlm
     (by norm_num) gLR hxL'
@@ -619,7 +619,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     · simpa [Nat.add_assoc] using l1.2
     · simpa [Nat.add_assoc] using l2.1
     · simpa [Nat.add_assoc] using l2.2
-  have hcapT : CapV σ (vRun (locOff first + val% «keccak_layer__L0» "round_cap[10]") 5) (D.loc first).2.state := by
+  have hcapT : CapV σ (vRun (locOff first + val% «keccak_layer__L0» "round_cap[10]") 4) (D.loc first).2.state := by
     have := (runOf_vRun hrunR).2.2
     rwa [show locOff first + val% «keccak_layer__L0» "round_run[10]" + 8 = locOff first + val% «keccak_layer__L0»
         "round_cap[10]" by omega] at this

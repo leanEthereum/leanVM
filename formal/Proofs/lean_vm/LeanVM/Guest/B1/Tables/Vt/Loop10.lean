@@ -85,9 +85,9 @@ def l10Atoms : List Stmt :=
   fsNextT (.n v% "cursor") 0 v% "c0" ⧺ fsNextT (.n v% "cursor") 1 v% "c2" ⧺ fsNextT (.n v% "cursor") 2 v% "c3" ⧺
   stLoadT (.n v% "fs0") v% "cap" ⧺ padRunT v% "pad[0]" ⧺
   [permA (rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]", .n v% "c2_cell[1]",
-      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++ vRun v% "cap" 5) (vRun v% "run" 13)] ⧺
+      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++ vRun v% "cap" 4) (vRun v% "run" 12)] ⧺
   challengeT (.n v% "run") (.n v% "run[1]") v% "r~0" ⧺
-  [addrT v% "run_addr" (vRun v% "run" 13), .atom (.load (.n v% "run_addr") (.n v% "rec") 3),
+  [addrT v% "run_addr" (vRun v% "run" 12), .atom (.load (.n v% "run_addr") (.n v% "rec") 3),
     .atom (.const (.n v% "r_neg~0") (word 1 0)), .atom (.add (.n v% "r_neg") (.n v% "r_neg~0") (.n v% "r")),
     .atom (.mul (.n v% "next~0") (.n v% "r_neg") (.n v% "c3")),
     .atom (.add (.n v% "next~1") (.n v% "c2") (.n v% "next~0")),
@@ -167,7 +167,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   obtain ⟨⟨hlimb, h8⟩, hout⟩ := hk
   have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]",
       .n v% "c2_cell[1]", .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++
-      vRun v% "cap" 5)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
+      vRun v% "cap" 4)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
   have z17 := hl 0 (by omega)
   have z26 := hl 2 (by omega)
   have z35 := hl 4 (by omega)
@@ -178,7 +178,7 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
   have c2 := fsPackT_cells p2 z35
   set ws : List E := [σ (.n v% "cap"), σ (.n 39), σ (.n 40), σ (.n 41), σ (.n 42)] with hws
   have hrate : (rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]", .n v% "c2_cell[1]",
-      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++ vRun v% "cap" 5).map σ =
+      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 ++ vRun v% "cap" 4).map σ =
       rateOf [(σ (.n v% "c0"), dsObserve), (σ (.n v% "c2"), dsObserve), (σ (.n v% "c3"), dsObserve)] ++ ws := by
     rw [List.map_append]
     refine congrArg₂ (· ++ ·) (rateIns_words (ps := [(σ (.n v% "c0"), dsObserve), (σ (.n v% "c2"), dsObserve),

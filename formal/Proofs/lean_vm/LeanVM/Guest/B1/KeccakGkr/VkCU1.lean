@@ -46,7 +46,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 theorem u_mems :
     Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))) ∈ vkT ∧
         Stmt.atom (.hint (.alloc (.n v% "claims") 286)) ∈ vkT ∧
-    addrT step0I (vRun v% "seg_run" 13) ∈ vkT ∧ addrT v% "fs0@13~4" (vRun v% "gamma_run" 13) ∈ vkT ∧
+    addrT step0I (vRun v% "seg_run" 12) ∈ vkT ∧ addrT v% "fs0@13~4" (vRun v% "gamma_run" 12) ∈ vkT ∧
     Stmt.atom (.hint (.bitsExp (.n v% "s4#1") 5 (.stack [.n v% "y_bits[0]", .n v% "y_bits[1]", .n v% "y_bits[2]",
         .n v% "y_bits[3]", .n v% "y_bits[4]"]))) ∈ vkT ∧
     Stmt.atom (.load (.n v% "seg_w[0]~0") (.n v% "segment") 0) ∈ vkT ∧
@@ -55,7 +55,7 @@ theorem u_mems :
         Stmt.atom (.copy (.n v% "seg_w[1]") (.n v% "seg_w[0]~0")) ∈ vkT := by
   have h : [Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))),
       .atom (.hint (.alloc (.n v% "claims") 286)),
-      addrT step0I (vRun v% "seg_run" 13), addrT v% "fs0@13~4" (vRun v% "gamma_run" 13),
+      addrT step0I (vRun v% "seg_run" 12), addrT v% "fs0@13~4" (vRun v% "gamma_run" 12),
       .atom (.hint (.bitsExp (.n v% "s4#1") 5 (.stack [.n v% "y_bits[0]", .n v% "y_bits[1]", .n v% "y_bits[2]",
           .n v% "y_bits[3]", .n v% "y_bits[4]"]))),
       .atom (.load (.n v% "seg_w[0]~0") (.n v% "segment") 0), .atom (.const (.n v% "seg_w[0]~1") (word 1 0)),

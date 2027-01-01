@@ -48,13 +48,13 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 theorem vk_mems :
     Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))) ∈ vkT ∧
         Stmt.atom (.hint (.alloc (.n v% "claims") 286)) ∈ vkT ∧
-    Stmt.atom (.hint (.alloc (.n v% "inst_tree") 30)) ∈ vkT ∧ addrT step0I (vRun v% "seg_run" 13) ∈ vkT ∧
-    addrT v% "fs0@13~4" (vRun v% "gamma_run" 13) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP v% "slice" 15) 13) ∈ vkT := by
+    Stmt.atom (.hint (.alloc (.n v% "inst_tree") 30)) ∈ vkT ∧ addrT step0I (vRun v% "seg_run" 12) ∈ vkT ∧
+    addrT v% "fs0@13~4" (vRun v% "gamma_run" 12) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP v% "slice" 15) 12) ∈ vkT := by
   have h : [Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))),
       .atom (.hint (.alloc (.n v% "claims") 286)),
-      .atom (.hint (.alloc (.n v% "inst_tree") 30)), addrT step0I (vRun v% "seg_run" 13),
-      addrT v% "fs0@13~4" (vRun v% "gamma_run" 13),
-      addrT (vkE + 6) (vRun (slP v% "slice" 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
+      .atom (.hint (.alloc (.n v% "inst_tree") 30)), addrT step0I (vRun v% "seg_run" 12),
+      addrT v% "fs0@13~4" (vRun v% "gamma_run" 12),
+      addrT (vkE + 6) (vRun (slP v% "slice" 15) 12)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
     decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   exact ⟨mem_of_any h.1, mem_of_any h.2.1, mem_of_any h.2.2.1, mem_of_any h.2.2.2.1,

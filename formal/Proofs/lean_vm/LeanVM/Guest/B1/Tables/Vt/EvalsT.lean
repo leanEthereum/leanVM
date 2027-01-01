@@ -165,10 +165,10 @@ def vtPermT (j : ℕ) : Stmt :=
 `vtLastOut`. -/
 def vtLastT : Stmt :=
   permA (rateIns vtNLast (vtRate (4 * vtNPerm) vtNLast) vtZ ++ vtStateIn vtNPerm)
-    (vRun vtLastOut 13)
+    (vRun vtLastOut 12)
 
 /-- The address of the last permutation's output run, which the function returns. -/
-def vtPtrT : Stmt := addrT vtPtr (vRun vtLastOut 13)
+def vtPtrT : Stmt := addrT vtPtr (vRun vtLastOut 12)
 
 theorem vtEval_check : ∀ k < vtNEv,
     stmtsEqb (vtEvalT (vtEvalData.getD k (0, 0)).2 k)

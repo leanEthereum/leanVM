@@ -778,7 +778,7 @@ theorem vkFinT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (
     (hzA : ReadsAt rd (σ (.n v% "z_vals")) zA) {r0 : E} (h161 : σ (.n v% "seg_w[0]") = 1 + r0)
     {cs es : List E} (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n v% "weights")) cs)
     (hesL : es.length = keccakInputWords) (hes : ReadsAt rd (σ (.n v% "weights") * gen ^ keccakOutputWords) es)
-    {S' : KeccakState} (hrun : RunOf σ (vRun (slP v% "slice" 15) 13) S') {next : Prop}
+    {S' : KeccakState} (hrun : RunOf σ (vRun (slP v% "slice" 15) 12) S') {next : Prop}
     {kret : List E → Prop} (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ vkFinT next kret) :
     ∃ (lanes loc : List E), lanes.length = 25 ∧ loc.length = 11 ∧
       c.weights = laterWeights lanes (eqKernel (loc.take 6)) ∧

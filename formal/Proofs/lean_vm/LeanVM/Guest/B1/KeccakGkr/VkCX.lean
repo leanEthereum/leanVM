@@ -122,7 +122,7 @@ theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx
     (h718 : LoadHolds rd (σ (.n v% "opened")) 3 (eqEval (D.lps.take D.nm) D.P13.1))
     (h718' : LoadHolds rd (σ (.n v% "opened")) 4 (D.e0 * eqEval (D.pts.take D.nm) D.P13.1))
     (hW : ∀ q ∈ finPs, ∀ off, q.2.1 ≤ off → off < q.2.2 → ∃ v, LoadHolds rd (σ q.1) off v)
-    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13)).Holds rd σ) :
+    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12)).Holds rd σ) :
     σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 ∧
       σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 15)) ∧
       ∀ {next : Prop} {kret : List E → Prop},

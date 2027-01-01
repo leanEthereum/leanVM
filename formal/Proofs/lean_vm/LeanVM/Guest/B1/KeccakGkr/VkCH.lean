@@ -75,7 +75,7 @@ private theorem finTail_mul {n : ℕ} (hn : v% "slot_cursor" < n)
 address of the slices' last run placed, the last state's challenge copied. -/
 theorem vkFinTail_complete (hg : ∀ s ∈ vkFinTail, GoodS rd vkSt w σ s)
     (hchk : σ (.n (vkE + 5)) = σ (.n v% "final_claim"))
-    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13)).Holds rd σ) :
+    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12)).Holds rd σ) :
     σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 ∧
       σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 15)) ∧
       ∀ {next : Prop} {kret : List E → Prop},

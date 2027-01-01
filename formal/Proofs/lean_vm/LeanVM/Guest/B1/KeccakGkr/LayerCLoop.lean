@@ -229,7 +229,7 @@ end LayerData
 
 /-- A run of a loop's body fits its frame. -/
 theorem runFit {f : FnId} {fn : Fn} (hrf : Lift.RunsFit fs cert) (hf : coreProgram.find? f = some fn)
-    {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ fn.body) : cert f (.n r) + 13 ≤ fs f := by
+    {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ fn.body) : cert f (.n r) + 13 ≤ fs f := by
   rw [vRun_13] at h
   have := hrf f fn hf _ _ _ (mem_blockAtoms h)
   simpa using this
@@ -252,10 +252,10 @@ theorem remLoop_exactOk (first : ℕ) : ExactOk (remLoopName first) := by
   · exact .free layer1_loop1_exactFree
   · exact .free layer0_loop1_exactFree
 
-theorem pack8_run : Stmt.atom (.frameAddr (.n 363) (vRun lit% pkRunV 13)) ∈ pack8Pre := by
+theorem pack8_run : Stmt.atom (.frameAddr (.n 363) (vRun lit% pkRunV 12)) ∈ pack8Pre := by
   simp [pack8Pre, pk8Tail, addrT]
 
-theorem packRem_run : Stmt.atom (.frameAddr (.n 56) (vRun lit% remRunV 13)) ∈ packRemPre := by
+theorem packRem_run : Stmt.atom (.frameAddr (.n 56) (vRun lit% remRunV 12)) ∈ packRemPre := by
   simp [packRemPre, addrT]
 
 theorem pack8_kernel : pack8Pre.filterMap Main.Stmt.addrS = [(.n 363, .n lit% pkRunV)] ∧

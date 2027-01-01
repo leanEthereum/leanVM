@@ -157,7 +157,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
     σ (.n v% "pack_g") = gen ^ (τ - 4) ∧ σ (.n v% "s4#1") = gen ^ (τ - 3) ∧
     σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep) ∧ σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep) ∧
     σ (.n v% "segment") = σ (.n v% "rho") * gen ^ τ ∧ PadRunOk σ v% "pad[0]" ∧
-    RunOf σ (vRun v% "seg_run" 13) (⟨S0, []⟩ : Fs).perm ∧ σ (.n v% "seg_r") = challengeOf (⟨S0, []⟩ : Fs).perm ∧
+    RunOf σ (vRun v% "seg_run" 12) (⟨S0, []⟩ : Fs).perm ∧ σ (.n v% "seg_r") = challengeOf (⟨S0, []⟩ : Fs).perm ∧
     σ (.n v% "committed") = committed ∧ FsPackOk σ (.n v% "committed") v% "committed~0" dsObserve ∧
     ∀ {next : Prop} {kret : List E → Prop}, LoadHolds rd (σ (.n v% "segment")) 0 (σ (.n v% "seg_r")) → next →
       Stmt.HoldsList C rd σ vkHeadT next kret := by
@@ -191,7 +191,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
     exact load_val (gx (.load (.n (57 + j)) (.n v% "fs0") (8 + j)) (by
       simp only [vkSegT, stLoadT, List.mem_append, List.mem_cons]
       interval_cases j <;> simp)) (head_notSt (Or.inl rfl)) (hfs j hj)
-  have hcap : CapV σ (vRun v% "seg_cap" 5) S0 := by
+  have hcap : CapV σ (vRun v% "seg_cap" 4) S0 := by
     unfold CapV
     refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
     have hj : j < 5 := by simpa using h1
@@ -206,7 +206,7 @@ theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkS
   -- the segment's squeeze
   have hr : (rateIns 0 [] v% "pad[1]").map σ = rateOf (⟨S0, []⟩ : Fs).pend :=
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) hpad.2.1 rfl
-  have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 5) (outs := vRun v% "seg_run" 13)
+  have hk := keccakA_complete (ins := rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 4) (outs := vRun v% "seg_run" 12)
     (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) (permV_cells0 (s := ⟨S0, []⟩) hr hcap)
   have hrun := permV (s := ⟨S0, []⟩) hr hcap hk
   -- `challenge_from_state`

@@ -161,7 +161,7 @@ theorem l10_isLoop : coreProgram.loop fn_idx% «verify_tables_loop0» = true := 
 theorem l10_mem {x : Atom} (i : ℕ) (h : l10Atoms[i]? = some (.atom x)) : Stmt.atom x ∈ l10Atoms :=
   List.mem_of_getElem? h
 
-theorem l10_run : Stmt.atom (.frameAddr (.n v% "run_addr") (vRun v% "run" 13)) ∈ l10Atoms := l10_mem 50 (by rfl)
+theorem l10_run : Stmt.atom (.frameAddr (.n v% "run_addr") (vRun v% "run" 12)) ∈ l10Atoms := l10_mem 50 (by rfl)
 
 theorem l10_kernel : l10Atoms.filterMap Main.Stmt.addrS = [(.n v% "run_addr", .n v% "run")] ∧
     l10Atoms.filterMap Main.Stmt.allocSz = [] ∧ l10Atoms.all noLoadIte = true := by
@@ -182,7 +182,7 @@ theorem l10_fit (hrf : Lift.RunsFit fs cert) :
     rw [hb]
     refine mem_blockAtoms (List.mem_append_left _ ?_)
     have := l10_run
-    rwa [show vRun v% "run" 13 = .n v% "run" :: vRun v% "run[1]" 12 by simp [vRun, List.range_succ_eq_map]] at this
+    rwa [show vRun v% "run" 12 = .n v% "run" :: vRun v% "run[1]" 12 by simp [vRun, List.range_succ_eq_map]] at this
   simpa using hrf _ _ hf _ _ _ hm
 
 /-! ## An iteration -/
@@ -308,7 +308,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   set rate : List V := rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]", .n v% "c2_cell[1]",
       .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 with hrate
   have hcl : (capOf Sk).length = 5 := by simp [capOf]
-  have hv : (vRun v% "cap" 5).map σ = capOf Sk := by
+  have hv : (vRun v% "cap" 4).map σ = capOf Sk := by
     apply List.ext_getElem (by simp [vRun, hcl])
     intro j h1 h2
     have hj : j < 5 := by simpa [vRun] using h1
@@ -323,7 +323,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have c28 : σ (.n v% "c2_cell[1]") = (Keccak.scalarCells c2 Compile.dsObserve).2 := e1.2
   have c35 : σ (.n v% "c3_cell[0]") = (Keccak.scalarCells c3 Compile.dsObserve).1 := e2.1
   have c37 : σ (.n v% "c3_cell[1]") = (Keccak.scalarCells c3 Compile.dsObserve).2 := e2.2
-  have hmap : (rate ++ vRun v% "cap" 5).map σ = pendCells ([c0, c2, c3].map (·, Compile.dsObserve)) ++
+  have hmap : (rate ++ vRun v% "cap" 4).map σ = pendCells ([c0, c2, c3].map (·, Compile.dsObserve)) ++
       List.replicate (8 - 2 * [c0, c2, c3].length) 0 ++ capOf Sk := by
     rw [hrate, List.map_append, hv]
     simp only [rateIns, List.take, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
@@ -342,21 +342,21 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       · rw [c35]; exact (scalarCells_limb2 _ _).1
       · rw [c37]; exact (scalarCells_limb2 _ _).2
     · rw [v44]; exact limb_zero 2
-  have gk : Good rd l10S w σ (.keccak (rate ++ vRun v% "cap" 5) (vRun v% "run" 13) fsFlags) :=
+  have gk : Good rd l10S w σ (.keccak (rate ++ vRun v% "cap" 4) (vRun v% "run" 12) fsFlags) :=
     gA _ (l10_mem 46 (by rw [hrate]; rfl))
-  have hk : (Atom.keccak (rate ++ vRun v% "cap" 5) (vRun v% "run" 13) fsFlags).Holds rd σ :=
+  have hk : (Atom.keccak (rate ++ vRun v% "cap" 4) (vRun v% "run" 12) fsFlags).Holds rd σ :=
     VerifySub.keccakA_complete (by simp [hrate, rateIns]) (by simp [vRun]) gk
       (VerifySub.cells0_of (by simp [hrate, rateIns]) hlimb hv)
   set s := ((⟨Sk, []⟩ : Fs).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze with hs
-  have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun v% "cap" 5).map σ)),
-      ⟨permOf ((rate ++ vRun v% "cap" 5).map σ), []⟩) := by
+  have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun v% "cap" 4).map σ)),
+      ⟨permOf ((rate ++ vRun v% "cap" 4).map σ), []⟩) := by
     rw [hs, ← ((sim_ofWords Sk).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze,
       ofWords_absorbAll_squeeze _ _ _ (by simp), hmap]
     rfl
   have hz : zcRec S0 cl0 xs (k + 1) = (s.2.state, polyEval [c0, cl + sumE [c2, c3], c2, c3] s.1) := by
     rw [zcRec.eq_2]
   have hch : zcCh S0 cl0 xs k = s.1 := by unfold zcCh; rfl
-  have hS1 : (zcRec S0 cl0 xs (k + 1)).1 = permOf ((rate ++ vRun v% "cap" 5).map σ) := by
+  have hS1 : (zcRec S0 cl0 xs (k + 1)).1 = permOf ((rate ++ vRun v% "cap" 4).map σ) := by
     rw [hz, hsq]
   have hout : ∀ c (hc : c < 13), σ (.n (v% "run" + c)) = cellsOfState (zcRec S0 cl0 xs (k + 1)).1 false ⟨c, hc⟩ := by
     intro c hc
@@ -375,7 +375,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     rw [this, hch, hsq, hS1]
   -- the round's arithmetic
   have v64 : σ (.n v% "run_addr") = ptr q := by
-    have := gA (.frameAddr (.n v% "run_addr") (vRun v% "run" 13)) (l10_mem 50 (by rfl))
+    have := gA (.frameAddr (.n v% "run_addr") (vRun v% "run" 12)) (l10_mem 50 (by rfl))
     simpa [Good, hw] using this
   have e65 : σ (.n v% "r_neg~0") = word 1 0 := gA (.const (.n v% "r_neg~0") (word 1 0)) (l10_mem 52 (by rfl))
   have e66 : σ (.n v% "r_neg") = σ (.n v% "r_neg~0") + σ (.n v% "r") := gA

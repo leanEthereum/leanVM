@@ -133,11 +133,11 @@ def ldV (first : ℕ) : ℕ :=
 
 /-- The sponge the product leaves (`spChain`), its capacity values and its waiting cells: the first layer's. -/
 kernel_lit compiled prodEnd1 : List V × List (V × V) :=
-  (spChain (vRun (ldV 1) 5, pend0 1) prodTab1).getD ([], [])
+  (spChain (vRun (ldV 1) 4, pend0 1) prodTab1).getD ([], [])
 
 /-- A later layer's. -/
 kernel_lit compiled prodEnd0 : List V × List (V × V) :=
-  (spChain (vRun (ldV 0) 5, pend0 0) prodTab0).getD ([], [])
+  (spChain (vRun (ldV 0) 4, pend0 0) prodTab0).getD ([], [])
 
 /-- The capacity values the product leaves: the cells `8..12` of its last permutation's run. -/
 def capF (first : ℕ) : List V := if first = 1 then prodEnd1.1 else prodEnd0.1
@@ -173,11 +173,11 @@ padding run and the three waiting scalars', its run from `s_run`; the challenge
 (`challengeT`) at `s_t`. -/
 def sqT (first : ℕ) : List Stmt :=
   if first = 1 then
-    [permA (pendCellsV (pendF 1) ++ capF 1) (vRun v% "s_run" 13)] ⧺
+    [permA (pendCellsV (pendF 1) ++ capF 1) (vRun v% "s_run" 12)] ⧺
       challengeT (.n v% "s_run") (.n v% "s_run[1]") v% "s_t~0"
   else
     padRunT (padV 0) ⧺
-      [permA (rateIns 3 (pendCellsV (pendF 0)) (zeroV 0) ++ capF 0) (vRun val% «keccak_layer__L0» "s_run" 13)] ⧺
+      [permA (rateIns 3 (pendCellsV (pendF 0)) (zeroV 0) ++ capF 0) (vRun val% «keccak_layer__L0» "s_run" 12)] ⧺
         challengeT (.n val% «keccak_layer__L0» "s_run") (.n val% «keccak_layer__L0» "s_run[1]")
           val% «keccak_layer__L0» "s_t~0"
 
@@ -206,7 +206,7 @@ def packSetupT (o first : ℕ) : List Stmt :=
   [.atom (.load (.n (o + v% "prev_point")) (.n v% "claim") 2),
     .atom (.hint (.allocDyn (.n (o + v% "points")) (.n v% "y_g"))),
     .atom (.hint (.alloc (.n (o + v% "rounds")) 33)),
-    addrT (o + v% "s_addr") (vRun (o + v% "s_run") 13),
+    addrT (o + v% "s_addr") (vRun (o + v% "s_run") 12),
     .atom (.load (.n (o + v% "s_addr")) (.n (o + v% "rounds")) 0),
     .atom (.const (.n (o + v% "rec_cursor~0")) (word 140737488355328 0)),
     .atom (.mul (.n (o + v% "rec_cursor")) (.n v% "cursor@1") (.n (o + v% "rec_cursor~0"))),
@@ -248,7 +248,7 @@ def loc0Pre (first : ℕ) : List Stmt :=
 def layerLocalT (first : ℕ) : List Stmt :=
   localRoundsT (.n (layOff first + v% "last_cursor")) (.n (layOff first + v% "local_point"))
       (.n (layOff first + v% "last_value"))
-    (loc0Pre first) (vRun (layOff first + v% "local_cap") 5) (zeroV first) (layOff first + v% "round")
+    (loc0Pre first) (vRun (layOff first + v% "local_cap") 4) (zeroV first) (layOff first + v% "round")
     (locOff first + val% «keccak_layer__L0» "round_run[0]") 11
 
 /-- `t`'s three words, from the cursor `last_cursor`. -/
@@ -629,8 +629,8 @@ def tailT (o q W wv z : ℕ) : List Stmt :=
     .atom (.add (.n (W + 3)) (.n W) (.n (W + 2))),
     .atom (.mul (.n (W + 4)) (.n wv) (.n (W + 3))),
     .atom (.assertEq (.n (W + 4)) (.n (q + val% «keccak_layer__L0» "local_value")))] ⧺
-  [permA (rate3 (q + val% «keccak_layer__L0» "t[0]") z ++ vRun (q + val% «keccak_layer__L0» "round_cap[10]") 5)
-      (vRun (W + 5) 13)] ⧺
+  [permA (rate3 (q + val% «keccak_layer__L0» "t[0]") z ++ vRun (q + val% «keccak_layer__L0» "round_cap[10]") 4)
+      (vRun (W + 5) 12)] ⧺
   challengeT (.n (W + 5)) (.n (W + 6)) (W + 18) ⧺
   [.atom (.mul (.n (W + 21)) (.n (W + 20)) (.n (q + val% «keccak_layer__L0» "t[2]"))),
     .atom (.add (.n (W + 22)) (.n (q + val% «keccak_layer__L0» "t[1]")) (.n (W + 21))),
@@ -649,7 +649,7 @@ def tailT (o q W wv z : ℕ) : List Stmt :=
     .atom (.hint (.alloc (.n (topV (W + 13) + 3)) 7))] ⧺
   lflipsT (W + 13) ⧺
   [.atom (.load (.n (topV (W + 13) + 3)) (.n v% "out") 5),
-    addrT (topV (W + 13) + 305) (vRun (W + 5) 13),
+    addrT (topV (W + 13) + 305) (vRun (W + 5) 12),
     .atom (.copy (.n (topV (W + 13) + 306)) (.n (topV (W + 13) + 305))),
     .atom (.const (.n (topV (W + 13) + 307)) (word 68719476736 0)),
     .atom (.mul (.n (topV (W + 13) + 308)) (.n (o + v% "last_cursor")) (.n (topV (W + 13) + 307))),
