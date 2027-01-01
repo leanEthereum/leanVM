@@ -514,7 +514,7 @@ theorem openHead_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : Lis
 theorem openSeed_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openSeed next kret := by
   simp only [openSeed, permA, addrT, Stmt.HoldsList, Stmt.Holds]
-  exact ⟨h.seed0, h.seed1, h.seed2, rfl, rfl, rfl, rfl, rfl, open_perm1 h, open_addr h, hn⟩
+  exact ⟨h.seed0, h.seed1, h.seed2, rfl, rfl, rfl, rfl, open_perm1 h, open_addr h, hn⟩
 
 /-- Level `0`'s start is stored at the chain. -/
 theorem openRecord_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :

@@ -457,7 +457,7 @@ theorem remLoop_completeAtFBT {first : ℕ} (hf : first < 2) (hrf : Lift.RunsFit
       (fun fp ↦ D.packLin first fs cert (remLoopName first) lit% remRunV rb bpp bcur b (D.y / 8) (D.y % 8) 0 a fp)
       [1, gen ^ (D.y % 8), ptr rb * gen ^ (D.y / 8), ptr bpp * (gen ^ (D.y / 8)) ^ 8,
         ptr b * (gen ^ (D.y / 8)) ^ 8]
-      (fun fp rets Lout ↦ rets = [] ∧ Lout = loopOut fs cert (remLoopName first) 38
+      (fun fp rets Lout ↦ rets = [] ∧ Lout = loopOut fs cert (remLoopName first) lit% remRunV
         (fun k ↦ (D.run first (D.recK (D.y / 8 + k))).2.state) (D.y % 8) 0 fp) exT
       (D.y % 8 * fs (remLoopName first) + fs (tailKey (remLoopName first))) := by
   obtain ⟨fn, hfind, hbody, hpar⟩ := find_packRem hf

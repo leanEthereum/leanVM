@@ -119,7 +119,7 @@ def chRho (e ng b g r chain tb tg tr tn d0 d1 : E) : ChName → E
 /-- The chain buffer's size, `(bigs · groups · g)^KECCAK_STATE` as the core IR computes it. -/
 def chSize (b g : E) : E :=
   let x := b * g * word 2 0
-  x * x * x * (x * x * x) * (x * x * x * (x * x * x)) * x
+  x * x * x * (x * x * x) * (x * x * x * (x * x * x))
 
 /-- **The core values at a valuation of `chRef`'s names**: their terms' words. -/
 theorem chσ (ρ : ChName → E) :
@@ -394,7 +394,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
   have v7 : σ (.n (val% «claim_list_chain» "chain~7")) = gen ^ (keccakState * frames n) := by
     rw [s7]
     show chSize (gen ^ a) (gen ^ b) = _
-    have hx : ∀ x : E, x * x * x * (x * x * x) * (x * x * x * (x * x * x)) * x = x ^ 13 := fun x => by ring
+    have hx : ∀ x : E, x * x * x * (x * x * x) * (x * x * x * (x * x * x)) = x ^ 12 := fun x => by ring
     simp only [chSize, hx, word_gen]
     rw [show gen ^ a * gen ^ b * gen = gen ^ (a + b + 1) by rw [pow_succ, pow_add], ← pow_mul, hfr,
       Nat.mul_comm]
