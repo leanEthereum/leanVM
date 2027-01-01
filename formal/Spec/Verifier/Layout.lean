@@ -168,18 +168,17 @@ def byteWindows (run : Nat × Nat) : List Window :=
 /-- The runs of bytes that are whole slots. -/
 def slotRuns (slots : List Nat) : List (Nat × Nat) := slots.map fun s ↦ (8 * s, 8 * s + 8)
 
-/-- The runs `[a, b)` of a state's bytes that a limb of either side can be made of beside the lanes
+/-- The runs `[a, b)` of a state's bytes that a limb can be made of beside the lanes
 (`sec:tab-keccak`, "Limbs"): the chunks, `[2 + 4i, 6 + 4i)`, the last one cut at byte `136`, where
-word `9` starts, then three heads, two bytes each. A `20`-byte word starts at a byte that is `2`
+word `9` starts, then two bytes from each of `heads`. A `20`-byte word starts at a byte that is `2`
 modulo `4`, but for output layout `8`'s at byte `0`, so each of its limbs is one or two chunks; a
 head completes a limb that starts or ends at another byte. -/
-def keccakRuns : List (Nat × Nat) :=
-  (List.range 34).map (fun i ↦ (2 + 4 * i, min (6 + 4 * i) 136)) ++
-    [(0, 2), (8, 10), (16, 18)]
+def keccakRuns (heads : List Nat) : List (Nat × Nat) :=
+  (List.range 34).map (fun i ↦ (2 + 4 * i, min (6 + 4 * i) 136)) ++ heads.map fun a ↦ (a, a + 2)
 
-/-- The output words, runs of the output's bytes: its lanes, `keccakRuns`, then `[18, 20)`, which
-ends the word of output layout `8`. -/
-def outputRuns : List (Nat × Nat) := slotRuns (List.range 25) ++ keccakRuns ++ [(18, 20)]
+/-- The output words, runs of the output's bytes: its lanes, then `keccakRuns`, the head
+at `18` ending the word of output layout `8`. -/
+def outputRuns : List (Nat × Nat) := slotRuns (List.range 25) ++ keccakRuns [0, 8, 16, 18]
 
 /-- The number of output words, which a claim on the output weighs. -/
 def keccakOutputWords : Nat := outputRuns.length
@@ -211,10 +210,10 @@ def keccakHead : List String :=
 def flagSlot : Nat := qkeccakSlots + columnIndexByName keccakHead "F"
 
 /-- The input words past the flags, runs of the bytes of `q_keccak`'s slots: `keccakRuns` of the
-input, `[32, 34)`, which ends word `1` of input layout `7`, then its lanes and the head
-(`keccakHead`), whole slots. -/
+input, the head at `32` ending word `1` of input layout `7`, then its lanes and the columns of
+`keccakHead`, whole slots. -/
 def inputRuns : List (Nat × Nat) :=
-  keccakRuns ++ [(32, 34)] ++ slotRuns (List.range 25 ++ List.range' qkeccakSlots qkeccakSpare)
+  keccakRuns [0, 8, 16, 32] ++ slotRuns (List.range 25 ++ List.range' qkeccakSlots qkeccakSpare)
 
 /-- The number of input words: the flags, bits of `F`, then `inputRuns`. -/
 def keccakInputWords : Nat := keccakFlagCount + inputRuns.length
@@ -224,9 +223,9 @@ def inputWordWindows (v : Nat) : List Window :=
   if v < keccakFlagCount then [⟨flagSlot, v, 1, 0⟩]
   else byteWindows (inputRuns.getD (v - keccakFlagCount) (0, 0))
 
-/-- The run words, the input words that are not a whole slot: the flags, `keccakRuns`, then
-`[32, 34)`. -/
-def keccakRunWords : Nat := keccakFlagCount + keccakRuns.length + 1
+/-- The run words, the input words that are not a whole slot: the flags, then
+`keccakRuns`. -/
+def keccakRunWords : Nat := keccakInputWords - 25 - qkeccakSpare
 
 /-- A row's run words, from its input lanes and its flag word. -/
 def runWords (lanes : KeccakState) (flags : UInt64) : List UInt64 :=
