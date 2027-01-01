@@ -11,6 +11,7 @@ use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims,
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
 use isa::{CompiledProgram, KeccakFlags, Op, Program, RHint};
 use verifier::E;
+use verifier::layout::{KECCAK_INPUT_LAYOUTS, KECCAK_OUTPUT_LAYOUTS};
 
 #[path = "../../crates/verifier/tests/support/keccak_model.rs"]
 mod keccak_model;
@@ -265,21 +266,24 @@ fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
     }
 }
 
-/// Every `KECCAK` flag combination a bytecode word encodes.
+/// The flags of every input layout with every output layout.
 fn valid_flags() -> Vec<KeccakFlags> {
-    let outputs = |input| (0..15).map(move |output| KeccakFlags { input, output });
-    (0..8).flat_map(outputs).collect()
+    let outputs = |input| (0..KECCAK_OUTPUT_LAYOUTS.len()).map(move |output| KeccakFlags { input, output });
+    (0..KECCAK_INPUT_LAYOUTS.len()).flat_map(outputs).collect()
 }
 
-/// A program running `cases`, case `i`'s cells from `64 + 32 i`: the thirteen words it reads, then thirteen
-/// for those it writes.
+/// `SET` of a word.
+fn set(o: u32, [c0, c1, c2]: Word) -> Op {
+    Op::Set {
+        o,
+        k: E::new(c0, c1, c2),
+    }
+}
+
+/// A program running `cases`, case `i`'s cells from `64 + 32 i`: the thirteen words it reads, then those it writes.
 fn model_program(cases: &[Case]) -> Program {
     let mut prog = Vec::new();
     let base = |i: usize| 64 + 32 * i as u32;
-    let set = |o: u32, [c0, c1, c2]: Word| Op::Set {
-        o,
-        k: E::new(c0, c1, c2),
-    };
     for (i, c) in cases.iter().enumerate() {
         let b = base(i);
         prog.extend((b..).zip(c.cells.iter().chain(&c.out)).map(|(o, &word)| set(o, word)));
@@ -311,23 +315,14 @@ fn keccak_rows_of_every_flag_word_follow_the_model() {
 #[test]
 fn keccak_row_reading_one_cell_many_times_proves_identically() {
     let mut rng = Rng(0x5eed_0b8b_8b8b_0001);
-    let mut a: [u64; 25] = std::array::from_fn(|_| rng.next());
     // Words 5 and 6 are bytes 82 to 121, and words 9 to 12 bytes 136 to 199.
-    let mut bytes = state_bytes(&a);
+    let mut bytes = state_bytes(&std::array::from_fn(|_| rng.next()));
     bytes[82..122].fill(0);
     bytes[136..].fill(0);
-    for (l, lane) in a.iter_mut().enumerate() {
-        *lane = u64::from_le_bytes(bytes[8 * l..8 * l + 8].try_into().unwrap());
-    }
     let words = words(&input_sizes(2), &bytes);
-    let mut prog: Vec<Op> = (words[..9].iter().zip(2..))
-        .map(|(&[c0, c1, c2], o)| Op::Set {
-            o,
-            k: E::new(c0, c1, c2),
-        })
-        .collect();
+    let mut prog: Vec<Op> = (2..).zip(&words[..9]).map(|(o, &word)| set(o, word)).collect();
     // Words 9 to 12 are cells 10 to 13: cell 10 is word 8, zero.
-    prog.extend((11..14).map(|o| Op::Set { o, k: E::ZERO }));
+    prog.extend((11..14).map(|o| set(o, [0; 3])));
     prog.push(Op::Keccak {
         o: [2, 3, 4, 5, 6, 10, 10, 9, 10, 10],
         out: 20,
@@ -336,8 +331,8 @@ fn keccak_row_reading_one_cell_many_times_proves_identically() {
     assert_proves_identically(&program(prog, [], 64).unwrap(), &[], &[1], "aliased reads");
 }
 
-/// A `KECCAK` row with two faults, a set top limb in word 0 and a word 10 past the address space, is
-/// refused with the same fault in every tier: every address before any read.
+/// A `KECCAK` row with two faults, a set top limb in word 0 and a word 10 past the address space, is refused with the
+/// same fault in every tier: every address before any read.
 #[test]
 fn keccak_faults_are_reported_in_one_order() {
     let ops = vec![
