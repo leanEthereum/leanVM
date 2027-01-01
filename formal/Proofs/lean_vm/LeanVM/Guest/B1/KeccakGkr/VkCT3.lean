@@ -15,37 +15,26 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.KeccakGkr.VkCU1
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The steps, on the layout
 
-`stepS_mem`: step `s ≥ 1` is in the steps. `step_rec`: on the layout, with the callees' words in
+`step_rec`: on the layout, with the callees' words in
 memory, claim `s ≥ 1`'s record at `claims·g^(22 s)` (from layer `s`'s words). `ct_steps`: the
 twelve steps hold on the honest valuation.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_keccak"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
-
-theorem stepS_mem {s : ℕ} (h1 : 1 ≤ s) (h2 : s < 12) {st : Stmt} (hst : st ∈ stepS s) : st ∈ vkStepsT := by
-  rw [vkStepsT_eq]
-  interval_cases s
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))))))))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))))))))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))))))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))))))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst)))
-  · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hst))
-  · exact List.mem_append_left _ (List.mem_append_right _ hst)
-  · exact List.mem_append_right _ hst
 
 namespace VkData
 
@@ -55,10 +44,10 @@ variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 /-- **The twelve steps on the layout.** -/
 theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems)))
-    (h11 : D.σA fs cert rd A fp outs (.n 11) = gen ^ (D.τ - 4))
-    (hrun : RunOf (D.σA fs cert rd A fp outs) (vRun 67 13) D.s0.perm)
-    (h169 : D.σA fs cert rd A fp outs (.n 169) = 1 + challengeOf D.s0.perm)
-    (h170 : D.σA fs cert rd A fp outs (.n 170) = challengeOf D.s0.perm) :
+    (h11 : D.σA fs cert rd A fp outs (.n v% "pack_g") = gen ^ (D.τ - 4))
+    (hrun : RunOf (D.σA fs cert rd A fp outs) (vRun v% "seg_run" 13) D.s0.perm)
+    (h169 : D.σA fs cert rd A fp outs (.n v% "seg_w[0]") = 1 + challengeOf D.s0.perm)
+    (h170 : D.σA fs cert rd A fp outs (.n v% "seg_w[1]") = challengeOf D.s0.perm) :
     ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd (D.σA fs cert rd A fp outs) vkStepsT next kret := by
   have hτ1 := h.1
@@ -72,13 +61,13 @@ theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     have hl4 : (D.inst.drop 4).length = D.τ - 4 := by simp [inst_length h]
     rw [c0, keccakFirstClaim, List.getD_append_right _ _ _ _ (by rw [hl4]), hl4, Nat.sub_self]
     rfl
-  have hA : (Atom.frameAddr (.n step0I) (vRun 67 13)).Holds rd (D.σA fs cert rd A fp outs) := by
-    have g0 : GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) (addrT step0I (vRun 67 13)) :=
-      gS _ (by rw [vkStepsT_eq]; simp [stepT0])
-    have e0 : D.σA fs cert rd A fp outs (.n step0I) = ptr (fp + cert fn_idx% «verify_keccak» (.n 67)) := by
+  have hA : (Atom.frameAddr (.n step0I) (vRun v% "seg_run" 13)).Holds rd (D.σA fs cert rd A fp outs) := by
+    have g0 : GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) (addrT step0I (vRun v% "seg_run" 13)) :=
+      gS _ (by refine mem_stepT0 ?_; simp [stepT0])
+    have e0 : D.σA fs cert rd A fp outs (.n step0I) = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "seg_run")) := by
       rw [show D.σA fs cert rd A fp outs (.n step0I) = D.w fs cert fp outs step0I from g0]
       simp (config := { decide := true }) [w]
-    refine frameAddr_of_stateAt (by simp) (by rw [e0]; exact stateAt_of_readsAt (ct_r68 hc)) ?_
+    refine frameAddr_of_stateAt (by simp) (by rw [e0]; exact stateAt_of_readsAt (ct_r67 hc)) ?_
     exact runOf_cells hrun
   obtain ⟨-, -, -, -, H0⟩ := step0_complete (c := D.c0) σA_idx (fun st hst ↦ gS st (mem_stepT0 hst))
     hτ1 h11 hptL (by rw [h169, hpt, (eqKernel1 _).1]) (by rw [h170, hpt, (eqKernel1 _).2])
@@ -87,13 +76,20 @@ theorem ct_steps (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have H : ∀ s, 1 ≤ s → s < 12 → ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd (D.σA fs cert rd A fp outs) (stepS s) next kret := by
     intro s h1 h2 next kret hn
-    obtain ⟨-, -, hcb, hpn, -⟩ := step_nums s h1 h2
-    exact (step_complete h1 h2 hcb hpn σA_idx (fun st hst ↦ gS st (stepS_mem h1 h2 hst)) hτ1 h11
+    obtain ⟨-, -, hcb, hpn⟩ := step_nums s h1 h2
+    exact (step_complete h1 h2 hcb hpn σA_idx (fun st hst ↦ gS st (mem_stepS h1 h2 hst)) hτ1 h11
       (step_rec h hc hl h1 h2)).2.2.2.2.2.2 hn
+  have HL : ∀ l : List ℕ, (∀ s ∈ l, 1 ≤ s ∧ s < 12) → ∀ {next : Prop} {kret : List E → Prop}, next →
+      Stmt.HoldsList (fun _ _ _ ↦ True) rd (D.σA fs cert rd A fp outs) (l.map stepS).flatten next kret := by
+    intro l hl next kret hn
+    induction l with
+    | nil => exact hn
+    | cons s l ih =>
+      rw [List.map_cons, List.flatten_cons, holdsList_append]
+      exact H s (hl s (by simp)).1 (hl s (by simp)).2 (ih fun s hs ↦ hl s (by simp [hs]))
   intro next kret hn
-  rw [vkStepsT_eq]
-  simp only [holdsList_append]
-  exact H0 (H 1 (by norm_num) (by norm_num) (H 2 (by norm_num) (by norm_num) (H 3 (by norm_num) (by norm_num) (H 4 (by norm_num) (by norm_num) (H 5 (by norm_num) (by norm_num) (H 6 (by norm_num) (by norm_num) (H 7 (by norm_num) (by norm_num) (H 8 (by norm_num) (by norm_num) (H 9 (by norm_num) (by norm_num) (H 10 (by norm_num) (by norm_num) (H 11 (by norm_num) (by norm_num) hn)))))))))))
+  rw [vkStepsT, holdsList_append]
+  exact H0 (HL _ (fun s hs ↦ by have := List.mem_range'_1.1 hs; omega) hn)
 
 end VkData
 

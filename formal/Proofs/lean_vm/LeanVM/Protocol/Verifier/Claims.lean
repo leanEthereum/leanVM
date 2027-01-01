@@ -201,23 +201,14 @@ def LayoutOk (layout : Layout) : Prop :=
   layout.tableLogHeights.length = tables.length ∧
     ∀ c < lit% nGlobalCols, (layout.placements.getD c none).isSome = decide (c ∉ keccakVirtualColumns)
 
-theorem slotted_not_lane_all :
-    (List.range lit% nGlobalCols).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakVirtualColumns)) =
-      true := by
-  decide +kernel
-
 theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = lit% nGlobalCols) {c : ℕ}
     (hc : c < lit% nGlobalCols) :
     ((placementsOf kappas).1.getD c none).isSome = decide (c ∉ keccakVirtualColumns) := by
-  have hs := List.all_eq_true.mp slotted_not_lane_all c (List.mem_range.mpr hc)
   unfold placementsOf
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx,
     List.getElem?_eq_getElem (hl ▸ hc : c < kappas.length), Option.map_some, Option.getD_some,
     zero_add]
-  cases h : keccakSlot c with
-  | some slot => simp only [h, Option.isSome_some, Bool.not_true, Bool.false_or] at hs ⊢; exact hs.symm
-  | none =>
-    by_cases hm : c ∈ keccakVirtualColumns <;> simp [hm]
+  by_cases hm : c ∈ keccakVirtualColumns <;> simp [hm]
 
 theorem buildLayout_ok {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ} {layout : Layout}
     (h : buildLayout bytecode logMemory tableRows = some layout) : LayoutOk layout := by

@@ -59,7 +59,7 @@ structure PpReachAt (rd : Reader) (σ : Val) (c w q x : ℕ)
   sq : σ (.n (ppReachE c w + 2)) = gen ^ x * gen ^ x
   cube : σ (.n (ppReachE c w + 3)) = gen ^ x * gen ^ x * gen ^ x
   capPtr : σ (.n (ppReachE c w + 4)) = cap * gen ^ (3 * x)
-  node : ∀ j < 3, σ (.n (ppReachE c w + 5 + j)) = (digestOdd top).getD j 0
+  node : ∀ j < 3, σ (.n (ppReachE c w + 5 + j)) = (digestCells1 top).getD j 0
   rest : σ (.n (ppReachE c w + 8)) = word 1 0
   ret : σ (.n (ppReachE c w + 9)) = word 0 0
 
@@ -72,8 +72,8 @@ def ppReachLoads (c w q x : ℕ) (leaf rec prev cap flags wins pwins : E) (px : 
   pwLoads wins rec q w run ++
   [(flags * gen ^ x, 0, 1)] ++
   ((List.range 3).flatMap fun j ↦
-    [((if w = 0 then leaf else run (w - 1)), pwTopOff w + j, (digestOdd top).getD j 0),
-      (cap * gen ^ (3 * x), j, (digestOdd top).getD j 0)]) ++
+    [((if w = 0 then leaf else run (w - 1)), pwTopOff w + j, (digestCells1 top).getD j 0),
+      (cap * gen ^ (3 * x), j, (digestCells1 top).getD j 0)]) ++
   [(rec, recRest, 1)]
 
 section Reach
@@ -88,8 +88,8 @@ theorem mem_ppReachLoads {y : E × ℕ × E} :
       y ∈ (if c = 0 then [] else [(prev, recWins, pwins), (pwins, w, gen ^ px)]) ∨
       y ∈ pwLoads wins rec q w run ∨ y ∈ [(flags * gen ^ x, 0, (1 : E))] ∨
       y ∈ ((List.range 3).flatMap fun j ↦
-        [((if w = 0 then leaf else run (w - 1)), pwTopOff w + j, (digestOdd top).getD j 0),
-          (cap * gen ^ (3 * x), j, (digestOdd top).getD j 0)]) ∨
+        [((if w = 0 then leaf else run (w - 1)), pwTopOff w + j, (digestCells1 top).getD j 0),
+          (cap * gen ^ (3 * x), j, (digestCells1 top).getD j 0)]) ∨
       y ∈ [(rec, recRest, (1 : E))] := by
   simp only [ppReachLoads, List.mem_append, or_assoc]
 
@@ -199,8 +199,8 @@ noncomputable def ppReachF (rd : Reader) (c w q x : ℕ) (cap flags wins pwins :
         (rcLow rd px x).2.2]).getD (i - (ppF + 1)) 0
   else if i < ppReachE c w then pwV rd q run (i - ppReachK c)
   else [flags * gen ^ x, word 1 0, gen ^ x * gen ^ x, gen ^ x * gen ^ x * gen ^ x,
-    cap * gen ^ (3 * x), (digestOdd top).getD 0 0, (digestOdd top).getD 1 0,
-    (digestOdd top).getD 2 0, word 1 0, word 0 0].getD (i - ppReachE c w) 0
+    cap * gen ^ (3 * x), (digestCells1 top).getD 0 0, (digestCells1 top).getD 1 0,
+    (digestCells1 top).getD 2 0, word 1 0, word 0 0].getD (i - ppReachE c w) 0
 
 /-- **`lean_pcs_reach`'s honest frame**: a function of the arguments, of the honest data, of the
 words `run` the windows' calls return and, through the range checks' words, of the memory. -/
@@ -253,8 +253,8 @@ theorem ppReachVal_at :
       ppReachVal rd c w q x leaf rec prev links xi tabs cap flags wins pwins px run top
         (.n (ppReachE c w + k)) =
       [flags * gen ^ x, word 1 0, gen ^ x * gen ^ x, gen ^ x * gen ^ x * gen ^ x,
-        cap * gen ^ (3 * x), (digestOdd top).getD 0 0, (digestOdd top).getD 1 0,
-        (digestOdd top).getD 2 0, word 1 0, word 0 0].getD k 0 := fun k ↦ by
+        cap * gen ^ (3 * x), (digestCells1 top).getD 0 0, (digestCells1 top).getD 1 0,
+        (digestCells1 top).getD 2 0, word 1 0, word 0 0].getD k 0 := fun k ↦ by
     rw [val _ (by omega), ppReachF, ite_eq_right (by omega), ite_eq_right (by omega),
         ite_eq_right (by omega),
       ite_eq_right (by omega), Nat.add_sub_cancel_left]
@@ -359,8 +359,8 @@ structure PpSameAt (σ : Val) (w : ℕ) (leaf rec prev wins pwins fold pleaf : E
   win : ∀ j ≤ w, σ (.n (ppF + 1 + 2 * j)) = win j ∧ σ (.n (ppF + 2 + 2 * j)) = win j
   fold : σ (.n (ppSameA w)) = fold ∧ σ (.n (ppSameA w + 1)) = fold
   pleaf : σ (.n (ppSameA w + 2)) = pleaf
-  node : ∀ j < 3, σ (.n (ppSameA w + 3 + 2 * j)) = (digestOdd d).getD j 0 ∧
-    σ (.n (ppSameA w + 4 + 2 * j)) = (digestOdd d).getD j 0
+  node : ∀ j < 3, σ (.n (ppSameA w + 3 + 2 * j)) = (digestCells1 d).getD j 0 ∧
+    σ (.n (ppSameA w + 4 + 2 * j)) = (digestCells1 d).getD j 0
   rest : σ (.n (ppSameA w + 9)) = word (2 ^ (qw * w)) 0
   ret : σ (.n (ppSameA w + 10)) = word 0 0
 
@@ -371,7 +371,7 @@ def ppSameLoads (w : ℕ) (leaf rec prev wins pwins fold pleaf : E) (win : ℕ �
   ((List.range (w + 1)).flatMap fun j ↦ [(wins, j, win j), (pwins, j, win j)]) ++
   [(rec, recFold, fold), (prev, recFold, fold), (prev, recLeaf, pleaf)] ++
   ((List.range 3).flatMap fun j ↦
-    [(leaf, j, (digestOdd d).getD j 0), (pleaf, j, (digestOdd d).getD j 0)]) ++
+    [(leaf, j, (digestCells1 d).getD j 0), (pleaf, j, (digestCells1 d).getD j 0)]) ++
   [(rec, recRest, gen ^ (qw * w))]
 
 section Same
@@ -385,7 +385,7 @@ theorem mem_ppSameLoads {y : E × ℕ × E} :
       y ∈ ((List.range (w + 1)).flatMap fun j ↦ [(wins, j, win j), (pwins, j, win j)]) ∨
       y ∈ [(rec, recFold, fold), (prev, recFold, fold), (prev, recLeaf, pleaf)] ∨
       y ∈ ((List.range 3).flatMap fun j ↦
-        [(leaf, j, (digestOdd d).getD j 0), (pleaf, j, (digestOdd d).getD j 0)]) ∨
+        [(leaf, j, (digestCells1 d).getD j 0), (pleaf, j, (digestCells1 d).getD j 0)]) ∨
       y ∈ [(rec, recRest, gen ^ (qw * w))] := by
   simp only [ppSameLoads, List.mem_append, or_assoc]
 
@@ -456,9 +456,9 @@ noncomputable def ppSameF (w : ℕ) (wins pwins fold pleaf : E) (win : ℕ → E
   if i < ppF then wins
   else if i = ppF then pwins
   else if i < ppSameA w then win ((i - (ppF + 1)) / 2)
-  else [fold, fold, pleaf, (digestOdd d).getD 0 0, (digestOdd d).getD 0 0,
-    (digestOdd d).getD 1 0, (digestOdd d).getD 1 0, (digestOdd d).getD 2 0,
-    (digestOdd d).getD 2 0, word (2 ^ (qw * w)) 0, word 0 0].getD (i - ppSameA w) 0
+  else [fold, fold, pleaf, (digestCells1 d).getD 0 0, (digestCells1 d).getD 0 0,
+    (digestCells1 d).getD 1 0, (digestCells1 d).getD 1 0, (digestCells1 d).getD 2 0,
+    (digestCells1 d).getD 2 0, word (2 ^ (qw * w)) 0, word 0 0].getD (i - ppSameA w) 0
 
 /-- **`lean_pcs_same`'s honest frame**: a function of the arguments and of the honest data. -/
 noncomputable def ppSameVal (w : ℕ) (leaf rec prev links xi tabs cap flags wins pwins fold
@@ -498,9 +498,9 @@ theorem ppSameVal_at :
   have tl : ∀ k,
       ppSameVal w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d
         (.n (ppSameA w + k)) =
-      [fold, fold, pleaf, (digestOdd d).getD 0 0, (digestOdd d).getD 0 0,
-        (digestOdd d).getD 1 0, (digestOdd d).getD 1 0, (digestOdd d).getD 2 0,
-        (digestOdd d).getD 2 0, word (2 ^ (qw * w)) 0, word 0 0].getD k 0 := fun k ↦ by
+      [fold, fold, pleaf, (digestCells1 d).getD 0 0, (digestCells1 d).getD 0 0,
+        (digestCells1 d).getD 1 0, (digestCells1 d).getD 1 0, (digestCells1 d).getD 2 0,
+        (digestCells1 d).getD 2 0, word (2 ^ (qw * w)) 0, word 0 0].getD k 0 := fun k ↦ by
     rw [val _ (by omega), ppSameF, ite_eq_right (by omega), ite_eq_right (by omega),
         ite_eq_right (by omega),
       Nat.add_sub_cancel_left]

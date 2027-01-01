@@ -63,9 +63,9 @@ def finalW (H : FinalHonest) (n : ℕ) (lvE lsE ptE sqE fsE curE : ℕ)
   cur2 := ptr (curE + roundLen (levelFoldGrind n (levelCount n - 1)) * leanPcsFold +
     (2 ^ residualVars n + 1))
   p3 := p3
-  r0 := (digestOdd H.root).getD 0 0
-  r1 := (digestOdd H.root).getD 1 0
-  r2 := (digestOdd H.root).getD 2 0
+  r0 := (digestCells1 H.root).getD 0 0
+  r1 := (digestCells1 H.root).getD 1 0
+  r2 := (digestCells1 H.root).getD 2 0
   claimF := H.claimF
   res := multilinearEval H.fold H.tail
 
@@ -94,8 +94,8 @@ theorem final_body_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalH
   have hi : levelCount n - 1 < levelCount n := by omega
   obtain ⟨-, hy1, hy5⟩ := levelVars_last h16 h32
   have hrow := levelTables h16 h32 hi
-  obtain ⟨hlo, hhi⟩ := digestOdd_scalars H.root (r0 := (digestOdd H.root).getD 0 0)
-    (r1 := (digestOdd H.root).getD 1 0) (r2 := (digestOdd H.root).getD 2 0) rfl
+  obtain ⟨hlo, hhi⟩ := digestCells1_scalars H.root (r0 := (digestCells1 H.root).getD 0 0)
+    (r1 := (digestCells1 H.root).getD 1 0) (r2 := (digestCells1 H.root).getD 2 0) rfl
   have hyi : residualVars n - 1 < leanPcsYrCap := by
     have : leanPcsYrCap = 5 := rfl
     omega

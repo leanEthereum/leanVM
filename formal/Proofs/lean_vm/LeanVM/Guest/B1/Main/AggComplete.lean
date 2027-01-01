@@ -43,6 +43,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
@@ -154,7 +155,7 @@ def AggTP (C : CallRel) (rd : Reader) (ncg dst : E) (p : AggPins) (N : KeccakSta
 
 /-- **`aggregate_claims`' condition, its values pinned**, its calls in `C`. -/
 def AggW (C : CallRel) (rd : Reader) (ncg cpi cf cc dst : E) (p : AggPins) (rets : List E) : Prop :=
-  topsZero seedWords <| p.az = p9 (ncg * gen) ∧ IsInK p.sa ∧
+  reads0 (seedWords.take 8) (seedWords.drop 8) <| p.az = p9 (ncg * gen) ∧ IsInK p.sa ∧
   (∀ k < 13, ∀ w : E, rd (p.sa.limb 0 * addressOfIndex k) = some w → w = (cellsList seedState).getD k 0) ∧
   LoadHolds rd p.ab 0 p.sa ∧ LoadHolds rd p.ab 1 ncg ∧ LoadHolds rd p.ab 2 (word 0 1) ∧
     LoadHolds rd p.ab 3 0 ∧ LoadHolds rd p.ab 4 (word 0 1) ∧ LoadHolds rd p.ab 5 0 ∧
@@ -424,15 +425,16 @@ theorem aggRow_pend (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc
         simp [l25Blk])]
     rfl
 
-/-- The seed's cells are `KECCAK` cells. -/
-theorem seedWords_limb2 : ∀ w ∈ seedWords, w.limb 2 = 0 := by
+/-- The seed's words are as layout `0` says. -/
+theorem seedWords_cells0 : (∀ w ∈ seedWords.take 8, w.limb 2 = 0) ∧
+    (∀ w ∈ seedWords.drop 8, w.limb 2 = 0) ∧ ((seedWords.drop 8).getD 0 0).limb 1 = 0 := by
   simp [seedWords, word, limb_zero, K.ofBits_zero]
 
 /-- **`aggregate_claims`' pinned condition, completely**: on `m ≥ 1` children of an accepting
 batching and a memory holding the honest words (`AggMem`), at the honest pins. -/
 theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints} (hrl : h.sumcheckMessages.length = 23)
-    {out : BytecodeClaim} (hb : Batch.batchCore cs h = some out) (hp4 : (aggAbs cs).pend.length = 4)
+    {out : BytecodeClaim} (hb : Batch.batchCore cs h = some out)
     {cpi cf cc dst : E} {tk : ℕ → E} {pN tf : E} (hmem : AggMem rd m b0 dst cs h tk pN) :
     AggW (fun _ _ _ ↦ True) rd (gen ^ m) cpi cf cc dst (aggPinsAt m b0 cs h tk pN tf) [] := by
   obtain ⟨-, hfin⟩ := batch_out hb
@@ -456,7 +458,7 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     rw [aggRow, List.take_of_length_le (by omega)]
     rfl
   rw [hrowm] at sm ratem
-  have hz := rateOf_limb2 (pend := (aggAbs cs).pend) (by rw [hp4])
+  have hz := rateOf_limb2 (aggAbs cs).pend
   obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, hr⟩ : ∃ r0 r1 r2 r3 r4 r5 r6 r7,
       rateOf (aggAbs cs).pend = [r0, r1, r2, r3, r4, r5, r6, r7] := by
     have hrl8 : (rateOf (aggAbs cs).pend).length = 8 := by simp [rateOf]
@@ -464,7 +466,7 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
     | [r0, r1, r2, r3, r4, r5, r6, r7], _ => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
   rw [hr] at ratem hz
   obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8⟩ := loads8 ratem
-  have hN : keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++
+  have hN : keccakF1600 (stateOfCells (cellsOf ([r0, r1, r2, r3, r4, r5, r6, r7] ++
       capOf (aggAbs cs).state)) false) = (aggAbs cs).perm := by
     rw [← hr]; exact permOf_carried (aggAbs cs).state (aggAbs cs).pend
   -- the records, the weights, the point
@@ -505,8 +507,8 @@ theorem aggW_complete {rd : Reader} {m b0 : ℕ} (hm0 : 0 < m)
   have hlam : lamA cs = lamOf (aggAbs cs).perm := by
     rw [lamOf, ← Keccak.challengeOf_cells]
     rfl
-  refine (topsZero_iff _ _).mpr ⟨seedWords_limb2, ?_, (s0 0 (by simp [cellsList])).1, cells_of_reads s0, r00,
-    a1, a2, a3, a4, a5, a6, a7, a8, rfl, rfl, hK0, fun _ => trivial, ?_, rmm, r0, b1, r1, b2, r2, b3, r3, b4,
+  refine (reads0_iff _ _ _).mpr ⟨seedWords_cells0.1, seedWords_cells0.2, ?_, (s0 0 (by simp [cellsList])).1,
+    cells_of_reads s0, r00, a1, a2, a3, a4, a5, a6, a7, a8, rfl, rfl, hK0, fun _ => trivial, ?_, rmm, r0, b1, r1, b2, r2, b3, r3, b4,
     r4, b5, r5, b6, r6, b7, r7, b8, permFrom_of_reads sm hz ?_⟩
   · show gen ^ (9 * (m + 1)) = p9 (gen ^ m * gen)
     rw [p9_eq, ← pow_succ, ← pow_mul, Nat.mul_comm]

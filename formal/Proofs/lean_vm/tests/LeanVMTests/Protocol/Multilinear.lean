@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Protocol.ToCompPoly.BitProductTable
 public import LeanVM.Parameters.Field
+public import LeanVM.Facts.KeccakWords
+meta import LeanVM.Facts.KeccakWords
 meta import Fast.FieldCopy
 meta import LeanVM.Protocol.ToCompPoly.BitProductTable
 meta import LeanVM.Parameters.Field
@@ -316,16 +318,16 @@ example (w : Vector E 4) : eval₂Mle (bytecodeColumn singletonColumnProgram).va
 
 /-! ### Sixteen instructions against the Rust encoder -/
 
-/-- The flags of the first `KECCAK`: a block in the odd layout writing its state whole in the odd
-layout, flag word `1 + 2 + 8 = 11`. -/
-def flagsA : KeccakFlags := { odd := true, outOdd := true, state := true }
+/-- The flags of the first `KECCAK`: a block in layout `1` writing its state whole in layout
+`1`, flag word `2^1 + 2^9 = 514`. -/
+def flagsA : KeccakFlags := ⟨1, 1⟩
 
-/-- The flags of the second: a block reading the value slots and writing its value at byte `6` of
-two cells, flag word `4 + 2^(5 + 3) = 260`. -/
-def flagsB : KeccakFlags := { val := true, place := some 3 }
+/-- The flags of the second: a signature hash's first block, writing a value cut at byte `14`, flag
+word `2^2 + 2^(18 + 3) = 2097156`. -/
+def flagsB : KeccakFlags := ⟨2, 13⟩
 
 /-- Sixteen instructions of the six kinds, with distinct operands among `K.ofBits 1` to
-`K.ofBits 67` in order of appearance (`K.ofBits 27` and `K.ofBits 57` unused), three `DEREF`s
+`K.ofBits 67` in order of appearance (`K.ofBits 10`, `37` and `64` unused), three `DEREF`s
 and two `KECCAK` flag words. -/
 def sixteen : LeanIsaProgram where
   logSize := 4
@@ -336,16 +338,18 @@ def sixteen : LeanIsaProgram where
     .set (K.ofBits 7) (E.ofLimbs (K.ofBits 8) (K.ofBits 9) 0),
     .deref (K.ofBits 11) (K.ofBits 12) (K.ofBits 13),
     .jump (K.ofBits 14) (K.ofBits 15) (K.ofBits 16),
-    .keccak (quad (K.ofBits 17) (K.ofBits 18) (K.ofBits 19) (K.ofBits 20)) (K.ofBits 21)
-      (K.ofBits 22) (K.ofBits 23) (K.ofBits 24) (pair (K.ofBits 25) (K.ofBits 26)) flagsA,
+    .keccak #v[K.ofBits 17, K.ofBits 18, K.ofBits 19, K.ofBits 20, K.ofBits 21,
+      K.ofBits 22, K.ofBits 23, K.ofBits 24, K.ofBits 25]
+      (K.ofBits 26) (K.ofBits 27) flagsA,
     .deref (K.ofBits 28) (K.ofBits 29) (K.ofBits 30),
     .deref (K.ofBits 31) (K.ofBits 32) (K.ofBits 33),
     .gfmul (K.ofBits 34) (K.ofBits 35) (K.ofBits 36),
     .gfmul (K.ofBits 38) (K.ofBits 39) (K.ofBits 40),
     .set (K.ofBits 41) (E.ofLimbs (K.ofBits 42) (K.ofBits 43) 0),
     .jump (K.ofBits 44) (K.ofBits 45) (K.ofBits 46),
-    .keccak (quad (K.ofBits 47) (K.ofBits 48) (K.ofBits 49) (K.ofBits 50)) (K.ofBits 51)
-      (K.ofBits 52) (K.ofBits 53) (K.ofBits 54) (pair (K.ofBits 55) (K.ofBits 56)) flagsB,
+    .keccak #v[K.ofBits 47, K.ofBits 48, K.ofBits 49, K.ofBits 50, K.ofBits 51,
+      K.ofBits 52, K.ofBits 53, K.ofBits 54, K.ofBits 55]
+      (K.ofBits 56) (K.ofBits 57) flagsB,
     .xor (K.ofBits 58) (K.ofBits 59) (K.ofBits 60),
     .xor (K.ofBits 61) (K.ofBits 62) (K.ofBits 63),
     .jump (K.ofBits 65) (K.ofBits 66) (K.ofBits 67)]
@@ -379,38 +383,39 @@ def slot6 : List K :=
     K.ofBits 33, K.ofBits 36, K.ofBits 40, K.ofBits 43, K.ofBits 46, K.ofBits 49, K.ofBits 60,
     K.ofBits 63, K.ofBits 67]
 
-/-- Slot 7: `KECCAK`'s fourth message cell, zero for the rest (`SET`'s third limb, zero
-here). -/
-def slot7 : List K :=
-  [0, 0, 0, 0, 0, K.ofBits 20, 0, 0, 0, 0, 0, 0, K.ofBits 50, 0, 0, 0]
+/-- Slot 7: `KECCAK`'s `o_3`, zero for the rest (`SET`'s third limb, zero here). -/
+def slot7 : List K := [0, 0, 0, 0, 0, K.ofBits 20, 0, 0, 0, 0, 0, 0, K.ofBits 50, 0, 0, 0]
 
-/-- Slot 8: `KECCAK`'s `tail` operand. -/
+/-- Slot 8: `KECCAK`'s `o_4`. -/
 def slot8 : List K := [0, 0, 0, 0, 0, K.ofBits 21, 0, 0, 0, 0, 0, 0, K.ofBits 51, 0, 0, 0]
 
-/-- Slot 9: `KECCAK`'s `b8` operand. -/
+/-- Slot 9: `KECCAK`'s `o_5`. -/
 def slot9 : List K := [0, 0, 0, 0, 0, K.ofBits 22, 0, 0, 0, 0, 0, 0, K.ofBits 52, 0, 0, 0]
 
-/-- Slot 10: `KECCAK`'s capacity operand. -/
+/-- Slot 10: `KECCAK`'s `o_6`. -/
 def slot10 : List K := [0, 0, 0, 0, 0, K.ofBits 23, 0, 0, 0, 0, 0, 0, K.ofBits 53, 0, 0, 0]
 
-/-- Slot 11: `KECCAK`'s output operand. -/
+/-- Slot 11: `KECCAK`'s `o_7`. -/
 def slot11 : List K := [0, 0, 0, 0, 0, K.ofBits 24, 0, 0, 0, 0, 0, 0, K.ofBits 54, 0, 0, 0]
 
-/-- Slot 12: `KECCAK`'s first value slot. -/
+/-- Slot 12: `KECCAK`'s `o_8`. -/
 def slot12 : List K := [0, 0, 0, 0, 0, K.ofBits 25, 0, 0, 0, 0, 0, 0, K.ofBits 55, 0, 0, 0]
 
-/-- Slot 13: `KECCAK`'s second value slot. -/
+/-- Slot 13: `KECCAK`'s `o_9`. -/
 def slot13 : List K := [0, 0, 0, 0, 0, K.ofBits 26, 0, 0, 0, 0, 0, 0, K.ofBits 56, 0, 0, 0]
 
-/-- Slot 14: `KECCAK`'s flag word. -/
-def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 11, 0, 0, 0, 0, 0, 0, K.ofBits 260, 0, 0, 0]
+/-- Slot 14: `KECCAK`'s `o_out`. -/
+def slot14 : List K := [0, 0, 0, 0, 0, K.ofBits 27, 0, 0, 0, 0, 0, 0, K.ofBits 57, 0, 0, 0]
+
+/-- Slot 15: `KECCAK`'s flag word. -/
+def slot15 : List K := [0, 0, 0, 0, 0, K.ofBits 514, 0, 0, 0, 0, 0, 0, K.ofBits 2097156, 0, 0, 0]
 
 /-- The table `Program::new` builds (`crates/isa/src/program.rs`, its `encode`): sixteen slots of
 `2 ^ κ_bc` cells, the cell `(slot << κ_bc) + i` holding column `slot` at instruction `i`; the
 thirteen public columns at slots 3 to 15 (`OPCODE_SLOT = 3`), and zero at slots 0 to 2. -/
 def rustTable : List K :=
   zeroSlot ++ zeroSlot ++ zeroSlot ++ opcodeSlot ++ slot4 ++ slot5 ++ slot6 ++ slot7 ++ slot8 ++
-    slot9 ++ slot10 ++ slot11 ++ slot12 ++ slot13 ++ slot14 ++ zeroSlot
+    slot9 ++ slot10 ++ slot11 ++ slot12 ++ slot13 ++ slot14 ++ slot15
 
 -- The column is the Rust's table, cell for cell.
 #guard (bytecodeColumn sixteen).values.toList = rustTable

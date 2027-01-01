@@ -10,10 +10,11 @@ mod fixture;
 #[path = "../../../../../../crates/prover/lean_vm_core/tests/suite/inputs.rs"]
 mod inputs;
 use fixture::chain;
-use isa::Program;
+use isa::{Op, Program};
 use lean_vm_core::cpu::{execute, prove, public_input_bytes, to_scalar, verify};
 use primitives::field::F192;
 use std::path::Path;
+use verifier::layout::KECCAK_FLAGS;
 
 /// A program, its witness streams and its public input.
 type Case = (Program, Vec<(String, Vec<Vec<F192>>)>, [F192; 2]);
@@ -62,25 +63,35 @@ fn corpus(checkout: &Path) -> Vec<(String, Case, usize)> {
     fixtures
 }
 
-// The fixed cases: three per rate, the chain at three loop counts and suite programs that hash
-// (`hash_*`, `wots_walk`), branch (`conditionals`, `match_arms`), read hints (`hint`), allocate
-// (`heapbuf_dyn`) and loop to a runtime bound (`runtime_loop`).
+// The fixed cases, at the four rates: the chain at three loop counts and suite programs that hash (`hash_*`, `keccak_*`,
+// `wots_walk`), branch (`conditionals`, `match_arms`), read hints (`hint`), allocate (`heapbuf_dyn`) and loop to a runtime
+// bound (`runtime_loop`). Every layout of a `KECCAK` is in one: the terms of a flag that no row sets are zero, so two
+// verifiers that differ there agree on the proof.
 fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
     let suite = |name: &str| suite_program(checkout, name);
-    vec![
+    let fixtures = vec![
         ("chain4-rate1".to_string(), chain_case(4), 1usize),
         ("wots-walk-rate1".to_string(), suite("wots_walk"), 1),
         ("hash-slices-rate1".to_string(), suite("hash_slices"), 1),
         ("chain300-rate2".to_string(), chain_case(300), 2),
         ("conditionals-rate2".to_string(), suite("conditionals"), 2),
         ("heapbuf-dyn-rate2".to_string(), suite("heapbuf_dyn"), 2),
+        ("keccak-layouts-rate2".to_string(), suite("keccak_layouts"), 2),
         ("hash-heap-chain-rate3".to_string(), suite("hash_heap_chain"), 3),
         ("match-arms-rate3".to_string(), suite("match_arms"), 3),
         ("chain1000-rate3".to_string(), chain_case(1000), 3),
+        ("keccak-stream-rate3".to_string(), suite("keccak_stream"), 3),
         ("fibonacci-rate4".to_string(), suite("fibonacci"), 4),
         ("hint-rate4".to_string(), suite("hint"), 4),
         ("runtime-loop-rate4".to_string(), suite("runtime_loop"), 4),
-    ]
+        ("keccak-shared-cells-rate4".to_string(), suite("keccak_shared_cells"), 4),
+    ];
+    let flags = (fixtures.iter().flat_map(|(_, (program, ..), _)| &program.prog)).fold(0, |flags, op| match op {
+        Op::Keccak { flags: f, .. } => flags | f.word().expect("a KECCAK's flags"),
+        _ => flags,
+    });
+    assert_eq!(flags, (1 << KECCAK_FLAGS) - 1, "a KECCAK layout is in no fixed case");
+    fixtures
 }
 
 fn main() {

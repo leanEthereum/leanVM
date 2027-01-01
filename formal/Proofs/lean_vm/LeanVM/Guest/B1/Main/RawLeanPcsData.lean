@@ -10,7 +10,7 @@ public import LeanVM.Core
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 import LeanVM.Guest.ClaimCells
 
 /-!
@@ -36,7 +36,8 @@ open LeanVM.Guest.B1.Digest (claimCells slotCells markE)
 /-- A leanPCS statement's cells are five. -/
 theorem leanPcsStatementCells_length (st : LeanPcs.Statement) :
     (LeanVM.Guest.Prover.leanPcsStatementCells st).length = claimCells := by
-  simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes, Node.length_leanPcsStatementBytes]
+  simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes_eq,
+    Node.length_leanPcsStatementBytes]
 
 /-- **The raw leanPCS statement's honest data.** -/
 structure RawPData (nrp P nrx nrs tb sq : ℕ) (Lin : Layout) where

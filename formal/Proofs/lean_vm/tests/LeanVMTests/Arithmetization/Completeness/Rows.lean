@@ -77,25 +77,13 @@ theorem xor_row_not_sendsOf (next : Registers K) (rA rB rC rbc : K) (data : Prov
   rw [CharTwo.add_self_eq_zero] at h5
   exact zero_ne_one h5
 
-/-! ## The `KECCAK` gates -/
+/-! ## The words a `KECCAK` reads and writes -/
 
-/-- Writing the whole state reads the seventeen cells and writes all thirteen from `[o_out]`. -/
-example : (keccakGates ⟨{ state := true }, by decide⟩).count true = 30 := by decide
-
-/-- A placed write at byte `6` reads the seventeen cells and writes two from `[o_out]`. -/
-example : keccakGates ⟨{ place := some 3 }, by decide⟩ =
-    List.replicate 19 true ++ List.replicate 11 false := by
-  decide
-
-/-- A placed write at byte `14` writes three cells. -/
-example : keccakGates ⟨{ place := some 7 }, by decide⟩ =
-    List.replicate 20 true ++ List.replicate 10 false := by
-  decide
-
-/-- The first two output cells only. -/
-example : keccakGates ⟨{ two := true }, by decide⟩ =
-    List.replicate 19 true ++ List.replicate 11 false := by
-  decide
+/-- Thirteen words read, and the thirteen of a state, two or one written. -/
+example {κ : ℕ} (mem : MemoryImage κ) (fp : K) (os : Vector K 9) (o9 oout : K) :
+    ([1, 8, 9, 13].map fun output ↦
+      (readAddrs mem fp (.keccak os o9 oout ⟨2, output⟩)).length) = [26, 15, 14, 15] := by
+  simp [readAddrs, show KeccakOutputLayout.words 13 = 2 by decide]
 
 /-! ## The `JUMP` witness -/
 

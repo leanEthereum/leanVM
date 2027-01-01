@@ -17,8 +17,8 @@ The parts, in order:
 ## The executable Keccak prover against the verifier
 
 A toy `q_keccak` of `2^4` steps (`P = 0`, two packs): pseudo-random inputs (slots `0 .. 24`), the
-middle state twelve rounds further (slots `25 .. 49`), every flag bit set (slot `flagSlot`), the two
-partial fills (slots `partBSlot` and `partASlot`), zeros elsewhere; the output's claim (the output
+middle state twelve rounds further (slots `25 .. 49`), every flag bit set (slot `flagSlot`), zeros
+elsewhere; the output's claim (the output
 words weighed by `wordW`, as bit weights) and the input words' claim (weighed by `rho`) at a point
 are the true ones. The verifier's own program `verifyKeccak` is run against the prover's script with
 fixed challenges (`drive`): every read meets a scalar sent, every challenge is given to both, and
@@ -53,19 +53,13 @@ def input (x : ℕ) : KeccakState :=
 /-- Every step's flag word: every one of the `keccakFlagCount` flag bits set. -/
 def flags : UInt64 := 2 ^ keccakFlagCount - 1
 
-/-- Every step's partial fills. -/
-def partB : UInt64 := 0x0123456789ABCDEF
-def partA : UInt64 := 0xFEDCBA9876543210
-
-/-- The column: inputs, the middle state, the flag word, the two partial fills, zeros. -/
+/-- The column: inputs, the middle state, the flag word, zeros. -/
 def qk : Array K := Array.ofFn (n := 2 ^ 10) fun n ↦
   let x := n.val % 16
   let o := n.val / 16
   if o < 25 then K.ofLane (Keccak.lane (input x) o)
   else if o < 50 then K.ofLane (Keccak.lane (roundsOf 0 12 (input x)) (o - 25))
-  else if o = flagSlot then K.ofLane flags
-  else if o = partBSlot then K.ofLane partB
-  else if o = partASlot then K.ofLane partA else 0
+  else if o = flagSlot then K.ofLane flags else 0
 
 def col (n : ℕ) : K := qk.getD n 0
 
@@ -76,10 +70,14 @@ def output : List E := (List.range keccakOutputWords).map fun w ↦
   sumRange 16 fun x ↦ (eqKernel inst).getD x 0 *
     ofK (K.ofLane ((outputWords (keccakF1600 (input x))).getD w 0))
 
+/-- Input word `v` at step `x`: a run word of the row, or the whole slot its window reads. -/
+def inputWord (x v : ℕ) : K :=
+  if v < keccakRunWords then K.ofLane ((runWords (input x) flags).getD v 0)
+  else ((inputWordWindows v).map fun win ↦ col (x + 16 * win.slot)).sum
+
 /-- The input words' true claims at `inst`. -/
 def inputValues : List E := (List.range keccakInputWords).map fun v ↦
-  sumRange 16 fun x ↦ (eqKernel inst).getD x 0 *
-    ofK (K.ofLane ((inputWords (input x) flags partB partA).getD v 0))
+  sumRange 16 fun x ↦ (eqKernel inst).getD x 0 * ofK (inputWord x v)
 
 /-- The output words' weights. -/
 def wordW : List E := (List.range keccakOutputWords).map fun w ↦ el (50 + w)

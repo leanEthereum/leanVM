@@ -13,9 +13,9 @@ The crate's `#[repr(C)]` structs of `bus.rs` and `gkr.rs` represent the model's 
 |---|---|---|---|
 | `Placement` | `16` | `variable_count` `0`, `index` `8` | `Placement` (`PlacementAt`) |
 | `Buf<Placement, N>` | `8 + 16 N` | `len` `0`, `items` `8` | `Array Placement` (`PlacementsAt`) |
-| `BusLayoutW` | `984` | `depth` `0`, `framework: Buf<Placement, 4>` `8`, `tables: Buf<Placement, 56>` `80` | `BusLayoutW` (`BusLayoutWAt`) |
+| `BusLayoutW` | `920` | `depth` `0`, `framework: Buf<Placement, 4>` `8`, `tables: Buf<Placement, 52>` `80` | `BusLayoutW` (`BusLayoutWAt`) |
 | `GkrStateW` | `1592` | `values[3]` `0`, `point: Buf<EW, 63>` `72` | `GkrStateW` (`GkrStateWAt`) |
-| `BusW` | `153560` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `142416`, `totals[3]` `143936`, `bytecode_point: Buf<EW, 67>` `144008`, `bytecode_value` `145624`, `scratch: FormBuf` `145648` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
+| `BusW` | `415000` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `390096`, `totals[3]` `391616`, `bytecode_point: Buf<EW, 67>` `391688`, `bytecode_value` `393304`, `scratch: FormBuf` `393328` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
 
 `BusW` holds what the later phases read of the bus's result: each table's form per side
 (`forms[t][side]` at byte `formBufBytes * (3 * t + side)`), the GKR point, the three sides'
@@ -35,7 +35,7 @@ open NativeRustcVm.Transcript (off)
 /-- `BUS_POINT_CAP`: the GKR point's capacity. -/
 def busPointCap : Nat := 63
 /-- `MAX_BLOCKS`: the most table blocks of a side. -/
-def maxBlocks : Nat := 56
+def maxBlocks : Nat := 52
 /-- `Placement`'s bytes. -/
 def placementBytes : Nat := 16
 /-- `Buf<EW, 63>`'s bytes. -/
@@ -61,17 +61,15 @@ def busScratchOff : Nat := busBytecodeValueOff + 24
 /-- `BusW`'s bytes. -/
 def busBytes : Nat := busScratchOff + formBufBytes
 
-theorem gkrStateBytes_eq : gkrStateBytes = 1592 := rfl
-theorem busLayoutBytes_eq : busLayoutBytes = 984 := rfl
-theorem busPointOff_eq : busPointOff = 142416 := by decide +kernel
-theorem busTotalsOff_eq : busTotalsOff = 143936 := by rw [busTotalsOff, busPointOff_eq]; rfl
-theorem busBytecodePointOff_eq : busBytecodePointOff = 144008 := by
-  rw [busBytecodePointOff, busTotalsOff_eq]
-theorem busBytecodeValueOff_eq : busBytecodeValueOff = 145624 := by
-  rw [busBytecodeValueOff, busBytecodePointOff_eq]
-  decide
-theorem busScratchOff_eq : busScratchOff = 145648 := by rw [busScratchOff, busBytecodeValueOff_eq]
-theorem busBytes_eq : busBytes = 153560 := by rw [busBytes, busScratchOff_eq]; decide
+theorem gkrStateBytes_eq : gkrStateBytes = lit% gkrStateBytes := by decide +kernel
+theorem busLayoutBytes_eq : busLayoutBytes = lit% busLayoutBytes := by decide +kernel
+theorem formsBytes_eq : formsBytes = lit% formsBytes := by decide +kernel
+theorem busPointOff_eq : busPointOff = lit% busPointOff := by decide +kernel
+theorem busTotalsOff_eq : busTotalsOff = lit% busTotalsOff := by decide +kernel
+theorem busBytecodePointOff_eq : busBytecodePointOff = lit% busBytecodePointOff := by decide +kernel
+theorem busBytecodeValueOff_eq : busBytecodeValueOff = lit% busBytecodeValueOff := by decide +kernel
+theorem busScratchOff_eq : busScratchOff = lit% busScratchOff := by decide +kernel
+theorem busBytes_eq : busBytes = lit% busBytes := by decide +kernel
 
 /-! ## Placements and a side's layout -/
 

@@ -121,7 +121,7 @@ theorem formBuf_keep [Labels] (hst : StackOk m0 N) (hF : F ≤ N)
 /-- **A form's terms in `TERMS`**: readable, apart from the stack and from what is apart from the
 read-only data. -/
 theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : BitVec 64}
-    {n k : Nat} (hn : 0 < n) (hk : k + n ≤ NativeRustcVm.Data.terms.length)
+    {n k : Nat} (hn : k < NativeRustcVm.Data.terms.length) (hk : k + n ≤ NativeRustcVm.Data.terms.length)
     (ha : a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k))
     {b : BitVec 64} {nb : Nat} (hb : RodataApart b nb) :
     Readable m a (termBytes * n) ∧ OffStack m a (termBytes * n) N ∧
@@ -137,7 +137,7 @@ theorem terms_ok [Labels] {m : MachineData} {N : Nat} (hR : RodataAt m N) {a : B
   rw [hlen] at hTn hTa hTb hmap
   have h32 : termBytes = 32 := rfl
   rw [h32] at ha hTn hTa hTb hmap ⊢
-  rw [terms_length] at hTn hTa hTb hmap hk
+  rw [terms_length] at hTn hTa hTb hmap hn hk
   unfold NativeRustcVm.NoWrap at hTn
   have hat : a.toNat = (rodataAddr .terms).toNat + 32 * k := by
     rw [ha, NativeRustcVm.toNat_add_ofNat (by omega)]
@@ -231,7 +231,7 @@ theorem ewAt_write_loads [Labels] {env : Env} {S : SState} {m : MachineData} (hm
 /-- The prologue's unaligned stack copy is moved to the packed coefficient field. -/
 theorem initForm_coeff [Labels] {env : Env} {m : MachineData} {b p : BitVec 64}
     (hm : Match env (after initForm initFormS) m) (hwf : env.WF)
-    (hb : env.regions[1]? = some (b, 7912)) (hp : env.regions[0]? = some (p, 120))
+    (hb : env.regions[1]? = some (b, lit% formBufBytes)) (hp : env.regions[0]? = some (p, 120))
     {x : EW} (hx : NativeRustcVm.EWAt env.mem0 (off p 18) x) :
     NativeRustcVm.EWAt m.dmem (off b 16) x := by
   obtain ⟨_, _, hword, _, hlast, _⟩ := ok_initForm
@@ -283,13 +283,13 @@ theorem test_al (x : BitVec 64) :
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ofNat]
   omega
 
-/-- **A span word of `TUPLES`**, at the tuple RDI below `161`. -/
+/-- **A span word of `TUPLES`**, at the tuple RDI below `149`. -/
 theorem eval_spanWord [Labels] {env : Env} {o : Nat}
     (hx : (Sym.reg .rdi).eval env = BitVec.ofNat 64 ((Sym.reg .rdi).eval env).toNat)
-    (hX : ((Sym.reg .rdi).eval env).toNat < 161) :
+    (hX : ((Sym.reg .rdi).eval env).toNat < 149) :
     (spanWord o).eval env = env.load 1 (o + 16 * ((Sym.reg .rdi).eval env).toNat) 8 := by
   unfold spanWord
-  rw [eval_slotLoad hx (by omega) 160 0 (Nat.zero_le _) (by omega)]
+  rw [eval_slotLoad hx (by omega) 148 0 (Nat.zero_le _) (by omega)]
   rfl
 
 end

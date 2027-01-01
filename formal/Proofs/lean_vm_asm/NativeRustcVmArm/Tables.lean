@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Tables.TableSumcheck
 public import NativeRustcVmArm.Tables.TableTerms
 
 /-!
-# `tables.rs` on AArch64 (phase 4)
+# `tables.rs` on AArch64
 
 The contracts (`NativeRustcVmArm.Spec.Tables`) met: `Tables.TableWeights.table_weights_spec`,
 `Tables.TablePhase.tablePhase_spec`,

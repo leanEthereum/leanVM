@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssFold
+public import LeanVM.Guest.B1.Sig.XmssVerify
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.Bytes
@@ -19,8 +19,8 @@ import Common.LeanXmss.Codec
 
 Every hash of the verifier is the first 20 bytes of Keccak-256 of a message shorter than a block
 (`kstep pre x`, over the prefix `pre = P ‖ address`: a chain step, a node) or of the one-time key's
-80 values (`kHash`: the message digest, the leaf). `xmss_verify_iff_rows` (on a key and the fields' signature) and `xmss_verify_iff_bytes` (on the
-key's and the signature's bytes) say `verifyWithKeccak` holds exactly when
+80 values (`kHash`: the message digest, the leaf). `xmss_verify_iff_rows` (on a key and the fields' signature) and
+`xmss_verify_iff_bytes` (on the key's and the signature's bytes) say `verifyWithKeccak` holds exactly when
 
 * the digest `D` is the first 20 bytes of Keccak-256 of the 124-byte digest input
   (`xDigestBytes`) and its bytes' digit sums add to the target `160`;
@@ -103,6 +103,12 @@ theorem kHash_th (P : PublicParameter) (A x : List UInt8) :
   rw [le20_keccakHash]
   rfl
 
+/-- **leanXMSS's `Th` is a step** over the prefix `P ‖ A`. -/
+theorem kstep_th {pre : List UInt8} (P : PublicParameter) (A x : List UInt8)
+    (hpre : pre = littleEndianBytes 20 P ++ A) (h : (pre ++ x).length < 136) :
+    kstep pre x = littleEndianBytes 20 (Id.run (th (m := Id) keccakF1600 P A x)) := by
+  rw [kstep_eq_kHash h, hpre, kHash_th]
+
 /-- **A chain's walk, as the scheme's**: over prefixes that are `P` and chain `i`'s step addresses,
 `kWalk` from step `d` is the scheme's `chainWalk` on the value's bytes. -/
 theorem kWalk_chain {pre : Nat → List UInt8} {P : PublicParameter} {key : LeafIndex}
@@ -164,8 +170,7 @@ theorem xTreeNode_treeFold (P : PublicParameter) (e : LeafIndex) (path : Fin log
         nodePayload (path ⟨z, hz'⟩) (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf))
       else nodePayload (Id.run (treeFold (m := Id) keccakF1600 P e path z leaf)) (path ⟨z, hz'⟩))
       rfl (hl _ (by split_ifs <;> exact hlen _ _))
-    refine Eq.trans ?_ hk
-    congr 1
+    refine Eq.trans (congrArg (kstep _) ?_) hk
     rw [ih]
     split_ifs
     · simp [nodePayload, hz']; rfl

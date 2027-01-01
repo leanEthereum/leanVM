@@ -7,7 +7,7 @@ public import NativeRustcVmX64.Spec.Whir
 public import NativeRustcVmX64.Spec.Tables
 public import NativeRustcVmX64.Top.VerifyExecution.Flow
 
-/-! `verify_execution`'s bus phase (`b6`–`b7`), before the table walk. -/
+/-! `verify_execution`'s bus phase (`b6` to `b7`), before the table walk. -/
 
 namespace NativeRustcVmX64.Top.VerifyExecution
 
@@ -53,7 +53,7 @@ private theorem pubIn [Labels] {a : Region} {m0 d : MachineData} (h : AtCall m0 
     OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood →
     Eventually (step1 Host.exe) (Done a m0 ((walkTables program L rate ood bus).run s)) st
 
-/-- The bus call and test implement phase 3 of the verifier walk. -/
+/-- The bus call and test implement `verifyBusBalance` in the verifier's walk. -/
 theorem callBus (hp : Placed code k)
     (hbb : ∀ a s L P, Spec (Labels.label NativeRustcVmX64.Vm.VerifyBusBalance.entryLabel)
       (VerifyBusBalancePre a s L P) (VerifyBusBalancePost a s L P))

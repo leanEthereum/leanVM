@@ -51,7 +51,7 @@ variable {rd : Reader}
 def da_levels_complete_Spec : Prop :=
   ∀ k, DlDepth k → ∀ (rd : Reader) (tree : E) (leaves : List LeanPcs.Digest320),
     leaves.length = 2 ^ k → TreeMem rd tree k leaves →
-      coreProgram.Rel rd (daLevelsName k) [tree] (digestOdd (nodeRoot k leaves))
+      coreProgram.Rel rd (daLevelsName k) [tree] (digestCells1 (nodeRoot k leaves))
 
 /-! ## A level loop -/
 
@@ -80,27 +80,23 @@ theorem loopPre_mem {fn : Fn} {s : Stmt} (h : s ∈ loopPre fn) : s ∈ fn.body 
 /-- A `KECCAK` with its equations holds where its input exists and it writes its output run. -/
 theorem keccak_of_good {S : List Atom} {w : ℕ → E} {σ : Val} {ins outs : List V} {f : KeccakFlags}
     {input : KeccakState} (g : Good rd S w σ (.keccak ins outs f))
-    (hi : keccakInput f (cellsOf (ins.map σ)) = some input) (hp : f.place = none)
-    (ho : outs.length = keccakOutCount f) : Atom.Holds rd σ (.keccak ins outs f) := by
-  refine holds_of_good g ?_
-  show KecSide rd σ ins outs f
-  unfold KecSide
-  rw [ite_eq_left ⟨Option.isSome_of_eq_some hi, hp⟩]
-  exact ho
+    (hi : keccakInput f.input (cellsOf (ins.map σ)) = some input) (ho : outs.length = keccakOutCount f) :
+    Atom.Holds rd σ (.keccak ins outs f) :=
+  holds_of_good g ⟨Option.isSome_of_eq_some hi, ho⟩
 
 /-- **A level's atoms hold** where their equations do, the children and their node in memory. -/
 theorem lvl_holds {S : List Atom} {w : ℕ → E} {σ : Val} {pa pb c0 : ℕ} (hpab : pa ≠ pb)
     (hg : ∀ a ∈ lvlAtoms pa pb c0, Good rd S w σ a) (hS : S = lvlStores pb c0)
-    {l r : LeanPcs.Digest320} (hl : ReadsAt rd (σ (.n pa)) (digestOdd l))
-    (hr : ReadsAt rd (σ (.n pa) * gen ^ 3) (digestOdd r))
-    (hp : ReadsAt rd (σ (.n pb)) (digestOdd (nodeOf l r))) :
+    {l r : LeanPcs.Digest320} (hl : ReadsAt rd (σ (.n pa)) (digestCells1 l))
+    (hr : ReadsAt rd (σ (.n pa) * gen ^ 3) (digestCells1 r))
+    (hp : ReadsAt rd (σ (.n pb)) (digestCells1 (nodeOf l r))) :
     ∀ a ∈ lvlAtoms pa pb c0, a.Holds rd σ := by
   obtain ⟨gld, ghint, gpure, -, gk, -⟩ := forall_lvlAtoms.mp hg
   have hpure : ∀ a ∈ lvlPure c0, a.Holds rd σ := fun a ha =>
     holds_of_pure ((by simp [lvlPure, pureB] : ∀ a ∈ lvlPure c0, pureB a = true) a ha)
       (gpure a ha)
-  have left : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) i ((digestOdd l)[i]'hi) := fun i hi => hl i hi
-  have right : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) (3 + i) ((digestOdd r)[i]'hi) := fun i hi =>
+  have left : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) i ((digestCells1 l)[i]'hi) := fun i hi => hl i hi
+  have right : ∀ i (hi : i < 3), LoadHolds rd (σ (.n pa)) (3 + i) ((digestCells1 r)[i]'hi) := fun i hi =>
     (loadHolds_mul_gen_pow _ _ _ _ _).mp (hr i hi)
   -- the loads are no stores
   have hload : ∀ (d o : ℕ) (v : E), Good rd S w σ (.load (.n d) (.n pa) o) →
@@ -122,28 +118,25 @@ theorem lvl_holds {S : List Atom} {w : ℕ → E} {σ : Val} {pa pb c0 : ℕ} (h
   -- the hinted limbs
   simp only [lvlHints, List.forall_mem_cons] at ghint
   obtain ⟨g4, g5, -⟩ := ghint
-  have lo4 : σ (.n (c0 + 4)) = ofK ((σ (.n (c0 + 3))).limb 0) := g4 0 (by simp)
-  have lo5 : σ (.n (c0 + 9)) = ofK ((σ (.n (c0 + 8))).limb 0) := g5 0 (by simp)
+  have lo4 : σ (.n (c0 + 1)) = ofK ((σ (.n (c0 + 0))).limb 0) := g4 0 (by simp)
+  have lo5 : σ (.n (c0 + 6)) = ofK ((σ (.n (c0 + 5))).limb 0) := g5 0 (by simp)
   have hpure' := hpure
   simp only [lvlPure, List.forall_mem_cons, Atom.Holds] at hpure'
-  obtain ⟨e5, e6, e7, e10, e11, e12, -⟩ := hpure'
+  obtain ⟨e2, e3, e4, e7, e8, e9, -⟩ := hpure'
   have hass : ∀ a ∈ lvlAsserts c0, a.Holds rd σ := by
-    have s4 := (split_iff (σ (.n (c0 + 3))) (σ (.n (c0 + 4)))).mpr ⟨by rw [h4]; rfl, lo4⟩
-    have s5 := (split_iff (σ (.n (c0 + 8))) (σ (.n (c0 + 9)))).mpr ⟨by rw [h5]; rfl, lo5⟩
+    have s4 := (split_iff (σ (.n (c0 + 0))) (σ (.n (c0 + 1)))).mpr ⟨by rw [h4]; rfl, lo4⟩
+    have s5 := (split_iff (σ (.n (c0 + 5))) (σ (.n (c0 + 6)))).mpr ⟨by rw [h5]; rfl, lo5⟩
     simp only [lvlAsserts, List.forall_mem_cons, Atom.Holds]
-    rw [e7, e5, e6, e12, e10, e11, word_y_inv]
+    rw [e4, e2, e3, e9, e7, e8, word_y_inv]
     exact ⟨s4, s5, by simp⟩
   rw [h4] at lo4
   rw [h5] at lo5
   have hc := lvl_cells hpure h0 h1 h2 h3 h4 h5 lo4 lo5
   -- the `KECCAK`: its input exists
   have hk : (lvlKec c0).Holds rd σ := by
-    have h := hpure
-    simp only [lvlPure, List.forall_mem_cons, Atom.Holds] at h
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, e28, e29, -⟩ := h
-    obtain ⟨input, hi⟩ := lvl_input hc (e28.trans word_zero) (e29.trans word_zero)
+    obtain ⟨input, hi⟩ := lvl_input hc
     unfold lvlKec at gk ⊢
-    exact keccak_of_good gk hi rfl rfl
+    exact keccak_of_good gk hi rfl
   have hout := lvl_out hk hc
   have hst : ∀ a ∈ lvlStores pb c0, a.Holds rd σ := by
     simp only [lvlStores, List.forall_mem_cons, Atom.Holds]
@@ -212,7 +205,7 @@ theorem lvl_block {f : FnId} {fn : Fn} {k lvl : ℕ} (hl : lvl < k) (hk : k ≤ 
 theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok : dlCEntryOk k = true)
     (rd : Reader) (tree : E) (leaves : List LeanPcs.Digest320) (hlen : leaves.length = 2 ^ k)
     (hmem : TreeMem rd tree k leaves) :
-    coreProgram.Rel rd (daLevelsName k) [tree] (digestOdd (nodeRoot k leaves)) := by
+    coreProgram.Rel rd (daLevelsName k) [tree] (digestCells1 (nodeRoot k leaves)) := by
   unfold dlEntryOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
   obtain ⟨⟨⟨⟨⟨-, hname⟩, hidx⟩, hlt⟩, hdl⟩, hloops⟩ := hok
@@ -246,7 +239,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
     have hroot := root_loads hlen (hmem k le_rfl)
     have hval : ∀ (x : V) (o i : ℕ) (hi : i < 3), o = 6 * 2 ^ k - 6 + i →
         (atomsIn P).any (isLoadAt x (.n (valf% «da_levels» "tree")) o) = true →
-          σ x = (digestOdd (nodeRoot k leaves))[i]'hi := by
+          σ x = (digestCells1 (nodeRoot k leaves))[i]'hi := by
       intro x o i hi ho hx
       rw [good_load_of_any rfl hg hx, e0, ho, Digest.rdAt_of_load (hroot i hi)]
     have v0 := hval _ _ 0 (by decide) (by omega) hr0

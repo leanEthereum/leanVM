@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.AObl
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.VtC.ABodyB
 import LeanVM.Guest.B1.Tables.VtC.AHList
 import LeanVM.Guest.B1.Tables.VtC.AHTail
@@ -21,18 +22,21 @@ import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 /-!
 # The body, honestly
 
 `vt_hσ`: at the oracle's valuation (`VtHonest.vtQ`), the returns are `vtOut`'s, the callees' words and
 regions are the caller's, and the body holds with its allocations, `frameAddr`s, frames and loads: the
-callees split at the prefix's `125` (`atAllD_append`), the prefix's calls of its valuation reading `linP`
+callees split at the prefix's `vtNPre` (`atAllD_append`), the prefix's calls of its valuation reading `linP`
 (`pure_outs`, `pure_calls`), the two last read the stream, the frame runs and the own buffers (`AHTail`), and
 the body holds on such a memory (`vt_bodyHon`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
+
+set_option guest.valFn "verify_tables"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -48,16 +52,20 @@ set_option maxRecDepth 100000 in
 theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : VtHonest} (h : H.Ok) (hs : VtShape H)
     (hμ : H.μ < 33) (hn : H.n < 31) (B : VtBases) {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) :
     ∀ fp (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
-    fps.length = ((H.vtD B cert fs κ S₀).kids fs cert fp).length → dems.length = ((H.vtD B cert fs κ S₀).kids fs cert fp).length →
+    fps.length = ((H.vtD B cert fs κ S₀).kids fs cert fp).length → dems.length =
+        ((H.vtD B cert fs κ S₀).kids fs cert fp).length →
     (∀ p ∈ fps, fp + fs fn_idx% «verify_tables» + H.sizes.sum ≤ p) →
     OutsOk (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs →
     (H.vtOut B (H.retsF B cert fp) (vtLret cert H.S' fp) ∧ ([] : Main.Layout) = []) ∧
-    ∀ rd, LowDef κ rd → MemL rd (vtLret cert H.S' fp ++ vtLfr cert (zcRec (H.vtD B cert fs κ S₀).S0 (H.vtD B cert fs κ S₀).cl0 (H.vtD B cert fs κ S₀).xs 0).1 fp) →
+    ∀ rd, LowDef κ rd → MemL rd (vtLret cert H.S' fp ++ vtLfr cert
+        (zcRec (H.vtD B cert fs κ S₀).S0 (H.vtD B cert fs κ S₀).cl0 (H.vtD B cert fs κ S₀).xs 0).1 fp) →
     MemL rd (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) → MemL rd (H.linLAt B S₀) →
-    MemL rd ([] : Main.Layout) → MemL rd (takenOuts (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs) →
+    MemL rd ([] : Main.Layout) → MemL rd (takenOuts (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems)
+        outs) →
     MemL rd (Kid.lins (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems)) ∧
     RegionsOk (fun i => RegionL (H.linLAt B S₀) i ∨ RegionL ([] : Main.Layout) i ∨
-        RegionL (vtLret cert H.S' fp ++ vtLfr cert (zcRec (H.vtD B cert fs κ S₀).S0 (H.vtD B cert fs κ S₀).cl0 (H.vtD B cert fs κ S₀).xs 0).1 fp) i ∨
+        RegionL (vtLret cert H.S' fp ++ vtLfr cert (zcRec (H.vtD B cert fs κ S₀).S0 (H.vtD B cert fs κ S₀).cl0
+            (H.vtD B cert fs κ S₀).xs 0).1 fp) i ∨
         RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i)
       (fun _ => False) (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs ∧
     ∃ σ : Val, ((List.range 16).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
@@ -71,19 +79,20 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       CallsMatch σ (flatCalls vtPre σ) (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs ∧
       (∀ q ∈ vtPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
         (RegionL (H.linLAt B S₀) i ∨ RegionL ([] : Main.Layout) i ∨
-          RegionL (vtLret cert H.S' fp ++ vtLfr cert (zcRec (H.vtD B cert fs κ S₀).S0 (H.vtD B cert fs κ S₀).cl0 (H.vtD B cert fs κ S₀).xs 0).1 fp) i ∨
+          RegionL (vtLret cert H.S' fp ++ vtLfr cert (zcRec (H.vtD B cert fs κ S₀).S0 (H.vtD B cert fs κ S₀).cl0
+              (H.vtD B cert fs κ S₀).xs 0).1 fp) i ∨
           RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i ∨
           outRegion (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs i)) ∧
       H.vtQ B cert fs S₀ fp fps rd σ := by
   intro fp fps outs dems hfl hdl hge ho
-  have hA : (flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).length = 125 := by
+  have hA : (flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).length = lit% vtNPre := by
     rw [flatCalls_length]; exact vtPreA_calls.1
-  have hkl : ((H.vtD B cert fs κ S₀).kids fs cert fp).length = 125 + 2 := by
+  have hkl : ((H.vtD B cert fs κ S₀).kids fs cert fp).length = lit% vtNPre + 2 := by
     simp only [VtKidsIn.kids, List.length_append, List.length_map, hA, List.length_cons, List.length_nil]
-  have hol : outs.length = 125 + 2 := by rw [ho.length, length_atAllD _ _ _ _ hfl hdl, hkl]
-  obtain ⟨fA, p3, p4, rfl, hfA⟩ := split2 fps 125 (hfl.trans hkl)
-  obtain ⟨dA, d3, d4, rfl, hdA⟩ := split2 dems 125 (hdl.trans hkl)
-  obtain ⟨oA, ⟨r3, L3⟩, ⟨r4, L4⟩, rfl, hoA⟩ := split2 outs 125 hol
+  have hol : outs.length = lit% vtNPre + 2 := by rw [ho.length, length_atAllD _ _ _ _ hfl hdl, hkl]
+  obtain ⟨fA, p3, p4, rfl, hfA⟩ := split2 fps lit% vtNPre (hfl.trans hkl)
+  obtain ⟨dA, d3, d4, rfl, hdA⟩ := split2 dems lit% vtNPre (hdl.trans hkl)
+  obtain ⟨oA, ⟨r3, L3⟩, ⟨r4, L4⟩, rfl, hoA⟩ := split2 outs lit% vtNPre hol
   have hfA' : fA.length = ((flatCalls vtPreA ((H.vtD B cert fs κ S₀).σS fp)).map
       (pureKidD ((H.vtD B cert fs κ S₀).σS fp) ((H.vtD B cert fs κ S₀).LinP fp))).length := by
     rw [List.length_map, hA, hfA]
@@ -110,7 +119,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
     by_cases hn0 : 0 < H.n
     · rw [(h3 (decide_eq_true hn0)).2]; cases decide (0 < (H.vtD B cert fs κ S₀).n) <;> rfl
     · simp only [show (H.vtD B cert fs κ S₀).n = H.n from rfl, hn0, decide_false, Bool.cond_false]
-  have hL3 : 0 < H.n → r3 = [] ∧ L3 = loopOut fs cert fn_idx% «verify_tables_loop0» 52
+  have hL3 : 0 < H.n → r3 = [] ∧ L3 = loopOut fs cert fn_idx% «verify_tables_loop0» (val% «verify_tables_loop0» "run")
       (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0 p3 := fun hn0 ↦ by
     obtain ⟨⟨e1, e2⟩, -⟩ := h3 (decide_eq_true hn0)
     rw [getLastD_snoc] at e2
@@ -119,9 +128,9 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       (pureKidD ((H.vtD B cert fs κ S₀).σS fp) ((H.vtD B cert fs κ S₀).LinP fp))) fA dA with hKAd
   set KT : List Kid := [((H.vtD B cert fs κ S₀).loopK fs cert fp).at fA p3 d3,
         ((H.vtD B cert fs κ S₀).epcK fp).at (fA ++ [p3]) p4 []] with hKTd
-  have g123 : (fA ++ [p3, p4]).getD 125 0 = p3 := by
-    rw [List.getD_append_right fA _ 0 125 (by omega), hfA, Nat.sub_self]; rfl
-  have htake : (fA ++ [p3, p4]).take 125 = fA := by
+  have g123 : (fA ++ [p3, p4]).getD lit% vtNPre 0 = p3 := by
+    rw [List.getD_append_right fA _ 0 lit% vtNPre (by omega), hfA, Nat.sub_self]; rfl
+  have htake : (fA ++ [p3, p4]).take lit% vtNPre = fA := by
     rw [← hfA]; exact List.take_left
   have hoA2 : ∀ o ∈ oA, o.2 = [] := by
     intro o ho'
@@ -154,10 +163,10 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
     ⟨rfl, hlow.mono hκ, hlin, hfr', hown, hDisp⟩
   have hld := vt_prefix_loads H B cert fs hκ h hs S₀ fp hlow hlinP fun _ _ ↦ rfl
   have hagree : ∀ v : V,
-      v.idx < (val% «verify_tables» "x@6") → vtAux v.idx = false → σ v = (H.vtD B cert fs κ S₀).σS fp v :=
+      v.idx < v% "x@6" → vtAux v.idx = false → σ v = (H.vtD B cert fs κ S₀).σS fp v :=
     fun v hv ha ↦ vt_σS_agree H B cert fs S₀ fp hlow hlinP (fun _ _ ↦ rfl) hld hv ha
   have hvals : ∀ s ∈ vtPreA, callB s = true → ∀ v ∈ s.vals,
-      v.idx < (val% «verify_tables» "x@6") ∧ vtAux v.idx = false := by
+      v.idx < v% "x@6" ∧ vtAux v.idx = false := by
     intro s hs hc v hv
     have := List.all_eq_true.mp vtA_callVals s hs
     simp [hc] at this
@@ -226,15 +235,15 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       ← List.getD_eq_getElem vtAllocVars 0 (by rw [vtAllocVars_length]; exact hj1), vtQ_alloc hQ hj1,
       VtHonest.ownJ, VtHonest.ownAt, List.getD_eq_getElem _ _ (by rw [length_bases, H.sizes_length]; exact hj1)]
   -- the frame runs
-  · have a2 : σ (.n (val% «verify_tables» "s47.i0:fs_store.s1#0")) =
-        vtWb H cert fs fp (val% «verify_tables» "s47.i0:fs_store.s1#0") :=
+  · have a2 : σ (.n v% "s47.i0:fs_store.s1#0") =
+        vtWb H cert fs fp v% "s47.i0:fs_store.s1#0" :=
       vt_goodAt hl16 (pos% «verify_tables» "s47.i0:fs_store.s1#0") (.atom (.frameAddr (.n
-      (val% «verify_tables» "s47.i0:fs_store.s1#0")) (.n (val% «verify_tables» "nxt[0]@2") ::
-      (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@2") + i))))
+      v% "s47.i0:fs_store.s1#0") (.n v% "nxt[0]@2" ::
+      (List.range 12).map fun i ↦ .n (v% "nxt[1]@2" + i))))
         (by decide +kernel)
     have a3 : σ (.n vtPtr) = vtWb H cert fs fp vtPtr :=
       vt_goodAt hl16 vtPtrAt (.atom (.frameAddr (.n vtPtr) (.n vtLastOut :: (List.range 12).map fun i ↦ .n
-      ((val% «verify_tables» "nxt[1]@53") + i))))
+      (v% "nxt[1]@53" + i))))
         (by decide +kernel)
     exact vt_addrs_of ⟨a2.trans (vtWb_frames H cert fs fp).1, a3.trans (vtWb_frames H cert fs fp).2⟩
   -- the frames

@@ -31,6 +31,8 @@ import LeanVM.Guest.LitRef
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw)
 
@@ -54,8 +56,8 @@ theorem vtStC_inst_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
     obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
     obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hf hb
-    have hcur : σ (.n (val% «verify_tables» "cursor@2")) =
-        σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 6 + 3 * n) := by
+    have hcur : σ (.n v% "cursor@2") =
+        σ (.n v% "stream") * Protocol.Verifier.gen ^ (p + 6 + 3 * n) := by
       rw [vt_cur5 hH hn34 hgn, e5]; ring
     have hcE : B1.Tables.nColEvals = lit% B1.Tables.nColEvals := rfl
     have hcap : (4096 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
@@ -76,6 +78,8 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
@@ -88,9 +92,12 @@ public section
 /-- The rounds loop's atoms, on its core function: the record `rounds·x^3` and its cursor's load. -/
 theorem l10_atoms_fn :
     let as := topAtoms (fn% «verify_tables_loop0»).body
-    as.contains (.mul (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk")) (.n (val% «verify_tables_loop0» "xk"))) = true ∧
-      as.contains (.mul (.n (val% «verify_tables_loop0» "rd~1")) (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk"))) = true ∧
-      as.contains (.mul (.n (val% «verify_tables_loop0» "rd")) (.n (val% «verify_tables_loop0» "zc_rounds")) (.n (val% «verify_tables_loop0» "rd~1"))) = true ∧
+    as.contains (.mul (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk"))
+        (.n (val% «verify_tables_loop0» "xk"))) = true ∧
+      as.contains (.mul (.n (val% «verify_tables_loop0» "rd~1")) (.n (val% «verify_tables_loop0» "rd~0"))
+          (.n (val% «verify_tables_loop0» "xk"))) = true ∧
+      as.contains (.mul (.n (val% «verify_tables_loop0» "rd")) (.n (val% «verify_tables_loop0» "zc_rounds"))
+          (.n (val% «verify_tables_loop0» "rd~1"))) = true ∧
       as.contains (.load (.n (val% «verify_tables_loop0» "s1#0")) (.n (val% «verify_tables_loop0» "rd")) 1) = true := by
   decide +kernel
 
@@ -99,20 +106,25 @@ iteration's record and load. -/
 theorem st_vt_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_tables_loop0» σ bufs kids) :
-    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + val% «verify_tables» "stream") < maxCells ∧
+    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + v% "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "s1#0")) =
-        refMem r.img (a + (argBase + val% «verify_tables» "stream")) * gen ^ q ∧
+        refMem r.img (a + (argBase + v% "stream")) * gen ^ q ∧
       q + 3 ≤ 4096 := by
   obtain ⟨a, jj, n, q, hhd, haLt, -, -, hjn, -, hld, hroom⟩ := vtLQ_all_of hQ hr I hI σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn' = fn% «verify_tables_loop0» := Option.some.inj (hf'.symm.trans find_l10)
   obtain ⟨t6, t7, t8, tl⟩ := l10_atoms_fn
-  have m6 : σ (.n (val% «verify_tables_loop0» "rd~0")) = σ (.n (val% «verify_tables_loop0» "xk")) * σ (.n (val% «verify_tables_loop0» "xk")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t6))
-  have m7 : σ (.n (val% «verify_tables_loop0» "rd~1")) = σ (.n (val% «verify_tables_loop0» "rd~0")) * σ (.n (val% «verify_tables_loop0» "xk")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t7))
-  have m8 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) * σ (.n (val% «verify_tables_loop0» "rd~1")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t8))
-  have l11 : LoadHolds r.img.read (σ (.n (val% «verify_tables_loop0» "rd"))) 1 (σ (.n (val% «verify_tables_loop0» "s1#0"))) :=
+  have m6 : σ (.n (val% «verify_tables_loop0» "rd~0")) = σ (.n (val% «verify_tables_loop0» "xk")) *
+      σ (.n (val% «verify_tables_loop0» "xk")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t6))
+  have m7 : σ (.n (val% «verify_tables_loop0» "rd~1")) = σ (.n (val% «verify_tables_loop0» "rd~0")) *
+      σ (.n (val% «verify_tables_loop0» "xk")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t7))
+  have m8 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) *
+      σ (.n (val% «verify_tables_loop0» "rd~1")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t8))
+  have l11 : LoadHolds r.img.read (σ (.n (val% «verify_tables_loop0» "rd"))) 1
+      (σ (.n (val% «verify_tables_loop0» "s1#0"))) :=
     hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tl))
-  have e10 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) * σ (.n (val% «verify_tables_loop0» "xk")) ^ 3 := by rw [m8, m7, m6]; ring
+  have e10 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) *
+      σ (.n (val% «verify_tables_loop0» "xk")) ^ 3 := by rw [m8, m7, m6]; ring
   rw [e10] at l11
   exact ⟨a, q, hhd, haLt, loadHolds_unique l11 hld, room_of hjn hroom⟩
 
@@ -122,7 +134,10 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.verify_tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
+set_option guest.valFn "verify_tables"
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+    LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section
@@ -138,8 +153,8 @@ theorem expFacts_ok_of (hP : VtPQAll) : ∀ c ∈ expFacts, ExpOk c := by
     dsimp only at hJt hf hv ⊢
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans vt_find)
     rw [vt_params] at hv
-    simp only [List.getElem?_map, List.getElem?_range (by decide : val% «verify_tables» "g_bus_mu" < 16),
-      List.getElem?_range (by decide : val% «verify_tables» "dims_g" < 16), Option.map_some, Option.some.injEq] at hv
+    simp only [List.getElem?_map, List.getElem?_range (by decide : v% "g_bus_mu" < 16),
+      List.getElem?_range (by decide : v% "dims_g" < 16), Option.map_some, Option.some.injEq] at hv
     subst hv
     obtain ⟨pi, lm, w, pt, vals, hPre⟩ := hP r hr J hJ σ bufs kids hJt
     rw [vt_args] at hPre
@@ -170,7 +185,7 @@ theorem stLoops_ok_of (hQ : VtQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   exact ⟨by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht _ _ ↦ st_vt_of hQ hr hI ht⟩
 
 /-- **Its word `g_bus_mu = g^|point|` is nonzero**, given its precondition (`expFacts_ok_of`). -/
-theorem nzVal_vtGmu (hP : VtPQAll) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "g_bus_mu")) := by
+theorem nzVal_vtGmu (hP : VtPQAll) : NzVal fn_idx% «verify_tables» (.n v% "g_bus_mu") := by
   intro r hr J hJ σ bufs kids hJt
   obtain ⟨e, -, he⟩ := expFacts_ok_of hP (fn_idx% «verify_tables», param% verify_tables "g_bus_mu", none, 33)
     (by simp [expFacts]) hr J hJ σ bufs kids hJt _ vt_find _ (by rw [vt_params]; rfl)

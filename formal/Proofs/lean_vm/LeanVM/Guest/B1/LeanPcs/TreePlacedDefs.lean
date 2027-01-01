@@ -63,7 +63,7 @@ def TreePlacedW (cert : FnId → V → ℕ) (n i : ℕ) (openings : List Opening
     (queries tabs : E) (Lq : Main.Layout) : Prop :=
   ∀ (ptE : ℕ) (Lin : Main.Layout), (∀ e ∈ Lq, e ∈ Lin) → (ptE, alphas) ∈ Lin →
     PlacedAt cert (treeFn i) Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i)
-      (Returns (digestOdd root)) (treeShp n i)
+      (Returns (digestCells1 root)) (treeShp n i)
       (Prover.leanPcsLevelHints openings)
 
 end

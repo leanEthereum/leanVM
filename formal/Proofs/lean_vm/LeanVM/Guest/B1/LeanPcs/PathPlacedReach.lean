@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.LeanPcs.PathPlacedWalk
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Exact.Free
+import Mathlib.Data.List.Basic
 
 /-!
 # `lean_pcs_path`, placed: a path that reaches the cap
@@ -144,7 +145,7 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
       LoadHolds rd x.1 x.2.1 x.2.2 ∧
         ∃ i, x.1.limb 0 * addressOfIndex x.2.1 = addressOfIndex i ∧
           (RegionL L i ∨ RegionL [(A.recE j, (List.range X.w).map fun v ↦ ptr (r v))] i ∨
-            (r (X.w - 1) ≤ i ∧ i < r (X.w - 1) + 133)) := by
+            (r (X.w - 1) ≤ i ∧ i < r (X.w - 1) + 109)) := by
   obtain ⟨-, -, e3, -⟩ := rec_layout
   have hw0 : ¬ X.w = 0 := by omega
   have hreach : tieReaches (X.path j).tie := by
@@ -223,7 +224,7 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
       exact ⟨htop.load_add hi, r (X.w - 1) + (leanPcsTop + i), VerifySub.ptr_limb _ _,
         Or.inr (Or.inr ⟨by omega, by have := leanPcsTop_in_run; omega⟩)⟩
     · refine inL ?_
-      have hlen : i < (digestOdd ((X.path j).nodes.getD (qw * X.w) default)).length := hi
+      have hlen : i < (digestCells1 ((X.path j).nodes.getD (qw * X.w) default)).length := hi
       have h1 := (hL.cap hreach).1.loadAt hm (k := i) hlen
         (e := A.capE + 3 * capIdx X.w (X.path j).leafIndex) (off := i) rfl
       rw [VerifySub.ptr_add, ← List.getD_eq_getElem _ 0 hlen] at h1
@@ -415,7 +416,7 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
       outs dems) outs = (List.range X.w).map fun v ↦
         (winRunE cert (X.path j).leafIndex v (fps.getD v 0), winRunW (X.path j) v) := by
     rw [takenOuts_at _ h4 h5 h6, ← flatMap_single]
-    exact flatMap_congr_mem fun v hv ↦ by
+    exact List.flatMap_congr fun v hv ↦ by
       rw [(hout v (List.mem_range.mp hv)).1]
       rfl
   have hRes : PathOut X A j fp [0]
@@ -514,7 +515,7 @@ theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (
     · refine Or.inr (Or.inr (Or.inr (Or.inr (outRegion_atR _ h4 h5 h6 (v := X.w - 1) (by omega) rfl
         ?_))))
       rw [(hout (X.w - 1) (by omega)).1]
-      have hl : (winRunW (X.path j) (X.w - 1)).length = 133 := length_shakeRunW
+      have hl : (winRunW (X.path j) (X.w - 1)).length = 109 := length_shakeRunW
       refine ⟨_, List.mem_singleton_self _, a, ?_⟩
       show i < winRunE cert (X.path j).leafIndex (X.w - 1) (fps.getD (X.w - 1) 0) +
         (winRunW (X.path j) (X.w - 1)).length

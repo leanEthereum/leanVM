@@ -16,8 +16,12 @@ import LeanVM.Guest.B1.KeccakGkr.VkFirst
 import LeanVM.Protocol.Keccak.Multilinear
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -40,8 +44,7 @@ theorem iotaIdx_sub : ∀ s < 12, ∀ m < 2, ∀ i ∈ iotaIdx s m, i ∈ iotaUs
   decide +kernel
 
 /-- The word of `g^22`, a claim record's size (`KC_SIZE`). -/
-theorem word_g22 : word 4194304 0 = gen ^ 22 := by
-  rw [show (4194304 : ℕ) = 2 ^ 22 from rfl]; exact word_two_pow (by decide)
+theorem word_g22 : word 4194304 0 = gen ^ 22 := word_two_pow (a := 22) (by decide)
 
 /-! ## Chains of additions -/
 
@@ -147,10 +150,40 @@ theorem keccakIota_eq {τ s : ℕ} (hs : s < 12) (hτ : 4 ≤ τ) {c : KeccakCla
 
 /-! ## The flips -/
 
+/-- A scaled weight's value. -/
+theorem scaleT_holds {w sc b : ℕ} {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (scaleT w sc b).1 next kret) :
+    σ (.n (scaleT w sc b).2.2) = σ (.n w) * word sc 0 ∧ next := by
+  by_cases hsc : sc = 1
+  · simp only [scaleT, hsc, ↓reduceIte, Stmt.HoldsList] at h ⊢
+    exact ⟨by rw [word_one, mul_one], h⟩
+  · simp only [scaleT, hsc, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h ⊢
+    obtain ⟨e0, e1, hn⟩ := h
+    exact ⟨by rw [e1, e0], hn⟩
+
+theorem flip0Sum_noRet : ∀ (ks : List ℕ) (b acc : ℕ), Stmt.noRetList (flip0Sum ks b acc).1 = true
+  | [], _, _ => rfl
+  | k :: ks, b, acc => by
+    simp only [flip0Sum, List.cons_append, Stmt.noRetList, Core.noRetList_append, flip0Sum_noRet ks, scaleT]
+    split <;> rfl
+
 theorem flip0T_noRet (i b : ℕ) : Stmt.noRetList (flip0T i b) = true := by
-  unfold flip0T
-  rw [Core.noRetList_append, Core.noRetList_append, noRetList_flatten_map _ (fun _ ↦ rfl)]
+  rw [flip0T, Core.noRetList_append, Core.noRetList_append, flip0Sum_noRet]
   rfl
+
+/-- The size of the windows' statements does not depend on where they start. -/
+theorem flip0Sum_next : ∀ (ks : List ℕ) (b b' acc acc' : ℕ),
+    (flip0Sum ks b acc).2.1 + b' = (flip0Sum ks b' acc').2.1 + b
+  | [], b, b', _, _ => Nat.add_comm _ _
+  | k :: ks, b, b', acc, acc' => by
+    have hs : (scaleT b (owinScale.getD k 0) (b + 1)).2.1 + b' =
+        (scaleT b' (owinScale.getD k 0) (b' + 1)).2.1 + b := by
+      unfold scaleT; split <;> simp only <;> omega
+    have := flip0Sum_next ks ((scaleT b (owinScale.getD k 0) (b + 1)).2.1 + 1)
+      ((scaleT b' (owinScale.getD k 0) (b' + 1)).2.1 + 1) (scaleT b (owinScale.getD k 0) (b + 1)).2.1
+      (scaleT b' (owinScale.getD k 0) (b' + 1)).2.1
+    simp only [flip0Sum]
+    omega
 
 theorem flipsT_noRet (s b : ℕ) (j : ℕ) :
     Stmt.noRetList (flipT s ((iotaUsed s).getD j 0) (flipB s b j)) = true := by
@@ -175,49 +208,55 @@ theorem owinWord_lt : ∀ k < owinWord.length, owinWord.getD k 0 < keccakOutputW
 theorem owinsAt_lt {z k : ℕ} (hk : k ∈ owinsAt z) : k < owinWord.length :=
   List.mem_range.1 (List.mem_filter.1 hk).1
 
+/-- **The windows' sum**, from the word weights `cs` at `weights` (`4`). -/
+theorem flip0Sum_holds {cs : List E} (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n v% "weights")) cs)
+    :
+    ∀ (ks : List ℕ) (b acc : ℕ) {next : Prop} {kret : List E → Prop}, (∀ k ∈ ks, k < owinWord.length) →
+      Stmt.HoldsList C rd σ (flip0Sum ks b acc).1 next kret →
+      σ (.n (flip0Sum ks b acc).2.2) = σ (.n acc) +
+          (ks.map fun k ↦ cs.getD (owinWord.getD k 0) 0 * word (owinScale.getD k 0) 0).sum ∧ next
+  | [], _, _, _, _, _, h => ⟨by simp [flip0Sum], h⟩
+  | k :: ks, b, acc, next, kret, hk, h => by
+    have hw := owinWord_lt k (hk k List.mem_cons_self)
+    simp only [flip0Sum, List.cons_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+    obtain ⟨lw, h⟩ := h
+    rw [holdsList_append] at h
+    obtain ⟨es, h⟩ := scaleT_holds h
+    simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+    obtain ⟨ea, h⟩ := h
+    obtain ⟨e, hn⟩ := flip0Sum_holds hcsL hcs ks _ _ (fun k' h' ↦ hk k' (List.mem_cons_of_mem _ h')) h
+    have el : σ (.n b) = cs.getD (owinWord.getD k 0) 0 := by
+      rw [List.getD_eq_getElem _ _ (by omega)]
+      exact loadHolds_unique lw (hcs _ (by omega))
+    refine ⟨?_, hn⟩
+    simp only [flip0Sum]
+    rw [e, ea, es, el, List.map_cons, List.sum_cons, add_assoc]
+
 /-- **The first claim's flip `i`**: `flip0W cs (2^i - 1)·x^(2^i - 1)`, from the word weights `cs`
 at `weights` (`4`). -/
 theorem flip0T_holds {i b : ℕ} (hi : i < 7) {cs : List E} (hcsL : cs.length = keccakOutputWords)
-    (hcs : ReadsAt rd (σ (.n 4)) cs) {next : Prop} {kret : List E → Prop}
+    (hcs : ReadsAt rd (σ (.n v% "weights")) cs) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (flip0T i b) next kret) :
-    σ (.n (b + 4 * (owinsAt (2 ^ i - 1)).length + 2)) = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) ∧
-      next := by
-  have hload : ∀ {w v : ℕ}, w < keccakOutputWords → LoadHolds rd (σ (.n 4)) w (σ (.n v)) →
-      σ (.n v) = cs.getD w 0 := fun {w v} hw hl ↦ by
-    rw [List.getD_eq_getElem _ _ (by omega)]
-    exact loadHolds_unique hl (hcs w (by omega))
+    σ (.n (b + flipSz 0 i - 1)) = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) ∧ next := by
   rw [flip0T, holdsList_append, holdsList_append] at h
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨l0, h⟩ := h
-  obtain ⟨hall, h⟩ := (holdsList_range_flatten _ _ (fun _ ↦ rfl) _ _).1 h
-  obtain ⟨ec, em, hn⟩ := h
-  have acc : ∀ j ≤ (owinsAt (2 ^ i - 1)).length, σ (.n (b + 4 * j)) = cs.getD 0 0 +
-      (((owinsAt (2 ^ i - 1)).take j).map fun k ↦ cs.getD (owinWord.getD k 0) 0 * word (owinScale.getD k 0) 0).sum := by
-    intro j
-    induction j with
-    | zero => intro _; simpa using hload (by decide) l0
-    | succ j ih =>
-      intro hj
-      have hb := hall j (by omega)
-      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hb
-      obtain ⟨lw, ec, em, ea⟩ := hb
-      have hk : (owinsAt (2 ^ i - 1)).getD j 0 ∈ (owinsAt (2 ^ i - 1)) := by
-        rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _
-      rw [show b + 4 * (j + 1) = b + 4 * j + 4 by ring, ea, em, ec, ih (by omega),
-        hload (owinWord_lt _ (owinsAt_lt hk)) lw, List.take_add_one, List.map_append,
-        List.sum_append, add_assoc]
-      congr 2
-      simp [List.getElem?_eq_getElem (show j < (owinsAt (2 ^ i - 1)).length by omega), List.getD_eq_getElem?_getD]
-  refine ⟨?_, hn⟩
+  obtain ⟨es, ec, em, hn⟩ := flip0Sum_holds hcsL hcs _ _ _ (fun k hk ↦ owinsAt_lt hk) h
+  have e0 : σ (.n b) = cs.getD 0 0 := by
+    rw [List.getD_eq_getElem _ _ (by rw [hcsL]; decide)]
+    exact loadHolds_unique l0 (hcs 0 (by rw [hcsL]; decide))
   have hz : 2 ^ i - 1 < 64 := by
     have : 2 ^ i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by omega)
     omega
-  rw [em, ec, acc _ le_rfl, List.take_length, word_two_pow hz]
+  refine ⟨?_, hn⟩
+  have hb := flip0Sum_next (owinsAt (2 ^ i - 1)) (b + 1) 1 b 0
+  rw [show b + flipSz 0 i - 1 = (flip0Sum (owinsAt (2 ^ i - 1)) (b + 1) b).2.1 + 1 by
+    simp only [flipSz, ↓reduceIte]; omega, em, ec, es, e0, word_two_pow hz]
   rfl
 
 /-- **The first claim's flips.** -/
 theorem flipsT_holds0 {b : ℕ} {cs : List E} (hcsL : cs.length = keccakOutputWords)
-    (hcs : ReadsAt rd (σ (.n 4)) cs) {next : Prop} {kret : List E → Prop}
+    (hcs : ReadsAt rd (σ (.n v% "weights")) cs) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (flipsT 0 b) next kret) :
     (∀ i ∈ iotaUsed 0, σ (.n (flipOf 0 b i)) = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1)) ∧
       next := by
@@ -227,15 +266,13 @@ theorem flipsT_holds0 {b : ℕ} {cs : List E} (hcsL : cs.length = keccakOutputWo
   obtain ⟨e, hj, hgi⟩ := flipOf_mem (b := b) hi
   have hb := hall _ hj
   simp only [flipT, ↓reduceIte, hgi] at hb
-  rw [e, flipV, hgi, show flipSz 0 i = 3 + 4 * (owinsAt (2 ^ i - 1)).length from rfl,
-    show flipB 0 b ((iotaUsed 0).idxOf i) + (3 + 4 * (owinsAt (2 ^ i - 1)).length) - 1 =
-      flipB 0 b ((iotaUsed 0).idxOf i) + 4 * (owinsAt (2 ^ i - 1)).length + 2 by omega]
+  rw [e, flipV, hgi]
   exact (flip0T_holds (iotaUsed_lt hi) hcsL hcs hb).1
 
 /-- **A later claim's flips**: its weights at `2^i - 1`, read from its record's
 `KC_FLIPS` table. -/
 theorem flipsT_holdsL {s b : ℕ} (hs : s ≠ 0) {fl : E} {ws : List E}
-    (hfl : LoadHolds rd (σ (.n 92)) (22 * s + 5) fl) (hws : ReadsAt rd fl (flipsOf ws))
+    (hfl : LoadHolds rd (σ (.n v% "claims")) (22 * s + 5) fl) (hws : ReadsAt rd fl (flipsOf ws))
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (flipsT s b) next kret) :
     (∀ i ∈ iotaUsed s, σ (.n (flipOf s b i)) = ws.getD (2 ^ i - 1) 0) ∧ next := by
   rw [flipsT, holdsList_range_flatten _ _ (flipsT_noRet s b)] at h
@@ -255,16 +292,16 @@ theorem flipsT_holdsL {s b : ℕ} (hs : s ≠ 0) {fl : E} {ws : List E}
 
 /-! ## A later step -/
 
-theorem claimRec_loads {P : ℕ} {k : ℕ} {v : E} (h : LoadHolds rd (σ (.n 92) * gen ^ (22 * k)) P v) :
-    LoadHolds rd (σ (.n 92)) (22 * k + P) v := (loadHolds_mul_gen_pow rd _ _ _ _).1 h
+theorem claimRec_loads {P : ℕ} {k : ℕ} {v : E} (h : LoadHolds rd (σ (.n v% "claims") * gen ^ (22 * k)) P v) :
+    LoadHolds rd (σ (.n v% "claims")) (22 * k + P) v := (loadHolds_mul_gen_pow rd _ _ _ _).1 h
 
 /-- The step's segment weights (`eqtree_frame` of one coordinate): the claim's last
 coordinate `r` read through `pt·pack_g`, `1 + r` and `r` at `b + 4`, `b + 5`. -/
 theorem stepSeg_holds {b off : ℕ} {pp : E} {pt : List E} {τ : ℕ} (hτ : 4 ≤ τ)
-    (hptL : pt.length = τ - 3) (hpt : ReadsAt rd pp pt) (h12 : σ (.n 11) = gen ^ (τ - 4))
-    (hpp : LoadHolds rd (σ (.n 92)) off pp) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ ([.atom (.load (.n b) (.n 92) off),
-      .atom (.mul (.n (b + 1)) (.n b) (.n 11))] ⧺ eqfLevel0T (.n (b + 1)) 0 (b + 2)) next kret) :
+    (hptL : pt.length = τ - 3) (hpt : ReadsAt rd pp pt) (h12 : σ (.n v% "pack_g") = gen ^ (τ - 4))
+    (hpp : LoadHolds rd (σ (.n v% "claims")) off pp) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ ([.atom (.load (.n b) (.n v% "claims") off),
+      .atom (.mul (.n (b + 1)) (.n b) (.n v% "pack_g"))] ⧺ eqfLevel0T (.n (b + 1)) 0 (b + 2)) next kret) :
     (σ (.n (b + 4)) = (eqKernel [pt.getD (τ - 4) 0]).getD 0 0 ∧
       σ (.n (b + 5)) = (eqKernel [pt.getD (τ - 4) 0]).getD 1 0) ∧ next := by
   rw [holdsList_append] at h
@@ -291,19 +328,19 @@ theorem stepSeg_holds {b off : ℕ} {pp : E} {pt : List E} {τ : ℕ} (hτ : 4 �
 are the last two values. -/
 theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
     (hs : s < 12) {tok cur cb pn : ℕ} {S : KeccakState} (ht : PtrOf rd (σ (.n tok)) S)
-    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (.n 11) = gen ^ (τ - 4))
-    (h28 : σ (.n 27) = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n 41) = gen ^ ((τ - 3) % krStep))
-    (hcb : σ (.n cb) = σ (.n 92) * gen ^ (22 * (s - 1)))
-    (hpn : σ (.n pn) = σ (.n 92) * gen ^ (22 * s)) {c : KeccakClaim}
-    (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * s)) c (τ - 3))
+    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (.n v% "pack_g") = gen ^ (τ - 4))
+    (h28 : σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep))
+    (hcb : σ (.n cb) = σ (.n v% "claims") * gen ^ (22 * (s - 1)))
+    (hpn : σ (.n pn) = σ (.n v% "claims") * gen ^ (22 * s)) {c : KeccakClaim}
+    (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n v% "claims") * gen ^ (22 * s)) c (τ - 3))
     (hK : keccak_layer_Spec rd)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ (stepT s b tok cur cb pn) next kret) :
     ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState), ReadsAt rd (σ (.n cur)) xs ∧
       RunsTo (verifyKeccakLayer τ s c) ⟨S, []⟩ xs c' ⟨S', []⟩ ∧
       PtrOf rd (σ (.n (stepEnd s b - 2))) S' ∧
-      ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * (s + 1))) c' (τ - 3) ∧
-      σ (.n (stepEnd s b - 3)) = σ (.n 92) * gen ^ (22 * (s + 1)) ∧
+      ClaimRec rd ((0 : ℕ) = 1) (σ (.n v% "claims") * gen ^ (22 * (s + 1))) c' (τ - 3) ∧
+      σ (.n (stepEnd s b - 3)) = σ (.n v% "claims") * gen ^ (22 * (s + 1)) ∧
       σ (.n (stepEnd s b - 1)) = σ (.n cur) * gen ^ xs.length ∧ next := by
   have hs0 : s ≠ 0 := by omega
   have hcr0 := hcr
@@ -324,9 +361,9 @@ theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
   obtain ⟨z0, z1, e2, e3, e4, e5, e6, e7, hc, hn⟩ := h
   have hyg : σ (.n (T + 3)) = gen ^ (τ - 3) := by
     rw [e3, h12, e2, word_gen, ← pow_succ]; congr 1; omega
-  have hcl : σ (.n (T + 5)) = σ (.n 92) * gen ^ (22 * s) := by
+  have hcl : σ (.n (T + 5)) = σ (.n v% "claims") * gen ^ (22 * s) := by
     rw [e5, e4, word_g22, hcb, mul_assoc, ← pow_add]; congr 2; omega
-  have hout : σ (.n (T + 7)) = σ (.n 92) * gen ^ (22 * (s + 1)) := by
+  have hout : σ (.n (T + 7)) = σ (.n v% "claims") * gen ^ (22 * (s + 1)) := by
     rw [e7, e6, word_g22, hpn, mul_assoc, ← pow_add, Nat.mul_succ]
   have hm := hK 0 (by norm_num) _ _ hc
   simp only [List.map_cons, List.map_nil, z0, z1, word_zero, hyg, h28, h42, hcl, hout, hio] at hm
@@ -334,7 +371,7 @@ theorem stepT_holdsL {s b : ℕ} (hs1 : 1 ≤ s)
   obtain ⟨xs, c', S', t', hxs, hrun, htok, hcr', hrets⟩ := hm S ht (τ - 3) s c 0
     (by omega) (by omega) rfl rfl rfl hcr0 (fun h ↦ absurd h (by decide)) rfl
   rw [show τ - 3 + 3 = τ by omega] at hrun
-  have hE : stepEnd s b = T + 10 := by simp only [stepEnd, ← hT, stepTailSz, hs0, ↓reduceIte]
+  have hE : stepEnd s b = T + 10 := by simp only [stepEnd, ← hT]
   simp only [List.cons.injEq, and_true] at hrets
   refine ⟨xs, c', S', hxs, by simpa [plainStart] using hrun, ?_, hcr', ?_, ?_, hn⟩
   · rw [hE, show T + 10 - 2 = T + 8 by omega, hrets.1]; exact htok
@@ -349,28 +386,28 @@ theorem fsPack_pinned {x : V} {b t : ℕ} (h : FsPackOk σ x b t) :
   obtain ⟨-, -, hk, h3, h4, h5, h6, h7⟩ := h
   exact ⟨_, hk, by rw [h5, h4, h3, word_y_sq], by rw [h7, h6]⟩
 
-/-- **Step `0`**: the first claim, its `ι` term on the segment's weights `169`, `170`, the address
-of the segment's run (`67`, holding `S`) and `keccak_layer` on it with the committed outputs' value
-`83` waiting, writing the next claim at `claims·g^22`. -/
-theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun 67 13) S) {τ : ℕ} (hτ1 : 9 ≤ τ)
-    (hτ2 : τ ≤ 28) (h12 : σ (.n 11) = gen ^ (τ - 4))
-    (h28 : σ (.n 27) = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n 41) = gen ^ ((τ - 3) % krStep))
+/-- **Step `0`**: the first claim, its `ι` term on the segment's weights `seg_w[0]`, `seg_w[1]`, the address
+of the segment's run (`seg_run`, holding `S`) and `keccak_layer` on it with the committed outputs' value
+`committed` waiting, writing the next claim at `claims·g^22`. -/
+theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun v% "seg_run" 13) S) {τ : ℕ} (hτ1 : 9 ≤ τ)
+    (hτ2 : τ ≤ 28) (h12 : σ (.n v% "pack_g") = gen ^ (τ - 4))
+    (h28 : σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep))
     {c : KeccakClaim} {cs : List E}
-    (hcr : ClaimRec rd ((1 : ℕ) = 1) (σ (.n 92)) c (τ - 3))
-    (hg0 : σ (.n 169) = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
-    (hg1 : σ (.n 170) = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
-    (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n 4)) cs)
+    (hcr : ClaimRec rd ((1 : ℕ) = 1) (σ (.n v% "claims")) c (τ - 3))
+    (hg0 : σ (.n v% "seg_w[0]") = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
+    (hg1 : σ (.n v% "seg_w[1]") = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
+    (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n v% "weights")) cs)
     (hw0 : ∀ i < 7, c.weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1))
-    (hpk : FsPackOk σ (.n 83) 84 dsObserve)
+    (hpk : FsPackOk σ (.n v% "committed") v% "committed~0" dsObserve)
     (hK : keccak_layer_Spec rd)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ stepT0 next kret) :
-    ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState), ReadsAt rd (σ (.n 1) * gen) xs ∧
-      RunsTo (verifyKeccakLayer τ 0 c) ⟨S, [(σ (.n 83), dsObserve)]⟩ xs c' ⟨S', []⟩ ∧
+    ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState), ReadsAt rd (σ (.n v% "cursor@1") * gen) xs ∧
+      RunsTo (verifyKeccakLayer τ 0 c) ⟨S, [(σ (.n v% "committed"), dsObserve)]⟩ xs c' ⟨S', []⟩ ∧
       PtrOf rd (σ (.n (step0I + 7))) S' ∧
-      ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * 1)) c' (τ - 3) ∧
-      σ (.n (step0I + 6)) = σ (.n 92) * gen ^ (22 * 1) ∧
-      σ (.n (step0I + 8)) = σ (.n 1) * gen * gen ^ xs.length ∧ next := by
+      ClaimRec rd ((0 : ℕ) = 1) (σ (.n v% "claims") * gen ^ (22 * 1)) c' (τ - 3) ∧
+      σ (.n (step0I + 6)) = σ (.n v% "claims") * gen ^ (22 * 1) ∧
+      σ (.n (step0I + 8)) = σ (.n v% "cursor@1") * gen * gen ^ xs.length ∧ next := by
   have hcr0 := hcr
   obtain ⟨-, hptL, -⟩ := hcr
   simp only [stepT0] at h
@@ -384,16 +421,16 @@ theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun 67 13) S) {τ : �
   simp only [Atom.Holds] at h
   obtain ⟨e0, e1, e2, e3, e4, e5, hc, hn⟩ := h
   have hp := (addrT_stateAt (by simp) hA hrun).ptrOf
-  have hcur : σ (.n (step0I + 1 + 1)) = σ (.n 1) * gen := by rw [e1, e0, word_gen]
+  have hcur : σ (.n (step0I + 1 + 1)) = σ (.n v% "cursor@1") * gen := by rw [e1, e0, word_gen]
   have hyg : σ (.n (step0I + 1 + 3)) = gen ^ (τ - 3) := by
     rw [e3, h12, e2, word_gen, ← pow_succ]; congr 1; omega
-  have hout : σ (.n (step0I + 1 + 5)) = σ (.n 92) * gen ^ (22 * 1) := by rw [e5, e4, word_g22]
+  have hout : σ (.n (step0I + 1 + 5)) = σ (.n v% "claims") * gen ^ (22 * 1) := by rw [e5, e4, word_g22]
   change σ (.n (step0I - 1)) = _ at hio
   have hm := hK 1 (by norm_num) _ _ hc
   simp only [List.map_cons, List.map_nil, hyg, h28, h42, hcur, hout, hio] at hm
   simp only [MeaningKeccakLayer] at hm
   obtain ⟨xs, c', S', t', hxs, hrun', htok, hcr', hrets⟩ := hm S hp (τ - 3) 0 c
-    (σ (.n 83)) (by omega) (by omega) rfl rfl rfl hcr0 (fun _ ↦ fsPack_pinned hpk) rfl
+    (σ (.n v% "committed")) (by omega) (by omega) rfl rfl rfl hcr0 (fun _ ↦ fsPack_pinned hpk) rfl
   rw [show τ - 3 + 3 = τ by omega] at hrun'
   simp only [List.cons.injEq, and_true] at hrets
   refine ⟨xs, c', S', hxs, by simpa [plainStart] using hrun', ?_, hcr', hout, ?_, hn⟩

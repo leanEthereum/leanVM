@@ -163,9 +163,21 @@ def arg_bound(k, x):
 # ---- its counts (`scripts/count`)
 
 # counted within a ratio of its subtree's words (`verify_sub`'s `vsCountT`) and its ratios checked (`Count/RatioV`):
-# order, Lean name. Its words bound at `τ <= 28` (`vkBound`, the most at `τ = 26`): its frame, its buffers, its
-# callees' words certificates (`Memory/GuestWords`), its loop's `τ - 3` frames
-RATIO_WORDS = {'verify_keccak': lambda C, n: C.fs(n) + 431 + 56704}
+# order, Lean name
+def _rest_words(C):
+    """`vkRestBound` (`B1/KeccakGkr/VkCW.lean`): the most words, over `9 <= τ <= 28`, of its buffers, its loop's frames
+    and its callees, their loops' iterations by their words certificates (`Memory/GuestWords`)."""
+    from core import L
+    cert = C.g.words_certs()
+    fs = lambda n: C.fs(L(n))
+    it = lambda k: max(max(cert[L(n)][3][0], fs(n)) for n in ('keccak_layer__L0_loop%d' % k, 'keccak_layer__L1_loop%d' % k))
+    layer = lambda y: y + 504 + it(0) * (y // 8 + 1) + it(1) * (y % 8 + 1)
+    return max(286 + 30 + 5 * y + y * fs('verify_keccak_loop0') + fs('keccak_plain_rounds__L4') +
+               fs('keccak_plain_rounds__L6') + fs('keccak_layer__L1') + 11 * fs('keccak_layer__L0') + 12 * layer(y)
+               for y in range(6, 26))
+
+
+RATIO_WORDS = {'verify_keccak': lambda C, n: C.fs(n) + _rest_words(C)}
 RATIOV = {'verify_keccak': (1, 'Vk')}
 
 # a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)

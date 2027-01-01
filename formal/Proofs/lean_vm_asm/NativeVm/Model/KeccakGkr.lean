@@ -3,7 +3,7 @@ module
 public import NativeVm.Model.Tables
 public import Spec.Verifier.Lib
 /-!
-# Phase 6: `KECCAK`'s validity, by GKR over its rounds
+# `KECCAK`'s validity, by GKR over its rounds
 
 The table's claims on output and input words are batched by the powers of one challenge. The output
 word windows give the bit weights of the first claim. Each layer reduces the claim on a round's
@@ -186,7 +186,7 @@ def keccakClaims (out input : Array EW) : VM ((Array EW × EW) × (Array EW × E
   pure ((keccakOutputWeights outputWeights, dot outputWeights out),
     (inputWeights, dot inputWeights input))
 
-/-- **Phase 6**: reduce the `KECCAK` table's word claims to a single opening of `q_keccak`. -/
+/-- **`KECCAK`'s validity**: reduce the `KECCAK` table's word claims to a single opening of `q_keccak`. -/
 def keccakPhase (layout : LayoutW) (evaluations : Array (Array EW × Array EW)) :
     VM (Array EW × Array EW) := do
   let (point, values) := evaluations.getD opKeccak (#[], #[])

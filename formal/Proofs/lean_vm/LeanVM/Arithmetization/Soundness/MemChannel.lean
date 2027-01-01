@@ -23,7 +23,7 @@ Lemma `lem:invcnt`, Theorem `thm:omc` and Corollary `cor:addrrange` (`doc/leanvm
 §sec:memchan) for the memory pair, as `mem_channel_sound`: the guarantee of the memory pull
 (`MemPull.Guarantees`, `Arithmetization.Channels`) for every memory pull of a witness of the
 constraint statement `SatisfiedBy` of multiplicity `1`: every memory pull but the cancelled
-gated pulls of `KECCAK` output cells (leanVM main `40f877dc`, `memory_coords_if`). It
+gated pulls of a `KECCAK`'s writes (`memReadIf`). It
 serves `constraintSoundness`.
 
 **The argument.** A memory message `(addr, count, v)` is read as the triple of its address, count

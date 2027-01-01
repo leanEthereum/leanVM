@@ -23,23 +23,22 @@ abbrev addPrefix (row : Array EW) (win : Window) (j : Nat) (scale : EW) : Array 
 abbrev afterWin0 (output : Array EW) (w : Nat) : Array EW :=
   addPrefix (weightsPrefix output w) (win0 w) (win0 w).len (output.getD w 0)
 
-/-- The output words with a second window: the value windows that straddle two lanes. -/
-abbrev twoWins (w : Nat) : Prop := 29 ≤ w ∧ w < 35
+/-- An output word with a second window, for a run of bytes that meets two lanes. -/
+abbrev twoWins (w : Nat) : Prop := (win1 w).len ≠ 0
 
-/-- The compiler runs the second window loop only for `twoWins`, and its source starts on a lane
+/-- Every window fits, the first's run starts at the word's bit `0`, the second's source on a lane
 boundary. -/
-theorem window_fit : ∀ w < 36,
+theorem window_fit : ∀ w < 64,
     0 < (win0 w).len ∧ firstBit (win0 w) + (win0 w).len ≤ 1600 ∧
-    (win0 w).toBit + (win0 w).len ≤ 64 ∧
-    (win1 w).fromBit = 0 ∧ (0 < (win1 w).len ↔ twoWins w) ∧
+    (win0 w).toBit = 0 ∧ (win0 w).len ≤ 64 ∧ (win1 w).fromBit = 0 ∧
     firstBit (win1 w) + (win1 w).len ≤ 1600 ∧ (win1 w).toBit + (win1 w).len ≤ 64 := by
   decide +kernel
 
-private theorem win_pad : ∀ w < 36,
+private theorem win_pad : ∀ w < 64,
     outputWordWindows w = if twoWins w then [win0 w, win1 w] else [win0 w] := by
   decide +kernel
 
-theorem weightsPrefix_next (output : Array EW) {w : Nat} (hw : w < 36) :
+theorem weightsPrefix_next (output : Array EW) {w : Nat} (hw : w < 64) :
     weightsPrefix output (w + 1) =
       addPrefix (afterWin0 output w) (win1 w) (win1 w).len (output.getD w 0) := by
   unfold weightsPrefix
@@ -47,8 +46,7 @@ theorem weightsPrefix_next (output : Array EW) {w : Nat} (hw : w < 36) :
   by_cases h : twoWins w
   · rw [ite_eq_left h]
     simp only [addWindows, List.foldl_cons, List.foldl_nil]
-  · have hlen : (win1 w).len = 0 :=
-      Nat.eq_zero_of_not_pos (mt (window_fit w hw).2.2.2.2.1.mp h)
+  · have hlen : (win1 w).len = 0 := not_not.mp h
     rw [ite_eq_right h]
     simp only [addWindows, List.foldl_cons, List.foldl_nil, hlen]
     rfl
@@ -60,12 +58,12 @@ theorem weightsPrefix_size (output : Array EW) (w : Nat) : (weightsPrefix output
 abbrev winWords (w : Nat) : List UInt64 :=
   NativeRustcVm.Data.windowWords (win0 w) ++ NativeRustcVm.Data.windowWords (win1 w)
 
-private theorem packed_word : ∀ w < 36,
+private theorem packed_word : ∀ w < 64,
     (NativeRustcVm.Data.keccakOutputWindows.drop (8 * w)).take 8 = winWords w := by
   decide +kernel
 
-theorem output_region_size [Labels] : outputWindowsRegion.size = 2304 := by
-  change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304
+theorem output_region_size [Labels] : outputWindowsRegion.size = 4096 := by
+  change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 4096
   decide +kernel
 
 variable [Labels] {m0 st : MachineData} {inst segment output : Array EW}
@@ -74,7 +72,7 @@ abbrev recordAddr (w : Nat) : BitVec 64 := outputWindowsAddr + BitVec.ofNat 64 (
 
 /-- The two records at word `w`, unchanged from the rodata at the entry. -/
 theorem record_read (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 st) {w : Nat}
-    (hw : w < 36) : Readable st (recordAddr w) 64 ∧ WordsAt st.dmem (recordAddr w) (winWords w) := by
+    (hw : w < 64) : Readable st (recordAddr w) 64 ∧ WordsAt st.dmem (recordAddr w) (winWords w) := by
   have hr : outputWindowsRegion ∈ rsOf m0 inst.size := by simp
   have hok := Areas.ok (pre_areas hpre) (Or.inr hr)
   have hroom : 64 * w + 64 ≤ outputWindowsRegion.size := by rw [output_region_size]; omega
@@ -85,12 +83,16 @@ theorem record_read (hpre : FirstClaimPre inst segment output m0) (hb : Body m0 
   refine ⟨⟨Mapped.kept' hm hb.kept, hn⟩, hb.bytesAt (pre_areas hpre) hpre.1 hr ?_ hslice⟩
   exact hroom
 
+/-- The code's constant, whose bit `w` is set for the words with one window. -/
+abbrev oneWindow : Nat := 18350667281681350655
+
 omit [Labels] in
-/-- The `sub #35; cmn #6` carry tests whether word `w` has a second window. -/
-theorem carry_second {w : Nat} (hw : w < 36) :
-    (CmpOp.apply .addC .W64 (BitVec.ofNat 64 w - 35#64) 6#64 = true) ↔ twoWins w := by
-  have h : ∀ w : Fin 36,
-      (CmpOp.apply .addC .W64 (BitVec.ofNat 64 w.val - 35#64) 6#64 = true) ↔ twoWins w := by
+/-- The test of bit `w` of `oneWindow`: whether word `w` has no second window. -/
+theorem second_test {w : Nat} (hw : w < 64) :
+    (BinOp.apply .lsrv .W64 (BitVec.ofNat 64 oneWindow) (BitVec.ofNat 64 w)).getLsbD 0 =
+      !decide (twoWins w) := by
+  have h : ∀ w : Fin 64, (BinOp.apply .lsrv .W64 (BitVec.ofNat 64 oneWindow)
+      (BitVec.ofNat 64 w.val)).getLsbD 0 = !decide (twoWins w) := by
     decide +kernel
   exact h ⟨w, hw⟩
 

@@ -169,7 +169,7 @@ theorem cellsOfBytes_lanes (w0 w1 w2 w3 w4 w5 : UInt64) :
   have hd : ∀ i, ([w0, w1, w2, w3, w4, w5].flatMap wordBytes).drop (16 * i) =
       ([w0, w1, w2, w3, w4, w5].drop (2 * i)).flatMap wordBytes := fun i => by
     rw [show 16 * i = 8 * (2 * i) by ring, drop_flatMap_wordBytes]
-  simp only [LeanVM.Guest.Prover.cellsOfBytes, hl, List.range_succ, List.range_zero,
+  simp only [LeanVM.Guest.Prover.cellsOfBytes_eq, hl, List.range_succ, List.range_zero,
       List.nil_append,
     List.map_append, List.map_cons, List.map_nil, LeanVM.Guest.Prover.cellOfBytes, hd,
     littleEndianLane_flatMap_wordBytes]
@@ -180,9 +180,9 @@ of SHAKE256's state of the padded tag and `x`: its cells `0` and `1`, and the lo
 cell `2`. -/
 theorem slotCells_eq (tag x : Bytes) :
     LeanVM.Guest.Prover.cellsOfBytes (h40 tag x ++ List.replicate 8 0) =
-      [cellN (spongeState 0x1F (tag32 tag ++ x)) false 0,
-        cellN (spongeState 0x1F (tag32 tag ++ x)) false 1,
-        ofK ((cellN (spongeState 0x1F (tag32 tag ++ x)) false 2).limb 0)] := by
+      [cellN (spongeState 0x1F (tag32 tag ++ x)) 0,
+        cellN (spongeState 0x1F (tag32 tag ++ x)) 1,
+        ofK ((cellN (spongeState 0x1F (tag32 tag ++ x)) 2).limb 0)] := by
   rw [LeanPcs.h40_eq, shake256_320_eq_spongeState]
   generalize spongeState 0x1F (tag32 tag ++ x) = A
   have e : LeanPcs.digestBytes (LeanPcs.digest320Of A) ++ List.replicate 8 0 =

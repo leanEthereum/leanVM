@@ -756,19 +756,19 @@ theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Si
     have hcw : Da.CountWords rd (tabsW σ) := fun v hv =>
       MF.bytes v (lt_of_le_of_lt hv (by decide))
     obtain ⟨root, z, hop, hrets⟩ := cw.da _ hcall hcw
-    simp only [LeanPcs.digestOdd, List.cons_append, List.nil_append, List.cons.injEq] at hrets
+    simp only [LeanPcs.digestCells1, List.cons_append, List.nil_append, List.cons.injEq] at hrets
     obtain ⟨r0, r1, r2, r3, -⟩ := hrets
     have hdv : dvClaim σ = ⟨root, z⟩ := by
       unfold dvClaim
       rw [r0, r1, r2, r3]
-      exact congrArg (DaClaim.mk · z) (LeanPcs.nodeOfCells_digestOdd root)
+      exact congrArg (DaClaim.mk · z) (LeanPcs.nodeOfCells_digestCells1 root)
     refine ⟨?_, by rw [hdv]; exact hop⟩
     rw [eD, hp1 hd, (daDigestAt_of_loads l0 l1).1, digestOfCells_scalars]
     unfold daClaimDigest
     rw [hdv]
     congr 1
     rw [r0, r1, r2, r3]
-    exact daBytes_eq root z
+    exact daMsg_digestCells1 root z
   · have hd0 : lg σ 10 = 0 := by omega
     have hdec : (decWit σ rd wX wS wP wD wV wA).daMatrix = none := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]

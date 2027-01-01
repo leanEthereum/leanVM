@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.LeanPcs.LeafPlaced
 public import LeanVM.Guest.B1.LeanPcs.LevelParts
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.Basic
 
 /-!
 # `lean_pcs_queries`, placed as a leaf of the tree's shape
@@ -42,7 +43,7 @@ theorem queriesPlaced_of {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 < n
     {ews : List E} {leafRun : List K → List E} {off : ℕ} {Bp : ℕ → ℕ}
     (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ pathMaxW LeanVM.Guest.Deployed.fs X.w)
     (hslot : ∀ k < n, X.slots.getD k 0 < n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
@@ -150,7 +151,7 @@ theorem flatMap_zipIdx {α β : Type} [Inhabited α] (f : α × ℕ → List β)
   | a :: l, k0 => by
     rw [List.zipIdx_cons, List.flatMap_cons, List.length_cons, List.range'_succ,
       List.flatMap_cons, flatMap_zipIdx f l (k0 + 1), Nat.sub_self]
-    refine congrArg (f (a, k0) ++ ·) (flatMap_congr_mem fun k hk ↦ ?_)
+    refine congrArg (f (a, k0) ++ ·) (List.flatMap_congr fun k hk ↦ ?_)
     have : k0 + 1 ≤ k := (List.mem_range'_1.mp hk).1
     rw [show k - k0 = (k - (k0 + 1)) + 1 by omega]
     rfl
@@ -179,7 +180,7 @@ theorem lvlOf_pops (depth : ℕ) (hd : depth - Prover.leanPcsCapDepth depth = qw
         Prover.leanPcsQueryPushes (depth - Prover.leanPcsCapDepth depth)
           ((Prover.leanPcsOpenedQueries openings).map (·.1.leafIndex)) x.2 x.1 := by
   rw [flatMap_zipIdx, opened_length, hd, Lvl.popsFrom, lvlOf_length, Nat.sub_zero]
-  refine flatMap_congr_mem fun k hk ↦ ?_
+  refine List.flatMap_congr fun k hk ↦ ?_
   have hk' : k < openings.length := by simpa using (List.mem_range'_1.mp hk).2
   rw [Nat.sub_zero]
   exact lvlOf_iterPops hk'
@@ -308,7 +309,7 @@ theorem lvlOf_row (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase
 /-- **The honest walk's leaves' nodes lie first in their runs.** -/
 theorem lvlOf_node (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBase i) (levelFolds i))
     {k : ℕ} (hk : k < openings.length) :
-    digestOdd (((lvlOf i w cd openings alphas).path k).nodes.getD 0 default) <+:
+    digestCells1 (((lvlOf i w cd openings alphas).path k).nodes.getD 0 default) <+:
       leafRunW i ((lvlOf i w cd openings alphas).path k).leaf := by
   have hrow := lvlOf_row (w := w) (cd := cd) (alphas := alphas) hrows hk
   have hn0 : ((lvlOf i w cd openings alphas).path k).nodes.getD 0 default =
@@ -316,8 +317,8 @@ theorem lvlOf_node (hrows : ∀ o ∈ openings, o.leaf.length = rowLen (levelBas
     rw [lvlOf_path hk, _root_.LeanPcs.walkedAt, walkedBy_nodes_getD _ _ _ (Nat.zero_le _)]
     rfl
   rw [hn0]
-  exact prefix_of_getD (by simp [digestOdd, leafRunW]) fun j hj ↦
-    leafRunW_node hrow (by simpa [digestOdd] using hj)
+  exact prefix_of_getD (by simp [digestCells1, leafRunW]) fun j hj ↦
+    leafRunW_node hrow (by simpa [digestCells1] using hj)
 
 /-- **The leaves' placed lemma at the honest walk**, on what the level's rows fold by at its
 challenges and each row's fold. -/
@@ -381,7 +382,7 @@ theorem lvlOf_queriesIn {root : Digest320} (hcd : 1 ≤ cd)
     exact InRun.self (hLq _ (List.mem_append_right _
       (List.mem_map.mpr ⟨_, List.mem_range.mpr hs, rfl⟩)))
   · show InRun Lin (capE + 3 * capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex,
-        digestOdd (((lvlOf i w cd openings alphas).path k).nodes.getD (qw * w) default)) ∧
+        digestCells1 (((lvlOf i w cd openings alphas).path k).nodes.getD (qw * w) default)) ∧
       InRun Lin (flagsE + capIdx w ((lvlOf i w cd openings alphas).path k).leafIndex, [1])
     have hok := lvlOf_ok (i := i) (alphas := alphas) hwalk (hlen hk)
     obtain ⟨hfl, hnd⟩ : ((lvlOf i w cd openings alphas).path k).Reaches

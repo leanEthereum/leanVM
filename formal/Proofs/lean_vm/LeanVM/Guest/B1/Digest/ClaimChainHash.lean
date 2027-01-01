@@ -62,10 +62,10 @@ continuing `t a`, ..., each writing the next state, then the tail's padded block
 `t (a + bb)`. -/
 theorem hash_frames (t : ℕ → List E) (h0 : t 0 = zeroRec) {a bb : ℕ} {FB FG : ℕ → List E}
     {cs : List E} {d0 d1 : E}
-    (hB : ∀ j < a, (FB j).length = claimCells * claimBig ∧ ChainR (t j) (FB j) bigBlocks false (t (j + 1)))
+    (hB : ∀ j < a, (FB j).length = claimCells * claimBig ∧ ChainR (t j) (FB j) bigBlocks 0 (t (j + 1)))
     (hG : ∀ j < bb, (FG j).length = claimCells * claimGroup ∧
-      ChainR (t (a + j)) (FG j) groupBlocks false (t (a + j + 1)))
-    (hT : ChainR (t (a + bb)) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) true
+      ChainR (t (a + j)) (FG j) groupBlocks 0 (t (a + j + 1)))
+    (hT : ChainR (t (a + bb)) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 8
       [d0, d1]) :
     HashR ((List.range a).flatMap FB ++ (List.range bb).flatMap FG ++ cs) [d0, d1] := by
   have c2 := ChainR.frames (Bf := groupBlocks) (by decide) (by decide) (Nat.succ_pos (16 * cs.length / rate)) bb
@@ -132,7 +132,7 @@ theorem recT_next {chain : E} {ws : List E} {R : ℕ}
 theorem frame_recT {G nb : ℕ} {chain blk : E} {R : ℕ} {init : List E} (ht0 : init = recT rd chain R)
     (h : FrameChainM G nb rd (chain * gen ^ (keccakState * R)) blk init) :
     ∃ F : List E, F.length = claimCells * G ∧ SlotsAt rd blk F ∧
-      ChainR (recT rd chain R) F nb false (recT rd chain (R + 1)) := by
+      ChainR (recT rd chain R) F nb 0 (recT rd chain (R + 1)) := by
   obtain ⟨F, hl, hr, out, hch, hs⟩ := h
   exact ⟨F, hl, hr, by rw [recT_next hs, ← ht0]; exact hch⟩
 
@@ -140,7 +140,7 @@ theorem frame_recT {G nb : ℕ} {chain blk : E} {R : ℕ} {init : List E} (ht0 :
 theorem loopFrame_recT {G nb : ℕ} {chain ent : E} {base j : ℕ}
     (h : LoopFrameM G nb rd (chain * gen ^ (keccakState * base)) ent (gen ^ j)) :
     ∃ F : List E, F.length = claimCells * G ∧ SlotsAt rd (ent * gen ^ (slotCells * G * j)) F ∧
-      ChainR (recT rd chain (base + j)) F nb false (recT rd chain (base + j + 1)) := by
+      ChainR (recT rd chain (base + j)) F nb 0 (recT rd chain (base + j + 1)) := by
   obtain ⟨init, hinit, hf⟩ := h
   have hst : chain * gen ^ (keccakState * base) * (gen ^ j) ^ keccakState =
       chain * gen ^ (keccakState * (base + j)) := by
@@ -155,13 +155,13 @@ theorem loopFrame_recT {G nb : ℕ} {chain ent : E} {base j : ℕ}
 whole blocks from `recT R` into record `R + 1`'s state. -/
 def FrameAt (rd : Reader) (chain : E) (R G nb : ℕ) (blk : E) : Prop :=
   ∃ F : List E, F.length = claimCells * G ∧ SlotsAt rd blk F ∧
-    ChainR (recT rd chain R) F nb false (recT rd chain (R + 1))
+    ChainR (recT rd chain R) F nb 0 (recT rd chain (R + 1))
 
 /-- **The tail of the list**, at record `R`: `r = g^k`, `k < CLAIM_GROUP`, and the `CLAIM_CELLS · k`
 cells of the claims in the slots from `blk` hashed, padded, from `recT R` into the digest. -/
 def TailAt (rd : Reader) (chain : E) (R : ℕ) (blk r d0 d1 : E) : Prop :=
   ∃ k < claimGroup, r = gen ^ k ∧ ∃ cs : List E, cs.length = claimCells * k ∧ SlotsAt rd blk cs ∧
-    ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) true
+    ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 8
       [d0, d1]
 
 private theorem tail_at {chain blk r d0 d1 : E} {R : ℕ}
@@ -220,11 +220,11 @@ theorem ClaimChainM.hashR {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b, 
   let FG' : ℕ → List E := fun j => if hj : j < bb then FG j hj else []
   have hB' : ∀ j < a, (FB' j).length = claimCells * claimBig ∧
       SlotsAt rd (e * gen ^ (slotCells * claimBig * j)) (FB' j) ∧
-      ChainR (recT rd chain j) (FB' j) bigBlocks false (recT rd chain (j + 1)) := fun j hj => by
+      ChainR (recT rd chain j) (FB' j) bigBlocks 0 (recT rd chain (j + 1)) := fun j hj => by
     simp only [FB', hj, ↓reduceDIte]; exact hFB j hj
   have hG' : ∀ j < bb, (FG' j).length = claimCells * claimGroup ∧
       SlotsAt rd (e * gen ^ (slotCells * claimBig * a) * gen ^ (slotCells * claimGroup * j)) (FG' j) ∧
-      ChainR (recT rd chain (a + j)) (FG' j) groupBlocks false (recT rd chain (a + j + 1)) := fun j hj => by
+      ChainR (recT rd chain (a + j)) (FG' j) groupBlocks 0 (recT rd chain (a + j + 1)) := fun j hj => by
     simp only [FG', hj, ↓reduceDIte]; exact hFG j hj
   obtain ⟨hlB, hrB⟩ := slotsAt_runs (rd := rd) (p := e) (G := claimBig) (F := FB') a fun j hj => ⟨(hB' j hj).1, (hB' j hj).2.1⟩
   obtain ⟨hlG, hrG⟩ := slotsAt_runs (rd := rd) (p := e * gen ^ (slotCells * claimBig * a)) (G := claimGroup) (F := FG') bb

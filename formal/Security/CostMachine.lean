@@ -188,7 +188,7 @@ instance : Encode LeanIsaInstruction where
     | .set o k => 2 :: encode (o, k)
     | .deref a b c => 3 :: encode (a, b, c)
     | .jump c d f => 4 :: encode (c, d, f)
-    | .keccak om t b c o x f => 5 :: encode (om, t, b, c, o, x, f)
+    | .keccak om c o f => 5 :: encode (om, c, o, f)
 
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/

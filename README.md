@@ -13,15 +13,15 @@
 <table align="center">
   <tr>
     <td><a href="#leanxmss-aggregation">leanXMSS aggregation</a></td>
-    <td align="right"><b>1800/s</b></td>
+    <td align="right"><b>1900/s</b></td>
     <td><a href="#recursion">2-to-1 recursion</a></td>
     <td align="right"><b>150 ms</b></td>
   </tr>
   <tr>
     <td><a href="#leansphincs-aggregation">leanSPHINCS aggregation</a></td>
-    <td align="right"><b>410/s</b></td>
+    <td align="right"><b>420/s</b></td>
     <td><a href="#proving-keccak">proving KECCAK</a></td>
-    <td align="right"><b>730K/s</b></td>
+    <td align="right"><b>720K/s</b></td>
   </tr>
   <tr>
     <td><a href="#data-availability">leanDA commitment</a></td>
@@ -35,7 +35,7 @@
 
 leanVM is designed for security:
 
- * 128-bit ROM (64-bit QROM) soundness
+ * 128-bit soundness in the RPM (Random Permutation Model), ≈ 64-bit QRPM (quantum RPM)
  * no proximity gap conjecture
  * end-to-end formal verification
  * a traditional hash function (Keccak-256)
@@ -45,6 +45,7 @@ leanVM is designed for security:
 - leanVM is not yet stable
 - Formal statements are still under review
 - The Lean statements only describe the spec. Proving the Rust implem is faithful to the spec is still WIP.
+- The QRPM soundness proof is still WIP.
 
 **leanVM is not (yet) production ready.**
 
@@ -52,9 +53,9 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                    |
 | -------------------------------- | -------------: | --------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,713 | the full specification: leanVM (verifier: 1,379, prover: 1,528), aggregation (verifier: 260, prover: 599), leanPCS: 284, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 263, Keccak: 80, finite fields: 108 |
+| [`Spec/`](/formal/Spec/)         |          4,469 | the full specification: leanVM (verifier: 1,257, prover: 1,480), aggregation (verifier: 257, prover: 580), leanPCS: 282, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 210, Keccak: 80, finite fields: 111 |
 | [`Security/`](/formal/Security/) |            549 | proves soundness and completeness of the aggregation² |
-| [`Bridge/`](/formal/Bridge/)     |         10,825 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
+| [`Bridge/`](/formal/Bridge/)     |         10,823 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel    |
 
 ¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).
@@ -91,12 +92,12 @@ cargo leanvm-bench aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
 
 ```
 aggregation, 1,300 leanXMSS signatures
-  cycles (VM steps)           : 1,079,126 = 2^20.041
-    details                   : XOR 2^18.516 (34.7%)  SET 2^17.978 (23.9%)  KECCAK 2^17.373 (15.7%)  MUL 2^16.854 (11.0%)  DEREF 2^16.762 (10.3%)  JUMP 2^15.514 (4.3%)  MEMORY 2^21.129  BYTECODE 2^18.824  TOTAL_COMMITTED 2^25.785
-  proof size                  : 249.1 KiB
-  proving time                : 0.712 s ± 3.0%      peak memory 4.418 GiB
-  per signature               : 1,826.318 signatures/s
-  verifying                   : 7.942 ms
+  cycles (VM steps)           : 999,483 = 2^19.931
+    details                   : SET 2^18.174 (29.6%)  XOR 2^17.963 (25.6%)  KECCAK 2^17.34 (16.6%)  MUL 2^16.895 (12.2%)  DEREF 2^16.762 (11.1%)  JUMP 2^15.592 (4.9%)  MEMORY 2^20.744  BYTECODE 2^18.758  TOTAL_COMMITTED 2^25.439
+  proof size                  : 238.5 KiB
+  proving time                : 0.682 s ± 3.3%      peak memory 3.974 GiB
+  per signature               : 1,906.352 signatures/s
+  verifying                   : 7.696 ms
 ```
 
 ### leanSPHINCS aggregation
@@ -109,12 +110,12 @@ cargo leanvm-bench aggregate --sphincs 500 --log-inv-rate 1 --repeat 3
 
 ```
 aggregation, 500 leanSPHINCS signatures
-  cycles (VM steps)           : 2,149,632 = 2^21.036
-    details                   : XOR 2^19.411 (32.4%)  KECCAK 2^18.818 (21.5%)  SET 2^18.615 (18.7%)  DEREF 2^18.141 (13.4%)  MUL 2^17.545 (8.9%)  JUMP 2^16.73 (5.1%)  MEMORY 2^22.145  BYTECODE 2^18.824  TOTAL_COMMITTED 2^26.82
-  proof size                  : 359.7 KiB
-  proving time                : 1.217 s ± 3.1%      peak memory 7.218 GiB
-  per signature               : 410.843 signatures/s
-  verifying                   : 8.629 ms
+  cycles (VM steps)           : 1,903,562 = 2^20.86
+    details                   : SET 2^19.323 (34.4%)  KECCAK 2^18.815 (24.2%)  DEREF 2^18.007 (13.8%)  XOR 2^17.877 (12.6%)  MUL 2^17.402 (9.1%)  JUMP 2^16.737 (5.7%)  MEMORY 2^21.638  BYTECODE 2^18.758  TOTAL_COMMITTED 2^26.422
+  proof size                  : 335.9 KiB
+  proving time                : 1.189 s ± 0.9%      peak memory 6.379 GiB
+  per signature               : 420.612 signatures/s
+  verifying                   : 8.596 ms
 ```
 
 ### data availability
@@ -125,12 +126,12 @@ cargo leanvm-bench aggregate --blobs 32 --log-inv-rate 1 --repeat 3
 
 ```
 aggregation, 32 blobs
-  cycles (VM steps)           : 2,709,637 = 2^21.37
-    details                   : XOR 2^20.121 (42.1%)  MUL 2^19.42 (25.9%)  DEREF 2^19.296 (23.8%)  SET 2^16.978 (4.8%)  KECCAK 2^16.088 (2.6%)  JUMP 2^14.651 (0.9%)  MEMORY 2^21.956  BYTECODE 2^18.824  TOTAL_COMMITTED 2^26.465
-  proof size                  : 336.5 KiB
-  proving time                : 0.651 s ± 1.5%      peak memory 5.695 GiB
-  blob throughput             : 49.15 blobs/s, 6.144 MiB/s
-  verifying                   : 8.618 ms
+  cycles (VM steps)           : 2,742,407 = 2^21.387
+    details                   : XOR 2^20.131 (41.9%)  MUL 2^19.477 (26.6%)  DEREF 2^19.296 (23.5%)  SET 2^16.931 (4.6%)  KECCAK 2^16.088 (2.5%)  JUMP 2^14.651 (0.9%)  MEMORY 2^21.979  BYTECODE 2^18.758  TOTAL_COMMITTED 2^26.448
+  proof size                  : 334.8 KiB
+  proving time                : 0.665 s ± 3.4%      peak memory 5.617 GiB
+  blob throughput             : 48.14 blobs/s, 6.018 MiB/s
+  verifying                   : 8.473 ms
 ```
 
 ### leanPCS
@@ -143,11 +144,11 @@ cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1
 
 ```
 aggregation, 4 leanPCS opening proofs
-  cycles (VM steps)           : 1,478,441 = 2^20.496
-    details                   : MUL 2^18.765 (30.1%)  XOR 2^18.449 (24.2%)  DEREF 2^18.343 (22.5%)  SET 2^17.78 (15.2%)  JUMP 2^16.269 (5.3%)  KECCAK 2^15.229 (2.6%)  MEMORY 2^21.107  BYTECODE 2^18.824  TOTAL_COMMITTED 2^25.583
-  proof size                  : 327.5 KiB
-  proving time                : 0.383 s ± 1.6%      peak memory 3.8 GiB
-  verifying                   : 8.552 ms
+  cycles (VM steps)           : 1,425,402 = 2^20.443
+    details                   : MUL 2^18.77 (31.4%)  XOR 2^18.466 (25.4%)  DEREF 2^18.343 (23.3%)  SET 2^17.343 (11.7%)  JUMP 2^16.269 (5.5%)  KECCAK 2^15.229 (2.7%)  MEMORY 2^21.056  BYTECODE 2^18.758  TOTAL_COMMITTED 2^25.568
+  proof size                  : 329.0 KiB
+  proving time                : 0.389 s ± 4.8%      peak memory 4.252 GiB
+  verifying                   : 8.32 ms
 ```
 
 ### recursion
@@ -158,11 +159,11 @@ cargo leanvm-bench recursion --n 2 --xmss-per-leaf 1300 --leaf-log-inv-rate 2 --
 
 ```
 recursion 2→1, over leaves of 1,300 leanXMSS signatures, leaf rate = 1/4, recursion rate = 1/2
-  cycles (VM steps)           : 408,169 = 2^18.639
-    details                   : MUL 2^16.991 (31.9%)  XOR 2^16.852 (29.0%)  DEREF 2^16.687 (25.9%)  SET 2^14.649 (6.3%)  KECCAK 2^13.814 (3.5%)  JUMP 2^13.775 (3.4%)  MEMORY 2^19.083  BYTECODE 2^18.824  TOTAL_COMMITTED 2^23.572
-  proof size                  : 301.9 KiB
-  proving time                : 0.151 s ± 1.8%      peak memory 0.895 GiB
-  verifying                   : 12.682 ms
+  cycles (VM steps)           : 402,336 = 2^18.618
+    details                   : MUL 2^16.978 (32.1%)  XOR 2^16.834 (29.0%)  DEREF 2^16.678 (26.1%)  SET 2^14.52 (5.8%)  KECCAK 2^13.789 (3.5%)  JUMP 2^13.764 (3.5%)  MEMORY 2^19.062  BYTECODE 2^18.758  TOTAL_COMMITTED 2^23.557
+  proof size                  : 304.8 KiB
+  proving time                : 0.148 s ± 2.6%      peak memory 0.925 GiB
+  verifying                   : 12.064 ms
 ```
 
 ### Proving KECCAK
@@ -173,16 +174,16 @@ KECCAK_N_LOG=20 BENCH_REPEAT=3 cargo bench -p keccak_gkr --bench hash_batch
 
 ```
 Keccak GKR batch proving, 1,048,576 permutations, a state committed every 12 rounds
-  witness                         :     61.0 ms ± 30.8%    4.3%
-  commit                          :    105.3 ms ± 6.8%    7.3%
-  output claim                    :     13.5 ms ± 0.4%    0.9%
-  layers and opening              :   1154.6 ms ± 0.6%   80.6%
-  pcs opening                     :     98.6 ms ± 2.6%    6.9%
+  witness                         :     64.5 ms ± 34.2%    4.4%
+  commit                          :     95.8 ms ± 6.9%    6.6%
+  output claim                    :     14.3 ms ± 4.9%    1.0%
+  layers and opening              :   1171.8 ms ± 0.8%   80.8%
+  pcs opening                     :    104.1 ms ± 1.9%    7.2%
   ------------------------------------------
-  prove TOTAL (witness included)  :   1433.2 ms ± 0.5%
+  prove TOTAL (witness included)  :   1450.6 ms ± 1.1%
   verify                          :      3.4 ms
-  throughput                      :        731,628 permutations/s ± 0.5%
-  proof size                      :       312.5 KiB
+  throughput                      :        722,855 permutations/s ± 1.1%
+  proof size                      :       309.0 KiB
 ```
 
 ### Fibonacci
@@ -195,9 +196,9 @@ cargo leanvm-bench fibonacci --n 2000000 --log-inv-rate 1 --repeat 3
 Fibonacci (in the exponent, i.e. modulo 2^64 - 1), N = 2,000,000
   cycles (VM steps)           : 2,040,028
     details                   : MUL 2^20.946 (99.0%)  DEREF 2^12.968 (0.4%)  SET 2^12.967 (0.4%)  JUMP 2^10.968 (0.1%)  XOR 2^10.967 (0.1%)  MEMORY 2^20.959  BYTECODE 2^10.033  TOTAL_COMMITTED 2^25.258
-  proof size                  : 307.7 KiB
-  proving                     : 0.288 s ± 0.8%   7,084,062 cycles/s      peak memory 2.291 GiB
-  verifying                   : 4.313 ms
+  proof size                  : 307.9 KiB
+  proving                     : 0.286 s ± 1.8%   7,130,200 cycles/s      peak memory 2.292 GiB
+  verifying                   : 4.23 ms
 ```
 
 ## SNARK machinery

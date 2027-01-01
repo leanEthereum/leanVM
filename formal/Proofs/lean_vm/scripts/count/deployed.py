@@ -34,14 +34,6 @@ end LeanVM.Guest.Count
 '''
 
 
-def jt_sets(lv):
-    """`Deployed.jtSets .set`: the slots `__jump_tables` writes (`Deployed.Data.jtEarly`)."""
-    t = open(os.path.join(lv, 'LeanVM', 'Guest', 'Deployed', 'Data.lean'), encoding='utf-8').read()
-    m = re.search(r'abbrev jtEarly : Nat := (\d+)', t)
-    assert m, 'Deployed.Data.jtEarly not found'
-    return int(m.group(1))
-
-
 class W:
     """What the rule files' hooks read: the words (`fs`, `SB`, `SKt`, `SK`), the instruction certificates by
     opcode letter (`certs`), the `V` counts (`C`), the opcodes (`OPS`), the values (`v`) and `thm`."""
@@ -53,8 +45,7 @@ class W:
         self._fs = g.fs_words()
         self._w = g.words_certs()
         self._v = {}
-        self.jt_sets = jt_sets(g.lv)
-        assert self.jt_sets == g.jt_sets, (self.jt_sets, g.jt_sets)
+        self.jt_sets = g.jt_sets
 
     def fs(self, n):
         return self._fs.get(n, 2)

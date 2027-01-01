@@ -90,7 +90,7 @@ def olRes : List Atom :=
   [.load (.n 10) (.n 9) 0, .load (.n 11) (.n 9) 1, .load (.n 12) (.n 11) 0,
     .load (.n 21) (.n 11) 1, .load (.n 30) (.n 10) 8, .load (.n 31) (.n 10) 9,
     .load (.n 32) (.n 10) 10, .load (.n 33) (.n 10) 11, .load (.n 34) (.n 10) 12,
-    .keccak (rate2 11 36 ++ vRun 30 5 ++ zeroSlots 36) (vRun 40 13) fsFlags,
+    .keccak (rate2 11 36 ++ vRun 30 5) (vRun 40 13) fsFlags,
     .load (.n 55) (.n 56) 0, .frameAddr (.n 59) (vRun 40 13), .load (.n 59) (.n 9) 5,
     .load (.n 61) (.n 9) 6, .load (.n 62) (.n 9) 2, .load (.n 66) (.n 9) 7,
     .load (.n 67) (.n 9) 3, .load (.n 69) (.n 68) 0, .load (.n 71) (.n 9) 8,
@@ -187,28 +187,18 @@ theorem olRound_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ ope
     refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
     have hj : j < 5 := by simpa using h1
     rw [List.getElem_map, getElem_vRun, hld j hj, List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
-  have hz : ∀ j < 4, σ (.n (36 + j)) = 0 := by
-    intro j hj
-    interval_cases j <;> exact cst _ 0 (by simp [openLoopT, padRunT])
+  have hz : σ (.n 36) = 0 := cst _ 0 (by simp [openLoopT, padRunT])
   -- the permutation
-  have hins : ∀ v ∈ rate2 11 36 ++ vRun 30 5, (σ v).limb 2 = 0 := by
+  have hins : ∀ v ∈ rate2 11 36, (σ v).limb 2 = 0 := by
     intro v hv
-    rcases List.mem_append.mp hv with hv | hv
-    · simp only [rate2, rateIns, List.take, List.cons_append, List.nil_append, List.mem_cons,
-        List.not_mem_nil, or_false] at hv
-      rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact c12.1
-      · exact c12.2
-      · exact c21.1
-      · exact c21.2
-      · exact zero_limb2 (hz 0 (by omega))
-      · exact zero_limb2 (hz 1 (by omega))
-      · exact zero_limb2 (hz 2 (by omega))
-      · exact zero_limb2 (hz 3 (by omega))
-    · exact capV_limb2 hcap v hv
-  have hk := keccakA_complete (ins := rate2 11 36 ++ vRun 30 5) (outs := vRun 40 13) (z := 36)
+    rcases mem_rateIns hv with h | rfl
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl | rfl | rfl
+      exacts [c12.1, c12.2, c21.1, c21.2]
+    · exact zero_limb2 hz
+  have hk := keccakA_complete (ins := rate2 11 36 ++ vRun 30 5) (outs := vRun 40 13)
     (by simp [rate2, rateIns]) (by simp) (gT _ (by simp [openLoopT, permA, openRate, rate2]))
-    ⟨hz 0 (by omega), hz 1 (by omega)⟩ hins
+    (cells0_of (by simp [rate2, rateIns]) hins hcap)
   -- `challenge_from_state`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n 40) (.n 41) 53 → Good rd olSt w σ x :=
     fun x hx ↦ gT x (by simp [openLoopT, hx])

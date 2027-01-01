@@ -25,7 +25,11 @@ compiler change renumbers them. A proof names a value instead, by a name `script
   (`ret`: the body's final `ret`; `name+d`: the statement `d` past `name`'s, a statement that names
   no new value); `span% f "a" "b"`, the number of statements from `a`'s to `b`'s.
 
-All four elaborate to the numeral the generated `Data/ValNames/«f».lean` gives them
+* `v% "name"`, in a file that reads one function throughout: `val% f "name"`, `f` the function that
+  the last `set_option guest.valFn "f"` above it names (`"f g"`: several; `"f__L"`, `"f__L_loop0"`:
+  `valf%` of the family).
+
+All five elaborate to the numeral the generated `Data/ValNames/«f».lean` gives them
 (`scripts/val-names/gen.py`, which writes the names the proofs cite), so a proof
 reads as one that spelled the numeral, and a renumbering changes no proof. A module that cites
 them imports `LeanVM.Guest.Data.ValNames.«f»`, privately: only its importers rebuild when
@@ -76,5 +80,23 @@ elab:max "span% " f:ident a:str b:str : term => do
   let some j := natOf (← lookup `S f b) | throwErrorAt b "not a numeral"
   unless i ≤ j do throwErrorAt b "{b.getString} (statement {j}) is before {a.getString} (statement {i})"
   return mkNatLit (j - i)
+
+/-- The functions whose values `v%` names. -/
+register_option guest.valFn : String := {
+  defValue := ""
+  descr := "the core functions `v%` names the values of, by stable name, separated by spaces"
+}
+
+/-- `v% "name"`: the number of the value `name` of the function `guest.valFn` names, as `val%`
+(of a family `f__L…`, as `valf%`). -/
+elab:max "v% " n:str : term => do
+  let fs := ((guest.valFn.get (← getOptions)).splitOn " ").toArray
+  if fs == #[""] then throwErrorAt n "v%: no function: `set_option guest.valFn \"f\"` above it"
+  let es ← fs.mapM fun f ↦
+    lookup (if f.endsWith "__L" || (f.splitOn "__L_").length > 1 then `F else `V) (mkIdentFrom n (.mkSimple f)) n
+  for (f, e) in fs.zip es do
+    unless natOf e == natOf es[0]! do
+      throwErrorAt n "{n.getString} is value {natOf e} of {f} but {natOf es[0]!} of {fs[0]!}"
+  return es[0]!
 
 end LeanVM.Guest.ValRef

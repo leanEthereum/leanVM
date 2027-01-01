@@ -160,7 +160,7 @@ theorem erasureInterp_le (dc : Array K) {N m : ℕ} (hN : N < 61) (hm : m < 61) 
           (by omega) _ _ (fun p ↦ by
         rw [LeanVM.Protocol.Whir.Sound.novelInvE.c0.lam3.price_eq]; link_norm; link_omega)]
       bound_by [laneLimb_le hN, limbInterp_le (z := T.length) LeanVM.Prover.hatTable dc hN _ _ _ hz]
-      simp only [Fin.ofNat.c2.price_eq]
+      simp only [Fin.ofNat.c0.price_eq]
       bound_ops
       unfold interpLaneM
       link_norm

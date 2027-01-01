@@ -58,33 +58,33 @@ example : takes (.assertNe (v 0) (v 1) (v 20)) [.op [] (.mul 10 12 30), .op [] (
 
 /-! `KECCAK` -/
 
-def fl : KeccakFlags := { state := true }
+def fl : KeccakFlags := ⟨0, 0⟩
 
-def ins : List V := (List.range 17).map v
+def ins : List V := (List.range 13).map v
 
 def outs (i : Nat) : List V := (List.range 13).map fun k => v (i + k)
 
-example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 18 19 30 23 25 fl)] = true := by
+example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 fl)] = true := by
   decide +kernel
 
-/-- The output run overlaps the inputs' cells: a second writer. -/
-example : takes (.keccak ins ((List.range 13).map fun k => v (17 + k)) fl)
-    [.op [] (.keccak 10 11 12 13 14 18 19 26 23 25 fl)] = false := by decide +kernel
+/-- The output run starts a cell before its values'. -/
+example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 29 fl)] = false := by
+  decide +kernel
 
 /-- An output cell is written already, its value not known. -/
-example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 18 19 30 23 25 fl)] (st.wr 35) = false := by
+example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 fl)] (st.wr 35) = false := by
   decide +kernel
 
 /-- An output is known in its cell. -/
-example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 18 19 30 23 25 fl)]
+example : takes (.keccak ins (outs 20) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 fl)]
     ((st.wr 35).know 25) = true := by decide +kernel
 
 /-- The flags differ. -/
 example : takes (.keccak ins (outs 20) fl)
-    [.op [] (.keccak 10 11 12 13 14 18 19 30 23 25 { state := true, odd := true })] = false := by decide +kernel
+    [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 30 ⟨1, 0⟩)] = false := by decide +kernel
 
 /-- The run passes the end of the frame. -/
-example : takes (.keccak ins (outs 45) fl) [.op [] (.keccak 10 11 12 13 14 18 19 55 23 25 fl)] = false := by
+example : takes (.keccak ins (outs 45) fl) [.op [] (.keccak 10 11 12 13 14 15 16 17 18 19 55 fl)] = false := by
   decide +kernel
 
 end LeanVMTests.Compiler.Check.Atoms

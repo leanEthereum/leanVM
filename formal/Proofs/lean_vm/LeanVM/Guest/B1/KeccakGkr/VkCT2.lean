@@ -18,6 +18,8 @@ import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import LeanVM.Protocol.Verifier.EqKernel
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The head and the first record, on the layout
@@ -29,6 +31,8 @@ challenge `r0`, the committed word, `rho·g^τ`, the segment's weights, the open
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -48,7 +52,7 @@ theorem mem_vkT_sl {s : Stmt} (hs : s ∈ slSec) : s ∈ vkT := by
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs))
 
 /-- The challenge of the slices' last permutation. -/
-abbrev slChT : List Stmt := challengeT (.n (slP 726 15)) (.n (slP 726 15 + 1)) (slP 726 15 + 13)
+abbrev slChT : List Stmt := challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 13)
 
 theorem mem_vkT_ch {s : Stmt} (hs : s ∈ slChT) : s ∈ vkT := by
   unfold vkT
@@ -90,7 +94,7 @@ theorem cw0_length (h : D.Ok) (rhoE wtsE : ℕ) : (D.cw0 rhoE wtsE).length = 22 
 /-- The first claim's record, at the claims' buffer's start. -/
 theorem ct_cw0 (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) {j : ℕ} (hj : j < 22) :
     LoadHolds rd (ptr (D.b92 fs fp)) j ((D.cw0 A.rhoE A.wtsE).getD j 0) := by
-  have hC := ct_b84 hc
+  have hC := ct_b92 hc
   rw [List.take_of_length_le (by rw [claims_len h]), claims] at hC
   have := ClaimLay.getD_load hC (k := j) (by rw [List.length_append, cw0_length h]; omega)
   rwa [List.getD_append _ _ _ _ (by rw [cw0_length h]; exact hj)] at this
@@ -127,13 +131,13 @@ theorem c0_value : D.c0.value = D.committed + challengeOf D.s0.perm * D.outv := 
 
 /-- **The head and the first claim's record on the layout**, and the values they give. -/
 theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    D.σA fs cert rd A fp outs (.n 11) = gen ^ (D.τ - 4) ∧ PadRunOk (D.σA fs cert rd A fp outs) 62 ∧
-    RunOf (D.σA fs cert rd A fp outs) (vRun 67 13) D.s0.perm ∧
-    D.σA fs cert rd A fp outs (.n 83) = D.committed ∧
-    D.σA fs cert rd A fp outs (.n 56) = ptr (A.rhoE + D.τ) ∧
-    D.σA fs cert rd A fp outs (.n 169) = 1 + challengeOf D.s0.perm ∧
-    D.σA fs cert rd A fp outs (.n 170) = challengeOf D.s0.perm ∧
-    D.σA fs cert rd A fp outs (.n 52) = gen ^ (5 * D.ny) ∧
+    D.σA fs cert rd A fp outs (.n v% "pack_g") = gen ^ (D.τ - 4) ∧ PadRunOk (D.σA fs cert rd A fp outs) 62 ∧
+    RunOf (D.σA fs cert rd A fp outs) (vRun v% "seg_run" 13) D.s0.perm ∧
+    D.σA fs cert rd A fp outs (.n v% "committed") = D.committed ∧
+    D.σA fs cert rd A fp outs (.n v% "segment") = ptr (A.rhoE + D.τ) ∧
+    D.σA fs cert rd A fp outs (.n v% "seg_w[0]") = 1 + challengeOf D.s0.perm ∧
+    D.σA fs cert rd A fp outs (.n v% "seg_w[1]") = challengeOf D.s0.perm ∧
+    D.σA fs cert rd A fp outs (.n v% "rounds~4") = gen ^ (5 * D.ny) ∧
     ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd (D.σA fs cert rd A fp outs) (vkHeadT ⧺ vkFirstT) next kret := by
   have hτ1 := h.1
@@ -143,20 +147,21 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     (A := A) (fp := fp) (outs := outs)
   have gd : ∀ s ∈ vkT, pinB s = false →
       GoodS rd vkSt (D.w fs cert fp outs) (D.σA fs cert rd A fp outs) s := fun s hs hp ↦ σA_good hs hp
-  have e92 := ct_σ84 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
-  have e96 := ct_σ88 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e92 := ct_σ92 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
+  have e96 := ct_σ96 (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp) (outs := outs)
   set σ := D.σA fs cert rd A fp outs with hσd
   -- the bits of `y`
   have hbits : ∀ j < 5, σ (.n (14 + j)) = bitE ((D.τ - 3).testBit j) := by
     intro j hj
     have hgb : GoodS rd vkSt (D.w fs cert fp outs) σ
-        (.atom (.hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18])))) :=
+        (.atom (.hint (.bitsExp (.n v% "s4#1") 5 (.stack [.n v% "y_bits[0]", .n v% "y_bits[1]", .n v% "y_bits[2]",
+            .n v% "y_bits[3]", .n v% "y_bits[4]"])))) :=
       gd _ (mem_vkT_head (by simp [vkHeadT, vkBitsT])) rfl
     have e := hgb (.n (14 + j)) (by interval_cases j <;> simp)
     rw [e]
     exact w_bits hj
   -- the head
-  have hcur : LoadHolds rd (σ (.n 1)) 0 D.committed := by
+  have hcur : LoadHolds rd (σ (.n v% "cursor@1")) 0 D.committed := by
     rw [p1]; simpa [xs] using ct_cur hc 0 (by simp [xs])
   obtain ⟨h11, -, -, -, h56, hpad, hrun, h82, h83, -, H⟩ := vkHead_complete (C := fun _ _ _ ↦ True)
     (fun s hs hp ↦ gd s (mem_vkT_head hs) hp) hτ1 hτ2 p2 hbits (S0 := D.S)
@@ -168,18 +173,18 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     have := hRB 0 (by simp [Fs.squeezeN])
     rw [hRl, ptr_mul_gen_pow] at this
     simpa [Fs.squeezeN, Fs.squeeze] using this
-  have e56 : σ (.n 56) = ptr (A.rhoE + D.τ) := by rw [h56, p3, ptr_mul_gen_pow]
-  have l82 : LoadHolds rd (σ (.n 56)) 0 (σ (.n 82)) := by rw [e56, h82]; exact hseg
+  have e56 : σ (.n v% "segment") = ptr (A.rhoE + D.τ) := by rw [h56, p3, ptr_mul_gen_pow]
+  have l82 : LoadHolds rd (σ (.n v% "segment")) 0 (σ (.n v% "seg_r")) := by rw [e56, h82]; exact hseg
   -- the first record
   have hrs4 : (D.inst.take 4).length = 4 := inst4 h
-  have hrs : ∀ t < 4, LoadHolds rd (σ (.n 3)) t ((D.inst.take 4).getD t 0) := fun t ht ↦ by
+  have hrs : ∀ t < 4, LoadHolds rd (σ (.n v% "rho")) t ((D.inst.take 4).getD t 0) := fun t ht ↦ by
     rw [p3, List.getD_eq_getElem _ _ (by omega)]
     have := hRA t (by omega)
     simpa [inst, List.getElem_take] using this
   have htab : ∀ t, 1 ≤ t → t ≤ 4 → ∀ i < 2 ^ t,
-      LoadHolds rd (σ (.n 96)) (2 ^ t - 2 + i) ((eqKernel ((D.inst.take 4).take t)).getD i 0) := by
+      LoadHolds rd (σ (.n v% "inst_tree")) (2 ^ t - 2 + i) ((eqKernel ((D.inst.take 4).take t)).getD i 0) := by
     intro t ht1 ht4 i hi
-    have hT := ct_b88 hc
+    have hT := ct_b96 hc
     rw [List.take_of_length_le (by rw [vkEqTab_len h])] at hT
     have hlt : 2 ^ t - 2 + i < 30 := by
       have : 2 ^ t ≤ 16 := by
@@ -207,14 +212,18 @@ theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   -- the opening's records' size
   have g' : ∀ a, Stmt.atom a ∈ vkRoundsT → pinB (.atom a) = false → Good rd vkSt (D.w fs cert fp outs) σ a :=
     fun a ha hp ↦ gd _ (mem_vkT_head (List.mem_append_left _ (List.mem_append_right _ ha))) hp
-  have c48 : σ (.n 48) = word 2 0 := g' (.const (.n 48) _) (by simp [vkRoundsT]) rfl
-  have m49 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 49) (.n 11) (.n 48)) (by simp [vkRoundsT]) rfl)
-  have m50 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 50) (.n 49) (.n 49)) (by simp [vkRoundsT]) rfl)
-  have m51 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 51) (.n 50) (.n 50)) (by simp [vkRoundsT]) rfl)
-  have m52 := mulG (by norm_num) (by norm_num) (g' (.mul (.n 52) (.n 51) (.n 49)) (by simp [vkRoundsT]) rfl)
-  have e49 : σ (.n 49) = gen ^ D.ny := by
+  have c48 : σ (.n v% "rounds~0") = word 2 0 := g' (.const (.n v% "rounds~0") _) (by simp [vkRoundsT]) rfl
+  have m49 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~1") (.n v% "pack_g") (.n v% "rounds~0"))
+      (by simp [vkRoundsT]) rfl)
+  have m50 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~2") (.n v% "rounds~1") (.n v% "rounds~1"))
+      (by simp [vkRoundsT]) rfl)
+  have m51 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~3") (.n v% "rounds~2") (.n v% "rounds~2"))
+      (by simp [vkRoundsT]) rfl)
+  have m52 := good_mulN (by norm_num) (by norm_num) (g' (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1"))
+      (by simp [vkRoundsT]) rfl)
+  have e49 : σ (.n v% "rounds~1") = gen ^ D.ny := by
     rw [m49, h11, c48, word_gen, ← pow_succ, show D.τ - 4 + 1 = D.ny by simp only [ny]; omega]
-  have e52 : σ (.n 52) = gen ^ (5 * D.ny) := by
+  have e52 : σ (.n v% "rounds~4") = gen ^ (5 * D.ny) := by
     rw [m52, m51, m50, e49]; ring
   refine ⟨h11, hpad, hrun, h83, e56, h169, h170, e52, fun hn ↦ ?_⟩
   rw [holdsList_append]

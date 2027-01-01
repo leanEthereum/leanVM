@@ -3,7 +3,7 @@ module
 public import NativeVm.Math.Tables.Model
 
 /-!
-# Phase 4 as `table_phase` runs it
+# The table sumcheck as `table_phase` runs it
 
 `ξ`'s three powers (`size_powers`), the forms'; the phase samples `ξ`, then runs the table
 sumcheck on those powers (`tablePhase_run`).
@@ -29,7 +29,7 @@ theorem size_powers (b : EW) (n : Nat) : (powers b n).size = n := by
 
 theorem bitLength_three : LeanVM.bitLength 3 = 2 := by decide +kernel
 
-/-- **Phase 4**: sample `ξ`, then run the table sumcheck on its powers. -/
+/-- **`tablePhase`**: sample `ξ`, then run the table sumcheck on its powers. -/
 theorem tablePhase_run (L : LayoutW) (bus : BusResultW) (s : TState) :
     (tablePhase L bus).run s =
       (tableSumcheck L.tableLogHeights bus.forms (powers s.sponge.squeeze.1 3) bus.point

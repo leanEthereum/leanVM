@@ -25,7 +25,7 @@ so they build beside the instance.
 
 namespace LeanVM.Protocol.EndToEnd.Complete
 
-open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol LeanVM.Protocol.Verifier
 open CompPoly CPoly
 
 @[expose] public section
@@ -432,75 +432,31 @@ def flushesJumpC : FlushesC :=
   f.constraints
     [(FormC.col b).add (FormC.prod cond (c "w")), (FormC.prod cond b).add (FormC.col cond)]
 
-/-- `layout_limb(even, odd, flag, missing)`, symbolically. -/
-def layoutLimbC (even odd : Option ℕ) (flag : ℕ) (missing : Option ℕ) : FormC :=
-  let a := even.orElse fun _ ↦ missing
-  let b := odd.orElse fun _ ↦ missing
-  if a = b then
-    match a with
-    | none => FormC.const .zero
-    | some a => FormC.col a
-  else
-    FormC.sum ((match a with
-      | some a => [FormC.col a, FormC.prod flag a]
-      | none => []) ++
-      (match b with
-      | some b => [FormC.prod flag b]
-      | none => []))
-
-/-- `flushes_keccak()`, symbolically. -/
+/-- `flushesKeccak`, symbolically. -/
 def flushesKeccakC : FlushesC :=
-  let c := columnIndexByName keccakColumns
-  let oM := ["o_m0", "o_m1", "o_m2", "o_m3"].map c
-  let oX := ["o_x0", "o_x1"].map c
+  let c := fun name ↦ keccakHeadAt + columnIndexByName keccakHead name
   let fp := c "fp"
-  let flag := fun (k : ℕ) ↦ keccakInw + k
-  let val := flag keccakFlagVal
-  let place := (List.range 8).map fun j ↦ flag (keccakFlagPlace + j)
-  let input := fun (lane : ℕ) ↦ keccakIn + lane
-  let out := fun (w : ℕ) ↦ keccakOut + w
+  -- word `k` over `layouts`, pairs of the words' sizes and a flag's bit, lane `0` at column `lanes`
+  let word := fun (lanes firstColumn : ℕ) runs (layouts : List (List ℕ × ℕ)) (k : ℕ) ↦
+    if k < 9 then
+      (List.range 3).map fun i ↦ FormC.sum (layouts.flatMap fun (sizes, bit) ↦
+        (limbColumns firstColumn runs (wordRun sizes k) i).map fun (column, shift) ↦
+          FormC.prod (keccakInw + bit) column shift)
+    else [FormC.col (lanes + 2 * k - 1), FormC.col (lanes + 2 * k), FormC.const .zero]
   let f : FlushesC := {}
   let f := f.stateStep (c "pc") fp
-  let f := f.bytecode (c "pc") (c "cnt_bc") opKeccak
-    ((oM ++ ["o_tail", "o_b8", "o_cap", "o_out"].map c ++ oX).map (FormC.col ·) ++
-      [FormC.col (c "F")])
-  let address := fun (cell : ℕ) ↦
-    if cell < 4 then FormC.prod fp (oM.getD cell 0)
-    else if cell < 8 then FormC.prod fp (c "o_tail") (cell - 4)
-    else if cell = 8 then FormC.prod fp (c "o_b8")
-    else FormC.prod fp (c "o_cap") (cell - keccakReads)
-  let pick := fun (h : ℕ) (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
-  let f := (List.range keccakStateCells).foldl (fun f cell ↦
-    let lane := fun (l : Option ℕ) ↦ l.map input
-    let values := ([0, 1] : List ℕ).map fun h ↦
-      FormC.sum (layoutLimbC (lane (pick h (LeanVM.Semantics.cellLanes false cell)))
-          (lane (pick h (LeanVM.Semantics.cellLanes true cell))) (flag keccakFlagOdd)
-          (some (c "fill")) ::
-        (keccakLimbTerms cell (h = 1)).toList.map (FormC.prod val ·))
-    f.memory (address cell) (keccakCnt + cell) (values ++ [FormC.const .zero])) f
-  let f := (List.range keccakSlotCells).foldl (fun f k ↦
-    let values := (keccakSlotLimbs k).map fun
-      | some col => FormC.prod val col
-      | none => FormC.const .zero
-    f.memory (FormC.prod fp (oX.getD (k / 2) 0) (k % 2)) (keccakCnt + keccakStateCells + k)
-      (values ++ [FormC.const .zero])) f
-  let placed := fun (base : FormC) (k : ℕ) ↦
-    (place.zipIdx.filter fun (_, j) ↦ k < 2 * Semantics.placedCellsAt (2 * j)).foldl (fun form (fl, j) ↦
-      (form.add (FormC.prod fl (out k))).add
-        (FormC.sum ((keccakPlaceLimb j k).map fun col ↦ FormC.prod fl col))) base
-  let three := flag keccakFlagState ::
-    (place.zipIdx.filter fun (_, j) ↦ Semantics.placedCellsAt (2 * j) = 3).map (·.1)
-  let base := keccakCnt + keccakReadCells
-  (List.range keccakStateCells).foldl (fun f cell ↦
-    let lane := fun (l : Option ℕ) ↦ l.map out
-    let lo := placed (layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).1)
-      (lane (LeanVM.Semantics.cellLanes true cell).1) (flag keccakFlagOutOdd) none) (2 * cell)
-    let hi := placed (layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).2)
-      (lane (LeanVM.Semantics.cellLanes true cell).2) (flag keccakFlagOutOdd) none) (2 * cell + 1)
-    let address := FormC.prod fp (c "o_out") cell
-    if cell < 2 then f.memory address (base + cell) [lo, hi, FormC.const .zero]
-    else if cell = 2 then f.memoryIfAny three address (base + cell) [lo, hi, FormC.const .zero]
-    else f.memoryIfAny [flag keccakFlagState] address (base + cell) [lo, hi, FormC.const .zero]) f
+  let f := f.bytecode (c "pc") (keccakCnt + keccakCounts) opKeccak
+    ((List.range 11).map (fun k ↦ FormC.col (c "o_0" + k)) ++ [FormC.col (c "F")])
+  let f := (List.range 13).foldl (fun f k ↦
+    f.memory (FormC.prod fp (c "o_0" + min k 9) (k - 9)) (keccakCnt + k)
+      (word keccakIn (keccakInw + keccakFlagCount) inputRuns keccakInputLayouts.zipIdx k)) f
+  (List.range 13).foldl (fun f k ↦
+    let layouts := (keccakOutputLayouts.zipIdx keccakInputLayouts.length).filter (k < ·.1.length)
+    let address := FormC.prod fp (c "o_out") k
+    let count := keccakCnt + 13 + k
+    let values := word keccakOut keccakOut outputRuns layouts k
+    if k = 0 then f.memory address count values
+    else f.memoryIfAny (layouts.map (keccakInw + ·.2)) address count values) f
 
 /-- The tables' flushes, symbolically, in opcode order. -/
 def flushesC : Fin 6 → FlushesC

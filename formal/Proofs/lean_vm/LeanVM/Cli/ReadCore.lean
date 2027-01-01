@@ -84,40 +84,22 @@ def word' (e : Expr) : R E := do
 
 def vals (e : Expr) : R (List V) := list val e
 
-def bool (e : Expr) : R Bool := do
-  match ← app e with
-  | (``Bool.true, #[]) => return true
-  | (``Bool.false, #[]) => return false
-  | _ => bad "a Bool" e
-
 def option {α : Type} (f : Expr → R α) (e : Expr) : R (Option α) := do
   match ← app e with
   | (``Option.none, #[_]) => return none
   | (``Option.some, #[_, a]) => return some (← f a)
   | _ => bad "an Option" e
 
-/-- A placed write's field: `none` or `some k`, `k < 8`. -/
-def fin8 (e : Expr) : R (Option (Fin 8)) := do
-  let k ← option (fun e ↦ do
-    match ← app e with
+/-- A layout, by its number. -/
+def layout {n : ℕ} (e : Expr) : R (Fin n) := do
+  let k ← match ← app e with
     | (``Fin.mk, #[_, k, _]) => nat k
-    | _ => nat e) e
-  match k with
-  | none => return none
-  | some k => if h : k < 8 then return some ⟨k, h⟩ else bad "a field below 8" e
+    | _ => nat e
+  if h : k < n then return ⟨k, h⟩ else bad "a layout of KECCAK" e
 
-def keccakFlagBits (e : Expr) : R LeanVM.Semantics.KeccakFlagBits := do
-  match ← app e with
-  | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, outOdd, val, state, two, place]) =>
-      return ⟨← bool odd, ← bool outOdd, ← bool val, ← bool state, ← bool two, ← fin8 place⟩
-  | _ => bad "KECCAK flag bits" e
-
-/-- A `KECCAK`'s flags, `KeccakFlags.mk` of their bits, a valid combination. -/
 def keccakFlags (e : Expr) : R LeanVM.Semantics.KeccakFlags := do
   match ← app e with
-  | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
-      let b ← keccakFlagBits b
-      if h : b.valid = true then return ⟨b, h⟩ else bad "a valid KECCAK flag combination" e
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[r, w]) => return ⟨← layout r, ← layout w⟩
   | _ => bad "KECCAK flags" e
 
 def dest (e : Expr) : R Dest := do

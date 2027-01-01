@@ -250,7 +250,7 @@ theorem verify_sub_completeFsC (hR : DeployedRuns cert) {bytecode : List K} (hbl
     (fun fp outs hlen ho rd _ hB hLin hLo ↦
       ⟨vs_targetHon hbl T hS3 ho hlen hLo (fun i hi ↦ (Main.memL_append.mp hB).2 _ (vs_own_memV rfl hi)) rfl
         rfl rfl, by
-          rw [vs_vtBv T ho hlen]
+          rw [(vs_vtBvRw T ho hlen).1]
           have h := hLin _ hout
           rwa [T.fresh_eq hbl] at h⟩)).monoV
     (vs_bound_le Count.vsWordsOs (b := vsSlotB T.μs) le_rfl le_rfl le_rfl le_rfl le_rfl (spf_le h1 h2) kc_le hτ32) ?_

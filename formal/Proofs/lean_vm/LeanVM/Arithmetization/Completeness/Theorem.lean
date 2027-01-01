@@ -173,22 +173,20 @@ theorem skelWitness_rowSteps (prog : LeanIsaProgram) (input : PublicInput) {κ :
   have hsends := PRow.rowSends_raw hok t.data
   refine ⟨t, ht, PRow.raw img r, hrow, ?_, ?_⟩
   · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc, Channel.toRaw_name]
-    have hp := hsends StatePull.name
     have e : chanOf StatePull.name (r.sends img) = [#[r.sk.pc, r.sk.fp]] := by
       rw [chanOf, PRow.sends_filter_of_ne img r (by simp [StatePull, MemPull])
         (by simp [StatePull, MemPush])]
       exact sendsOf_statePull _ _ _ _ _ _
-    rw [e] at hp
-    exact List.perm_singleton.mp hp
+    rw [hsends]
+    exact e
   · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc, Channel.toRaw_name]
-    have hp := hsends StatePush.name
     have e : chanOf StatePush.name (r.sends img) =
         [#[(nextOf img r.sk).pc, (nextOf img r.sk).fp]] := by
       rw [chanOf, PRow.sends_filter_of_ne img r (by simp [StatePush, MemPull])
         (by simp [StatePush, MemPush])]
       exact sendsOf_statePush _ _ _ _ _ _
-    rw [e] at hp
-    exact List.perm_singleton.mp hp
+    rw [hsends]
+    exact e
 
 /-- **The witness of a run represents its trace**: the image the data names is the trace's, and
 every step of the trace's register sequence is a row. -/

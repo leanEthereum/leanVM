@@ -263,8 +263,8 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   messages pays it again. Decide all of them in one declaration and read the facts off it
   (`LeanIsa.opcodeOk`).
 * **An equation that holds by evaluation over symbolic values is `kernel_rfl`.** Where both sides
-  reduce to one term with free variables in it (the state a fold of array writes builds over
-  symbolic lanes, `KeccakCells.lean`'s `stateOfCells_eq_ofFn`), `kernel_rfl` (`KernelRfl.lean`)
+  reduce to one term with free variables in it (the bytes of thirteen symbolic cells, lane by lane,
+  `KeccakLayout.lean`'s `bytesOfWords_cells`), `kernel_rfl` (`KernelRfl.lean`)
   closes it by `rfl` checked by the kernel alone: `decide` does not apply, the elaborator's `rfl`
   unfolds the fields' instances until it runs out of heartbeats, and `simp` evaluates the term
   position by position.

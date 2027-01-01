@@ -109,23 +109,21 @@ def maxCommitted : Nat := 2 ^ Whir.maxLogStack
 
 /-! ## The rows -/
 
-/-- The limbs of the word at `a`, zero when there is none. -/
-def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) :
-    Vector K 3 :=
-  match readIn memIdx img a with
-  | some v => #v[v.limb 0, v.limb 1, v.limb 2]
-  | none => #v[0, 0, 0]
+/-- The word at `a`, zero when there is none. -/
+def wordIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) : E :=
+  (readIn memIdx img a).getD 0
 
-/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s seventeen cells, then the first `written` cells from `[o_out]`, those it
-writes (a cell it does not write keeps its count). -/
+/-- The cells an instruction reads, in the order its row's reads carry them: a `KECCAK`'s thirteen
+words read, then the words from `[o_out]` that its output layout gives (the count of a word it does
+not write is `1`). -/
 def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
   | .xor oA oB oC | .gfmul oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .set o _ => [fp * o]
-  | .deref o1 o2 o3 => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
-  | .keccak om otail ob8 ocap oout ox flags =>
-      (List.finRange 17).map (fun c ↦ fp * keccakInputCellOffset om otail ob8 ocap ox c) ++
-        (List.range flags.written).map fun k ↦ fp * (g ^ k * oout)
+  | .deref o1 o2 o3 => [fp * o1, (wordIn memIdx img (fp * o1)).c0 * o2, fp * o3]
+  | .keccak os o9 oout flags =>
+      (keccakReadOffsets os o9).map (fp * ·) ++
+        (List.range flags.output.sizes.length).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The counts of a sequence of reads: each read gets its cell's counter, which then steps by
 `g`, in place; the counts are pushed on `cs`. -/
@@ -137,71 +135,30 @@ def countReads (memIdx : Std.HashMap UInt64 Nat) (κ : Nat) :
     | some i => countReads memIdx κ rest (cs.push (ctr.getD i.val 1)) (ctr.modify i.val (g * ·))
     | none => countReads memIdx κ rest (cs.push 1) ctr
 
-/-- The lane `l` of a state, as a `K` word. -/
-def laneK (S : KeccakState) (l : Nat) : K := K.ofLane (Keccak.lane S l)
-
-/-- The words of a state's output, `outputWords` as `K` words. -/
-def outputWordsK (S : KeccakState) : Array K := (outputWords S).toArray.map K.ofLane
-
-/-- A mask of the low `b` bytes of a word. -/
-def lowBytes (b : Nat) : UInt64 :=
-  if 8 ≤ b then 0xFFFFFFFFFFFFFFFF else ((1 : UInt64) <<< (8 * b).toUInt64) - 1
-
-/-- A placed write's fills at byte `o`, `(fill_b, part_b, part_a, fill_a)`, from the written cells'
-low limbs `limbs` (limb `k` their bytes `8k` to `8k + 7`): the limb wholly below the value, the
-bytes below it of the limb it starts in, the bytes past it of the limb it ends in (at their own
-positions), the limb wholly past it, zero where there is none. -/
-def placeFills (o : Nat) (limbs : List UInt64) : UInt64 × UInt64 × UInt64 × UInt64 :=
-  let stop := o + keccakValueBytes
-  limbs.zipIdx.foldl (fun (fills : UInt64 × UInt64 × UInt64 × UInt64) (own, k) ↦
-    let (fillB, partB, partA, fillA) := fills
-    if 8 * k + 8 ≤ o then (own, partB, partA, fillA)
-    else if stop ≤ 8 * k then (fillB, partB, partA, own)
-    else (fillB, if 8 * k < o then own &&& lowBytes (o - 8 * k) else partB,
-      if stop < 8 * k + 8 then own &&& ~~~lowBytes (stop - 8 * k) else partA, fillA))
-    (0, 0, 0, 0)
-
-/-- A `KECCAK` row's fill limbs `(fill, fill_b, part_b, part_a, fill_a)`, from its read cells
-`cells` and the cells `outs` it writes from `[o_out]`: the read limb that holds no lane (cell `0`'s
-low limb in the odd layout, cell `8`'s high one in the even); under a placed write at byte `2c`,
-the written cells' other bytes (`placeFills`); otherwise zero. -/
-def keccakFills (f : KeccakFlags) (cells : Fin 17 → E) (outs : List E) : K × K × K × K × K :=
-  let fill := if f.odd then (cells 0).limb 0 else (cells 8).limb 1
-  match f.place with
-  | some c =>
-    let (fillB, partB, partA, fillA) :=
-      placeFills (2 * c.val) (outs.flatMap fun x ↦ [(x.limb 0).lane, (x.limb 1).lane])
-    (fill, K.ofLane fillB, K.ofLane partB, K.ofLane partA, K.ofLane fillA)
-  | none => (fill, 0, 0, 0, 0)
-
 /-- The raw row of an instruction executed from `(pc, fp)`: the typed row of
 its table as an array, with the read counts `c 0, c 1, …` and the bytecode count `rbc`. -/
 def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (pc fp : K)
     (c : Nat → K) (rbc : K) : LeanIsaInstruction → Array K
   | .xor oA oB oC | .gfmul oA oB oC =>
-    let vA := limbsIn memIdx img (fp * oA)
-    let vB := limbsIn memIdx img (fp * oB)
-    #[pc, fp, oA, oB, oC, vA[0], vA[1], vA[2], vB[0], vB[1], vB[2], c 0, c 1, c 2, rbc]
+    let vA := wordIn memIdx img (fp * oA)
+    let vB := wordIn memIdx img (fp * oB)
+    #[pc, fp, oA, oB, oC, vA.c0, vA.c1, vA.c2, vB.c0, vB.c1, vB.c2, c 0, c 1, c 2, rbc]
   | .set o k => #[pc, fp, o, k.limb 0, k.limb 1, k.limb 2, c 0, rbc]
   | .deref o1 o2 o3 =>
-    let v3 := limbsIn memIdx img (fp * o3)
-    #[pc, fp, o1, o2, o3, (limbsIn memIdx img (fp * o1))[0], v3[0], v3[1], v3[2],
+    let v3 := wordIn memIdx img (fp * o3)
+    #[pc, fp, o1, o2, o3, (wordIn memIdx img (fp * o1)).c0, v3.c0, v3.c1, v3.c2,
       c 0, c 1, c 2, rbc]
   | .jump oc od of =>
-    let vc := (limbsIn memIdx img (fp * oc))[0]
-    #[pc, fp, oc, od, of, vc, (limbsIn memIdx img (fp * od))[0],
-      (limbsIn memIdx img (fp * of))[0], c 0, c 1, c 2, rbc,
+    let vc := (wordIn memIdx img (fp * oc)).c0
+    #[pc, fp, oc, od, of, vc, (wordIn memIdx img (fp * od)).c0,
+      (wordIn memIdx img (fp * of)).c0, c 0, c 1, c 2, rbc,
       if vc = 0 then 0 else vc⁻¹, if vc = 0 then 0 else 1]
-  | .keccak om otail ob8 ocap oout ox f =>
-    let cells :=
-      (readCells (readIn memIdx img) fp (keccakInputCellOffset om otail ob8 ocap ox)).getD fun _ ↦ 0
-    let input := (keccakInput f cells).getD (Vector.replicate 25 0)
-    let outs := (List.range f.written).map fun k ↦ (readIn memIdx img (fp * (g ^ k * oout))).getD 0
-    let (fill, fillB, partB, partA, fillA) := keccakFills f cells outs
-    #[pc, fp, keccakFlagWord f, partB, partA, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0,
-        ox 1, fill, fillB, fillA] ++ Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
-      outputWordsK (keccakF1600 input) ++
-      ((inputWords input (keccakFlagWord f).lane partB.lane partA.lane).map K.ofLane).toArray ++
+  | .keccak os o9 oout f =>
+    let words := (keccakReadOffsets os o9).mapM fun o ↦ readIn memIdx img (fp * o)
+    let input := (words.bind (stateOfWords f.input.sizes)).getD (Vector.replicate 25 0)
+    ((outputWords (keccakF1600 input) ++ runWords input (keccakFlagWord f).lane ++
+        input.toList).map K.ofLane).toArray ++
+      #[pc, fp, keccakFlagWord f] ++ os.toArray ++ #[o9, oout] ++
       Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]
 
 /-- The table of an opcode, in the ensemble's order. -/

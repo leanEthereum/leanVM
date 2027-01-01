@@ -27,17 +27,22 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- The verifier's oracle queries, at most, on every statement and proof: `13786` queries to
-Keccak-256 and Keccak-f together (the IV, the seed's
-permutation, the sponge's permutations, one per challenge and one per four absorbed scalars, and
-every Merkle hash of the openings), the bound the proof establishes over every admissible shape
-(`LeanVM.Protocol.Verifier.leanVmQueryBound`). The bound is not tight: it charges every WHIR
-opening at the largest commitment height, and bounds the bus depth, the table heights and the
-Keccak reduction's point by the window of the announced sizes. -/
-def verifierQueries : ℕ := 13786
+/-- The cost of the verifier's program, at most, on every statement and proof, in quarters of a
+query: `LeanVM.Protocol.Verifier.leanVmCost`, evaluated (`leanVmCost_eq`). -/
+def verifierCost : ℕ := 55191
+
+/-- The verifier's oracle queries, at most, on every statement and proof, to Keccak-256 and Keccak-f
+together: the IV's hash, the seed's permutation, and the program's cost (the sponge's permutations,
+one per challenge and one per four absorbed scalars, and every Merkle hash of the openings), the
+bound the proof establishes over every admissible shape (`leanVmQueryBound_eq`). The bound is not
+tight: it charges every WHIR opening at the largest commitment height, and bounds the bus depth, the
+table heights and the Keccak reduction's point by the window of the announced sizes. -/
+def verifierQueries : ℕ := 2 + verifierCost / 4
+
+theorem verifierQueries_le : verifierQueries ≤ 2 ^ 14 - 3 := by decide
 
 /-- The permutation calls of the verifier, at most, on every statement and proof: its
-`verifierQueries = 13786` queries, each a permutation or a Keccak-256 hash of at most
+`verifierQueries` queries, each a permutation or a Keccak-256 hash of at most
 `2^37 + 9` bytes (the IV's preimage: the `9`-byte version tag, then the bytecode, `16` words of `8`
 bytes per instruction, at most `2^30` instructions), which is at most `⌊(2^37 + 9) / 136⌋ + 1 ≤
 2^30` blocks, one permutation each. -/
@@ -52,9 +57,10 @@ noncomputable def rpmError (q : ℕ) : ℝ≥0∞ := (q ^ 2 : ℝ≥0∞) / 2 ^ 
 
 /-- The oracle queries of the honest prover and the verifier together, at most, at a fuel of `fuel`
 nonces per proof of work: the seed's hash and permutation, then per quarter of the program's cost
-(`leanVmCost = 55137`) one tree of at most `2^31` hashes or one search of `fuel` nonces at two
+(`verifierCost`) one tree of at most `2^31` hashes or one search of `fuel` nonces at two
 queries each (`proverFactor`), and the verifier's `verifierQueries`. -/
-def completenessQueries (fuel : ℕ) : ℕ := 2 + verifierQueries + 55137 * (2 ^ 31 + 2 * fuel + 2)
+def completenessQueries (fuel : ℕ) : ℕ :=
+  2 + verifierQueries + verifierCost * (2 ^ 31 + 2 * fuel + 2)
 
 /-- **The completeness error** at a fuel of `fuel` nonces per proof of work, with two independent
 random functions: each of the queries of the honest prover and the verifier may complete a proof

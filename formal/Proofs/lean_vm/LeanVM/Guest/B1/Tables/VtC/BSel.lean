@@ -41,6 +41,8 @@ point, its copy is it, its running sum grows by it. `vtc_fwblock`: the same for 
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -222,10 +224,10 @@ theorem vtc_selblock (hl : args.length = 16) {w b t pos : ℕ} {prev : Option �
 /-- **A framework block's selector, complete.** -/
 theorem vtc_fwblock (hl : args.length = 16) {w b kv pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
-      true) (hw : val% «verify_tables» "zeta1" < w) (hkv : kv < w)
-    {point : List E} (hmu : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
-    (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
-    (hidxc : ReadsAt rd (σv (.n (val% «verify_tables» "idxc_tab"))) vtIdxcList)
+      true) (hw : v% "zeta1" < w) (hkv : kv < w)
+    {point : List E} (hmu : σv (.n v% "g_bus_mu") = gen ^ point.length) (hml : point.length < 33)
+    (hz1 : ReadsAt rd (σv (.n v% "zeta1")) (point.map (1 + ·)))
+    (hidxc : ReadsAt rd (σv (.n v% "idxc_tab")) vtIdxcList)
     {κ : ℕ} (hκ : σv (.n kv) = gen ^ κ) (hκμ : κ ≤ point.length)
     {off : ℕ} (hoff : σv (.n (vtBoffV b)) = gen ^ off) (hal : 2 ^ κ ∣ off)
     (hob : off < 2 ^ point.length)
@@ -242,18 +244,18 @@ theorem vtc_fwblock (hl : args.length = 16) {w b kv pos : ℕ} {prev : Option �
   obtain ⟨d, hpl⟩ : ∃ d, point.length = κ + d := ⟨point.length - κ, by omega⟩
   have hG : ∀ s ∈ vtFwSelT w b kv prev, GoodS rd vtSL wo σv (fixNe s) :=
     fun s hs ↦ vt_goodS hl (hmem s hs)
-  have g0 := hG (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n w) (.n kv))) (by simp [vtFwSelT])
+  have g0 := hG (.atom (.mul (.n v% "g_bus_mu") (.n w) (.n kv))) (by simp [vtFwSelT])
   have g1 := hG (.atom (.const (.n (w + 1)) vtW33)) (by simp [vtFwSelT])
   have g2 := hG (.atom (.rangeCheck (.n w) (.n (w + 2)) (.n (w + 3)) (.n (w + 4)) (.n (w + 1))))
     (by simp [vtFwSelT])
   have g6 := hG (.atom (.hint (.allocDyn (.n (w + 6)) (.n (w + 5))))) (by simp [vtFwSelT])
   have g7 := hG (.atom (.mul (.n (w + 7)) (.n (w + 6)) (.n kv))) (by simp [vtFwSelT])
-  have g8 := hG (.atom (.mul (.n (w + 8)) (.n (val% «verify_tables» "zeta1")) (.n kv))) (by simp [vtFwSelT])
-  have g9 := hG (.atom (.mul (.n (w + 9)) (.n (val% «verify_tables» "idxc_tab")) (.n kv))) (by simp [vtFwSelT])
-  simp only [fixNe, GoodS, Good, show ¬ (w < val% «verify_tables» "g_bus_mu" ∧ kv < val% «verify_tables» "g_bus_mu") from fun h ↦ by omega,
+  have g8 := hG (.atom (.mul (.n (w + 8)) (.n v% "zeta1") (.n kv))) (by simp [vtFwSelT])
+  have g9 := hG (.atom (.mul (.n (w + 9)) (.n v% "idxc_tab") (.n kv))) (by simp [vtFwSelT])
+  simp only [fixNe, GoodS, Good, show ¬ (w < v% "g_bus_mu" ∧ kv < v% "g_bus_mu") from fun h ↦ by omega,
     show w + 6 < w + 7 ∧ kv < w + 7 from ⟨by omega, by omega⟩,
-    show val% «verify_tables» "zeta1" < w + 8 ∧ kv < w + 8 from ⟨by omega, by omega⟩,
-    show val% «verify_tables» "idxc_tab" < w + 9 ∧ kv < w + 9 from ⟨by omega, by omega⟩,
+    show v% "zeta1" < w + 8 ∧ kv < w + 8 from ⟨by omega, by omega⟩,
+    show v% "idxc_tab" < w + 9 ∧ kv < w + 9 from ⟨by omega, by omega⟩,
     show w + 1 < w + 2 by omega, ↓reduceIte] at g0 g1 g2 g6 g7 g8 g9
   have ew : σv (.n w) = gen ^ d := by
     rw [g0, hmu, hκ, hpl, ← pow_sub₀ _ gen_ne_zero (by omega : κ ≤ κ + d), Nat.add_sub_cancel_left]

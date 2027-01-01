@@ -23,7 +23,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 # The `verify_keccak` callee
 
 `ChildSegs.kPt_length`, `ChildSegs.tau_bounds`: the `KECCAK` claims' point has the table's height `τ`, between `9`
-and `25`. `ChildSegs.kc_hon`: `keccak_claims`' results and end sponge are the honest ones (`kcCs`, `kcEs`, `kcSt`).
+and `25`. `ChildSegs.kc_hon`: `keccak_claims`' results and end sponge are the honest ones (`kcCs`, `kcEs`).
 `ChildSegs.vk_kidOk`: `verify_keccak`'s callee is complete within `Bvk` by a tree exact at every node, from
 `VkCompleteAtBKE`.
 -/

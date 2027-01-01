@@ -49,7 +49,6 @@ theorem VtMem.fs0 (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.fsE
 
 theorem vtAB_param {i : ℕ} (hi : i < 16) : σh (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
-set_option maxRecDepth 10000 in
 /-- **The bus sides' hypotheses** on a memory holding `verify_tables`' words. -/
 theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps rd) :
     VtBHyp rd (vtWb H cert fs fp) (H.args B)
@@ -63,10 +62,7 @@ theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (M : VtMem H B cert fs S₀ fp fps 
       hW := lin (B.fpw, H.weights) (by simp [VtHonest.linL])
       hll := hs.hll
       hleaves := lin (B.leaves, H.values) (by simp [VtHonest.linL])
-      hcap := fun i hi ↦ ⟨_, M.fs0 (8 + i) (by simp [cellsList]; omega), by
-        interval_cases i
-        exacts [cellsOfState_limb2 S₀ false 8, cellsOfState_limb2 S₀ false 9, cellsOfState_limb2 S₀ false 10,
-          cellsOfState_limb2 S₀ false 11, cellsOfState_limb2 S₀ false 12]⟩
+      hcap := ⟨S₀, ptrAt_of_reads M.fs0⟩
       hpw := sPad
       hbc := hs.hbc }
 

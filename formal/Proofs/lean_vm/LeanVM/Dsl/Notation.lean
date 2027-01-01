@@ -31,7 +31,7 @@ Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Place
   `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k` (`.g k`) and `GEN` is `g`. An `FW`
   is also written as a number (`NatCast`, `OfNat`) or a word.
 * **Memory.** `r[i]` is cell `i` of a frame run `r : List V`, `r[lo:hi]` its cells `lo ..< hi`, `noValue` past the run's end; `p[i]` is the heap word at `p` indexed by the expression `i` (a word, `Shifted` or `HeapBuf`), read where the expression is lowered: the `g`-power factor of `i` folds into the offset and the rest multiplies the pointer, so `p[GEN ^ k]` is `B.load p k` and `p[GEN ^ k * d]` is `B.load (p · d) k`; `p[lo:hi]` is the heap run of words `lo ..< hi` (`HeapRun`). `x[i] := e` writes `e` into the frame cell (`Ex.into`) or stores it in the heap (`B.store`, the address first).
-* **Keccak.** `keccak a b out (tail := t) (len := n)`, or with `(state := s)` the duplex step, is `B.keccak`, `keccak_row cells out`, with every operand and flag named, `B.keccakRow`, `keccak_cells cells out (state := s) (len := n) (final := false)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
+* **Keccak.** `keccak a b out (tail := t) (len := n)`, or with `(state := s)` the duplex step, is `B.keccak`, `keccak_row words out`, with every operand named and its layouts' numbers `(input := i)`, `0` by default, and `(output := j)`, `B.keccakRow`, `keccak_cells cells out (state := s) (len := n) (final := false) (pad := b) (output := j)` `B.keccakCells`. An operand written `[x, y]` is words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, any other term an `Ex`; a constant `0` is the padding run's zero); any other operand is a frame run or a heap run.
 * **Hints** (advice, unconstrained until a check pins them): `hint_witness "s"` (a fresh cell), `hint_witness dest "s"`, `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`. **Checks**: `assert a == b` (`B.assertEq`), `assert a != b` (`B.assertNe`), `assert log x < n` (a range check at the constant bound `n`: the bound set first, then `x` lowered), `assert log x < log b` (at the runtime bound `b`, `B.rangeCheckRt`), `assert log x ≤ log b` (at the runtime bound `b` itself, `B.rangeCheckK`: the bound lowered first, then `x`), `assert_gpow x`, `assert_in_k a b`.
 -/
 
@@ -304,32 +304,21 @@ instance : LoopBound Ex := ⟨Ex.lower⟩
 
 /-! ## Keccak messages -/
 
-/-- A message word of a Keccak operand written `[x, y]`. -/
+/-- A word of a Keccak operand written `[x, y]`, lowered before the hash, in order: a constant `0` is the padding run's
+zero, another constant is set (`B.const`). -/
 class ToMsg (α : Type) where
   msg : α → B Msg
 
 instance {τ : Ty} : ToMsg (Var τ) := ⟨fun x => pure (.cell x.v)⟩
-instance : ToMsg FW := ⟨FW.msg⟩
-instance : ToMsg Ex := ⟨fun e => do return .cell (← e.lower).v⟩
 instance : ToMsg Msg := ⟨pure⟩
-/-- A number: `0` the padding run's zero, any other one its value, set where the list is lowered. -/
-instance : ToMsg Nat := ⟨fun n => if n = 0 then pure .zero else do return .cell (← B.const (natWord n)).v⟩
 instance : ToMsg E := ⟨fun e => if e == 0 then pure .zero else do return .cell (← B.const e).v⟩
-
-/-- A word of a `keccak_row` list or value slot (`RowWord`): a constant is read as one (`0` the zero cell), any
-other word lowered where the list is. -/
-class ToRow (α : Type) where
-  row : α → RowWord
-
-instance {τ : Ty} : ToRow (Var τ) := ⟨fun x => .act (pure x.v)⟩
-instance : ToRow Nat := ⟨fun n => if n = 0 then .zero else .const (natWord n)⟩
-instance : ToRow E := ⟨fun e => if e == 0 then .zero else .const e⟩
-instance : ToRow FW := ⟨fun
-  | .c e => if e == 0 then .zero else .const e
-  | .w x => .act (pure x.v)⟩
-instance : ToRow Ex := ⟨fun e => match e.const? with
-  | some c => if c == 0 then .zero else .const c
-  | none => .act do return (← e.lower).v⟩
+instance : ToMsg Nat := ⟨fun n => ToMsg.msg (natWord n)⟩
+instance : ToMsg FW := ⟨fun
+  | .c e => ToMsg.msg e
+  | .w x => ToMsg.msg x⟩
+instance : ToMsg Ex := ⟨fun e => match e.const? with
+  | some c => ToMsg.msg c
+  | none => do return .cell (← e.lower).v⟩
 
 /-- A Keccak state (`state=`): a thirteen-cell frame run, a heap run, or a pointer to one (the heap run of
 thirteen words from it). -/
@@ -573,24 +562,23 @@ macro_rules (kind := vmDispatchInto)
           (← args [$as,*]) $t
         pure $t))
 
-/-- An option of a Keccak statement: `(tail := t)`, `(len := n)`, `(state := s)`, `(final := b)`; of a
-`keccak_row`, `(cap := c)`, `(x0 := s)`, `(x1 := s)`, `(place := o)` and the flags `(odd := 1)`,
-`(out_odd := 1)`, `(val := 1)`, `(state := 1)`, `(two := 1)`. -/
+/-- An option of a Keccak statement: `(tail := t)`, `(len := n)`, `(state := s)`, `(final := b)`, `(pad := b)`,
+`(output := j)`; of a `keccak_row`, `(cap := c)`, `(input := i)` and `(output := j)`. -/
 syntax keccakOpt := "(" ident " := " term ")"
 /-- `keccak a b out …`: one `KECCAK` of at most 128 bytes, or the duplex step with `state` (`B.keccak`). -/
 syntax (name := keccakStmt) "keccak " term:max ppSpace term:max ppSpace term:max (ppSpace keccakOpt)* : doElem
 /-- `keccak_cells cells out …`: a message of any compile-time length (`B.keccakCells`). -/
 syntax (name := keccakCellsStmt) "keccak_cells " term:max ppSpace term:max (ppSpace keccakOpt)* : doElem
-/-- `keccak_row cells out …`: one `KECCAK`, every operand and flag named (`B.keccakRow`). -/
+/-- `keccak_row words out …`: one `KECCAK`, every operand and both layouts named (`B.keccakRow`). -/
 syntax (name := keccakRowStmt) "keccak_row " term:max ppSpace term:max (ppSpace keccakOpt)* : doElem
 
-/-- A message word of `[x, y]`: a number as a number, a name as its type says, anything else an `Ex`. -/
+/-- A word of `[x, y]` (`ToMsg`): a number as a number, a name as its type says, anything else an `Ex`. -/
 meta def msgOf (e : Term) : MacroM Term :=
   if e.raw.isNatLit?.isSome then `((← ToMsg.msg ($e : Nat)))
   else if e.raw.isIdent then `((← ToMsg.msg $e))
   else `((← ToMsg.msg ($e : Ex)))
 
-/-- A Keccak operand: `[x, y]` message words, anything else a run. -/
+/-- A Keccak operand: `[x, y]` words, anything else a run. -/
 meta def operandOf (s : Term) : MacroM Term :=
   match s with
   | `([$xs,*]) => do
@@ -607,20 +595,11 @@ meta def optsOf (os : Array (TSyntax ``keccakOpt)) : MacroM (Array Term) :=
         | `len => `(Lean.Parser.Term.namedArgument| (len := some $v))
         | `state => `(Lean.Parser.Term.namedArgument| (state := some (ToState.cells $v)))
         | `final => `(Lean.Parser.Term.namedArgument| (final := $v))
-        | _ => Macro.throwErrorAt n "a Keccak option is `tail`, `len`, `state` or `final`"
+        | `pad => `(Lean.Parser.Term.namedArgument| (padFirst := $v))
+        | `output => `(Lean.Parser.Term.namedArgument| (output := $v))
+        | _ => Macro.throwErrorAt n "a Keccak option is `tail`, `len`, `state`, `final`, `pad` or `output`"
       pure ⟨a.raw⟩
     | _ => Macro.throwUnsupported
-
-/-- A `keccak_row` word or value slot written as a list: each word as `ToRow` reads it. -/
-meta def rowOf (s : Term) : MacroM Term :=
-  match s with
-  | `([$xs,*]) => do
-    let ws ← xs.getElems.mapM fun e =>
-      if e.raw.isNatLit?.isSome then `(ToRow.row ($e : Nat))
-      else if e.raw.isIdent then `(ToRow.row $e)
-      else `(ToRow.row ($e : Ex))
-    `(RowCells.words [$ws,*])
-  | _ => `(RowCells.cells ($s : Cells))
 
 macro_rules (kind := keccakStmt)
   | `(doElem| keccak $a $b $out $os:keccakOpt*) => do
@@ -632,26 +611,16 @@ macro_rules (kind := keccakCellsStmt)
 
 macro_rules (kind := keccakRowStmt)
   | `(doElem| keccak_row $c $out $os:keccakOpt*) => do
-    let mut args : Array Term := #[]
-    let mut bits : Array (Ident × Term) := #[]
-    for o in os do
-      match o with
-      | `(keccakOpt| ($n:ident := $v)) =>
-        match n.getId with
-        | `cap => args := args.push ⟨(← `(Lean.Parser.Term.namedArgument| (cap := some ($v : Cells)))).raw⟩
-        | `x0 => args := args.push ⟨(← `(Lean.Parser.Term.namedArgument| (x0 := some $(← rowOf v)))).raw⟩
-        | `x1 => args := args.push ⟨(← `(Lean.Parser.Term.namedArgument| (x1 := some $(← rowOf v)))).raw⟩
-        | `place => bits := bits.push (mkIdent `place, ← `(some (Fin.ofNat 8 ($v / 2))))
-        | `odd => bits := bits.push (mkIdent `odd, ← `($v == 1))
-        | `out_odd => bits := bits.push (mkIdent `outOdd, ← `($v == 1))
-        | `val => bits := bits.push (mkIdent `val, ← `($v == 1))
-        | `state => bits := bits.push (mkIdent `state, ← `($v == 1))
-        | `two => bits := bits.push (mkIdent `two, ← `($v == 1))
-        | _ => Macro.throwErrorAt n "a keccak_row option is `cap`, `x0`, `x1`, `place`, or a flag"
+    let args ← os.mapM fun o => match o with
+      | `(keccakOpt| ($n:ident := $v)) => do
+        let a : TSyntax ``Lean.Parser.Term.namedArgument ← match n.getId with
+          | `cap => `(Lean.Parser.Term.namedArgument| (cap := some ($v : Cells)))
+          | `input => `(Lean.Parser.Term.namedArgument| (input := $v))
+          | `output => `(Lean.Parser.Term.namedArgument| (output := $v))
+          | _ => Macro.throwErrorAt n "a keccak_row option is `cap`, `input` or `output`"
+        pure (⟨a.raw⟩ : Term)
       | _ => Macro.throwUnsupported
-    let flags ← bits.foldlM (fun (acc : Term) (f, v) => `({ $acc with $f:ident := $v }))
-      (← `(({} : LeanVM.Semantics.KeccakFlagBits)))
-    `(doElem| B.keccakRow $(← rowOf c) ($out : List V) $flags $args*)
+    `(doElem| B.keccakRow $(← operandOf c) ($out : List V) $args*)
 
 /-- What a caller gets of a return type: an `Ex` or a `Ret` returned is a `Word` to it. -/
 meta partial def retOut : Term → MacroM Term

@@ -1,30 +1,33 @@
 /-
   LeanVM.Guest.B1.Sig.SpTop
 
-  The check's node rows: a node row hashes its child's slot and its sibling in its bit's order,
-  and nodes up a path climb it.
+  leanSPHINCS's node rows: a node row hashes the node below and its sibling in its bit's order, and
+  nodes up a path climb it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SharedSpp
+public import LeanVM.Guest.B1.Sig.Addr
+public import LeanVM.Guest.B1.Sig.SphincsRef
+public import LeanVM.Guest.B1.Sig.SpRows
 
 /-!
 # Node rows and paths
 
-A node row (`th_node`, as `verify_lean_sphincs` writes it) is one value-slot row over the child's
-slot and the sibling's, the left one by its bit, the tail run `NT`: its output cells hold, at byte
-`p`, the step over its prefix of the two values in that order (`nodeRow_sat`, with `thNode_sat`).
-Its prefix is `P ‖ address` when the cells are a tree's T cell and the address word the node's
-(`spNode_step`).
+A node row (`spNode`, the guest's `th_node`) hashes the values of the node below and of its sibling,
+the left one by its bit (`spNode_iff`), into the node's word.
 
-A path climbs (`Sphincs.OverPermutation.climb`) when each node is the hash of the node below and the sibling in the
-order of the index's bit (`climb_kstep`).
+A path climbs (`Sphincs.OverPermutation.climb`) when each node is the hash of the node below and the
+sibling in the order of the index's bit: for any tree whose node is one step (`climb_of_nodes`), and for
+the hypertree's (`climb_kstep`). `climbAt` are the nodes of a given climb.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
+open Sphincs.OverPermutation
+open HashSig (HashInput address)
 
 @[expose] public section
 
@@ -33,68 +36,68 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 /-- A node's children in the order of its bit: the child first at `bit = 0`. -/
 def nodeOrder (bit : ℕ) (u v : List UInt8) : List UInt8 := if bit = 0 then u ++ v else v ++ u
 
-/-- **A node row**: its output cells hold, at byte `p`, the step over its prefix of the child's
-value and the sibling's in its bit's order. -/
-theorem nodeRow_sat {rd : Reader} {ρ : SphName → E} {c0 t a x0 x1 s0 s1 : Tm SphName}
-    {outs : List (Tm SphName)} {p bit : ℕ}
-    (h : (if bit = 0 then thNode c0 t a [x0, x1] [s0, s1] outs p
-      else thNode c0 t a [s0, s1] [x0, x1] outs p).Sat rd ρ) :
-    placedBytes (placeAt p) (outs.map (Tm.eval ρ)) =
-      kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ))
-        (nodeOrder bit (slotValue (x0.eval ρ) (x1.eval ρ)) (slotValue (s0.eval ρ) (s1.eval ρ))) := by
+theorem length_nodeOrder {bit : ℕ} {u v : List UInt8} (hu : u.length = 20) (hv : v.length = 20) :
+    (nodeOrder bit u v).length = 40 := by
   unfold nodeOrder
-  by_cases hb : bit = 0
-  · rw [ite_eq_left hb] at h ⊢
-    exact thNode_sat h
-  · rw [ite_eq_right hb] at h ⊢
-    exact thNode_sat h
+  split <;> simp [hu, hv]
 
-/-- **A node row over a tree's T cell** holds the step over the prefix `P ‖ address` of the node
-`(z, j)`, when its address word is that node's. -/
-theorem spNode_step {rd : Reader} {ρ : SphName → E} {c0 t a x0 x1 s0 s1 : Tm SphName}
-    {outs : List (Tm SphName)} {p bit l tree z j : ℕ} {P : List UInt8}
-    (hc : SpTCell (c0.eval ρ) (t.eval ρ) P l tree) (hz : z < 256)
-    (ha : a.eval ρ = wordN (spNodeAddr z j))
-    (h : (if bit = 0 then thNode c0 t a [x0, x1] [s0, s1] outs p
-      else thNode c0 t a [s0, s1] [x0, x1] outs p).Sat rd ρ) :
-    placedBytes (placeAt p) (outs.map (Tm.eval ρ)) =
-      kstep (P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 z j)
-        (nodeOrder bit (slotValue (x0.eval ρ) (x1.eval ρ)) (slotValue (s0.eval ρ) (s1.eval ρ))) := by
-  rw [nodeRow_sat h, ha, thPre_node hc hz]
+section Rows
+
+variable {rd : Reader} {ρ : SphName → E} {t a x s o : Tm SphName} {bit : ℕ}
+
+/-- **A node row** holds exactly when its words hold their bytes and it writes the hash of the node below
+and the sibling, in its bit's order. -/
+theorem spNode_iff {outs : List (Tm SphName)} {cut : ℕ} (hc : cut = 0 ∨ ∃ p : Fin 5, cut = firstWordBytes p)
+    (ho : outs.length = if cut = 0 then 1 else 2) :
+    (spNode t a bit x s outs cut).Sat rd ρ ↔ ThHolds (spC0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
+      (WordHolds 20 (x.eval ρ) ∧ WordHolds 20 (s.eval ρ)) ∧
+      outs.map (Tm.eval ρ) = cutWords cut (kstep (thPre (spC0.eval ρ) (t.eval ρ) (a.eval ρ))
+        (nodeOrder bit (wordValue (x.eval ρ)) (wordValue (s.eval ρ)))) := by
+  unfold spNode nodeOrder
+  split
+  · exact thNode_iff hc ho
+  · rw [thNode_iff hc ho, and_comm (a := WordHolds 20 (s.eval ρ))]
+
+/-- **A node row that writes one word** writes the node's. -/
+theorem spNode_one_iff : (spNode t a bit x s [o] 0).Sat rd ρ ↔ ThHolds (spC0.eval ρ) (t.eval ρ) (a.eval ρ) ∧
+    (WordHolds 20 (x.eval ρ) ∧ WordHolds 20 (s.eval ρ)) ∧
+    o.eval ρ = valueWord (kstep (thPre (spC0.eval ρ) (t.eval ρ) (a.eval ρ))
+      (nodeOrder bit (wordValue (x.eval ρ)) (wordValue (s.eval ρ)))) := by
+  rw [spNode_iff (.inl rfl) rfl]
+  simp only [cutWords, ↓reduceIte, List.map_cons, List.map_nil, List.cons.injEq, and_true]
+
+end Rows
 
 /-! ## A path -/
 
-/-- `Th(P, ADRS, x)` is one step over a block shorter than the rate. -/
-theorem spp_th_kstep {P adr x : HashSig.HashInput} (h : (P ++ adr ++ x).length < 136) :
-    Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
-  rw [kstep_eq_kHash (by simpa using h)]
-  rfl
+/-- **A tree node**, over at most 40 bytes, is one step. -/
+theorem treeNode_kstep {P : HashInput} (hP : P.length = 20) (layer tree z i : ℕ)
+    {x : HashInput} (hx : x.length ≤ 40) :
+    Id.run (treeNode (m := Id) keccakF1600 P layer tree z i x) =
+      kstep (P ++ address layer tree AddressType.tree 0 z i) x :=
+  sp_th_kstep (by simp only [List.length_append, length_address, hP]; omega)
 
-/-- **A tree node over two children's 40 bytes** is one step. -/
-theorem spp_treeNode_kstep {P : HashSig.HashInput} (hP : P.length = 20) (layer tree z i : ℕ)
-    {x : HashSig.HashInput} (hx : x.length = 40) :
-    Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x) =
-      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 z i) x :=
-  spp_th_kstep (by simp [HashSig.address, length_bigEndian', hP, hx])
-
-theorem spp_zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
-    ((List.range n).map g).zipIdx = (List.range n).map fun i => (g i, i) := by
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  simp
+/-- **A FORS node or leaf**, over at most 40 bytes, is one step. -/
+theorem forsNode_kstep {P : HashInput} (hP : P.length = 20) (tree leaf c z i : ℕ)
+    {x : HashInput} (hx : x.length ≤ 40) :
+    Id.run (forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
+      kstep (P ++ address 0 tree AddressType.forsTree leaf z
+        (c * 2 ^ (Sphincs.forsTreeHeight - z) + i)) x :=
+  sp_th_kstep (by simp only [List.length_append, length_address, hP]; omega)
 
 /-- **A climb is its nodes**: when node `z + 1` is the hash of node `z` and the sibling `z` in the
 order of the index's bit `z`, the climb from node `0` over the first `n` siblings reaches node
 `n`. -/
-theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput} {index : ℕ}
-    {sib cur : ℕ → HashSig.HashInput} :
+theorem climb_of_nodes {node : ℕ → ℕ → HashInput → Id HashInput} {index : ℕ}
+    {sib cur : ℕ → HashInput} :
     ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
         (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
-      Id.run (Sphincs.OverPermutation.climb node (cur 0) index ((List.range n).map sib)) = cur n
+      Id.run (climb node (cur 0) index ((List.range n).map sib)) = cur n
   | 0, _ => rfl
   | n + 1, h => by
     have ih := climb_of_nodes n fun z hz => h z (by omega)
-    unfold Sphincs.OverPermutation.climb at ih ⊢
-    rw [spp_zipIdx_map_range] at ih ⊢
+    unfold climb at ih ⊢
+    rw [zipIdx_map_range] at ih ⊢
     rw [List.range_succ, List.map_append, List.foldlM_append]
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
     rw [ih]
@@ -103,21 +106,43 @@ theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.
 /-- **A climb of steps**: when node `z + 1` is the step over the prefix of node `(z + 1,
 index / 2^(z + 1))` and the two values in the order of the index's bit `z`, the climb of the tree's
 nodes from node `0` reaches node `n`. -/
-theorem climb_kstep {P : HashSig.HashInput} (hP : P.length = 20) {layer tree index : ℕ}
-    {sib cur : ℕ → HashSig.HashInput} (n : ℕ) (hc : ∀ z < n, (cur z).length = 20)
+theorem climb_kstep {P : HashInput} (hP : P.length = 20) {layer tree index : ℕ}
+    {sib cur : ℕ → HashInput} (n : ℕ) (hc : ∀ z < n, (cur z).length = 20)
     (hs : ∀ z < n, (sib z).length = 20)
     (h : ∀ z < n, cur (z + 1) =
-      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (index / 2 ^ (z + 1)))
+      kstep (P ++ address layer tree AddressType.tree 0 (z + 1) (index / 2 ^ (z + 1)))
         (nodeOrder (index / 2 ^ z % 2) (cur z) (sib z))) :
-    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree) (cur 0) index
+    Id.run (climb (treeNode (m := Id) keccakF1600 P layer tree) (cur 0) index
       ((List.range n).map sib)) = cur n :=
   climb_of_nodes n fun z hz => by
-    rw [spp_treeNode_kstep hP layer tree (z + 1) _ (by
+    rw [treeNode_kstep hP layer tree (z + 1) _ (by
       have := hc z hz
       have := hs z hz
       split <;> simp [*]), h z hz]
     unfold nodeOrder
     split <;> rfl
+
+theorem length_tweakableHash (P adr x : List UInt8) :
+    (Id.run (tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
+  length_kHash _
+
+theorem zip_map_range {α β : Type} (n : ℕ) (f : ℕ → α) (g : ℕ → β) :
+    ((List.range n).map f).zip ((List.range n).map g) = (List.range n).map fun i => (f i, g i) := by
+  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
+  simp
+
+/-- Node `z` of the climb from `v` at the index `s` over the siblings `sib`. -/
+def climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UInt8) (s : ℕ)
+    (sib : ℕ → List UInt8) : ℕ → List UInt8
+  | 0 => v
+  | z + 1 => Id.run (node (z + 1) (s / 2 ^ (z + 1))
+      (if s / 2 ^ z % 2 = 0 then climbAt node v s sib z ++ sib z else sib z ++ climbAt node v s sib z))
+
+/-- **A climb reaches its last node.** -/
+theorem climb_climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UInt8) (s : ℕ)
+    (sib : ℕ → List UInt8) (n : ℕ) :
+    Id.run (climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
+  climb_of_nodes (cur := climbAt node v s sib) n fun _ _ => rfl
 
 end
 end LeanVM.Guest.B1.Sig

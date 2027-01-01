@@ -62,7 +62,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 variable {rd : Reader}
 
 theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «da_pad_loop0» (x :: ps) []) :
-    (∀ N roots nb, ps = [N, roots, nb] → ReadsAt rd (roots * nb ^ 3 * x ^ 3) (digestOdd daPadRoot)) ∧
+    (∀ N roots nb, ps = [N, roots, nb] → ReadsAt rd (roots * nb ^ 3 * x ^ 3) (digestCells1 daPadRoot)) ∧
       (x * gen + ps.headD 0 ≠ 0 → coreProgram.Rel rd fn_idx% «da_pad_loop0» (x * gen :: ps) []) := by
   have hok := padL_ok
   simp only [Bool.and_eq_true, decide_eq_true_eq, padLOk] at hok
@@ -91,7 +91,7 @@ theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «da_pad
 /-- **`da_pad`'s run** at `gap = g^d`: the padding blobs `j < d`. -/
 theorem pad_sound {roots nb : E} {d : ℕ} (hd : d < ordG)
     (hrel : coreProgram.Rel rd fn_idx% «da_pad» [roots, nb, gen ^ d] []) :
-    ∀ j < d, ReadsAt rd (roots * nb ^ 3 * (gen ^ j) ^ 3) (digestOdd daPadRoot) := by
+    ∀ j < d, ReadsAt rd (roots * nb ^ 3 * (gen ^ j) ^ 3) (digestCells1 daPadRoot) := by
   revert hrel
   rw [rel_iff_fnSem find_da_pad]
   vc [word_one]
@@ -200,7 +200,7 @@ returned words are the cells of a root and a challenge `z` that `dvWit σ Vm` op
 theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "tabs"))))
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify») False (fun rs => rs = rets)) :
-    ∃ (root : LeanPcs.Digest320) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestOdd root ++ [z] := by
+    ∃ (root : LeanPcs.Digest320) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells1 root ++ [z] := by
   have hok := dv_ok
   unfold dvOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -254,7 +254,8 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
     refine Eq.trans ?_ (blob i hi).2.2.1
     refine Finset.sum_congr rfl fun h hh => ?_
     rw [hsP i h hi (Finset.mem_range.mp hh), dvSyms]
-  have hblob : ∀ i < r, ReadsAt rd (σ (.n (val% «da_verify» "roots")) * gen ^ (3 * i)) (digestOdd (blobLeaf r symsP i)) := by
+  have hblob : ∀ i < r, ReadsAt rd (σ (.n (val% «da_verify» "roots")) * gen ^ (3 * i))
+      (digestCells1 (blobLeaf r symsP i)) := by
     intro i hi
     have k := (L1 i hi).2
     have hroot := (blob i hi).2.2.2
@@ -267,13 +268,15 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
     simpa only [blobLeaf, hi, ite_true] using k
   -- the padding blobs
   have L20 : ∀ d < guest_const% DA_MAX_ROWS - r,
-      ReadsAt rd (σ (.n (val% «da_verify» "roots")) * σ (.n (val% «da_verify» "n_blob_g")) ^ 3 * (gen ^ d) ^ 3) (digestOdd daPadRoot) := by
+      ReadsAt rd (σ (.n (val% «da_verify» "roots")) * σ (.n (val% «da_verify» "n_blob_g")) ^ 3 * (gen ^ d) ^ 3)
+        (digestCells1 daPadRoot) := by
     have hrel := call_of_flat hall hpad
     simp only [List.map_cons, List.map_nil] at hrel
     rw [h2] at hrel
     exact pad_sound hg' hrel
   -- the tree over the blob roots
-  have hrt : [σ (.n (val% «da_verify» "r0")), σ (.n (val% «da_verify» "r1")), σ (.n (val% «da_verify» "r2"))] = digestOdd (daTree r (guest_const% DA_LOG_MAX_ROWS) symsP) := by
+  have hrt : [σ (.n (val% «da_verify» "r0")), σ (.n (val% «da_verify» "r1")), σ (.n (val% «da_verify» "r2"))] =
+      digestCells1 (daTree r (guest_const% DA_LOG_MAX_ROWS) symsP) := by
     have hrel := call_of_flat hall hdl
     simp only [List.map_cons, List.map_nil] at hrel
     refine levels_root_of (Or.inl rfl) (by norm_num) (gen_pow_eq_ofK _).symm hrel fun i hi => ?_
@@ -289,7 +292,7 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
     exact loadHolds_unique l (hcw r (by rw [maxRows_eq]; exact hr))
   -- the root: the tree's, hashed with the count's word
   have hroot : [σ (.n (val% «da_verify» "commitment[0]")), σ (.n (val% «da_verify» "commitment[1]")), σ (.n (val% «da_verify» "commitment[2]"))] =
-      digestOdd (daRoot r (guest_const% DA_LOG_MAX_ROWS) symsP) :=
+      digestCells1 (daRoot r (guest_const% DA_LOG_MAX_ROWS) symsP) :=
     commit_sound hph hat hrt (by rw [maxRows_eq]; exact hr) hcnt
   refine ⟨daRoot r (guest_const% DA_LOG_MAX_ROWS) symsP, z, ?_, ?_⟩
   · rw [dvWit, hrows]

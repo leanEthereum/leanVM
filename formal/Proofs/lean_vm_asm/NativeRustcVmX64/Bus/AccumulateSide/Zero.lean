@@ -13,7 +13,7 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Transcript NativeVm.Model NativeR
 
 private abbrev capDec : Sym := .bin .sub .W64 (.load 2 80 8) (.lit 1)
 private abbrev capTest : SBool :=
-  (SBool.cmp .ult .W64 capDec (.lit 55)).not.and (SBool.cmp .eq .W64 capDec (.lit 55)).not
+  (SBool.cmp .ult .W64 capDec (.lit 51)).not.and (SBool.cmp .eq .W64 capDec (.lit 51)).not
 private abbrev capRcx : Sym :=
   .ite (SBool.cmp .ult .W64 (Lw 56) (.load 2 80 8)).not (.load 2 80 8) (Lw 56)
 
@@ -34,7 +34,7 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b13Offset) ∧ TableAt h 0 st.data)
       ⟨m, Host.addrOf (k + b11Offset)⟩ := by
   let args := (rspOf m0 + 8#64, 80)
-  let side := (stackArg m0 1, 984)
+  let side := (stackArg m0 1, lit% busLayoutBytes)
   let e := envRo m0 m [args, side] 0
   have hwf : e.WFRo := wfRo h hf.fr.kept fun p hp' ↦ by
     rcases (show p = args ∨ p = side by simpa using hp') with rfl | rfl
@@ -47,10 +47,11 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
       change e.load 1 8 8 = stackArg m0 1 + BitVec.ofInt 64 0
       simpa only [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero] using hslarg, trivial⟩)
   have hlo := h.blen
-  have hhi : bl.length ≤ 56 := h.sl_size ▸ h.tb.1
+  have hhi : bl.length ≤ lit% maxBlocks := h.sl_size ▸ h.tb.1
   have hc : e.load 2 80 8 = BitVec.ofNat 64 bl.length := by
     rw [← h.sl_size]
-    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := 984) (by simp [off, side]) (by decide) h.tb.2
+    exact hf.load h noWrites_outs h.slIn (r := 2) (j := 0) (n' := lit% busLayoutBytes) (by simp [off, side])
+      (by decide) h.tb.2
   have ha : e.load 0 64 8 = BitVec.ofNat 64 bl.length :=
     (hf.hd.load (r := 0) (o := 64) (i := 0) (by decide)).trans (bv_eq h.count)
   have hdec : capDec.eval e = BitVec.ofNat 64 (bl.length - 1) := by
@@ -61,19 +62,19 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     rw [bvNat (by omega : bl.length < 2 ^ 64), bvNat (by omega : bl.length - 1 < 2 ^ 64)]
     rfl
   have hguard : capTest.eval e = false := by
-    change (!(CmpOp.apply .ult .W64 (capDec.eval e) 55#64) &&
-      !(CmpOp.apply .eq .W64 (capDec.eval e) 55#64)) = false
+    change (!(CmpOp.apply .ult .W64 (capDec.eval e) 51#64) &&
+      !(CmpOp.apply .eq .W64 (capDec.eval e) 51#64)) = false
     rw [hdec]
-    by_cases hlt : bl.length - 1 < 55
+    by_cases hlt : bl.length - 1 < 51
     · simp [CmpOp.apply, low_W64, BitVec.ult, bvNat (show bl.length - 1 < 2 ^ 64 by omega), hlt]
-    · rw [show bl.length - 1 = 55 by omega]; decide
+    · rw [show bl.length - 1 = 51 by omega]; decide
   have hstep : exec b11 slS = some (after b11 slS, .cond capTest ".LAccumulateSide_8") :=
     run_b11.trans (by rw [after_eq run_b11])
   refine St.run h (rest := [args, side]) (ret := 0) (vs := fun _ ↦ 0)
     (D' := frontDone) (o' := 8) rfl (infix_of b11_in_code (by simp [b11]) hp)
     hstep nofun hf.fr hf.same (hf.hd.reg0 (by decide) rfl) (by decide) hwf hm
     (by rw [after_eq run_b11]; decide +kernel) (by rw [after_eq run_b11]; decide +kernel)
-    (by decide) (by change trackOk [296, 80, 984] _ _ _ = true; rw [after_eq run_b11]; decide +kernel)
+    (by decide) (by change trackOk [296, 80, lit% busLayoutBytes] _ _ _ = true; rw [after_eq run_b11]; decide +kernel)
     fun st hmatch hpc hf' _ ↦ ?_
   change PcOk e (.cond capTest ".LAccumulateSide_8") (Host.addrOf (k + b11Offset + b11.length)) st at hpc
   simp only [PcOk, hguard, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b11_next] at hpc
@@ -125,10 +126,11 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     · exact hs.hd (Lw 120, 13) (by decide)
     · exact hs.hd (Lw 128, 5) (by decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) 7912#64) (e'.load 0 144 8) = _
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) (BitVec.ofNat 64 lit% formBufBytes))
+        (e'.load 0 144 8) = _
       rw [h16, h136]
       simp only [BinOp.apply, low_W64, ext_W64, TV, formSide, UInt64.toBitVec_ofBitVec, off]
-      rw [BitVec.add_comm, show formBufBytes = 7912 from rfl, BitVec.ofNat_mul]
+      rw [BitVec.add_comm, formBufBytes_eq, BitVec.ofNat_mul]
       simp [BitVec.mul_comm]
     · exact hs.hd (Lw 144, 1) (by decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)

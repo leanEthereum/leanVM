@@ -10,6 +10,10 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.LitRef
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
 import LeanVM.Guest.KernelLit
 public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.Lib
@@ -98,7 +102,7 @@ theorem packRunF_chain (R G1 G2 CH CL : ℕ → E) (Inv : ℕ → KeccakState �
 /-! ## A round -/
 
 /-- The rate values of a squeeze of two words read at `b + 1`, `b + 10` (their cells at `b + 7`,
-`b + 9`, `b + 16`, `b + 18`), the zeros `z … z + 3` past them. -/
+`b + 9`, `b + 16`, `b + 18`), the padding run's zero `z` past them. -/
 def rate2 (b z : ℕ) : List V := rateIns 2 [.n (b + 7), .n (b + 9), .n (b + 16), .n (b + 18)] z
 
 /-- Round `q` reads its coordinate and two coefficients, then `pre` (the first round's loads through
@@ -107,7 +111,7 @@ the record's pointer and the padding run), permutes into the run from `c`, takes
 def packRoundT (pp cu pt : V) (q b c : ℕ) (pre : List Stmt) (cap : List V) (z : ℕ) (cl : V) :
     List Stmt :=
   [.atom (.load (.n b) pp q)] ⧺ fsNextT cu (2 * q) (b + 1) ⧺ fsNextT cu (2 * q + 1) (b + 10) ⧺
-    pre ⧺ [permA (rate2 b z ++ cap) (vRun c 13) z] ⧺ challengeT (.n c) (.n (c + 1)) (c + 13) ⧺
+    pre ⧺ [permA (rate2 b z ++ cap) (vRun c 13)] ⧺ challengeT (.n c) (.n (c + 1)) (c + 13) ⧺
   [.atom (.load (.n (c + 15)) pt q), .atom (.add (.n (c + 16)) (.n b) (.n (c + 15))),
     .atom (.mul (.n (c + 17)) (.n (c + 16)) (.n (b + 1))),
     .atom (.add (.n (c + 18)) cl (.n (c + 17))),
@@ -136,13 +140,13 @@ theorem fsNextT_facts {cu : V} {off b : ℕ} (H : ∀ a, Stmt.atom a ∈ fsNextT
   ((holds_fsNextT (C := fun _ _ _ ↦ True) cu off b True (fun _ ↦ False)).1
     ((holdsList_atoms (fsNextT_atoms cu off b) True _).2 ⟨H, trivial⟩)).1
 
-/-- **A squeeze of two packed words** on the zero cells and the capacity of `S`: the challenge
+/-- **A squeeze of two packed words** on the padding run's zero and the capacity of `S`: the challenge
 (`challengeT` on the run, at `d + 2`) is the squeeze's, the run is the state after. -/
 theorem sq2_run {b z c d : ℕ} {cap : List V} {S : KeccakState}
     (p1 : FsPackOk σ (.n (b + 1)) (b + 1 + 1) dsObserve)
-    (p2 : FsPackOk σ (.n (b + 10)) (b + 10 + 1) dsObserve) (hz : ∀ j < 4, σ (.n (z + j)) = 0)
+    (p2 : FsPackOk σ (.n (b + 10)) (b + 10 + 1) dsObserve) (hz : σ (.n z) = 0)
     (hc : CapV σ cap S)
-    (hk : (Atom.keccak (rate2 b z ++ cap ++ zeroSlots z) (vRun c 13) fsFlags).Holds rd σ)
+    (hk : (Atom.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags).Holds rd σ)
     (hch : ChallengeOk σ (.n c) (.n (c + 1)) d) :
     σ (.n (d + 2)) = ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))] dsObserve).squeeze.1 ∧
       RunOf σ (vRun c 13) ((⟨S, []⟩ : Fs).absorbAll [σ (.n (b + 1)), σ (.n (b + 10))]
@@ -152,20 +156,14 @@ theorem sq2_run {b z c d : ℕ} {cap : List V} {S : KeccakState}
       ⟨S, [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)]⟩ := by
     rw [absorbAll_short _ _ _ (by simp)]
     rfl
-  have h0 : σ (.n z) = 0 := hz 0 (by omega)
-  have h1 : σ (.n (z + 1)) = 0 := hz 1 (by omega)
-  have hcl := permV_cells (by simp [rate2, rateIns, hc.length]) ⟨h0, h1⟩ hk
+  have hcl := permV_cells (by simp [rate2, rateIns, hc.length]) hk
   have e1 := fsPackT_cells p1 (hcl _ (by simp [rate2, rateIns]))
   have e2 := fsPackT_cells p2 (hcl _ (by simp [rate2, rateIns]))
   simp only [Prod.ext_iff] at e1 e2
-  have h2 : σ (.n (z + 2)) = 0 := hz 2 (by omega)
-  have h3 : σ (.n (z + 3)) = 0 := hz 3 (by omega)
   have hr : (rate2 b z).map σ = rateOf [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)] := by
-    rw [rateOf_two]
-    simp only [rate2, rateIns, List.take, List.cons_append, List.nil_append, List.map_cons,
-      List.map_nil]
-    rw [← e1.1, ← e1.2, ← e2.1, ← e2.2, h0, h1, h2, h3]
-  have hrun := permV (s := ⟨S, _⟩) hr hc ⟨h0, h1⟩ hk
+    refine rateIns_words (ps := [(σ (.n (b + 1)), dsObserve), (σ (.n (b + 10)), dsObserve)]) (by simp) hz ?_
+    simp [pendCells, ← e1.1, ← e1.2, ← e2.1, ← e2.2]
+  have hrun := permV (s := ⟨S, _⟩) hr hc hk
   rw [habs]
   exact ⟨Tables.runOf_challenge hrun hch, hrun, rfl⟩
 
@@ -176,7 +174,7 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
     {cl : V} (H : ∀ a, Stmt.atom a ∈ packRoundT pp cu pt q b c pre cap z cl → a.Holds rd σ) :
     LoadHolds rd (σ pp) q (σ (.n b)) ∧ LoadHolds rd (σ cu) (2 * q) (σ (.n (b + 1))) ∧
       LoadHolds rd (σ cu) (2 * q + 1) (σ (.n (b + 10))) ∧ LoadHolds rd (σ pt) q (σ (.n (c + 15))) ∧
-      ((∀ j < 4, σ (.n (z + j)) = 0) → ∀ S, CapV σ cap S →
+      (σ (.n z) = 0 → ∀ S, CapV σ cap S →
         σ (.n (c + 15)) = (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).1 ∧
         σ (.n (c + 22)) =
           (eqRound ⟨S, []⟩ (σ (.n (b + 1))) (σ (.n (b + 10))) (σ (.n b)) (σ cl)).2.1 ∧
@@ -191,7 +189,7 @@ theorem packRound_run {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap : List
       (Or.inr ha)))))
   have mc : ∀ a, Stmt.atom a ∈ challengeT (.n c) (.n (c + 1)) (c + 13) → a.Holds rd σ := fun a ha ↦
     H a (by simp only [packRoundT, List.mem_append]; exact Or.inl (Or.inr ha))
-  have hk := H (.keccak (rate2 b z ++ cap ++ zeroSlots z) (vRun c 13) fsFlags) (by simp [packRoundT, permA])
+  have hk := H (.keccak (rate2 b z ++ cap) (vRun c 13) fsFlags) (by simp [packRoundT, permA])
   have l0 : LoadHolds rd (σ pp) q (σ (.n b)) := H (.load (.n b) pp q) (by simp [packRoundT])
   obtain ⟨l1, p1⟩ := fsNextT_facts m1
   obtain ⟨l2, p2⟩ := fsNextT_facts m2
@@ -234,6 +232,12 @@ the challenges at `pt` (`13`), the zeros `42`, `43`. -/
 def pkRound (q : ℕ) : List Stmt :=
   packRoundT (.n 9) (.n 15) (.n 13) q (pkB q) (pkC q) (pkPre q) (pkCap q) 42 (.n (pkCl q))
 
+/-- The first value of the run that the pack loop hands on, its eighth round's. -/
+def pkRunV : ℕ := valf% «keccak_layer» «_loop0» "run"
+
+/-- The first value of the remainder loop's run. -/
+def remRunV : ℕ := valf% «keccak_layer» «_loop1» "run"
+
 /-- The loop body's head (parameters `[xs, step_g, rounds, prev_point, point]`):
 `rd = rounds·x` (`5`), `pp = prev_point·x⁸` (`9`), `pt = point·x⁸` (`13`), the record read. -/
 def pk8Head : List Stmt :=
@@ -249,7 +253,7 @@ def pk8Rounds : List Stmt := ((List.range 8).map pkRound).flatten
 
 /-- The next record written (the last run's address), the counter's step. -/
 def pk8Tail : List Stmt :=
-  [addrT 363 (vRun 340 13), .atom (.load (.n 363) (.n 5) 1),
+  [addrT 363 (vRun lit% pkRunV 13), .atom (.load (.n 363) (.n 5) 1),
     .atom (.const (.n 364) (word 65536 0)),
     .atom (.mul (.n 365) (.n 15) (.n 364)), .atom (.load (.n 365) (.n 5) 12),
     .atom (.load (.n 362) (.n 5) 23),
@@ -272,9 +276,9 @@ def packRemPre : List Stmt :=
   [.atom (.mul (.n 5) (.n 2) (.n 0)), .atom (.mul (.n 6) (.n 3) (.n 0)),
     .atom (.load (.n 7) (.n 6) 0), .atom (.load (.n 8) (.n 5) 0), .atom (.load (.n 9) (.n 5) 11)] ⧺
     fsNextT (.n 9) 0 10 ⧺ fsNextT (.n 9) 1 19 ⧺ stLoadT (.n 8) 28 ⧺ padRunT 33 ⧺
-    [permA (rate2 9 34 ++ vRun 28 5) (vRun 38 13) 34] ⧺ challengeT (.n 38) (.n 39) 51 ⧺
+    [permA (rate2 9 34 ++ vRun 28 5) (vRun lit% remRunV 13)] ⧺ challengeT (.n lit% remRunV) (.n 39) 51 ⧺
     [.atom (.mul (.n 54) (.n 4) (.n 0)), .atom (.load (.n 53) (.n 54) 0),
-      .atom (.add (.n 55) (.n 7) (.n 53)), addrT 56 (vRun 38 13),
+      .atom (.add (.n 55) (.n 7) (.n 53)), addrT 56 (vRun lit% remRunV 13),
       .atom (.load (.n 56) (.n 5) 1),
       .atom (.const (.n 57) (word 4 0)), .atom (.mul (.n 58) (.n 9) (.n 57)),
       .atom (.load (.n 58) (.n 5) 12), .atom (.load (.n 59) (.n 5) 22),
@@ -313,16 +317,16 @@ open LeanVM.Guest.KernelLit in
 kernel_rfl packRem_body459 : (fn% «keccak_layer__L0_loop1»).body = packRemT
     fn_idx% «keccak_layer__L0_loop1»
 
-theorem find_pack8_456 : coreProgram.find? fn_idx% «keccak_layer__L1_loop0» = some
+theorem find_pack8_L1 : coreProgram.find? fn_idx% «keccak_layer__L1_loop0» = some
     fn% «keccak_layer__L1_loop0» :=
   find% «keccak_layer__L1_loop0»
-theorem find_packRem_457 : coreProgram.find? fn_idx% «keccak_layer__L1_loop1» = some
+theorem find_packRem_L1 : coreProgram.find? fn_idx% «keccak_layer__L1_loop1» = some
     fn% «keccak_layer__L1_loop1» :=
   find% «keccak_layer__L1_loop1»
-theorem find_pack8_458 : coreProgram.find? fn_idx% «keccak_layer__L0_loop0» = some
+theorem find_pack8_L0 : coreProgram.find? fn_idx% «keccak_layer__L0_loop0» = some
     fn% «keccak_layer__L0_loop0» :=
   find% «keccak_layer__L0_loop0»
-theorem find_packRem_459 : coreProgram.find? fn_idx% «keccak_layer__L0_loop1» = some
+theorem find_packRem_L0 : coreProgram.find? fn_idx% «keccak_layer__L0_loop1» = some
     fn% «keccak_layer__L0_loop1» :=
   find% «keccak_layer__L0_loop1»
 
@@ -333,15 +337,15 @@ theorem find_pack8 {first : ℕ} (hf : first < 2) :
     ∃ fn, coreProgram.find? (packLoopName first) = some fn ∧ fn.body = pack8T (packLoopName first) ∧
       fn.params = loopParams := by
   interval_cases first
-  · exact ⟨_, find_pack8_458, pack8_body458, rfl⟩
-  · exact ⟨_, find_pack8_456, pack8_body456, rfl⟩
+  · exact ⟨_, find_pack8_L0, pack8_body458, rfl⟩
+  · exact ⟨_, find_pack8_L1, pack8_body456, rfl⟩
 
 theorem find_packRem {first : ℕ} (hf : first < 2) :
     ∃ fn, coreProgram.find? (remLoopName first) = some fn ∧ fn.body = packRemT (remLoopName first) ∧
       fn.params = loopParams := by
   interval_cases first
-  · exact ⟨_, find_packRem_459, packRem_body459, rfl⟩
-  · exact ⟨_, find_packRem_457, packRem_body457, rfl⟩
+  · exact ⟨_, find_packRem_L0, packRem_body459, rfl⟩
+  · exact ⟨_, find_packRem_L1, packRem_body457, rfl⟩
 
 /-! ## The steps -/
 
@@ -366,8 +370,7 @@ challenge at `point·x`. -/
 abbrev PackRemStep (rd : Reader) (rec pp pt x : E) : Prop :=
   PackStep rd 1 (rec * x) (pp * x) (pt * x)
 
-theorem word_16 : word 16 0 = gen ^ 4 := by
-  rw [show (16 : ℕ) = 2 ^ 4 from rfl]; exact word_two_pow (by decide)
+theorem word_16 : word 16 0 = gen ^ 4 := word_two_pow (a := 4) (by decide)
 
 /-- Pairs read in order from `p`. -/
 theorem readsAt_pairs {p : E} : ∀ (ms : List (E × E)) (o : ℕ),
@@ -432,7 +435,7 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
   simp only [pk8Head, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, Atom.Holds,
     Stmt.atom.injEq, forall_eq] at HH
   have ⟨e5, e6, e7, e8, e9, e10, e11, e12, e13, L14, L15, L16⟩ := HH
-  have hA := HT (.frameAddr (.n 363) (vRun 340 13)) (by simp [pk8Tail, addrT])
+  have hA := HT (.frameAddr (.n 363) (vRun lit% pkRunV 13)) (by simp [pk8Tail, addrT])
   have S363 : LoadHolds rd (σ (.n 5)) 1 (σ (.n 363)) := HT (.load (.n 363) (.n 5) 1) (by simp [pk8Tail])
   have e364 : σ (.n 364) = word 65536 0 := HT (.const (.n 364) (word 65536 0)) (by simp [pk8Tail])
   have e365 : σ (.n 365) = σ (.n 15) * σ (.n 364) := HT (.mul (.n 365) (.n 15) (.n 364)) (by simp [pk8Tail])
@@ -443,8 +446,8 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
   have e368 : σ (.n 368) = σ (.n 367) + σ (.n 1) := HT (.add (.n 368) (.n 367) (.n 1)) (by simp [pk8Tail])
   have e369 : σ (.n 369) = word 2 0 := HT (.const (.n 369) (word 2 0)) (by simp [pk8Tail])
   have e370 : σ (.n 370) = σ (.n 0) * σ (.n 369) := HT (.mul (.n 370) (.n 0) (.n 369)) (by simp [pk8Tail])
-  have hz : ∀ j < 4, σ (.n (42 + j)) = 0 := fun j hj ↦ HR 0 (by omega) (.const (.n (42 + j)) 0)
-    (by interval_cases j <;> simp [pkRound, packRoundT, pkPre, padRunT])
+  have hz : σ (.n 42) = 0 :=
+    HR 0 (by omega) (.const (.n 42) 0) (by simp [pkRound, packRoundT, pkPre, padRunT])
   have hst : StLoadOk rd σ (.n 14) 36 := fun j hj ↦ by
     exact HR 0 (by omega) (.load (.n (36 + j)) (.n 14) (8 + j))
       (by interval_cases j <;> simp [pkRound, packRoundT, pkPre, stLoadT])
@@ -499,7 +502,7 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
       have := (F k hk).2.2.2.1
       rw [e13, hx12] at this
       simpa [CH] using this
-    · have hr : RunOf σ (vRun 340 13) S' := by simpa [Inv, pkC] using hS'
+    · have hr : RunOf σ (vRun lit% pkRunV 13) S' := by simpa [Inv, pkC] using hS'
       exact addrT_stateAt (by simp) hA hr
     · rw [← e5]
       refine ⟨S363, ?_, by simpa [CL, pkCl, pkC, krCap] using S362⟩
@@ -539,18 +542,17 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
   have n2 := fsNextT_facts (cu := .n 9) (off := 1) (b := 19) fun a ha ↦
     H a (by simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl
       (Or.inr ha))))))
-  have hch := challengeT_facts (s0 := .n 38) (s1 := .n 39) (b := 51) fun a ha ↦
+  have hch := challengeT_facts (s0 := .n lit% remRunV) (s1 := .n 39) (b := 51) fun a ha ↦
     H a (by simp only [packRemPre, List.mem_append]; exact Or.inl (Or.inr ha))
   have hst : StLoadOk rd σ (.n 8) 28 := fun j hj ↦ by
     exact H (.load (.n (28 + j)) (.n 8) (8 + j)) (by interval_cases j <;> simp [packRemPre, stLoadT])
-  have hz : ∀ j < 4, σ (.n (34 + j)) = 0 := fun j hj ↦ H (.const (.n (34 + j)) 0)
-    (by interval_cases j <;> simp [packRemPre, padRunT])
-  have hk := H (.keccak (rate2 9 34 ++ vRun 28 5 ++ zeroSlots 34) (vRun 38 13) fsFlags)
+  have hz : σ (.n 34) = 0 := H (.const (.n 34) 0) (by simp [packRemPre, padRunT])
+  have hk := H (.keccak (rate2 9 34 ++ vRun 28 5) (vRun lit% remRunV 13) fsFlags)
     (by simp [packRemPre, permA])
   have e54 : σ (.n 54) = σ (.n 4) * σ (.n 0) := H (.mul (.n 54) (.n 4) (.n 0)) (by simp [packRemPre])
   have L53 : LoadHolds rd (σ (.n 54)) 0 (σ (.n 53)) := H (.load (.n 53) (.n 54) 0) (by simp [packRemPre])
   have e55 : σ (.n 55) = σ (.n 7) + σ (.n 53) := H (.add (.n 55) (.n 7) (.n 53)) (by simp [packRemPre])
-  have hA := H (.frameAddr (.n 56) (vRun 38 13)) (by simp [packRemPre, addrT])
+  have hA := H (.frameAddr (.n 56) (vRun lit% remRunV 13)) (by simp [packRemPre, addrT])
   have L56 : LoadHolds rd (σ (.n 5)) 1 (σ (.n 56)) := H (.load (.n 56) (.n 5) 1) (by simp [packRemPre])
   have e57 : σ (.n 57) = word 4 0 := H (.const (.n 57) (word 4 0)) (by simp [packRemPre])
   have e58 : σ (.n 58) = σ (.n 9) * σ (.n 57) := H (.mul (.n 58) (.n 9) (.n 57)) (by simp [packRemPre])

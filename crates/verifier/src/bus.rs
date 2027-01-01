@@ -4,7 +4,7 @@ use crate::field::{E, K};
 use crate::hash::Digest;
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1, MEMORY_2,
-    MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
+    MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, gpow,
 };
 use crate::multilinear::{
     Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
@@ -109,24 +109,48 @@ impl ColumnClaim {
 }
 
 /// One bus tree: its blocks, their layout, its framework fingerprints, its tuple weights and its beta.
-type Side<'a> = (&'a [BusBlock], &'a BusLayout, Vec<E>, &'a [E], E);
+type Side<'a, 'b> = (&'a [BusBlock], &'b BusLayout, Vec<E>, &'b [E], E);
 
-pub struct BusResult {
+/// A table's share of one bus tree, a form of degree 2 over its columns: `Σ selector · (beta + Σ_slot weights[slot] ·
+/// coordinate_slot)` over its blocks, each a selector and the block's coordinates. It stays a list of the layout's
+/// forms: nothing is merged. The Lean transcription merges the blocks into one form (`blockForm`), of the same value.
+#[derive(Clone, Default)]
+pub struct TreeForm<'a> {
+    blocks: Vec<(E, &'a [Form])>,
+    weights: Vec<E>,
+    beta: E,
+}
+
+impl TreeForm<'_> {
+    /// The fingerprint of a block's coordinates on `row`.
+    fn fingerprint(&self, coordinates: &[Form], row: &[E]) -> E {
+        let values: Vec<E> = coordinates.iter().map(|c| c.evaluate(row)).collect();
+        self.beta + dot(&self.weights[..values.len()], &values)
+    }
+
+    fn evaluate(&self, row: &[E]) -> E {
+        (self.blocks.iter())
+            .map(|&(selector, coordinates)| selector * self.fingerprint(coordinates, row))
+            .sum()
+    }
+}
+
+pub struct BusResult<'a> {
     pub claims: Vec<ColumnClaim>,
     pub bytecode_point: Vec<E>, // the stacked bytecode's point: zeta's low coordinates, then the slot point
     pub bytecode_value: E,      // the value the proof claims there, checked last
     pub point: Vec<E>,          // the GKR point zeta, which the table sumcheck reuses
-    pub forms: Vec<Vec<Form>>,  // forms[table][tree]
+    pub forms: Vec<Vec<TreeForm<'a>>>, // forms[table][tree]
     pub totals: Vec<E>,         // what the tables owe each tree, derived
 }
 
 /// The bus, in the proof's order: the fingerprint `(weights, beta)`, the weight of tuple slot `x` being
 /// `eq(slot_point, x)`; the batched GKR; the framework blocks' committed columns at zeta; the bytecode's share.
-pub fn verify_bus_balance(
-    layout: &Layout,
+pub fn verify_bus_balance<'a>(
+    layout: &'a Layout,
     public_input: Digest,
     transcript: &mut Transcript,
-) -> Result<BusResult, VerifierError> {
+) -> Result<BusResult<'a>, VerifierError> {
     let framework_log_rows = framework_log_rows(layout.log_memory, layout.log_bytecode);
     let push_layout = bus_layout(&framework_log_rows, &layout.push);
     let pull_layout = bus_layout(&framework_log_rows, &layout.pull);
@@ -215,7 +239,7 @@ pub fn verify_bus_balance(
     ];
 
     let mut totals = Vec::new(); // what remains to be proven by the next table sumcheck
-    let mut forms = vec![vec![Form::default(); N_TREES]; layout.tables.len()];
+    let mut forms = vec![vec![TreeForm::default(); N_TREES]; layout.tables.len()];
     for (side, (blocks, side_layout, framework_fingerprints, side_weights, side_beta)) in sides.into_iter().enumerate()
     {
         let framework_selectors: Vec<E> = side_layout.framework.iter().map(|p| p.eq_above(&point)).collect();
@@ -225,16 +249,15 @@ pub fn verify_bus_balance(
         // A table's blocks stay symbolic: they accumulate into the form its sumcheck settles over its own columns.
         // That form is summed over the padding rows too, whose leaves hold 1 instead: the difference is public.
         let mut padding_rows = E::ZERO;
+        for form in forms.iter_mut().map(|table| &mut table[side]) {
+            (form.weights, form.beta) = (side_weights.to_vec(), side_beta);
+        }
         for (&selector, block) in table_selectors.iter().zip(blocks) {
             let form = &mut forms[block.owner][side];
-            let mut block_form = constant(side_beta);
-            for (slot, coordinate) in block.coordinates.iter().enumerate() {
-                block_form.add_scaled(coordinate, side_weights[slot]); // the fingerprint, one tuple slot at a time
-            }
-            form.add_scaled(&block_form, selector);
+            form.blocks.push((selector, &block.coordinates));
             let padding = &layout.tables[block.owner].padding;
             let weight = padding_weight(&point[..block.log_rows], block.rows);
-            padding_rows += selector * weight * (block_form.evaluate(padding) + E::ONE);
+            padding_rows += selector * weight * (form.fingerprint(&block.coordinates, padding) + E::ONE);
         }
         // The leaves outside every block hold 1.
         let ones_padding = framework_selectors.into_iter().chain(table_selectors).sum::<E>() + E::ONE;
@@ -257,7 +280,7 @@ pub type TableEvaluations = (Vec<E>, Vec<E>);
 pub fn table_sumcheck(
     tables: &[Table],
     table_log_heights: &[usize],
-    bus_forms: &[Vec<Form>],
+    bus_forms: &[Vec<TreeForm>],
     form_powers: &[E],
     equality_point: &[E],
     target: E,

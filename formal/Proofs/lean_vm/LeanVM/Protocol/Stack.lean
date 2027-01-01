@@ -217,18 +217,6 @@ def sliceLayout (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type} {
     simp only [Vector.cast_cast, Vector.cast_rfl]
     rw [eval₂Mle, eval₂Mle, slice_map, evalMle_append_boolVec]
 
-/-- A slice's cell `x` is the block's cell `x + slot · 2 ^ κ`, at the block's offset. -/
-theorem get_sliceLayout (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type}
-    {κ : ι → ℕ} (slot : ι → Fin (2 ^ k)) (h : ∀ c, B.size b = κ c + k) (q : Column μ) (c : ι)
-    (x : Fin (2 ^ κ c)) :
-    q.values.get (boolIndex ((B.sliceLayout hμ b k slot h).extend c (boolVec x))) =
-      q.values[(cubeIndex x (slot c)).val + B.offset b]'(by
-        have := B.offset_add_pow_le_total b
-        have h1 := (cubeIndex x (slot c)).isLt
-        have h2 : 2 ^ (κ c + k) = 2 ^ B.size b := by rw [h c]
-        omega) := by
-  simp only [sliceLayout, boolVec_append, boolVec_cast, get_extendPoint, Fin.val_cast]
-
 end Columns
 
 /-! ## The one-padded stack in characteristic two -/

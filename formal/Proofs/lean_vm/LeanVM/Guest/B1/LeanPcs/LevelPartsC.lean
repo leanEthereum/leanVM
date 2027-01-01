@@ -37,6 +37,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Whir (queryGrind AllOk StmtOk allOk_cons allOk_nil holdsList_flat
   gcInlineT_flat)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -162,20 +163,17 @@ theorem rcT_complete {κ : ℕ} (hlow : LowDef κ rd) {x b n e : ℕ} (hn : n �
 
 /-- The honest words of the pin of the root `r0`, `r1`, `r2`. -/
 def pinRun (r0 r1 r2 : E) : List E :=
-  [r0 * word 1 0 1 + r1 * word 0 1, word 1 0 1, r0 * word 1 0 1, word 0 1, r1 * word 0 1,
-    r0 * word 1 0 1 + r1 * word 0 1, r2]
+  [r0 + r1 * word 0 1, word 0 1, r1 * word 0 1, r0 + r1 * word 0 1, r2]
 
 /-- **The root's pin holds** where the record holds the root's two scalars, at a valuation holding
 the pin's honest words from the value `b` on. -/
 theorem pinT_complete {lv r0 r1 r2 b : ℕ} {a0 a1 a2 : E} (h0 : σ (.n r0) = a0)
     (h1 : σ (.n r1) = a1) (h2 : σ (.n r2) = a2) (h : RunIs σ b (pinRun a0 a1 a2))
-    (hLo : LoadHolds rd (σ (.n lv)) lvRootLo (a0 * y⁻¹ + a1 * y))
+    (hLo : LoadHolds rd (σ (.n lv)) lvRootLo (a0 + a1 * y))
     (hHi : LoadHolds rd (σ (.n lv)) lvRootHi a2) : AllOk C rd σ (pinT lv r0 r1 r2 b) := by
   simp only [pinT, allOk_cons, allOk_nil, and_true, StmtOk, Atom.Holds]
-  rw [h.head, h.get 1 rfl, h.get 2 rfl, h.get 3 rfl, h.get 4 rfl, h.get 5 rfl, h.get 6 rfl, h0,
-    h1, h2]
-  exact ⟨by rw [word_y_inv, word_y]; exact hLo, rfl, rfl, rfl, rfl, rfl, e_add_self _, hHi,
-    e_add_self _⟩
+  rw [h.head, h.get 1 rfl, h.get 2 rfl, h.get 3 rfl, h.get 4 rfl, h0, h1, h2]
+  exact ⟨by rw [word_y]; exact hLo, rfl, rfl, rfl, e_add_self _, hHi, e_add_self _⟩
 
 /-! ## Dispatches -/
 
@@ -229,25 +227,6 @@ theorem queryGrind_holds {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {o : 
 
 /-! ## The sponge's permutations -/
 
-/-- **A sponge permutation's atom holds** at a valuation whose thirteen read values hold the rate
-of the waiting scalars and the capacity of `S`, and whose output run holds the next state's
-cells. -/
-theorem permA_holds_of {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13) {z : ℕ}
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) {S : KeccakState} {pend : List (E × ℕ)}
-    (hin : ins.map σ = rateOf pend ++ capOf S) (hrun : RunOf σ outs (⟨S, pend⟩ : Fs).perm) :
-    (Atom.keccak (ins ++ zeroSlots z) outs fsFlags).Holds rd σ := by
-  refine (holds_keccak_permA hi ho hz).mpr ⟨fun k ↦ ?_, fun c ↦ ?_⟩
-  · have hmem : σ (ins[k.val]'(by omega)) ∈ ins.map σ :=
-      List.mem_map.mpr ⟨_, List.getElem_mem _, rfl⟩
-    rw [hin] at hmem
-    rcases List.mem_append.mp hmem with h | h
-    · exact Whir.rateOf_limb2 pend _ h
-    · exact Whir.capOf_limb2 S _ h
-  · rw [hin, permOf_carried]
-    have := hrun c.val c.isLt
-    rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
-      at this
-
 /-- **The address of a permutation's output run holds** at a pointer the memory holds as a run of
 the state the run's values hold. -/
 theorem addrT_holds_of {b o : ℕ} {S : KeccakState} {p : E} (hb : σ (.n b) = p)
@@ -279,12 +258,12 @@ theorem runOf_of_run {o : ℕ} {S : KeccakState} (h : RunIs σ o (cellsList S)) 
 /-- **A sponge permutation's atom holds** at a valuation whose eight rate values hold the rate of
 the waiting scalars, whose capacity run holds the capacity of `S` and whose output run the next
 state's cells. -/
-theorem permA_holds_runs {rate : List V} (hr : rate.length = 8) {c o z : ℕ}
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) {S : KeccakState} {pend : List (E × ℕ)}
+theorem permA_holds_runs {rate : List V} (hr : rate.length = 8) {c o : ℕ}
+    {S : KeccakState} {pend : List (E × ℕ)}
     (hrate : rate.map σ = rateOf pend) (hcap : RunIs σ c (capOf S))
     (hout : RunIs σ o (cellsList (⟨S, pend⟩ : Fs).perm)) :
-    (Atom.keccak ((rate ++ vRun c 5) ++ zeroSlots z) (vRun o 13) fsFlags).Holds rd σ := by
-  refine permA_holds_of (by simp [hr]) (by simp) hz ?_ (runOf_of_run hout)
+    (Atom.keccak (rate ++ vRun c 5) (vRun o 13) fsFlags).Holds rd σ := by
+  refine permA_holds_of (by simp [hr]) (by simp) ?_ (runOf_of_run hout)
   rw [List.map_append, hrate]
   exact congrArg (rateOf pend ++ ·) hcap.map_vRun
 

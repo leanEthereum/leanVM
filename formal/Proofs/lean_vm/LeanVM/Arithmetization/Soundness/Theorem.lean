@@ -33,7 +33,7 @@ and the guarantees of its pulls the two lookup theorems (`mem_channel_sound`,
 `bytecode_guarantee`): Clean's instantiated soundness theorem (`Soundness.Rows`) makes the row
 execute an instruction its bytecode read encodes, the program's at the row's counter
 (`opRecs_bc_sound`). A `KECCAK` row is a step as any other: its input is a function of the cells it
-reads and of its flags (`Soundness.KeccakRow`).
+reads and of its flags (`executeWith_keccak_of_row`).
 
 ## Wrong readings excluded
 

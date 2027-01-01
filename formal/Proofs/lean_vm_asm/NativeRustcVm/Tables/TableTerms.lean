@@ -11,7 +11,7 @@ public import NativeRustcVm.Sumcheck.RoundPoly
 # `table_terms`: the model's side
 
 `TABLES` as words (`tablesWords`, four per table: opcode, width, padding span), each table's
-width the model's (`tw_width`); the widths at most `137`. The model's rows (`rowsL`) and its fold
+width the model's (`tw_width`); the widths at most `191`. The model's rows (`rowsL`) and its fold
 over the first `i` (`preRun`): over `i + 1` from `i` (`preRun_succ`), one table (`step_run`), the
 whole run as the fold over the six rows (`run_full`). The elements a slice's prefix reads
 (`ewsOf_take`).
@@ -61,7 +61,7 @@ theorem tw_width {i : Nat} (hi : i < 6) :
   rw [NativeVm.Math.Tables.tablesW_width hi]
   interval_cases i <;> decide +kernel
 
-theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ 137 := by
+theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ lit% widthCap := by
   rw [NativeVm.Math.Tables.tablesW_width hi]
   interval_cases i <;> decide
 

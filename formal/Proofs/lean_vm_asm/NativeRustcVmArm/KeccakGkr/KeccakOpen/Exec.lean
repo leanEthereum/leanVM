@@ -23,7 +23,7 @@ def loadCommittedPair := (b1.drop 2).take 1
 def loadClaimLast := (b1.drop 3).take 4
 def loadCommittedLast := b1.drop 7
 
-def outS : SState := init [(448, true), (8, false)] (.ptr 0 0) [(.X23, .ptr 1 0)]
+def outS : SState := init [(448, true), (8, false)] (.ptr 0 0) [(.X22, .ptr 1 0)]
 
 def claimS (o : Nat) : SState :=
   init [(448, true), (1144, false)] (.ptr 0 0) [] [] [] [(.load 0 o 8, (1, 0))]
@@ -52,17 +52,7 @@ sym_block e13 := exec b13 regsS
 sym_block e14 := exec b14 bodyS
 sym_block e15 := exec b15 regsS
 sym_block e16 := exec b16 bodyS
-sym_block e35 := exec b35 regsS
-sym_block e36 := exec b36 bodyS
-sym_block e37 := exec b37 (claimS 136)
+sym_block e37 := exec b37 regsS
 sym_block e38 := exec b38 bodyS
-sym_block e39 := exec b39 bodyS
-sym_block e40 := exec b40 bodyS
-sym_block e41 := exec b41 bodyS
-sym_block e42 := exec b42 bodyS
-sym_block e43 := exec b43 bodyS
-sym_block e44 := exec b44 bodyS
-sym_block e45 := exec b45 bodyS
-sym_block e46 := exec b46 bodyS
 
 end NativeRustcVmArm.KeccakGkr.KeccakOpen

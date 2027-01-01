@@ -21,6 +21,7 @@ import LeanVM.Core.Value.KeccakLayout
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.ValRef
+public import LeanVM.Guest.KernelLit
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
@@ -34,16 +35,18 @@ words of those it stores into, as the body's own values (`table_rows`, `kappa_ba
 `idx_tab`, the ring map's challenges, `c_table`, the deferred claim's cells), the slot weights' tree
 `fp_tree` (`eqtree`'s levels, the equality kernels of the slot point's prefixes), the three frame runs,
 the callees'
-powers of `g` (the rate, the memory's log, the stack's log, the bus depth) and the zero top limbs of
-the words the permutations read that no earlier atom computes (`vsKecBase`).
+powers of `g` (the rate, the memory's log, the stack's log, the bus depth) and what makes the words the
+permutations read that no earlier atom computes `KECCAK` cells (`VsKecOk`).
 
 `vsSidePieces`: the atoms of the body whose side condition is not automatic, but the `KECCAK`s;
-`vs_sideHolds` proves each (the `eqtree`'s by `eqtree_complete`), and each `KECCAK` from its zero
-value slots. `vs_dispOk`: the two
+`vs_sideHolds` proves each (the `eqtree`'s by `eqtree_complete`), and each `KECCAK` from the cells it
+reads. `vs_dispOk`: the two
 dispatches' selectors. `vs_bodyHolds`: the whole body holds under the trivial call relation.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
@@ -55,54 +58,66 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- Slot challenge `i`'s value: the out-of-domain value's permutation's challenge, then the three
 squeezes'. -/
-def vsBcpV (i : ℕ) : ℕ := if i = 0 then 397 else 420 + 16 * (i - 1)
+def vsBcpV (i : ℕ) : ℕ := if i = 0 then v% "slot_ch[0]" else v% "slot_ch[1]" + 16 * (i - 1)
 
 /-- The slot point's challenges' values. -/
 def vsBcpL (σ : Val) : List E := (List.range busBits).map fun i ↦ σ (.n (vsBcpV i))
 
 /-- `c_table`'s word `j = 8 p + b`'s value. -/
-def vsCtabV (j : ℕ) : ℕ := if j / 8 = 0 then 852 + 64 * (j % 8) else 852 + 64 * (j % 8) + 9 * (j / 8)
+def vsCtabV (j : ℕ) : ℕ := if j / 8 = 0 then v% "c_term[0]" + 64 * (j % 8) else v% "c_term[0]" + 64 * (j % 8) + 9 *
+    (j / 8)
 
 /-- The packed words' hinted limbs: the eight announced words', the out-of-domain value's. -/
-def vsPkV (k : ℕ) : ℕ := if k < 8 then vsRB k + 3 else 371
+def vsPkV (k : ℕ) : ℕ := if k < 8 then vsRB k + 3 else v% "x@11_hi"
 
 /-- The products whose limb each hint reads. -/
-def vsPkX (k : ℕ) : ℕ := if k < 8 then vsRB k + 2 else 370
+def vsPkX (k : ℕ) : ℕ := if k < 8 then vsRB k + 2 else v% "x@11~1"
+
+/-- The positions of the hints. -/
+kernel_lit compiled vsPkPosL : List ℕ := (List.range 9).map fun k ↦
+  vsCPre.findIdx (stmtEqb (.atom (.hint (.limbs (.n (vsPkX k)) [.n (vsPkV k)]))))
 
 /-- The position of hint `k`. -/
-def vsPkPos (k : ℕ) : ℕ := [13, 23, 34, 45, 57, 68, 79, 90, 333].getD k 0
+def vsPkPos (k : ℕ) : ℕ := vsPkPosL.getD k 0
 
-def vsSPw : List Atom := (List.range 11).map fun k ↦ .load (.n (vsWv k)) (.n (val% «verify_sub» "stream")) k
-def vsSProws : List Atom := (List.range 6).map fun i ↦ .load (.n (vsWv (i + 1))) (.n (val% «verify_sub» "table_rows")) i
-def vsSPquot : List Atom := [.mul (.n (val% «verify_sub» "rate_sel~0")) (.n (val% «verify_sub» "rate_sel")) (.n (val% «verify_sub» "rate_sel~1")), .mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1"))]
+def vsSPw : List Atom := (List.range 11).map fun k ↦ .load (.n (vsWv k)) (.n v% "stream") k
+def vsSProws : List Atom := (List.range 6).map fun i ↦ .load (.n (vsWv (i + 1))) (.n v% "table_rows") i
+def vsSPquot : List Atom := [.mul (.n v% "rate_sel~0") (.n v% "rate_sel") (.n v% "rate_sel~1"),
+    .mul (.n v% "g_log_mem") (.n v% "s17#2") (.n v% "s17#1")]
 def vsSPrng : List Atom :=
-  [.rangeCheck (.n (val% «verify_sub» "rate_sel")) (.n (val% «verify_sub» "s13#1")) (.n (val% «verify_sub» "s13#2")) (.n (val% «verify_sub» "s13#3")) (.n (val% «verify_sub» "s13#0")), .rangeCheck (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s16#1")) (.n (val% «verify_sub» "s16#2")) (.n (val% «verify_sub» "s16#3")) (.n (val% «verify_sub» "s16#0")),
-    .rangeCheck (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#3")) (.n (val% «verify_sub» "s17#4")) (.n (val% «verify_sub» "s17#5")) (.n (val% «verify_sub» "s17#0")), .rangeCheck (.n (val% «verify_sub» "size_sel")) (.n (val% «verify_sub» "s37#1")) (.n (val% «verify_sub» "s37#2")) (.n (val% «verify_sub» "s37#3")) (.n (val% «verify_sub» "s37#0")),
-    .rangeCheck (.n (val% «verify_sub» "s45#2")) (.n (val% «verify_sub» "s45#3")) (.n (val% «verify_sub» "s45#4")) (.n (val% «verify_sub» "s45#5")) (.n (val% «verify_sub» "s45#0"))]
-def vsSPdims0 : List Atom := [.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0]
-def vsSPdims : List Atom := .load (.n (val% «verify_sub» "tau_keccak_g")) (.n (val% «verify_sub» "dims_g")) 6 :: (List.range 6).map fun t ↦ .load (.n ((val% «verify_sub» "kb[2]") + t)) (.n (val% «verify_sub» "dims_g")) (1 + t)
-def vsSPkb : List Atom := (List.range 8).map fun i ↦ .load (.n ((val% «verify_sub» "kb[0]") + i)) (.n (val% «verify_sub» "kappa_base")) i
+  [.rangeCheck (.n v% "rate_sel") (.n v% "s13#1") (.n v% "s13#2") (.n v% "s13#3") (.n v% "s13#0"),
+    .rangeCheck (.n v% "g_log_mem") (.n v% "s16#1") (.n v% "s16#2") (.n v% "s16#3") (.n v% "s16#0"),
+    .rangeCheck (.n v% "s17#2") (.n v% "s17#3") (.n v% "s17#4") (.n v% "s17#5") (.n v% "s17#0"),
+    .rangeCheck (.n v% "size_sel") (.n v% "s37#1") (.n v% "s37#2") (.n v% "s37#3") (.n v% "s37#0"),
+    .rangeCheck (.n v% "s45#2") (.n v% "s45#3") (.n v% "s45#4") (.n v% "s45#5") (.n v% "s45#0")]
+def vsSPdims0 : List Atom := [.load (.n v% "g_log_mem") (.n v% "dims_g") 0]
+def vsSPdims : List Atom := .load (.n v% "tau_keccak_g") (.n v% "dims_g") 6 :: (List.range 6).map fun t ↦ .load
+    (.n (v% "kb[2]" + t)) (.n v% "dims_g") (1 + t)
+def vsSPkb : List Atom := (List.range 8).map fun i ↦ .load (.n (v% "kb[0]" + i)) (.n v% "kappa_base") i
 def vsSPpush : List Atom :=
   (List.range nPush).map fun b ↦ .load (.n (vsPushD b)) (.n (vsPushP b)) (Tables.blockKappaAdj b)
-def vsSPbcp : List Atom := (List.range busBits).map fun i ↦ .load (.n (vsBcpV i)) (.n (val% «verify_sub» "bc_point")) i
+def vsSPbcp : List Atom := (List.range busBits).map fun i ↦ .load (.n (vsBcpV i)) (.n v% "bc_point") i
 /-- The slot weights' `eqtree` (`vsFpwT`): `bc_point` read, `fp_tree` written and read. -/
 def vsSPtree : List Atom :=
-  (eqtreeT (.n (val% «verify_sub» "bc_point")) (.n (val% «verify_sub» "fp_tree")) 0 454 busBits).filterMap
+  (eqtreeT (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0" busBits).filterMap
     fun | .atom a => some a | _ => none
-def vsSPst1 : List Atom := (List.range 5).map fun j ↦ .load (.n ((val% «verify_sub» "s44.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + j)) (.n (val% «verify_sub» "fs0@1")) (8 + j)
-def vsSPst2 : List Atom := (List.range 5).map fun j ↦ .load (.n ((val% «verify_sub» "s70.u1.s0.i0:squeeze.s0.i0:fs_perm.s1.t.s0#0") + j)) (.n (val% «verify_sub» "sp")) (8 + j)
-def vsSPidx : List Atom := (List.range 34).map fun t ↦ .load (.n ((val% «verify_sub» "s57.u0.s0#0") + t)) (.n (val% «verify_sub» "idx_tab")) t
-def vsSPmaps : List Atom := (List.range 16).map fun i ↦ .load (.n (vsCh i)) (.n (val% «verify_sub» "map_challenges")) i
-def vsSPctab : List Atom := (List.range 64).map fun j ↦ .load (.n (vsCtabV j)) (.n (val% «verify_sub» "c_table")) j
+def vsSPst1 : List Atom := (List.range 5).map fun j ↦ .load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j)
+def vsSPst2 : List Atom := (List.range 5).map fun j ↦ .load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j)
+def vsSPidx : List Atom := (List.range 34).map fun t ↦ .load (.n (v% "idx[0]" + t)) (.n v% "idx_tab") t
+def vsSPmaps : List Atom := (List.range 16).map fun i ↦ .load (.n (vsCh i)) (.n v% "map_challenges") i
+def vsSPctab : List Atom := (List.range 64).map fun j ↦ .load (.n (vsCtabV j)) (.n v% "c_table") j
 def vsSPlam : List Atom :=
-  (List.range vsBatched).map fun i ↦ .load (.n (1381 + 4 * i)) (.n (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2
-def vsSPz : List Atom := (List.range 19).map fun k ↦ .load (.n ((val% «verify_sub» "s83.u0.s0#0") + k)) (.n (val% «verify_sub» "zeta")) k
-def vsSPal : List Atom := (List.range 4).map fun k ↦ .load (.n ((val% «verify_sub» "s84.u0.s0#0") + k)) (.n (val% «verify_sub» "bc_point")) k
+  (List.range vsBatched).map fun i ↦ .load (.n (v% "lam_claim[0]" + 4 * i)) (.n (vsClaimAt (vsKept i)).1)
+      (vsClaimAt (vsKept i)).2
+def vsSPz : List Atom := (List.range 19).map fun k ↦ .load (.n (v% "zeta_word[0]" + k)) (.n v% "zeta") k
+def vsSPal : List Atom := (List.range 4).map fun k ↦ .load (.n (v% "bc_word[0]" + k)) (.n v% "bc_point") k
 def vsSPout : List Atom :=
-  (List.range 19).map (fun k ↦ .load (.n ((val% «verify_sub» "s83.u0.s0#0") + k)) (.n (val% «verify_sub» "defer_out")) k) ++
-    (List.range 4).map (fun k ↦ .load (.n ((val% «verify_sub» "s84.u0.s0#0") + k)) (.n (val% «verify_sub» "defer_out")) (19 + k)) ++ [.load (.n (val% «verify_sub» "bc_value")) (.n (val% «verify_sub» "defer_out")) 23]
+  (List.range 19).map (fun k ↦ .load (.n (v% "zeta_word[0]" + k)) (.n v% "defer_out") k) ++
+    (List.range 4).map (fun k ↦ .load (.n (v% "bc_word[0]" + k)) (.n v% "defer_out") (19 + k)) ++
+        [.load (.n v% "bc_value") (.n v% "defer_out") 23]
 def vsSPfa : List Atom :=
-  [.frameAddr (.n (val% «verify_sub» "fs0@1~1")) (vRun 349 13), .frameAddr (.n (val% «verify_sub» "fs0@2~4")) (vRun 508 13), .frameAddr (.n (val% «verify_sub» "sumcheck_target~1")) (vRun 1365 13)]
+  [.frameAddr (.n v% "fs0@1~1") (vRun v% "ood_run" 13), .frameAddr (.n v% "fs0@2~4") (vRun v% "beta_run" 13),
+    .frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 13)]
 def vsSPpk : List Atom := (List.range 9).map fun k ↦ .assertInK (.n (vsPkV k)) (.n (vsPkV k))
 
 /-- The atoms of the body needing a side condition, piece by piece, but the `KECCAK`s. -/
@@ -163,15 +178,15 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   hr4 : rate ≤ 4
   hlm1 : 1 ≤ logMem
   hlm30 : logMem ≤ 30
-  h112 : w 112 = gen ^ rate
-  h120 : w 120 = gen ^ logMem
+  h112 : w v% "rate_sel~0" = gen ^ rate
+  h120 : w v% "g_log_mem" = gen ^ logMem
   /-- `dims_g`, `kappa_base`, the push blocks' squares. -/
   hsW : List E
   hsWl : hsW.length = 6
-  hdims : ReadsAt rd (w 119) (w 120 :: hsW)
-  hkb : ReadsAt rd (w 131) (1 :: w 120 :: hsW)
+  hdims : ReadsAt rd (w v% "dims_g") (w v% "g_log_mem" :: hsW)
+  hkb : ReadsAt rd (w v% "kappa_base") (1 :: w v% "g_log_mem" :: hsW)
   hpush : ∀ b < nPush, ∃ v, LoadHolds rd
-    (args.getD 4 0 * (1 :: w 120 :: hsW).getD (Tables.blockKappaSrc.getD b 0) 0) (Tables.blockKappaAdj b) v
+    (args.getD 4 0 * (1 :: w v% "g_log_mem" :: hsW).getD (Tables.blockKappaSrc.getD b 0) 0) (Tables.blockKappaAdj b) v
   /-- The `KECCAK` table's height's word is in `K` (the point-copy loop's condition). -/
   hτK : IsInK (hsW.getD 5 0)
   /-- The stack's log and the bus depth, as `log2_ceil_in_the_exponent` returns them. -/
@@ -181,35 +196,35 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   hm32 : m ≤ 32
   hd20 : 20 ≤ d
   hd33 : d ≤ 33
-  h339 : w 342 = gen ^ m
-  h316 : w 319 = gen ^ d
+  h339 : w v% "gmv" = gen ^ m
+  h316 : w v% "g_bus_mu" = gen ^ d
   /-- The three frame runs: the out-of-domain permutation, the bus challenges' state, the batching
   squeeze's permutation. -/
-  hfr1 : ReadsAt rd (w 366) ((List.range 13).map fun k ↦ vsσ rd w args (.n ((val% «verify_sub» "nxt[0]@3") + k)))
-  hfr2 : ReadsAt rd (w 524) ((List.range 13).map fun k ↦ vsσ rd w args (.n ((val% «verify_sub» "nxt[0]@8") + k)))
-  hfr3 : ReadsAt rd (w (val% «verify_sub» "sumcheck_target~1")) ((List.range 13).map fun k ↦ vsσ rd w args (.n ((val% «verify_sub» "nxt[0]@24") + k)))
+  hfr1 : ReadsAt rd (w v% "fs0@1~1") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "ood_run" + k)))
+  hfr2 : ReadsAt rd (w v% "fs0@2~4") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "beta_run" + k)))
+  hfr3 : ReadsAt rd (w v% "sumcheck_target~1") ((List.range 13).map fun k ↦ vsσ rd w args (.n (v% "lambda_run" + k)))
   /-- `bc_point`, the slot weights' tree `fp_tree` (level `t` the equality kernel of the slot point's
   first `t` coordinates); the capacities of the states `squeeze_point_from` and `verify_keccak`
   return. -/
-  hbcp : ReadsAt rd (w 404) (vsBcpL (vsσ rd w args))
+  hbcp : ReadsAt rd (w v% "bc_point") (vsBcpL (vsσ rd w args))
   htree : ∀ t, 1 ≤ t → t ≤ busBits → ∀ i < 2 ^ t,
-    LoadHolds rd (w 453) (2 ^ t - 2 + i) ((eqKernel ((vsBcpL (vsσ rd w args)).take t)).getD i 0)
-  hst1 : ∀ j < 5, ∃ v, LoadHolds rd (w 367) (8 + j) v ∧ v.limb 2 = 0
-  hst2 : ∀ j < 5, ∃ v, LoadHolds rd (w 586) (8 + j) v ∧ v.limb 2 = 0
+    LoadHolds rd (w v% "fp_tree") (2 ^ t - 2 + i) ((eqKernel ((vsBcpL (vsσ rd w args)).take t)).getD i 0)
+  hst1 : ∃ T, PtrAt rd (w v% "fs0@1") T
+  hst2 : ∃ T, PtrAt rd (w v% "sp") T
   /-- `idx_tab`, the ring map's challenges and `c_table`. -/
-  hidx : ReadsAt rd (w 531) ((List.range 34).map fun t ↦ word (vsIdxWords.getD t 0) 0)
-  hmaps : ReadsAt rd (w 850) ((List.range 16).map fun i ↦ vsσ rd w args (.n (vsCh i)))
-  hct : ReadsAt rd (w 851) ((List.range 64).map fun j ↦ vsσ rd w args (.n (vsCtabV j)))
+  hidx : ReadsAt rd (w v% "idx_tab") ((List.range 34).map fun t ↦ word (vsIdxWords.getD t 0) 0)
+  hmaps : ReadsAt rd (w v% "map_challenges") ((List.range 16).map fun i ↦ vsσ rd w args (.n (vsCh i)))
+  hct : ReadsAt rd (w v% "c_table") ((List.range 64).map fun j ↦ vsσ rd w args (.n (vsCtabV j)))
   /-- The batched claims' values. -/
   hcl : ∀ i < vsBatched, ∃ v, LoadHolds rd (w (vsClaimAt (vsKept i)).1) (vsClaimAt (vsKept i)).2 v
   /-- `zeta`, `bc_point` and the deferred claim's cells. -/
   zs : List E
   hzl : 19 ≤ zs.length
-  hz : ReadsAt rd (w 320) zs
+  hz : ReadsAt rd (w v% "zeta") zs
   al : List E
   hall : al.length = 4
-  hal : ReadsAt rd (w 404) al
-  hout : ReadsAt rd (args.getD 5 0) (zs.take 19 ++ al ++ [w 571])
+  hal : ReadsAt rd (w v% "bc_point") al
+  hout : ReadsAt rd (args.getD 5 0) (zs.take 19 ++ al ++ [w v% "bc_value"])
 
 /-! ## Helpers -/
 
@@ -285,14 +300,14 @@ local notation "ς" => vsσ rd w args
 
 /-- `kb` in the frame: `1`, `g^logMem`, `dims_g[1 .. 6]`. -/
 theorem vs_kbV (D : VsSecData rd w args) :
-    ∀ i < 8, ς (.n ((val% «verify_sub» "kb[0]") + i)) = (1 :: w 120 :: D.hsW).getD i 0 := by
+    ∀ i < 8, ς (.n (v% "kb[0]" + i)) = (1 :: w v% "g_log_mem" :: D.hsW).getD i 0 := by
   obtain ⟨-, -, -, -, -, -, -, -, h132, h133, h134⟩ :=
     vs_sizesV (rd := rd) (w := w) D.hl D.hr1 D.hlm1 D.h112 D.h120
   intro i hi
   rcases i with _ | _ | t
   · exact h132
   · rw [h133, D.h120]; rfl
-  · rw [show 132 + (t + 2) = 134 + t by omega, h134 t (by omega)]
+  · rw [show v% "kb[0]" + (t + 2) = v% "kb[2]" + t by omega, h134 t (by omega)]
     rw [Digest.rdAt_of_load (vs_rdg D.hdims (k := 1 + t) (by simp [D.hsWl]; omega))]
     simp only [List.getD_cons_succ, show 1 + t = t + 1 by omega]
 
@@ -322,17 +337,17 @@ theorem vsSP_fresh_holds (D : VsSecData rd w args) :
     exact vs_ld_new hg hS (v := v) (by rw [vs_pushP D.hl hb, vs_kbV D _ (hsrc b hb), vs_p4 D.hl]; exact hv)
   · obtain ⟨j, hj, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at hj
-    obtain ⟨v, hv, -⟩ := D.hst1 j hj
-    exact vs_ld_new hg hS (v := v) (by rw [pw (by decide)]; exact hv)
+    obtain ⟨T, hT⟩ := D.hst1
+    exact vs_ld_new hg hS (by rw [pw (by decide)]; exact hT j hj)
   · obtain ⟨j, hj, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at hj
-    obtain ⟨v, hv, -⟩ := D.hst2 j hj
-    exact vs_ld_new hg hS (v := v) (by rw [pw (by decide)]; exact hv)
+    obtain ⟨T, hT⟩ := D.hst2
+    exact vs_ld_new hg hS (by rw [pw (by decide)]; exact hT j hj)
   · obtain ⟨i, hi, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at hi
     obtain ⟨v, hv⟩ := D.hcl i hi
     have hp : (vsClaimAt (vsKept i)).1 ∈ vsWVars := by
-      have e : (vsClaimAt (vsKept i)).1 = 573 ∨ (vsClaimAt (vsKept i)).1 = 6 := by
+      have e : (vsClaimAt (vsKept i)).1 = v% "col_eval_words" ∨ (vsClaimAt (vsKept i)).1 = 6 := by
         unfold vsClaimAt; split_ifs <;> simp
       rcases e with e | e <;> rw [e] <;> decide
     exact vs_ld_new hg hS (v := v) (by rw [pw hp]; exact hv)
@@ -364,8 +379,8 @@ theorem vsSP_store_holds (D : VsSecData rd w args) :
     exact vs_storeF (f := vsBcpV) (by rw [pw (by decide)]; exact D.hbcp) hi
   · obtain ⟨t, ht, rfl⟩ := List.mem_map.1 ha
     rw [List.mem_range] at ht
-    have hc : ∀ t < 34, stmtsEqb [vsConst (532 + t) (word (vsIdxWords.getD t 0) 0)]
-        ((vsCPre.drop (465 + 2 * t)).take 1) = true := by decide +kernel
+    have hc : ∀ t < 34, stmtsEqb [vsConst (v% "idx[0]" + t) (word (vsIdxWords.getD t 0) 0)]
+        ((vsCPre.drop (pos% «verify_sub» "idx[0]" + 2 * t)).take 1) = true := by decide +kernel
     have e := vsg_const (vs_goodL (rd := rd) (w := w) D.hl (hc t ht) _ List.mem_cons_self)
     have hr := vs_rdg D.hidx (k := t) (by simp; omega)
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range ht, Option.map_some,
@@ -378,7 +393,7 @@ theorem vsSP_store_holds (D : VsSecData rd w args) :
     rw [List.mem_range] at hj
     exact vs_storeF (by rw [pw (by decide)]; exact D.hct) hj
 
-theorem vs_outLen (D : VsSecData rd w args) : (D.zs.take 19 ++ D.al ++ [w 571]).length = 24 := by
+theorem vs_outLen (D : VsSecData rd w args) : (D.zs.take 19 ++ D.al ++ [w v% "bc_value"]).length = 24 := by
   have := D.hzl; have := D.hall
   simp; omega
 
@@ -403,7 +418,7 @@ theorem vsSPout_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPout, a.Holds rd 
     rwa [List.getD_append _ _ _ _ (by rw [List.length_append, List.length_take]; omega),
       List.getD_append_right _ _ _ _ (by rw [List.length_take]; omega),
       show 19 + k - (D.zs.take 19).length = k by rw [List.length_take]; omega] at hr
-  · refine vs_ld_store (vs_w D.hl (a := 571) (by decide)) ?_
+  · refine vs_ld_store (vs_w D.hl (a := v% "bc_value") (by decide)) ?_
     have hr := vs_rdg D.hout (k := 23) (by rw [vs_outLen]; omega)
     rw [h5]
     rwa [List.getD_append_right _ _ _ _ (by rw [List.length_append, List.length_take]; omega),
@@ -465,109 +480,110 @@ theorem vsSPpk_holds (hl : args.length = 6) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ 
 /-- The words the permutations read that no earlier atom computes: the digests' halves, the announced
 words' and the out-of-domain value's packed cells, the root's halves, the two loaded states' cells. -/
 def vsKecBase : List ℕ :=
-  [0, 1, 2, 3, 33, 42, 51, 60, 82, 91, 100, 109, 334, 337, 374, 377, 378, 379, 380, 381, 590, 591, 592,
-    593, 594]
+  List.range 4 ++ (List.range 9).map (vsPkX · + 4) ++ [vsWv 8, vsWv 9] ++
+    (List.range 5).map (v% "value_cap" + ·) ++ (List.range 5).map (v% "map_cap" + ·)
 
-/-- **Every permutation of the body reads `vsKecBase` or what earlier atoms compute from it.** -/
-theorem vs_kecChain : kecChainB 8 vsKecBase (atomsL vsCPre) = true := by decide +kernel
+/-- The ninth words the permutations read that no earlier permutation writes: the padding run's zero, the
+first cells of the two loaded states. -/
+def vsKecBase8 : List ℕ :=
+  [v% "zero", v% "value_cap",
+    v% "map_cap"]
 
-/-- **Every `KECCAK` of the body holds** once `vsKecBase`'s words are `KECCAK` cells: the evaluator
-computes each permutation's outputs, which are cells in turn. -/
-theorem vs_keccakHolds (hl : args.length = 6) (hb : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0)
+/-- `vsKecBase`'s words are `KECCAK` cells and `vsKecBase8`'s hold eight bytes. -/
+def VsKecOk (σ : Val) : Prop :=
+  (∀ v ∈ vsKecBase, (σ (.n v)).limb 2 = 0) ∧ ∀ v ∈ vsKecBase8, (σ (.n v)).limb 1 = 0
+
+/-- **Every permutation of the body reads `vsKecBase` or what earlier atoms compute from it**, and as its
+ninth word one of `vsKecBase8` or an earlier permutation's. -/
+theorem vs_kecChain : kecChainB vsKecBase vsKecBase8 (atomsL vsCPre) = true := by decide +kernel
+
+/-- **Every `KECCAK` of the body holds** once the words read first are cells (`VsKecOk`): the evaluator
+computes each permutation's outputs, which are a state's cells in turn. -/
+theorem vs_keccakHolds (hl : args.length = 6) (hb : VsKecOk ς)
     {ins outs : List V} {f : KeccakFlags} (hs : Stmt.atom (.keccak ins outs f) ∈ vsCPre) :
     (Atom.keccak ins outs f).Holds rd ς :=
-  kecChain_holds (S := vsSL) (w := w) (fun _ ↦ rfl) (vs_zero hl) _ _ vs_kecChain hb
+  kecChain_holds (S := vsSL) (w := w) (fun _ ↦ rfl) _ _ _ vs_kecChain hb.1 hb.2
     (fun _ ha ↦ vs_goodS hl (mem_atomsL.1 ha)) ins outs f (mem_atomsL.2 hs)
 
-/-- The positions of the packed words' `fs_pack` blocks. -/
-def vsPackPos (k : ℕ) : ℕ := [11, 21, 32, 43, 55, 66, 77, 88, 331].getD k 0
+/-- The position of packed word `k`'s `fs_pack` block, two statements before its hint. -/
+def vsPackPos (k : ℕ) : ℕ := vsPkPos k - 2
 
 theorem vs_packAt : ∀ k < 9, stmtsEqb (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1) dsObserve)
     ((vsCPre.drop (vsPackPos k)).take (fsPackT (.n (vsPkX k - 2)) (vsPkX k - 1) dsObserve).length) = true ∧
     vsPkX k - 2 < vsPkX k - 1 := by decide +kernel
 
-theorem vs_st1At : ∀ j < 5, stmtsEqb [vsLd (377 + j) 367 (8 + j)] ((vsCPre.drop (340 + j)).take 1) = true ∧
-    Atom.load (.n ((val% «verify_sub» "s44.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + j)) (.n (val% «verify_sub» "fs0@1")) (8 + j) ∉ vsSL := by decide +kernel
+theorem vs_st1At : ∀ j < 5, stmtsEqb [vsLd (v% "value_cap" + j) v% "fs0@1" (8 + j)]
+    ((vsCPre.drop (pos% «verify_sub» "value_cap" + j)).take 1) = true ∧
+    Atom.load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j) ∉ vsSL := by decide +kernel
 
-theorem vs_st2At : ∀ j < 5, stmtsEqb [vsLd (590 + j) 586 (8 + j)] ((vsCPre.drop (550 + j)).take 1) = true ∧
-    Atom.load (.n ((val% «verify_sub» "s70.u1.s0.i0:squeeze.s0.i0:fs_perm.s1.t.s0#0") + j)) (.n (val% «verify_sub» "sp")) (8 + j) ∉ vsSL := by decide +kernel
+theorem vs_st2At : ∀ j < 5, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
+    ((vsCPre.drop (pos% «verify_sub» "map_cap" + j)).take 1) = true ∧
+    Atom.load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j) ∉ vsSL := by decide +kernel
 
-/-- **`vsKecBase`'s words are `KECCAK` cells** on the honest valuation, from the digests' halves, the
+/-- **The words the permutations read first are cells** on the honest valuation, from the digests' halves, the
 root's halves and the loaded states' cells. -/
 theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0)
     (h8 : ∃ v, LoadHolds rd (w 25) 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd (w 25) 9 v ∧ v.limb 2 = 0)
-    (hst1 : ∀ j < 5, ∃ v, LoadHolds rd (w 367) (8 + j) v ∧ v.limb 2 = 0)
-    (hst2 : ∀ j < 5, ∃ v, LoadHolds rd (w 586) (8 + j) v ∧ v.limb 2 = 0) :
-    ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
+    (hst1 : ∃ T, PtrAt rd (w v% "fs0@1") T) (hst2 : ∃ T, PtrAt rd (w v% "sp") T) : VsKecOk ς := by
+  obtain ⟨T1, hT1⟩ := hst1
+  obtain ⟨T2, hT2⟩ := hst2
   have hpk : ∀ k < 9, (ς (.n (vsPkX k + 4))).limb 2 = 0 := fun k hk ↦ by
     obtain ⟨h1, h2⟩ := vs_packAt k hk
     have hk2 : 2 ≤ vsPkX k := by unfold vsPkX vsRB; split_ifs <;> omega
     have := (fsPack_cells_limb2 h2 (vs_goodL (rd := rd) (w := w) hl h1)).1
     rwa [show vsPkX k - 1 + 5 = vsPkX k + 4 by omega] at this
-  have hst : ∀ {p b n j : ℕ}, j < 5 → (∃ v, LoadHolds rd (w p) (8 + j) v ∧ v.limb 2 = 0) →
+  have hcap : ∀ (T : KeccakState), ∀ j < 5, ((capOf T).getD j 0).limb 2 = 0 := fun T j hj ↦ by
+    rw [List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
+    exact capOf_limb2 T _ (List.getElem_mem _)
+  have hst : ∀ {p b n j : ℕ} {T : KeccakState}, j < 5 → PtrAt rd (w p) T →
       p ∈ vsWVars → stmtsEqb [vsLd (b + j) p (8 + j)] ((vsCPre.drop n).take 1) = true →
-      Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → (ς (.n (b + j))).limb 2 = 0 := by
-    intro p b n j hj ⟨v, hv, hz⟩ hw hpos hS
-    rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, Digest.rdAt_of_load hv]
-    exact hz
-  have h1 : ∀ j < 5, (ς (.n ((val% «verify_sub» "s44.i0:squeeze.s0.i0:fs_perm.s2.t.s0#0") + j))).limb 2 = 0 := fun j hj ↦
-    hst hj (hst1 j hj) (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
-  have h2 : ∀ j < 5, (ς (.n ((val% «verify_sub» "s70.u1.s0.i0:squeeze.s0.i0:fs_perm.s1.t.s0#0") + j))).limb 2 = 0 := fun j hj ↦
-    hst hj (hst2 j hj) (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
+      Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → ς (.n (b + j)) = (capOf T).getD j 0 := by
+    intro p b n j T hj hT hw hpos hS
+    rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, Digest.rdAt_of_load (hT j hj)]
+  have h1 : ∀ j < 5, ς (.n (v% "value_cap" + j)) = (capOf T1).getD j 0 := fun j hj ↦
+    hst hj hT1 (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
+  have h2 : ∀ j < 5, ς (.n (v% "map_cap" + j)) = (capOf T2).getD j 0 := fun j hj ↦
+    hst hj hT2 (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
   have hr : ∀ k, k = 8 ∨ k = 9 → (ς (.n (vsWv k))).limb 2 = 0 := by
     rintro k (rfl | rfl)
     · obtain ⟨v, hv, hz⟩ := h8; rw [vs_ws hl (by omega), Digest.rdAt_of_load hv]; exact hz
     · obtain ⟨v, hv, hz⟩ := h9; rw [vs_ws hl (by omega), Digest.rdAt_of_load hv]; exact hz
   have ha : ∀ i < 4, (ς (.n i)).limb 2 = 0 := fun i hi ↦ by
     rw [vsC_param hl (by omega)]; exact hargs i hi
-  intro v hv
-  simp only [vsKecBase, List.mem_cons, List.not_mem_nil, or_false] at hv
-  rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact ha 0 (by omega)
-  · exact ha 1 (by omega)
-  · exact ha 2 (by omega)
-  · exact ha 3 (by omega)
-  · exact hpk 0 (by omega)
-  · exact hpk 1 (by omega)
-  · exact hpk 2 (by omega)
-  · exact hpk 3 (by omega)
-  · exact hpk 4 (by omega)
-  · exact hpk 5 (by omega)
-  · exact hpk 6 (by omega)
-  · exact hpk 7 (by omega)
+  refine ⟨fun v hv ↦ ?_, fun v hv ↦ ?_⟩
+  swap
+  · simp only [vsKecBase8, List.mem_cons, List.not_mem_nil, or_false] at hv
+    rcases hv with rfl | rfl | rfl
+    · rw [vs_zero hl]; exact limb_zero 1
+    · exact congrArg (E.limb · 1) (h1 0 (by omega))
+    · exact congrArg (E.limb · 1) (h2 0 (by omega))
+  simp only [vsKecBase, List.mem_append, List.mem_map, List.mem_range, List.mem_cons, List.not_mem_nil, or_false] at hv
+  rcases hv with (((hv | ⟨k, hk, rfl⟩) | rfl | rfl) | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩
+  · exact ha v hv
+  · exact hpk k hk
   · exact hr 8 (Or.inl rfl)
   · exact hr 9 (Or.inr rfl)
-  · exact hpk 8 (by omega)
-  · exact h1 0 (by omega)
-  · exact h1 1 (by omega)
-  · exact h1 2 (by omega)
-  · exact h1 3 (by omega)
-  · exact h1 4 (by omega)
-  · exact h2 0 (by omega)
-  · exact h2 1 (by omega)
-  · exact h2 2 (by omega)
-  · exact h2 3 (by omega)
-  · exact h2 4 (by omega)
+  · exact (congrArg (E.limb · 2) (h1 j hj)).trans (hcap _ j hj)
+  · exact (congrArg (E.limb · 2) (h2 j hj)).trans (hcap _ j hj)
 
-/-- **`vsKecBase`'s words are `KECCAK` cells** on the honest valuation of `VsSecData`. -/
-theorem vs_base (D : VsSecData rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 :=
+/-- **The words the permutations read first are cells** on the honest valuation of `VsSecData`. -/
+theorem vs_base (D : VsSecData rd w args) : VsKecOk ς :=
   vs_baseOf D.hl D.hargs ⟨_, D.hws 8 (by omega), D.hroot.1⟩ ⟨_, D.hws 9 (by omega), D.hroot.2⟩ D.hst1 D.hst2
 
 /-- `vsFpwT`'s `eqtree` in the body. -/
-private theorem vs_treeAt : stmtsEqb (eqtreeT (.n (val% «verify_sub» "bc_point")) (.n (val% «verify_sub» "fp_tree")) 0 454 busBits)
+private theorem vs_treeAt : stmtsEqb (eqtreeT (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0" busBits)
     ((vsCPre.drop (pos% «verify_sub» "fp_tree" + 1)).take
-      (eqtreeT (.n (val% «verify_sub» "bc_point")) (.n (val% «verify_sub» "fp_tree")) 0 454 busBits).length) = true := by
+      (eqtreeT (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0" busBits).length) = true := by
   decide +kernel
 
-private theorem vs_treeReads : ∀ a ∈ eqtreeReads (.n (val% «verify_sub» "bc_point")) (.n (val% «verify_sub» "fp_tree")) 0 454
+private theorem vs_treeReads : ∀ a ∈ eqtreeReads (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0"
     busBits, a ∉ vsSL := by decide +kernel
 
 /-- **The slot weights' `eqtree` holds**, from `bc_point`'s words and `fp_tree`'s levels. -/
 theorem vsSPtree_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPtree, a.Holds rd ς := by
   have pw : ∀ {p : ℕ}, p ∈ vsWVars → ς (.n p) = w p := fun h ↦ vs_w D.hl h
   have hT : Stmt.HoldsList (fun _ _ _ ↦ True) rd ς
-      (eqtreeT (.n (val% «verify_sub» "bc_point")) (.n (val% «verify_sub» "fp_tree")) 0 454 busBits) True
+      (eqtreeT (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0" busBits) True
         (fun _ ↦ True) :=
     eqtree_complete (by decide) (fun s hs ↦ vs_goodS D.hl (vs_mem_slice vs_treeAt hs)) vs_treeReads
       (rs := vsBcpL ς) (by simp [vsBcpL]) (fun t ht ↦ by
@@ -581,7 +597,6 @@ theorem vsSPtree_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPtree, a.Holds r
   | atom b => cases hsa; exact hA _ hs
   | _ => cases hsa
 
-set_option maxRecDepth 8000 in
 /-- **Every atom needing a side condition holds.** -/
 theorem vs_sideHolds (D : VsSecData rd w args) :
     ∀ a, Stmt.atom a ∈ vsCPre → needsSide a = true → a.Holds rd ς := by
@@ -623,7 +638,7 @@ def vsDispOf : Stmt → Option (V × ℕ)
   | .dispatch x fs _ _ => some (x, fs.length)
   | _ => none
 
-theorem vs_disps : vsCPre.filterMap vsDispOf = [(.n (val% «verify_sub» "size_sel"), 13), (.n (val% «verify_sub» "size_sel"), 13)] := by
+theorem vs_disps : vsCPre.filterMap vsDispOf = [(.n v% "size_sel", 13), (.n v% "size_sel", 13)] := by
   decide +kernel
 
 /-- A conditional call's condition. -/
@@ -631,7 +646,7 @@ def vsCondOf : Stmt → Option V
   | .callIf c _ _ => some c
   | _ => none
 
-theorem vs_conds : vsCPre.filterMap vsCondOf = [.n (val% «verify_sub» "s63#1")] := by decide +kernel
+theorem vs_conds : vsCPre.filterMap vsCondOf = [.n v% "s63#1"] := by decide +kernel
 
 /-- **The dispatches' indices**: `g^(m - 20)`, twice. -/
 theorem vs_dispIdx (D : VsSecData rd w args) : ∀ x fs as rs, Stmt.dispatch x fs as rs ∈ vsCPre →

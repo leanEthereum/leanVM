@@ -63,7 +63,8 @@ also requires a reference function without calls; `Map.checkC` accepts calls.
 
 **The map is inferred** (`infer`) by the same walk, unverified: a wrong map fails the check. A
 hinted value is named where a command first reads it, after later values (a value a `ret` reads
-first is not named, and the inferred map fails). A function's module computes the map at
+first is not named, and the inferred map fails); the high half of a cell two blocks share, where the product that ties
+it to the cell reads it. A function's module computes the map at
 elaboration (`LeanVM.Guest.Ref.Elab`) and the kernel checks it (`Map.check_sem_iff`); `Linked`
 infers it in the kernel too, which suits small functions only (naming a value late rewrites the
 entries after it).
@@ -311,11 +312,11 @@ theorem Map.define_def (m : Map X) (K : Nat) (d : V) (t : Tm X) : m.define K d t
   cases vEqb d (.n d.idx) <;> cases (m.h d).eqb t <;> rfl
 
 /-- What a `keccak` of 64 bytes reads after its four message cells: the padding's `0x01`, zeros,
-the last rate byte's `0x80`, the zero capacity and the zero slots (`hash2Ins`). -/
+the last rate byte's `0x80` and the zero capacity (`hash2Ins`). -/
 def pad64 : List (Tm X) :=
   [.const (word 1 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
     .const (word 9223372036854775808 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
-    .const (word 0 0), .const (word 0 0), .const (word 0 0), .const (word 0 0), .const (word 0 0)]
+    .const (word 0 0)]
 
 /-- Define `d` as `t`; or, `d` known or an owner, answer the command `a == t'` with `a` its term
 and `t'` the term `t`. -/
@@ -624,8 +625,19 @@ def Acc.assign [Coded X] (a : Acc X) (d : V) (t : Tm X) (rs : List (Cmd X)) :
 def Acc.atom [Coded X] (a : Acc X) : Atom → List (Cmd X) → Acc X × List (Cmd X)
   | .const d c, rs => a.assign d (.const c) rs
   | .copy d s, rs => a.assign d (a.h s) rs
-  | .add d x y, rs => a.assign d (.add (a.h x) (a.h y)) rs
-  | .mul d x y, rs => a.assign d (.mul (a.h x) (a.h y)) rs
+  | .add d x y, rs =>
+      -- a shared cell's halves, hinted, are first read by the atoms of the command that ties them to it (`splitCmds`),
+      -- the low one by its sum
+      let a := match rs with
+        | .eq _ (.add t (.mul _ _)) :: _ => bif d.idx.blt a.n then a.name x t else a
+        | _ => a
+      a.assign d (.add (a.h x) (a.h y)) rs
+  | .mul d x y, rs =>
+      -- the high one by its product
+      let a := match rs with
+        | .eq _ (.add _ (.mul _ t)) :: _ => a.name y t
+        | _ => a
+      a.assign d (.mul (a.h x) (a.h y)) rs
   | .load d _ _, .load td _ _ :: rs => (a.name d td, rs)
   | .touch t p, .load td tp _ :: rs => ((a.name t td).name p tp, rs)
   | .keccak _ [o0, o1] _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
@@ -678,7 +690,7 @@ def LinkedC [Coded X] (f : Fn) (r : Func X) : Bool := (infer f r).checkC f r
 
 /-! ## One `KECCAK` of 64 bytes -/
 
-/-- **A `KECCAK` of four cells, the 64-byte padding, the zero capacity and the zero slots, into two
+/-- **A `KECCAK` of four cells, the 64-byte padding and the zero capacity, into two
 cells**, is `Cmd.hash2`'s relation. -/
 theorem keccak_pair_iff {rd : Reader} {σ : Val} {ins : List V} {o0 o1 : V} {a0 a1 b0 b1 : E}
     (hins : ins.map σ = hash2Ins a0 a1 b0 b1) :
@@ -1178,8 +1190,8 @@ private theorem Map.dispArms_bwd {ρ : X → E} {K : Nat} {args rets : List V} :
       exact ⟨by simpa using hj', hc⟩
 
 omit [DecidableEq X] in
-/-- The words of a `KECCAK` of four cells, the 64-byte padding, the zero capacity and the zero
-slots into two, split. -/
+/-- The words of a `KECCAK` of four cells, the 64-byte padding and the zero capacity into two,
+split. -/
 private theorem pair_words {ins : List V} {o0 o1 : V} {f : V → E} {l0 l1 r0 r1 t0 t1 : Tm X}
     {ρ : X → E}
     (e : (ins ++ [o0, o1]).map f = ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]).map (Tm.eval ρ)) :

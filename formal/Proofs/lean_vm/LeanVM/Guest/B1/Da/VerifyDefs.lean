@@ -31,7 +31,7 @@ the column's offsets), the blobs (`da_verify_loop0`: `da_verify_blob` on the wei
 `roots·x³`), the padding blobs (`da_pad`, whose loop `da_pad_loop0` writes `DA_PAD_BLOB` at
 `roots·n_blob³·x³`), the tree over the `DA_MAX_ROWS` blob roots (`dlTop`), and its root hashed with
 the count's word, read at `tabs·n_blob` (`commitOk`; the hash's cells,
-`digestOdd_count`).
+`digestCells1_count`).
 -/
 
 namespace LeanVM.Guest.B1.Da
@@ -85,47 +85,46 @@ def dpadBody : List Stmt :=
 def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g"), .n (val% «da_pad» "gap_g")]) && stmtsEqb fn.body dpadBody
 
 /-- The constants the commitment's block holds after the tree root and the count: the zero cell,
-`0x1F`, two zero cells, the rate's last bit, then the zero capacity and slots. -/
+`0x1F`, two zero cells, the rate's last bit, then the zero capacity. -/
 def commitTail : List (ℕ × ℕ) :=
-  [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0),
-    (0, 0), (0, 0)]
+  [(0, 0), (31, 0), (0, 0), (0, 0), (0, 9223372036854775808), (0, 0), (0, 0), (0, 0), (0, 0)]
 
-/-- A `KECCAK` in the odd layout, writing its state, that reads `r0, r1, r2, n` then `commitTail`
+/-- A `KECCAK` in layout `1`, writing its state, that reads `r0, r1, r2, n` then `commitTail`
 and writes `o0, o1, o2` first. -/
 def commitOk (atoms : List Atom) (r0 r1 r2 n o0 o1 o2 : V) : Bool :=
   atoms.any fun
     | .keccak ins outs f =>
-      decide (ins.take 4 = [r0, r1, r2, n]) && decide (ins.length = 17) && decide (outs.take 3 = [o0, o1, o2]) &&
-      decide (f.val = false) && decide (f.place = none) && f.state && f.odd && f.outOdd &&
+      decide (ins.take 4 = [r0, r1, r2, n]) && decide (ins.length = 13) && decide (outs.take 3 = [o0, o1, o2]) &&
+      decide (f = LeanPcs.shFlagsL) &&
       ((ins.drop 4).zip commitTail).all fun p => atoms.any (isConstAt p.1 p.2.1 p.2.2)
     | _ => false
 
-/-- **The root's hash with the count**, in the odd layout: the first three cells of `countBlock`
+/-- **The root's hash with the count**, in layout `1`: the first three cells of `countBlock`
 permuted. -/
-theorem digestOdd_count (t : LeanPcs.Digest320) {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
-    digestOdd (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) =
+theorem digestCells1_count (t : LeanPcs.Digest320) {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
+    digestCells1 (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) =
       [cellsOfState (keccakF1600 (countBlock t r)) true 0, cellsOfState (keccakF1600 (countBlock t r)) true 1,
         cellsOfState (keccakF1600 (countBlock t r)) true 2] := by
   rw [shake_count t hr]
   generalize keccakF1600 (countBlock t r) = S
-  exact LeanPcs.digestOdd_digest320Of_cells S
+  exact LeanPcs.digestCells1_digest320Of_cells S
 
 /-- **The commitment**: on a tree root's cells and the count's, the cells written are the root's
 hash with the count. -/
 theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0 o1 o2 : V}
     (h : commitOk atoms r0 r1 r2 n o0 o1 o2 = true) (hat : ∀ x ∈ atoms, x.Holds rd σ)
-    {t : LeanPcs.Digest320} (ht : [σ r0, σ r1, σ r2] = digestOdd t) {r : ℕ} (hr : r ≤ LeanDa.maxRows)
+    {t : LeanPcs.Digest320} (ht : [σ r0, σ r1, σ r2] = digestCells1 t) {r : ℕ} (hr : r ≤ LeanDa.maxRows)
     (hn : σ n = word r 0) :
     [σ o0, σ o1, σ o2] =
-      digestOdd (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) := by
+      digestCells1 (LeanDa.shakeOver keccakF1600 (LeanPcs.digestBytes t ++ LeanDa.countBytes r)) := by
   obtain ⟨a, ha, h⟩ := List.any_eq_true.mp h
   have hH := hat a ha
   cases a with
   | keccak ins outs f =>
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨h4, hlen⟩, ho⟩, hv⟩, hp⟩, hs⟩, hodd⟩, hout⟩, htail⟩ := h
+    obtain ⟨⟨⟨⟨h4, hlen⟩, ho⟩, rfl⟩, htail⟩ := h
     have htl : (ins.drop 4).map σ = commitTail.map fun c => word c.1 c.2 := by
-      have hl : (ins.drop 4).length = 13 := by rw [List.length_drop, hlen]
+      have hl : (ins.drop 4).length = 9 := by rw [List.length_drop, hlen]
       refine List.ext_getElem (by rw [List.length_map, List.length_map, hl]; rfl) fun i h1 h2 => ?_
       rw [List.length_map] at h1 h2
       have hm : ((ins.drop 4)[i], commitTail[i]) ∈ (ins.drop 4).zip commitTail :=
@@ -140,12 +139,12 @@ theorem commit_sound {rd : Reader} {σ : Val} {atoms : List Atom} {r0 r1 r2 n o0
       rw [countCells, ← ht]
       simp [commitTail, word_zero, LeanPcs.word_padLo, ← LeanPcs.word_closeHi]
     obtain ⟨-, -, hK⟩ := hH
-    have hw := hK.out_plain hv
-    rw [hins, hodd, stateOfCells_countCells] at hw
+    have hw := hK.out_cells (odd := true) rfl
+    rw [hins, stateOfCells_countCells] at hw
     have hc : ∀ j : Fin 13, (([o0, o1, o2] ++ outs.drop 3).map σ).getD j 0 =
         cellsOfState (keccakF1600 (countBlock t r)) true j := fun j => by
-      rw [← ho, List.take_append_drop, hw.cell_all hp hs j, hout]
-    rw [digestOdd_count t hr, ← hc 0, ← hc 1, ← hc 2]
+      rw [← ho, List.take_append_drop, hw.cell_all (odd := true) rfl j]
+    rw [digestCells1_count t hr, ← hc 0, ← hc 1, ← hc 2]
     rfl
   | _ => simp at h
 

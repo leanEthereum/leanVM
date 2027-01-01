@@ -157,10 +157,16 @@ theorem snσ (ρ : SnName → E) :
     by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl,
     by kernel_rfl, by kernel_rfl⟩
 
-/-- `lean_pcs_statement` pops nothing and is exact on every valid tree. -/
-theorem sn_static : NoWitG fn_idx% «lean_pcs_statement» ∧ ExactOk fn_idx% «lean_pcs_statement» :=
-  ⟨noWitG_of_callee (j := idx% «verify_lean_pcs_statement») (by decide +kernel),
-    .free (exactFreeG_of_callee (j := idx% «verify_lean_pcs_statement») (by decide +kernel))⟩
+/-- `lean_pcs_statement` pops nothing. -/
+theorem sn_noWit : NoWitG fn_idx% «lean_pcs_statement» :=
+  noWitG_of_callee (j := idx% «verify_lean_pcs_statement») (by decide +kernel)
+
+/-- `lean_pcs_statement`'s own computed hints are pinned. -/
+theorem sn_pin : Stmt.blockPinOk isComputed pinsAll [] (fn% «lean_pcs_statement»).body = true := by decide +kernel
+
+/-- `lean_pcs_pack` is exact on every valid tree. -/
+theorem pack_exact : ExactWhen fn_idx% «lean_pcs_pack» fun _ _ ↦ True :=
+  exactWhen_of_free (exactFreeG_of_callee (j := idx% «lean_pcs_statement») (by decide +kernel))
 
 /-! ## `lean_pcs_statement`, placed -/
 
@@ -181,9 +187,9 @@ noncomputable def snKids (hashes : List Bytes) (hlE c : ℕ) : List Kid :=
       [gen ^ c, gen ^ (statementWhole hashes.length / 2), gen ^ statementSel hashes.length,
         statementPad hashes.length],
       [(c, statementCells hashes)],
-      Returns [cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 0,
-        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 1,
-        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 2]⟩]
+      Returns [cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 0,
+        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 1,
+        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 2]⟩]
 
 /-- **`lean_pcs_statement` is complete, placed**, by a tree that pops nothing and is exact: for `k`
 hashes of `40` bytes, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, their lanes at `g^hlE` and the statement's
@@ -210,15 +216,15 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
     simp only [statementWhole, leanPcsMaxBlockPairs]; omega
   rw [← hashLanes_words] at hhl
   rw [slotCells_eq] at hslot
-  set d0 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 0
-  set d1 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 1
-  set d2 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 2
+  set d0 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 0
+  set d1 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 1
+  set d2 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) 2
   have key := completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) (find% «lean_pcs_statement»)
     sn_not_loop 16 Lin [gen ^ hlE, gen ^ slotE, gen ^ (k - 1)] [] (pre := snSel (k - 1)) (vs := [])
     hflat haddrs [leanPcsStmtMsg] (fun _ ↦ [statementCells hashes])
     (fun _ ↦ List.Forall₂.cons (by rw [hlenC]; simp only [leanPcsStmtMsg]; omega) List.Forall₂.nil)
     (fun fp ↦ snKids hashes hlE (fp + Deployed.fs fn_idx% «lean_pcs_statement»)) (fun _ _ ↦ True)
-    (fun _ ↦ [fun _ ↦ True, fun _ ↦ True])
+    (fun rd ↦ [exT rd, exT rd])
     [packC + packS * statementHalf k,
       hashC + absorbIter * (statementWhole k / 2)]
     (packC + packS * statementHalf k +
@@ -226,11 +232,24 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
     (fun fp ↦ ⟨fun _ ↦ ?_, fun _ ↦ ?_, trivial⟩)
     (fun fp ↦ by simp [snKids, kidsBoundL])
     (fun _ _ ↦ le_rfl) (fun fp kd hkd _ i hi ↦ ?_) (fun fp rd hB hLin kd hkd ↦ ?_) ?_
-  · exact (CompleteAtDTBR.static sn_static.1 sn_static.2 key).mono
-      (by simp only [statementB, List.sum_singleton]; exact le_rfl) fun _ _ h ↦ h
+  · -- the node's own hints are pinned, and its callees' trees are exact
+    intro fp
+    obtain ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := key fp
+    refine ⟨n, Lown, rets, Lout, hn.trans (by simp only [statementB, List.sum_singleton]; exact le_rfl), ho, hw, hd,
+      fun rd hl hm ↦ ?_⟩
+    obtain ⟨t, ht, σ, ks, rfl, -, hc, hlen, hK⟩ := hr rd hl hm
+    refine ⟨_, ht, pops_nil_of_noWitness sn_noWit ht.2.1 ht.1 rd, ?_⟩
+    obtain ⟨fn, hf, -, es, vs, hw, -, hes, -⟩ := ht.2.1
+    obtain rfl := Option.some.inj ((find% «lean_pcs_statement»).symm.trans hf)
+    have hcs := hc _ es vs hf hw
+    exact every_node_of_exact hf hw (exact_of_pins sn_pin hw hes rd) ht.2.1 (hcs ▸ hlen)
+      (fun T hT t h ↦ by
+        simp only [List.mem_cons, List.not_mem_nil, or_false, or_self] at hT
+        exact hT ▸ h) (hcs ▸ hK)
   · -- `lean_pcs_pack`
-    refine (lean_pcs_pack_completeAt 16 (ls := hashLanes hashes) (by rw [hhalf]; omega)
-      (by rw [hhalf]; omega) (by rw [hlanes, hhalf]; omega) fun rd hL ↦ ?_).toR
+    refine CompleteAtDTB.toFBTE pack_exact (fun _ _ ↦ trivial)
+      (lean_pcs_pack_completeAt 16 (ls := hashLanes hashes) (by rw [hhalf]; omega)
+        (by rw [hhalf]; omega) (by rw [hlanes, hhalf]; omega) fun rd hL ↦ ?_)
     have hm : ReadsAt rd (gen ^ (fp + Deployed.fs fn_idx% «lean_pcs_statement»)) (statementCells hashes) :=
       Da.reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_singleton_self _))
     refine ⟨Da.reads_of_memL hL List.mem_cons_self, fun j hj ↦ ?_⟩
@@ -244,7 +263,7 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
       (Lin := [(fp + Deployed.fs fn_idx% «lean_pcs_statement», statementCells hashes)])
       fun _ hL ↦ Da.reads_of_memL hL (List.mem_singleton_self _)
     rw [hD, List.append_assoc] at h
-    exact CompleteAtDTBR.mono (T := exT) h (hash_bound _).le fun _ _ _ ↦ trivial
+    exact CompleteAtDTBR.mono (T := exT) h (hash_bound _).le fun _ _ h ↦ h
   · -- the callees read the caller's words and the message
     simp only [snKids, List.mem_cons, List.not_mem_nil, or_false] at hkd
     obtain ⟨q, hq, h1', h2'⟩ := hi
@@ -341,7 +360,7 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
   have hsat := snRef_sat (rd := rd) fn_idx% «lean_pcs_pack» fn_idx% «lean_pcs_shake»
     (fun rd ↦ coreProgram.Rel rd fn_idx% «lean_pcs_pack»)
     (fun rd ↦ coreProgram.Rel rd fn_idx% «lean_pcs_shake») (last := last) h1 h16 hr htag hr' hpack hite
-    hkRel (limb2_cellN _ _ _) hsl
+    hkRel (limb2_cellN _ _) hsl
   obtain ⟨hp', -, hh⟩ := Map.checkC_bwd_at (m := snMap) (pos := []) (kret := fun r ↦ r = [])
     sn_linked rfl hsat rfl (sn_callsOk rd)
   have hdo : ∀ s ∈ snSel (k - 1), DispOk σ s := dispOk_of hnd

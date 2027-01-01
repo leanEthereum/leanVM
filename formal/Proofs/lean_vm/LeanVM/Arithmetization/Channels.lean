@@ -45,8 +45,8 @@ channels rather than transcribing the tuples again (issue #13).
 
 **The channels** (specification §sec:omc, Theorem `thm:omc` and Corollary `cor:addrrange`). A read is
 `pull (addr, count, v)` and `push (addr, g·count, v)` (§sec:lookup "Flush rules"). A *gated* read
-(`memReadIf`, the Rust's `memory_coords_if`, `tables.rs` at `40f877dc`, for a `KECCAK`
-cell its flags may leave unread) pushes the counter `count + flag·count·g + flag·count` instead: in
+(`memReadIf`, `memory_if_any` of `crates/verifier/src/layout.rs`, for a word that a `KECCAK`'s
+output layout may leave unwritten) pushes the counter `count + flag·count·g + flag·count` instead: in
 characteristic two that is `g·count` at `flag = 1`, a read, and `count` at `flag = 0`, where the
 push is the pull's own tuple and the pair cancels; its pull is a `Channel.pullIf flag`, so a
 soundness proof may assume its guarantee only at `flag = 1`. The lookup theorem
@@ -57,7 +57,7 @@ channel's `Guarantees`: `MemPull` states the whole lookup fact, `MemoryImage.rea
 named by the prover data, since the image is committed and lives nowhere else; `BytecodePull`
 states only that the pulled entry decodes, through `decode`, to an instruction, a static fact
 about the tuple that names no program (the paragraph on the program below), which is all a table
-needs (`KECCAK`'s flag word must be a valid combination's) and which `Soundness.BytecodeChannel` derives
+needs (`KECCAK`'s flag word must be some flags') and which `Soundness.BytecodeChannel` derives
 from the lookup theorem together with the strong fact, that the entry is the program's at the
 pulled counter. The state pull carries no guarantee: a pulled state need not be reachable, since a
 balanced witness may hold closed walks disjoint from the run, and what the state channel yields is
@@ -126,7 +126,7 @@ blocks" itself (§sec:e2e-unrolled, Bus 4).
   `imageOf` (a three-row store yields a one-bit image, tests) and is not `WellShapedData`; the
   empty store is not either, since its image still has one word.
 * The bytecode guarantee is not `True`: `KECCAK`'s gates are defined at a flag word that is
-  no valid combination's (`tables.rs`), so its soundness needs the pulled entry to decode
+  no flags' (`tables.rs`), so its soundness needs the pulled entry to decode
   (`keccak_flags_of_decode`); that every entry on the bus does is a fact about the public
   program (`decode_entry` on the block's rows), and `Soundness.BytecodeChannel` derives it.
 * The bytecode guarantee names no program: neither one read off the prover data, which the
@@ -225,7 +225,7 @@ def MemPush : Channel K MemMsg where
 
 /-- The bytecode pull, separator `g^2`: the pulled entry decodes to an instruction (`decode`). A
 static fact about the tuple alone, naming no program and reading no data: it is what the `KECCAK`
-table needs (a flag word that is no valid combination's decodes to nothing) and what every entry of the
+table needs (a flag word that is no flags' decodes to nothing) and what every entry of the
 public program satisfies (`decode_entry`). That the entry is the program's at the pulled counter
 is `Soundness.BytecodeChannel`'s, specification Theorem `thm:omc` on the bytecode pair from the
 block's rows (`BytecodeRowsAreTheProgram`); the module docstring says why neither a program
@@ -249,7 +249,7 @@ def memRead (addr count : Expression K) (v : Vector (Expression K) 3) : Circuit 
   MemPush.push ⟨addr, Expression.const g * count, v⟩
 
 /-- A memory read of the word `v` at `addr` with count `count` when `flag` is `1`
-(`memory_coords_if`, `tables.rs`, and `memory_if`, `crates/verifier/src/layout.rs`):
+(`memory_if_any`, `crates/verifier/src/layout.rs`):
 pull `(addr, count, v)` and push `(addr, count + flag·count·g +
 flag·count, v)`, `g·count` at `flag = 1` and the pull's own tuple at `flag = 0`, where the pair
 cancels. The pull is a `Channel.pullIf flag`: its guarantee is assumed at `flag = 1` only. -/
@@ -257,8 +257,7 @@ def memReadIf (flag addr count : Expression K) (v : Vector (Expression K) 3) : C
   MemPull.pullIf flag ⟨addr, count, v⟩
   MemPush.push ⟨addr, count + Expression.const g * (flag * count) + flag * count, v⟩
 
-/-- The push counter of a gated read (`memReadIf`; `memory_coords_if`, `tables.rs` at
-leanVM main `40f877dc`): `count + g·(flag·count) + flag·count`, the value of `memReadIf`'s push counter, which is `g·count` at
+/-- The push counter of a gated read (`memReadIf`): `count + g·(flag·count) + flag·count`, which is `g·count` at
 `flag = 1` (`gatedCount_one`) and `count` at `flag = 0` (`gatedCount_zero`). -/
 def gatedCount (flag c : K) : K := c + g * (flag * c) + flag * c
 
@@ -305,7 +304,7 @@ def channelSep (c : RawChannel K) : K :=
   else 0
 
 /-- The sixteen-slot bus tuple of a message on a channel: the channel's separator, then the
-message's elements in order, then zeros (specification §sec:m3, `05-proving.tex`). -/
+message's elements in order, then zeros (specification §sec:m3, `03-m3-model.tex`). -/
 def busTuple (c : RawChannel K) (msg : List K) : Vector K 16 :=
   let m := fun j : ℕ ↦ msg.getD j 0
   #v[channelSep c, m 0, m 1, m 2, m 3, m 4, m 5, m 6, m 7, m 8, m 9, m 10, m 11, m 12, m 13,

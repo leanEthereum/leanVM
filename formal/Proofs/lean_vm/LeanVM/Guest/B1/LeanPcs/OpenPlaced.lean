@@ -329,7 +329,7 @@ theorem openDat_rec {n : ℕ} {claim : LeanPcs.Claim} {H0 : LevelHonest}
           (K.ofLane (claimRecOf claim).seed[3]) 0,
         E.ofLimbs (K.ofLane (claimRecOf claim).seed[4]) 0 0] ++
         digestLanes (claimRecOf claim).hash := by
-    rw [ClaimRec.cells, digestLanes_eq (claimRecOf claim).root, digestEven]
+    rw [ClaimRec.cells, digestLanes_eq (claimRecOf claim).root, digestCells0]
     rfl
   rw [hcells]
   -- the permutation of the seed's three cells

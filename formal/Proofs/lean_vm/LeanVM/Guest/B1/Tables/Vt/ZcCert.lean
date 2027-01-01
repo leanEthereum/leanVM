@@ -23,6 +23,8 @@ product of `g^n + g^τ_t` is zero), and `n ≤ μ` (`vt_zc_n`).
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -42,49 +44,87 @@ include hμ
 /-- **The round count.** -/
 theorem vt_zc_n {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {τ : ℕ → ℕ}
     (hτ : ∀ t < 6, τ t < 33)
-    (hkbt : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t) {m : ℕ} (hm : m < 33)
-    (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ m) :
-    ∃ n, σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n ∧ (∀ t < 6, τ t ≤ n) ∧ (∃ t < 6, τ t = n) ∧ n ≤ m := by
-  have c0 := h.atomAt (pos% «verify_tables» "s36.u0.s1#0") (.const (.n (val% «verify_tables» "s36.u0.s1#0")) (word 4294967296 0)) (by decide +kernel)
-  have m0 := h.atomAt (pos% «verify_tables» "s36.u0.s1#1") (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s36.u0.s1#1")) (.n (val% «verify_tables» "kb[2]"))) (by decide +kernel)
-  have r0 := h.atomAt (pos% «verify_tables» "s36.u0.s1#1" + 1) (.rangeCheck (.n (val% «verify_tables» "s36.u0.s1#1")) (.n (val% «verify_tables» "s36.u0.s1#2")) (.n (val% «verify_tables» "s36.u0.s1#3")) (.n (val% «verify_tables» "s36.u0.s1#4")) (.n (val% «verify_tables» "s36.u0.s1#0"))) (by decide +kernel)
-  have a0 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@1") (.add (.n (val% «verify_tables» "zc_is_a_tau@1")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "kb[2]"))) (by decide +kernel)
-  have c1 := h.atomAt (pos% «verify_tables» "s36.u1.s1#0") (.const (.n (val% «verify_tables» "s36.u1.s1#0")) (word 4294967296 0)) (by decide +kernel)
-  have m1 := h.atomAt (pos% «verify_tables» "s36.u1.s1#1") (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s36.u1.s1#1")) (.n (val% «verify_tables» "kb[3]"))) (by decide +kernel)
-  have r1 := h.atomAt (pos% «verify_tables» "s36.u1.s1#1" + 1) (.rangeCheck (.n (val% «verify_tables» "s36.u1.s1#1")) (.n (val% «verify_tables» "s36.u1.s1#2")) (.n (val% «verify_tables» "s36.u1.s1#3")) (.n (val% «verify_tables» "s36.u1.s1#4")) (.n (val% «verify_tables» "s36.u1.s1#0"))) (by decide +kernel)
-  have a1 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@2~0") (.add (.n (val% «verify_tables» "zc_is_a_tau@2~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "kb[3]"))) (by decide +kernel)
-  have p1 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@2") (.mul (.n (val% «verify_tables» "zc_is_a_tau@2")) (.n (val% «verify_tables» "zc_is_a_tau@1")) (.n (val% «verify_tables» "zc_is_a_tau@2~0"))) (by decide +kernel)
-  have c2 := h.atomAt (pos% «verify_tables» "s36.u2.s1#0") (.const (.n (val% «verify_tables» "s36.u2.s1#0")) (word 4294967296 0)) (by decide +kernel)
-  have m2 := h.atomAt (pos% «verify_tables» "s36.u2.s1#1") (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s36.u2.s1#1")) (.n (val% «verify_tables» "kb[4]"))) (by decide +kernel)
-  have r2 := h.atomAt (pos% «verify_tables» "s36.u2.s1#1" + 1) (.rangeCheck (.n (val% «verify_tables» "s36.u2.s1#1")) (.n (val% «verify_tables» "s36.u2.s1#2")) (.n (val% «verify_tables» "s36.u2.s1#3")) (.n (val% «verify_tables» "s36.u2.s1#4")) (.n (val% «verify_tables» "s36.u2.s1#0"))) (by decide +kernel)
-  have a2 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@3~0") (.add (.n (val% «verify_tables» "zc_is_a_tau@3~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "kb[4]"))) (by decide +kernel)
-  have p2 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@3") (.mul (.n (val% «verify_tables» "zc_is_a_tau@3")) (.n (val% «verify_tables» "zc_is_a_tau@2")) (.n (val% «verify_tables» "zc_is_a_tau@3~0"))) (by decide +kernel)
-  have c3 := h.atomAt (pos% «verify_tables» "s36.u3.s1#0") (.const (.n (val% «verify_tables» "s36.u3.s1#0")) (word 4294967296 0)) (by decide +kernel)
-  have m3 := h.atomAt (pos% «verify_tables» "s36.u3.s1#1") (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s36.u3.s1#1")) (.n (val% «verify_tables» "kb[5]"))) (by decide +kernel)
-  have r3 := h.atomAt (pos% «verify_tables» "s36.u3.s1#1" + 1) (.rangeCheck (.n (val% «verify_tables» "s36.u3.s1#1")) (.n (val% «verify_tables» "s36.u3.s1#2")) (.n (val% «verify_tables» "s36.u3.s1#3")) (.n (val% «verify_tables» "s36.u3.s1#4")) (.n (val% «verify_tables» "s36.u3.s1#0"))) (by decide +kernel)
-  have a3 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@4~0") (.add (.n (val% «verify_tables» "zc_is_a_tau@4~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "kb[5]"))) (by decide +kernel)
-  have p3 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@4") (.mul (.n (val% «verify_tables» "zc_is_a_tau@4")) (.n (val% «verify_tables» "zc_is_a_tau@3")) (.n (val% «verify_tables» "zc_is_a_tau@4~0"))) (by decide +kernel)
-  have c4 := h.atomAt (pos% «verify_tables» "s36.u4.s1#0") (.const (.n (val% «verify_tables» "s36.u4.s1#0")) (word 4294967296 0)) (by decide +kernel)
-  have m4 := h.atomAt (pos% «verify_tables» "s36.u4.s1#1") (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s36.u4.s1#1")) (.n (val% «verify_tables» "kb[6]"))) (by decide +kernel)
-  have r4 := h.atomAt (pos% «verify_tables» "s36.u4.s1#1" + 1) (.rangeCheck (.n (val% «verify_tables» "s36.u4.s1#1")) (.n (val% «verify_tables» "s36.u4.s1#2")) (.n (val% «verify_tables» "s36.u4.s1#3")) (.n (val% «verify_tables» "s36.u4.s1#4")) (.n (val% «verify_tables» "s36.u4.s1#0"))) (by decide +kernel)
-  have a4 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@5~0") (.add (.n (val% «verify_tables» "zc_is_a_tau@5~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "kb[6]"))) (by decide +kernel)
-  have p4 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@5") (.mul (.n (val% «verify_tables» "zc_is_a_tau@5")) (.n (val% «verify_tables» "zc_is_a_tau@4")) (.n (val% «verify_tables» "zc_is_a_tau@5~0"))) (by decide +kernel)
-  have c5 := h.atomAt (pos% «verify_tables» "s36.u5.s1#0") (.const (.n (val% «verify_tables» "s36.u5.s1#0")) (word 4294967296 0)) (by decide +kernel)
-  have m5 := h.atomAt (pos% «verify_tables» "s36.u5.s1#1") (.mul (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "s36.u5.s1#1")) (.n (val% «verify_tables» "kb[7]"))) (by decide +kernel)
-  have r5 := h.atomAt (pos% «verify_tables» "s36.u5.s1#1" + 1) (.rangeCheck (.n (val% «verify_tables» "s36.u5.s1#1")) (.n (val% «verify_tables» "s36.u5.s1#2")) (.n (val% «verify_tables» "s36.u5.s1#3")) (.n (val% «verify_tables» "s36.u5.s1#4")) (.n (val% «verify_tables» "s36.u5.s1#0"))) (by decide +kernel)
-  have a5 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@6~0") (.add (.n (val% «verify_tables» "zc_is_a_tau@6~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "kb[7]"))) (by decide +kernel)
-  have p5 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@6") (.mul (.n (val% «verify_tables» "zc_is_a_tau@6")) (.n (val% «verify_tables» "zc_is_a_tau@5")) (.n (val% «verify_tables» "zc_is_a_tau@6~0"))) (by decide +kernel)
-  have z0 := h.atomAt (pos% «verify_tables» "s37#0") (.const (.n (val% «verify_tables» "s37#0")) (word 0 0)) (by decide +kernel)
-  have z1 := h.atomAt (pos% «verify_tables» "s37#0" + 1) (.assertEq (.n (val% «verify_tables» "zc_is_a_tau@6")) (.n (val% «verify_tables» "s37#0"))) (by decide +kernel)
-  have cm := h.atomAt (pos% «verify_tables» "s38#0") (.const (.n (val% «verify_tables» "s38#0")) (word 4294967296 0)) (by decide +kernel)
-  have mm := h.atomAt (pos% «verify_tables» "s38#1") (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n (val% «verify_tables» "s38#1")) (.n (val% «verify_tables» "g_zc_n"))) (by decide +kernel)
-  have rm := h.atomAt (pos% «verify_tables» "s38#1" + 1) (.rangeCheck (.n (val% «verify_tables» "s38#1")) (.n (val% «verify_tables» "s38#2")) (.n (val% «verify_tables» "s38#3")) (.n (val% «verify_tables» "s38#4")) (.n (val% «verify_tables» "s38#0"))) (by decide +kernel)
+    (hkbt : ∀ t < 6, σ (.n (v% "kb[2]" + t)) = gen ^ τ t) {m : ℕ} (hm : m < 33)
+    (hmu : σ (.n v% "g_bus_mu") = gen ^ m) :
+    ∃ n, σ (.n v% "g_zc_n") = gen ^ n ∧ (∀ t < 6, τ t ≤ n) ∧ (∃ t < 6, τ t = n) ∧ n ≤ m := by
+  have c0 := h.atomAt (pos% «verify_tables» "s36.u0.s1#0") (.const (.n v% "s36.u0.s1#0") (word 4294967296 0))
+      (by decide +kernel)
+  have m0 := h.atomAt (pos% «verify_tables» "s36.u0.s1#1") (.mul (.n v% "g_zc_n") (.n v% "s36.u0.s1#1")
+      (.n v% "kb[2]")) (by decide +kernel)
+  have r0 := h.atomAt (pos% «verify_tables» "s36.u0.s1#1" + 1)
+      (.rangeCheck (.n v% "s36.u0.s1#1") (.n v% "s36.u0.s1#2") (.n v% "s36.u0.s1#3") (.n v% "s36.u0.s1#4")
+      (.n v% "s36.u0.s1#0")) (by decide +kernel)
+  have a0 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@1") (.add (.n v% "zc_is_a_tau@1") (.n v% "g_zc_n")
+      (.n v% "kb[2]")) (by decide +kernel)
+  have c1 := h.atomAt (pos% «verify_tables» "s36.u1.s1#0") (.const (.n v% "s36.u1.s1#0") (word 4294967296 0))
+      (by decide +kernel)
+  have m1 := h.atomAt (pos% «verify_tables» "s36.u1.s1#1") (.mul (.n v% "g_zc_n") (.n v% "s36.u1.s1#1")
+      (.n v% "kb[3]")) (by decide +kernel)
+  have r1 := h.atomAt (pos% «verify_tables» "s36.u1.s1#1" + 1)
+      (.rangeCheck (.n v% "s36.u1.s1#1") (.n v% "s36.u1.s1#2") (.n v% "s36.u1.s1#3") (.n v% "s36.u1.s1#4")
+      (.n v% "s36.u1.s1#0")) (by decide +kernel)
+  have a1 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@2~0")
+      (.add (.n v% "zc_is_a_tau@2~0") (.n v% "g_zc_n") (.n v% "kb[3]")) (by decide +kernel)
+  have p1 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@2") (.mul (.n v% "zc_is_a_tau@2") (.n v% "zc_is_a_tau@1")
+      (.n v% "zc_is_a_tau@2~0")) (by decide +kernel)
+  have c2 := h.atomAt (pos% «verify_tables» "s36.u2.s1#0") (.const (.n v% "s36.u2.s1#0") (word 4294967296 0))
+      (by decide +kernel)
+  have m2 := h.atomAt (pos% «verify_tables» "s36.u2.s1#1") (.mul (.n v% "g_zc_n") (.n v% "s36.u2.s1#1")
+      (.n v% "kb[4]")) (by decide +kernel)
+  have r2 := h.atomAt (pos% «verify_tables» "s36.u2.s1#1" + 1)
+      (.rangeCheck (.n v% "s36.u2.s1#1") (.n v% "s36.u2.s1#2") (.n v% "s36.u2.s1#3") (.n v% "s36.u2.s1#4")
+      (.n v% "s36.u2.s1#0")) (by decide +kernel)
+  have a2 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@3~0")
+      (.add (.n v% "zc_is_a_tau@3~0") (.n v% "g_zc_n") (.n v% "kb[4]")) (by decide +kernel)
+  have p2 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@3") (.mul (.n v% "zc_is_a_tau@3") (.n v% "zc_is_a_tau@2")
+      (.n v% "zc_is_a_tau@3~0")) (by decide +kernel)
+  have c3 := h.atomAt (pos% «verify_tables» "s36.u3.s1#0") (.const (.n v% "s36.u3.s1#0") (word 4294967296 0))
+      (by decide +kernel)
+  have m3 := h.atomAt (pos% «verify_tables» "s36.u3.s1#1") (.mul (.n v% "g_zc_n") (.n v% "s36.u3.s1#1")
+      (.n v% "kb[5]")) (by decide +kernel)
+  have r3 := h.atomAt (pos% «verify_tables» "s36.u3.s1#1" + 1)
+      (.rangeCheck (.n v% "s36.u3.s1#1") (.n v% "s36.u3.s1#2") (.n v% "s36.u3.s1#3") (.n v% "s36.u3.s1#4")
+      (.n v% "s36.u3.s1#0")) (by decide +kernel)
+  have a3 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@4~0")
+      (.add (.n v% "zc_is_a_tau@4~0") (.n v% "g_zc_n") (.n v% "kb[5]")) (by decide +kernel)
+  have p3 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@4") (.mul (.n v% "zc_is_a_tau@4") (.n v% "zc_is_a_tau@3")
+      (.n v% "zc_is_a_tau@4~0")) (by decide +kernel)
+  have c4 := h.atomAt (pos% «verify_tables» "s36.u4.s1#0") (.const (.n v% "s36.u4.s1#0") (word 4294967296 0))
+      (by decide +kernel)
+  have m4 := h.atomAt (pos% «verify_tables» "s36.u4.s1#1") (.mul (.n v% "g_zc_n") (.n v% "s36.u4.s1#1")
+      (.n v% "kb[6]")) (by decide +kernel)
+  have r4 := h.atomAt (pos% «verify_tables» "s36.u4.s1#1" + 1)
+      (.rangeCheck (.n v% "s36.u4.s1#1") (.n v% "s36.u4.s1#2") (.n v% "s36.u4.s1#3") (.n v% "s36.u4.s1#4")
+      (.n v% "s36.u4.s1#0")) (by decide +kernel)
+  have a4 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@5~0")
+      (.add (.n v% "zc_is_a_tau@5~0") (.n v% "g_zc_n") (.n v% "kb[6]")) (by decide +kernel)
+  have p4 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@5") (.mul (.n v% "zc_is_a_tau@5") (.n v% "zc_is_a_tau@4")
+      (.n v% "zc_is_a_tau@5~0")) (by decide +kernel)
+  have c5 := h.atomAt (pos% «verify_tables» "s36.u5.s1#0") (.const (.n v% "s36.u5.s1#0") (word 4294967296 0))
+      (by decide +kernel)
+  have m5 := h.atomAt (pos% «verify_tables» "s36.u5.s1#1") (.mul (.n v% "g_zc_n") (.n v% "s36.u5.s1#1")
+      (.n v% "kb[7]")) (by decide +kernel)
+  have r5 := h.atomAt (pos% «verify_tables» "s36.u5.s1#1" + 1)
+      (.rangeCheck (.n v% "s36.u5.s1#1") (.n v% "s36.u5.s1#2") (.n v% "s36.u5.s1#3") (.n v% "s36.u5.s1#4")
+      (.n v% "s36.u5.s1#0")) (by decide +kernel)
+  have a5 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@6~0")
+      (.add (.n v% "zc_is_a_tau@6~0") (.n v% "g_zc_n") (.n v% "kb[7]")) (by decide +kernel)
+  have p5 := h.atomAt (pos% «verify_tables» "zc_is_a_tau@6") (.mul (.n v% "zc_is_a_tau@6") (.n v% "zc_is_a_tau@5")
+      (.n v% "zc_is_a_tau@6~0")) (by decide +kernel)
+  have z0 := h.atomAt (pos% «verify_tables» "s37#0") (.const (.n v% "s37#0") (word 0 0)) (by decide +kernel)
+  have z1 := h.atomAt (pos% «verify_tables» "s37#0" + 1) (.assertEq (.n v% "zc_is_a_tau@6") (.n v% "s37#0"))
+      (by decide +kernel)
+  have cm := h.atomAt (pos% «verify_tables» "s38#0") (.const (.n v% "s38#0") (word 4294967296 0)) (by decide +kernel)
+  have mm := h.atomAt (pos% «verify_tables» "s38#1") (.mul (.n v% "g_bus_mu") (.n v% "s38#1") (.n v% "g_zc_n"))
+      (by decide +kernel)
+  have rm := h.atomAt (pos% «verify_tables» "s38#1" + 1) (.rangeCheck (.n v% "s38#1") (.n v% "s38#2") (.n v% "s38#3")
+      (.n v% "s38#4") (.n v% "s38#0")) (by decide +kernel)
   simp only [Atom.Holds] at c0 c1 c2 c3 c4 c5 m0 m1 m2 m3 m4 m5 a0 a1 a2 a3 a4 a5
   simp only [Atom.Holds] at p1 p2 p3 p4 p5 z0 z1 cm mm
   have rc := fun {x y t1 t2 k : V} (hk : σ k = vtW32)
       (hh : (Atom.rangeCheck x y t1 t2 k).Holds rd σ) =>
     vt_rc hμ Lm hrd (K := 33) (by omega) (by norm_num) (by rw [hk, vtW32_eq]) hh
-  have hv : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t := fun t ht => hkbt t ht
+  have hv : ∀ t < 6, σ (.n (v% "kb[2]" + t)) = gen ^ τ t := fun t ht => hkbt t ht
   obtain ⟨d0, hd0, e0⟩ := rc c0 r0
   obtain ⟨d1, hd1, e1⟩ := rc c1 r1
   obtain ⟨d2, hd2, e2⟩ := rc c2 r2
@@ -110,10 +150,10 @@ theorem vt_zc_n {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {�
   refine ⟨d0 + τ 0, m0, fun t ht => ?_, ?_, by omega⟩
   · interval_cases t <;> omega
   · rw [word_zero] at z0
-    have hz : σ (.n (val% «verify_tables» "zc_is_a_tau@6")) = 0 := by
+    have hz : σ (.n v% "zc_is_a_tau@6") = 0 := by
       rw [← z0]; exact e_add_eq_zero_iff.mp z1
     rw [p5, p4, p3, p2, p1, a0, a1, a2, a3, a4, a5] at hz
-    have key : ∀ t < 6, σ (.n (val% «verify_tables» "g_zc_n")) + σ (.n ((val% «verify_tables» "kb[2]") + t)) = 0 →
+    have key : ∀ t < 6, σ (.n v% "g_zc_n") + σ (.n (v% "kb[2]" + t)) = 0 →
         τ t = d0 + τ 0 := fun t ht h0 => by
       rw [m0, hv t ht] at h0
       exact (gen_pow_inj (by omega) (by have := hτ t ht; omega) (e_add_eq_zero_iff.mp h0)).symm

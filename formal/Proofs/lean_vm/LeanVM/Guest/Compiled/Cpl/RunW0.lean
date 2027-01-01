@@ -287,8 +287,7 @@ theorem guest_run_hyps_W0 :
           ((deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval (work s w)) ∧
         SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w) ∧
         T.Every (ExactAt coreProgram M.read) ∧
-        T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop) ∧
-        T.Every (Memory.DeadSlot Memory.deadList) :=
+        T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop) :=
   Budget.guest_run_hyps guest_world
 
 /-- **`W0`'s budget of the re-chosen run is the deployed count of the run.** -/

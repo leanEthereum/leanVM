@@ -126,7 +126,7 @@ theorem squeeze_point_from_completeAt (fs : FnId → ℕ) (cert : FnId → V →
 
 /-- The pointer of `opening_message__L{n}_L1`'s returned run. -/
 def omRunP : ℕ → ℕ
-  | 2 => 66
+  | 2 => 62
   | 4 => 93
   | 8 => 142
   | 16 => 240

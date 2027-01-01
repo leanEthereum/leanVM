@@ -1,4 +1,4 @@
-//! Phase 7b: the stacked opening (`NativeVm/Model/Whir.lean`), with the ladder of the statement's
+//! The stacked opening (`NativeVm/Model/Whir.lean`), with the ladder of the statement's
 //! parameter table (`Whir.ladder`).
 
 use crate::buf::Buf;
@@ -462,7 +462,7 @@ fn whir_levels(
     None
 }
 
-/// **Phase 7b** (`verifyStackedOpening`, `verifyWhir`): at most `maxStackedClaims` claims, the
+/// **The stacked opening** (`verifyStackedOpening`, `verifyWhir`): at most `maxStackedClaims` claims, the
 /// ring-switched one, the column claims with a placement and the out-of-domain one, batched by the
 /// powers of one challenge into one opening.
 #[allow(clippy::too_many_arguments)]

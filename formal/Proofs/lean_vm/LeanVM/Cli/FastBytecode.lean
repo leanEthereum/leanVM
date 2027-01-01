@@ -55,9 +55,9 @@ def busEntryFast : LeanIsaInstruction → Vector K 13
       #v[Opcode.set.busCode, o, k.limb 0, k.limb 1, k.limb 2, 0, 0, 0, 0, 0, 0, 0, 0]
   | .deref o1 o2 o3 => #v[Opcode.deref.busCode, o1, o2, o3, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .keccak om otail ob8 ocap oout ox flags =>
-      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0, ox 1,
-        keccakFlagWord flags, 0]
+  | .keccak os o9 oout flags =>
+      #v[Opcode.keccak.busCode, os[0], os[1], os[2], os[3], os[4], os[5], os[6], os[7], os[8],
+        o9, oout, keccakFlagWord flags]
 
 /-- `busEntry` compiles as `busEntryFast`. -/
 @[csimp] theorem busEntry_eq_busEntryFast : @busEntry = @busEntryFast := by

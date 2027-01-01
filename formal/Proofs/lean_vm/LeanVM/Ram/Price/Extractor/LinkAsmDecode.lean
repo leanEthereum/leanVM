@@ -642,7 +642,7 @@ theorem pushSizes_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) (hb : l
 
 open LeanVM.Extraction.AS in
 theorem pushSizes_length {lm lb : ℕ} {heights : List ℕ} (h : heights.length = 6) :
-    (pushSizes lm lb heights).length = 60 := by
+    (pushSizes lm lb heights).length = lit% (4 + nTablePushes) := by
   match heights, h with
   | [a, b, c, d, e, f], _ => simp [pushSizes, pushCountsL]
 
@@ -651,7 +651,7 @@ open LeanVM.Extraction.AS in
 theorem pushDepthL_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) (hb : lb ≤ 30)
     (hh : ∀ h ∈ heights, h ≤ 30) (hl : heights.length = 6) : pushDepthL lm lb heights ≤ 36 := by
   have hs := pushSizes_le hm hb hh
-  have hsum : ((pushSizes lm lb heights).map (2 ^ ·)).sum ≤ 60 * 2 ^ 30 := by
+  have hsum : ((pushSizes lm lb heights).map (2 ^ ·)).sum ≤ lit% (4 + nTablePushes) * 2 ^ 30 := by
     rw [← pushSizes_length (lm := lm) (lb := lb) hl]
     exact sum_pow_le hs
   unfold pushDepthL
@@ -668,7 +668,6 @@ theorem pushDepthL_price_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) 
   have hso := stackOffsets_le (sizes := pushSizes lm lb heights) (by omega) fun s h ↦ by
     have := hs s h; omega
   rw [hlen] at hso
-  have hpc : pushCountsL.c0.price ≤ 300 := by rw [pushCountsL.c0.price_eq]; kit_omega [dec_atoms]
   have hzip := zipWith_le Prod.mk (fun fst snd ↦ pushDepthL.c0.lam1.price fst snd + capture 0)
     (c := 0) heights pushCountsL fun a b ↦ by
       rw [pushDepthL.c0.lam1.price_eq]; kit_omega [dec_atoms]
@@ -686,7 +685,7 @@ theorem pushDepthL_price_le {lm lb : ℕ} {heights : List ℕ} (hm : lm ≤ 30) 
   have hzl : (heights.zip pushCountsL).length = 6 := by simp [hl, pushCountsL]
   have hflat := flatten_le ((heights.zip pushCountsL).map fun x ↦ List.replicate x.2 x.1)
   have hfl :
-      ((heights.zip pushCountsL).map fun x ↦ List.replicate x.2 x.1).flatten.length = 56 := by
+      ((heights.zip pushCountsL).map fun x ↦ List.replicate x.2 x.1).flatten.length = lit% nTablePushes := by
     have := hlen
     simp only [pushSizes, List.length_append, List.flatMap_def] at this
     simp at this ⊢
@@ -824,7 +823,7 @@ theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40
 
 open LeanVM.Extraction.AS in
 theorem skTablePhaseL_length {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30) :
-    (skTablePhaseL heights).length ≤ 435 := by
+    (skTablePhaseL heights).length ≤ lit% (1 + 30 * 7 + nTableCols) := by
   have hM := List.foldl_max_le _ heights 0 (Nat.zero_le _) hh
   have := skSum_length 4 (List.replicate (heights.foldl max 0) false)
   have : (skTablesL (min heights.length 6)).length ≤ lit% nTableCols := by
@@ -858,14 +857,12 @@ theorem skTablePhaseL_le {heights : List ℕ} (hh : ∀ h ∈ heights, h ≤ 30)
   have := skSum_length 4 (List.replicate (heights.foldl max 0) false)
   have hlen := length_le heights (by omega)
   have := op_le_word (o := .lessThan) (a := 6) (b := heights.length) (by decide) (by omega)
-  have htw : LeanVM.Extraction.AS.tableWidthsL.c0.price ≤ 300 := by
-    rw [LeanVM.Extraction.AS.tableWidthsL.c0.price_eq]; kit_omega [dec_atoms]
   have := take_le (min heights.length 6) tableWidthsL (by omega)
   have htake : tableWidthsL.take (min 6 6) = tableWidthsL := rfl
   have hmap := map_le (fun w ↦ List.replicate w Op.read)
-    (fun w ↦ LeanVM.Extraction.AS.skTablePhaseL.c0.lam1.price w + capture 0) (c := 69000)
+    (fun w ↦ LeanVM.Extraction.AS.skTablePhaseL.c0.lam1.price w + capture 0) (c := 90000)
     tableWidthsL fun w hw ↦ by
-      have : w ≤ 137 := by simp [tableWidthsL] at hw; omega
+      have : w ≤ lit% nKeccakCols := by simp [tableWidthsL] at hw; omega
       have := replicate_le_closed Op.read (n := w) (by omega)
       rw [LeanVM.Extraction.AS.skTablePhaseL.c0.lam1.price_eq]; kit_omega [dec_atoms]
   have hflat := flatten_le (tableWidthsL.map fun w ↦ List.replicate w Op.read)
@@ -981,7 +978,7 @@ theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
       (skCommitStack lay.stackLog ρ lay.stackLanes).length ≤ 1 ∧
       (skOod lay.stackLog).length ≤ 34 ∧
       (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights)).length ≤ 19100 ∧
-      (skTablePhaseL lay.tableLogHeights).length ≤ 435 ∧
+      (skTablePhaseL lay.tableLogHeights).length ≤ lit% (1 + 30 * 7 + nTableCols) ∧
       (skKeccak (kLen lay.tableLogHeights)).length ≤ 7000 ∧ skRing.length ≤ 17 ∧
       (skWhir lay.stackLog ρ).length ≤ 2800 := by
   have hμ : lay.stackLog ≤ 32 := h.adm.2.1
@@ -1392,55 +1389,12 @@ end Body
 section Layout
 
 open LeanVM.Protocol.Verifier
-open LeanVM.Extraction.Fast (keccakSlot_lt columnKappas_facts)
-
-/-- A column's `q_keccak` slot. -/
-theorem keccakSlot_price_le {c : ℕ} (hc : c < 2 ^ 64) : keccakSlot.c0.price c ≤ 80000 := by
-  have hg := (getD_le globalColumnBases (i := opKeccak) (by decide) 0).trans
-    (nth_mono (i' := 5) (by decide))
-  have hb : globalColumnBases.getD opKeccak 0 = lit% keccakBase := keccakBase_eq
-  have := op_le_word (o := .lessThan) (a := c) (b := globalColumnBases.getD opKeccak 0) hc
-    (by rw [hb]; decide)
-  have := op_le_word (o := .truncatedSubtract) (a := c) (b := globalColumnBases.getD opKeccak 0)
-    hc (by rw [hb]; decide)
-  have := op_le_word (o := .lessThan) (a := c - globalColumnBases.getD opKeccak 0) (b := 18)
-    (by omega) (by decide)
-  have := op_le_word (o := .add) (a := 18) (b := 25) (by decide) (by decide)
-  have := op_le_word (o := .lessThan) (a := c - globalColumnBases.getD opKeccak 0) (b := 18 + 25)
-    (by omega) (by decide)
-  have := op_le_word (o := .truncatedSubtract) (a := c - globalColumnBases.getD opKeccak 0)
-    (b := 18) (by omega) (by decide)
-  have hf := findIdxOptGo_le (fun x ↦ x == c - globalColumnBases.getD opKeccak 0)
-    (fun x ↦ keccakSlot.c0.lam1.price c x + capture 1) (c := 3500)
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] 0 (by decide) fun x hx ↦ by
-      have := op_le_word (o := .equal) (a := x) (b := c - globalColumnBases.getD opKeccak 0)
-        (by simp at hx; omega) (by omega)
-      rw [keccakSlot.c0.lam1.price_eq]
-      simp only [nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at hg
-      kit_omega [dec_atoms]
-  have hm : Option.map.c0.price (fun x ↦ 50 + x) (fun x ↦ keccakSlot.c0.lam0.price x + capture 0)
-      (List.idxOf? (c - globalColumnBases.getD opKeccak 0)
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) ≤ 300 := by
-    rcases ho : List.idxOf? (c - globalColumnBases.getD opKeccak 0)
-      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] with _ | x
-    · rw [Option.map.c0.price_eq]; simp only []; kit_omega [dec_atoms]
-    · obtain ⟨hx, -⟩ := List.idxOf?_eq_some_iff.mp ho
-      have := op_le_word (o := .add) (a := 50) (b := x) (by decide) (by simp at hx; omega)
-      rw [Option.map.c0.price_eq]; simp only []
-      rw [keccakSlot.c0.lam0.price_eq]; kit_omega [dec_atoms]
-  have : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].length = 14 := rfl
-  rw [keccakSlot.c0.price_eq]
-  simp only [nth_eq, loop_eq, show step = 439 from rfl, show stop = 249 from rfl] at *
-  split
-  · split
-    · split <;> kit_omega [dec_atoms]
-    · split <;> kit_omega [dec_atoms]
-  · kit_omega [dec_atoms]
+open LeanVM.Extraction.Fast (columnKappas_facts)
 
 theorem virtCols_facts :
     keccakVirtualColumns.length = lit% nVirtualCols ∧ ∀ c ∈ keccakVirtualColumns, c < 2 ^ 64 := by
   rw [LeanVM.Protocol.Verifier.keccakVirtualColumns_eq]
-  decide
+  decide +kernel
 
 /-- The `KECCAK` table's virtual columns, built, and a column looked up among them. -/
 theorem virtCols_le {c : ℕ} (hc : c < 2 ^ 64) :
@@ -1460,48 +1414,17 @@ theorem virtCols_le {c : ℕ} (hc : c < 2 ^ 64) :
 
 /-- A column's placement test. -/
 theorem placementTest_le {c : ℕ} (hc : c < 2 ^ 64) : placementsOf.c0.lam0.price c ≤ 230000 := by
-  have := keccakSlot_price_le hc
   have := virtCols_le hc
   rw [placementsOf.c0.lam0.price_eq]
   simp only [loop_eq] at *
-  rcases keccakSlot c with _ | v <;> simp only [Option.isNone_none, Option.isNone_some,
-    ↓reduceIte, Bool.false_eq_true] <;> kit_omega [dec_atoms]
+  kit_omega [dec_atoms]
 
-theorem placed_le_total (size : ℕ → ℕ) : ∀ (order : List ℕ) (acc : List ℕ × ℕ),
-    (∀ x ∈ acc.1, x ≤ acc.2) →
-    ∀ x ∈ (order.foldl (fun (a : List ℕ × ℕ) i ↦ (a.1.set i a.2, a.2 + 2 ^ size i)) acc).1,
-      x ≤ (order.foldl (fun (a : List ℕ × ℕ) i ↦ (a.1.set i a.2, a.2 + 2 ^ size i)) acc).2
-  | [], _, h => h
-  | i :: l, acc, h => placed_le_total size l _ fun x hx ↦ by
-      rcases List.mem_or_eq_of_mem_set hx with hx | rfl
-      · exact Nat.le_add_right_of_le (h x hx)
-      · exact Nat.le_add_right _ _
-
-/-- `stackOffsets`' offsets are below the total. -/
-theorem stackOffsets_fst_le (sizes : List ℕ) :
-    ∀ x ∈ (stackOffsets sizes).1, x ≤ (sizes.map (2 ^ ·)).sum := by
-  intro x hx
-  unfold stackOffsets at hx
-  dsimp only at hx
-  have := placed_le_total (fun i ↦ sizes.getD i 0) _ (List.replicate sizes.length 0, 0)
-    (fun x hx ↦ by simp [List.mem_replicate] at hx; omega) x hx
-  rw [Protocol.Verifier.placed_snd] at this
-  rw [((List.mergeSort_perm _ _).map _).sum_eq] at this
-  have e : ((List.range sizes.length).map fun i ↦ 2 ^ sizes.getD i 0) = sizes.map (2 ^ ·) := by
-    apply List.ext_getElem (by simp)
-    intro i h1 h2
-    simp at h1
-    simp [List.getD_eq_getElem?_getD, h1]
-  rw [e] at this
-  simpa using this
-
-/-- A column's placement, among at most `nStackedCols` stacked columns at offsets below `2^47`. -/
-theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 40) (hc : x.2 < 2 ^ 64)
-    (hcap : cap0.length ≤ lit% nStackedCols) (hcm : ∀ y ∈ cap0, y < 2 ^ 64) (hfst : ∀ o ∈ fst, o ≤ 2 ^ 47) :
-    placementsOf.c0.lam2.price fst cap0 x ≤ 300000 := by
+/-- A column's placement, among at most `nStackedCols` stacked columns. -/
+theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hc : x.2 < 2 ^ 64)
+    (hcap : cap0.length ≤ lit% nStackedCols) (hcm : ∀ y ∈ cap0, y < 2 ^ 64) :
+    placementsOf.c0.lam2.price fst cap0 x ≤ 310000 := by
   obtain ⟨κ, col⟩ := x
-  simp only at hκ hc
-  have := keccakSlot_price_le hc
+  simp only at hc
   have := virtCols_le hc
   have hf₁ := (findIdxGo_le (fun x ↦ x == col)
     (fun x ↦ placementsOf.c0.lam2.lam0.price col x + capture 1) (c := 0) cap0 0 (by omega)
@@ -1509,33 +1432,12 @@ theorem placementLam2_le {fst cap0 : List ℕ} (x : ℕ × ℕ) (hκ : x.1 ≤ 4
       have := op_le_word (o := .equal) (a := y) (b := col) (hcm y hy) hc
       rw [placementsOf.c0.lam2.lam0.price_eq]; kit_omega [dec_atoms]).trans
     (loop_mono (n' := lit% nStackedCols) hcap le_rfl)
-  have hf₂ := (findIdxGo_le (fun x ↦ x == qkeccak)
-    (fun x ↦ placementsOf.c0.lam2.lam1.price x + capture 0) (c := 0) cap0 0 (by omega)
-    fun y hy ↦ by
-      have := op_le_word (o := .equal) (a := y) (b := qkeccak) (hcm y hy) (by decide)
-      rw [placementsOf.c0.lam2.lam1.price_eq]; kit_omega [dec_atoms]).trans
-    (loop_mono (n' := lit% nStackedCols) hcap le_rfl)
   have hi₁ : cap0.idxOf col ≤ cap0.length := List.idxOf_le_length
-  have hi₂ : cap0.idxOf qkeccak ≤ cap0.length := List.idxOf_le_length
   have hg₁ := (getD_le fst (i := cap0.idxOf col) (by omega) 0).trans
     (nth_mono (i' := lit% nStackedCols) (hi₁.trans hcap))
-  have hg₂ := (getD_le fst (i := cap0.idxOf qkeccak) (by omega) 0).trans
-    (nth_mono (i' := lit% nStackedCols) (hi₂.trans hcap))
-  have hfv := getD_le_of_le hfst (cap0.idxOf qkeccak)
-  have h2 : 2 ^ κ ≤ 2 ^ 40 := Nat.pow_le_pow_right (by decide) hκ
-  have := op_shl_one_le_word (k := κ) (by omega)
   rw [placementsOf.c0.lam2.price_eq]
   simp only [loop_eq, nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at *
-  rcases hs : keccakSlot col with _ | v
-  · simp only []
-    split <;> kit_omega [dec_atoms]
-  · have hv := keccakSlot_lt hs
-    have := op_le_word (o := .multiply) (a := v) (b := 2 ^ κ) (by omega) (by omega)
-    have := Nat.mul_le_mul (le_of_lt hv) h2
-    have := op_le_word (o := .add) (a := fst.getD (cap0.idxOf qkeccak) 0) (b := v * 2 ^ κ)
-      (by omega) (by omega)
-    simp only []
-    kit_omega [dec_atoms]
+  split <;> kit_omega [dec_atoms]
 
 /-- The committed lanes of a stack below `2^60` words. -/
 theorem committedLanes_le {placed stackLog : ℕ} (hp : placed < 2 ^ 62) (hs : stackLog ≤ 60) :
@@ -1554,27 +1456,28 @@ theorem committedLanes_le {placed stackLog : ℕ} (hp : placed < 2 ^ 62) (hs : s
   rw [committedLanes.c0.price_eq]
   kit_omega [dec_atoms]
 
+/-- The stacked columns, as `placementsOf` lists them. -/
+local notation "stacked " kappas:max => List.filter
+  (fun c ↦ decide (c ∉ keccakVirtualColumns)) (List.range (List.length kappas))
+
 /-- **The placements** of `nGlobalCols` columns of at most `2^40` rows: within `2^28.9`. -/
 theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = lit% nGlobalCols)
     (hk : ∀ k ∈ kappas, k ≤ 40) : placementsOf.c0.price kappas ≤ 467000000 := by
   have hlen := length_le kappas (by omega)
   have hrange := rangeLoop_le kappas.length [] (by omega)
-  have hfil := filter_le (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
+  have hfil := filter_le (fun c ↦ decide (c ∉ keccakVirtualColumns))
     (fun c ↦ placementsOf.c0.lam0.price c + capture 0) (c := 230000)
     (List.range kappas.length) fun c hc ↦ by
       have := placementTest_le (c := c) (by simp at hc; omega)
       kit_omega [dec_atoms]
   rw [List.length_range] at hfil
-  have hbl : (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length)).length = lit% nStackedCols := by
+  have hbl : (stacked kappas).length = lit% nStackedCols := by
     rw [hl]; exact nStackedCols_eq
-  have hbm : ∀ c ∈ List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length), c < lit% nGlobalCols := fun c hc ↦ by
+  have hbm : ∀ c ∈ stacked kappas, c < lit% nGlobalCols := fun c hc ↦ by
     have := (List.mem_filter.mp hc).1; simp at this; omega
   have hmap := map_le (fun x ↦ kappas.getD x 0)
-    (fun x ↦ placementsOf.c0.lam1.price kappas x + capture 1) (c := 100000)
-    (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
-      (List.range kappas.length)) fun x hx ↦ by
+    (fun x ↦ placementsOf.c0.lam1.price kappas x + capture 1) (c := 120000)
+    (stacked kappas) fun x hx ↦ by
       have := (getD_le kappas (i := x) (by have := hbm x hx; omega) 0).trans
         (nth_mono (i' := lit% nGlobalCols) (hbm x hx).le)
       rw [placementsOf.c0.lam1.price_eq]
@@ -1582,9 +1485,8 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = lit% nGlobalCo
       kit_omega [dec_atoms]
   rw [hbl] at hmap
   have hpow := map_le (fun c ↦ 2 ^ kappas.getD c 0)
-    (fun c ↦ placementsOf.c0.lam3.price kappas c + capture 1) (c := 100100)
-    (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
-      (List.range kappas.length)) fun x hx ↦ by
+    (fun c ↦ placementsOf.c0.lam3.price kappas c + capture 1) (c := 120200)
+    (stacked kappas) fun x hx ↦ by
       have hg := (getD_le kappas (i := x) (by have := hbm x hx; omega) 0).trans
         (nth_mono (i' := lit% nGlobalCols) (hbm x hx).le)
       have := op_shl_one_le_word (k := kappas.getD x 0) (by have := getD_le_of_le hk x; omega)
@@ -1592,15 +1494,12 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = lit% nGlobalCo
       simp only [nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at hg
       kit_omega [dec_atoms]
   rw [hbl] at hpow
-  have hsz : ∀ s ∈ (List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length)).map (kappas.getD · 0), s ≤ 40 := by
+  have hsz : ∀ s ∈ (stacked kappas).map (kappas.getD · 0), s ≤ 40 := by
     intro s hs
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp hs
     exact getD_le_of_le hk c
   have hso := stackOffsets_le (by rw [List.length_map, hbl]; omega) hsz
   rw [List.length_map, hbl] at hso
-  have hfst := stackOffsets_fst_le ((List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length)).map (kappas.getD · 0))
   have htot := sum_pow_le hsz
   rw [List.length_map, hbl] at htot
   have hzip := zipIdx_le kappas 0 (by omega)
@@ -1609,37 +1508,27 @@ theorem placementsOf_le {kappas : List ℕ} (hl : kappas.length = lit% nGlobalCo
   simp only [List.map_map, Function.comp_def] at htot'
   have hsum := sumNat_price_le _ (htot'.trans_lt (by norm_num))
   rw [List.length_map, hbl] at hsum
-  have hsnd : (stackOffsets ((List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length)).map (kappas.getD · 0))).2 ≤ 47 := by
+  have hsnd : (stackOffsets ((stacked kappas).map (kappas.getD · 0))).2 ≤ 47 := by
     rw [Protocol.Verifier.stackOffsets_snd]
     exact Protocol.Verifier.log2Ceil_le (htot.trans (by norm_num))
   have hmin : LeanVM.Parameters.Whir.minLogStack = 16 := rfl
   rw [placementsOf.c0.price_eq]
-  generalize hS : stackOffsets ((List.filter (fun c ↦ decide ((keccakSlot c).isNone = true ∧
-      c ∉ keccakVirtualColumns)) (List.range kappas.length)).map (kappas.getD · 0)) = S at hfst
+  generalize hS : stackOffsets ((stacked kappas).map (kappas.getD · 0)) = S
   obtain ⟨fst, snd⟩ := S
   have hm2 := map_le (β := Option Placement) (fun x ↦ Prod.casesOn x fun fst_1 snd ↦
-      Option.casesOn (keccakSlot snd) (if snd ∈ keccakVirtualColumns then none else
-        some { variableCount := fst_1, index := (fun c ↦ fst.getD (List.idxOf c (List.filter
-          (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
-          (List.range kappas.length))) 0) snd }) fun val ↦
-        some { variableCount := fst_1, index := (fun c ↦ fst.getD (List.idxOf c (List.filter
-          (fun c ↦ decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
-          (List.range kappas.length))) 0) qkeccak + val * 2 ^ fst_1 })
-    (fun x ↦ placementsOf.c0.lam2.price fst (List.filter (fun c ↦
-      decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
-      (List.range kappas.length)) x + capture 2) (c := 300000) kappas.zipIdx fun x hx ↦ by
+      if snd ∈ keccakVirtualColumns then none else
+        some { variableCount := fst_1,
+               index := (fun c ↦ fst.getD (List.idxOf c (stacked kappas)) 0) snd })
+    (fun x ↦ placementsOf.c0.lam2.price fst (stacked kappas) x + capture 2) (c := 310000)
+    kappas.zipIdx fun x hx ↦ by
     have hm := List.mem_zipIdx' (x := x.1) (i := x.2) hx
-    have := placementLam2_le (fst := fst) x (hk x.1 (List.fst_mem_of_mem_zipIdx hx))
-      (by omega) (by rw [hbl]) (fun y hy ↦ by have := hbm y hy; omega)
-      (fun o ho ↦ (hfst o ho).trans (by omega))
+    have := placementLam2_le (fst := fst) x (by omega) (by rw [hbl])
+      (fun y hy ↦ by have := hbm y hy; omega)
     kit_omega [dec_atoms]
   rw [List.length_zipIdx, hl] at hm2
   have := op_lt_le_word (a := snd) (b := LeanVM.Parameters.Whir.minLogStack) (by decide)
   rw [hS] at hsnd
-  have hlanes := committedLanes_le (placed := ((List.filter (fun c ↦
-      decide ((keccakSlot c).isNone = true ∧ c ∉ keccakVirtualColumns))
-      (List.range kappas.length)).map fun c ↦ 2 ^ kappas.getD c 0).sum)
+  have hlanes := committedLanes_le (placed := ((stacked kappas).map fun c ↦ 2 ^ kappas.getD c 0).sum)
     (stackLog := max LeanVM.Parameters.Whir.minLogStack snd)
     (htot'.trans_lt (by norm_num)) (by simp only at hsnd; omega)
   simp only [hl, loop_eq] at *
@@ -1736,8 +1625,8 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0))
         (fun p ↦ LeanVM.Extraction.Fast.layoutOfLength.c0.lam2.price (List.zipWith
           (fun rows floor ↦ max (log2Ceil rows) floor) rows tableLogFloors) p + capture 1)
-        (c := 80000) [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (137, 5)] fun p hp ↦ by
-          have hp' : p.1 ≤ 137 ∧ p.2 ≤ 5 := by
+        (c := 105000) [(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (lit% nKeccakCols, 5)] fun p hp ↦ by
+          have hp' : p.1 ≤ lit% nKeccakCols ∧ p.2 ≤ 5 := by
             simp at hp; rcases hp with h | h | h | h | h | h <;> simp [h]
           have := (getD_le (List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) rows
             tableLogFloors) (i := p.2) (by omega) 0).trans (nth_mono (i' := 5) hp'.2)
@@ -1747,10 +1636,10 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
           rw [LeanVM.Extraction.Fast.layoutOfLength.c0.lam2.price_eq]
           simp only [nth_eq, show step = 439 from rfl, show stop = 249 from rfl] at *
           kit_omega [dec_atoms]
-      have hflat := flatten_le ([(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (137, 5)].map
+      have hflat := flatten_le ([(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (lit% nKeccakCols, 5)].map
         fun p : ℕ × ℕ ↦ List.replicate p.1 ((List.zipWith (fun rows floor ↦
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0))
-      have hfl6 : ([(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (137, 5)].map
+      have hfl6 : ([(15, 0), (15, 1), (8, 2), (13, 3), (14, 4), (lit% nKeccakCols, 5)].map
         fun p : ℕ × ℕ ↦ List.replicate p.1 ((List.zipWith (fun rows floor ↦
           max (log2Ceil rows) floor) rows tableLogFloors).getD p.2 0)).flatten.length = lit% nTableCols := by
         simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,

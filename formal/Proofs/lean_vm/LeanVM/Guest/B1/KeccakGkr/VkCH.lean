@@ -9,6 +9,10 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCCK
 public import LeanVM.Guest.B1.KeccakGkr.VkChecks
 import LeanVM.Guest.B1.KeccakGkr.VkCA
+import LeanVM.Guest.LitRef
+import LeanVM.Facts.LayoutNumbers
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The final check and the return, completely
@@ -24,6 +28,8 @@ last state's challenge.
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_keccak"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
@@ -34,8 +40,9 @@ variable {C : CallRel} {rd : Reader} {w : ℕ → E} {σ : Val}
 
 /-- The pointers the final section reads through, and their ranges. -/
 def finPs : List (V × ℕ × ℕ) :=
-  [(.n 4, 0, 63), (.n 7, 0, 4), (.n 8, 0, 64), (.n 92, 267, 286), (.n 718, 3, 5), (.n 719, 0, 6),
-    (.n 1652, 0, 1), (.n 1757, 0, 6), (.n 3010, 0, 25)]
+  [(.n v% "weights", 0, lit% nVirtualCols), (.n v% "z_vals", 0, 4), (.n v% "slices", 0, 64),
+    (.n v% "claims", 267, 286), (.n v% "opened", 3, 5), (.n v% "slot_z", 0, 6),
+    (.n v% "last_seg", 0, 1), (.n v% "slice_point", 0, 6), (.n v% "kc_lanes", 0, 25)]
 
 theorem fin_ker : vkFinA.all isAtom = true ∧ (resid (atomsL vkFinA)).all (ldR finPs) = true := by
   decide +kernel
@@ -55,28 +62,35 @@ theorem vkFinA_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkFi
     ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkFinA next kret :=
   vkFinA_completeS fin_st hσ hg hW
 
-theorem vkE_eq : vkE = 3850 := by decide +kernel
+theorem lt_vkE : v% "slot_cursor" < vkE := by decide +kernel
+
+/-- The tail's product, on a variable for `vkE`, which the elaborator would evaluate to compare the values' numbers. -/
+private theorem finTail_mul {n : ℕ} (hn : v% "slot_cursor" < n)
+    (hg : ∀ a, Stmt.atom a ∈ vkFinTail → Good rd vkSt w σ a)
+    (hm : Stmt.atom (.mul (.n (n + 9)) (.n v% "slot_cursor") (.n (n + 8))) ∈ vkFinTail) :
+    σ (.n (n + 9)) = σ (.n v% "slot_cursor") * σ (.n (n + 8)) :=
+  good_mul ⟨show v% "slot_cursor" < n + 9 by omega, Nat.lt_succ_self _⟩ (hg _ hm)
 
 /-- **The check and the return, completely**: the checked value the slot rounds' claim, and the
 address of the slices' last run placed, the last state's challenge copied. -/
 theorem vkFinTail_complete (hg : ∀ s ∈ vkFinTail, GoodS rd vkSt w σ s)
-    (hchk : σ (.n (vkE + 5)) = σ (.n 725))
-    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 726 15) 13)).Holds rd σ) :
-    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n 724) * gen ^ 64 ∧
-      σ (.n (vkE + 11)) = σ (.n (slP 726 15 + 15)) ∧
+    (hchk : σ (.n (vkE + 5)) = σ (.n v% "final_claim"))
+    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 13)).Holds rd σ) :
+    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 ∧
+      σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 15)) ∧
       ∀ {next : Prop} {kret : List E → Prop},
         kret [σ (.n (vkE + 7)), σ (.n (vkE + 10)), σ (.n (vkE + 11))] →
         Stmt.HoldsList C rd σ vkFinTail next kret := by
   have gA : ∀ a, Stmt.atom a ∈ vkFinTail → Good rd vkSt w σ a := fun a h ↦ hg (.atom a) h
   have p7 : σ (.n (vkE + 7)) = σ (.n (vkE + 6)) := gA (.copy (.n (vkE + 7)) (.n (vkE + 6))) (by simp [vkFinTail])
   have c8 : σ (.n (vkE + 8)) = word 27 0 := gA (.const (.n (vkE + 8)) (word 27 0)) (by simp [vkFinTail])
-  have m9 := good_mul (by show 724 < vkE + 9 ∧ vkE + 8 < vkE + 9; rw [vkE_eq]; omega)
-    (gA (.mul (.n (vkE + 9)) (.n 724) (.n (vkE + 8))) (by simp [vkFinTail]))
+  have m9 : σ (.n (vkE + 9)) = σ (.n v% "slot_cursor") * σ (.n (vkE + 8)) :=
+    finTail_mul lt_vkE gA (by simp [vkFinTail])
   have p10 : σ (.n (vkE + 10)) = σ (.n (vkE + 9)) :=
     gA (.copy (.n (vkE + 10)) (.n (vkE + 9))) (by simp [vkFinTail])
-  have e10 : σ (.n (vkE + 10)) = σ (.n 724) * gen ^ 64 := by rw [p10, m9, c8, word_g64]
-  have p11 : σ (.n (vkE + 11)) = σ (.n (slP 726 15 + 15)) :=
-    gA (.copy (.n (vkE + 11)) (.n (slP 726 15 + 15))) (by simp [vkFinTail])
+  have e10 : σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 := by rw [p10, m9, c8, word_g64]
+  have p11 : σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 15)) :=
+    gA (.copy (.n (vkE + 11)) (.n (slP v% "slice" 15 + 15))) (by simp [vkFinTail])
   refine ⟨p7, e10, p11, fun {next kret} hk ↦ ?_⟩
   simp only [vkFinTail, addrT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
   exact ⟨by rw [hchk]; exact e_add_self _, hA, p7, c8, m9, p10, p11, hk⟩

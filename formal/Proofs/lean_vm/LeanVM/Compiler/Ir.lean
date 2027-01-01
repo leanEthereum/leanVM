@@ -113,7 +113,7 @@ inductive LOp where
   | jump (oc od of : Cell)
   /-- `dst` is slot `x = g^j` of the jump table at `first`. -/
   | slot (x : Cell) (first : Nat) (dst : Cell)
-  | keccak (m0 m1 m2 m3 tail b8 cap out x0 x1 : Cell) (flags : KeccakFlags)
+  | keccak (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : Cell) (flags : KeccakFlags)
   deriving Inhabited
 
 /-- Whether a labelled instruction is a `JUMP`. -/

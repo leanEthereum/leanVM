@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Eq.EqTree
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Data.Consts
 import LeanVM.Core.StmtsAppend
+import LeanVM.Guest.KernelLit
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak` as a template
@@ -18,18 +21,17 @@ import LeanVM.Core.StmtsAppend
 The parameters are the values `0 .. 10`: the pointer `fs0`, the cursor, `tau_g`, `rho`, the weights
 `weights`, `in_value`, `out_value`, `z_vals`, `slices`, `tabs`, `stream`. The sections, in order:
 
-* `vkHeadT`: `pack_g` (`12`), `y_g`, the bits of `y` (pinned boolean), `step_g` (`28`) and
-  `rem_g` (`42`) (`assert step_g⁸·rem_g = y_g`); the opening's rounds (`54`); the segment
-  squeezed (`68`, one permutation from the five words loaded through `fs0`, a `0`-bit grind) and
-  stored at `rho·g^τ`; the committed outputs' value read (`81`, its cells `82`, `83` left
-  waiting);
-* `vkFirstT`: the first claim's record (`claims`, `84`): `KC_KAPPA`, `KC_POINT`, the instance
-  weights (`eqtreeT`, `copyWordsT`), `KC_LANES = weights`, the segment weights (`161`, `162`), the
+* `vkHeadT`: `pack_g`, `y_g`, the bits of `y` (pinned boolean), `step_g` (`step_g@2`) and
+  `rem_g` (`rem_g@3`) (`assert step_g⁸·rem_g = y_g`); the opening's `rounds`; the segment
+  squeezed (its run from `seg_run`, one permutation from the five words loaded through `fs0`, a `0`-bit grind) and
+  stored at `rho·g^τ`; the committed outputs' value read (`committed`, its two cells left waiting);
+* `vkFirstT`: the first claim's record (`claims`): `KC_KAPPA`, `KC_POINT`, the instance
+  weights (`eqtreeT`, `copyWordsT`), `KC_LANES = weights`, the segment weights (`seg_w[0]`, `seg_w[1]`), the
   value;
 * twelve steps: the claim's segment weights (`eqfLevel0T`, the first claim's from `vkFirstT`), its
   `ι` term (`flipsT`, `iotaSegT`), and `keccak_layer` (`stepTailT`), the first on the address of
   the segment's run (`stepT0`, `stepT`);
-* `vkOpenT`: the `0`-bit grind and `gamma` (`650`, from the five words loaded through the last
+* `vkOpenT`: the `0`-bit grind and `gamma` (from the five words loaded through the last
   layer's pointer), the batch, `keccak_plain_rounds` over the pack, `eq(rho, z)` on the pack's
   coordinates, the opening's first record and its loop (`verify_keccak_loop0`),
   `keccak_plain_rounds` over the slot;
@@ -42,6 +44,8 @@ The parameters are the values `0 .. 10`: the pointer `fs0`, the cursor, `tau_g`,
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -129,28 +133,37 @@ window's scaled word weight. -/
 def flip0W (cs : List E) (z : ℕ) : E :=
   cs.getD 0 0 + ((owinsAt z).map fun k ↦ cs.getD (owinWord.getD k 0) 0 * word (owinScale.getD k 0) 0).sum
 
-/-- The size of flip `i`'s block: the first claim's `3 + 4·|windows|`, a later claim's `2`. -/
-def flipSz (s i : ℕ) : ℕ := if s = 0 then 3 + 4 * (owinsAt (2 ^ i - 1)).length else 2
+/-- A scaled weight `w·scale` (`w` alone at scale `1`). -/
+def scaleT (w sc b : ℕ) : List Stmt × ℕ × ℕ :=
+  if sc = 1 then ([], b, w)
+  else ([.atom (.const (.n b) (word sc 0)), .atom (.mul (.n (b + 1)) (.n w) (.n b))], b + 2, b + 1)
+
+/-- The windows `ks` of a first claim's flip from `b`, onto the value `acc`: per window its word weight loaded and
+scaled, added. Returns the statements, the next value and the sum's. -/
+def flip0Sum : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
+  | [], b, acc => ([], b, acc)
+  | k :: ks, b, acc =>
+    let s := scaleT b (owinScale.getD k 0) (b + 1)
+    let rest := flip0Sum ks (s.2.1 + 1) s.2.1
+    (.atom (.load (.n b) (.n v% "weights") (owinWord.getD k 0)) :: s.1 ++
+      .atom (.add (.n s.2.1) (.n acc) (.n s.2.2)) :: rest.1, rest.2.1, rest.2.2)
 
 /-- The first claim's flip `i` from `b`: lane `0`'s word weight plus each window's scaled word
 weight, times `x^(2^i - 1)`. -/
 def flip0T (i b : ℕ) : List Stmt :=
-  let ks := owinsAt (2 ^ i - 1)
-  [.atom (.load (.n b) (.n 4) 0)] ⧺
-  ((List.range ks.length).map fun j ↦
-    let k := ks.getD j 0
-    [.atom (.load (.n (b + 4 * j + 1)) (.n 4) (owinWord.getD k 0)),
-      .atom (.const (.n (b + 4 * j + 2)) (word (owinScale.getD k 0) 0)),
-      .atom (.mul (.n (b + 4 * j + 3)) (.n (b + 4 * j + 1)) (.n (b + 4 * j + 2))),
-      .atom (.add (.n (b + 4 * j + 4)) (.n (b + 4 * j)) (.n (b + 4 * j + 3)))]).flatten ⧺
-  [.atom (.const (.n (b + 4 * ks.length + 1)) (word (2 ^ (2 ^ i - 1)) 0)),
-    .atom (.mul (.n (b + 4 * ks.length + 2)) (.n (b + 4 * ks.length)) (.n (b + 4 * ks.length + 1)))]
+  let r := flip0Sum (owinsAt (2 ^ i - 1)) (b + 1) b
+  [.atom (.load (.n b) (.n v% "weights") 0)] ⧺ r.1 ⧺
+  [.atom (.const (.n r.2.1) (word (2 ^ (2 ^ i - 1)) 0)),
+    .atom (.mul (.n (r.2.1 + 1)) (.n r.2.2) (.n r.2.1))]
+
+/-- The size of flip `i`'s block: the first claim's `flip0T`'s, a later claim's `2`. -/
+def flipSz (s i : ℕ) : ℕ := if s = 0 then (flip0Sum (owinsAt (2 ^ i - 1)) 1 0).2.1 + 2 else 2
 
 /-- Flip `i` of step `s` from `b`: the first claim's (`flip0T`), a later claim's from its record
 (`KC_FLIPS`). -/
 def flipT (s i b : ℕ) : List Stmt :=
   if s = 0 then flip0T i b
-  else [.atom (.load (.n b) (.n 92) (22 * s + 5)), .atom (.load (.n (b + 1)) (.n b) i)]
+  else [.atom (.load (.n b) (.n v% "claims") (22 * s + 5)), .atom (.load (.n (b + 1)) (.n b) i)]
 
 /-- Where flip `j` (in the used order) of step `s` starts, from `b`. -/
 def flipB (s b : ℕ) : ℕ → ℕ
@@ -186,49 +199,48 @@ def iotaSegT (s b c w0 w1 : ℕ) : List Stmt :=
 def iotaSegEnd (s c : ℕ) : ℕ := c + (iotaIdx s 0).length + (iotaIdx s 1).length + 1
 
 /-- The call of step `s` from `b`: `keccak_layer` on the pointer `tok`, the waiting cells (step
-`0`: the committed outputs' value, `82`, `83`), the cursor `cur` (step `0`: the stream's `1`, past
-the value), the `ι` term `io` and the window table `9`; the claim `claims·g^(22 s)` (step `0`:
-`claims`; else `cb·g^22`) and the next one `pn·g^22` (step `0`: `claims·g^22`); the returned
-pointer and cursor at `b + 6`, `b + 7` (step `0`) or `b + 8`, `b + 9`. -/
+`0`: the committed outputs' value, `committed_cell[0]`, `committed_cell[1]`), the cursor `cur` (step `0`: the stream's
+`1`, past the value), the `ι` term `io` and the window table `9`; the claim `claims·g^(22 s)` (step `0`: `claims`; else
+`cb·g^22`) and the next one `pn·g^22` (step `0`: `claims·g^22`); the returned pointer and cursor at `b + 6`, `b + 7`
+(step `0`) or `b + 8`, `b + 9`. -/
 def stepTailT (s b tok cur cb pn io : ℕ) : List Stmt :=
   if s = 0 then
-    [.atom (.const (.n b) (word 2 0)), .atom (.mul (.n (b + 1)) (.n 1) (.n b)),
-      .atom (.const (.n (b + 2)) (word 2 0)), .atom (.mul (.n (b + 3)) (.n 11) (.n (b + 2))),
-      .atom (.const (.n (b + 4)) (word 4194304 0)), .atom (.mul (.n (b + 5)) (.n 92) (.n (b + 4))),
+    [.atom (.const (.n b) (word 2 0)), .atom (.mul (.n (b + 1)) (.n v% "cursor@1") (.n b)),
+      .atom (.const (.n (b + 2)) (word 2 0)), .atom (.mul (.n (b + 3)) (.n v% "pack_g") (.n (b + 2))),
+      .atom (.const (.n (b + 4)) (word 4194304 0)), .atom (.mul (.n (b + 5)) (.n v% "claims") (.n (b + 4))),
       .call fn_idx% «keccak_layer__L1»
-        [.n tok, .n 89, .n 91, .n (b + 1), .n (b + 3), .n 27, .n 41, .n 92, .n (b + 5), .n io, .n 9]
+        [.n tok, .n v% "committed_cell[0]", .n v% "committed_cell[1]", .n (b + 1), .n (b + 3), .n v% "step_g@2",
+          .n v% "rem_g@3", .n v% "claims", .n (b + 5), .n io, .n v% "stream"]
         [.n (b + 6), .n (b + 7)]]
   else
     [.atom (.const (.n b) (word 0 0)), .atom (.const (.n (b + 1)) (word 0 0)),
-      .atom (.const (.n (b + 2)) (word 2 0)), .atom (.mul (.n (b + 3)) (.n 11) (.n (b + 2))),
+      .atom (.const (.n (b + 2)) (word 2 0)), .atom (.mul (.n (b + 3)) (.n v% "pack_g") (.n (b + 2))),
       .atom (.const (.n (b + 4)) (word 4194304 0)), .atom (.mul (.n (b + 5)) (.n cb) (.n (b + 4))),
       .atom (.const (.n (b + 6)) (word 4194304 0)), .atom (.mul (.n (b + 7)) (.n pn) (.n (b + 6))),
       .call fn_idx% «keccak_layer__L0»
-        [.n tok, .n b, .n (b + 1), .n cur, .n (b + 3), .n 27, .n 41, .n (b + 5), .n (b + 7), .n io,
-          .n 9]
+        [.n tok, .n b, .n (b + 1), .n cur, .n (b + 3), .n v% "step_g@2", .n v% "rem_g@3", .n (b + 5), .n (b + 7), .n io,
+          .n v% "stream"]
         [.n (b + 8), .n (b + 9)]]
-
-/-- The size of `stepTailT`'s values. -/
-def stepTailSz (s : ℕ) : ℕ := if s = 0 then 8 else 10
 
 /-- **Step `s ≥ 1`** from `b`: the claim's point, its segment weights (`eqtree_frame` of one
 coordinate, `1 + r` at `b + 4`, `r` at `b + 5`), the flips, the `ι` term, the call. -/
 def stepT (s b tok cur cb pn : ℕ) : List Stmt :=
   let c := flipsEnd s (b + 6)
-  [.atom (.load (.n b) (.n 92) (22 * s + 2)), .atom (.mul (.n (b + 1)) (.n b) (.n 11))] ⧺
+  [.atom (.load (.n b) (.n v% "claims") (22 * s + 2)), .atom (.mul (.n (b + 1)) (.n b) (.n v% "pack_g"))] ⧺
   eqfLevel0T (.n (b + 1)) 0 (b + 2) ⧺ flipsT s (b + 6) ⧺ iotaSegT s (b + 6) c (b + 4) (b + 5) ⧺
   stepTailT s (iotaSegEnd s c) tok cur cb pn (iotaSegEnd s c - 1)
 
 /-- The value after step `s ≥ 1`. -/
-def stepEnd (s b : ℕ) : ℕ := iotaSegEnd s (flipsEnd s (b + 6)) + stepTailSz s
+def stepEnd (s b : ℕ) : ℕ := iotaSegEnd s (flipsEnd s (b + 6)) + 10
 
 /-- The value after the first step's `ι` term. -/
-def step0I : ℕ := iotaSegEnd 0 (flipsEnd 0 173)
+def step0I : ℕ := iotaSegEnd 0 (flipsEnd 0 v% "flips")
 
-/-- **Step `0`** from `165`: the flips, the `ι` term on the first claim's segment weights (`161`,
-`162`), the address of the segment's run (`step0I`) and the call. -/
+/-- **Step `0`** from `flips`: the flips, the `ι` term on the first claim's segment weights (`seg_w[0]`,
+`seg_w[1]`), the address of the segment's run (`step0I`) and the call. -/
 def stepT0 : List Stmt :=
-  flipsT 0 173 ⧺ iotaSegT 0 173 (flipsEnd 0 173) 169 170 ⧺ [addrT step0I (vRun 67 13)] ⧺
+  flipsT 0 v% "flips" ⧺ iotaSegT 0 v% "flips" (flipsEnd 0 v% "flips") v% "seg_w[0]" v% "seg_w[1]" ⧺
+      [addrT step0I (vRun v% "seg_run" 13)] ⧺
   stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1)
 
 /-! ## The head -/
@@ -236,121 +248,157 @@ def stepT0 : List Stmt :=
 /-- `pack_g`, `y_g`, the bits of `y` (pinned boolean), `step_g = g^⌊y/8⌋`, `rem_g = g^(y % 8)`
 and their check `step_g⁸·rem_g = y_g`. -/
 def vkBitsT : List Stmt :=
-  [.atom (.const (.n 10) (word 8070450532247928836 0)), .atom (.mul (.n 11) (.n 2) (.n 10)),
-    .atom (.const (.n 12) (word 2 0)), .atom (.mul (.n 13) (.n 11) (.n 12)),
-    .atom (.hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))),
-    .atom (.mul (.n 14) (.n 14) (.n 14)), .atom (.mul (.n 15) (.n 15) (.n 15)),
-    .atom (.mul (.n 16) (.n 16) (.n 16)), .atom (.mul (.n 17) (.n 17) (.n 17)),
-    .atom (.mul (.n 18) (.n 18) (.n 18)),
-    .atom (.const (.n 19) (word 1 0)), .atom (.const (.n 20) (word 3 0)),
-    .atom (.mul (.n 21) (.n 17) (.n 20)), .atom (.add (.n 22) (.n 19) (.n 21)),
-    .atom (.const (.n 23) (word 1 0)), .atom (.const (.n 24) (word 5 0)),
-    .atom (.mul (.n 25) (.n 18) (.n 24)), .atom (.add (.n 26) (.n 23) (.n 25)),
-    .atom (.mul (.n 27) (.n 22) (.n 26)),
-    .atom (.const (.n 28) (word 1 0)), .atom (.const (.n 29) (word 3 0)),
-    .atom (.mul (.n 30) (.n 14) (.n 29)), .atom (.add (.n 31) (.n 28) (.n 30)),
-    .atom (.const (.n 32) (word 1 0)), .atom (.const (.n 33) (word 5 0)),
-    .atom (.mul (.n 34) (.n 15) (.n 33)), .atom (.add (.n 35) (.n 32) (.n 34)),
-    .atom (.mul (.n 36) (.n 31) (.n 35)),
-    .atom (.const (.n 37) (word 1 0)), .atom (.const (.n 38) (word 17 0)),
-    .atom (.mul (.n 39) (.n 16) (.n 38)), .atom (.add (.n 40) (.n 37) (.n 39)),
-    .atom (.mul (.n 41) (.n 36) (.n 40)),
-    .atom (.mul (.n 42) (.n 27) (.n 27)), .atom (.mul (.n 43) (.n 42) (.n 42)),
-    .atom (.mul (.n 44) (.n 43) (.n 43)), .atom (.mul (.n 45) (.n 44) (.n 41)),
-    .atom (.const (.n 46) (word 2 0)), .atom (.mul (.n 47) (.n 11) (.n 46)),
-    .atom (.assertEq (.n 45) (.n 47))]
+  [.atom (.const (.n v% "pack_g~0") (word 8070450532247928836 0)),
+    .atom (.mul (.n v% "pack_g") (.n v% "tau_g") (.n v% "pack_g~0")),
+    .atom (.const (.n v% "s4#0") (word 2 0)), .atom (.mul (.n v% "s4#1") (.n v% "pack_g") (.n v% "s4#0")),
+    .atom (.hint (.bitsExp (.n v% "s4#1") 5 (.stack [.n v% "y_bits[0]", .n v% "y_bits[1]", .n v% "y_bits[2]",
+        .n v% "y_bits[3]", .n v% "y_bits[4]"]))),
+    .atom (.mul (.n v% "y_bits[0]") (.n v% "y_bits[0]") (.n v% "y_bits[0]")),
+    .atom (.mul (.n v% "y_bits[1]") (.n v% "y_bits[1]") (.n v% "y_bits[1]")),
+    .atom (.mul (.n v% "y_bits[2]") (.n v% "y_bits[2]") (.n v% "y_bits[2]")),
+    .atom (.mul (.n v% "y_bits[3]") (.n v% "y_bits[3]") (.n v% "y_bits[3]")),
+    .atom (.mul (.n v% "y_bits[4]") (.n v% "y_bits[4]") (.n v% "y_bits[4]")),
+    .atom (.const (.n v% "step_g@1~0") (word 1 0)), .atom (.const (.n v% "step_g@1~1") (word 3 0)),
+    .atom (.mul (.n v% "step_g@1~2") (.n v% "y_bits[3]") (.n v% "step_g@1~1")),
+    .atom (.add (.n v% "step_g@1") (.n v% "step_g@1~0") (.n v% "step_g@1~2")),
+    .atom (.const (.n v% "step_g@2~0") (word 1 0)), .atom (.const (.n v% "step_g@2~1") (word 5 0)),
+    .atom (.mul (.n v% "step_g@2~2") (.n v% "y_bits[4]") (.n v% "step_g@2~1")),
+    .atom (.add (.n v% "step_g@2~3") (.n v% "step_g@2~0") (.n v% "step_g@2~2")),
+    .atom (.mul (.n v% "step_g@2") (.n v% "step_g@1") (.n v% "step_g@2~3")),
+    .atom (.const (.n v% "rem_g@1~0") (word 1 0)), .atom (.const (.n v% "rem_g@1~1") (word 3 0)),
+    .atom (.mul (.n v% "rem_g@1~2") (.n v% "y_bits[0]") (.n v% "rem_g@1~1")),
+    .atom (.add (.n v% "rem_g@1") (.n v% "rem_g@1~0") (.n v% "rem_g@1~2")),
+    .atom (.const (.n v% "rem_g@2~0") (word 1 0)), .atom (.const (.n v% "rem_g@2~1") (word 5 0)),
+    .atom (.mul (.n v% "rem_g@2~2") (.n v% "y_bits[1]") (.n v% "rem_g@2~1")),
+    .atom (.add (.n v% "rem_g@2~3") (.n v% "rem_g@2~0") (.n v% "rem_g@2~2")),
+    .atom (.mul (.n v% "rem_g@2") (.n v% "rem_g@1") (.n v% "rem_g@2~3")),
+    .atom (.const (.n v% "rem_g@3~0") (word 1 0)), .atom (.const (.n v% "rem_g@3~1") (word 17 0)),
+    .atom (.mul (.n v% "rem_g@3~2") (.n v% "y_bits[2]") (.n v% "rem_g@3~1")),
+    .atom (.add (.n v% "rem_g@3~3") (.n v% "rem_g@3~0") (.n v% "rem_g@3~2")),
+    .atom (.mul (.n v% "rem_g@3") (.n v% "rem_g@2") (.n v% "rem_g@3~3")),
+    .atom (.mul (.n v% "s10#0") (.n v% "step_g@2") (.n v% "step_g@2")),
+    .atom (.mul (.n v% "s10#1") (.n v% "s10#0") (.n v% "s10#0")),
+    .atom (.mul (.n v% "s10#2") (.n v% "s10#1") (.n v% "s10#1")),
+    .atom (.mul (.n v% "s10#3") (.n v% "s10#2") (.n v% "rem_g@3")),
+    .atom (.const (.n v% "s10#4") (word 2 0)), .atom (.mul (.n v% "s10#5") (.n v% "pack_g") (.n v% "s10#4")),
+    .atom (.assertEq (.n v% "s10#3") (.n v% "s10#5"))]
 
 /-- The opening's rounds, `(pack_g·g)^OPEN_SLOTS` words. -/
 def vkRoundsT : List Stmt :=
-  [.atom (.const (.n 48) (word 2 0)), .atom (.mul (.n 49) (.n 11) (.n 48)),
-    .atom (.mul (.n 50) (.n 49) (.n 49)), .atom (.mul (.n 51) (.n 50) (.n 50)),
-    .atom (.mul (.n 52) (.n 51) (.n 49)), .atom (.hint (.allocDyn (.n 53) (.n 52)))]
+  [.atom (.const (.n v% "rounds~0") (word 2 0)), .atom (.mul (.n v% "rounds~1") (.n v% "pack_g") (.n v% "rounds~0")),
+    .atom (.mul (.n v% "rounds~2") (.n v% "rounds~1") (.n v% "rounds~1")),
+    .atom (.mul (.n v% "rounds~3") (.n v% "rounds~2") (.n v% "rounds~2")),
+    .atom (.mul (.n v% "rounds~4") (.n v% "rounds~3") (.n v% "rounds~1")),
+    .atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4")))]
 
-/-- The point `rho·g^4` (`56`) and the segment `point·pack_g` (`57`), the five loads through
-`fs0` (`58`), the padding run at `63`, the permutation squeezing the segment coordinate (its run
-from `68`), stored; the committed outputs' value read (`81`, its cells `82`, `83`). -/
+/-- The point `rho·g^4` (`point`) and the segment `point·pack_g` (`segment`), the five loads through
+`fs0` (from `seg_cap`), the padding run at `pad[0]`, the permutation squeezing the segment coordinate (its run
+from `seg_run`), stored; the committed outputs' value read (`committed`, its two cells `committed_cell`). -/
 def vkSegT : List Stmt :=
-  [.atom (.const (.n 54) (word 16 0)), .atom (.mul (.n 55) (.n 3) (.n 54)),
-    .atom (.mul (.n 56) (.n 55) (.n 11))] ⧺ stLoadT (.n 0) 57 ⧺ padRunT 62 ⧺
-  [permA (rateIns 0 [] 63 ++ vRun 57 5) (vRun 67 13) 63] ⧺ challengeT (.n 67) (.n 68) 80 ⧺
-  [.atom (.load (.n 82) (.n 56) 0)] ⧺ fsNextT (.n 1) 0 83
+  [.atom (.const (.n v% "point~0") (word 16 0)), .atom (.mul (.n v% "point") (.n v% "rho") (.n v% "point~0")),
+    .atom (.mul (.n v% "segment") (.n v% "point") (.n v% "pack_g"))] ⧺ stLoadT (.n v% "fs0") v% "seg_cap" ⧺
+        padRunT v% "pad[0]" ⧺
+  [permA (rateIns 0 [] v% "pad[1]" ++ vRun v% "seg_cap" 5) (vRun v% "seg_run" 13)] ⧺
+      challengeT (.n v% "seg_run") (.n v% "seg_run[1]") v% "seg_r~0" ⧺
+  [.atom (.load (.n v% "seg_r") (.n v% "segment") 0)] ⧺ fsNextT (.n v% "cursor@1") 0 v% "committed"
 
 /-- **The head.** -/
 def vkHeadT : List Stmt := vkBitsT ⧺ vkRoundsT ⧺ vkSegT
 
 /-- **The first claim's record**: `KC_VALUE` is `committed + segment_tree[1]·out_value`, the
-segment's weights `1 + r`, `r` at `161`, `162` (`eqtree_frame` of one coordinate). -/
+segment's weights `1 + r`, `r` at `seg_w[0]`, `seg_w[1]` (`eqtree_frame` of one coordinate). -/
 def vkFirstT : List Stmt :=
-  [.atom (.hint (.alloc (.n 92) 286)), .atom (.const (.n 93) (word 1 0)),
-    .atom (.load (.n 93) (.n 92) 1), .atom (.const (.n 94) (word 16 0)),
-    .atom (.mul (.n 95) (.n 3) (.n 94)), .atom (.load (.n 95) (.n 92) 2),
-    .atom (.hint (.alloc (.n 96) 30))] ⧺
-  eqtreeT (.n 3) (.n 96) 0 97 4 ⧺ copyWordsT (.n 96) (.n 92) 14 6 151 16 ⧺
-  [.atom (.load (.n 4) (.n 92) 3)] ⧺ eqfLevel0T (.n 56) 0 167 ⧺
-  [.atom (.mul (.n 171) (.n 170) (.n 6)), .atom (.add (.n 172) (.n 83) (.n 171)),
-    .atom (.load (.n 172) (.n 92) 0)]
+  [.atom (.hint (.alloc (.n v% "claims") 286)), .atom (.const (.n v% "kappa") (word 1 0)),
+    .atom (.load (.n v% "kappa") (.n v% "claims") 1), .atom (.const (.n v% "kc_point~0") (word 16 0)),
+    .atom (.mul (.n v% "kc_point") (.n v% "rho") (.n v% "kc_point~0")),
+    .atom (.load (.n v% "kc_point") (.n v% "claims") 2),
+    .atom (.hint (.alloc (.n v% "inst_tree") 30))] ⧺
+  eqtreeT (.n v% "rho") (.n v% "inst_tree") 0 v% "inst_tree~0" 4 ⧺
+      copyWordsT (.n v% "inst_tree") (.n v% "claims") 14 6 v% "inst_w" 16 ⧺
+  [.atom (.load (.n v% "weights") (.n v% "claims") 3)] ⧺ eqfLevel0T (.n v% "segment") 0 v% "seg_w[0]~0" ⧺
+  [.atom (.mul (.n v% "first_value~0") (.n v% "seg_w[1]") (.n v% "out_value")),
+    .atom (.add (.n v% "first_value") (.n v% "committed") (.n v% "first_value~0")),
+    .atom (.load (.n v% "first_value") (.n v% "claims") 0)]
 
 /-! ## The twelve steps -/
 
+/-- Where step `s ≥ 1` starts: past step `s - 1`. -/
+def stepB : ℕ → ℕ
+  | 0 => 0
+  | 1 => step0I + 9
+  | s + 2 => stepEnd (s + 1) (stepB (s + 1))
+
+theorem stepB_succ : ∀ {s : ℕ}, 1 ≤ s → stepB (s + 1) = stepEnd s (stepB s)
+  | _ + 1, _ => rfl
+
+/-- The value a step's claim pointer is computed from: `claims` for step `0`, for step `s ≥ 1` the next claim's
+pointer in step `s - 1`, `claims·g^(22 s)`. -/
+def claimV (s : ℕ) : ℕ := if s = 0 then v% "claims" else stepB s - 3
+
+/-- Step `s ≥ 1` on what step `s - 1` returns, the pointer and the cursor its last two values. -/
+def stepS (s : ℕ) : List Stmt :=
+  stepT s (stepB s) (stepB s - 2) (stepB s - 1) (claimV (s - 1)) (claimV s)
+
 /-- **The twelve steps.** -/
-def vkStepsT : List Stmt :=
-  stepT0 ⧺
-  stepT 1 265 263 264 92 262⧺
-  stepT 2 296 294 295 262 293⧺
-  stepT 3 326 324 325 293 323⧺
-  stepT 4 365 363 364 323 362⧺
-  stepT 5 402 400 401 362 399⧺
-  stepT 6 441 439 440 399 438⧺
-  stepT 7 470 468 469 438 467⧺
-  stepT 8 507 505 506 467 504⧺
-  stepT 9 541 539 540 504 538⧺
-  stepT 10 580 578 579 538 577⧺
-  stepT 11 617 615 616 577 614
+def vkStepsT : List Stmt := stepT0 ⧺ ((List.range' 1 11).map stepS).flatten
+
+theorem mem_stepT0 {st : Stmt} (h : st ∈ stepT0) : st ∈ vkStepsT := List.mem_append_left _ h
+
+theorem mem_stepS {s : ℕ} (h1 : 1 ≤ s) (hs : s < 12) {st : Stmt} (h : st ∈ stepS s) : st ∈ vkStepsT :=
+  List.mem_append_right _ (List.mem_flatten.2
+    ⟨_, List.mem_map.2 ⟨s, List.mem_range'_1.2 (by omega), rfl⟩, h⟩)
 
 /-! ## The opening -/
 
 /-- `eq(rho, z)` on the pack's four coordinates from `b`, a factor `1 + rho_i + z_i` each. -/
 def eqLowT (b : ℕ) : List Stmt :=
-  [.atom (.const (.n b) (word 1 0)), .atom (.load (.n (b + 1)) (.n 3) 0),
-    .atom (.add (.n (b + 2)) (.n b) (.n (b + 1))), .atom (.load (.n (b + 3)) (.n 7) 0),
+  [.atom (.const (.n b) (word 1 0)), .atom (.load (.n (b + 1)) (.n v% "rho") 0),
+    .atom (.add (.n (b + 2)) (.n b) (.n (b + 1))), .atom (.load (.n (b + 3)) (.n v% "z_vals") 0),
     .atom (.add (.n (b + 4)) (.n (b + 2)) (.n (b + 3)))] ⧺
   ((List.range 3).map fun j ↦
     let c := b + 5 + 6 * j
-    [.atom (.const (.n c) (word 1 0)), .atom (.load (.n (c + 1)) (.n 3) (j + 1)),
-      .atom (.add (.n (c + 2)) (.n c) (.n (c + 1))), .atom (.load (.n (c + 3)) (.n 7) (j + 1)),
+    [.atom (.const (.n c) (word 1 0)), .atom (.load (.n (c + 1)) (.n v% "rho") (j + 1)),
+      .atom (.add (.n (c + 2)) (.n c) (.n (c + 1))), .atom (.load (.n (c + 3)) (.n v% "z_vals") (j + 1)),
       .atom (.add (.n (c + 4)) (.n (c + 2)) (.n (c + 3))),
       .atom (.mul (.n (c + 5)) (.n (if j = 0 then b + 4 else c - 1)) (.n (c + 4)))]).flatten
 
-/-- **The opening up to the slices**: the five loads through the last layer's pointer (`643`), the
-`0`-bit grind's permutation (`gamma` at `650`), the batch `last + gamma·(committed + gamma·in_value)`,
-the address of `gamma`'s run (`668`), `keccak_plain_rounds` over the pack (`669`), `eq(rho, z)`
-(`694`), the last claim's point (`695`), the first record, the loop over the pack coordinates
-(`verify_keccak_loop0`), the last record `opened` (`707`), the slot `z_vals·tau_g` (`708`) and
-`keccak_plain_rounds` over it (`712`). -/
+/-- **The opening up to the slices**: the five loads through the last layer's pointer (`layers_fs`), the
+`0`-bit grind's permutation and `gamma`, the batch `last + gamma·(committed + gamma·in_value)`,
+the address of `gamma`'s run (`fs0@13~4`), `keccak_plain_rounds` over the pack (from `fs0@13`), `eq(rho, z)`
+(`pack_eq`), the last claim's point (`last_point`), the first record, the loop over the pack coordinates
+(`verify_keccak_loop0`), the last record `opened`, the slot `z_vals·tau_g` (`slot_z`) and
+`keccak_plain_rounds` over it (from `slot_fs`). -/
 def vkOpenT : List Stmt :=
-  stLoadT (.n 651) 653 ⧺
-  [permA (rateIns 0 [] 63 ++ vRun 653 5) (vRun 658 13) 63] ⧺ challengeT (.n 658) (.n 659) 671 ⧺
-  [.atom (.load (.n 674) (.n 92) 264), .atom (.mul (.n 675) (.n 673) (.n 5)),
-    .atom (.add (.n 676) (.n 83) (.n 675)), .atom (.mul (.n 677) (.n 673) (.n 676)),
-    .atom (.add (.n 678) (.n 674) (.n 677)), addrT 679 (vRun 658 13),
-    .call fn_idx% «keccak_plain_rounds__L4» [.n 679, .n 652, .n 678, .n 7]
-      [.n 680, .n 681, .n 682]] ⧺
-  eqLowT 683 ⧺
-  [.atom (.load (.n 706) (.n 92) 266), .atom (.load (.n 680) (.n 53) 0),
-    .atom (.load (.n 681) (.n 53) 1), .atom (.load (.n 682) (.n 53) 2),
-    .atom (.const (.n 707) (word 1 0)), .atom (.load (.n 707) (.n 53) 3),
-    .atom (.load (.n 705) (.n 53) 4), .atom (.const (.n 708) (word 1 0)),
-    .atom (.add (.n 709) (.n 708) (.n 11)), .atom (.const (.n 710) (word 1 0)),
-    .atom (.const (.n 711) (word 16 0)), .atom (.mul (.n 712) (.n 7) (.n 711)),
-    .atom (.const (.n 713) (word 16 0)), .atom (.mul (.n 714) (.n 3) (.n 713)),
-    .callIf (.n 709) fn_idx% «verify_keccak_loop0»
-      [.n 710, .n 11, .n 53, .n 712, .n 706, .n 714],
-    .atom (.mul (.n 715) (.n 11) (.n 11)), .atom (.mul (.n 716) (.n 715) (.n 715)),
-    .atom (.mul (.n 717) (.n 716) (.n 11)), .atom (.mul (.n 718) (.n 53) (.n 717)),
-    .atom (.mul (.n 719) (.n 7) (.n 2)), .atom (.load (.n 720) (.n 718) 0),
-    .atom (.load (.n 721) (.n 718) 1), .atom (.load (.n 722) (.n 718) 2),
-    .call fn_idx% «keccak_plain_rounds__L6» [.n 720, .n 721, .n 722, .n 719]
-      [.n 723, .n 724, .n 725]]
+  stLoadT (.n v% "layers_fs") v% "gamma_cap" ⧺
+  [permA (rateIns 0 [] v% "pad[1]" ++ vRun v% "gamma_cap" 5) (vRun v% "gamma_run" 13)] ⧺
+      challengeT (.n v% "gamma_run") (.n v% "gamma_run[1]") v% "gamma~0" ⧺
+  [.atom (.load (.n v% "last_value") (.n v% "claims") 264), .atom (.mul (.n v% "value@1~0") (.n v% "gamma")
+      (.n v% "in_value")),
+    .atom (.add (.n v% "value@1~1") (.n v% "committed") (.n v% "value@1~0")),
+    .atom (.mul (.n v% "value@1~2") (.n v% "gamma") (.n v% "value@1~1")),
+    .atom (.add (.n v% "value@1") (.n v% "last_value") (.n v% "value@1~2")),
+    addrT v% "fs0@13~4" (vRun v% "gamma_run" 13),
+    .call fn_idx% «keccak_plain_rounds__L4» [.n v% "fs0@13~4", .n v% "cursor@13", .n v% "value@1", .n v% "z_vals"]
+      [.n v% "fs0@13", .n v% "cursor@14", .n v% "value@2"]] ⧺
+  eqLowT v% "pack_eq~0" ⧺
+  [.atom (.load (.n v% "last_point") (.n v% "claims") 266), .atom (.load (.n v% "fs0@13") (.n v% "rounds") 0),
+    .atom (.load (.n v% "cursor@14") (.n v% "rounds") 1), .atom (.load (.n v% "value@2") (.n v% "rounds") 2),
+    .atom (.const (.n v% "rec_one") (word 1 0)), .atom (.load (.n v% "rec_one") (.n v% "rounds") 3),
+    .atom (.load (.n v% "pack_eq") (.n v% "rounds") 4), .atom (.const (.n v% "s45#0") (word 1 0)),
+    .atom (.add (.n v% "s45#1") (.n v% "s45#0") (.n v% "pack_g")), .atom (.const (.n v% "s45#2") (word 1 0)),
+    .atom (.const (.n v% "s45#3") (word 16 0)), .atom (.mul (.n v% "s45#4") (.n v% "z_vals") (.n v% "s45#3")),
+    .atom (.const (.n v% "s45#5") (word 16 0)), .atom (.mul (.n v% "s45#6") (.n v% "rho") (.n v% "s45#5")),
+    .callIf (.n v% "s45#1") fn_idx% «verify_keccak_loop0»
+      [.n v% "s45#2", .n v% "pack_g", .n v% "rounds", .n v% "s45#4", .n v% "last_point", .n v% "s45#6"],
+    .atom (.mul (.n v% "opened~0") (.n v% "pack_g") (.n v% "pack_g")),
+    .atom (.mul (.n v% "opened~1") (.n v% "opened~0") (.n v% "opened~0")),
+    .atom (.mul (.n v% "opened~2") (.n v% "opened~1") (.n v% "pack_g")),
+    .atom (.mul (.n v% "opened") (.n v% "rounds") (.n v% "opened~2")),
+    .atom (.mul (.n v% "slot_z") (.n v% "z_vals") (.n v% "tau_g")),
+    .atom (.load (.n v% "opened_fs") (.n v% "opened") 0),
+    .atom (.load (.n v% "sp@2~4") (.n v% "opened") 1), .atom (.load (.n v% "opened_value") (.n v% "opened") 2),
+    .call fn_idx% «keccak_plain_rounds__L6» [.n v% "opened_fs", .n v% "sp@2~4", .n v% "opened_value", .n v% "slot_z"]
+      [.n v% "slot_fs", .n v% "slot_cursor", .n v% "final_claim"]]
 
 /-- Group `g` of four slices' first value from `b`: group `0` holds the five loads through the
 pointer too. -/
@@ -378,7 +426,7 @@ def slicesT (cur dst ptr : V) (b : ℕ) : List Stmt :=
       fsNextT cur (4 * g + j) (slB b (4 * g + j)) ⧺
         [.atom (.load (.n (slB b (4 * g + j))) dst (4 * g + j))]).flatten ++
     (if g = 0 then stLoadT ptr (b + 36) else []) ++
-    [permA (slCells b g ++ slCap b g) (vRun (slP b g) 13) 63]).flatten
+    [permA (slCells b g ++ slCap b g) (vRun (slP b g) 13)]).flatten
 
 /-! ## The shifts of the slices -/
 
@@ -417,8 +465,8 @@ def foldT (src : ℕ → ℕ) (b : ℕ) (a : V) : List Stmt :=
 
 /-! ## The check -/
 
-/-- The slot's equality weight of slot `j` (`eqfT` from `1518`). -/
-def vkSlotW (j : ℕ) : ℕ := eqfVal 1518 6 slotsUsed 5 j
+/-- The slot's equality weight of slot `j` (`eqfT` from `slot_w`). -/
+def vkSlotW (j : ℕ) : ℕ := eqfVal v% "slot_w" 6 slotsUsed 5 j
 
 /-- The inputs' lane weights from `b`, the last claim's segment weights at `w0`, `w1`: per lane
 `w0·slot[l] + w1·slot[25 + l]`, copied. -/
@@ -430,54 +478,52 @@ def inLanesT (w0 w1 b : ℕ) : List Stmt :=
       .atom (.copy (.n (b + 4 * l + 3)) (.n (b + 4 * l + 2)))]).flatten
 
 /-- The inputs' lane weight `l`. -/
-def inLaneV (l : ℕ) : ℕ := 1660 + 4 * l
+def inLaneV (l : ℕ) : ℕ := v% "in_lane" + 4 * l
 
 /-- The shifts of the slices' values. -/
-def vkSh (r : ℕ) : ℕ := foldVal (fun j ↦ 1758 + j) 1822 6 r
+def vkSh (r : ℕ) : ℕ := foldVal (fun j ↦ v% "slice_val" + j) v% "shifts" 6 r
 
-/-- The byte prefix `prefix[k]`, `k ≤ 8`, of `prefixT`: `prefix[0] = 0` at `3226`. -/
-def prefixV (k : ℕ) : ℕ := if k = 0 then 3226 else 3256 + 32 * (k - 1)
+/-- The byte prefix `prefix[k]`, `k ≤ 8`, of `prefixT`: `prefix[0] = 0` at `prefix[0]`. -/
+def prefixV (k : ℕ) : ℕ := if k = 0 then v% "prefix[0]" else v% "prefix[1]" + 32 * (k - 1)
 
 /-- Byte `j` of the slices from `b` by Horner, its value at `b + 28`. -/
 def byteT (b j : ℕ) : List Stmt :=
-  .atom (.load (.n b) (.n 8) (8 * j + 7)) ::
+  .atom (.load (.n b) (.n v% "slices") (8 * j + 7)) ::
   ((List.range 7).map fun u ↦
     let c := b + 4 * u + 1
     [.atom (.const (.n c) (word 2 0)), .atom (.mul (.n (c + 1)) (.n (c - 1)) (.n c)),
-      .atom (.load (.n (c + 2)) (.n 8) (8 * j + 6 - u)),
+      .atom (.load (.n (c + 2)) (.n v% "slices") (8 * j + 6 - u)),
       .atom (.add (.n (c + 3)) (.n (c + 1)) (.n (c + 2)))]).flatten
 
-/-- **The byte prefixes** `prefix[k] = Σ_(z < 8k) x^z·s_z`, from `3226`. -/
+/-- **The byte prefixes** `prefix[k] = Σ_(z < 8k) x^z·s_z`, from `prefix[0]`. -/
 def prefixT : List Stmt :=
-  [.atom (.const (.n 3226) 0)] ⧺ byteT 3227 0 ⧺ [.atom (.copy (.n 3256) (.n 3255))] ⧺
+  [.atom (.const (.n v% "prefix[0]") 0)] ⧺ byteT v% "byte[0]" 0 ⧺
+      [.atom (.copy (.n v% "prefix[1]") (.n v% "byte[0]~end"))] ⧺
   ((List.range 7).map fun i ↦
-    let b := 3257 + 32 * i
+    let b := v% "byte[1]" + 32 * i
     byteT b (i + 1) ⧺
       [.atom (.const (.n (b + 29)) (word (2 ^ (8 * (i + 1))) 0)),
         .atom (.mul (.n (b + 30)) (.n (b + 28)) (.n (b + 29))),
         .atom (.add (.n (b + 31)) (.n (prefixV (i + 1))) (.n (b + 30)))]).flatten
 
-/-- The committed outputs' lanes from `3481`, the segment's weight `169`: per lane
+/-- The committed outputs' lanes from `out_lane[0]~0`, the segment's weight `seg_w[0]`: per lane
 `seg·slot[25 + l]` (copied: `outLaneV l`) and the lane words' sum `Σ_l lane·weights[l]`. -/
 def outLanesT : List Stmt :=
-  [.atom (.mul (.n 3481) (.n 169) (.n (vkSlotW 25))), .atom (.copy (.n 3482) (.n 3481)),
-    .atom (.load (.n 3483) (.n 4) 0), .atom (.mul (.n 3484) (.n 3481) (.n 3483))] ⧺
+  [.atom (.mul (.n v% "out_lane[0]~0") (.n v% "seg_w[0]") (.n (vkSlotW 25))),
+    .atom (.copy (.n v% "out_lane[0]") (.n v% "out_lane[0]~0")),
+    .atom (.load (.n v% "out_word[0]") (.n v% "weights") 0), .atom (.mul (.n v% "out_sum[0]") (.n v% "out_lane[0]~0")
+        (.n v% "out_word[0]"))] ⧺
   ((List.range 24).map fun i ↦
-    let b := 3485 + 5 * i
-    [.atom (.mul (.n b) (.n 169) (.n (vkSlotW (26 + i)))), .atom (.copy (.n (b + 1)) (.n b)),
-      .atom (.load (.n (b + 2)) (.n 4) (i + 1)), .atom (.mul (.n (b + 3)) (.n b) (.n (b + 2))),
-      .atom (.add (.n (b + 4)) (.n (if i = 0 then 3484 else b - 1)) (.n (b + 3)))]).flatten
+    let b := v% "out_lane[1]~0" + 5 * i
+    [.atom (.mul (.n b) (.n v% "seg_w[0]") (.n (vkSlotW (26 + i)))), .atom (.copy (.n (b + 1)) (.n b)),
+      .atom (.load (.n (b + 2)) (.n v% "weights") (i + 1)), .atom (.mul (.n (b + 3)) (.n b) (.n (b + 2))),
+      .atom (.add (.n (b + 4)) (.n (if i = 0 then v% "out_sum[0]" else b - 1)) (.n (b + 3)))]).flatten
 
 /-- The committed outputs' lane `l` weight. -/
-def outLaneV (l : ℕ) : ℕ := if l = 0 then 3482 else 3486 + 5 * (l - 1)
+def outLaneV (l : ℕ) : ℕ := if l = 0 then v% "out_lane[0]" else v% "out_lane[1]" + 5 * (l - 1)
 
 /-- The run `prefix[END] + prefix[FROM]` of bits `[FROM, END)` into `b`. -/
 def runT (fr en b : ℕ) : Stmt := .atom (.add (.n b) (.n (prefixV (en / 8))) (.n (prefixV (fr / 8))))
-
-/-- A scaled weight `w·scale` (`w` alone at scale `1`). -/
-def scaleT (w sc b : ℕ) : List Stmt × ℕ × ℕ :=
-  if sc = 1 then ([], b, w)
-  else ([.atom (.const (.n b) (word sc 0)), .atom (.mul (.n (b + 1)) (.n w) (.n b))], b + 2, b + 1)
 
 /-- The output windows `ks` of a lane from `b`, the running sum at `acc`: per window its run,
 its word weight loaded, scaled, times the run, added. Returns the statements, the next value and
@@ -490,7 +536,7 @@ def vkOwinT : List ℕ → ℕ → Option ℕ → List Stmt × ℕ × ℕ
     let m := r + 1
     let a := addOpt acc m (m + 1)
     let rest := vkOwinT ks a.2.1 (some a.2.2)
-    (.atom (.load (.n b) (.n 4) (owinWord.getD k 0)) :: s.1 ++
+    (.atom (.load (.n b) (.n v% "weights") (owinWord.getD k 0)) :: s.1 ++
       [runT (owinFrom.getD k 0) (owinEnd.getD k 0) r, .atom (.mul (.n m) (.n s.2.2) (.n r))] ++ a.1 ++
       rest.1, rest.2.1, rest.2.2)
 
@@ -510,19 +556,19 @@ def owinLanesT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
 /-- The lanes with windows. -/
 def owinLanes : List ℕ := (List.range 25).filter fun l ↦ owinsOf l ≠ []
 
-/-- **The committed outputs' total** from `3615`: the lane words times `prefix[8]`, then the
+/-- **The committed outputs' total** from `out_total`: the lane words times `prefix[8]`, then the
 windows. -/
 def totalT : List Stmt × ℕ × ℕ :=
-  let w := owinLanesT owinLanes 3606 3605
-  (.atom (.mul (.n 3605) (.n 3604) (.n (prefixV 8))) :: w.1, w.2.1, w.2.2)
+  let w := owinLanesT owinLanes v% "out_win" v% "out_total"
+  (.atom (.mul (.n v% "out_total") (.n v% "out_sum") (.n (prefixV 8))) :: w.1, w.2.1, w.2.2)
 
 /-- **The flags** from `b`: `Σ_(v < N_FLAGS) weights[OUT + v]·slices[v]`. -/
 def flagsT (b : ℕ) : List Stmt :=
-  [.atom (.load (.n b) (.n 4) outWords), .atom (.load (.n (b + 1)) (.n 8) 0),
+  [.atom (.load (.n b) (.n v% "weights") outWords), .atom (.load (.n (b + 1)) (.n v% "slices") 0),
     .atom (.mul (.n (b + 2)) (.n b) (.n (b + 1)))] ⧺
   ((List.range (nFlags - 1)).map fun i ↦
     let c := b + 3 + 4 * i
-    [.atom (.load (.n c) (.n 4) (outWords + i + 1)), .atom (.load (.n (c + 1)) (.n 8) (i + 1)),
+    [.atom (.load (.n c) (.n v% "weights") (outWords + i + 1)), .atom (.load (.n (c + 1)) (.n v% "slices") (i + 1)),
       .atom (.mul (.n (c + 2)) (.n c) (.n (c + 1))),
       .atom (.add (.n (c + 3)) (.n (if i = 0 then b + 2 else c - 1)) (.n (c + 2)))]).flatten
 
@@ -535,7 +581,7 @@ def coefT : List ℕ → ℕ → Option ℕ → List Stmt × ℕ × ℕ
   | e :: es, b, acc =>
     let a := addOpt acc (b + 1) (b + 2)
     let rest := coefT es a.2.1 (some a.2.2)
-    ([.atom (.load (.n b) (.n 4) (outWords + iwinWord.getD e 0)),
+    ([.atom (.load (.n b) (.n v% "weights") (outWords + iwinWord.getD e 0)),
       .atom (.mul (.n (b + 1)) (.n b) (.n (vkSlotW (iwinSlot.getD e 0))))] ++ a.1 ++ rest.1,
       rest.2.1, rest.2.2)
 
@@ -553,49 +599,62 @@ def iwinT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
       .atom (.mul (.n m) (.n s.2.2) (.n r)), .atom (.add (.n (m + 1)) (.n acc) (.n m))] ++ rest.1,
       rest.2.1, rest.2.2)
 
-/-- **The input words' sum** from `3709`: the flags times the flag slot's weight, then the
+/-- The first value after `totalT`. -/
+kernel_lit compiled vkTotalEnd : ℕ := totalT.2.1
+
+/-- **The input words' sum**, from `vkTotalEnd`: the flags times the flag slot's weight, then the
 window groups. -/
 def inputsT : List Stmt × ℕ × ℕ :=
-  let w := iwinT (List.range iwinFrom.length) (flagsV 3709 + 2) (flagsV 3709 + 1)
-  (flagsT 3709 ++
-      .atom (.mul (.n (flagsV 3709 + 1)) (.n (vkSlotW flagSlotG)) (.n (flagsV 3709))) :: w.1,
+  let w := iwinT (List.range iwinFrom.length) (flagsV vkTotalEnd + 2) (flagsV vkTotalEnd + 1)
+  (flagsT vkTotalEnd ++
+      .atom (.mul (.n (flagsV vkTotalEnd + 1)) (.n (vkSlotW flagSlotG)) (.n (flagsV vkTotalEnd))) :: w.1,
     w.2.1, w.2.2)
 
 /-- The first value after the input words' sum. -/
 def vkE : ℕ := inputsT.2.1
 
-/-- **The final check** from `1518`: the slot's weights, the inputs' lanes, the shifts, `μ(z)`,
-`keccak_form`, the prefixes, the committed outputs, the input words, the check, the return. -/
-def vkFinT : List Stmt :=
-  eqfT (.n 719) 0 6 slotsUsed 1518 ⧺
-  [.atom (.mul (.n 1652) (.n 706) (.n 11))] ⧺ eqfLevel0T (.n 1652) 0 1653 ⧺ inLanesT 1655 1656 1657 ⧺
-  [.atom (.load (.n 1757) (.n 92) 268)] ⧺
-  (List.range 64).map (fun z ↦ .atom (.load (.n (1758 + z)) (.n 8) z)) ⧺
-  foldT (fun j ↦ 1758 + j) 1822 (.n 1757) ⧺
-  eqfT (.n 7) 0 4 16 2920 ⧺
-  dotLoadsT ((List.range 16).map (eqfVal 2920 4 16 3)) (.n 92) 270 2961 ⧺
-  [.atom (.load (.n 3008) (.n 718) 3), .atom (.mul (.n 3009) (.n 3007) (.n 3008)),
-    .atom (.load (.n 3010) (.n 92) 267)] ⧺
-  (formAll (.n 3010) vkSh inLaneV 3011).1 ⧺
-  [.atom (.mul (.n 3225) (.n 3009) (.n (formAll (.n 3010) vkSh inLaneV 3011).2.2))] ⧺
+/-- **The final check** up to the checked value `vkE + 5`: the slot's weights, the inputs' lanes, the shifts, `μ(z)`,
+`keccak_form`, the prefixes, the committed outputs, the input words. -/
+def vkFinA : List Stmt :=
+  eqfT (.n v% "slot_z") 0 6 slotsUsed v% "slot_w" ⧺
+  [.atom (.mul (.n v% "last_seg") (.n v% "last_point") (.n v% "pack_g"))] ⧺
+      eqfLevel0T (.n v% "last_seg") 0 v% "last_seg_w[0]~0" ⧺ inLanesT v% "last_seg_w[0]" v% "last_seg_w[1]"
+      v% "in_lane~0" ⧺
+  [.atom (.load (.n v% "slice_point") (.n v% "claims") 268)] ⧺
+  (List.range 64).map (fun z ↦ .atom (.load (.n (v% "slice_val" + z)) (.n v% "slices") z)) ⧺
+  foldT (fun j ↦ v% "slice_val" + j) v% "shifts" (.n v% "slice_point") ⧺
+  eqfT (.n v% "z_vals") 0 4 16 v% "pack_w" ⧺
+  dotLoadsT ((List.range 16).map (eqfVal v% "pack_w" 4 16 3)) (.n v% "claims") 270 v% "pack_value~0" ⧺
+  [.atom (.load (.n v% "opened_eq") (.n v% "opened") 3), .atom (.mul (.n v% "mu_z") (.n v% "pack_value")
+      (.n v% "opened_eq")),
+    .atom (.load (.n v% "kc_lanes") (.n v% "claims") 267)] ⧺
+  (formAll (.n v% "kc_lanes") vkSh inLaneV v% "form").1 ⧺
+  [.atom (.mul (.n v% "form_value") (.n v% "mu_z") (.n (formAll (.n v% "kc_lanes") vkSh inLaneV v% "form").2.2))] ⧺
   prefixT ⧺ outLanesT ⧺ totalT.1 ⧺ inputsT.1 ⧺
-  [.atom (.load (.n vkE) (.n 718) 4), .atom (.mul (.n (vkE + 1)) (.n vkE) (.n 673)),
-    .atom (.mul (.n (vkE + 2)) (.n 673) (.n inputsT.2.2)),
+  [.atom (.load (.n vkE) (.n v% "opened") 4), .atom (.mul (.n (vkE + 1)) (.n vkE) (.n v% "gamma")),
+    .atom (.mul (.n (vkE + 2)) (.n v% "gamma") (.n inputsT.2.2)),
     .atom (.add (.n (vkE + 3)) (.n totalT.2.2) (.n (vkE + 2))),
     .atom (.mul (.n (vkE + 4)) (.n (vkE + 1)) (.n (vkE + 3))),
-    .atom (.add (.n (vkE + 5)) (.n 3225) (.n (vkE + 4))), .atom (.assertEq (.n (vkE + 5)) (.n 725)),
-    addrT (vkE + 6) (vRun (slP 726 15) 13), .atom (.copy (.n (vkE + 7)) (.n (vkE + 6))),
-    .atom (.const (.n (vkE + 8)) (word 27 0)),
-    .atom (.mul (.n (vkE + 9)) (.n 724) (.n (vkE + 8))), .atom (.copy (.n (vkE + 10)) (.n (vkE + 9))),
-    .atom (.copy (.n (vkE + 11)) (.n (slP 726 15 + 15))),
+    .atom (.add (.n (vkE + 5)) (.n v% "form_value") (.n (vkE + 4)))]
+
+/-- The check and the return. -/
+def vkFinTail : List Stmt :=
+  [.atom (.assertEq (.n (vkE + 5)) (.n v% "final_claim")), addrT (vkE + 6) (vRun (slP v% "slice" 15) 13),
+    .atom (.copy (.n (vkE + 7)) (.n (vkE + 6))), .atom (.const (.n (vkE + 8)) (word 27 0)),
+    .atom (.mul (.n (vkE + 9)) (.n v% "slot_cursor") (.n (vkE + 8))), .atom (.copy (.n (vkE + 10)) (.n (vkE + 9))),
+    .atom (.copy (.n (vkE + 11)) (.n (slP v% "slice" 15 + 15))),
     .ret [.n (vkE + 7), .n (vkE + 10), .n (vkE + 11)]]
+
+/-- **The final check.** -/
+def vkFinT : List Stmt := vkFinA ⧺ vkFinTail
 
 /-! ## The template -/
 
 /-- **`verify_keccak`'s body.** -/
 def vkT : List Stmt :=
-  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 724) (.n 8) (.n 723) 726 ⧺
-    challengeT (.n (slP 726 15)) (.n (slP 726 15 + 1)) (slP 726 15 + 13) ⧺ vkFinT
+  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n v% "slot_cursor") (.n v% "slices") (.n v% "slot_fs")
+      v% "slice" ⧺
+    challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 13) ⧺ vkFinT
 
 /-- A statement of the head is a statement of the template. -/
 theorem mem_vkT_head {s : Stmt} (hs : s ∈ vkHeadT) : s ∈ vkT := by

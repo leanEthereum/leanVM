@@ -182,19 +182,19 @@ theorem opOK_check {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed}
       exact jw_of hR (hlt oc (by simp [opCells])) (hlt od (by simp [opCells]))
         (hlt of (by simp [opCells])) (by rw [h0']; exact (isInK_iff _).mpr ⟨0, by simp⟩) hd' hf'
         (fun _ => hn) (fun h' => absurd h0' h')
-  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
       have hlt := hlt fun _ _ h => nomatch h
-      have hc : ∀ x ∈ opCells (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f), ¬ I.tc x :=
+      have hc : ∀ x ∈ opCells (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f), ¬ I.tc x :=
         fun x hx ht => by
           obtain ⟨p, hp⟩ := hnt x hx ht
           cases hp
-      have e1 : ((List.range 17).map fun c => fwd hdr FS (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c)) =
-          (List.range 17).map fun c => fw I Ψ (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c) :=
+      have e1 : ((List.range 13).map fun c => fwd hdr FS (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c)) =
+          (List.range 13).map fun c => fw I Ψ (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c) :=
         List.map_congr_left fun c h =>
           hw' _ (keccakIn_mem (List.mem_range.mp h)) (hc _ (keccakIn_mem (List.mem_range.mp h)))
       simp only [wS]
       refine ⟨keccak_hw (os := (List.range (keccakOutCount f)).map fun k => fw I Ψ (out + k)) hR
-        (fun _ h => hlt _ (keccakIn_mem h)) (by simp) (fun k hk => ⟨hlt _ (keccakOut_mem hk), ?_⟩)
+        (fun _ h => hlt _ (keccakIn_mem h)) (fun k hk => ⟨hlt _ (keccakOut_mem hk), ?_⟩)
         (by rw [e1]; exact hwo), hn⟩
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk, Option.map_some,
         Option.getD_some]

@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.VerifySub.H.Defs
 import LeanVM.Guest.B1.VerifySub.H.Runs
 import LeanVM.Guest.B1.Fs.LeafPlaced
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The sponge chain's inputs, honestly
@@ -22,6 +24,8 @@ in memory and, of the child, the bus challenges' end sponge (`ChildSegs.canon`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -55,9 +59,9 @@ theorem vs_spongeIn {bytecode : List K} {iv : Digest256} {c : Child}
   · rw [h25, ← sp_streamHead S hk,
       ← ChildSegs.streamW_getD_of (bytecode := bytecode) (iv := iv) (c := c) (k := k) (by omega)]
     exact vs_rdg hS (by omega)
-  · rw [wr (j := 5) (k := 0) (n := 367) (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o5
-  · rw [wr (j := 10) (k := 0) (n := 586) (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o10
-  · rw [wr (j := 10) (k := 2) (n := 588) (by norm_num) (by decide) rfl]; exact o10s
+  · rw [wr (j := 5) (k := 0) (n := v% "fs0@1") (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o5
+  · rw [wr (j := 10) (k := 0) (n := v% "sp") (by norm_num) (by decide) rfl]; exact ptrAt_of_reads o10
+  · rw [wr (j := 10) (k := 2) (n := v% "map_first") (by norm_num) (by decide) rfl]; exact o10s
 
 end
 end LeanVM.Guest.B1.VerifySub

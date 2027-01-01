@@ -28,11 +28,6 @@ def ofLittleEndian (bytes : List UInt8) : Nat := HashSig.ofBigEndian bytes.rever
 def bytesOfRoot (root : LeanPcs.Digest320) : Vector UInt8 40 :=
   Vector.ofFn fun i ↦ (LeanPcs.digestBytes root).getD i.val 0
 
-/-- A word of its three limbs' `24` little-endian bytes. -/
-def wordOfBytes (bytes : List UInt8) : E :=
-  let limb (i : Nat) := K.ofLane (ofLittleEndian (bytes.drop (8 * i) |>.take 8)).toUInt64
-  E.ofLimbs (limb 0) (limb 1) (limb 2)
-
 /-! ## The claims -/
 
 /-- **What an aggregate proof proves**: each leanXMSS and leanSPHINCS `(public key, message)` claim
@@ -132,7 +127,7 @@ def AggregateProof.toBytes (proof : AggregateProof) : List UInt8 :=
 the rest as the VM proof; `none` if the bytes are shorter than the claim. -/
 def AggregateProof.ofBytes (bytes : List UInt8) : Option AggregateProof := do
   let (claim, proof) ← takeBytes (24 * (bytecodeVars + 1)) bytes
-  let words := (List.range (bytecodeVars + 1)).map fun i ↦ wordOfBytes (claim.drop (24 * i))
+  let words := (List.range (bytecodeVars + 1)).map fun i ↦ E.ofBytes (claim.drop (24 * i))
   pure ⟨⟨words.take bytecodeVars, words.getLastD 0⟩, proof⟩
 
 /-! ## The verifier -/

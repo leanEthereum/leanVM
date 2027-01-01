@@ -105,9 +105,9 @@ theorem cdSel_parts : cdSel0.all Core.Stmt.flat = true ∧ cdSel1.all Core.Stmt.
 /-! ## The valuation of the names -/
 
 /-- A valuation of `cdRef`'s names. -/
-def cdRho (e ng b g r d0 d1 tn : E) (run : ℕ → E) : CdName → E
+def cdRho (e ng b g r d0 d1 tn : E) (run half : ℕ → E) : CdName → E
   | .entries => e | .ng => ng | .bigs => b | .groups => g | .rest => r | .c0 => d0 | .c1 => d1
-  | .d0 => d0 | .d1 => d1 | .tn => tn | .run j => run j
+  | .d0 => d0 | .d1 => d1 | .tn => tn | .run j => run j | .half j => half j
 
 theorem cdσ (ρ : CdName → E) :
     cdMap.sig ρ (.n (val% «claim_list_digest» "entries_ptr")) = ρ .entries ∧
@@ -204,18 +204,20 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
   obtain ⟨tn, htn⟩ : ∃ t, LoadHolds rd (gen ^ n) 0 t := by
     rw [gen_pow_eq_ofK]; exact memOK_load hlow hn
   -- the names' words, by branch
-  obtain ⟨run, b, g, r, hz, hnz, hsp⟩ : ∃ (run : ℕ → E) (b g r : E), (n = 0 → b = 0 ∧ g = 0 ∧ r = 0) ∧
+  obtain ⟨run, half, b, g, r, hz, hnz, hsp⟩ : ∃ (run half : ℕ → E) (b g r : E), (n = 0 → b = 0 ∧ g = 0 ∧ r = 0) ∧
       (n ≠ 0 → b = gen ^ bigsOf n ∧ g = gen ^ groupsOf n ∧ r = gen ^ (n % claimGroup)) ∧
-      (n = 0 → Cmd.SatList rd (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
-        (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])) := by
+      (n = 0 → Cmd.SatList rd (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run half)
+        (sponge (fun j => .v (.run j)) (fun j => .v (.half j)) [] 0 [.v .d0, .v .d1])) := by
     by_cases h0 : n = 0
-    · obtain ⟨f, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j)) (msg := [])
-        (out := [.v .d0, .v .d1]) rfl rfl (HashR.honest [] (by simp) (m := 2) rfl)
+    · obtain ⟨f, w, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j))
+        (sp := fun j => .v (CdName.half j)) (msg := []) (out := [.v .d0, .v .d1]) rfl (by simp) rfl
+        (HashR.honest [] (by simp))
       have hc0 : cells = [] := List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero])
-      exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
-        (by rw [hc0] at hd; simp only [List.map_cons, List.map_nil, Tm.eval, cdRho]; rw [hd]; rfl) fun _ => rfl⟩
-    · exact ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
-  set ρ := cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run with hρ
+      exact ⟨f, w, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
+        (by rw [hc0] at hd; simp only [List.map_cons, List.map_nil, Tm.eval, cdRho]; rw [hd])
+        (fun _ => rfl) fun _ => rfl⟩
+    · exact ⟨fun _ => 0, fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
+  set ρ := cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run half with hρ
   obtain ⟨s0, s1, s3, s10, s11, s12, s13, s14⟩ := cdσ ρ
   obtain ⟨r0, r1⟩ := cdσ_rets ρ
   simp only [hρ, cdRho] at s0 s1 s3 s10 s11 s12 s13 s14 r0 r1

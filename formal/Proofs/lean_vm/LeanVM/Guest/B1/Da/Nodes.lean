@@ -51,10 +51,10 @@ theorem mRoot_congr : ∀ (d : ℕ) {g g' : ℕ → Digest320}, (∀ i < 2 ^ d, 
 /-! ## The padding blob's root -/
 
 /-- **The cells of the padding blob's root** are `DA_PAD_BLOB_0/1/2`. -/
-theorem daPadRoot_cells : digestOdd daPadRoot =
+theorem daPadRoot_cells : digestCells1 daPadRoot =
     [eOfNat192 (guest_const% DA_PAD_BLOB_0), eOfNat192 (guest_const% DA_PAD_BLOB_1),
       eOfNat192 (guest_const% DA_PAD_BLOB_2)] := by
-  simp only [digestOdd, daPadRoot, daPadLevel, eOfNat192]
+  simp only [digestCells1, daPadRoot, daPadLevel, eOfNat192]
   rfl
 
 theorem daPadLevel_succ : ∀ k < 7, nodeOf (daPadLevel k) (daPadLevel k) = daPadLevel (k + 1) :=
@@ -109,14 +109,14 @@ def countBlock (t : Digest320) (n : ℕ) : KeccakState :=
   #v[t[0], t[1], t[2], t[3], t[4], n.toUInt64, 0, 0, 0, 0x1F, 0, 0, 0, 0, 0, 0,
     0x8000000000000000, 0, 0, 0, 0, 0, 0, 0, 0]
 
-/-- The cells `da_verify` hashes last, in the odd layout, the tree root `t` and the count `n`. -/
+/-- The cells `da_verify` hashes last, in layout `1`, the tree root `t` and the count `n`. -/
 def countCells (t : Digest320) (n : ℕ) : List E :=
-  digestOdd t ++ [word n 0, 0, LeanPcs.padLo, 0, 0, LeanPcs.closeHi, 0, 0, 0, 0, 0, 0, 0, 0]
+  digestCells1 t ++ [word n 0, 0, LeanPcs.padLo, 0, 0, LeanPcs.closeHi, 0, 0, 0, 0]
 
 theorem stateOfCells_countCells (t : Digest320) (n : ℕ) :
-    stateOfCells (cells13 (countCells t n)) true = countBlock t n := by
+    stateOfCells (cellsOf (countCells t n)) true = countBlock t n := by
   refine Vector.ext fun i hi => ?_
-  have h := lane_stateOfCells_nat (cells13 (countCells t n)) true i hi
+  have h := lane_stateOfCells_nat (cellsOf (countCells t n)) true i hi
   have hlane : ∀ S : KeccakState, Keccak.lane S i = S[i] := fun S => by
     simp [Keccak.lane, Array.getD, hi]
   rw [← hlane, h, ← hlane]

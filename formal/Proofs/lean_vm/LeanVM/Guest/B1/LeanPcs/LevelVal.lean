@@ -75,9 +75,9 @@ def levelW (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (lvE lsE pt
   p3 := p3
   S5 := H.S5 (levelVars n i) (levelSqueezes n i)
   lamInv := H.lamInv (levelVars n i) (levelSqueezes n i)
-  r0 := (digestOdd H.root).getD 0 0
-  r1 := (digestOdd H.root).getD 1 0
-  r2 := (digestOdd H.root).getD 2 0
+  r0 := (digestCells1 H.root).getD 0 0
+  r1 := (digestCells1 H.root).getD 1 0
+  r2 := (digestCells1 H.root).getD 2 0
   q3 := ptr (levelFsAt cert i fp)
 
 /-! ## The body -/
@@ -131,8 +131,8 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
   have hmu := hrow.vars_bounds
   obtain ⟨hmuMin, hmuMax⟩ := hmu hi
   have hmm : levelVars n i - leanPcsMuMin < leanPcsMus := by omega
-  obtain ⟨hlo, hhi⟩ := digestOdd_scalars H.root (r0 := (digestOdd H.root).getD 0 0)
-    (r1 := (digestOdd H.root).getD 1 0) (r2 := (digestOdd H.root).getD 2 0) rfl
+  obtain ⟨hlo, hhi⟩ := digestCells1_scalars H.root (r0 := (digestCells1 H.root).getD 0 0)
+    (r1 := (digestCells1 H.root).getD 1 0) (r2 := (digestCells1 H.root).getD 2 0) rfl
   have lLo := load_of_memL hL hlv (k := 3) (by simp) (v := (rootScalars H.root).1) rfl
   have lHi := load_of_memL hL hlv (k := 4) (by simp) (v := (rootScalars H.root).2) rfl
   rw [← hlo] at lLo

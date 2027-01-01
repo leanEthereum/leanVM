@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.SpToNat
 public import Common.LeanSphincs.OverPermutation
@@ -27,17 +28,11 @@ row's output value (`sp_digits_nibbles`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak LeanVM.Guest Sphincs Sphincs.OverPermutation
-open HashSig (HashInput valueBytes ofBigEndian bigEndian address)
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
+open LeanVM.Guest Sphincs Sphincs.OverPermutation
+open HashSig (HashInput valueBytes ofBigEndian address)
 
 @[expose] public section
-
-/-- An output's value has `20` bytes. -/
-theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 20 := by
-  rw [outputValue_eq_take, List.length_take, length_digestBytes]
-  rfl
-
-@[simp] theorem length_bigEndian (w x : ℕ) : (bigEndian w x).length = w := by simp [bigEndian]
 
 @[simp] theorem length_address (layer tree type keyPair w2 w3 : ℕ) :
     (address layer tree type keyPair w2 w3).length = 22 := by
@@ -46,7 +41,7 @@ theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 20 :=
 /-- **Keccak-256 of a message shorter than a block**, in `Id`: the digest of one permutation of
 its padded block. -/
 theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
-    Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 data) =
+    Id.run (keccak (m := Id) keccakF1600 data) =
       digestBytes (digestOf (keccakF1600 (xorRate zeroState (padBlock data)))) := by
   rw [← keccak256_one data h]
   rfl
@@ -54,7 +49,7 @@ theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
 /-- **`Th(P, ADRS, x)` is one step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
 theorem sp_th_kstep {P adr x : HashInput} (h : (P ++ adr ++ x).length < 136) :
     Id.run (tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
-  show (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
+  show (Id.run (keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
   rw [sp_keccak_one _ h, kstep, outputValue_eq_take]
   rfl
 
@@ -66,7 +61,7 @@ theorem sp_chain_kWalk {P : HashInput} (hP : P.length = 20) (layer tree leaf i :
   | 0, start, x, _ => by simp [chain, kWalk]
   | n + 1, start, x, hx => by
     have e := sp_chain_kWalk hP layer tree leaf i n (start + 1)
-      (kstep (P ++ address layer tree AddressType.chain leaf i start) x) (sp_length_outputValue _)
+      (kstep (P ++ address layer tree AddressType.chain leaf i start) x) (length_kstep _ _)
     rw [show start + 1 + n = start + (n + 1) by omega] at e
     rw [kWalk, ← e]
     simp only [chain, show start + (n + 1) - start = n + 1 by omega,
@@ -78,6 +73,12 @@ theorem zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
     ((List.range n).map g).zipIdx = (List.range n).map fun i => (g i, i) := by
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   simp
+
+theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a => Id.run (f a)
+  | [] => rfl
+  | a :: l => by
+    rw [List.mapM_cons, List.map_cons, ← mapM_id f l]
+    rfl
 
 /-! ## The digits -/
 
@@ -91,7 +92,7 @@ theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : H
     Id.run (digits (m := Id) keccakF1600 P layer tree leaf M counter) =
       (List.range chainCount).map (nibble (outputValue (keccakF1600 (xorRate zeroState
         (padBlock (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)))))) := by
-  show (List.range chainCount).map (fun i => ofBigEndian (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600
+  show (List.range chainCount).map (fun i => ofBigEndian (Id.run (keccak (m := Id) keccakF1600
     (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter))) / 2 ^ (256 - 4 * (i + 1)) % 16) = _
   rw [sp_keccak_one _ h]
   generalize keccakF1600 (xorRate zeroState _) = o

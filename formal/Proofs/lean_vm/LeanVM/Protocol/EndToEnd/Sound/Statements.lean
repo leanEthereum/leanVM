@@ -28,17 +28,17 @@ family's seeds put the program at the statement's root history.
   bytecode and public input. The root of a statement is its history of reads (`stmtHistory`),
   at which `anyProgram` is the statement's verifier program (`after_stmtHistory`). The reads
   are never absorbed: they only index the statement in the program.
-* **The seedings** (`leanVmSeeds`): the statement's seeding and root. Its one hash answer, the
-  IV, is carried in the permutation input's first lanes, the permutation input has zero capacity,
-  and, computed through answers without collisions, names the statement, because the IV's
-  preimage is the version tag then the bytecode's words, which name the program
-  (`bytecodeWords_injective`), and the digest names the public input (`publicInputDigest_injective`).
+* **The seedings** (`leanVmSeeds`): the statement's seeding and root. Its one hash answer, the IV,
+  is carried in the permutation input's first lanes, the permutation input has zero capacity, and,
+  computed through answers without collisions, names the statement, because the IV's preimage is the
+  version tag then the bytecode's words, which name the program (`bytecodeWords_injective`), and the
+  digest names the public input (`publicInputDigest_injective`).
 * **The certificate** (`anyCert`): past a statement's root, the doom of `stmtCert` of that
   statement on the rest of the history. Roots are prefix-free (`stmt_eq_of_prefix`), so the
   history names the statement and every obligation is `stmtCert`'s.
 
-`leanVm_knowledge` and `leanVm_execution` state knowledge soundness for an adversary of `QA`
-queries that outputs a statement and a proof: with `N = QA + 13786`, the verifier accepts while
+`leanVm_knowledge` and `leanVm_execution` state knowledge soundness for an adversary of `QA` queries
+that outputs a statement and a proof: with `N = QA + verifierQueries`, the verifier accepts while
 the extractor finds no witness of the adversary's statement with probability at most
 `N · 2^-128 + N(N + 1) / 2^255`, against the stacked opening's interface `O`.
 -/
@@ -643,17 +643,17 @@ theorem not_anyG_of {x : Statement} {π : Proof} {c : KeccakCalls.QueryCache}
 
 /-! ## Knowledge soundness for chosen statements -/
 
-/-- **Knowledge soundness for adversarially chosen statements.** An adversary of `QA` queries
-that outputs a statement and a proof makes the deployed verifier, with Keccak-256 and Keccak-f
-random oracles,
-accept while `extractStack` does not extract admissible sizes `s` and a stack satisfying
-`M3Holds (leanIsaInstance prog s) input` for the adversary's statement with
-probability at most `(QA + 13786) · 2^-128 + failBound leanVmSeeds (QA + 13786)`. -/
+/-- **Knowledge soundness for adversarially chosen statements.** An adversary of `QA` queries that
+outputs a statement and a proof makes the deployed verifier, with Keccak-256 and Keccak-f random
+oracles, accept while `extractStack` does not extract admissible sizes `s` and a stack satisfying
+`M3Holds (leanIsaInstance prog s) input` for the adversary's statement with probability at most `(QA
++ verifierQueries) · 2^-128 + failBound leanVmSeeds (QA + verifierQueries)`. -/
 theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
       ¬ Extracted O z.1.1.1.1 z.1.1.1.2 z.2 z.1.1.2] ≤
-      ((QA + 13786 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13786) := by
+      ((QA + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
+        failBound leanVmSeeds (QA + verifierQueries) := by
   have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ Extracted O z.1.1 z.1.2 c z.2)
@@ -663,11 +663,12 @@ theorem leanVm_knowledge (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
       exact ⟨doomed_of_doomedRun O hv hd, not_anyG_of O hv hg⟩)
   rwa [leanVmQueryBound_eq] at h
 
-/-- **The extracted witness represents a valid execution, for chosen statements.** An adversary
-of `QA` queries that outputs a statement and a proof makes the deployed verifier accept, for a
-program with well-formed bytecode, while `extractStack` does not extract sizes `s` and a stack
-`q` whose witness represents a valid execution of the adversary's program on its public input,
-with probability at most `(QA + 13786) · 2^-128 + failBound leanVmSeeds (QA + 13786)`. -/
+/-- **The extracted witness represents a valid execution, for chosen statements.** An adversary of
+`QA` queries that outputs a statement and a proof makes the deployed verifier accept, for a program
+with well-formed bytecode, while `extractStack` does not extract sizes `s` and a stack `q` whose
+witness represents a valid execution of the adversary's program on its public input, with
+probability at most `(QA + verifierQueries) · 2^-128 + failBound leanVmSeeds (QA +
+verifierQueries)`. -/
 theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam leanVmSeeds anyProgram)}[z.1.2 = true ∧
@@ -676,7 +677,8 @@ theorem leanVm_execution (A : OracleComp KeccakCalls (Statement × Proof)) (QA :
           some (⟨s, q⟩ : Σ s : Sizes, Column (leanIsaμ z.1.1.1.1 s)) ∧
         ∃ t, AssignmentRepresents (witnessOf z.1.1.1.1 s q) t ∧
           ValidExecution z.1.1.1.1 z.1.1.1.2 t] ≤
-      ((QA + 13786 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13786) := by
+      ((QA + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
+        failBound leanVmSeeds (QA + verifierQueries) := by
   have h := romSound_of_impG anyProgram (anyCert O) leanVmSeeds (fun x ↦ rootOk_stmtHistory x) εmsg
     (anyCert_bound O) A QA hA leanVmQueryBound isTotalQueryBound_leanVmFam
     (fun z c ↦ ¬ ∃ (s : Sizes) (q : Column (leanIsaμ z.1.1 s)),
@@ -703,19 +705,22 @@ theorem inv_pow_eq_div (k n : ℕ) (h : k ≤ n) :
 /-- **The numeric bound**: for an adversary of at most `2^64` queries, the bound of the
 knowledge statement is at most `2^-60`. -/
 theorem leanVm_bound_le {QA : ℕ} (hQ : QA ≤ 2 ^ 64) :
-    ((QA + 13786 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + failBound leanVmSeeds (QA + 13786) ≤
+    ((QA + verifierQueries : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
+        failBound leanVmSeeds (QA + verifierQueries) ≤
       (2 : ℝ≥0∞)⁻¹ ^ 60 := by
-  set N := QA + 13786 with hN
+  set N := QA + verifierQueries with hN
   have hfail : failBound leanVmSeeds N =
       ((N * (N + 1) : ℕ) : ℝ≥0∞) / ((2 ^ 255 : ℕ) : ℝ≥0∞) := by
     rw [failBound_of_offs_nil rfl, Nat.cast_pow, Nat.cast_ofNat]
   rw [hfail, inv_pow_eq_div 128 255 (by norm_num), ← mul_div_assoc, ← Nat.cast_mul,
     ENNReal.div_add_div_same, ← Nat.cast_add, inv_pow_eq_div 60 255 (by norm_num)]
   refine ENNReal.div_le_div_right (Nat.cast_le.2 ?_) _
-  have hN' : N ≤ 2 ^ 64 + 13786 := by omega
+  have hN' : N ≤ 2 ^ 64 + 2 ^ 14 := by
+    have := verifierQueries_le
+    omega
   rw [show 255 - 128 = 127 from rfl, show 255 - 60 = 195 from rfl]
   calc N * 2 ^ 127 + N * (N + 1)
-      ≤ (2 ^ 64 + 13786) * 2 ^ 127 + (2 ^ 64 + 13786) * (2 ^ 64 + 13786 + 1) := by
+      ≤ (2 ^ 64 + 2 ^ 14) * 2 ^ 127 + (2 ^ 64 + 2 ^ 14) * (2 ^ 64 + 2 ^ 14 + 1) := by
         gcongr
     _ ≤ 2 ^ 195 := by norm_num
 

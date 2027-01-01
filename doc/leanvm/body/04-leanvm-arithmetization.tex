@@ -37,7 +37,7 @@ The memory is an array of $2^{\kmem}$ cells, $1\le\kmem\le30$ (\S\ref{sec:vm}). 
 
 \subsection{Bytecode}\label{sec:bytecode}
 
-The bytecode is an array of $2^{\kbc}$ instructions, $\kbc \le 30$ (\S\ref{sec:e2e-bc}). Bus interaction uses domain separation $\sep=\dsep{BC} = \gen^{2}$. An instruction is an opcode plus twelve operand slots (\S\ref{sec:e2e-bc}), so $\ncomp=13$: with the separator, the address and the count ahead of them, an entry has $16$ coordinates. \texttt{KECCAK}'s, the widest, uses $15$, which forces the four index bits, hence the $m=16$ slots of \S\ref{sec:m3}. Coordinate $3$ is the opcode, naming the instruction:
+The bytecode is an array of $2^{\kbc}$ instructions, $\kbc \le 30$ (\S\ref{sec:e2e-bc}). Bus interaction uses domain separation $\sep=\dsep{BC} = \gen^{2}$. An instruction is an opcode plus twelve operand slots (\S\ref{sec:e2e-bc}), so $\ncomp=13$: with the separator, the address and the count ahead of them, an entry has $16$ coordinates. \texttt{KECCAK}'s, the widest, uses all $16$, hence the $m=16$ slots of \S\ref{sec:m3}. Coordinate $3$ is the opcode, naming the instruction:
 \[
   \opc{XOR}=\gen^{0},\ \ \opc{MUL}=\gen^{1},\ \ \opc{SET}=\gen^{2},\ \ \opc{DRF}=\gen^{3},\ \ \opc{JMP}=\gen^{4},\ \ \opc{KEC}=\gen^{5}.
 \]
@@ -51,9 +51,9 @@ The constraint interaction uses domain separator $\dsep{CONS}=\gen^{3}$. A row w
 
 \paragraph{Checking the hypotheses.} The proof checks balance with a grand product (\S\ref{sec:gp}) and that every count is nonzero with the count product (\S\ref{sec:count-product}). The read bound follows from the instance caps.
 
-\paragraph{Instance caps.} The verifier checks the announced sizes against public caps (\S\ref{sec:e2e-unrolled}): at most $2^{30}$ rows per table, at most $2^{30}$ memory cells (\S\ref{sec:memchan}) and at most $2^{30}$ bytecode instructions (\S\ref{sec:bytecode}). A row reads at most $31$ times (\texttt{KECCAK}: $17$ cells read, $13$ written and its bytecode entry), so the six tables and the public input (\S\ref{sec:memchan}) flush $\nread\le31\cdot6\cdot2^{30}+2<2^{38}$ reads, far under the $2^{64}-1$ that Lemma~\ref{lem:invcnt} requires.
+\paragraph{Instance caps.} The verifier checks the announced sizes against public caps (\S\ref{sec:e2e-unrolled}): at most $2^{30}$ rows per table, at most $2^{30}$ memory cells (\S\ref{sec:memchan}) and at most $2^{30}$ bytecode instructions (\S\ref{sec:bytecode}). A row reads at most $27$ times (\texttt{KECCAK}: $13$ words read, $13$ written and its bytecode entry), so the six tables and the public input (\S\ref{sec:memchan}) flush $\nread\le27\cdot6\cdot2^{30}+2<2^{38}$ reads, far under the $2^{64}-1$ that Lemma~\ref{lem:invcnt} requires.
 
-\paragraph{Gated reads.} A \texttt{KECCAK} write may be gated by a sum $F'$ of bytecode flags (\S\ref{sec:tab-keccak}): its push counter is $\cnt\,(1+F'(\gen+1))$. At $F'=1$ it is a read; at $F'=0$ its push and pull are the same tuple, so it flushes nothing. The theorem therefore covers it when $F'\in\{0,1\}$: the flags are bits of the flag word, and a valid program sets at most one flag of each sum (\S\ref{sec:vm}), which the verifier checks on the public bytecode (\S\ref{sec:e2e-bc}). Any other value of $F'$ would make it a read with a step other than $\gen$, which Lemma~\ref{lem:invcnt} does not cover.
+\paragraph{Gated reads.} A \texttt{KECCAK} write may be gated by a sum $F'$ of bytecode flags (\S\ref{sec:tab-keccak}): its push counter is $\cnt\,(1+F'(\gen+1))$. At $F'=1$ it is a read; at $F'=0$ its push and pull are the same tuple, so it flushes nothing. The theorem therefore covers it when $F'\in\{0,1\}$, which holds: $F'$ sums flags of output layouts, and the verifier checks on the public bytecode that exactly one of these flags is set (\S\ref{sec:e2e-bc}). Any other $F'$ would make it a read with a step other than $\gen$, which Lemma~\ref{lem:invcnt} does not cover.
 
 \subsection{The instruction tables}\label{sec:tables}
 
@@ -162,87 +162,34 @@ The instruction asserts $v_2=v_3$, so the row holds one value for both.
 
 \subsubsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
-One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. The \emph{window} $\kwin{s} \in \K$ has for byte $b<8$ the output's byte $s+b$ if $0\le s+b<20$, and zero otherwise; the input window $\kiwin{s} \in \K$ has for byte $b<8$ the input's byte $s+b$. For $y \in \K$ and $0\le b\le8$, $\mathrm{lo}_b(y)=y\bmod x^{8b}$ is its low $b$ bytes and $\mathrm{hi}_b(y)=y+\mathrm{lo}_{8-b}(y)$ its high $b$ bytes, in place.
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. We write $[a,b)$ for the bytes $a$ to $b-1$ of a state. For $a<b\le a+8$, $\kib{a}{b}\in\K$ is the element whose first bytes are $[a,b)$ of the row's input state and whose other bytes are zero, and $\kob{a}{b}$ the same on its output state.
 
-The table has $137$ columns: $74$ are committed and the remaining $63$ are virtual (not committed, but with a protocol to reduce evaluation claims on them to evaluation claims on some committed columns):
-
-Committed columns:
-
+The table has $191$ columns:
 \begin{itemize}
-\item $\pc$, $\fp$, the flag word $F$, the partial fills $\mathit{part}_b$ and $\mathit{part}_a$, the ten offsets $o_{m_0},o_{m_1},o_{m_2},o_{m_3}$, $o_{\mathit{tail}}$, $o_{\mathit{b8}}$, $o_{\mathit{cap}}$, $o_{\mathit{out}}$, $o_{x_0}$, $o_{x_1}$, then the fill limbs $\mathit{fill}$, $\mathit{fill}_b$ and $\mathit{fill}_a$;
-\item the $25$ input lanes $\kin{\ell}$;
-\item $31$ counts: $r_c$ for message cell $c<9$, $r_{9+k}$ for capacity cell $k<4$, $r_{13+2j+i}$ for cell $i<2$ of the value slot $x_j$ ($j<2$), $r_{17+k}$ for written cell $k<13$, then $r_{\mathrm{bc}}$.
+\item $64$ output words $\kout{w}$: the lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$, $\ell<25$; the \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the \emph{heads} $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,32)$; the \emph{tail} $\kout{63}=\kob{18}{20}$;
+\item $100$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $23$ bits of $F$; the same chunks and heads on the input, $\kinw{23+i}$ and $\kinw{57+j}$; the lanes $\kinw{61+\ell}=\kin{\ell}=\kib{8\ell}{8\ell+8}$; and the row's fourteen columns $\pc$, $\fp$, $F$, $o_0,\dots,o_9$, $o_{\mathit{out}}$: column $n<14$ of this list is $\kinw{86+n}$, held by slot $50+n$ of $\qkeccak$, which the permutation leaves free;
+\item $27$ committed counts: $r_c$ for the word read $c<13$, $r_{13+k}$ for the word written $k<13$, and $r_{\mathrm{bc}}$.
 \end{itemize}
+An output or input word is one element of $\K$. They are virtual: none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them.
 
-Virtual columns:
+\paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk, a head or the tail, or two of them laid end to end, $\kib{a}{b}=\kib{a}{m}+x^{8(m-a)}\,\kib{m}{b}$: so $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
 
-\begin{itemize}
-\item the $36$ output words $\kout{w}$: the $25$ output lanes, then the windows $\kwin{16}$, which is lane $2\bmod x^{32}$, and $\kwin{s}$ for $s=-6,-4,-2,2,4,6,10,12,14,18$. Also $\kwin{0}=\kout{0}$ and $\kwin{8}=\kout{1}$;
-\item the $27$ input words $\kinw{v}$: the $13$ flags, $\kinw{k}$ being bit $k$ of $F$; then the eight value words $\mathrm{hi}_6(\kin{5})$, $\kin{10}\bmod x^{16}$, $\kiwin{42}$, $\kiwin{50}$, $\kiwin{58}\bmod x^{32}$, $\kiwin{62}$, $\kiwin{70}$, $\kiwin{78}\bmod x^{32}$; then $\mathrm{lo}_2$, $\mathrm{lo}_4$, $\mathrm{lo}_6$ of $\mathit{part}_b$, then of $\mathit{part}_a$;
-\end{itemize}
-
-(The middle state of the GKR for Keccak, after $12$ rounds, $\kmid{\ell}$, is also committed, see Annex~\ref{annex:keccak}).
-
-\paragraph{Cells read.} The permutation's input is the $25$ lanes $\kin{\ell}$. A read sends the bus a cell's limbs as memory holds them, written here in terms of the lanes.
-\begin{itemize}
-\item \emph{Message cells} ($c<9$). A limb holds one lane, by the layout table of \S\ref{sec:vm}: lane $a$ in the even layout and lane $b$ in the odd one, so it is $\kin{a}+\kflag{odd}\,(\kin{a}+\kin{b})$. A fill limb is the column $\mathit{fill}$.
-\item \emph{Value read.} Under $\kflag{val}$ (even layout), input bytes $42$ to $81$ are the two values, and memory holds zero there. The limbs over these bytes are thus their lanes with the bytes cleared, the lane plus $\kflag{val}$ times them (characteristic $2$):
-\begin{center}
-\begin{tabular}{@{}lllll@{}}
-\hline
-cell & limb & lane (input bytes) & limb read & under $\kflag{val}$ \\
-\hline
-$2$ & high & $\kin{5}$ ($40$ to $47$) & $\kin{5}+\kflag{val}\,\mathrm{hi}_6(\kin{5})$ & $\mathrm{lo}_2(\kin{5})$ \\
-$3$, $4$ & both & $\kin{\ell}$, $6\le\ell\le9$ ($48$ to $79$) & $\kin{\ell}+\kflag{val}\,\kin{\ell}$ & $0$ \\
-$5$ & low & $\kin{10}$ ($80$ to $87$) & $\kin{10}+\kflag{val}\,\mathrm{lo}_2(\kin{10})$ & $\mathrm{hi}_6(\kin{10})$ \\
-\hline
-\end{tabular}
-\end{center}
-The values are read from the slots instead: the slot $x_j$ holds input bytes $42+20j$ to $61+20j$, so its cells $i=0,1$ have the limbs
+\paragraph{Words.} Let $m^{L}_{c,i}$ be limb $i$ of the word read $c$ in input layout $L$, and $d^{M}_{k,i}$ limb $i$ of the word written $k$ in output layout $M$, zero if $M$ has no word $k$. With $F_n$ bit $n$ of $F$, which the bytecode read binds, the row's words $c,k<9$ are
 \[
-  X_{j,0}=\kflag{val}\,\bigl(\kiwin{42+20j},\kiwin{50+20j}\bigr),\qquad X_{j,1}=\kflag{val}\,\bigl(\kiwin{58+20j}\bmod x^{32},0\bigr),
+  u_{c,i}=\sum_{L<8}F_{L}\,m^{L}_{c,i},\qquad t_{k,i}=\sum_{M<15}F_{8+M}\,d^{M}_{k,i}.
 \]
-zero without $\kflag{val}$.
-\item \emph{Capacity cells.} Cell $9+k$, $k<4$, is $(\kin{17+2k},\kin{18+2k})$.
-\end{itemize}
-
-\paragraph{Cells written.} Written cell $k<9$ has the limbs of a read cell on the output lanes, $\kout{a}+\kflag{odd}_{\mathrm{out}}\,(\kout{a}+\kout{b})$, a missing lane being zero, and cell $k\ge9$ is $(\kout{2k-1},\kout{2k})$. Write $(U_k,V_k)$ for cell $k$'s limbs. The placed write $\kflag{place}_{o}$, $o=2c$, writes the $2n_c$ low and high limbs of cells $0$ to $n_c-1$, where $n_c=2$ for $c<7$ and $n_7=3$. Its limb $k<2n_c$ holds the cells' bytes $8k$ to $8k+7$ (\S\ref{sec:vm}), and is
-\[
-  S_{c,k}=\begin{cases}
-    \mathit{fill}_b & 8k+8\le o,\\
-    \mathit{fill}_a & 8k\ge o+20,\\
-    \kwin{8k-o}+\mathrm{lo}_{o-8k}(\mathit{part}_b)+\mathrm{hi}_{8k-o-12}(\mathit{part}_a) & \text{otherwise},
-  \end{cases}
-\]
-with $\mathrm{lo}_b=\mathrm{hi}_b=0$ for $b\le0$: the value's $20$ bytes at byte $o$, the other bytes taken from $\mathit{fill}_b$ (a whole limb below the value), $\mathit{part}_b$ (the bytes below the value of the limb it starts in), $\mathit{part}_a$ (the bytes past the value of the limb it ends in) and $\mathit{fill}_a$ (a whole limb past the value).
-
-Each flag is a bit of $F$, which the bytecode read binds.
+A valid program sets one flag of each sum, so these are the limbs in the two layouts that $F$ names. Words $9$ to $12$ are the same in every layout that has them, and take no flag: $u_{9+k}=(\kin{17+2k},\kin{18+2k},0)$ and $t_{9+k}=(\kout{17+2k},\kout{18+2k},0)$, $k<4$. Memory holds each word that the row reads, so that word holds its number of bytes: the assertion of \S\ref{sec:vm}.
 
 \begin{itemize}
-\item \textbf{Flushes:} $32$ a side.
+\item \textbf{Flushes:} $28$ a side.
   \begin{itemize}
   \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
-  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_{m_0},o_{m_1},o_{m_2},o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}},o_{x_0},o_{x_1},F}$.
-  \item \textbf{Memory, cells read:} the nine message cells $\rdf{\dsep{MEM},a_c,r_c,u_c,v_c,0}$, with $u_c,v_c$ cell $c$'s low and high limbs above and
-    \[
-      a_c=\begin{cases}
-        \fp\cdot o_{m_c} & c<4,\\
-        \gen^{c-4}\fp\cdot o_{\mathit{tail}} & 4\le c<8,\\
-        \fp\cdot o_{\mathit{b8}} & c=8;
-      \end{cases}
-    \]
-    then the capacity cells $\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{cap}},r_{9+k},\kin{17+2k},\kin{18+2k},0}$ ($k<4$), then the value slots' cells $\rdf{\dsep{MEM},\gen^{i}\fp\cdot o_{x_j},r_{13+2j+i},X_{j,i},0}$ ($j,i<2$). The last value of each tuple is the top limb, $0$ (\S\ref{sec:vm}).
-  \item \textbf{Memory, cells written:} with $D=(U_0,V_0,U_1,V_1,U_2,V_2)$ and
-    \[
-      D'_k=D_k+\sum_{c<8,\ k<2n_c}\kflag{place}_{2c}\,(S_{c,k}+\kout{k}),
-    \]
-    which is $S_{c,k}$ under $\kflag{place}_{2c}$ (whose even layout gives $D_k=\kout{k}$),
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_0,\dots,o_9,o_{\mathit{out}},F}$.
+  \item \textbf{Memory:} with $o'_c$ the reference of the word read $c$ ($o_c$ for $c\le9$, then $\gen^{c-9}o_9$),
     \begin{align*}
-      &\rdf{\dsep{MEM},\fp\cdot o_{\mathit{out}},r_{17},D'_0,D'_1,0},\\
-      &\rdf{\dsep{MEM},\gen\fp\cdot o_{\mathit{out}},r_{18},D'_2,D'_3,0},\\
-      &\rdf{\dsep{MEM},\gen^{2}\fp\cdot o_{\mathit{out}},r_{19},D'_4,D'_5,0},\\
-      &\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{out}},r_{17+k},U_k,V_k,0}\quad(3\le k<13).
+      &\rdf{\dsep{MEM},\fp\cdot o'_c,r_c,u_{c,0},u_{c,1},u_{c,2}}\quad(c<13),\\
+      &\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{out}},r_{13+k},t_{k,0},t_{k,1},t_{k,2}}\quad(k<13).
     \end{align*}
-    The writes of cells $0$ and $1$ are not gated: every write mode writes them. That of cell $2$ is gated (\S\ref{sec:lookup}) by $\kflag{state}+\kflag{place}_{14}$, those of cells $3$ to $12$ by $\kflag{state}$. No flush reads $\kflag{two}$: under it no other mode is set, so cells $0$ and $1$ are $(U_0,V_0)$ and $(U_1,V_1)$ in the even layout, $\kflag{odd}_{\mathrm{out}}$ being zero.
+    The second is gated (\S\ref{sec:lookup}) by the sum of the flags of the output layouts that have a word $k$: all of them for $k=0$ (no gate), all but $9$ for $k=1$, and $0$ to $7$ for $k\ge2$.
   \end{itemize}
 \end{itemize}

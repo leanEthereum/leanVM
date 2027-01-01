@@ -143,14 +143,9 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
       change (st5.data.regs.getXReg .X3).toBitVec = _
       exact (hm5.regs .X3 _ rfl).trans hf4.sp
     let f := formAt ((tsp m).start + j)
-    have hpos : 0 < f.size := size_formAt_pos (by omega)
-    obtain ⟨kk, hkk, hka⟩ : ∃ kk, kk + f.size ≤ NativeRustcVm.Data.terms.length ∧
-        m3.regs.X0.toBitVec = NativeRustcVmArm.rodataAddr .terms + BitVec.ofNat 64 (termBytes * kk) := by
-      rcases hi3 with h | h
-      · exact False.elim ((Nat.ne_of_gt hpos) h)
-      · exact h
+    obtain ⟨kk, hlt, hkk, hka⟩ := hi3 (by rw [allForms_length]; omega)
     have hR5 := Bus.Fr.rodataAt hf5 hR hN scaled_le (outs_rodata hpre)
-    obtain ⟨hr, ho, ha⟩ := terms_ok hR5 hpos hkk hka hFA
+    obtain ⟨hr, ho, ha⟩ := terms_ok hR5 hlt hkk hka hFA
     have ht5 : TermsAt st5.data.dmem m3.regs.X0.toBitVec f := by
       have hR3 := Bus.Fr.rodataAt hf3 hR hN scaled_le (outs_rodata hpre)
       have hs : Same m3.dmem st5.data.dmem m3.regs.X0.toBitVec (termBytes * f.size) := by
@@ -162,6 +157,7 @@ private theorem step (hp : Placed code k) (hft : FormTerms) (hadd : AddScaled)
           have hk := hkk
           rw [terms_length] at hk
           have hb : termBytes = 32 := rfl
+          have hi : i < termBytes * (formAt ((tsp m).start + j)).size := hi
           rw [hb] at hi ⊢
           omega
         rw [(hR3.bytesAt .terms) _ hit, (hR5.bytesAt .terms) _ hit]

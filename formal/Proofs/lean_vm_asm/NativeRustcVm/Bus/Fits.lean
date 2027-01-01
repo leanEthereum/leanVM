@@ -1,7 +1,8 @@
 module
 
 public import NativeVm.Model.Bus
-public import NativeVm.Math.Bus
+public import NativeRustcVm.Layout.Rep
+public import NativeRustcVm.Rodata
 
 /-!
 # The bus's forms fit their `FormBuf`s
@@ -11,12 +12,13 @@ is new (`colsL_addTerm`), `addScaled` merges another form's (`colsL_addScaled`),
 from the constant's (`colsL_blockForm`). So each block's form, and each table's form of a side
 after `accumulateSide`, has the monomials of a fold over the tuples only (`blockCols`,
 `slotCols`), computed from the statement's tables. `blockCols_le` and `slotCols_le` bound their
-length by `formCapW`.
+length by `formCap`.
 -/
 
 namespace NativeRustcVm.Bus
 
 open NativeVm.Model LeanVM.Protocol.Verifier
+open NativeRustcVm.Layout (formCap)
 
 @[expose] public section
 
@@ -48,17 +50,14 @@ def sideTuples (side : Nat) : List (Nat × List (List (List Nat))) :=
       else if side = 1 then t.flushes.pull.map (·.map fun f ↦ f.terms.map (·.1))
       else t.countColumns.map fun l ↦ [(Form.col l).terms.map (·.1)]).map (t.opcode, ·)
 
-/-- `FORM_CAP`. -/
-def formCapW : Nat := 247
-
 /-! ## The counts -/
 
 theorem blockCols_le01 : ((List.range 2).all fun s ↦ (sideTuples s).all fun x ↦
-    decide ((blockCols x.2).length ≤ formCapW)) = true := by
+    decide ((blockCols x.2).length ≤ formCap)) = true := by
   decide +kernel
 
 theorem slotCols_le01 : ((List.range 2).all fun s ↦ (List.range 6).all fun o ↦
-    decide ((slotCols (sideTuples s) o).length ≤ formCapW)) = true := by
+    decide ((slotCols (sideTuples s) o).length ≤ formCap)) = true := by
   decide +kernel
 
 /-! ## Lengths -/
@@ -108,13 +107,11 @@ theorem sideTuples_two :
     ↓reduceIte, List.map_map]
   rfl
 
-theorem sideTuples_two_length : (sideTuples 2).length = 49 := by
-  have h := congrArg (fun l ↦ (l.map Prod.snd).sum) NativeVm.Math.Bus.tables_count
-  simp only [List.map_map, Function.comp_def] at h
+theorem sideTuples_two_length : (sideTuples 2).length = 45 := by
+  have h : (tables.map fun t ↦ (Data.countCols t).length).sum = 45 := by decide +kernel
+  simp only [Data.countCols_eq] at h
   rw [sideTuples_two, List.length_flatMap]
-  simp only [List.length_map]
-  rw [h]
-  rfl
+  simpa only [List.length_map] using h
 
 theorem blockCols_two {x : Nat × List (List (List Nat))} (hx : x ∈ sideTuples 2) :
     (blockCols x.2).length ≤ 2 := by
@@ -126,7 +123,7 @@ theorem blockCols_two {x : Nat × List (List (List Nat))} (hx : x ∈ sideTuples
 /-! ## Every side -/
 
 theorem blockCols_le {s : Nat} (hs : s < 3) {x : Nat × List (List (List Nat))}
-    (hx : x ∈ sideTuples s) : (blockCols x.2).length ≤ formCapW := by
+    (hx : x ∈ sideTuples s) : (blockCols x.2).length ≤ formCap := by
   match s, hs with
   | 2, _ => exact (blockCols_two hx).trans (by decide)
   | 0, _ | 1, _ =>
@@ -145,7 +142,7 @@ theorem sideTuples_owner_lt {s : Nat} {x : Nat × List (List (List Nat))} (hx : 
   exact h t ht
 
 theorem slotCols_le {s : Nat} (hs : s < 3) (o : Nat) :
-    (slotCols (sideTuples s) o).length ≤ formCapW := by
+    (slotCols (sideTuples s) o).length ≤ formCap := by
   by_cases ho : o < 6
   · obtain rfl | rfl | rfl : s = 0 ∨ s = 1 ∨ s = 2 := by omega
     all_goals first
@@ -162,7 +159,7 @@ theorem slotCols_le {s : Nat} (hs : s < 3) (o : Nat) :
       simp only [beq_iff_eq]
       omega
     rw [slotCols, hnil]
-    simp [formCapW]
+    simp [formCap]
 
 end
 

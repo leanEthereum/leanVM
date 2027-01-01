@@ -2,6 +2,8 @@ module
 
 public import NativeRustcVmArm.Top.Frame
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyExecution
+import NativeVm.Literal
+import NativeRustcVm.Top.Work
 public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyExecution
 
 /-!
@@ -17,6 +19,7 @@ frame at the epilogue.
 namespace NativeRustcVmArm.Top.VerifyExecution
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
+open NativeRustcVm.Top (workWhirOff)
 
 @[expose] public section
 
@@ -93,7 +96,7 @@ public theorem b15_keeps : keepsRegs callS (after b15 callS) kept = true ∧
   decide +kernel
 
 public theorem b15_arg : ∀ i < 8,
-    findWrite 0 i (after b15 callS).mem = some (.ptr 1 336136, i) := by
+    findWrite 0 i (after b15 callS).mem = some (.ptr 1 lit% workWhirOff, i) := by
   decide +kernel
 
 public theorem b23_restores : restores slots 144 (after b23 frameS) = true ∧

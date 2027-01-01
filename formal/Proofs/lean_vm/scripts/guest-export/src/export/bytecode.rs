@@ -1,7 +1,8 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `lean_vm/`). The
 //! statement's `Spec/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
-//! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`
-//! and a `SET` immediate as `k k0 k1 k2` (its limbs), which `LeanVM.Guest.guestProgram`
+//! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`,
+//! a `SET` immediate as `k k0 k1 k2` (its limbs) and a `KECCAK`'s operands `o_0` to `o_8` as
+//! `keccakOperands i0 … i8`, which `LeanVM.Guest.guestProgram`
 //! (`Spec/Guest/Node.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
 //! blocks in offset form, read off the statement's by `offset_blocks`, so that no proof evaluates a
 //! power of `g`; and `LeanVM/Guest/Data/Functions.lean`: each compiled function as a definition
@@ -61,33 +62,13 @@ pub fn lean_op(op: &Op) -> String {
         Op::Set { o, k } => format!("LeanIsaInstruction.set (a {o}) (k {} {} {})", k.c0, k.c1, k.c2),
         Op::Deref { o1, o2, o3 } => format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3})"),
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
-        Op::Keccak {
-            m: [m0, m1, m2, m3],
-            tail,
-            b8,
-            cap,
-            out,
-            x: [x0, x1],
-            flags,
-        } => {
-            // The flags set, by their `KeccakFlagBits` names; a placed write at byte `o` is `place := some (o / 2)`.
-            // Their validity is `rfl`, which the kernel checks.
-            let bits = [
-                (flags.in_odd, "odd"),
-                (flags.out_odd, "outOdd"),
-                (flags.val, "val"),
-                (flags.state, "state"),
-                (flags.two, "two"),
-            ];
-            let mut fields: Vec<String> =
-                bits.iter().filter(|(b, _)| *b).map(|(_, n)| format!("{n} := true")).collect();
-            if let Some(o) = flags.place {
-                assert!(o % 2 == 0 && o < 16, "a placed write at byte {o}");
-                fields.push(format!("place := some {}", o / 2));
-            }
+        Op::Keccak { o, out, flags } => {
+            let (input, output) = (flags.input, flags.output);
+            // `keccakOperands`, not `#v[a i0, …]`, which Lean elaborates slowly.
+            let [words @ .., o9] = o.map(|o| o.to_string());
+            let words = words.join(" ");
             format!(
-                "LeanIsaInstruction.keccak (quad (a {m0}) (a {m1}) (a {m2}) (a {m3})) (a {tail}) (a {b8}) (a {cap}) (a {out}) (pair (a {x0}) (a {x1})) (KeccakFlags.mk {{ {} }} rfl)",
-                fields.join(", ")
+                "LeanIsaInstruction.keccak (keccakOperands {words}) (a {o9}) (a {out}) (KeccakFlags.mk {input} {output})"
             )
         }
     }

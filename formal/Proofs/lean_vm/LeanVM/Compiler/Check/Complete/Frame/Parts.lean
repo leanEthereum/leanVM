@@ -54,10 +54,9 @@ theorem opB_below {size : Nat} {o : LOp} (h : opB size o = true) (hs : ∀ c k, 
   | setNextFrame => cases hc
   | set o k => exact absurd rfl (hs o k)
   | keccak =>
-    simp only [opB, lt3_iff, band_iff, Nat.ble_eq, Nat.add_eq] at h
+    simp only [opB, lt3_iff, band_iff, Nat.ble_eq, Nat.blt_eq, Nat.add_eq] at h
     simp only [opCells, List.mem_append, List.mem_cons, List.mem_map, List.mem_range, List.not_mem_nil, or_false] at hc
-    rcases hc with
-      ((((((rfl | rfl | rfl | rfl | rfl) | ⟨i, _, rfl⟩) | ⟨i, _, rfl⟩) | ⟨i, _, rfl⟩) | ⟨i, _, rfl⟩) | ⟨i, _, rfl⟩) <;>
+    rcases hc with ((rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨i, _, rfl⟩) | ⟨i, _, rfl⟩ <;>
       apply Nat.lt_of_succ_le <;> omega
   | _ =>
     simp only [opB, lt3_iff] at h

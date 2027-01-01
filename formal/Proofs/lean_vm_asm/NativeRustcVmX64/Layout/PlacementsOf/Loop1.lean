@@ -6,15 +6,13 @@ public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.PlacementsOf.Names
 
 /-!
-# `placements_of` on x86-64: the entry and the first loop (`b0` to `b8`)
+# `placements_of` on x86-64: the first loop's invariant, the entry (`b0` to `b2`)
 
-The prologue `b0` keeps the result's address in the frame, `b0` and `b1` zero `block_cols` and
-`block_sizes` (`memset`), `b2` starts the loop at column `0` (`entry`). At the head `.L2` (`I1 m0 c c`) the stacked columns below `c` and their
-log-sizes are in `block_cols`, `block_sizes`; a turn (`turn1`) tests the column's slot byte
-(`b5`), its virtual-column byte (`b6`), room (`b7`) and appends it (`b8`); `.L1` (`b4`) moves on to the
-next column or out of the loop at `.L4` (`l1`, `loop1`).
+The prologue `b0` keeps the result's address in RBX, `b0` and `b1` zero `block_cols` and
+`block_sizes` (`memset`), `b2` starts the loop, two columns a turn, at column `0` (`entry`). At
+`I1 m0 c p` the stacked columns below `c` and their log-sizes are in `block_cols`, `block_sizes`,
+in the turn that starts at the even column `p`: RCX is `p + 1`.
 -/
-
 namespace NativeRustcVmX64.Layout.PlacementsOf
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.PlacementsOf NativeRustcVmX64.Transcript
@@ -28,23 +26,24 @@ open NativeRustcVm.Layout.PlacementsOf
 section
 variable [Labels]
 
-/-- **The first loop**: the stacked columns below `c` gathered, RCX `a`. -/
-structure I1 (m0 : MachineData) (c a : Nat) (d : MachineData) : Prop where
+/-- **The first loop**: the stacked columns below `c` gathered, in the turn at column `p`. -/
+structure I1 (m0 : MachineData) (c p : Nat) (d : MachineData) : Prop where
   b : B m0 8 d
-  le : c ≤ 208
-  ac : a ≤ c
-  rcx : (reg d .rcx).toNat = a
-  rax : (reg d .rax).toNat = 1664 - 8 * a
+  le : c ≤ lit% columnCountW
+  pc : p ≤ c
+  cp : c ≤ p + 2
+  even : p % 2 = 0
+  rcx : (reg d .rcx).toNat = p + 1
+  rax : (reg d .rax).toNat = lit% kappasBytes - 8 * p
   r14 : (reg d .r14).toNat = (below c).length
-  rbp : reg d .rbp = rodataAddr .keccakSlot
-  r13 : reg d .r13 = rodataAddr .keccakVirtual
+  rbx : reg d .rbx = oo m0
+  rbp : reg d .rbp = rodataAddr .keccakVirtual
   r12 : reg d .r12 = kk m0
   r15 : reg d .r15 = pp m0
-  out : WordAt d.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0))
   cols : ∀ q (h : q < (below c).length),
-    WordAt d.dmem (off (fb m0) (880 + 8 * q)) ((below c)[q]).toUInt64
+    WordAt d.dmem (off (fb m0) (800 + 8 * q)) ((below c)[q]).toUInt64
   sizes : ∀ q (h : q < (below c).length),
-    WordAt d.dmem (off (fb m0) (32 + 8 * q)) (κ m0 (below c)[q]).toUInt64
+    WordAt d.dmem (off (fb m0) (16 + 8 * q)) (κ m0 (below c)[q]).toUInt64
 
 end
 
@@ -58,33 +57,34 @@ theorem toUInt64_toNat' {x : UInt64} : x.toNat.toUInt64 = x := by
 section
 variable [Labels] {m0 : MachineData}
 
-theorem I1.of {c a : Nat} {d d' : MachineData} (h : I1 m0 c a d) (hb : B m0 8 d')
-    (hd : d'.dmem = d.dmem) (he : ∀ r ∈ (Reg64.rcx :: .rax :: cs), reg d' r = reg d r) : I1 m0 c a d' where
+theorem I1.of {c p : Nat} {d d' : MachineData} (h : I1 m0 c p d) (hb : B m0 8 d')
+    (hd : d'.dmem = d.dmem) (he : ∀ r ∈ (Reg64.rcx :: .rax :: cs), reg d' r = reg d r) : I1 m0 c p d' where
   b := hb
   le := h.le
-  ac := h.ac
+  pc := h.pc
+  cp := h.cp
+  even := h.even
   rcx := by rw [he .rcx (by simp)]; exact h.rcx
   rax := by rw [he .rax (by simp)]; exact h.rax
   r14 := by rw [he .r14 (by simp [cs])]; exact h.r14
+  rbx := (he .rbx (by simp [cs])).trans h.rbx
   rbp := (he .rbp (by simp [cs])).trans h.rbp
-  r13 := (he .r13 (by simp [cs])).trans h.r13
   r12 := (he .r12 (by simp [cs])).trans h.r12
   r15 := (he .r15 (by simp [cs])).trans h.r15
-  out := by rw [hd]; exact h.out
   cols := by rw [hd]; exact h.cols
   sizes := by rw [hd]; exact h.sizes
 
 /-- A column not stacked leaves the stacked columns. -/
-theorem I1.skip {c : Nat} {d : MachineData} (h : I1 m0 c c d) (hc : c < 208)
-    (hn : isBlockF c = false) : I1 m0 (c + 1) c d := by
+theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < lit% columnCountW) (hp : c < p + 2)
+    (hn : isBlockF c = false) : I1 m0 (c + 1) p d := by
   have e : below (c + 1) = below c := by rw [below_succ, hn]; simp
-  exact ⟨h.b, by omega, by omega, h.rcx, h.rax, e ▸ h.r14, h.rbp, h.r13, h.r12, h.r15, h.out,
-    e ▸ h.cols, e ▸ h.sizes⟩
+  exact ⟨h.b, by omega, by have := h.pc; omega, by omega, h.even, h.rcx, h.rax, e ▸ h.r14, h.rbx,
+    h.rbp, h.r12, h.r15, e ▸ h.cols, e ▸ h.sizes⟩
 
 /-- **`memset` on a part of the frame**: its precondition. -/
 theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n) (h8 : 8 ≤ o)
-    (hon : o + n ≤ 4240) : MemsetPre d := by
+    (hon : o + n ≤ 4464) : MemsetPre d := by
   have hsp := hb.rsp0
   have hp := hF.part (o := o) (l := n) hb (by omega)
   unfold MemsetPre
@@ -97,11 +97,11 @@ theorem memset_pre (hF : Facts m0) {d : MachineData} (hb : B m0 0 d) {o n : Nat}
 /-- **`memset` on a part of the frame**: the body after it. -/
 theorem memset_post (hF : Facts m0) {d d' : MachineData} (hb : B m0 0 d) {o n : Nat}
     (hrdi : reg d .rdi = off (fb m0) o) (hrdx : (reg d .rdx).toNat = n)
-    (hon : o + n ≤ 4240) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
+    (hon : o + n ≤ 4464) (hpost : MemsetPost d d') (hrsp : rspOf d' = rspOf d + 8#64) :
     B m0 8 d' := by
   obtain ⟨-, -, hso, hsv⟩ := hpost
   rw [show reg d .rdi = off (fb m0) o from hrdi, show (reg d .rdx).toNat = n from hrdx] at hso
-  have hnot : ∀ j, 4240 ≤ j → j < 4296 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
+  have hnot : ∀ j, 4464 ≤ j → j < 4520 → ¬ NativeRustcVm.InRange (off (fb m0) o) n
       (off (fb m0) j) := fun j h1 h2 h ↦ by
     rw [inRange_off_iff (by omega) (by omega)] at h; omega
   exact hb.call hsv hrsp hso
@@ -121,13 +121,13 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       ⟨m0, Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel⟩ := by
   rw [show Labels.label NativeRustcVmX64.Vm.PlacementsOf.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset) from hp.label NativeRustcVmX64.Vm.PlacementsOf.entry_at]
   have hslot := hF.got.1 "memset" (by simp)
-  have hwf0 : (frameEnv m0 m0 4288 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hwf0 : (frameEnv m0 m0 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec).WF :=
     frame_wf ⟨frame_mapped hF.stack (by decide), frame_noWrap hF.stack (by decide)⟩
       (by intro x hx; simp only [List.mem_singleton] at hx; subst x
           exact ⟨hF.got.mapped (by simp), hslot.2.1⟩)
       (List.pairwise_pair.mpr (apart_frame hslot.2.2.1 hF.stack.1 (by decide)).symm)
-  have hm0 : Match (frameEnv m0 m0 4288 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  have hm0 : Match (frameEnv m0 m0 4512 [(gotAddr "memset", 8)] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset + b0.length)).toBitVec)
       entryS m0 := by
     apply Match.withKnownBytes
@@ -137,68 +137,55 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
       simpa [Sym.eval, Env.base, frameEnv] using hF.got.byte (by simp : "memset" ∈ ["memset"]) hi
   refine exec_then (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b0 hwf0 (fun _ _ ↦ rfl)
     hm0 fun st1 hm1 hpc1 ↦ ?_
-  obtain ⟨hpro, h7, h6, h2, h12, h15, h14⟩ := ok_b0
+  obtain ⟨hpro, h7, h6, h2, h12, h15, h14, hbx, h13⟩ := ok_b0
   have hb1 : B m0 0 st1.data := Bd.entry_frame hF.stack (by decide) hwf0 hm1 hpro slots_le slots_cs
     b0_mem
-  have hout1 : WordAt st1.data.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0)) := by
-    have h := wordAt_write hm1 (r := 0) (o := 16) rfl (by decide) b0_out
-    exact h
-  have hrdi1 : reg st1.data .rdi = off (fb m0) 880 := (hm1.regs .rdi _ h7).trans (eval_ptr0 880)
-  have hrdx1 : (reg st1.data .rdx).toNat = 848 := by
+  have hrdi1 : reg st1.data .rdi = off (fb m0) 800 := (hm1.regs .rdi _ h7).trans (eval_ptr0 800)
+  have hrdx1 : (reg st1.data .rdx).toNat = lit% (8 * stackedCount) := by
     show (st1.data.regs.get64 .rdx).toNat = _; rw [hm1.regs .rdx _ h2]; rfl
   refine call_then hpc1 hms (memset_pre hF hb1 hrdi1 hrdx1 (by omega) (by omega))
     fun st2 hpc2 hrsp2 hpost2 ↦ ?_
   have hb2 := memset_post hF hb1 hrdi1 hrdx1 (by omega) hpost2 hrsp2
   have hsv2 := hpost2.2.2.2
-  have hout2 : WordAt st2.data.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0)) := by
-    have hso := hpost2.2.2.1
-    rw [hrdi1, hrdx1] at hso
-    exact word_keep hout1 hso fun i hi ↦ notin_off (by omega) (by omega) (by omega)
   -- `b1`: `block_sizes` zeroed
   obtain ⟨hok1, h17, h16, h12', hw1, hK1⟩ := ok_b1
   have hwf1 := fr_wf0 (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
     hb2 hF.stack (by decide)
-  have hmCached : Match (frameEnv m0 st2.data 4288 [] (fun _ ↦ 0)
+  have hmCached : Match (frameEnv m0 st2.data 4512 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b1Offset + b1.length)).toBitVec)
       cachedS st2.data :=
     match_ofMachine ⟨rfl, trivial⟩
-      ⟨hb2.fr.rsp_eval, (hsv2.1 .rbx rfl).trans (hm1.regs .rbx _ b0_target), trivial⟩
+      ⟨hb2.fr.rsp_eval, (hsv2.1 .r13 rfl).trans (hm1.regs .r13 _ h13), trivial⟩
       trivial trivial trivial
   refine exec_at (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b1 hwf1
     (fun _ _ ↦ rfl) (hpc2.trans rfl) hmCached fun st3 hm3 hpc3 ↦ ?_
   have hb3 := hb2.of_block0 hF.stack (by decide) hm3 hok1 slots_le
-  have hout3 : WordAt st3.data.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0)) :=
-    word_keep hout2 (sameOutside_low hwf1 hm3 (r := 0) rfl (by decide) hw1) fun i hi ↦
-      notin_base (by omega) (by omega)
-  have hrdi3 : reg st3.data .rdi = off (fb m0) 32 := (hm3.regs .rdi _ h17).trans (eval_ptr0 32)
-  have hrdx3 : (reg st3.data .rdx).toNat = 848 := by
+  have hrdi3 : reg st3.data .rdi = off (fb m0) 16 := (hm3.regs .rdi _ h17).trans (eval_ptr0 16)
+  have hrdx3 : (reg st3.data .rdx).toNat = lit% (8 * stackedCount) := by
     show (st3.data.regs.get64 .rdx).toNat = _; rw [hm3.regs .rdx _ h12']; rfl
   refine call_then hpc3 hms (memset_pre hF hb3 hrdi3 hrdx3 (by omega) (by omega))
     fun st4 hpc4 hrsp4 hpost4 ↦ ?_
   have hb4 := memset_post hF hb3 hrdi3 hrdx3 (by omega) hpost4 hrsp4
   have hsv4 := hpost4.2.2.2
-  have hout4 : WordAt st4.data.dmem (off (fb m0) 16) (UInt64.ofBitVec (oo m0)) := by
-    have hso := hpost4.2.2.1
-    rw [hrdi3, hrdx3] at hso
-    exact word_keep hout3 hso fun i hi ↦ notin_off (by omega) (by omega) (by omega)
   -- `b2`: the loop's registers
-  obtain ⟨hok2, hmem2, hcx, hax, hbp, h13', hK2⟩ := ok_b2
+  obtain ⟨hok2, hmem2, hcx, hax, hbp, hK2⟩ := ok_b2
   refine step0 hF (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b2 nofun (hpc4.trans rfl)
-    hb4 hok2 hmem2 fun st5 hm5 hpc5 hb5 hd5 ↦ .done _ ⟨hpc5.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_1_at), ?_⟩
+    hb4 hok2 hmem2 fun st5 hm5 hpc5 hb5 _ ↦ .done _ ⟨hpc5.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_2_at), ?_⟩
   -- the callee-saved registers through the calls
   have hr : ∀ r, calleeSaved r = true → (after b1 cachedS).reg r = some (.reg r) →
       reg st4.data r = reg st1.data r := fun r hc h ↦
     (hsv4.1 r hc).trans ((hm3.regs r _ h).trans (hsv2.1 r hc))
-  refine ⟨hb5, by omega, le_rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hd5 ▸ hout4,
+  refine ⟨hb5, by omega, le_rfl, by omega, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     fun q hq ↦ absurd hq (by simp [below]), fun q hq ↦ absurd hq (by simp [below])⟩
   · show (st5.data.regs.get64 .rcx).toNat = _; rw [hm5.regs .rcx _ hcx]; rfl
   · show (st5.data.regs.get64 .rax).toNat = _; rw [hm5.regs .rax _ hax]; rfl
   · rw [kreg hm5 hK2 (by simp), hr .r14 rfl (keeps_reg_some hK1 (by simp)),
       show reg st1.data .r14 = _ from hm1.regs .r14 _ h14]
     rfl
+  · rw [kreg hm5 hK2 (by simp), hr .rbx rfl (keeps_reg_some hK1 (by simp))]
+    exact hm1.regs .rbx _ hbx
   · exact hm5.regs .rbp _ hbp
-  · exact hm5.regs .r13 _ h13'
   · rw [kreg hm5 hK2 (by simp), hr .r12 rfl (keeps_reg_some hK1 (by simp))]
     exact hm1.regs .r12 _ h12
   · rw [kreg hm5 hK2 (by simp), hr .r15 rfl (keeps_reg_some hK1 (by simp))]

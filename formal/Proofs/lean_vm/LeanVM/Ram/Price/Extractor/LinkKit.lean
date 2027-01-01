@@ -639,21 +639,6 @@ theorem findIdxGo_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ} :
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
     split <;> kit_omega
 
-/-- `List.findIdx?`'s loop from index `i`, each test within `c` and a closure. -/
-theorem findIdxOptGo_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ} :
-    ∀ (l : List α) (i : ℕ), i + l.length < 2 ^ 64 → (∀ x ∈ l, pp x ≤ c + capture cap) →
-      List.findIdx?.go.c0.price p pp l i ≤ loop l.length c
-  | [], _, _, _ => by rw [List.findIdx?.go.c0.price_eq]; simp only [loop]; kit_omega
-  | x :: l, i, hi, h => by
-    simp only [List.length_cons] at hi
-    have ih := findIdxOptGo_le p pp l (i + 1) (by omega)
-      fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
-    have hx := h x List.mem_cons_self
-    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
-    rw [List.findIdx?.go.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
-    split <;> kit_omega
-
 /-- `List.zipWith f xs ys`, each element within `c` and a closure. -/
 theorem zipWith_le {α β γ : Type} (f : α → β → γ) (pf : α → β → ℕ) {c : ℕ} :
     ∀ (xs : List α) (ys : List β), (∀ x y, pf x y ≤ c + capture cap) →

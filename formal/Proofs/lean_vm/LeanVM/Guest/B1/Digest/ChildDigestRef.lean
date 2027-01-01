@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChainRef
+public import LeanVM.Guest.B1.Digest.Chain
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 public import LeanVM.Guest.Ref.Link
 
@@ -32,6 +32,8 @@ inductive CcdName where
   | res (br j : ℕ)
   /-- Cell `j` of the empty message's blocks' states. -/
   | run (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded CcdName where
@@ -48,6 +50,7 @@ instance : Coded CcdName where
     | .d1 => 9
     | .res br j => 4 * j + 10 + br
     | .run j => 4 * j + 12
+    | .half j => 4 * j + 13
 
 /-- The walk `f` in branch `br`, its digest returned. -/
 def ccdWalk (br : ℕ) (f : FnId) : List (Cmd CcdName) :=
@@ -59,7 +62,7 @@ def ccdWalk (br : ℕ) (f : FnId) : List (Cmd CcdName) :=
 def ccdRef : Func CcdName where
   params := [.e, .base, .lim, .ng]
   body := [.ifNz (.add (.v .ng) (.const (word 1 0)))
-      (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])
+      (sponge (fun j => .v (.run j)) (fun j => .v (.half j)) [] 0 [.v .d0, .v .d1])
       [.call fn_idx% «list_split» (fun rd => coreProgram.Rel rd fn_idx% «list_split») [.v .ng]
           [.v .b, .v .g, .v .r],
         .ifNz (.add (.v .mono) (.const (word 2 0))) (ccdWalk 0 fn_idx% «child_claim_list_mono»)

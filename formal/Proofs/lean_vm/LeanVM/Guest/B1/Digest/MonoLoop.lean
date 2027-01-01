@@ -114,7 +114,7 @@ theorem child_claim_list_mono_loop0_iff (rd : Reader) (k : ℕ) (n c m : E) :
       ∃ M, k < M ∧ n = gen ^ M ∧ (∀ j, k < j → j < M → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < M → MonoFrameM claimBig bigBlocks cBig rd c m (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «child_claim_list_mono_loop0»)
-    d _ _).trans ((Map.checkC_semC_iff mlp_linked0 _ _).trans (mlpRef_semC _ _ _ _ _ x n c m))) k
+    d _ _).trans ((Map.checkC_semC_iff mlp_linked0 _ _).trans (mlpRef_semC _ _ (by decide) _ _ _ x n c m))) k
 
 /-- **`child_claim_list_mono_loop1` from `g^k`**: as `child_claim_list_mono_loop0_iff`, group frames. -/
 theorem child_claim_list_mono_loop1_iff (rd : Reader) (k : ℕ) (n c m : E) :
@@ -122,7 +122,7 @@ theorem child_claim_list_mono_loop1_iff (rd : Reader) (k : ℕ) (n c m : E) :
       ∃ M, k < M ∧ n = gen ^ M ∧ (∀ j, k < j → j < M → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < M → MonoFrameM claimGroup groupBlocks cGroup rd c m (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «child_claim_list_mono_loop1»)
-    d _ _).trans ((Map.checkC_semC_iff mlp_linked1 _ _).trans (mlpRef_semC _ _ _ _ _ x n c m))) k
+    d _ _).trans ((Map.checkC_semC_iff mlp_linked1 _ _).trans (mlpRef_semC _ _ (by decide) _ _ _ x n c m))) k
 
 end
 end LeanVM.Guest.B1.Digest

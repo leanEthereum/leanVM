@@ -1,6 +1,6 @@
 //! Claim-list digests and a node's public statement.
 
-use super::cells::{cell_bytes, count, low_limb, pack_16_bytes, word_bytes};
+use super::cells::{bytes_word, cell_bytes, count, word_bytes};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fiat_shamir_iv_scalars;
 use super::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim};
@@ -47,15 +47,14 @@ pub(super) const SLOT_CELLS: usize = CLAIM_CELLS + 1;
 pub(super) fn lean_pcs_cells(statement: &LeanPcsStatement) -> [F192; CLAIM_CELLS] {
     let zero = F192::ZERO;
     [
-        pack_16_bytes(statement),
-        pack_16_bytes(&statement[16..]),
-        low_limb(&statement[32..]),
+        bytes_word(&statement[..16]),
+        bytes_word(&statement[16..32]),
+        bytes_word(&statement[32..]),
         zero,
         zero,
     ]
 }
-/// The cells the guest hints for a raw signature's claim ([`claim_hint`]). The guest reads `h[0..6]`, the 32-bit
-/// values, each as a value slot's second cell, and `h[6..13]` in `K`, in pairs and the last beside an edge cell.
+/// The cells the guest hints for a raw signature's claim ([`claim_hint`]), each in `K`.
 pub(super) const CLAIM_HINT: usize = 13;
 
 /// A hash value's bytes, a root or a public parameter.
@@ -64,16 +63,23 @@ type Value = [u8; 20];
 /// A claim's cells in a list, its bytes `root | P | M` 16 a cell.
 fn claim_cells(root: &Value, p: &Value, message: &[u8; 40]) -> [F192; CLAIM_CELLS] {
     let bytes = [&root[..], p, message].concat();
-    std::array::from_fn(|k| pack_16_bytes(&bytes[16 * k..]))
+    std::array::from_fn(|k| bytes_word(&bytes[16 * k..][..16]))
 }
 
 /// What the guest hints for a raw signature's claim (`claim_cells` in the guest), each in a cell's low limb: `P`'s
 /// words `P[0..4]` to `P[16..20]`, the root's bytes 16 to 20, its limbs `root[0..8]` and `root[8..16]`, then the
 /// message's five limbs.
 fn claim_hint(root: &Value, p: &Value, message: &[u8; 40]) -> Vec<F192> {
-    let words = p.chunks(4).map(low_limb);
-    let root_parts = [low_limb(&root[16..]), low_limb(&root[..8]), low_limb(&root[8..16])];
-    let hint: Vec<F192> = words.chain(root_parts).chain(message.chunks(8).map(low_limb)).collect();
+    let words = p.chunks(4).map(bytes_word);
+    let root_parts = [
+        bytes_word(&root[16..]),
+        bytes_word(&root[..8]),
+        bytes_word(&root[8..16]),
+    ];
+    let hint: Vec<F192> = words
+        .chain(root_parts)
+        .chain(message.chunks(8).map(bytes_word))
+        .collect();
     debug_assert_eq!(hint.len(), CLAIM_HINT);
     hint
 }
@@ -81,8 +87,10 @@ fn claim_hint(root: &Value, p: &Value, message: &[u8; 40]) -> Vec<F192> {
 /// FRAME's first four bytes as the value of the high limb of the message digest's input cell 3, which holds them at
 /// its bit 32, and its bytes 4 to 20, the input's cell 4: the same for every claim of a scheme.
 pub(super) fn frame_parts(frame: &[u8; 20]) -> (F192, F192) {
-    let first = u64::from(u32::from_le_bytes(frame[..4].try_into().unwrap())) << 32;
-    (F192::new(first, 0, 0), pack_16_bytes(&frame[4..]))
+    (
+        bytes_word(&[&[0; 4][..], &frame[..4]].concat()),
+        bytes_word(&frame[4..]),
+    )
 }
 
 /// A leanXMSS claim's cells in a list ([`CLAIM_CELLS`]).

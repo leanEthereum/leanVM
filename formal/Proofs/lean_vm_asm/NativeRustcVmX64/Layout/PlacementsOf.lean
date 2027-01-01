@@ -13,10 +13,11 @@ program, meets `PlacementsOfPre`/`PlacementsOfPost` given `memset`'s and `stack_
 contracts. The prologue zeroes `block_cols` and `block_sizes` (`entry`); the first loop gathers the
 stacked columns and their sizes (`loop1`); `stack_offsets` places them (`mid`); the second loop
 copies their offsets into `offsets` (`loop2`, `to3`); the third writes every column's placement
-(`loop3`, `turn3`); the fourth sums the stacked columns' sizes (`to4`, `loop4`), and `b34` to
-`b36` store `Some((max(16, total_log), lanes))` at the result, the lanes the sum rounded up to
-`2^(stack_log - 6)` (`finish`). Column by column the placements are the model's
-(`NativeVm.Math.Layout.placementsOf_spec`, `plF`), the lanes the model's (`placementsOf_lanes`).
+(`loop3`); the fourth sums the stacked columns' sizes (`to4`, `loop4`), and `b35` to `b37` store
+`Some((max(16, total_log), lanes))` at the result, the lanes the sum rounded up to
+`2^(stack_log - 6)` (`finish`). The first and third loops take two columns a turn. Column by column
+the placements are the model's (`NativeVm.Math.Layout.placementsOf_spec`, `plF`), the lanes the
+model's (`placementsOf_lanes`).
 -/
 
 namespace NativeRustcVmX64.Layout.PlacementsOf
@@ -54,24 +55,25 @@ theorem pl_keep {d d' : Mem 64} {X : BitVec 64 → Prop} (hs : NativeRustcVm.Sam
     rw [off_zero] at this
     exact ⟨this, h2, h3, kw (by omega) h4, kw (by omega) h5⟩
 
-/-- **`b34` to `b38`**: the lanes `(placed + 2^shift - 1) >> shift`, the result stored, the
+/-- **`b35` to `b39`**: the lanes `(placed + 2^shift - 1) >> shift`, the result stored, the
 epilogue. -/
 theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b34Offset)) (hI : I4 m0 106 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b35Offset))
+      (hI : I4 m0 lit% stackedCount st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       PlacementsOfPost m0 s.data) st := by
   set L := log2Ceil (sumF (κ m0) 0) with hL
   set P := sumF (κ m0) 0 with hP
-  have hL44 : L ≤ 44 := hF.L_le
-  have hP' : P ≤ 208 * 2 ^ 36 := hF.sumF_le' 0
+  have hL45 : L ≤ 45 := hF.L_le
+  have hP' : P ≤ lit% columnCountW * 2 ^ 36 := hF.sumF_le' 0
   have hrdx0 : (reg st.data .rdx).toNat = P := by rw [hI.rdx, psum_all]
   set sl := max 16 L with hsl
-  -- `b34`: the shift `sl - 6`
-  obtain ⟨hok4, hmem4, hcx4, hK4⟩ := ok_b34
-  refine step0 hF (b34_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b34 nofun hpc hI.b hok4
+  -- `b35`: the shift `sl - 6`
+  obtain ⟨hok4, hmem4, hcx4, hK4⟩ := ok_b35
+  refine step0 hF (b35_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b35 nofun hpc hI.b hok4
     hmem4 fun st1 hm1 hpc1 hb1 hd1 ↦ ?_
   have hsh : ((Sym.bin .add .W64 (.reg .rax) (.lit 18446744073709551610)).eval
-      (frameEnv m0 st.data 4288 [] (fun _ ↦ 0) 0)).toNat = sl - 6 :=
+      (frameEnv m0 st.data 4512 [] (fun _ ↦ 0) 0)).toNat = sl - 6 :=
     (sub6_eval (reg st.data .rax) (by rw [hI.rax]; omega)).trans (by rw [hI.rax])
   have hcx1 : (reg st1.data .rcx).toNat = sl - 6 := by
     show (st1.data.regs.get64 .rcx).toNat = _; rw [hm1.regs .rcx _ hcx4]; exact hsh
@@ -79,16 +81,16 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
   simp only [PcOk] at hpc1
   obtain ⟨-, hno1⟩ := pc_of (P := ¬ sl - 6 < 64) hpc1 (by
     rw [SBool.eval, ult_eval, hsh, decide_not]; rfl)
-  -- `b35`: `placed + 2^shift - 1`
-  obtain ⟨hok5, hmem5, hdx5, hK5⟩ := ok_b35
-  refine step0 hF (b35_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b35 nofun
+  -- `b36`: `placed + 2^shift - 1`
+  obtain ⟨hok5, hmem5, hdx5, hK5⟩ := ok_b36
+  refine step0 hF (b36_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b36 nofun
     ((hno1 (by omega)).trans rfl) hb1 hok5 hmem5 fun st2 hm2 hpc2 hb2 hd2 ↦ ?_
   have hmask : ((Sym.un .not .W64 (.bin .shl .W64 (.lit 18446744073709551615) (.reg .rcx))).eval
-      (frameEnv m0 st1.data 4288 [] (fun _ ↦ 0) 0)).toNat = 2 ^ (sl - 6) - 1 :=
+      (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat = 2 ^ (sl - 6) - 1 :=
     mask_eval (reg st1.data .rcx) hcx1 (by omega)
-  have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4288 [] (fun _ ↦ 0) 0)).toNat = P := by
+  have hdx1 : ((Sym.reg .rdx).eval (frameEnv m0 st1.data 4512 [] (fun _ ↦ 0) 0)).toNat = P := by
     show (reg st1.data .rdx).toNat = _; rw [hK1 .rdx (by simp)]; exact hrdx0
-  have hpow : 2 ^ (sl - 6) ≤ 2 ^ 38 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hpow : 2 ^ (sl - 6) ≤ 2 ^ 39 := Nat.pow_le_pow_right (by decide) (by omega)
   simp only [PcOk] at hpc2
   obtain ⟨-, hno2⟩ := pc_of (P := 2 ^ 64 ≤ (2 ^ (sl - 6) - 1) + P) hpc2
     (by rw [addC_eval, hmask, hdx1])
@@ -100,66 +102,54 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     rw [hmask, hdx1]
     omega
   have hK2 := fun r (hr : r ∈ Reg64.rax :: .rcx :: cs) ↦ kreg hm2 hK5 hr
-  -- `b36a`: the lanes, the result's address
-  have hk36a : b36a.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.PlacementsOf.b36Offset) :=
-    ((infix_take b36 2).trans b36_in_code (by simp [b36])).trans hp.1 (by simp [b36])
-  have hk36b : b36b.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.PlacementsOf.b36Offset + b36a.length) :=
-    ((infix_drop b36 2).trans b36_in_code (by simp [b36])).trans hp.1 (by simp [b36])
-  obtain ⟨hok6, hmem6, hcx6, hdx6, hK6⟩ := ok_b36a
-  refine step0 hF hk36a exit_b36a nofun ((hno2 (by omega)).trans rfl) hb2 hok6 hmem6
-    fun st3 hm3 hpc3 hb3 hd3 ↦ ?_
-  have hd := hd3.trans (hd2.trans hd1)
+  have hd := hd2.trans hd1
   set lanes := ((2 ^ (sl - 6) - 1) + P) >>> (sl - 6) with hlanes
-  have hdx3 : (reg st3.data .rdx).toNat = lanes := by
-    show (st3.data.regs.get64 .rdx).toNat = _
-    rw [hm3.regs .rdx _ hdx6]
-    show (BinOp.apply .shr .W64 (reg st2.data .rdx) (reg st2.data .rcx)).toNat = _
-    have hcx2 : (reg st2.data .rcx).toNat = sl - 6 := by rw [hK2 .rcx (by simp)]; exact hcx1
-    rw [shr_eval (reg st2.data .rdx) (reg st2.data .rcx) hcx2 (by omega), hdx2]
-  have hcx3 : reg st3.data .rcx = oo m0 := by
-    show st3.data.regs.get64 .rcx = _
-    rw [hm3.regs .rcx _ hcx6]
-    show (frameEnv m0 st2.data 4288 [] (fun _ ↦ 0) 0).load 0 16 8 = _
-    rw [load_ofMachine (o := 16) rfl (by rw [hd2, hd1]; exact hI.out), UInt64.toBitVec_ofBitVec]
-  have hax3 : (reg st3.data .rax).toNat = sl := by
-    rw [kreg hm3 hK6 (by simp), hK2 .rax (by simp), hK1 .rax (by simp)]; exact hI.rax
-  -- `b36b`: the result stored
+  have hcx2 : (reg st2.data .rcx).toNat = sl - 6 := by rw [hK2 .rcx (by simp)]; exact hcx1
+  have hax2 : (reg st2.data .rax).toNat = sl := by
+    rw [hK2 .rax (by simp), hK1 .rax (by simp)]; exact hI.rax
+  have hbx2 : reg st2.data .rbx = oo m0 := by
+    rw [hK2 .rbx (by simp [cs]), hK1 .rbx (by simp [cs])]; exact hI.rbx
+  -- `b37`: the lanes, the result stored
   have hor := hF.or_
   have hon : (oo m0).toNat + 24 ≤ 2 ^ 64 := hor.2
-  let env := Env.ofMachine st3.data [(oo m0, 24)] (fun _ ↦ 0) 0
-  have hwf : env.WF := Env.wf_of ⟨⟨Mapped.keeps hor.1 hb3.fr.kept, hor.2⟩, trivial⟩
+  let env := Env.ofMachine st2.data [(oo m0, 24)] (fun _ ↦ 0) 0
+  have hwf : env.WF := Env.wf_of ⟨⟨Mapped.keeps hor.1 hb2.fr.kept, hor.2⟩, trivial⟩
     (List.pairwise_singleton _ _)
-  have hm : Match env outS st3.data :=
+  have hm : Match env outS st2.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨by
-      show reg st3.data .rcx = oo m0 + BitVec.ofInt 64 (0 : Nat)
-      rw [hcx3, BitVec.ofInt_natCast, BitVec.add_zero], trivial⟩ trivial trivial trivial
-  simp only [PcOk] at hpc3
-  refine exec_at hk36b exit_b36b hwf nofun hpc3 hm fun st4 hm4 hpc4 ↦ ?_
-  obtain ⟨hok7, hw0, hw1, hw2, hw3, hK7⟩ := ok_b36b
+      show reg st2.data .rbx = oo m0 + BitVec.ofInt 64 (0 : Nat)
+      rw [hbx2, BitVec.ofInt_natCast, BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine exec_at (b37_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b37 hwf nofun
+    ((hno2 (by omega)).trans rfl) hm fun st4 hm4 hpc4 ↦ ?_
+  obtain ⟨hok7, hw0, hw1, hw2, hw3, hK7⟩ := ok_b37
   have hok' := hok7
   simp only [AOk, Bool.and_eq_true] at hok'
-  have hin : ∀ q, Written env (after b36b outS) q → NativeRustcVm.InRange (oo m0) 24 q :=
+  have hin : ∀ q, Written env (after b37 outS) q → NativeRustcVm.InRange (oo m0) 24 q :=
     fun q h ↦ by
       obtain ⟨w, hw, b, sz, hb', hq⟩ := written_in hwf hm4 hok'.2 h
       rw [hw0 w hw] at hb'
       simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact hq
-  have hb4 : B m0 8 st4.data := hb3.of_written hF.stack (by decide) hwf hm4 hok7 (L := 4240)
+  have hb4 : B m0 8 st4.data := hb2.of_written hF.stack (by decide) hwf hm4 hok7 (L := 4464)
     (by decide) slots_ge slots_le fun q h ↦ Or.inl ⟨Or.inr (hin q h), hF.R_frame (Or.inr (hin q h))⟩
-  have hsame : NativeRustcVm.SameOutside st3.data.dmem st4.data.dmem (NativeRustcVm.InRange (oo m0) 24) :=
+  have hsame : NativeRustcVm.SameOutside st2.data.dmem st4.data.dmem (NativeRustcVm.InRange (oo m0) 24) :=
     fun q hq ↦ hm4.get?_mem0 hwf fun h ↦ hq (hin q h)
   have w0 := wordAt_write hm4 (r := 0) (o := 0) rfl (by decide) (fun t ht ↦ by simpa using hw1 t ht)
   have w8 := wordAt_write hm4 (r := 0) (o := 8) rfl (by decide) hw2
   have w16 := wordAt_write hm4 (r := 0) (o := 16) rfl (by decide) hw3
   rw [off_zero] at w0
+  have hax3 : ((Sym.reg .rax).eval env).toNat = sl := hax2
+  have hdx3 : ((Sym.bin .shr .W64 (.reg .rdx) (.reg .rcx)).eval env).toNat = lanes := by
+    show (BinOp.apply .shr .W64 (reg st2.data .rdx) (reg st2.data .rcx)).toNat = _
+    rw [shr_eval (reg st2.data .rdx) (reg st2.data .rcx) hcx2 (by omega), hdx2]
   simp only [PcOk] at hpc4
-  -- `b38`: the epilogue
-  obtain ⟨hepi, hmem8⟩ := ok_b38
-  refine hb4.done hF.stack (by decide) (b38_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b38
-    (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_25_at)) (match0 hb4) hepi hmem8
+  -- `b39`: the epilogue
+  obtain ⟨hepi, hmem8⟩ := ok_b39
+  refine hb4.done hF.stack (by decide) (b39_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b39
+    (hpc4.trans (hp.label NativeRustcVmX64.Vm.PlacementsOf.label_32_at)) (match0 hb4) hepi hmem8
     fun st5 hm5 hpc5 hrsp5 hsv5 hd5 ↦ ⟨hpc5, hrsp5, ?_⟩
-  have hsz : (natsOf m0 (reg m0 .rsi) columnCountW).size = 208 := by
+  have hsz : (natsOf m0 (reg m0 .rsi) columnCountW).size = lit% columnCountW := by
     simp [natsOf, columnCountW, NativeRustcVm.wordsOf]
   obtain ⟨r2, r1s, r1⟩ := NativeVm.Math.Layout.placementsOf_spec _ hsz
   have r3 := placementsOf_lanes _ hsz
@@ -181,14 +171,14 @@ theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : Mac
     exact w0
   · rw [hd5, hr2, ← u64_of hax3]; exact w8
   · rw [hd5, hr3, ← u64_of hdx3]; exact w16
-  · have hc' : c < 208 := by rw [r1s] at hc; exact hc
+  · have hc' : c < lit% columnCountW := by rw [r1s] at hc; exact hc
     have := r1 c hc'
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hc, Option.getD_some] at this
     rw [this, hd5]
     refine pl_keep hsame (fun i hi h' ↦ ?_) (hd ▸ hI.pl c hc')
     have hin' : NativeRustcVm.InRange (pp m0) placementsBytes (off (off (pp m0) (24 * c)) i) := by
       rw [off_off]
-      exact inRange_off_self (b := pp m0) (N := 4992) (j := 24 * c + i) (by omega) (by omega)
+      exact inRange_off_self (b := pp m0) (N := lit% placementsBytes) (j := 24 * c + i) (by omega) (by omega)
     exact not_inRange_of_apart hF.aop hF.or_.2 hF.pr.2 h' hin'
   · rw [hd5]
     exact hb4.same q fun h ↦ hq (or_assoc.mp h)

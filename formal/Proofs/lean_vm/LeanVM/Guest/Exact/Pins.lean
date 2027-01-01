@@ -10,10 +10,12 @@ module
 
 public import LeanVM.Guest.Exact.Atoms
 public import LeanVM.Core.Word
+import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.Conjugate
 public import LeanVM.Parameters.Field
-public import LeanVM.Core.Value.KeccakLayout
+public import LeanVM.Core.Vc
+import LeanVM.Guest.Value.KeccakChain
 
 /-!
 # Pinned in context
@@ -38,7 +40,14 @@ the guest does with it:
   `v`'s two low limbs;
 * `pinsPairTop`, `pinsPairLow` (`pack_pair`): the same two pins with the atoms found anywhere in the
   context, the cell's zero top limb from a `KECCAK` of the run reading it or `o + u`, `o` an output
-  of a `KECCAK` without a placed write (`topZero`: an absorb).
+  of a `KECCAK` that writes `16`-byte cells (`topZero`: an absorb), or from its split;
+* `pinsSplit` (`B.splitHalves`, the cell two blocks share): `hint [lo, hi] = limbs c`, `t = y·hi`, `c = lo + t`, each
+  half a word of `8` bytes (`holds8`): a `KECCAK` of the run reads it, or its sum with such a word, as a layout's word
+  of `8` bytes. Then the halves are `c`'s two low limbs, and `c`'s top limb is zero (`split_cell`).
+
+A state that a function continues from memory was written by another one: its word of `8` bytes is one only by its
+writer. `pinsWith ws` takes such words as the values `ws`, and `exact_of_pinsWith` asks what they hold; `pinsAll` is
+`pinsWith []`.
 
 `exact_of_pins`, `exact_of_pins_except`, `exact_of_pins_sites`: a path of a body passing the check is
 exact (`exact_of_pinned`, `exact_of_pinned_except`, `exact_of_sites` with the context).
@@ -47,6 +56,7 @@ exact (`exact_of_pinned`, `exact_of_pinned_except`, `exact_of_sites` with the co
 namespace LeanVM.Core
 
 open LeanVM.Core LeanVM.Guest LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -127,12 +137,12 @@ theorem armsPinOk_of_atomsAll : ∀ (as : List (List Stmt)), Stmt.armsAtomsAll (
 end
 end
 
-/-- A `KECCAK` reading `u` among its cells. -/
+/-- A `KECCAK` in a layout of `16`-byte cells reading `u`. -/
 def readsCell (u : V) : Atom → Bool
-  | .keccak ins _ _ => ins.any fun v ↦ decide (v = u)
+  | .keccak ins _ (.mk 0 _) | .keccak ins _ (.mk 1 _) => ins.any fun v ↦ decide (v = u)
   | _ => false
 
-/-- An atom of `run` is a `KECCAK` reading `u`, or reading a copy of `u` made in `run`. -/
+/-- An atom of `run` is a `KECCAK` in a layout of `16`-byte cells reading `u`, or a copy of `u` made in `run`. -/
 def keccakReads (run : List Atom) (u : V) : Bool :=
   run.any (readsCell u) ||
     run.any fun b ↦ match b with
@@ -170,22 +180,56 @@ def pinsConj : Atom → List Stmt → Bool
       decide (a'' = a) && decide (b'' = b) && decide (t' = t)
   | _, _ => false
 
-/-- A `KECCAK` without a placed write whose output run holds `o`. -/
+/-- A `KECCAK` that writes `16`-byte cells whose output run holds `o`. -/
 def outCell (o : V) : Atom → Bool
-  | .keccak _ outs f => f.place.isNone && outs.any fun w ↦ decide (w = o)
+  | .keccak _ outs (.mk _ 0) | .keccak _ outs (.mk _ 1) | .keccak _ outs (.mk _ 8) =>
+    outs.any fun w ↦ decide (w = o)
   | _ => false
-
-/-- **`u` has a zero top limb by the run**: a `KECCAK` of it reads `u` (or a copy), or reads `o + u`
-for `o` an output of a `KECCAK` of it (an absorb). -/
-def topZero (run : List Atom) (u : V) : Bool :=
-  keccakReads run u || run.any fun b ↦ match b with
-    | .add d o u' => decide (u' = u) && run.any (outCell o) && keccakReads run d
-    | _ => false
 
 /-- An atom of `run` sets `c = w`. -/
 def hasConst (run : List Atom) (c : V) (w : E) : Bool :=
   run.any fun b ↦ match b with
     | .const c' w' => decide (c' = c) && decide (w' = w)
+    | _ => false
+
+/-- A `KECCAK` in a layout of `16`-byte cells reading `u` as its word of `8` bytes: word `8` of layout `0`,
+word `0` of layout `1`. -/
+def readsHalf (u : V) : Atom → Bool
+  | .keccak ins _ (.mk 0 _) => ins[8]?.any (V.beq u)
+  | .keccak ins _ (.mk 1 _) => ins[0]?.any (V.beq u)
+  | _ => false
+
+/-- A `KECCAK` writing `o` as its state's word of `8` bytes. -/
+def outHalf (o : V) : Atom → Bool
+  | .keccak _ outs (.mk _ 0) => outs[8]?.any (V.beq o)
+  | .keccak _ outs (.mk _ 1) => outs[0]?.any (V.beq o)
+  | _ => false
+
+/-- **`u` holds `8` bytes by the run**, the values `ws` holding `8`: a `KECCAK` of it reads `u` as its word of `8`
+bytes, or, `n` steps deep, so it does a copy of `u`, or `o + u` with `o` one of `ws` or a `KECCAK`'s output of `8`
+bytes. One pass of the run a step, which ends at the first atom that shows it. -/
+def holds8 (ws : List V) (run : List Atom) : ℕ → V → Bool
+  | 0, _ => false
+  | n + 1, u => run.any fun b ↦ readsHalf u b || match b with
+    | .copy d u' => V.beq u' u && holds8 ws run n d
+    | .add d a b => (V.beq a u && (decide (b ∈ ws) || run.any (outHalf b)) && holds8 ws run n d) ||
+        (V.beq b u && (decide (a ∈ ws) || run.any (outHalf a)) && holds8 ws run n d)
+    | _ => false
+
+/-- **`c` is split into `lo` and `hi`** in the run: `c = lo + t`, `t = y·hi`, both halves of `8` bytes. -/
+def isSplit (ws : List V) (run : List Atom) (c lo hi : V) : Bool :=
+  run.any fun b ↦ match b with
+    | .add c' lo' t => V.beq c' c && V.beq lo' lo && holds8 ws run 4 lo && run.any fun b ↦ match b with
+      | .mul t' k hi' => V.beq t' t && V.beq hi' hi && hasConst run k (word 0 1) && holds8 ws run 4 hi
+      | _ => false
+    | _ => false
+
+/-- **`u` has a zero top limb by the run**: a `KECCAK` of it reads `u` (or a copy), or reads `o + u`
+for `o` an output of a `KECCAK` of it (an absorb), or the run splits `u` into halves. -/
+def topZero (run : List Atom) (u : V) : Bool :=
+  keccakReads run u || run.any fun b ↦ match b with
+    | .add d o u' => decide (u' = u) && run.any (outCell o) && keccakReads run d
+    | .hint (.limbs c [lo, hi]) => decide (c = u) && isSplit [] run u lo hi
     | _ => false
 
 /-- An `assert_in_k` of `run` names `l`. -/
@@ -221,12 +265,21 @@ def pinsPairLow : Atom → List Stmt → Bool
       | _ => false
   | _, _ => false
 
-/-- **The pinned-hint check**: the next atom pins an `inverse` (`pinsInverse`), or a `limbs` hint is
-`fs_pack`'s, `challenge_lanes`', `conjugate`'s or `pack_pair`'s. -/
-def pinsAll (pre : List Atom) (a : Atom) (post : List Stmt) : Bool :=
+/-- **A shared cell's two halves**: `hint [lo, hi] = limbs c`, and the run after it splits `c` into them. -/
+def pinsSplit (ws : List V) : Atom → List Stmt → Bool
+  | .hint (.limbs c [lo, hi]), post => isSplit ws (Stmt.runAtoms post) c lo hi
+  | _, _ => false
+
+/-- **The pinned-hint check**, the values `ws` holding `8` bytes: the next atom pins an `inverse` (`pinsInverse`), or a
+`limbs` hint is `fs_pack`'s, `challenge_lanes`', `conjugate`'s, `pack_pair`'s or a split cell's. -/
+def pinsWith (ws : List V) (pre : List Atom) (a : Atom) (post : List Stmt) : Bool :=
   (match post with
     | .atom b :: _ => pinsInverse a b
-    | _ => false) || pinsTop pre a post || pinsLane a post || pinsConj a post || pinsPairTop pre a post || pinsPairLow a post
+    | _ => false) || pinsTop pre a post || pinsLane a post || pinsConj a post || pinsPairTop pre a post ||
+    pinsPairLow a post || pinsSplit ws a post
+
+/-- **The pinned-hint check** of a body alone: `pinsWith`, nothing assumed. -/
+abbrev pinsAll : List Atom → Atom → List Stmt → Bool := pinsWith []
 
 end
 end LeanVM.Core
@@ -234,6 +287,8 @@ end LeanVM.Core
 namespace LeanVM.Guest.Memory
 
 open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Value.Keccak (WordHolds lowHalf highHalf split_cell getD_keccakWritten_asInput
+  keccakInput_eq_some_iff wordHolds_wordOfBytes)
 
 @[expose] public section
 
@@ -264,31 +319,27 @@ theorem lane_pin {v l : E} (hl : IsInK l) (hz : ((v + l) * word 1 0 1).limb 2 = 
   rw [word_y_inv, add_ofK_mul_y_inv, ofLimbs_limb2] at hz
   rw [k_add_eq_zero_iff.mp hz]
 
-/-- A `KECCAK` that holds reads cells with zero top limbs. -/
-theorem keccakHolds_tops {f : KeccakFlags} {ins outs : List E} (h : KeccakHolds f ins outs) :
-    Keccak.TopsZero (cellsOf ins) := by
-  obtain ⟨input, hi, -⟩ := h
-  cases hv : f.val
-  · exact ((Keccak.keccakInput_noVal hv _ _).mp hi).1
-  · exact ((Keccak.keccakInput_val hv _ _).mp hi).1
-
-/-- A cell a holding `KECCAK` reads has a zero top limb. -/
+/-- A cell a holding `KECCAK` reads in a layout of `16`-byte cells has a zero top limb. -/
 theorem readsCell_top {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsCell u b = true)
     (hb : b.Holds rd σ) : (σ u).limb 2 = 0 := by
-  cases b with
-  | keccak ins outs flags =>
-    obtain ⟨hlen, -, hk⟩ := hb
-    simp only [readsCell, List.any_eq_true, decide_eq_true_eq] at hr
+  have key : ∀ {ins outs : List V} {f : KeccakFlags} (odd : Bool), f.input = Keccak.cellLayout odd →
+      (Atom.keccak ins outs f).Holds rd σ → (ins.any fun v ↦ decide (v = u)) = true → (σ u).limb 2 = 0 := by
+    rintro ins outs f odd hf ⟨hlen, -, hk⟩ hr
+    simp only [List.any_eq_true, decide_eq_true_eq] at hr
     obtain ⟨v, hv, rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
-    have ht := keccakHolds_tops hk ⟨i, by omega⟩
+    have ht := ((keccakHolds_cells hf).mp hk).1.1 ⟨i, by omega⟩
     simpa [cellsOf, List.getD_eq_getElem?_getD, hi] using ht
-  | _ => simp [readsCell] at hr
+  unfold readsCell at hr
+  split at hr
+  · exact key false rfl hb hr
+  · exact key true rfl hb hr
+  · simp at hr
 
 /-- A word a holding `KECCAK` of the run reads, or a copy of it reads, has a zero top limb. -/
 theorem keccakReads_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr : keccakReads run u = true)
     (hh : ∀ b ∈ run, b.Holds rd σ) : (σ u).limb 2 = 0 := by
-  simp only [keccakReads, Bool.or_eq_true, List.any_eq_true] at hr
+  simp only [LeanVM.Core.keccakReads, Bool.or_eq_true, List.any_eq_true] at hr
   rcases hr with ⟨b, hb, hr⟩ | ⟨b, hb, hr⟩
   · exact readsCell_top hr (hh b hb)
   · cases b with
@@ -300,24 +351,135 @@ theorem keccakReads_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr :
       exact readsCell_top hr' (hh b' hb')
     | _ => simp at hr
 
-/-- An output cell of a holding `KECCAK` without a placed write has a zero top limb. -/
+/-- A cell a holding `KECCAK` writes in a layout of `16`-byte cells has a zero top limb. -/
 theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o b = true) (hb : b.Holds rd σ) :
     (σ o).limb 2 = 0 := by
-  cases b with
-  | keccak ins outs f =>
-    obtain ⟨-, hlen, input, -, hw⟩ := hb
-    simp only [outCell, Bool.and_eq_true, Option.isNone_iff_eq_none, List.any_eq_true, decide_eq_true_eq] at hr
-    obtain ⟨hp, w, hw', rfl⟩ := hr
+  have key : ∀ {ins outs : List V} {f : KeccakFlags}, (∀ (O : KeccakState) (os : List E),
+      KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0) →
+      (Atom.keccak ins outs f).Holds rd σ → (outs.any fun w ↦ decide (w = o)) = true → (σ o).limb 2 = 0 := by
+    rintro ins outs f hf ⟨-, hlen, input, -, hw⟩ hr
+    simp only [List.any_eq_true, decide_eq_true_eq] at hr
+    obtain ⟨w, hw', rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw'
-    have h13 : f.written ≤ 13 := by simp only [KeccakFlagBits.written, hp]; split <;> omega
-    have hi' : i < f.written := by rw [hlen] at hi; exact hi
-    simp only [KeccakWrites, hp] at hw
-    have e := hw ⟨i, by omega⟩ hi'
-    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
-      Option.getD_some] at e
-    rw [e]
-    simp [cellsOfState]
-  | _ => simp [outCell] at hr
+    simpa [List.getD_eq_getElem?_getD, hi] using hf _ _ hw i (hlen ▸ hi)
+  have state : ∀ {f : KeccakFlags} (odd : Bool), f.output = .asInput (Keccak.cellLayout odd) →
+      ∀ (O : KeccakState) (os : List E), KeccakWrites f O os → ∀ i < keccakOutCount f, (os.getD i 0).limb 2 = 0 := by
+    intro f odd hf O os h i hi
+    rw [keccakOutCount, hf, KeccakOutputLayout.words_asInput] at hi
+    rw [h.cell_all hf ⟨i, hi⟩]
+    rfl
+  unfold outCell at hr
+  split at hr
+  · exact key (state false rfl) hb hr
+  · exact key (state true rfl) hb hr
+  · refine key (fun O os h i hi ↦ ?_) hb hr
+    match i, hi with
+    | 0, _ => rw [h.digest_fst (.inl rfl)]; rfl
+    | 1, _ => rw [h.digest_snd (.inl rfl)]; rfl
+  · simp at hr
+
+theorem hasConst_eq {rd : Reader} {σ : Val} {run : List Atom} {c : V} {w : E} (h : hasConst run c w = true)
+    (hh : ∀ b ∈ run, b.Holds rd σ) : σ c = w := by
+  simp only [hasConst, List.any_eq_true] at h
+  obtain ⟨b, hb, h⟩ := h
+  cases b with
+  | const c' w' =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact hh _ hb
+  | _ => simp at h
+
+private theorem some_of_beq {o : Option V} {u : V} (h : o.any (V.beq u) = true) : o = some u := by
+  cases o with
+  | none => simp at h
+  | some v => rw [V.beq_iff.mp h]
+
+/-- The word a holding `KECCAK` reads in its layout's word of `8` bytes holds `8`. -/
+theorem readsHalf_holds {rd : Reader} {σ : Val} {u : V} {b : Atom} (hr : readsHalf u b = true) (hb : b.Holds rd σ) :
+    WordHolds 8 (σ u) := by
+  have key : ∀ {ins outs : List V} {l : KeccakInputLayout} {w : KeccakOutputLayout} (c : Fin 13), l.size c = 8 →
+      (Atom.keccak ins outs (.mk l w)).Holds rd σ → ins[c.val]? = some u → WordHolds 8 (σ u) := by
+    rintro ins outs l w c hs ⟨-, -, input, hin, -⟩ hu
+    have := (keccakInput_eq_some_iff.mp hin).1 c
+    rw [hs] at this
+    simpa [cellsOf, List.getD_eq_getElem?_getD, hu] using this
+  unfold readsHalf at hr
+  split at hr
+  · exact key 8 (by decide) hb (some_of_beq hr)
+  · exact key 0 (by decide) hb (some_of_beq hr)
+  · simp at hr
+
+/-- The word a holding `KECCAK` writes in its layout's word of `8` bytes holds `8`. -/
+theorem outHalf_holds {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outHalf o b = true) (hb : b.Holds rd σ) :
+    WordHolds 8 (σ o) := by
+  have key : ∀ {ins outs : List V} {r : KeccakInputLayout} {l : KeccakInputLayout} (c : Fin 13), l.size c = 8 →
+      (Atom.keccak ins outs (.mk r (.asInput l))).Holds rd σ → outs[c.val]? = some o → WordHolds 8 (σ o) := by
+    rintro ins outs r l c hs ⟨-, -, input, -, h⟩ ho
+    have hc := h c (by rw [length_keccakWritten, KeccakOutputLayout.words_asInput]; exact c.isLt)
+    rw [getD_keccakWritten_asInput] at hc
+    have : σ o = stateWord l (keccakF1600 input) c := by
+      simpa [List.getD_eq_getElem?_getD, ho] using hc
+    rw [this, ← hs]
+    exact wordHolds_wordOfBytes _ _ _
+  unfold outHalf at hr
+  split at hr
+  · exact key (l := 0) 8 (by decide) hb (some_of_beq hr)
+  · exact key (l := 1) 0 (by decide) hb (some_of_beq hr)
+  · simp at hr
+
+/-- A word `holds8` names holds `8` bytes, the atoms of the run holding, those of `ws` holding `8`. -/
+theorem holds8_holds {rd : Reader} {σ : Val} {ws : List V} {run : List Atom} (hh : ∀ b ∈ run, b.Holds rd σ)
+    (h8 : ∀ v ∈ ws, WordHolds 8 (σ v)) : ∀ (n : ℕ) {u : V}, holds8 ws run n u = true → WordHolds 8 (σ u)
+  | 0, _, h => by simp [holds8] at h
+  | n + 1, u, h => by
+    rw [holds8, List.any_eq_true] at h
+    obtain ⟨b, hb, h⟩ := h
+    rw [Bool.or_eq_true] at h
+    rcases h with h | h
+    · exact readsHalf_holds h (hh b hb)
+    · have known : ∀ {o : V}, (decide (o ∈ ws) || run.any (outHalf o)) = true → WordHolds 8 (σ o) := by
+        intro o ho
+        simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true] at ho
+        rcases ho with ho | ⟨b', hb', ho⟩
+        · exact h8 _ ho
+        · exact outHalf_holds ho (hh b' hb')
+      cases b with
+      | copy d u' =>
+        simp only [Bool.and_eq_true, V.beq_iff] at h
+        obtain ⟨rfl, h⟩ := h
+        have hc : σ d = σ u' := hh _ hb
+        exact hc ▸ holds8_holds hh h8 n h
+      | add d x z =>
+        have e : σ d = σ x + σ z := hh _ hb
+        simp only [Bool.or_eq_true (V.beq _ _ && _ && _), Bool.and_eq_true, V.beq_iff] at h
+        rcases h with ⟨⟨rfl, ho⟩, hd⟩ | ⟨⟨rfl, ho⟩, hd⟩
+        · have := (holds8_holds hh h8 n hd).add (known ho)
+          rwa [e, add_assoc, e_add_self, add_zero] at this
+        · have := (known ho).add (holds8_holds hh h8 n hd)
+          rwa [e, ← add_assoc, e_add_self, zero_add] at this
+      | _ => simp at h
+
+/-- **A split cell's halves**, the atoms of the run holding: `c`'s two low limbs, its top one zero. -/
+theorem isSplit_eq {rd : Reader} {σ : Val} {ws : List V} {run : List Atom} {c lo hi : V}
+    (h : isSplit ws run c lo hi = true) (hh : ∀ b ∈ run, b.Holds rd σ) (h8 : ∀ v ∈ ws, WordHolds 8 (σ v)) :
+    σ lo = lowHalf (σ c) ∧ σ hi = highHalf (σ c) ∧ (σ c).limb 2 = 0 := by
+  simp only [isSplit, List.any_eq_true] at h
+  obtain ⟨b, hb, h⟩ := h
+  cases b with
+  | add c' lo' t =>
+    simp only [Bool.and_eq_true, V.beq_iff, List.any_eq_true] at h
+    obtain ⟨⟨⟨rfl, rfl⟩, hl⟩, b, hb2, h⟩ := h
+    cases b with
+    | mul t' k hi' =>
+      simp only [Bool.and_eq_true, V.beq_iff] at h
+      obtain ⟨⟨⟨rfl, rfl⟩, hk⟩, hr⟩ := h
+      have e1 : σ c' = σ lo' + σ t' := hh _ hb
+      have e2 : σ t' = σ k * σ hi' := hh _ hb2
+      rw [hasConst_eq hk hh, word_y] at e2
+      rw [e2] at e1
+      exact (split_cell (holds8_holds hh h8 4 hl) (holds8_holds hh h8 4 hr)).mp e1.symm
+    | _ => simp at h
+  | _ => simp at h
 
 /-- A word `topZero` names has a zero top limb, the atoms of the run holding. -/
 theorem topZero_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr : topZero run u = true)
@@ -333,18 +495,16 @@ theorem topZero_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr : top
       have h1 := keccakReads_top hd hh
       rw [e, limb_add, outCell_top ho (hh b' hb'), zero_add] at h1
       exact h1
+    | hint h =>
+      split at hr
+      · simp_all
+      · rename_i heq
+        cases heq
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hr
+        obtain ⟨rfl, hr⟩ := hr
+        exact (isSplit_eq hr hh (by simp)).2.2
+      · simp at hr
     | _ => simp at hr
-
-theorem hasConst_eq {rd : Reader} {σ : Val} {run : List Atom} {c : V} {w : E} (h : hasConst run c w = true)
-    (hh : ∀ b ∈ run, b.Holds rd σ) : σ c = w := by
-  simp only [hasConst, List.any_eq_true] at h
-  obtain ⟨b, hb, h⟩ := h
-  cases b with
-  | const c' w' =>
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact hh _ hb
-  | _ => simp at h
 
 theorem inKOf_isInK {rd : Reader} {σ : Val} {run : List Atom} {l : V} (h : inKOf run l = true)
     (hh : ∀ b ∈ run, b.Holds rd σ) : IsInK (σ l) := by
@@ -439,13 +599,27 @@ theorem pinsPairLow_exact {rd : Reader} {σ : Val} {a : Atom} {post : List Stmt}
     | _ => simp at h
   · simp at h
 
-/-- **A hint passing `pinsAll` is exact**, on any reader, when the atoms before it and those its
-block runs after it hold. -/
-theorem pinsAll_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {post : List Stmt}
-    (h : pinsAll pre a post = true) (hpre : ∀ b ∈ pre, b.Holds rd σ)
-    (hpost : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ) (rd' : Reader) : a.Exact rd' σ := by
-  simp only [pinsAll, Bool.or_eq_true] at h
-  rcases h with ((((h | h) | h) | h) | h) | h
+/-- `pinsSplit` pins its hint. -/
+theorem pinsSplit_exact {rd : Reader} {σ : Val} {ws : List V} {a : Atom} {post : List Stmt}
+    (h : pinsSplit ws a post = true) (hrun : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ)
+    (h8 : ∀ v ∈ ws, WordHolds 8 (σ v)) (rd' : Reader) : a.Exact rd' σ := by
+  unfold pinsSplit at h
+  split at h
+  · obtain ⟨e1, e2, -⟩ := isSplit_eq h hrun h8
+    show [σ _, σ _] = [ofK ([(σ _).limb 0, (σ _).limb 1, (σ _).limb 2].getD 0 0),
+      ofK ([(σ _).limb 0, (σ _).limb 1, (σ _).limb 2].getD 1 0)]
+    rw [e1, e2]
+    rfl
+  · simp at h
+
+/-- **A hint passing `pinsWith ws` is exact**, on any reader, when the atoms before it and those its
+block runs after it hold, and the words `ws` hold `8` bytes. -/
+theorem pinsWith_exact {rd : Reader} {σ : Val} {ws : List V} {pre : List Atom} {a : Atom} {post : List Stmt}
+    (h : pinsWith ws pre a post = true) (hpre : ∀ b ∈ pre, b.Holds rd σ)
+    (hpost : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ) (h8 : ∀ v ∈ ws, WordHolds 8 (σ v)) (rd' : Reader) :
+    a.Exact rd' σ := by
+  simp only [pinsWith, Bool.or_eq_true] at h
+  rcases h with (((((h | h) | h) | h) | h) | h) | h
   · split at h
     · rename_i b rest
       cases a with
@@ -485,6 +659,7 @@ theorem pinsAll_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {pos
   · exact pinsConj_exact h hpost rd'
   · exact pinsPairTop_exact h hpre hpost rd'
   · exact pinsPairLow_exact h hpost rd'
+  · exact pinsSplit_exact h hpost h8 rd'
 
 /-! ## On a path -/
 
@@ -693,10 +868,12 @@ theorem walkArms_pinsIn (x : V) : ∀ (j : ℕ) (as : List (List Stmt)), Stmt.ar
     · exact walkArms_pinsIn x (j + 1) as h.2
 end
 
-/-- **A path of a body whose computed hints pass `pinsAll` is exact**, on every reader. -/
-theorem exact_of_pins {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List V}
-    (hpin : Stmt.blockPinOk isComputed pinsAll [] body = true) (hw : walk σ body = .ret es vs)
-    (hes : ∀ e ∈ es, e.Holds rd σ) (rd' : Reader) : ∀ e ∈ es, e.Exact rd' σ := by
+/-- **A path of a body whose computed hints pass `pinsWith ws` is exact**, on every reader, the words `ws` holding `8`
+bytes. -/
+theorem exact_of_pinsWith {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List V} {ws : List V}
+    (hpin : Stmt.blockPinOk isComputed (pinsWith ws) [] body = true) (hw : walk σ body = .ret es vs)
+    (hes : ∀ e ∈ es, e.Holds rd σ) (h8 : ∀ v ∈ ws, WordHolds 8 (σ v)) (rd' : Reader) :
+    ∀ e ∈ es, e.Exact rd' σ := by
   have hp := walk_pinsIn (σ := σ) [] body hpin
   rw [hw] at hp
   intro e he
@@ -706,9 +883,15 @@ theorem exact_of_pins {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List
     | false => exact exact_of_not_computed hc
     | true =>
       obtain ⟨pre, post, hq, h1, h2⟩ := hp a he hc
-      exact pinsAll_exact hq (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using h1 b hb))
-        (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using h2 b hb)) rd'
+      exact pinsWith_exact hq (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using h1 b hb))
+        (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using h2 b hb)) h8 rd'
   | _ => trivial
+
+/-- **A path of a body whose computed hints pass `pinsAll` is exact**, on every reader. -/
+theorem exact_of_pins {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List V}
+    (hpin : Stmt.blockPinOk isComputed pinsAll [] body = true) (hw : walk σ body = .ret es vs)
+    (hes : ∀ e ∈ es, e.Holds rd σ) (rd' : Reader) : ∀ e ∈ es, e.Exact rd' σ :=
+  exact_of_pinsWith hpin hw hes (by simp) rd'
 
 /-- **A path whose computed hints pass `pinsAll` but those satisfying `p2`** is exact where those are. -/
 theorem exact_of_pins_except {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List V} {p2 : Atom → Bool}
@@ -727,8 +910,8 @@ theorem exact_of_pins_except {rd : Reader} {body : List Stmt} {es : List Ev} {vs
       | false => exact exact_of_not_computed hc
       | true =>
         obtain ⟨pre, post, hq, k1, k2⟩ := hp a he (by simp [hc, h2a])
-        exact pinsAll_exact hq (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using k1 b hb))
-          (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using k2 b hb)) rd
+        exact pinsWith_exact hq (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using k1 b hb))
+          (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using k2 b hb)) (by simp) rd
   | _ => trivial
 
 /-- **A path whose computed hints pass `pinsAll` but the atoms `sites`** is exact where those are. -/

@@ -313,7 +313,7 @@ theorem pt_sound_at {C : CallRel} {rd : Reader} (hC : CallRel.Le C (coreProgram.
           σ (.n 7) * gen ^ lqTabOff base folds,
           σ (.n (valf% «lean_pcs_tree» "queries")), σ (.n (valf% «lean_pcs_tree» "tabs")),
           σ (.n (valf% «lean_pcs_tree» "n_g"))] [r]) ∧
-      rets = digestOdd (capNode rd (σ (.n (ptCap base folds))) 1) := by
+      rets = digestCells1 (capNode rd (σ (.n (ptCap base folds))) 1) := by
   obtain ⟨hE, ⟨jc, hjc, hjsel, hhint⟩, ⟨j, hj, hjw, r, hq⟩, r0, r1, r2, l0, l1, l2, rfl⟩ :=
     pt_unfold hf hb6 hfl hb
   have hcd8 : cd < 8 := hcd2

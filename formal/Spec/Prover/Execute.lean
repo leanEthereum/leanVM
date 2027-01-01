@@ -15,8 +15,6 @@ write to either reaching both. The hints a `pc` carries (`Hint`) run before its 
 allocate (`St.nextFree`, a bump pointer from the end of `main`'s frame), pop witness streams, and
 compute advice the instructions go on to check.
 
-Under a placed write, a `KECCAK` keeps its output cells' other bytes, zero if unwritten.
-
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
 program, its hints and its streams (`lean_vm`, `LeanVM/Prover/ExecuteSound.lean`). For completeness
 it is: a completeness statement needs this executor to run the program to completion, which is about the
@@ -217,7 +215,8 @@ inductive Fault where
   | haltOutsideMain (fp : Nat)
   | stepLimit
   | badInstruction
-  /-- A `KECCAK` cell holds bits its read form pins otherwise (`keccakInput`'s guards). -/
+  /-- A word a `KECCAK` reads is not zero beyond the bytes its input layout gives it
+  (`stateOfWords`). -/
   | keccakInput
 
 /-! ## The memory -/
@@ -314,8 +313,8 @@ def Mem.link (m : Mem) (a b : Nat) : Mem :=
 
 /-! ## The run -/
 
-/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s seventeen read cells
-(`keccakInputCellOffset`) and its first output cell, from `fp`. -/
+/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s are those of the thirteen
+words it reads (`keccakReadOffsets`) and of the first word it writes. -/
 inductive Op where
   | xor (a b c : Nat)
   | mul (a b c : Nat)
@@ -335,8 +334,8 @@ def decode : LeanIsaInstruction → Option Op
   | .set o k => return .set (← offOf o) k
   | .deref o1 o2 o3 => return .deref (← offOf o1) (← offOf o2) (← offOf o3)
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
-  | .keccak om otail ob8 ocap oout ox flags => do
-    let ins ← (List.finRange 17).mapM fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)
+  | .keccak os o9 oout flags => do
+    let ins ← (keccakReadOffsets os o9).mapM offOf
     return .keccak ins.toArray (← offOf oout) flags
 
 /-- The program and advice, tabulated. -/
@@ -572,26 +571,10 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
   | .keccak ins out f => do
     let cells ← ins.toList.mapM (cellAt s.fp)
     let words ← cells.mapM s.mem.read
-    let cellOf (c : Fin 17) : E := words.getD c.val 0
-    let some input := keccakInput f cellOf | throw .keccakInput
-    let output := keccakF1600 input
-    let base ← cellAt s.fp out
+    let some input := stateOfWords f.input.sizes words | throw .keccakInput
+    let written := wordsOfBytes f.output.sizes (stateBytes (keccakF1600 input))
     let s ← s.withMem fun m ↦ do
-      let m ← match f.place with
-        | some c => do
-          -- The output's value at byte `2c` of the written cells' limbs `0` and `1`, their other
-          -- bytes their own; limb `2` written zero.
-          let outs ← (List.range (placedCells c)).mapM fun k ↦ cellAt s.fp (out + k)
-          let low (v : E) : List UInt8 := K.toBytes (v.limb 0) ++ K.toBytes (v.limb 1)
-          let bytes := outs.flatMap fun a ↦ low (m.peek a)
-          let bytes := bytes.take (2 * c.val) ++ outputValue output ++
-            bytes.drop (2 * c.val + keccakValueBytes)
-          let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-          outs.zipIdx.foldlM (fun m (a, k) ↦ m.put a (E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0))
-            m
-        | none => (List.range f.written).foldlM (fun m k ↦ do
-            m.put (← cellAt s.fp (out + k)) (cellsOfState output f.outOdd ⟨k % 13,
-              Nat.mod_lt _ (by decide)⟩)) m
+      let m ← written.zipIdx.foldlM (fun m (w, k) ↦ do m.put (← cellAt s.fp (out + k)) w) m
       return cells.foldl Mem.ensure m
     pure { s with pc := s.pc + 1 }
 

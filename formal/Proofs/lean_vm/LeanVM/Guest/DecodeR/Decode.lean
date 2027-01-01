@@ -272,15 +272,6 @@ theorem executeWith_next {read : K → Option E} {r r' : Registers K} {ins : Lea
     dsimp only
     rw [hc, hd, hf, ← h]
     rfl
-  case keccak om otail ob8 ocap oout ox f =>
-    rw [executeWith] at h
-    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨_, -, _, -, h⟩ := h
-    revert h
-    split <;>
-      simp only [Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq, forall_exists_index,
-        and_imp] <;>
-      intros <;> subst_vars <;> rfl
   all_goals
     rw [executeWith] at h
     revert h

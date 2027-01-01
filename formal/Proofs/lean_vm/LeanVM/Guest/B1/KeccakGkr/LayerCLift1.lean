@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.LayerCF
 public import LeanVM.Guest.B1.KeccakGkr.LayerCB
@@ -21,6 +20,8 @@ import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.B1.KeccakGkr.LayerBody265
 import LeanVM.Guest.B1.KeccakGkr.LayerBody264
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L0»
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # A layer's placement facts
@@ -36,6 +37,8 @@ ones (`layerSites`) are pinned by their next atoms (`layer_pinnedSites`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "keccak_layer__L1"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -44,14 +47,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The body but its return. -/
 def layerPre (first : ℕ) : List Stmt :=
-  secA1 first ⧺ (secA2 first ++ (pointT (layOff first) ++ (rmfeBlockT (layOff first + 352) ++
+  secA1 first ⧺ (secA2 first ++ (pointT (layOff first) ++ (rmfeBlockT (layOff first + v% "s") ++
     (hornerS first ++ (packSetupT (layOff first) first ++ (lastT (layOff first) ++
-      (layerLocalT first ++ (tReadsT (layOff first) ++ (eqfS (layOff first) ++
-        (weightT first (layOff first) ++
-          tailPre (layOff first) (tW first) (tV first) (zeroV first)))))))))))
+      (layerLocalT first ++ (tReadsT (layOff first) (locOff first) ++ (eqfS (layOff first) (locOff first) ++
+        (weightT first (layOff first) (locOff first) ++
+          tailPre (layOff first) (locOff first) (tW first) (tV first) (zeroV first)))))))))))
 
 /-- The returned values: the address of `β`'s run, the cursor past `t`. -/
-def layerVs (first : ℕ) : List V := [.n (topV (tW first + 17) + 306), .n (topV (tW first + 17) + 309)]
+def layerVs (first : ℕ) : List V := [.n (topV (tW first + 13) + 306), .n (topV (tW first + 13) + 309)]
 
 theorem layerT_pre (first : ℕ) : layerT first = layerPre first ⧺ [.ret (layerVs first)] := by
   rw [layerT_sections, tailT_split]
@@ -61,8 +64,8 @@ theorem layer_fn {first : ℕ} (hf : first < 2) :
     ∃ fn, coreProgram.find? (layerName first) = some fn ∧ fn.body = layerT first ∧
       fn.params = (List.range 11).map V.n := by
   interval_cases first
-  · exact ⟨_, find_layer265, layer_body265, rfl⟩
-  · exact ⟨_, find_layer264, layer_body264, rfl⟩
+  · exact ⟨_, find_layer_L0, layer_body265, rfl⟩
+  · exact ⟨_, find_layer_L1, layer_body264, rfl⟩
 
 theorem layer_loop {first : ℕ} (hf : first < 2) :
     coreProgram.loop (layerName first) = false := by
@@ -75,28 +78,29 @@ def dispB : Stmt → Bool
 
 /-- The pointers the body loads through, each with a bound on the offsets. -/
 def layerGroups (first : ℕ) : List (V × ℕ) :=
-  [(V.n (valf% «keccak_layer» "cursor@1"), 48), (.n (valf% «keccak_layer» "claim"), 22),
-    (.n (valf% «keccak_layer» "out"), 22), (.n (valf% «keccak_layer» "sp@1"), 13),
-    (.n (layOff first + 1010), 33), (.n (layOff first + 1029), 23), (.n (layOff first + 1030), 13),
-    (.n (layOff first + 1031), 36),
-    (.n (layOff first + 1740), if first = 1 then keccakOutputWords else 25),
-    (.n (layOff first + 1033), 11),
-    (.n (tW first + 29), 25), (.n (topV (tW first + 17) + 3), 7)] ++
-    if first = 1 then [] else [(V.n (layOff first + 1741), 11)]
+  [(V.n v% "cursor@1", 48), (.n v% "claim", 22),
+    (.n v% "out", 22), (.n v% "sp@1", 13),
+    (.n (layOff first + v% "rounds"), 33), (.n (layOff first + v% "last_rec"), 23),
+        (.n (layOff first + v% "last_fs"), 13),
+    (.n (layOff first + v% "last_cursor"), 36),
+    (.n (locOff first + val% «keccak_layer__L0» "claim_lanes"), if first = 1 then keccakOutputWords else 25),
+    (.n (layOff first + v% "local_point"), 11),
+    (.n (tW first + 25), 25), (.n (topV (tW first + 13) + 3), 7)] ++
+    if first = 1 then [] else [(V.n (locOff first + val% «keccak_layer__L0» "claim_local"), 11)]
 
 /-- The calls of the body: the eight-round loop and the remainder loop. -/
 def layerCalls (first : ℕ) : List (Option V × FnId × List V × List V) :=
-  [ (some (.n (layOff first + 1015)), packLoopName first,
-      [.n (layOff first + 1016), .n (valf% «keccak_layer» "step_g"), .n (layOff first + 1010),
-        .n (layOff first + 1008), .n (layOff first + 1009)], []),
-    (some (.n (layOff first + 1027)), remLoopName first,
-      [.n (layOff first + 1028), .n (valf% «keccak_layer» "rem_g"), .n (layOff first + 1017),
-        .n (layOff first + 1021), .n (layOff first + 1025)], [])]
+  [ (some (.n (layOff first + v% "pack_more")), packLoopName first,
+      [.n (layOff first + v% "pack_one"), .n v% "step_g", .n (layOff first + v% "rounds"),
+        .n (layOff first + v% "prev_point"), .n (layOff first + v% "points")], []),
+    (some (.n (layOff first + v% "rem_more")), remLoopName first,
+      [.n (layOff first + v% "rem_one"), .n v% "rem_g", .n (layOff first + v% "rem_rounds"),
+        .n (layOff first + v% "rem_prev"), .n (layOff first + v% "rem_point")], [])]
 
 /-- The runs the body places: its pointer and its run's first value. -/
 def layerAddrs (first : ℕ) : List (V × V) :=
-  [(.n (layOff first + 1011), .n (layOff first + 813)),
-    (.n (topV (tW first + 17) + 305), .n (tW first + 9))]
+  [(.n (layOff first + v% "s_addr"), .n (layOff first + v% "s_run")),
+    (.n (topV (tW first + 13) + 305), .n (tW first + 5))]
 
 /-- The body's `limbs` hints: its only computed hints not pinned by their next atom. -/
 def layerSites (first : ℕ) : List Atom :=
@@ -113,9 +117,9 @@ theorem layerPre_kernel {first : ℕ} (hf : first < 2) :
     (layerPre first).all Stmt.flat = true ∧
     (layerPre first).filterMap Stmt.addrS = layerAddrs first ∧
     (layerPre first).filterMap Stmt.allocSz =
-      [(.n (layOff first + 1009), .inr (.n (valf% «keccak_layer» "y_g"))),
-        (.n (layOff first + 1010), .inl 33), (.n (layOff first + 1033), .inl 11),
-        (.n (tW first + 29), .inl 25), (.n (topV (tW first + 17) + 3), .inl 7)] ∧
+      [(.n (layOff first + v% "points"), .inr (.n v% "y_g")),
+        (.n (layOff first + v% "rounds"), .inl 33), (.n (layOff first + v% "local_point"), .inl 11),
+        (.n (tW first + 25), .inl 25), (.n (topV (tW first + 13) + 3), .inl 7)] ∧
     (layerPre first).all (fun s ↦ !dispB s) = true ∧
     (layerPre first).filterMap Stmt.callS = layerCalls first ∧
     ((layerPre first).filterMap Stmt.loadS).all

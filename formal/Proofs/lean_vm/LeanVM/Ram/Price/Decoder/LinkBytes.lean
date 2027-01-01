@@ -7,7 +7,7 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 /-!
 # The decoder compiled: keys, messages and signatures as bytes
 
-The prices of `Ram/Decoder/Bytes.lean`'s writers: `300` a byte (`bytesOnto_le`), `1700` a value's
+The prices of `Ram/Decoder/Bytes.lean`'s writers: `300` a byte (`bytesOnto_le`), `1800` a value's
 `20` bytes (`digest20Onto_le`).
 -/
 
@@ -19,28 +19,32 @@ open LeanVM.CostMachine (Op)
 
 @[expose] public section
 
-/-! ## Primitives on three limbs -/
+/-! ## Primitives on three limbs and on six -/
 
 theorem limbs_le_three {x : ℕ} (h : x < 2 ^ 192) : LeanVM.CostMachine.limbs x ≤ 3 :=
   (LeanVM.Ram.Lang.limbs_le_iff (L := 3) (by omega)).2 h
 
 theorem op_and_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) :
-    op .bitwiseAnd a b ≤ word := by
-  have := limbs_le_three ha
-  have := limbs_le_three hb
-  have := limbs_le_three (Nat.lt_of_le_of_lt (Nat.and_le_left (n := a) (m := b)) ha)
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
+    op .bitwiseAnd a b ≤ word :=
+  (op_le_lin (k := 3) (by norm_num) ha hb (by simp)).trans (by decide)
 
 theorem op_shr_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) :
-    op .shiftRight a b ≤ word := by
-  have := limbs_le_three ha
-  have := limbs_le_three hb
-  have := limbs_le_three (Nat.lt_of_le_of_lt (Nat.shiftRight_le a b) ha)
-  apply Price.op_le_word
-  simp only [opBody, Op.price, Op.eval]
-  omega
+    op .shiftRight a b ≤ word :=
+  (op_le_lin (k := 3) (by norm_num) ha hb (by simp)).trans (by decide)
+
+/-- A number of three limbs is one of six. -/
+theorem lt_six_limbs {x : ℕ} (h : x < 2 ^ 192) : x < 2 ^ (64 * 6) :=
+  lt_pow h (by norm_num)
+
+/-- A mask of a number below `2^384`: `24`. -/
+theorem op_and_le_384 {a b : ℕ} (ha : a < 2 ^ (64 * 6)) (hb : b < 2 ^ (64 * 6)) :
+    op .bitwiseAnd a b ≤ 24 :=
+  (op_le_lin (k := 6) (by norm_num) ha hb (.inr (.inr (.inr (.inl rfl))))).trans (by decide)
+
+/-- A right shift of a number below `2^384`: `24`. -/
+theorem op_shr_le_384 {a b : ℕ} (ha : a < 2 ^ (64 * 6)) (hb : b < 2 ^ (64 * 6)) :
+    op .shiftRight a b ≤ 24 :=
+  (op_le_lin (k := 6) (by norm_num) ha hb (.inr (.inr (.inr (.inr (.inr rfl)))))).trans (by decide)
 
 /-! ## A value's bytes -/
 
@@ -76,19 +80,16 @@ theorem beOnto_le : ∀ (k n : ℕ) (tl : List UInt8), n < 2 ^ 192 → k < 2 ^ 6
     simp only [Nat.lt_add_one, ↓reduceIte]
     dl_ops; dl_omega
 
-theorem op_and255_shr_le {n : ℕ} (k : ℕ) (hn : n < 2 ^ 192) :
-    op .bitwiseAnd (n >>> k) 255 ≤ word :=
-  op_and_le_192 (Nat.lt_of_le_of_lt (Nat.shiftRight_le n k) hn) (by norm_num)
+theorem op_and255_shr_le {n : ℕ} (k : ℕ) (hn : n < 2 ^ (64 * 6)) :
+    op .bitwiseAnd (n >>> k) 255 ≤ 24 :=
+  op_and_le_384 (Nat.lt_of_le_of_lt (Nat.shiftRight_le n k) hn) (lt_six_limbs (by norm_num))
 
-theorem op_shr_k_le {n k : ℕ} (hn : n < 2 ^ 192) (hk : k < 2 ^ 192) : op .shiftRight n k ≤ word :=
-  op_shr_le_192 hn hk
-
-/-- **A digest's `20` bytes, written out**. -/
-theorem digest20Onto_le {n : ℕ} (hn : n < 2 ^ 192) (tl : List UInt8) :
-    digest20Onto.c0.price n tl ≤ 1700 := by
-  have := op_and_le_192 hn (show 255 < 2 ^ 192 by norm_num)
+/-- **A value's `20` bytes, written out**, off a number below `2^384`. -/
+theorem digest20Onto_le {n : ℕ} (hn : n < 2 ^ (64 * 6)) (tl : List UInt8) :
+    digest20Onto.c0.price n tl ≤ 1800 := by
+  have := op_and_le_384 hn (lt_six_limbs (show 255 < 2 ^ 192 by norm_num))
   rw [digest20Onto.c0.price_eq]
-  bound_by [op_and255_shr_le, op_shr_k_le]
+  bound_by [op_and255_shr_le, op_shr_le_384]
   link_norm
   omega
 

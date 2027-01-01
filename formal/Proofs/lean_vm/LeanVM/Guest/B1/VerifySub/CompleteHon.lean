@@ -25,6 +25,8 @@ slots' returns (`vs_slotRets`) and the slots' frames (`vs_slotFrames`) discharge
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -39,7 +41,6 @@ noncomputable abbrev ChildSegs.honQAt {bytecode : List K} {iv : Digest256} {c : 
     (fs : FnId → ℕ) (cert : FnId → V → ℕ) (sqE fp : ℕ) : VsKidSlots :=
   S.honQ (vsBases fs fp) sqE (vsRunsAt cert fp)
 
-set_option maxRecDepth 100000 in
 /-- **`verify_sub` is complete on an honest child at its honest slots and own buffers, exact at every node**:
 within its frame, `vsSizes` and `vsBsE`, by a node of flat shape on `vsPsE P` with the buffers `vsSizes`, whose
 valuation is the oracle's. -/
@@ -75,7 +76,7 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
       OutsOk (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs → ∀ rd, LowDef κ rd →
       MemL rd (S.lfr cert fp ++ bufL (fp + fs fn_idx% «verify_sub») vsSizes S.ownW) → MemL rd Lin →
       MemL rd (outsL (kidsAt (vsKidsAt S fs cert sqE (S.honQAt fs cert sqE) fp) [] outs) outs) →
-      vsσAt fs cert args rd fp 0 outs (.n (val% «verify_sub» "batch_target")) = S.target ∧
+      vsσAt fs cert args rd fp 0 outs (.n v% "batch_target") = S.target ∧
       ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ S.H.slots ++ [(outs.getD 7 ([], [])).1.getD 3 0])) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
@@ -94,7 +95,8 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
   have hS : ReadsAt rd (ptr ((vsBases fs fp).getD 1 0)) (S.ownW.getD 1 []) :=
     (Main.memL_append.mp hB).2 _ (vs_own_memV rfl (i := 1) (by norm_num))
   have Ch : VsChain S (vsσAt fs cert args rd fp 0 outs) := vs_chain (vs_spongeIn S ho hlen hLo hS hl hpi hiv hs3)
-  exact ⟨⟨Ch, htg⟩, vs_readsInHon hbl S ho hlen hexp hl ha4 hout r75, ⟨r3, r70, r71, vs_vtRw S ho hlen, r75, hdef⟩,
+  exact ⟨⟨Ch, htg⟩, vs_readsInHon hbl S ho hlen hexp hl ha4 hout r75, ⟨r3, r70, r71, (vs_vtBvRw S ho hlen).2,
+    r75, hdef⟩,
     fun V W ↦ vs_slotFrames S V ho hlen hbl W⟩
 end
 end LeanVM.Guest.B1.VerifySub

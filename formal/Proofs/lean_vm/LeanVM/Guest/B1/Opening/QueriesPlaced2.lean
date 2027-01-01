@@ -64,8 +64,8 @@ hash, the lanes and their dot product with the eq table, stored in the record. -
 def oqLoop0B (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) (.n oqX) 11 ⧺
-    oqRowT oqB0 s.ncells ⧺ oqPadT (oqK1 s oqB0) ⧺
-    oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) ⧺
+    oqRowT oqB0 s.ncells ⧺ halvesT (s.B / 2) (oqB0 + ·) (oqK1 s oqB0) ⧺ oqPadT (oqK2 s oqB0) ⧺
+    oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqK2 s oqB0) (oqKL s oqB0 true) ⧺
     oqSplitsT s oqB0 (oqS0 s) ⧺ dotT (.n oqEqw) (oqD0 s) (oqLane (oqS0 s)) s.I ⧺
     [.atom (.load (.n (oqV0 s)) (.n 16) qFold)]
 
@@ -84,7 +84,7 @@ theorem oqLoop0Fa_run (s : Oq) :
 /-- A deeper iteration's walk's block. -/
 def oqLoop0R (s : Oq) : List Stmt :=
   oqWalkR s (.n 16) (.n 10) (oqPv s (oqA0 s)) (.n 12) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0
-    (oqDig s oqB0 true) (oqK1 s oqB0) (oqA0 s) false
+    (oqDig s oqB0 true) (oqK2 s oqB0) (oqA0 s) false
 
 theorem oqLoop0A_eq (s : Oq) :
     oqLoop0A s = oqLoop0B s ++ (.atom (oqLoop0Fa s) ::
@@ -208,7 +208,7 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
     exact D.val_v_fold hb1 hf1 hv hrow2 hal hE'
   have hrowv : ∀ j < s.ncells, σ (.n (oqB0 + j)) = D.cell j := fun j hj ↦ D.sigma_cell hv hj
   -- the walk
-  have hat : W.At σ false (oqA0 s) (oqA0 s) (oqDig s oqB0 true) (oqK1 s oqB0)
+  have hat : W.At σ false (oqA0 s) (oqA0 s) (oqDig s oqB0 true) (oqK2 s oqB0)
       (oqPv s (oqA0 s)) :=
     WV.At.of_vals hwv (by
       have := congrArg Prod.fst hdig
@@ -228,8 +228,8 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
   have hB0 : BlockOkQ rd σ (InR fun i ↦ R i ∨ Own i) (oqLoop0B s) := by
     unfold oqLoop0B
     refine blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr
-      ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩,
-      ?_⟩, ?_⟩
+      ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩,
+      ?_⟩, ?_⟩, ?_⟩, ?_⟩
     · exact blockOkQ_cons.mpr ⟨atomOkQ_of_quiet (by show σ _ = σ _ * σ _; rw [h10', p2, p0]) rfl,
         blockOkQ_nil⟩
     · exact oqSlot_block hl hn H.slot_lt H.mark
@@ -238,6 +238,7 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
     · exact blockOkQ_of_quiet rfl fun a ha ↦ by
         simp only [oqRowT, List.mem_singleton, Stmt.atom.injEq] at ha
         subst ha; trivial
+    · exact D.oqHalves_block hs hv
     · exact D.oqPad_block rfl hv
     · exact D.oqLeaf_block hs hv hpad hz
     · exact D.oqSplits_block hb1 hv
@@ -253,9 +254,10 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
   have hpB : blockPops rd σ (oqLoop0B s) =
       [("merkle_slots", [gen ^ slot, gen ^ tie]), oqRowE s w.2.1] := by
     unfold oqLoop0B
-    simp only [blockPops_append, oqSlot_pops, oqRow_pops, blockPops_noWit (oqLeafT_noWit _ _ _ _),
+    simp only [blockPops_append, oqSlot_pops, oqRow_pops, blockPops_noWit (oqLeafT_noWit _ _ _ _ _),
+      blockPops_noWit (halvesT_noWit _ _ _),
       blockPops_noWit (oqSplitsT_noWit _ _ _), blockPops_noWit (dotT_noWit _ _ _ _),
-      blockPops_noWit (show noWit (oqPadT (oqK1 s oqB0)) = true from rfl), s0, s1]
+      blockPops_noWit (show noWit (oqPadT (oqK2 s oqB0)) = true from rfl), s0, s1]
     have e : rowPop σ oqB0 s.ncells = oqRowE s w.2.1 := by
       unfold rowPop oqRowE
       congr 1

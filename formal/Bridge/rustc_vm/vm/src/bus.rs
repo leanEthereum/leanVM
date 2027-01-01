@@ -1,4 +1,4 @@
-//! Phase 3: the bus (`NativeVm/Model/Bus.lean`).
+//! The bus (`NativeVm/Model/Bus.lean`).
 
 use crate::buf::Buf;
 use crate::data::{COUNT_BLOCKS, PULL_BLOCKS, PUSH_BLOCKS, TABLES};
@@ -116,7 +116,10 @@ fn fingerprints(
     let w = |n: usize| weights.get(..n).unwrap_or(weights);
     [
         dot(w(3), &[SEP_STATE, pc, ONE]),
-        dot(w(6), &[SEP_MEM, *input_index, input_count, input[0], input[1], input[2]]),
+        dot(
+            w(6),
+            &[SEP_MEM, *input_index, input_count, input[0], input[1], input[2]],
+        ),
         dot(
             w(6),
             &[SEP_MEM, *memory_index, memory_count, memory[0], memory[1], memory[2]],
@@ -177,7 +180,7 @@ fn accumulate_side(
     Some(tree_value + known + ones_padding + padding_rows)
 }
 
-/// **Phase 3** (`verifyBusBalance`): the bus's result into `bus`, its five column claims appended
+/// **The bus** (`verifyBusBalance`): the bus's result into `bus`, its five column claims appended
 /// to `claims`.
 #[inline(never)]
 pub fn verify_bus_balance(

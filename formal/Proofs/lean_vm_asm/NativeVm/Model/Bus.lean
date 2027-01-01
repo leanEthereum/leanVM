@@ -3,7 +3,7 @@ module
 public import NativeVm.Model.Gkr
 
 /-!
-# Phase 3: the bus
+# The bus
 
 Models `verifyBusBalance` (`Spec/Verifier/Bus.lean`, `Spec/Verifier/Lib.lean`, `bus.rs`),
 with `inputLimbs`, `busLayout`, `fingerprints`, `blockForm` and `accumulateSide`.
@@ -98,7 +98,7 @@ def accumulateSide (forms : Array (Array FormW)) (side : Nat) (blocks : Array Bu
   let onesPadding := sumE (frameworkSelectors ++ tableSelectors) + 1
   (forms, treeValue + known + onesPadding + paddingRows)
 
-/-- **Phase 3** (`verifyBusBalance`). -/
+/-- **The bus** (`verifyBusBalance`). -/
 def verifyBusBalance (layout : LayoutW) (publicInput : Vector UInt64 4) : VM BusResultW := do
   let frameworkLogRows := #[0, 1, layout.logMemory, layout.logBytecode]
   let pushLayout := busLayout frameworkLogRows layout.push

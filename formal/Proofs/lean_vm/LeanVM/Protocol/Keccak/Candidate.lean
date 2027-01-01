@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.Keccak.LayerSum
 public import LeanVM.Protocol.Keccak.Words
+import LeanVM.Semantics.KeccakCells
 import LeanVM.ToMathlib.Finset
 
 /-!
@@ -23,13 +24,14 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
   `statesAt col d`: the states `12 - d` rounds into each segment, as bits (depth `d`);
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
-* The words: `outWord` (a state's `36` output words, `outputWords`: the lanes, the piece, the
-  value windows), `inWord` (a row's `27` input words, `inputWords`, over the slots of `q_keccak`);
+* The words: `outWord` (a state's output words, `outputWords`), `inWord` (a row's input words,
+  `inputWordWindows`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
-* The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second segment from the
-  committed middle state), `midAgree` (the first segment's output and the committed middle state agree at `inst`, word
-  by word), `inClaimsTrue` (the input-word claims at `inst`), `RegionValid` (the committed middle state is twelve
-  rounds of the input at every step); `slicesTrue`: claims on `q_keccak`.
+* The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second
+  segment from the committed middle state), `midAgree` (the first segment's output and the committed
+  middle state agree at `inst`, word by word), `inClaimsTrue` (the input-word claims at `inst`),
+  `RegionValid` (the committed middle state is twelve rounds of the input at every step);
+  `slicesTrue`: claims on `q_keccak`.
 * `ZeroOn δ acc n`: the multilinear extension of the table `δ` on `n` bits, with its first
   `|acc|` coordinates bound to `acc`, is identically zero; `zeroOn_escape`: a coordinate drawn
   uniformly makes a nonzero partial extension zero with probability at most `1/|E|`. This is the
@@ -78,18 +80,17 @@ theorem claimTrue_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (P : ℕ) (c :
 /-- The multilinear extension over the steps of a `K`-valued function, at `pt`. -/
 def stepMle (pt : List E) (f : ℕ → K) : E := ∑ x ∈ range (2 ^ h), eqAt pt x * ofK (f x)
 
-/-- A state's output word `w` (`outputWords`): lane `w` for `w < 25`, the piece, then the value
-windows. -/
+/-- A state's output word `w` (`outputWords`). -/
 def outWord (a : KeccakState) (w : ℕ) : K := K.ofLane (wordOf (outputWordWindows w) (Keccak.lane a))
 
-theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
-    outWord a w = K.ofLane ((outputWords a).getD w 0) := by
-  rw [outputWords, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hw]
-  rfl
+/-- Output word `w < 25` is lane `w` whole. -/
+theorem outputWordWindows_lane : ∀ w < 25, outputWordWindows w = [⟨w, 0, 64, 0⟩] := by decide
 
-/-- Row `x`'s input word `v` (`inputWords`), over the slots of `q_keccak`: the input lanes, `F`
-(slot `flagSlot`) and the partial fills `part_b` and `part_a` (slots `partBSlot` and
-`partASlot`). -/
+theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
+    outWord a w = K.ofLane ((outputWords a).getD w 0) := (outputWordK_eq a hw).symm
+
+/-- Row `x`'s input word `v` (`inputWordWindows`), over the slots of `q_keccak`: a run word reads
+bits of the input lanes or of `F` (slot `flagSlot`), a whole-slot word its slot. -/
 def inWord (col : ℕ → K) (x v : ℕ) : K :=
   K.ofLane (wordOf (inputWordWindows v) fun s ↦ K.lane (col (x + 2 ^ h * s)))
 

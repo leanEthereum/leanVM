@@ -122,12 +122,12 @@ theorem runSum_full {i : ℕ}
 
 /-- **A cell's check returns its digest's cells and its dot product.** -/
 theorem cellRets_eq (i h : ℕ) :
-    cellRets (syms i h) (colWs z h) = digestOdd (cellD syms i h) ++ [cellDot syms z i h] := rfl
+    cellRets (syms i h) (colWs z h) = digestCells1 (cellD syms i h) ++ [cellDot syms z i h] := rfl
 
 /-! ## Words of a region -/
 
 theorem regionCells_leaf {i h j : ℕ} (hh : h < 128) (hj : j < 3) :
-    (regionCells syms z i).getD (3 * h + j) 0 = (digestOdd (cellD syms i h)).getD j 0 := by
+    (regionCells syms z i).getD (3 * h + j) 0 = (digestCells1 (cellD syms i h)).getD j 0 := by
   rw [regionCells, List.append_assoc, levelCells_leaf _ _ _ (by rw [length_blobLeaves]; exact hh) hj]
   simp [blobLeaves, hh]
 

@@ -9,6 +9,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyStackedOpening.Names
 public import NativeRustcVmArm.Top.VerifyExecution.Call5
 public import NativeRustcVmArm.Spec.Bus
+import NativeRustcVm.Top.Work
 
 /-!
 # `verify_execution`: the bus
@@ -23,9 +24,10 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyExecution
 open NativeRustcVm.Transcript NativeVm.Model
 open NativeVm.Math (verifyBusBalance_roots)
 open NativeRustcVm (Region)
-open NativeRustcVm.Top (walkBus run_bind_eq)
+open NativeRustcVm.Top (walkBus run_bind_eq workOodOff workAreaBytes workBusOff workClaimsOff)
 open NativeRustcVm.Layout (LayoutWAt OodAt layoutBytes claimsBytes eqClaimBytes)
 open LeanVM.Protocol.Verifier (opKeccak)
+open NativeRustcVm.Bus (busBytes)
 
 public section
 
@@ -52,12 +54,12 @@ theorem call4 (hp : Placed code k)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = m0.regs.X3)
-    (h26 : st.data.regs.X26 = 5120) {P : Vector UInt64 4}
+    (h26 : st.data.regs.X26 = lit% workOodOff) {P : Vector UInt64 4}
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L)
     (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) {ood : StackClaimW}
-    (hood : OodAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 5120) ood) :
+    (hood : OodAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 lit% workOodOff) ood) :
     Eventually (step1 Host.exe)
       (Done a m0 ((walkBus (progOf m0 m0.regs.X1 m0.regs.X2) P L rate ood).run s)) st := by
   have hN : verifyBusBalanceStack ≤ 17984 := by decide
@@ -75,20 +77,20 @@ theorem call4 (hp : Placed code k)
   have r2 : st1.data.regs.X2.toBitVec = m0.regs.X3.toBitVec := by
     have := hm1.regs .X2 _ rfl
     rw [← h24]; exact this
-  have r3 : st1.data.regs.X3.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 5920 := by
+  have r3 : st1.data.regs.X3.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 lit% workBusOff := by
     have := hm1.regs .X3 _ rfl
     rw [eval_ptrW] at this; exact this
-  have r4 : st1.data.regs.X4.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 183624 := by
+  have r4 : st1.data.regs.X4.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 lit% workClaimsOff := by
     have := hm1.regs .X4 _ rfl
     rw [eval_ptrW] at this; exact this
   have k22 : st1.data.regs.X22 = st.data.regs.X22 := UInt64.toBitVec_inj.mp (hm1.regs .X22 _ rfl)
   have k23 : st1.data.regs.X23 = st.data.regs.X23 := UInt64.toBitVec_inj.mp (hm1.regs .X23 _ rfl)
   have k26 : st1.data.regs.X26 = st.data.regs.X26 := UInt64.toBitVec_inj.mp (hm1.regs .X26 _ rfl)
-  have k25 : st1.data.regs.X25 = 183624 := UInt64.toBitVec_inj.mp (hm1.regs .X25 _ rfl)
-  have k28 : st1.data.regs.X28 = 5920 := UInt64.toBitVec_inj.mp (hm1.regs .X28 _ rfl)
+  have k25 : st1.data.regs.X25 = lit% workClaimsOff := UInt64.toBitVec_inj.mp (hm1.regs .X25 _ rfl)
+  have k28 : st1.data.regs.X28 = lit% workBusOff := UInt64.toBitVec_inj.mp (hm1.regs .X28 _ rfl)
   rw [← hd1] at hts hL hood
   have hR := h1.rodataAt g hN
-  have hpub : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 → _ := fun ho hn ↦
+  have hpub : ∀ {o n : Nat}, o < lit% workAreaBytes → o + n ≤ lit% workAreaBytes → _ := fun ho hn ↦
     h1.pubIn g (N := verifyBusBalanceStack) ho hn hN
   have hpre : VerifyBusBalancePre a s L P st1.data := by
     unfold VerifyBusBalancePre InOk
@@ -103,9 +105,9 @@ theorem call4 (hp : Placed code k)
       ⟨(hpub (o := 0) (n := 0) (by decide) (by decide)).1,
         (hpub (o := 0) (n := 0) (by decide) (by decide)).2.1⟩, h1.pub g hP,
       (hpub (o := 0) (n := 0) (by decide) (by decide)).2.2 ⟨m0.regs.X0.toBitVec, tstateBytes⟩ (by simp),
-      ((hpub (o := 5920) (n := 153560) (by decide) (by decide)).2.2 _
+      ((hpub (o := lit% workBusOff) (n := lit% busBytes) (by decide) (by decide)).2.2 _
         (List.mem_cons_of_mem _ List.mem_cons_self)).symm,
-      ((hpub (o := 183624) (n := claimsBytes) (by decide) (by decide)).2.2 _
+      ((hpub (o := lit% workClaimsOff) (n := claimsBytes) (by decide) (by decide)).2.2 _
         (List.mem_cons_of_mem _ List.mem_cons_self)).symm⟩
   refine call_then hpc1 (hbb a s L P) hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hx0, hres, hch, hsv⟩ := hpost
@@ -114,17 +116,17 @@ theorem call4 (hp : Placed code k)
   have h2 : At m0 st2.data := h1.call g hch hsv fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
     · exact wr_t g hq
-    · exact wr_w g (o := 5920) (n := 153560) (by decide) (by decide) hq
-    · exact wr_w g (o := 183624) (n := claimsBytes) (by decide) (by decide) hq
+    · exact wr_w g (o := lit% workBusOff) (n := lit% busBytes) (by decide) (by decide) hq
+    · exact wr_w g (o := lit% workClaimsOff) (n := claimsBytes) (by decide) (by decide) hq
     · exact wr_stk h1 g hN hq
-  have hsW : ∀ {o n : Nat}, o + n ≤ 5920 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ lit% workBusOff →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
         (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n := fun hn ↦
     g.sameW hch (by omega) (by omega) fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · have := g.inT hq; have := g.tw; omega
-      · have := g.inW (o := 5920) (n := 153560) (by decide) (by decide) hq; omega
-      · have := g.inW (o := 183624) (n := claimsBytes) (by decide) (by decide) hq; omega
+      · have := g.inW (o := lit% workBusOff) (n := lit% busBytes) (by decide) (by decide) hq; omega
+      · have := g.inW (o := lit% workClaimsOff) (n := claimsBytes) (by decide) (by decide) hq; omega
       · have := h1.inStk g hN hq; have := g.wS; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b6Offset + b6.length = k + NativeRustcVmArm.Vm.VerifyExecution.b7Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b6_next]] at hpc2
   rw [walkBus, run_bind_eq]
@@ -157,7 +159,7 @@ theorem call4 (hp : Placed code k)
     (by rw [e22, k22, h22]) (by rw [e25, k25]) (by rw [e28, k28]) (e26.trans (k26.trans h26))
     (hd3 ▸ hts') (by rw [hroots']; exact hroots) (by unfold OpenOk at hop ⊢; rwa [hroots'])
     (hd3 ▸ hL2) hkh (hd3 ▸ hbus) (hd3 ▸ hcl) hcs
-    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 5120) (n := eqClaimBytes) (by decide)))
+    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := lit% workOodOff) (n := eqClaimBytes) (by decide)))
 
 end
 

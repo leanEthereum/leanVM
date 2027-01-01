@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Semantics.Lemmas
+public import LeanVM.Facts.KeccakWords
+meta import LeanVM.Facts.KeccakWords
 meta import Fast.FieldCopy
 meta import Spec.LeanIsa
 import Mathlib.Data.Fin.VecNotation
@@ -64,29 +66,26 @@ example : prog.fetch 0 = none := prog.fetch_zero
 
 /-! ### Equality -/
 
-/-- The four message cells `o_m` of a `KECCAK`. -/
-def msg : Fin 4 → K := quad 1 g (addressOfIndex 2) (addressOfIndex 3)
+/-- The offsets `o_0` to `o_8` of a `KECCAK`. -/
+def msg : Vector K 9 := .ofFn fun c ↦ addressOfIndex c.val
 
-/-- A block in the even layout, writing two output cells. -/
-def flagsA : KeccakFlags := { two := true }
+/-- A block in layout `0`, writing two words. -/
+def flagsA : KeccakFlags := ⟨0, 8⟩
 
-/-- A `KECCAK` with fixed tail, byte, capacity, output and slot cells. -/
-def kc (om : Fin 4 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
-  .keccak om (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13)
-    (pair (addressOfIndex 17) (addressOfIndex 19)) flags
+/-- A `KECCAK` with fixed `o_9` and `o_out`. -/
+def kc (os : Vector K 9) (flags : KeccakFlags) : LeanIsaInstruction :=
+  .keccak os (addressOfIndex 9) (addressOfIndex 13) flags
 
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
-#guard kc msg flagsA ≠ kc (quad 1 g (addressOfIndex 2) (addressOfIndex 7)) flagsA
-#guard kc msg flagsA ≠ kc msg { odd := true, two := true }
-#guard kc msg flagsA ≠ kc msg { state := true }
-#guard kc msg flagsA ≠ kc msg { val := true, two := true }
-#guard kc msg flagsA ≠ kc msg { place := some 0 }
-#guard kc msg { place := some 0 } ≠ kc msg { place := some 1 }
-#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
-  (addressOfIndex 10) (addressOfIndex 13) (pair (addressOfIndex 17) (addressOfIndex 19)) flagsA
-#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
-  (addressOfIndex 9) (addressOfIndex 13) (pair (addressOfIndex 19) (addressOfIndex 17)) flagsA
+#guard ∀ c : Fin 9, kc msg flagsA ≠ kc (msg.set c (addressOfIndex 17)) flagsA
+#guard kc msg flagsA ≠ kc msg ⟨1, 8⟩
+#guard kc msg flagsA ≠ kc msg ⟨0, 9⟩
+#guard kc msg ⟨3, 8⟩ ≠ kc msg ⟨4, 8⟩
+#guard kc msg ⟨2, 0⟩ ≠ kc msg ⟨2, 1⟩
+#guard kc msg ⟨2, 3⟩ ≠ kc msg ⟨2, 10⟩
+#guard kc msg flagsA ≠ .keccak msg (addressOfIndex 10) (addressOfIndex 13) flagsA
+#guard kc msg flagsA ≠ .keccak msg (addressOfIndex 9) (addressOfIndex 14) flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 3)
 #guard LeanIsaInstruction.set 1 (E.ofLimbs 1 (K.ofBits 3) 0) ≠ LeanIsaInstruction.set 1 (E.ofLimbs 1 (K.ofBits 4) 0)

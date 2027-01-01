@@ -38,6 +38,7 @@ open LeanVM.Protocol.Compile (challengeOf)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_add)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -257,7 +258,7 @@ theorem openVal_seedIns : openSeedIns.map (openVal I) =
     [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := rfl
 
 /-- **The seed's state**, where the three cells loaded are a seed's. -/
-theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = digestEven seed) :
+theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = digestCells0 seed) :
     I.S1 = keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
       #v[seed[4], 0, 0, 0]) := by
   rw [← permOf_seed, ← h]
@@ -475,10 +476,8 @@ private theorem open_disp (h : OpenSide rd I) {fs : List FnId} (hl : fs.length =
 
 /-- The seed's permutation. -/
 private theorem open_perm1 (h : OpenSide rd I) :
-    (Atom.keccak (openSeedIns ++ zeroSlots (val% «lean_pcs_open» "zero"))
-      (vRun (val% «lean_pcs_open» "sp") 13) fsFlags).Holds rd (openVal I) := by
-  refine (holds_keccak_permA rfl (length_vRun (val% «lean_pcs_open» "sp") 13) ⟨rfl, rfl⟩).mpr
-    ⟨fun k ↦ ?_, fun c ↦ ?_⟩
+    (Atom.keccak openSeedIns (vRun (val% «lean_pcs_open» "sp") 13) fsFlags).Holds rd (openVal I) := by
+  refine (holds_keccak_fs rfl (length_vRun (val% «lean_pcs_open» "sp") 13)).mpr ⟨⟨fun k ↦ ?_, rfl⟩, fun c ↦ ?_⟩
   · have e : ∀ j (hj : j < 13), (openVal I (openSeedIns[j]'hj)).limb 2 = 0 := by
       intro j hj
       interval_cases j <;> first | exact h.seedTop0 | exact h.seedTop1 | exact h.seedTop2 | rfl

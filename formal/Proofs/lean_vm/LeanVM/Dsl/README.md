@@ -51,7 +51,7 @@ guest_fn verifyMerkleCap (depth : Nat) (cap flags : Word) : Word × Word := do
 - Every other parameter is a runtime argument: `Word`, `Shifted` or `HeapBuf n` take one cell, `StackBuf n` takes `n` (bound as the frame run, `List V`).
 - The return type says the returned cells: a `Word` is copied into its cell, an `Ex` is written into it (its instructions run as the return writes it), `Unit` returns nothing. `return (a, b)`; a guest function that returns early at run time writes `vm_return x` inside a `vm_if` (a Lean `return` in a branch's block leaves the block, not the function).
 - Calling it: `let (root0, root1) ← verifyMerkleCap.call capDepth cap flags`, its runtime arguments any expressions. The return cells are allocated first, then the arguments are lowered left to right, then the call is emitted. A recursive or forward reference, or a function not written with `guest_fn`, is called by name: `call1 "geom" [x]`, `callN f [a, b] n`, `call_into f [a] cells` (into existing cells).
-- An inlined helper, emitting into its caller's frame, is `inline_fn lxLevels (c0 tt : Word) (nodeTail dg cur sib q : List V) (w b : Nat) : Unit := do …`: an ordinary Lean function returning a `B` action, its parameters Lean values (a `List V` run, a `Word`, a `Nat`). A reviewer reads it as code pasted into the caller.
+- An inlined helper, emitting into its caller's frame, is `inline_fn lxWindow (c : ThCells) (tt : Word) (root cur sib q his : List V) (w b : Nat) (dsts : List V) : Unit := do …`: an ordinary Lean function returning a `B` action, its parameters Lean values (a `List V` run, a `Word`, a `Nat`). A reviewer reads it as code pasted into the caller.
 
 Every function and helper has a doc comment saying what it checks, its inputs and its outputs; the advice it reads and the check that pins each piece of advice are commented where it is not obvious.
 
@@ -101,13 +101,15 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 
 ### Keccak
 
-`keccak a b out` is one `KECCAK`, the Keccak-256 of at most 128 bytes, with options `(tail := t)`, `(len := n)` (bytes), or with `(state := s)` (a thirteen-cell run, a heap run or a pointer to one) the Fiat-Shamir duplex step in overwrite mode, `out` thirteen cells; `keccak_row cells out` one `KECCAK` with every operand and flag named; `keccak_cells cells out` a message of any compile-time length, one `KECCAK` a block, with `(state := s)`, `(len := n)`, `(final := false)`. An operand is message words written `[pp, addr]` (a word, an `FW`, a number, `0` the padding run's zero, any other term an expression lowered before the hash, in order), a frame run (read in place) or a heap run (one `DEREF` a word). `out` takes the first 1, 2 or 13 cells of the state; if they are already written, the hash is an assertion.
+`keccak a b out` is one `KECCAK`, the Keccak-256 of at most 128 bytes, with options `(tail := t)`, `(len := n)` (bytes), or with `(state := s)` (a thirteen-cell run, a heap run or a pointer to one) the Fiat-Shamir duplex step in overwrite mode, `out` thirteen cells; `keccak_cells cells out` a message of any compile-time length, one `KECCAK` a block, with `(state := s)`, `(len := n)`, `(final := false)`, and for SHAKE256 the padding's first byte `(pad := 31)` and `(output := j)`, the output layout of a thirteen-cell state (`0` by default). Both read 16-byte cells. A block is eight and a half cells: the cell an even block and the odd one after it share is split into its two halves, a hint and two instructions (`B.splitHalves`), each half a word of its own block, whose `KECCAK` pins it to 8 bytes. An operand is a list of cells written `[pp, addr]` (a word, an `FW`, a number, `0` the padding run's zero, any other term an expression lowered before the hash, in order), a frame run (read in place) or a heap run (one `DEREF` a word). `out` takes the digest, two cells, or the state, thirteen; if they are already written, the hash is an assertion.
+
+`keccak_row [w0, …, w8] out (input := i) (output := j)` is one `KECCAK` with every operand named, and no padding. The list gives words 0 to 8 (one shorter than nine is padded with the zero word; a run of nine cells is read in place) and `(cap := run)` words 9 to 12 (zero by default). `i` (`0` by default) and `j` are the input and the output layout: rows of `keccakInputLayouts` and `keccakOutputLayouts` (`Spec/LeanIsa.lean`), which give the number of bytes each word holds. `Dsl/Keccak.lean` says what each is for. `out` is the frame run written, as many words as the output layout has. A write to a word already written is an assertion on the whole word. A number that is no layout is a compile error (`a KECCAK with no output`).
 
 ### Constants
 
 A constant is a number (`1`, `tag`, `GEN ^ k`), set by one pooled `SET` where it is lowered; an `FW` accumulator starts as a number (`let mut digitProduct : FW := 1`). The builder folds: `x + 0` and `x * 1` vanish, a constant subexpression is computed by Lean, so code written once serves every compile-time argument.
 
-A number in a product with a runtime value is read as an integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`x * lit n`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a Keccak message `[..]` is a constant message word (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val 1`).
+A number in a product with a runtime value is read as an integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`x * lit n`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a `keccak` operand `[..]` is a constant (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val 1`).
 
 ### What a rewrite keeps
 
@@ -174,7 +176,7 @@ A failed assertion stops witness generation, which reports its function and the 
 | `vm_match` | about 7 with the join; `vm_dispatch` arms just `SET` and `JUMP` |
 | function call | about `n_args + n_returns + 6` |
 | loop iteration | body + about 1 `MUL` + 1 `XOR` + the call |
-| `keccak` | 1, plus the padding run once per frame, 1 `XOR` per nonzero cell of a later block, 1 `DEREF` per heap cell |
+| `keccak`, `keccak_row` | 1, plus the padding run once per frame, 1 `XOR` per nonzero cell of a later block, 1 `MUL` and 1 `XOR` per cell two blocks share, 1 `DEREF` per heap cell |
 | a hint | 0 |
 
 ## Example

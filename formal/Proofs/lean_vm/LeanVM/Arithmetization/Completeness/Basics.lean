@@ -106,7 +106,7 @@ theorem deref_constraints (env : Environment K) :
 theorem keccak_constraints (env : Environment K) :
     (opcodeComponent keccakTable).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, opcodeComponent, keccakTable, memRead, memReadIf, bytecodeRead,
+  simp only [circuit_norm, opcodeComponent, keccakTable, keccakRead, memReadIf, bytecodeRead,
     -BitVec.reduceNeg]
 
 /-- The memory block asserts nothing. -/

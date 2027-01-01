@@ -88,7 +88,7 @@ theorem claim_list_chain_loop0_iff (rd : Reader) (k : ℕ) (n e c : E) :
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < m → LoopFrameM claimBig bigBlocks rd c e (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «claim_list_chain_loop0»)
-    d _ _).trans ((Map.checkC_semC_iff lp_linked0 _ _).trans (lpRef_semC _ _ (by decide) _ _ x n e c))) k
+    d _ _).trans ((Map.checkC_semC_iff lp_linked0 _ _).trans (lpRef_semC _ _ (by decide) (by decide) _ _ x n e c))) k
 
 /-- **`claim_list_chain_loop1` from `g^k`**: as `claim_list_chain_loop0_iff`, group frames. -/
 theorem claim_list_chain_loop1_iff (rd : Reader) (k : ℕ) (n e c : E) :
@@ -96,7 +96,7 @@ theorem claim_list_chain_loop1_iff (rd : Reader) (k : ℕ) (n e c : E) :
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
         ∀ j, k ≤ j → j < m → LoopFrameM claimGroup groupBlocks rd c e (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (find% «claim_list_chain_loop1»)
-    d _ _).trans ((Map.checkC_semC_iff lp_linked1 _ _).trans (lpRef_semC _ _ (by decide) _ _ x n e c))) k
+    d _ _).trans ((Map.checkC_semC_iff lp_linked1 _ _).trans (lpRef_semC _ _ (by decide) (by decide) _ _ x n e c))) k
 
 end
 end LeanVM.Guest.B1.Digest

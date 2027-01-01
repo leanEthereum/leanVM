@@ -145,7 +145,7 @@ def terminal : E :=
 #guard polyEval (round (st 1)) 0 + polyEval (round (st 1)) 1 == polyEval (round (st 0)) (chal 0)
 #guard polyEval (round (st 2)) 0 + polyEval (round (st 2)) 1 == polyEval (round (st 1)) (chal 1)
 #guard polyEval (round (st 2)) (chal 2) == terminal
-#guard (tableEvals (st 3)).length == 202
+#guard (tableEvals (st 3)).length == 256
 #guard (st 3).free == 0
 
 end LeanVMTests.Prover.Table
@@ -189,7 +189,7 @@ def toyTrace2 : Execution toyProg := ⟨16, toyImage, 2⟩
   match witness? toyProg toyInput toyTrace with
   | some W => W.rows == [0, 0, 1, 0, 0, 0] && W.layout.logMemory == 16 &&
       W.stack.size == 2 ^ W.layout.stackLog &&
-      W.cols.size == 208 && (W.cols.getD 3 #[]).getD 2 0 == g &&
+      W.cols.size == 262 && (W.cols.getD 3 #[]).getD 2 0 == g &&
       (W.cols.getD 3 #[]).getD 3 0 == 1
   | none => false
 

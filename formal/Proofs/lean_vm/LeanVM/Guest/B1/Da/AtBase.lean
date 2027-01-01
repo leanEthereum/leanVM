@@ -185,20 +185,20 @@ theorem length_levelCells {leaves : List LeanPcs.Digest320} {k : ℕ} (hlen : le
 
 /-- Word `j` of node `i`'s three cells among a list of nodes'. -/
 theorem treeCells_getD : ∀ (nodes : List LeanPcs.Digest320) (i j : ℕ), i < nodes.length → j < 3 →
-    (treeCells nodes).getD (3 * i + j) 0 = (digestOdd (nodes.getD i default)).getD j 0
+    (treeCells nodes).getD (3 * i + j) 0 = (digestCells1 (nodes.getD i default)).getD j 0
   | a :: l, 0, j, _, hj => by
-    rw [treeCells, List.flatMap_cons, List.getD_append _ _ _ _ (by simpa [digestOdd] using hj)]
+    rw [treeCells, List.flatMap_cons, List.getD_append _ _ _ _ (by simpa [digestCells1] using hj)]
     simp
   | a :: l, i + 1, j, hi, hj => by
-    rw [treeCells, List.flatMap_cons, List.getD_append_right _ _ _ _ (by simp [digestOdd]; omega),
-      show 3 * (i + 1) + j - (digestOdd a).length = 3 * i + j by simp [digestOdd]; omega, ← treeCells,
+    rw [treeCells, List.flatMap_cons, List.getD_append_right _ _ _ _ (by simp [digestCells1]; omega),
+      show 3 * (i + 1) + j - (digestCells1 a).length = 3 * i + j by simp [digestCells1]; omega, ← treeCells,
       treeCells_getD l i j (by simpa using hi) hj]
     simp
 
 /-- The first words of a tree's buffer are its leaves'. -/
 theorem levelCells_leaf (leaves : List LeanPcs.Digest320) (k : ℕ) (tail : List E) {i j : ℕ}
     (hi : i < leaves.length) (hj : j < 3) :
-    (levelCells leaves k ++ tail).getD (3 * i + j) 0 = (digestOdd (leaves.getD i default)).getD j 0 := by
+    (levelCells leaves k ++ tail).getD (3 * i + j) 0 = (digestCells1 (leaves.getD i default)).getD j 0 := by
   have htree : levelCells leaves k = treeCells leaves ++
       (List.range k).flatMap fun l => treeCells (treeLvl leaves (l + 1)) := by
     rw [levelCells, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
@@ -226,12 +226,6 @@ theorem limb0_gen_pow_mul (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = ad
 
 
 /-! ## Shared by the completeness proofs -/
-
-theorem good_mul {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d x y : ℕ} (hx : x < d)
-    (hy : y < d) (h : Fwd.Good rd S w σ (.mul (.n d) (.n x) (.n y))) :
-    σ (.n d) = σ (.n x) * σ (.n y) := by
-  simp only [Fwd.Good] at h
-  rwa [ite_pos' ⟨hx, hy⟩] at h
 
 theorem good_load {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p : V} {o : ℕ}
     (hS : Atom.load d p o ∉ S) (h : Fwd.Good rd S w σ (.load d p o)) : σ d = Fwd.rdAt rd (σ p) o := by

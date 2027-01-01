@@ -29,14 +29,16 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
-    WinTabs rd (ptr sqE * gen ^ winTabAt) := by
-  have hr : ∀ o < 1262, LoadHolds rd (ptr sqE) o (expTabWord o) := by
-    intro o ho
+/-- The exponent tables' layout holds their words. -/
+theorem expTab_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
+    ExpTables rd (ptr sqE) ∧ ExpWinTab rd (ptr sqE) ∧ ExpSplitTab rd (ptr sqE) :=
+  (expTabAll_iff rd _).2 fun o ho ↦ by
     have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
     simpa [expTabAllWords] using this
-  have hw := ((expTabAll_iff rd _).2 hr).2.1
-  exact fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 (hw n hn)
+
+theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
+    WinTabs rd (ptr sqE * gen ^ winTabAt) :=
+  fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 ((expTab_vsExp h).2.1 n hn)
 
 theorem vs_gpw_pure : coreProgram.PureIn [fn_idx% «g_power_of_word»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)
