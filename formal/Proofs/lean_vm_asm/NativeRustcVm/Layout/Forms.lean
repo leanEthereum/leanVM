@@ -85,7 +85,7 @@ set_option Elab.async false in
 theorem allForms_length : Data.allForms.length = 651 := by decide +kernel
 
 set_option Elab.async false in
-theorem terms_length : Data.terms.length = 1606 := by decide +kernel
+theorem terms_length : Data.terms.length = lit% termCount := by decide +kernel
 
 set_option Elab.async false in
 /-- Every monomial of the data has at most two columns, each fitting in its `u16` field. -/
@@ -107,7 +107,7 @@ theorem formStart_add_le (i : Nat) (hi : i < Data.allForms.length) :
   simp [formStart, List.map_take]
 
 set_option Elab.async false in
-theorem forms_start_lt : (Data.forms.all fun s ↦ decide (s.start < 1606)) = true := by
+theorem forms_start_lt : (Data.forms.all fun s ↦ decide (s.start < lit% termCount)) = true := by
   decide +kernel
 
 /-- Form `i`'s span starts at a term, though the form may be empty. -/
