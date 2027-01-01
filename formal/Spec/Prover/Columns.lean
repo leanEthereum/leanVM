@@ -25,9 +25,9 @@ open LeanVM.Protocol.Verifier
 /-- Cell `i` of row `x` of a table, `0` when missing. -/
 def cellAt (R : Array (Array K)) (x i : Nat) : K := ((R[x]?).bind (·[i]?)).getD 0
 
-/-- Column `i` of a table at the height `2^h`: its rows' cells, zero past them. -/
-def tableColumn (R : Array (Array K)) (h i : Nat) : Array K :=
-  Array.ofFn (n := 2 ^ h) fun x ↦ cellAt R x.val i
+/-- Column `i` of a table at the height `2^h`: its rows' cells, then the padding row's, `pad`. -/
+def tableColumn (R : Array (Array K)) (h i : Nat) (pad : K) : Array K :=
+  Array.ofFn (n := 2 ^ h) fun x ↦ if x.val < R.size then cellAt R x.val i else pad
 
 /-- `e` rounds of `keccakF1600` from round `start`. -/
 def roundsOf (start e : Nat) (a : KeccakState) : KeccakState :=
@@ -62,16 +62,9 @@ def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : A
 (`globalColumnBases`) is at most `c`. -/
 def tableIndexOf (c : Nat) : Nat := globalColumnBases.countP (· ≤ c) - 1
 
-/-- The `KECCAK` table's output word column `i` (`keccakOut ≤ i < keccakInw`) at the height `2^h`:
-its rows' words, then the padding row's (`Table.padding`). -/
-def keccakOutColumn (R : Array (Array K)) (h i : Nat) : Array K :=
-  let pad := outputWords (keccakF1600 zeroState)
-  Array.ofFn (n := 2 ^ h) fun x ↦
-    if x.val < R.size then cellAt R x.val i else K.ofLane (pad.getD (i - keccakOut) 0)
-
 /-- The column of global number `c`: the memory's three limbs and finalize counts `0 … 3`,
 `bytecodeFinalCounters` `4`, `qkeccak` `5`, then column `c - base` of the opcode table `c` falls
-in, a `KECCAK` output word's from its rows and the padding row (`keccakOutColumn`). -/
+in, its padding row `Table.padding`. -/
 def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
     (mids : Array KeccakState) (c : Nat) : Array K :=
   if c = 0 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 0
@@ -83,9 +76,7 @@ def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
   else
     let j := tableIndexOf c
     let i := c - globalColumnBases.getD j 0
-    if j = 5 ∧ keccakOut ≤ i ∧ i < keccakInw then
-      keccakOutColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
-    else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
+    tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i ((tables.getD j default).padding.getD i 0).c0
 
 /-- **Every column of the instance**, by its global column number: the `globalColumnCount`
 columns no table owns, then each table's (`tableWidths`); the `KECCAK` states computed once per
