@@ -1,7 +1,7 @@
 /-
   LeanVM.Semantics.KeccakCells
 
-  The words of a `KECCAK` as the table holds them: the thirteen words a row's input lanes give in an input layout, the
+  The words of a `KECCAK` as the table holds them: the twelve words a row's input lanes give in an input layout, the
   input `keccakInput` forms from them, the words an output layout writes, and the columns whose sums are their limbs.
 -/
 
@@ -20,14 +20,14 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The words of `KECCAK`
 
-`KECCAK` reads the thirteen words of its input state, each a run of its bytes that the layout gives
+`KECCAK` reads the twelve words of its input state, each a run of its bytes that the layout gives
 (`KeccakInputLayout.range`), and writes runs of its output's bytes (`KeccakOutputLayout.ranges`). The table holds
 runs of the input's and the output's bytes, their lanes among them (`inputRuns`, `outputRuns`), and a limb is
 the sum of one or two of these, each times a power of `x` (`limbColumns`). Nothing here goes layout
 by layout but finite tables of byte ranges, which `decide` checks:
 
 * `stateWord_limb`, `keccakWritten_limb`: a limb of a word read or written is the sum of its columns,
-  and `stateWord_last`, `keccakWritten_last` the two lanes of words `9` to `12`.
+  and `stateWord_last`, `keccakWritten_last` a lane of words `9` to `11`, or zero.
 -/
 
 namespace LeanVM.Semantics
@@ -196,7 +196,10 @@ theorem runLimb_split (bytes : List UInt8) {a m b : ℕ} (ham : a ≤ m) (hmb : 
 
 /-! ## The table's words -/
 
-private theorem keccakRuns_le : ∀ r ∈ keccakRuns, r.1 < r.2 ∧ r.2 ≤ r.1 + 8 ∧ r.2 ≤ 136 := by decide
+/-- The input words that are runs of the input's bytes but whole lanes, after the flags. -/
+def inputPartRuns : List (ℕ × ℕ) := keccakRuns ++ [(32, 34)]
+
+private theorem inputPartRuns_le : ∀ r ∈ inputPartRuns, r.1 < r.2 ∧ r.2 ≤ r.1 + 8 ∧ r.2 ≤ 136 := by decide
 
 private theorem inputRuns_lt : ∀ r ∈ inputRuns, r.1 < r.2 := by decide
 
@@ -232,13 +235,15 @@ theorem runWordK_eq (L : KeccakState) (F : K) {v : ℕ} (hv : v < keccakRunWords
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hv]
   rfl
 
+theorem keccakRunWords_eq : keccakRunWords = keccakFlagCount + inputPartRuns.length := rfl
+
 /-- The run words past the flags are the input's runs of bytes. -/
-theorem runWordK_run (L : KeccakState) (F : K) {r : ℕ × ℕ} (hr : r ∈ keccakRuns) :
-    runWordK L F (keccakFlagCount + keccakRuns.idxOf r) = runLimb (stateBytes L) r.1 r.2 := by
+theorem runWordK_run (L : KeccakState) (F : K) {r : ℕ × ℕ} (hr : r ∈ inputPartRuns) :
+    runWordK L F (keccakFlagCount + inputPartRuns.idxOf r) = runLimb (stateBytes L) r.1 r.2 := by
   have hi := List.idxOf_lt_length_of_mem hr
-  obtain ⟨h1, h2, h3⟩ := keccakRuns_le r hr
-  rw [runWordK_eq L F (by unfold keccakRunWords; omega), inputWordWindows, ite_eq_right (by omega),
-    Nat.add_sub_cancel_left, inputRuns, List.getD_append _ _ _ _ hi, List.getD_eq_getElem _ _ hi, List.getElem_idxOf]
+  obtain ⟨h1, h2, h3⟩ := inputPartRuns_le r hr
+  rw [runWordK_eq L F (by rw [keccakRunWords_eq]; omega), inputWordWindows, ite_eq_right (by omega),
+    Nat.add_sub_cancel_left, show inputRuns = inputPartRuns ++ _ from rfl, List.getD_append _ _ _ _ hi, List.getD_eq_getElem _ _ hi, List.getElem_idxOf]
   refine Eq.trans ?_ (wordOf_byteWindows L h1 h2 (by omega))
   have hs : ∀ w ∈ byteWindows r, w.slot < 25 := by
     intro w hw
@@ -316,9 +321,9 @@ private theorem ranges_covered (m : KeccakOutputLayout) : ∀ k < 9, k < m.words
 
 /-! ## The words read -/
 
-/-- An input run within the state is one of `keccakRuns` or a lane, its input word's place past the flags. -/
+/-- An input run within the state is one of `inputPartRuns` or a lane, its input word's place past the flags. -/
 private theorem inputRuns_cases : ∀ r ∈ inputRuns, r.2 ≤ 200 →
-    (r ∈ keccakRuns ∧ inputRuns.idxOf r = keccakRuns.idxOf r) ∨
+    (r ∈ inputPartRuns ∧ inputRuns.idxOf r = inputPartRuns.idxOf r) ∨
       ∃ l < 25, r = (8 * l, 8 * l + 8) ∧ keccakFlagCount + inputRuns.idxOf r = keccakRunWords + l := by
   decide +kernel
 
@@ -326,7 +331,7 @@ private theorem inputRuns_cases : ∀ r ∈ inputRuns, r.2 ≤ 200 →
 columns. -/
 theorem stateWord_limb (L : KeccakState) (col : ℕ → K)
     (hl : ∀ l < 25, col (keccakIn + l) = laneK L l)
-    (hr : ∀ r ∈ keccakRuns, col (keccakInw + keccakFlagCount + keccakRuns.idxOf r) =
+    (hr : ∀ r ∈ inputPartRuns, col (keccakInw + keccakFlagCount + inputPartRuns.idxOf r) =
       runLimb (stateBytes L) r.1 r.2) (l : KeccakInputLayout) {c : ℕ} (hc : c < 9) (i : Fin 3) :
     ((limbColumns (keccakInw + keccakFlagCount) inputRuns (l.range c) i).map
       fun x ↦ g ^ x.2 * col x.1).sum = (stateWord l L c).limb i := by
@@ -337,31 +342,25 @@ theorem stateWord_limb (L : KeccakState) (col : ℕ → K)
   · rw [Nat.add_assoc, e, ← Nat.add_assoc, runLimb_lane L hk]
     exact hl k hk
 
-/-- The word that holds the bytes of word `c ≥ 9` of a state, limb by limb: its two lanes. -/
-private theorem last_limb (S : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 13) (i : Fin 3) :
-    (wordOfBytes (stateBytes S) (16 * c - 8) (16 * c + 8)).limb i =
-      if i.val = 0 then laneK S (17 + 2 * (c - 9))
-      else if i.val = 1 then laneK S (18 + 2 * (c - 9)) else 0 := by
+/-- The word that holds the bytes of word `c ≥ 9` of a state, limb by limb: a lane each, past lane `24` zero. -/
+private theorem last_limb (S : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 12) (i : Fin 3) :
+    (wordOfBytes (stateBytes S) (24 * c - 80) (min (24 * c - 56) 200)).limb i =
+      if 17 + 3 * (c - 9) + i < 25 then laneK S (17 + 3 * (c - 9) + i) else 0 := by
   refine K.ext_lane (eq_of_bytes fun k hk ↦ ?_)
   rw [limb_wordOfBytes, byteOf_runLimb _ _ _ hk]
   have hi := i.isLt
-  split_ifs with h h0 h1 h0 h1
+  split_ifs with h h' h'
   · rw [laneK, K.lane_ofLane, getD_stateBytes _ (by omega),
-      show (16 * c - 8 + 8 * i.val + k) / 8 = 17 + 2 * (c - 9) by omega,
-      show (16 * c - 8 + 8 * i.val + k) % 8 = k by omega]
-  · rw [laneK, K.lane_ofLane, getD_stateBytes _ (by omega),
-      show (16 * c - 8 + 8 * i.val + k) / 8 = 18 + 2 * (c - 9) by omega,
-      show (16 * c - 8 + 8 * i.val + k) % 8 = k by omega]
-  · omega
+      show (24 * c - 80 + 8 * i.val + k) / 8 = 17 + 3 * (c - 9) + i by omega,
+      show (24 * c - 80 + 8 * i.val + k) % 8 = k by omega]
   · omega
   · omega
   · simp
 
-/-- A limb of word `c ≥ 9` of a row: its two lanes, then zero. -/
-theorem stateWord_last (l : KeccakInputLayout) (L : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 13)
+/-- A limb of word `c ≥ 9` of a row: a lane, past lane `24` zero. -/
+theorem stateWord_last (l : KeccakInputLayout) (L : KeccakState) {c : ℕ} (hc : 9 ≤ c) (hc' : c < 12)
     (i : Fin 3) : (stateWord l L c).limb i =
-      if i.val = 0 then laneK L (17 + 2 * (c - 9))
-      else if i.val = 1 then laneK L (18 + 2 * (c - 9)) else 0 := by
+      if 17 + 3 * (c - 9) + i < 25 then laneK L (17 + 3 * (c - 9) + i) else 0 := by
   rw [stateWord, l.range_last c hc' hc]
   exact last_limb L hc hc' i
 
@@ -387,16 +386,14 @@ theorem keccakWritten_limb (S : KeccakState) (col : ℕ → K)
   rw [keccakWritten_getD m S hkm]
   exact limbColumns_sum S col (fun r h ↦ (outputRuns_le r h).1) (fun r h _ ↦ hr r h) i h2 (hc i i.isLt)
 
-/-- A limb of written word `k ≥ 9`: its two lanes, then zero. -/
+/-- A limb of written word `k ≥ 9`: a lane, past lane `24` zero. -/
 theorem keccakWritten_last (m : KeccakOutputLayout) (S : KeccakState) {k : ℕ} (hk : 9 ≤ k)
     (hkm : k < m.words) (i : Fin 3) : ((keccakWritten m S).getD k 0).limb i =
-      if i.val = 0 then laneK S (17 + 2 * (k - 9))
-      else if i.val = 1 then laneK S (18 + 2 * (k - 9)) else 0 := by
+      if 17 + 3 * (k - 9) + i < 25 then laneK S (17 + 3 * (k - 9) + i) else 0 := by
   rw [keccakWritten_getD m S hkm]
-  have hrange : ∀ m : KeccakOutputLayout, ∀ k < 13, 9 ≤ k → k < m.words →
-      m.ranges.getD k (0, 0) = (16 * k - 8, 16 * k + 8) := by decide +kernel
-  have h13 : ∀ m : KeccakOutputLayout, m.words ≤ 13 := by decide
-  have hk' : k < 13 := hkm.trans_le (h13 m)
+  have hrange : ∀ m : KeccakOutputLayout, ∀ k < 12, 9 ≤ k → k < m.words →
+      m.ranges.getD k (0, 0) = (24 * k - 80, min (24 * k - 56) 200) := by decide +kernel
+  have hk' : k < 12 := hkm.trans_le m.words_le
   rw [hrange m k hk' hk hkm]
   exact last_limb S hk hk' i
 
