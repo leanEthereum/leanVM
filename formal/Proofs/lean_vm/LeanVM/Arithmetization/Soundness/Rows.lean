@@ -122,7 +122,7 @@ theorem RowRec.chanOf_memPush (x : RowRec) :
   rw [RowRec.sends, chanOf_append, chanOf, chanOf, sendsOf_memPush, gatedSends_memPush]
 
 /-- A component's row in the environment `env` has the shape of an opcode-table row: channel by
-channel it sends a record's messages, with at most thirty memory reads, plain or gated; a
+channel it sends a record's messages, with at most twenty-six memory reads, plain or gated; a
 memory pull of multiplicity `1` is a read the row makes; under its assumptions, with a bytecode
 entry that is an instruction's, its gates are `0` or `1`; and under its assumptions, constraints
 and pull guarantees
@@ -131,7 +131,7 @@ its pushed state over the image the data names, to the fall-through unless it is
 bytecode coordinates name the opcode `op`, the table's. -/
 def OpRow (c : Component K) (env : Environment K) : Prop :=
   ∃ x : RowRec, (∀ n, chanOf n (rowSends c env) = chanOf n x.sends) ∧
-    x.reads.length + x.gated.length ≤ 30 ∧
+    x.reads.length + x.gated.length ≤ 26 ∧
     (∀ i ∈ c.rowOperations.interactions.map (AbstractInteraction.eval env),
       i.channel.name = MemPull.name → i.mult = 1 →
         i.msg ∈ x.real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2) ∧
@@ -159,7 +159,7 @@ theorem guarded_of_sends {c : Component K} {env : Environment K} {x : RowRec}
 /-- A row with no gated read is an opcode-table row where it is a step. -/
 theorem opRow_of_assumptions {c : Component K} {env : Environment K}
     (h : ∃ x : RowRec, rowSends c env = x.sends ∧ x.gated = [] ∧
-      x.reads.length ≤ 30 ∧
+      x.reads.length ≤ 26 ∧
       (c.CircuitAssumptions env → c.operations.ConstraintsHold env → c.operations.FullGuarantees env →
         ∃ ins, x.e = busEntry ins ∧
           execute (imageOf env.data).2 x.src ins = some x.next ∧

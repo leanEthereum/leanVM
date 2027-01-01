@@ -267,7 +267,7 @@ private theorem foldr_flatMap_select {ι : Type} [DecidableEq ι] {xs : List ι}
     (a : ι) (F : ι → List K) (hF : ∀ x, x ≠ a → x ∈ xs → (F x).sum = 0) :
     (xs.flatMap F).foldr (· + ·) 0 = if a ∈ xs then (F a).sum else 0 := by
   change (xs.flatMap F).sum = _
-  rw [List.flatMap_def, List.sum_flatten, List.map_map, List.sum_map_eq_nsmul_single a _ hF]
+  rw [List.flatMap_def, List.sum_flatten, List.map_map, List.sum_map_eq_nsmul_single a (List.sum ∘ F) hF]
   split_ifs with ha
   · rw [List.count_eq_one_of_mem hn ha, one_nsmul, Function.comp_apply]
   · rw [List.count_eq_zero_of_not_mem ha, zero_nsmul]
@@ -329,8 +329,9 @@ theorem keccakGate_eq {f : KeccakFlags} (hF : r.fword = keccakFlagWord f) (j : �
     rfl
   have hcol : ∀ m, r.col (keccakInw + (8 + m.val)) = bitK (decide (m = f.output)) := fun m ↦ by
     rw [col_flag hv hF (by have := m.isLt; omega), keccakFlagBit_output]
-  rw [id_eq, List.map_eq_flatMap, foldr_flatMap_select ((List.nodup_finRange _).filter _) f.output _
-    fun m hne _ ↦ by simp [hcol, hne, bitK]]
+  have hn : KeccakOutputLayout.all.Nodup := List.nodup_finRange _
+  rw [id_eq, List.map_eq_flatMap, foldr_flatMap_select (hn.filter _) f.output _ fun m hne _ ↦ by
+    simp [hcol, hne, bitK]]
   simp only [List.mem_filter, KeccakOutputLayout.all, List.mem_finRange, true_and, decide_eq_true_eq, hcol]
   simp [bitK, show j - 13 < f.output.words ↔ j < 13 + f.output.words by omega]
 

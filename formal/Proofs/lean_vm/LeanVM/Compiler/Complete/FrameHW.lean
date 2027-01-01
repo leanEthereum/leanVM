@@ -119,13 +119,13 @@ theorem setNextFrame_hw {c c0 c1 c2 : ℕ}
   exact hr κ L hA
 
 /-- **A `KECCAK`**: the words of its read cells and of its output run are related. -/
-theorem keccak_hw (h : Rds Ag fp size w) {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ}
+theorem keccak_hw (h : Rds Ag fp size w) {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ}
     {f : KeccakFlags} {os : List E}
-    (hin : ∀ c < 13, keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c < size)
+    (hin : ∀ c < 13, keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c < size)
     (hout : ∀ k < keccakOutCount f, out + k < size ∧ os.getD k 0 = w (out + k))
-    (hw : KeccakHolds f ((List.range 13).map fun c => w (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c))
+    (hw : KeccakHolds f ((List.range 13).map fun c => w (keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c))
       os) :
-    HW Γ fp Ag (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f) := by
+    HW Γ fp Ag (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f) := by
   intro κ L hA
   refine holds_keccak_of L (fun c hc => ?_) (fun k hk => ?_) hw
   · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc, Option.map_some,
@@ -270,16 +270,16 @@ theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp back x entry first pos j :
 
 /-! ## A `KECCAK`'s cells -/
 
-theorem keccakIn_mem {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {f : KeccakFlags} {c : ℕ}
+theorem keccakIn_mem {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ} {f : KeccakFlags} {c : ℕ}
     (hc : c < 13) :
-    keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c ∈
-      opCells (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f) := by
+    keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c ∈
+      opCells (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f) := by
   obtain ⟨c, rfl⟩ : ∃ c' : Fin 13, c'.val = c := ⟨⟨c, hc⟩, rfl⟩
   fin_cases c <;> simp [opCells, keccakInOff]
 
-theorem keccakOut_mem {o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out : ℕ} {f : KeccakFlags} {k : ℕ}
+theorem keccakOut_mem {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ} {f : KeccakFlags} {k : ℕ}
     (hk : k < keccakOutCount f) :
-    out + k ∈ opCells (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f) := by
+    out + k ∈ opCells (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f) := by
   simp only [opCells, List.mem_append, List.mem_map, List.mem_range]
   exact Or.inr ⟨_, hk, rfl⟩
 

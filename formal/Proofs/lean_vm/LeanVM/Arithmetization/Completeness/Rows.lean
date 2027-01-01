@@ -10,6 +10,7 @@ module
 public import LeanVM.Arithmetization.Sends
 public import LeanVM.Arithmetization.Completeness.KeccakRow
 public import LeanVM.Arithmetization.Completeness.Skeletons
+import LeanVM.Core.KeccakStep
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
 
@@ -312,11 +313,11 @@ theorem keccak_readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om
     {o9 oout : K} {f : KeccakFlags} {next : Registers K}
     (hexec : execute mem ⟨pc, fp⟩ (.keccak om o9 oout f) = some next) :
     ∀ a ∈ readAddrs mem fp (.keccak om o9 oout f), ∃ w, mem.read a = some w := by
-  obtain ⟨cells, input, hc, -, -, hw⟩ := keccak_exec_facts hexec
+  obtain ⟨cells, input, hc, -, hw, -⟩ := executeWith_keccak_iff.mp hexec
   intro a ha
   rcases List.mem_append.mp ha with ha | ha
   · obtain ⟨c, -, rfl⟩ := List.mem_map.mp ha
-    exact ⟨_, (readCells_eq_some_iff _ _ _ _).mp hc c⟩
+    exact ⟨_, hc c⟩
   · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
     exact ⟨_, hw k (List.mem_range.mp hk)⟩
 
@@ -324,7 +325,7 @@ theorem keccak_readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om
 
 /-- Every cell an executing instruction reads is an address of the image: the execution reads it
 (`*_refines_iff`, the bindings and the result cell; for a `KECCAK`, the words it reads or writes,
-`keccak_exec_facts`). -/
+`executeWith_keccak_iff`). -/
 theorem readAddrs_valid_of_exec {κ : ℕ} {mem : MemoryImage κ} {pc fp : K}
     {ins : LeanIsaInstruction} {next : Registers K}
     (hexec : execute mem ⟨pc, fp⟩ ins = some next) :
@@ -379,7 +380,8 @@ def opWidth : Opcode → ℕ
   | .keccak => size KeccakRow
 
 /-- The raw row of a skeleton over the image `mem`: the typed row of its instruction's table with
-the read counts `cnt` (positionally, in the order the circuit reads) and the bytecode count `rbc`; for `JUMP` the honest inverse and indicator of the condition. -/
+the read counts `cnt` (positionally, in the order the circuit reads) and the bytecode count `rbc`;
+for `JUMP` the honest inverse and indicator of the condition. -/
 noncomputable def rowOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ → K) (rbc : K) :
     Array K :=
   match sk.ins with
@@ -433,7 +435,7 @@ theorem rowOf_sends {κ : ℕ} {mem : MemoryImage κ} {sk : Skel} {next : Regist
     rw [jump_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
   | keccak om o9 oout f =>
-    obtain ⟨-, -, -, -, rfl, -⟩ := keccak_exec_facts hexec
+    obtain ⟨-, -, -, -, -, rfl⟩ := executeWith_keccak_iff.mp hexec
     exact keccak_exec_sends hexec cnt rbc data
 
 end LeanVM.Arithmetization

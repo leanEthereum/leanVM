@@ -4,6 +4,7 @@ public import LeanVM.Prover.ExecuteOp
 public import LeanVM.Facts.KeccakWords
 import Mathlib.Data.List.Forall2
 import LeanVM.Prover.ExecuteCompleteHint
+import LeanVM.Core.KeccakStep
 
 /-!
 # The executor's `KECCAK`
@@ -49,9 +50,6 @@ theorem forall₂_eq_map {α β : Type} {f : α → β} :
   | _, _, .nil => rfl
   | _, _, .cons h t => by rw [List.map_cons, h, forall₂_eq_map t]
 
-theorem guard_some {p : Prop} [Decidable p] (hp : p) : guard p = some () := by
-  simp [guard, hp]
-
 /-- A `KECCAK`'s cell `c`, at `fp`. -/
 def kCell (fp : ℕ) (ins : Array ℕ) (c : Fin 13) : ℕ := fp + ins.getD c.val 0
 
@@ -77,10 +75,10 @@ theorem kWrites_fst (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) :
 
 /-- Word `k` written is a write, at `fp + out + k`. -/
 theorem mem_kWrites {fp out k : ℕ} {f : KeccakFlags} {output : KeccakState}
-    (hk : k < (keccakWritten f.output output).length) :
+    (hk : k < f.output.words) :
     (fp + (out + k), (keccakWritten f.output output).getD k 0) ∈ kWrites fp out f output :=
   List.mem_map.mpr ⟨((keccakWritten f.output output).getD k 0, k),
-    List.mem_zipIdx_iff_getElem?.mpr (by simp [hk]), rfl⟩
+    List.mem_zipIdx_iff_getElem?.mpr (by simp [length_keccakWritten, hk]), rfl⟩
 
 /-! ## The pieces of a step -/
 
@@ -166,8 +164,7 @@ theorem keccak_ok {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecca
 /-- The output words a `KECCAK` at `fp` reads back on `rd`, its output `output`, are those it
 writes. -/
 def KOut (rd : K → Option E) (fp out : ℕ) (f : KeccakFlags) (output : KeccakState) : Prop :=
-  ∀ k < (keccakWritten f.output output).length,
-    rd (g ^ (fp + (out + k))) = some ((keccakWritten f.output output).getD k 0)
+  ∀ k < f.output.words, rd (g ^ (fp + (out + k))) = some ((keccakWritten f.output output).getD k 0)
 
 /-- A reader that reads a `KECCAK`'s writes reads its output back. -/
 theorem kOut_of_writes {rd : K → Option E} {fp out : ℕ} {f : KeccakFlags}
@@ -175,52 +172,18 @@ theorem kOut_of_writes {rd : K → Option E} {fp out : ℕ} {f : KeccakFlags}
     KOut rd fp out f output :=
   fun _ hk ↦ hw _ (mem_kWrites hk)
 
-/-- Reading the thirteen cells, each reading its word. -/
-theorem readCells_eq {read : K → Option E} {fp : K} {offset : Fin 13 → K} {f : Fin 13 → E}
-    (h : ∀ c, read (fp * offset c) = some (f c)) : readCells read fp offset = some f := by
-  have key : ∀ l : List (Fin 13), l.foldr (fun (c : Fin 13) (acc : Option (Fin 13 → E)) ↦ do
-      let v ← read (fp * offset c)
-      let rest ← acc
-      pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ (0 : E)) =
-        some fun c' ↦ if c' ∈ l then f c' else 0 := by
-    intro l
-    induction l with
-    | nil => simp
-    | cons c l ih =>
-      rw [List.foldr_cons, ih]
-      simp only [h c, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq]
-      funext c'
-      by_cases hc : c' = c
-      · subst hc; simp
-      · simp [hc]
-  unfold readCells
-  rw [key]
-  congr 1; funext c; simp
-
 /-- **A `KECCAK` is a step of the ISA** on a reader that reads its cells' words `cells`, which
 form an input, and that reads its output back. -/
 theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Vector K 9} {o9 : K}
     {f : KeccakFlags} {cells : Fin 13 → E} {output : KeccakState}
-    (hc : readCells rd (g ^ fp) (keccakInputCellOffset om o9) = some cells)
+    (hc : ∀ c, rd (g ^ fp * keccakInputCellOffset om o9 c) = some (cells c))
     (hin : kOutput cells f = some output) (hout : KOut rd fp out f output) :
     executeWith rd ⟨g ^ pc, g ^ fp⟩ (.keccak om o9 (g ^ out) f) =
       some ⟨g ^ (pc + 1), g ^ fp⟩ := by
   obtain ⟨input, hinput, rfl⟩ := Option.map_eq_some_iff.mp hin
-  have h : ∀ k : Fin 13, k.val < (keccakWritten f.output (keccakF1600 input)).length →
-      rd (g ^ fp * (g ^ k.val * g ^ out)) =
-        some ((keccakWritten f.output (keccakF1600 input)).getD k.val 0) := fun k hk ↦ by
-    rw [← pow_add, ← pow_add, Nat.add_comm k.val out]
-    exact hout k.val hk
-  simp only [executeWith_keccak, hc, hinput, Option.bind_eq_bind, Option.bind_some, Registers.next,
-    ← pow_succ', guard_some h, Option.pure_def]
-
-/-- A `KECCAK` step moves to the next instruction. -/
-theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om : Vector K 9}
-    {o9 oout : K} {f : KeccakFlags}
-    (h : executeWith rd r (.keccak om o9 oout f) = some r') : r' = r.next := by
-  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at h
-  obtain ⟨_, -, _, -, _, -, h⟩ := h
-  exact (Option.some.inj h).symm
+  refine executeWith_keccak_iff.mpr ⟨cells, input, hc, hinput, fun k hk ↦ ?_, by rw [Registers.next, ← pow_succ']⟩
+  rw [← pow_add, ← pow_add, Nat.add_comm k out]
+  exact hout k hk
 
 /-- A successful `KECCAK` extends the memory and keeps it well formed, every write landing. -/
 theorem keccak_mem {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : KeccakFlags}
@@ -251,7 +214,7 @@ theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Ve
   obtain ⟨cells, output, hle, hgood, hget, hout, hw, hpc', hfp', hst⟩ := keccak_mem (by simp [hll]) hs e
   refine ⟨hgood, hle, hst, by omega, by omega, fun M rd hM hF ↦ ?_⟩
   rw [hpc', hfp']
-  refine keccak_exec (cells := cells) (readCells_eq fun c ↦ ?_) hout
+  refine keccak_exec (cells := cells) (fun c ↦ ?_) hout
     (kOut_of_writes fun x hx ↦ hF.get hM (hw x hx))
   have hk := forall₂_getElem hl (i := c.val) (by simp) (by rw [hll]; exact c.isLt)
   simp only [List.getElem_finRange, Fin.cast_mk] at hk

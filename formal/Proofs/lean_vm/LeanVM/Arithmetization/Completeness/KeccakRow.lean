@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Arithmetization.Tables.Keccak
 public import LeanVM.Semantics.Lemmas
+import LeanVM.Core.KeccakStep
 import LeanVM.Core.Value.KeccakWords
 
 @[expose] public section
@@ -16,11 +17,11 @@ import LeanVM.Core.Value.KeccakWords
 /-!
 # The `KECCAK` row of a step
 
-`keccakRowOf` builds the honest prover's row (`LeanVM.Prover.rowIn`) of a `KECCAK` at `(pc, fp)` over
-the image: the input state of the thirteen words read (`readCells`, `keccakInput`), the output words
-of its permutation and its run words. Its words are its lanes' (`keccakRowOf_valid`), and when the step
-executes (`executeWith`) the row is bound to the image (`keccakRowOf_bound`, then `keccak_holds_of` gives every read the circuit makes).
--/
+`keccakRowOf` builds the honest prover's row (`LeanVM.Prover.rowIn`) of a `KECCAK` at `(pc, fp)`
+over the image: the input state of the thirteen words read (`readCells`, `keccakInput`), the output
+words of its permutation and its run words. Its words are its lanes' (`keccakRowOf_valid`), and when
+the step executes (`executeWith`) the row is bound to the image (`keccakRowOf_bound`, then
+`keccak_holds_of` gives every read the circuit makes). -/
 
 namespace LeanVM.Arithmetization
 
@@ -61,21 +62,6 @@ theorem keccakRowOf_valid : KeccakRowValid (keccakRowOf mem pc fp om o9 oout f c
 
 end Row
 
-/-- **What a `KECCAK` step that executes reads and writes**: its words, its input, and the words its
-output layout writes of the output. -/
-theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Vector K 9} {o9 oout : K}
-    {f : KeccakFlags} {r' : Registers K}
-    (h : executeWith read ⟨pc, fp⟩ (.keccak om o9 oout f) = some r') :
-    ∃ cells input, readCells read fp (keccakInputCellOffset om o9) = some cells ∧
-      keccakInput f.input cells = some input ∧ r' = Registers.next ⟨pc, fp⟩ ∧
-      ∀ k < f.output.words, read (fp * (g ^ k * oout)) =
-        some ((keccakWritten f.output (keccakF1600 input)).getD k 0) := by
-  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
-    Option.some.injEq] at h
-  obtain ⟨cells, hc, input, hi, u, hg, rfl⟩ := h
-  refine ⟨cells, input, hc, hi, rfl, fun k hk ↦ ?_⟩
-  exact guard_eq_some hg ⟨k, hk.trans_le f.output.words_le⟩ (by rwa [length_keccakWritten])
-
 /-- **The row of a step that executes is bound to the image**: if the `KECCAK` at `(pc, fp)`
 executes, its row's flag word is its flags' and every read and write the row names holds of the
 image. -/
@@ -84,13 +70,14 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
     (h : executeWith mem.read ⟨pc, fp⟩ (.keccak om o9 oout f) = some r')
     (cnt : ℕ → K) (rbc : K) :
     KeccakBound mem (keccakRowOf mem pc fp om o9 oout f cnt rbc) := by
-  obtain ⟨cells, input, hc, hi, -, hw⟩ := keccak_exec_facts h
-  have hin : keccakInputAt mem fp om o9 f.input = input := by simp [keccakInputAt, hc, hi]
+  obtain ⟨cells, input, hc, hi, hw, -⟩ := executeWith_keccak_iff.mp h
+  have hin : keccakInputAt mem fp om o9 f.input = input := by
+    simp [keccakInputAt, (readCells_eq_some_iff _ _ _ _).mpr hc, hi]
   refine ⟨f, rfl, fun c ↦ ?_, fun k hk ↦ ?_⟩
   · rw [keccakRowOf_lanes, hin]
     show mem.read (fp * keccakInputCellOffset om o9 c) = _
     rw [← Core.Value.Keccak.keccakInput_eq_some_iff_stateWord.mp hi c]
-    exact (readCells_eq_some_iff _ _ _ _).mp hc c
+    exact hc c
   · rw [keccakRowOf_lanes, hin]
     exact hw k hk
 

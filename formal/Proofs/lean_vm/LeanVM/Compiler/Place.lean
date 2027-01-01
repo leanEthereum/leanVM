@@ -611,7 +611,7 @@ def placeAtom (a : Atom) : P Unit := do
       let los ← outs.mapM cellAt
       let some out := los.head? | failP "a KECCAK with no output (its options name no flags)"
       let c := fun (i : Nat) => cs.getD i 0
-      -- The instruction reads the run from `cap` and writes the run from `out`.
+      -- The instruction reads the run from `o9` and writes the run from `out`.
       if !(cs.length == 13 && consecutiveFrom (c 9) ((cs.drop 9).take 4) && consecutiveFrom out los &&
           los.length == keccakOutCount flags) then
         failP "a KECCAK whose cells are not its runs"

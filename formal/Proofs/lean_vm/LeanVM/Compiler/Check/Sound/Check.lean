@@ -90,9 +90,9 @@ def fastOp (f : Facts) (m : Mi) (o : LOp) : Bool :=
   | .inK _ _ => false
   | .frame _ _ => false
   | .kec ins outs fl => match o with
-      | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl' =>
-          rRun R outs out && (rAre R ins [o0, o1, o2, o3, o4, o5, o6, o7, o8, cap,
-            Nat.succ cap, Nat.add cap 2, Nat.add cap 3] &&
+      | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl' =>
+          rRun R outs out && (rAre R ins [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9,
+            Nat.succ o9, Nat.add o9 2, Nat.add o9 3] &&
           (sameFlags fl' fl && Nat.beq outs.length (keccakOutCount fl)))
       | _ => false
 

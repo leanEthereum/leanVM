@@ -36,8 +36,8 @@ inductive OffsetInstruction
   | keccak (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ) (flags : KeccakFlags)
   deriving DecidableEq
 
-/-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is `KeccakFlags`, the numbers of
-its layouts: `(.mk 2 9)`. -/
+/-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is `KeccakFlags`, the
+numbers of its layouts: `(.mk 2 9)`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String := s!"(.mk {f.input.val} {f.output.val})"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/

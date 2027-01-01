@@ -61,10 +61,10 @@ where the condition meets the composed proof. The words are tracked as terms of 
 where generalizing would tell apart two terms that are one word of the body, `vc` computes again
 without generalizing (`trace.vc` says so).
 
-A `KECCAK`'s flags, `KeccakFlags.mk` of an input layout and an output layout, reduce field by field, and its relation is
-rewritten by `Vc.lean`'s rules: its input the state its words hold (`keccakHolds_0`, `keccakHolds_1`), and its written
-words substituted (`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_8`, `keccakWrites_9`), so a chain of permutations is a deep
-word.
+A `KECCAK`'s flags, `KeccakFlags.mk` of an input layout and an output layout, reduce field by field, and its
+relation is rewritten by `Vc.lean`'s rules: its input the state its words hold (`keccakHolds_0`, `keccakHolds_1`),
+and its written words substituted (`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_8`, `keccakWrites_9`), so a
+chain of permutations is a deep word.
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
 let-variable may stand anywhere in the goal (the function, a statement, an argument, `rets`, a
