@@ -54,8 +54,8 @@ jobs:
     runs-on: ${{ !inputs.hosted && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: compiled-guest
           path: guest
@@ -63,14 +63,15 @@ jobs:
       - name: Bound the Lean processes
         if: runner.environment == 'self-hosted'
         run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: 1.101.0
           components: llvm-tools
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: "1.24"
       # The AArch64 lockstep's emulator (`run/lockstep_arm.py`), in the interpreter that `python3` names.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Install native ELF and trace tools
@@ -99,7 +100,7 @@ jobs:
       - name: Has the empirical suite passed on these inputs
         id: empirical-cache
         if: env.COLD != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .empirical-passed
           key: sig-asm-empirical-${{ steps.empirical-key.outputs.key }}
@@ -126,7 +127,7 @@ jobs:
       - name: Restore the Lake build
         if: env.COLD != 'true'
         id: lake-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             formal/Proofs/elf/.lake
@@ -137,7 +138,7 @@ jobs:
             formal/Bridge/.lake
           key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
           restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
-      - uses: leanprover/lean-action@v1
+      - uses: leanprover/lean-action@841eaf6e2f0625d0822542fb7d8c2ebde453927c # v1.8.0
         with:
           lake-package-directory: formal/Proofs/lean_sig_asm
           use-github-cache: false
@@ -253,7 +254,7 @@ jobs:
         run: |
           set -o pipefail
           formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: check-linked-elf-bins
           path: |
@@ -279,7 +280,7 @@ jobs:
         if: steps.empirical-cache.outputs.cache-hit != 'true'
         run: echo "$GITHUB_RUN_ID" > .empirical-passed
       - if: steps.empirical-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .empirical-passed
           key: sig-asm-empirical-${{ steps.empirical-key.outputs.key }}
@@ -294,7 +295,7 @@ jobs:
         run: formal/Proofs/lean_sig_asm/run/report.sh >> "$GITHUB_STEP_SUMMARY"
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             formal/Proofs/elf/.lake
