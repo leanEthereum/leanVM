@@ -312,14 +312,15 @@ theorem addrsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (fp : K) (ins : 
     rfl
   | _ => simp [addrsIn, readAddrs, limbsIn_powIndex hκ]
 
-/-- A state's output words, as `keccakRowOf` lists them, are `outputWordsK`. -/
+/-- A state's output words, as `keccakRowOf` lists them, are the pass's. -/
 theorem ofFn_outputWordK (S : KeccakState) :
-    (Vector.ofFn fun w : Fin lit% keccakOutputWords ↦ outputWordK S w).toArray = outputWordsK S := by
+    (Vector.ofFn fun w : Fin lit% keccakOutputWords ↦ outputWordK S w).toArray =
+      ((outputWords S).map K.ofLane).toArray := by
   have hn : keccakOutputWords = lit% keccakOutputWords := by decide
-  apply Array.ext (by simp [outputWordsK, outputWords, hn])
+  apply Array.ext (by simp [outputWords, hn])
   intro i h1 h2
   have hi : i < lit% keccakOutputWords := by simpa using h1
-  simp [outputWordK, outputWordsK, List.getD_eq_getElem?_getD, outputWords, hn]
+  simp [outputWordK, List.getD_eq_getElem?_getD, outputWords, hn]
 
 /-- The run words, as `keccakRowOf` lists them, are the pass's. -/
 theorem ofFn_runWordK (L : KeccakState) (F : K) :
@@ -330,6 +331,12 @@ theorem ofFn_runWordK (L : KeccakState) (F : K) :
   intro i h1 h2
   have hi : i < lit% keccakRunWords := by simpa using h1
   simp [runWordK, List.getD_eq_getElem?_getD, runWords, hn]
+
+/-- The input lanes, as `keccakRowOf` lists them, are the state's. -/
+theorem ofFn_laneK (S : KeccakState) :
+    (Vector.ofFn fun l : Fin 25 ↦ laneK S l).toArray = (S.toList.map K.ofLane).toArray := by
+  refine Array.ext (by simp) fun l _ _ ↦ ?_
+  simp [laneK, Keccak.lane, Array.getD_eq_getD_getElem?]
 
 /-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 25`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
@@ -347,10 +354,10 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
     | some cells => simp only [Option.map_some, Option.bind_some, stateOfWords_ofFn, Option.getD_some]
   rw [rawRow, keccakRow_toArray, keccakRowOf]
   simp only [hI]
-  rw [ofFn_outputWordK, ofFn_runWordK]
+  rw [ofFn_outputWordK, ofFn_runWordK, ofFn_laneK]
   simp only [rowIn, hI', Vector.toArray_ofFn]
   apply Array.toList_inj.mp
-  simp only [Array.toList_append, List.append_assoc]
+  simp only [Array.toList_append, List.map_append, List.append_assoc]
   rfl
 
 /-- **A `KECCAK`'s counts in the circuit's order** are its counts, given `1` past its reads. -/
@@ -826,12 +833,6 @@ theorem cellAt_eq {R : Array (Array K)} {T : Air.Flat.Table K} (h : R.toList = T
   unfold cellAt cellOf
   rw [← h, Array.getElem?_toList]
 
-/-- The state of zero lanes is the zero state. -/
-theorem laneState_zero : laneState (fun _ ↦ 0) = zeroState := by
-  apply Vector.ext
-  intro i hi
-  simp [laneState, zeroState]
-
 /-- The twelve-round states of the pass. -/
 theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
     (midStates R h).getD x zeroState =
@@ -943,17 +944,6 @@ theorem columnAt_qkeccak {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : 
     (mids : Array KeccakState) :
     columnAt img acc logs mids 5 = qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids :=
   rfl
-
-/-- An output word of `outWordsOf`, as the pass lists it. -/
-theorem outWordsOf_getElem_K (S : KeccakState) (o : Fin lit% keccakOutputWords) :
-    (outWordsOf S)[o] = (outputWordsK S).getD o 0 := by
-  have hn : keccakOutputWords = lit% keccakOutputWords := by decide
-  rw [outWordsOf, Fin.getElem_fin, Vector.getElem_ofFn, K.ofBits, UInt64.ofNat_toNat]
-  simp [outputWordsK, outputWords, hn, List.getD_eq_getElem?_getD]
-
-/-- The input words of the zero row are zero. -/
-theorem inWordsOf_zero : ∀ v : Fin lit% keccakRunWords, (inWordsOf zeroState 0)[v] = 0 := by
-  decide +kernel
 
 /-! ### Every column of an execution -/
 
@@ -1123,8 +1113,8 @@ theorem keccakOutColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
     (traceWitness prog input t) o ⟨x, hx⟩).symm
   split_ifs with hxs
   · rw [cellAt_eq hR, outWord_of_satisfiedBy hsat hs x (hsize ▸ hxs) o]
-  · rw [laneState_inLaneOf_of_le hv hb x (by rw [← hsize]; exact Nat.le_of_not_lt hxs),
-      outWordsOf_getElem_K]
+  · rw [laneState_inLaneOf_of_le hv hb x (by rw [← hsize]; exact Nat.le_of_not_lt hxs)]
+    rfl
 
 /-- **A `KECCAK` run word's column**, the table's: the instance's, which it reads off
 `QKECCAK`, as the witness's `KECCAK` table is valid. -/
@@ -1166,7 +1156,7 @@ theorem keccakInwColumn_trace (hv : ValidExecution prog input t) (hb : TraceBoun
   · have hle : (tableAt (traceWitness prog input t) 5).table.length ≤ x := by
       rw [← hR, Array.length_toList, hsize]; exact Nat.le_of_not_lt hxs
     rw [cellOf_of_le hle, cellOf_of_le hle,
-      laneState_inLaneOf_of_le hv hb x (Nat.le_of_not_lt hxs), inWordsOf_zero]
+      laneState_inLaneOf_of_le hv hb x (Nat.le_of_not_lt hxs), runWordK_zero]
 
 /-- **Every column of an execution.** On a valid execution, the executable columns at the verifier's number of an instance column are that column of
 the stack of the specification witness at its sizes: the committed columns and the `KECCAK` output

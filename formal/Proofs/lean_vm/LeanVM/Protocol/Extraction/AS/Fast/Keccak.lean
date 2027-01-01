@@ -172,12 +172,7 @@ theorem littleEndianLane_eq_laneOf (bs : List UInt8) (i : ℕ) :
 
 /-- A state's bytes, as a number, are the packed state. -/
 theorem bytesNum_stateBytes (s : KeccakState) : bytesNum (stateBytes s) = packState s := by
-  have h : s.toList = (List.range 25).map (Keccak.lane s) :=
-    List.ext_getElem (by simp) fun i h1 h2 ↦ by
-      rw [Vector.getElem_toList, List.getElem_map, List.getElem_range,
-        lane_eq_getElem s (by simpa using h2)]
-  rw [packState, h, ← bytesNum_flatMap_wordBytes, List.flatMap_map]
-  rfl
+  rw [stateBytes, bytesNum_flatMap_wordBytes, packState]
 
 /-! ## Words as numbers -/
 

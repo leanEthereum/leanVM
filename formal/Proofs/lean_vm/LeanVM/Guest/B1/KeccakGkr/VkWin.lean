@@ -197,9 +197,7 @@ theorem flip0_eq (cs : List E) {p : ℕ} (hp : p < 64) :
     simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_range,
       show p < keccakBits by simp [keccakBits]; omega, ↓reduceIte]
   rw [← e0, sum_outputWeights_gen, show keccakOutputWords = 25 + (keccakOutputWords - 25) from rfl, Finset.sum_range_add]
-  have hl : ∀ w < 25, outputWordWindows w = [⟨w, 0, 64, 0⟩] := fun w hw ↦ by
-    simp [outputWordWindows, hw]
-  rw [Finset.sum_congr rfl fun w hw ↦ by rw [hl w (Finset.mem_range.1 hw)],
+  rw [Finset.sum_congr rfl fun w hw ↦ by rw [outputWordWindows_lane w (Finset.mem_range.1 hw)],
     Finset.sum_eq_single 0 (fun w hw hw0 ↦ by
       simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
       exact Finset.sum_eq_zero fun t ht ↦ by
@@ -246,10 +244,8 @@ theorem committed_sum (cs : List E) (OL s : ℕ → E) :
     ring
   rw [e1, sum_outputWeights_gen, show keccakOutputWords = 25 + (keccakOutputWords - 25) from rfl,
     Finset.sum_range_add, Finset.sum_mul]
-  have hl : ∀ w < 25, outputWordWindows w = [⟨w, 0, 64, 0⟩] := fun w hw ↦ by
-    simp [outputWordWindows, hw]
   refine congrArg₂ (· + ·) (Finset.sum_congr rfl fun w hw ↦ ?_) ?_
-  · rw [hl w (Finset.mem_range.1 hw)]
+  · rw [outputWordWindows_lane w (Finset.mem_range.1 hw)]
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, pre,
       Finset.mul_sum]
     refine Finset.sum_congr rfl fun t ht ↦ ?_
