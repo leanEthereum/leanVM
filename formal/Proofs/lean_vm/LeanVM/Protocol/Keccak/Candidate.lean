@@ -23,8 +23,8 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
   `statesAt col d`: the states `12 - d` rounds into each segment, as bits (depth `d`);
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
-* The words: `outWord` (a state's `64` output words, `outputWords`: the lanes, then runs of its
-  bytes), `inWord` (a row's `100` input words, `inputWordWindows`, over the slots of `q_keccak`);
+* The words: `outWord` (a state's output words, `outputWords`), `inWord` (a row's input words,
+  `inputWordWindows`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
 * The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second
   segment from the committed middle state), `midAgree` (the first segment's output and the committed
