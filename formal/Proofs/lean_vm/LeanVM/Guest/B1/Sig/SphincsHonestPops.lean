@@ -340,7 +340,8 @@ theorem stream_forsWindows :
 theorem stream_topQ :
     (List.range 21).map (fun j => sphHonest pk m σ rd bb p (.q j)) =
       Prover.windowWords (shTop pk m σ) (Sphincs.layerHeights.getD 2 0) Prover.spTopWindows := by
-  simp [Prover.windowWords, Sphincs.layerHeights, List.range_succ, List.range', Prover.spTopWindows, windowBits_eq, sphHonest, qH, topPart]
+  simp [Prover.windowWords, Sphincs.layerHeights, List.range_succ, List.range', Prover.spTopWindows, windowBits_eq,
+    sphHonest, qH, topPart]
 
 end Streams
 
