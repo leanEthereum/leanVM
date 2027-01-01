@@ -93,7 +93,7 @@ def AnyFrameAt (rd : Reader) (chain : E) (R G nb : ℕ) (ent marks lastg : E) : 
 def AnyTailAt (rd : Reader) (chain : E) (R : ℕ) (ent marks lastg r d0 d1 : E) : Prop :=
   ∃ k < claimGroup, r = gen ^ k ∧ ∃ offs cs : List E, offs.length = k ∧ cs.length = claimCells * k ∧
     (∀ j < k, ChildClaimAt rd ent marks lastg j (offs.getD j 0) cs) ∧
-    ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 8 [d0, d1]
+    ChainR (recT rd chain R) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) 7 [d0, d1]
 
 private theorem any_loop {G nb : ℕ} {chain ent base lastg : E} {R0 j : ℕ}
     (h : CaFrameM G nb rd (chain * gen ^ (keccakState * R0)) ent base lastg (gen ^ j)) :

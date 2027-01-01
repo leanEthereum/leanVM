@@ -22,7 +22,7 @@ import Mathlib.Tactic.IntervalCases
 
 A hash of the guest absorbs a message
  held in cells `P` in `B` blocks of `136` bytes, one `KECCAK` each: block `k` reads the
-nine cells from `P[17k/2]` in the layout of `k`'s parity and continues the state whose thirteen
+nine cells from `P[17k/2]` in the layout of `k`'s parity and continues the state whose twelve
 cells the block before wrote to memory (the zero state for a fresh first block, or the cells a
 `state=` argument names). Its output is `absorbBlock` of the block (`KeccakHolds.out_block`,
 `KeccakChain.lean`). With a
