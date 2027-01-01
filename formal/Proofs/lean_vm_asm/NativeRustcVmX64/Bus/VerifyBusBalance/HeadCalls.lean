@@ -100,9 +100,6 @@ theorem blocks_bytes_length (l : List NativeRustcVm.Data.Block) :
 
 /-! ## The sides' blocks -/
 
-theorem side0_len : (sideBlocks 0).length = lit% maxBlocks := by decide +kernel
-theorem side1_len : (sideBlocks 1).length = lit% maxBlocks := by decide +kernel
-theorem side2_len : (sideBlocks 2).length = 43 := by decide +kernel
 theorem maxBlocks_eq : maxBlocks = lit% maxBlocks := by decide +kernel
 
 theorem side0_own : ∀ x ∈ sideBlocks 0, x.owner < nTables := by decide +kernel

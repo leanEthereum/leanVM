@@ -309,29 +309,29 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
       exact mem_blockAtoms (List.mem_append_left _ h54)
     simpa using hfit _ _ hf _ _ _ hm
   set tk := decide (rest ≠ []) with htk
-  set c50 := cert loop (.n 48) with hc50
+  set cRun := cert loop (.n 48) with hcRun
   have hlast : tk = false → rest.length = 0 := fun h ↦ by simpa [htk] using h
   have hL := loop_stepDemK (fs := fs) (cert := cert) hf hl κ
     (fun _ ↦ foldLoopLin bits chE curE alE sqE k a (r :: rest) S claim (c :: t.1))
     [gen ^ k, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE]
     (pre := grindLoopA bits) (c0 := .n (grindEnd bits + 10))
     (args' := [.n (grindEnd bits + 12), .n 1, .n 2, .n 3, .n 4, .n 5]) (vs := [])
-    (by rw [hbody]; rfl) hF hNL (fun fp _ ↦ [(fp + c50, cellsList S')]) (fun _ _ ↦ [])
+    (by rw [hbody]; rfl) hF hNL (fun fp _ ↦ [(fp + cRun, cellsList S')]) (fun _ _ ↦ [])
     (fun fp _ q hq ↦ by
       rw [List.append_nil, List.mem_singleton] at hq
       subst hq
       exact ⟨by simp, by rw [cellsList_length]; omega⟩)
     (fun _ _ ↦ by simp [DisjL]) (fun _ ↦ []) [] 0 exT (fun _ ↦ trivial) (fun _ ↦ le_rfl) tk
     (fun _ _ _ _ ↦ [gen ^ (k + 1), gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE])
-    (fun fp _ _ _ _ ↦ foldLoopLin bits chE curE alE sqE (k + 1) (fp + c50) rest S' claim' t.1)
+    (fun fp _ _ _ _ ↦ foldLoopLin bits chE curE alE sqE (k + 1) (fp + cRun) rest S' claim' t.1)
     (fun _ ↦ FoldLoopOut chE (k + 1) rest.length t) (fun _ _ _ _ h ↦ h.1)
     (rest.length * fs loop + fs (tailKey loop)) (· ≤ rest.length * fs loop + fs (tailKey loop))
-    (fun h fp _ _ _ ↦ htail (by simpa [htk] using h) (fp + c50) _ _ _ ht)
+    (fun h fp _ _ _ ↦ htail (by simpa [htk] using h) (fp + cRun) _ _ _ ht)
     (· ≤ (rest.length + 1) * fs loop + fs (tailKey loop))
     (fun x h1 h2 y hy ↦ foldLoop_bound hlast h1 h2 (by omega))
     (fun _ _ _ _ _ ↦ [])
     (fun fp _ _ _ rest' ↦ [(chE + 2 * (k + 1),
-      ptr (fp + c50) :: claim' :: if tk then demWords rest'.2 else [])])
+      ptr (fp + cRun) :: claim' :: if tk then demWords rest'.2 else [])])
     (fun _ ↦ FoldLoopOut chE k (rest.length + 1) (c :: t.1, t.2))
     (fun _ _ _ σ ↦ ∀ s ∈ gcInlineT bits 67 (.n 63) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ)
     ?_
@@ -351,7 +351,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     rcases outs with _ | ⟨o, os⟩
     · rfl
     · simp [atAllD, OutsOk] at ho
-  set q0 := fp + c50
+  set q0 := fp + cRun
   -- the words of the caller
   have mPairL : (chE + 2 * k, [ptr a, claim]) ∈
       foldLoopLin bits chE curE alE sqE k a (r :: rest) S claim (c :: t.1) := by

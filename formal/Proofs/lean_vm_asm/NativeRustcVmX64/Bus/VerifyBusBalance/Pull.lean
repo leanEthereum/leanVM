@@ -187,7 +187,7 @@ private theorem pull_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
     ((hm.regs .rdi _ hdi).trans (eval_loc _)) hBus
     ((hm.regs .rdx _ hdx).trans hSc) (congrArg BitVec.toNat (hm.regs .rcx _ hcx))
     (hm.regs .r8 _ h8)
-    (congrArg BitVec.toNat (hm.regs .r9 _ h9)) fun m fm ho hF ht hsame hke hregs ↦ ?_
+    ((congrArg BitVec.toNat (hm.regs .r9 _ h9)).trans side1_len.symm) fun m fm ho hF ht hsame hke hregs ↦ ?_
   change OptEWAt m.dmem (loc m0 152) (some (acc1 L pub w beta pt tv mem mf bf value).2) at ho
   change FormsAt m.dmem (reg m0 .rcx) (acc1 L pub w beta pt tv mem mf bf value).1 at hF
   change FitsUpTo (acc1 L pub w beta pt tv mem mf bf value).1 2 at ht
