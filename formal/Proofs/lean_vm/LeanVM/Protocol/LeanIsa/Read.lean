@@ -238,8 +238,9 @@ theorem column_inCol (l : Fin 25) (x : Fin (2 ^ s.τ 5)) :
       (keccakRegion prog s).word
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) l x := by
   have hw : wholeSlot (inCol l).2 = l := by
-    simp only [inCol, wholeSlot]
-    split_ifs <;> omega
+    have hl : lit% keccakIn + l.val < lit% keccakHeadAt := by omega
+    simp only [inCol, wholeSlot, hl, ↓reduceIte]
+    omega
   rw [← hw]
   exact column_wholeSlot prog s q (inCol l) ⟨rfl, by simp only [inCol]; omega⟩
     (by simp only [inCol]; omega) x
