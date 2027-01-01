@@ -113,20 +113,13 @@ theorem mem_leafHashT_sum {k c : ℕ} (hk : k < B) (hk0 : k ≠ 0) (hc : c < 9) 
   rw [lfBlockT, ite_eq_right hk0]
   exact List.mem_append_left _ (List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩, hs⟩)
 
-/-- The split of the cell that blocks `2 j` and `2 j + 1` share is in the hash. -/
-theorem mem_leafHashT_half {j : ℕ} (hj : 2 * j + 1 < B) {s : Stmt}
-    (hs : s ∈ halfT (2 + (17 * j + 8)) (2 + m + 4 * j)) : s ∈ leafHashT m B pr kL := by
-  have : s ∈ halvesT (B / 2) (2 + ·) (2 + m) :=
-    List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩, hs⟩
-  simp only [leafHashT, List.mem_append]
-  tauto
-
-/-- **A leaf's hash is a chain of `KECCAK`s** over the padded row (`Digest.ChainR`), when the padding starts in its last
-block, an odd one, and ends it: that block writes the frame's thirteen values from `lfOut m B kL (B - 1) 0`. -/
-theorem leafHash_chainR (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 < m) (hm' : m + 2 ≤ 17 * B / 2)
+/-- **A leaf's hash is a chain of `KECCAK`s** over the padded row, when the padding starts in its last block, an odd
+one, and ends it. -/
+theorem leafHash_chain (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 < m) (hm' : m + 2 ≤ 17 * B / 2)
     (hA : ∀ a, Stmt.atom a ∈ leafHashT m B pr kL → a.Holds rd σ) :
-    Digest.ChainR [] (leafMsg m B σ) B 1
-      ((List.range 13).map fun c ↦ σ (.n (lfOut m B kL (B - 1) c))) := by
+    KeccakChain (leafMsg m B σ) (fun j ↦ σ (.n (2 + m + 4 * j))) (fun j ↦ σ (.n (2 + m + 4 * j + 1))) B zeroState 1
+      (fun k ↦ (lfIns m B (2 + m) pr kL k).map σ)
+      fun k ↦ ((List.range 13).map fun c ↦ V.n (lfOut m B kL k c)).map σ := by
   obtain ⟨P, hP⟩ : ∃ P, P = leafMsg m B σ := ⟨_, rfl⟩
   rw [← hP]
   have hz := (oqPad_values (rd := rd) (σ := σ) (pr := pr) fun a ha ↦ hA a (by
@@ -184,52 +177,22 @@ theorem leafHash_chainR (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 
       · rw [show 17 * k / 2 + c = 17 * B / 2 - 1 by omega, hlast]
         exact word_closeHi
     · rw [lfIn, ite_eq_right h1, ite_eq_right h2, hcw, hzero _ (by omega) (by omega), add_zero]
-  refine ⟨fun k ↦ (List.range 13).map fun c ↦ σ (.n (lfOut m B kL k c)), lo, hi, fun j hj ↦ ?_, fun k hk ↦ ?_⟩
-  · have hc : σ (.n (2 + m + 4 * j + 2)) = word 0 1 := hA (.const _ _) (mem_leafHashT_half hj (by simp [halfT]))
-    have hmul : σ (.n (2 + m + 4 * j + 3)) = σ (.n (2 + m + 4 * j + 2)) * σ (.n (2 + m + 4 * j + 1)) :=
-      hA (.mul _ _ _) (mem_leafHashT_half hj (by simp [halfT]))
-    have hadd : σ (.n (2 + (17 * j + 8))) = σ (.n (2 + m + 4 * j)) + σ (.n (2 + m + 4 * j + 3)) :=
-      hA (.add _ _ _) (mem_leafHashT_half hj (by simp [halfT]))
-    rw [hrow _ (by omega), hadd, hmul, hc, word_y]
-  · have hK := hA (lfKeccak m B (2 + m) pr kL k)
-      (mem_leafHashT_block hk (List.mem_append_right _ (List.mem_singleton_self _)))
-    simp only [lfKeccak, Atom.Holds] at hK
-    have hins : (lfIns m B (2 + m) pr kL k).map σ = Digest.blockIns [] P lo hi B
-        (fun k ↦ (List.range 13).map fun c ↦ σ (.n (lfOut m B kL k c))) k := by
-      refine List.ext_getD 0 (by unfold lfIns; split <;> simp [Digest.blockIns]) fun c hc ↦ ?_
-      have hc13 : c < 13 := by unfold lfIns at hc; split at hc <;> simpa using hc
-      rw [Digest.getD_blockIns _ _ _ _ _ _ _ hc13, Digest.prevCell, lfIns]
-      by_cases hk0 : k = 0
-      · subst hk0
-        rw [ite_eq_left rfl, ite_eq_left rfl, List.map_append, List.map_map, List.map_map]
-        by_cases h9 : c < 9
-        · rw [List.getD_append _ _ _ _ (by simpa using h9), List.getD_map_range _ h9, ite_eq_left h9,
-            ← hword 0 c (by omega)]
-          exact (zero_add _).symm
-        · rw [List.getD_append_right _ _ _ _ (by simp; omega), ite_eq_right h9]
-          simp only [List.length_map, List.length_range]
-          rw [List.getD_map_range _ (by omega)]
-          exact (hz (c - 9) (by omega)).trans (add_zero (0 : E)).symm
-      · rw [ite_eq_right hk0, ite_eq_right hk0, List.map_append, List.map_map, List.map_map,
-          List.getD_map_range _ hc13]
-        by_cases h9 : c < 9
-        · rw [List.getD_append _ _ _ _ (by simpa using h9), List.getD_map_range _ h9, ite_eq_left h9]
-          exact hsum k hk hk0 c h9
-        · rw [List.getD_append_right _ _ _ _ (by simp; omega), ite_eq_right h9, add_zero]
-          simp only [List.length_map, List.length_range]
-          rw [List.getD_map_range _ (by omega)]
-          show σ (.n (lfOut m B kL (k - 1) (9 + (c - 9)))) = _
-          rw [show 9 + (c - 9) = c by omega]
-    have hout : (if k + 1 = B then (List.range 13).map fun c ↦ σ (.n (lfOut m B kL (B - 1) c))
-        else (List.range 13).map fun c ↦ σ (.n (lfOut m B kL k c))) =
-          ((List.range 13).map fun c ↦ V.n (lfOut m B kL k c)).map σ := by
-      rw [List.map_map]
+  refine ⟨fun k hk ↦ (hA (lfKeccak m B (2 + m) pr kL k)
+    (mem_leafHashT_block hk (List.mem_append_right _ (List.mem_singleton_self _)))).2.2, fun j hj ↦ ?_, fun k hk c ↦ ?_⟩
+  · rw [hrow _ (by omega)]
+    exact halves_sum (n := B / 2) (pk := (2 + ·)) (fun a ha ↦ hA a (by
+      simp only [leafHashT, List.mem_append]; tauto)) (by omega)
+  · rw [Value.Keccak.cellsOfState_zero]
+    by_cases hk0 : k = 0
+    · subst hk0
+      rw [lfIns, ite_eq_left rfl, cellsOf_block, ite_eq_left rfl, zero_add]
       split
-      · rw [show B - 1 = k by omega]
-        rfl
-      · rfl
-    rw [hout, ← hins]
-    exact ⟨by rw [List.length_map]; exact hK.1, by rw [List.length_map]; exact hK.2.1, hK.2.2⟩
+      · exact hword 0 c (by omega)
+      · exact hz _ (by omega)
+    · rw [lfIns, ite_eq_right hk0, cellsOf_block, ite_eq_right hk0, getD_map_range c.isLt]
+      split
+      · exact hsum k hk hk0 c ‹_›
+      · rw [add_zero, show 9 + (c.val - 9) = c.val by omega]
 
 /-- **A leaf's hash**: its last state's thirteen cells hold the state after the padded row, in layout `1`, and the
 row's cells have zero top limbs. -/
@@ -238,11 +201,11 @@ theorem leafHash_sound (hB : 2 ≤ B) (hB2 : B % 2 = 0) (hm : 17 * (B - 1) / 2 <
     (∀ c : Fin 13, σ (.n (lfOut m B kL (B - 1) c)) =
         cellsOfState (absorbChunks B zeroState (cellsBytes (leafMsg m B σ))) true c) ∧
       ∀ j < m, (σ (.n (2 + j))).limb 2 = 0 := by
-  have hR := leafHash_chainR hB hB2 hm hm' hA
+  have h := leafHash_chain hB hB2 hm hm' hA
   refine ⟨fun c ↦ ?_, fun j hj ↦ ?_⟩
-  · have := (hR.writes Digest.InitR.nil (by omega)).cell_all (odd := true) (Digest.absorbFlags_last _ (by omega)) c
-    rwa [List.getD_map_range _ c.isLt] at this
-  · have := hR.tops Digest.InitR.nil (i := j) (by omega)
+  · have := (h.writes (k := B - 1) (by omega)).cell_all (odd := true) (absorbFlags_last _ (by omega)) c
+    rwa [getD_map_range c.isLt, show B - 1 + 1 = B by omega] at this
+  · have := h.tops (i := j) (by omega)
     rwa [leafMsg, List.getD_append _ _ _ _ (by simpa using hj), List.getD_map_range _ hj] at this
 
 end Hash

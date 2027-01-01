@@ -122,17 +122,17 @@ structure Facts (f : FormW) (t : TermW) (m0 : MachineData) : Prop where
   stack : StackOk m0 58
   form : FormBufAt m0.dmem (bb m0) f
   term : TermWAt m0.dmem (pp m0) t
-  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 21672
-  bn : NativeRustcVm.NoWrap (bb m0) 21672
-  bo : NativeRustcVm.Apart (bb m0) 21672 (fb m0) (58 + 8)
+  bm : NativeRustcVm.Mapped m0.dmem (bb m0) lit% formBufBytes
+  bn : NativeRustcVm.NoWrap (bb m0) lit% formBufBytes
+  bo : NativeRustcVm.Apart (bb m0) lit% formBufBytes (fb m0) (58 + 8)
   pm : NativeRustcVm.Mapped m0.dmem (pp m0) 32
   pn : NativeRustcVm.NoWrap (pp m0) 32
   po : NativeRustcVm.Apart (pp m0) 32 (fb m0) (58 + 8)
-  apart : NativeRustcVm.Apart (bb m0) 21672 (pp m0) 32
+  apart : NativeRustcVm.Apart (bb m0) lit% formBufBytes (pp m0) 32
   cm : NativeRustcVm.Mapped m0.dmem (reg m0 .rdx) 24
   cn : NativeRustcVm.NoWrap (reg m0 .rdx) 24
   co : NativeRustcVm.Apart (reg m0 .rdx) 24 (fb m0) 66
-  cb : NativeRustcVm.Apart (bb m0) 21672 (reg m0 .rdx) 24
+  cb : NativeRustcVm.Apart (bb m0) lit% formBufBytes (reg m0 .rdx) 24
 
 theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddTermPre f t m0) :
     Facts f t m0 := by
@@ -140,20 +140,20 @@ theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddT
   exact ⟨hS, hF, hT, bm, bn, bo, pm, pn, po, hA, cm, cn, co, cb⟩
 
 theorem Facts.size_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    f.size ≤ 677 := h.form.len_le
+    f.size ≤ lit% formCap := h.form.len_le
 
 theorem Facts.deg_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     t.cols.size ≤ 2 := h.term.degree_le
 
 theorem Facts.bnat {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    (bb m0).toNat + 21672 ≤ 2 ^ 64 := h.bn
+    (bb m0).toNat + lit% formBufBytes ≤ 2 ^ 64 := h.bn
 
 theorem Facts.fnw {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     NativeRustcVm.NoWrap (fb m0) (58 + 8) := Transcript.frame_noWrap h.stack le_rfl
 
 /-- A sub-range of the buffer is apart from the frame. -/
 theorem Facts.bfr {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) {o n : Nat}
-    (hon : o + n ≤ 21672) (hn : 0 < n) :
+    (hon : o + n ≤ lit% formBufBytes) (hn : 0 < n) :
     NativeRustcVm.Apart (fb m0) (58 + 8) (bb m0 + BitVec.ofNat 64 o) n := by
   have := apart_offs (o' := 0) (n' := 66) h.bo h.bn h.fnw hon (by omega) hn (by omega)
   rw [BitVec.add_zero] at this
@@ -224,7 +224,7 @@ theorem Facts.wf0 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t 
 
 /-- Term `j`'s region. -/
 theorem Facts.wf1 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t m0)
-    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < 677) :
+    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < lit% formCap) :
     (frameEnv m0 st 58 [(bb m0 + BitVec.ofNat 64 (8 + 32 * j), 32)]).WF :=
   hF.wf hk (by
       intro x hx
@@ -235,7 +235,7 @@ theorem Facts.wf1 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t 
 
 /-- Term `j`'s and `t`'s regions. -/
 theorem Facts.wf2 {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t m0)
-    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < 677) :
+    (hk : Kept m0.dmem st.dmem) {j : Nat} (hj : j < lit% formCap) :
     (frameEnv m0 st 58 [(bb m0 + BitVec.ofNat 64 (8 + 32 * j), 32), (pp m0, 32)]).WF :=
   hF.wf hk (by
       intro x hx
@@ -297,7 +297,7 @@ theorem Ctx.coeff {f : FormW} {t : TermW} {m0 st : MachineData} (hF : Facts f t 
       (NativeRustcVm.Transcript.inRange_off_self hi (by decide)) (Transcript.inRange_mono h (by decide))
 
 theorem Facts.term_coeff_apart {f : FormW} {t : TermW} {m0 : MachineData}
-    (hF : Facts f t m0) {j : Nat} (hj : j < 677) :
+    (hF : Facts f t m0) {j : Nat} (hj : j < lit% formCap) :
     NativeRustcVm.Apart (bb m0 + BitVec.ofNat 64 (8 + 32 * j)) 32 (reg m0 .rdx) 24 := by
   have h := apart_offs (o := 8 + 32 * j) (n := 32) (o' := 0) (n' := 24) hF.cb hF.bn hF.cn
     (by omega) (by omega) (by omega) (by omega)
@@ -434,7 +434,7 @@ private theorem push_coeff_bytes [Labels] {env : Env} {d : MachineData} {u p b :
 /-- **No room**: `b13` sets AL = `0`; the model's form has `678` terms. -/
 theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b13Offset)) (hc : Ctx f t m0 st.data)
-    (hn : f.size = 677) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
+    (hn : f.size = lit% formCap) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
     Eventually (step1 Host.exe) (Post f t m0) st := by
   have hwf := hF.wf0 hc.frame.kept (st := st.data)
   have hm : Match (frameEnv m0 st.data 58 []) regsS st.data :=
@@ -443,7 +443,7 @@ theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
     fun st' hm' hpc' ↦ ?_
   obtain ⟨hq, hax⟩ := after_eq run_b13 ▸ b13_facts
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf hq.2
-  have hsize : (FormW.addTerm f t.cols (cc m0)).size = 678 := by
+  have hsize : (FormW.addTerm f t.cols (cc m0)).size = lit% (formCap + 1) := by
     rw [addTerm_none hne, Array.size_push, hn]
   simp only [PcOk] at hpc'
   refine finish hp hF (hpc'.trans (hp.label NativeRustcVmX64.Vm.FormBufAddTerm.label_15_at))
@@ -459,7 +459,7 @@ theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
 /-- **Room, a new monomial**: `b14` appends the term, the count plus one. -/
 theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddTerm.b14Offset)) (hc : Ctx f t m0 st.data)
-    (hlt : f.size < 677) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
+    (hlt : f.size < lit% formCap) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) :
     Eventually (step1 Host.exe) (Post f t m0) st := by
   have hb := hF.bnat
   set n := f.size with hn
@@ -481,7 +481,7 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
   let rest : List (BitVec 64 × Nat) := [(u, 32), (p, 24), (bb m0, 8)]
   have a12 : NativeRustcVm.Apart u 32 p 24 := hF.term_coeff_apart hlt
   have a13 : NativeRustcVm.Apart u 32 (bb m0) 8 := by
-    have := NativeRustcVm.apart_of_le (a := bb m0) (N := 21672) (o := 8 + 32 * n) (n := 32)
+    have := NativeRustcVm.apart_of_le (a := bb m0) (N := lit% formBufBytes) (o := 8 + 32 * n) (n := 32)
       (o' := 0) (n' := 8) hF.bn (by omega) (by omega) (by omega)
     rwa [BitVec.add_zero] at this
   have a23 : NativeRustcVm.Apart p 24 (bb m0) 8 := by
@@ -634,7 +634,7 @@ theorem push (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
   · exact hc.same q fun h ↦ hq (.inr h)
   · rcases h with h | h | h
     · exact .inl (NativeRustcVm.InRange.of_sub (o := 0) (by rw [BitVec.add_zero]; exact h) hF.bn (by decide))
-    · exact .inl (NativeRustcVm.InRange.of_sub h hF.bn (by change 8 + 32 * n + 32 ≤ 21672; omega))
+    · exact .inl (NativeRustcVm.InRange.of_sub h hF.bn (by change 8 + 32 * n + 32 ≤ lit% formBufBytes; omega))
     · exact .inr (Transcript.inRange_mono h (by decide))
 
 /-- **A term with `t`'s columns**: `b11` adds `c` to its coefficient. -/
@@ -694,7 +694,7 @@ theorem found (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (h
     (by rw [hadd, Array.size_modify]; exact hF.form.len_le) hg fun q hq ↦ ?_
   rw [hws q fun h ↦ hq (Or.inl ?_)]
   · exact hc.same q fun h ↦ hq (Or.inr h)
-  · show InRange (bb m0) 21672 q
+  · show InRange (bb m0) lit% formBufBytes q
     rw [hu, NativeRustcVm.addr_add_add] at h
     exact NativeRustcVm.InRange.of_sub h hF.bn (by omega)
 
@@ -749,7 +749,7 @@ theorem next (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} (hF
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs] at hy3 hn3
     rw [show st1.data.regs.get64 .rax = reg st1.data .rax from rfl, hs1.rax,
       ofNat_beq (by omega) (by omega)] at hy3 hn3
-    by_cases hcap : f.size = 677
+    by_cases hcap : f.size = lit% formCap
     · exact Eventually.mono (full hp hF ((hn3 (by simpa using hcap)).trans
         (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.FormBufAddTerm.b12_next))) hc2 hcap hne)
         fun _ h ↦ Or.inl h
@@ -1001,8 +1001,8 @@ theorem formBufAddTerm_spec (hp : Placed code k) (f : FormW) (t : TermW) :
   obtain ⟨-, hn0⟩ := pc_cond hpc0
   have hpc1 := hn0 (by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, hcnt]
-    rw [ofNat_ult (x := f.size) (y := 677) (by omega) (by omega),
-      ofNat_beq (x := f.size) (y := 677) (by omega) (by omega)]
+    rw [ofNat_ult (x := f.size) (y := lit% formCap) (by omega) (by omega),
+      ofNat_beq (x := f.size) (y := lit% formCap) (by omega) (by omega)]
     simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, not_and, not_not]
     omega)
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) (exec_after run_b0 run_b1) hwf nofun hpc1

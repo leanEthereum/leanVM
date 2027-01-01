@@ -4,6 +4,8 @@ public import NativeRustcVmX64.Layout.BuildFrame
 public import Bridge.NativeRustcVmX64.Code.Vm.ColumnKappas
 public import Bridge.NativeRustcVmX64.Code.Vm.Memcpy.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memset.Names
+public import NativeRustcVm.Layout.ColumnKappas
+import NativeRustcVm.Layout.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.ColumnKappas
 public meta import NativeRustcVmX64.Layout.BuildFrame
 
@@ -21,6 +23,7 @@ namespace NativeRustcVmX64.Layout.ColumnKappas
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ColumnKappas NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Layout.BuildFrame (Keeps)
+open NativeRustcVm.Layout (kappasBytes srcOf)
 
 @[expose] public section
 
@@ -45,11 +48,6 @@ def copyS : SState :=
     1 0 8 (.label "memcpy")
 
 def retS : SState := init [2152] [(.rsp, .ptr 0 8)]
-
-/-- A column's source: the memory height, bytecode height, QKECCAK height or a table height. -/
-def srcOf (c : Nat) : Nat :=
-  if c < 4 then 0 else if c = 4 then 1 else if c = 5 then 2 else if c < 21 then 3
-  else if c < 36 then 4 else if c < 44 then 5 else if c < 57 then 6 else if c < 71 then 7 else 8
 
 /-- The symbolic value of a source through the end of `b1`. -/
 def colSym : Nat → Sym
@@ -117,7 +115,7 @@ public theorem tail_facts : ∀ j : Fin 24, j.val + 1 < 24 → let sy := after b
 public theorem b4_facts : MidOk F 0 slots (after b4 copyS) = true ∧
     (∀ w ∈ (after b4 copyS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b4 copyS).reg .rdi = some (.reg .rbx) ∧
-    (after b4 copyS).reg .rsi = some (.ptr 0 16) ∧ (after b4 copyS).reg .rdx = some (.lit 2096) := by
+    (after b4 copyS).reg .rsi = some (.ptr 0 16) ∧ (after b4 copyS).reg .rdx = some (.lit lit% kappasBytes) := by
   decide +kernel
 
 public theorem b5_facts : EpiOk F slots (after b5 retS) = true ∧ (after b5 retS).mem = [] := by

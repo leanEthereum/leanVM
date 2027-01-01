@@ -29,12 +29,12 @@ variable [Labels]
 /-- **The first loop**: the stacked columns below `c` gathered, in the turn at column `p`. -/
 structure I1 (m0 : MachineData) (c p : Nat) (d : MachineData) : Prop where
   b : B m0 8 d
-  le : c ≤ 262
+  le : c ≤ lit% columnCountW
   pc : p ≤ c
   cp : c ≤ p + 2
   even : p % 2 = 0
   rcx : (reg d .rcx).toNat = p + 1
-  rax : (reg d .rax).toNat = 2096 - 8 * p
+  rax : (reg d .rax).toNat = lit% kappasBytes - 8 * p
   r14 : (reg d .r14).toNat = (below c).length
   rbx : reg d .rbx = oo m0
   rbp : reg d .rbp = rodataAddr .keccakVirtual
@@ -75,7 +75,7 @@ theorem I1.of {c p : Nat} {d d' : MachineData} (h : I1 m0 c p d) (hb : B m0 8 d'
   sizes := by rw [hd]; exact h.sizes
 
 /-- A column not stacked leaves the stacked columns. -/
-theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < 262) (hp : c < p + 2)
+theorem I1.skip {c p : Nat} {d : MachineData} (h : I1 m0 c p d) (hc : c < lit% columnCountW) (hp : c < p + 2)
     (hn : isBlockF c = false) : I1 m0 (c + 1) p d := by
   have e : below (c + 1) = below c := by rw [below_succ, hn]; simp
   exact ⟨h.b, by omega, by have := h.pc; omega, by omega, h.even, h.rcx, h.rax, e ▸ h.r14, h.rbx,
@@ -141,7 +141,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hb1 : B m0 0 st1.data := Bd.entry_frame hF.stack (by decide) hwf0 hm1 hpro slots_le slots_cs
     b0_mem
   have hrdi1 : reg st1.data .rdi = off (fb m0) 800 := (hm1.regs .rdi _ h7).trans (eval_ptr0 800)
-  have hrdx1 : (reg st1.data .rdx).toNat = 784 := by
+  have hrdx1 : (reg st1.data .rdx).toNat = lit% (8 * stackedCount) := by
     show (st1.data.regs.get64 .rdx).toNat = _; rw [hm1.regs .rdx _ h2]; rfl
   refine call_then hpc1 hms (memset_pre hF hb1 hrdi1 hrdx1 (by omega) (by omega))
     fun st2 hpc2 hrsp2 hpost2 ↦ ?_
@@ -162,7 +162,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     (fun _ _ ↦ rfl) (hpc2.trans rfl) hmCached fun st3 hm3 hpc3 ↦ ?_
   have hb3 := hb2.of_block0 hF.stack (by decide) hm3 hok1 slots_le
   have hrdi3 : reg st3.data .rdi = off (fb m0) 16 := (hm3.regs .rdi _ h17).trans (eval_ptr0 16)
-  have hrdx3 : (reg st3.data .rdx).toNat = 784 := by
+  have hrdx3 : (reg st3.data .rdx).toNat = lit% (8 * stackedCount) := by
     show (st3.data.regs.get64 .rdx).toNat = _; rw [hm3.regs .rdx _ h12']; rfl
   refine call_then hpc3 hms (memset_pre hF hb3 hrdi3 hrdx3 (by omega) (by omega))
     fun st4 hpc4 hrsp4 hpost4 ↦ ?_

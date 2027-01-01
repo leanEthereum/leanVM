@@ -92,7 +92,7 @@ theorem Pre.fw (h : Pre L rows bl Fm SL m0) : SL.framework.size ≤ 4 ∧
     NativeRustcVm.WordAt m0.dmem (off (stackArg m0 1) 8) SL.framework.size.toUInt64 :=
   ⟨h.sl.framework.1, h.sl.framework.2.1⟩
 
-theorem Pre.tb (h : Pre L rows bl Fm SL m0) : SL.tables.size ≤ 52 ∧
+theorem Pre.tb (h : Pre L rows bl Fm SL m0) : SL.tables.size ≤ lit% maxBlocks ∧
     NativeRustcVm.WordAt m0.dmem (off (stackArg m0 1) 80) SL.tables.size.toUInt64 :=
   ⟨h.sl.tables.1, h.sl.tables.2.1⟩
 

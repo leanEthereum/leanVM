@@ -55,7 +55,7 @@ For this boundary review, the kernel checks the model and proofs in `NativeVm/`,
 | `formal/Bridge/VmAsm/Statement/` | the statements |
 | `ingest/` | the generated wrappers' check (`wrappers.sh`) and the comparison of the ingested programs with rustc's assembly (`faithful.sh`) |
 | `NativeVm/` | the Lean model the Rust mirrors (`Model/`), its equivalence with the statement's verifier (`Equiv/`) and its lemmas |
-| `NativeRustcVm/` | representation and framing lemmas both architectures share |
+| `NativeRustcVm/` | representation and framing lemmas both architectures share, with the sizes and offsets of the working area's structures; the proofs write them as numerals by name, `lit% busBytes` (`NativeVm/Literal.lean`) |
 | `NativeRustcVmX64/`, `NativeRustcVmArm/` | the proofs, function by function |
 | `VmAsm/` | the root theorems and the witnesses |
 | `cli/` | the linked-ELF checkers `check-linked-elf-vm-{x64,arm}`, the printers and the wrapper generators |

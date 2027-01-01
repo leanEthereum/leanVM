@@ -6,6 +6,7 @@ namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedOpening
+open NativeRustcVm.Layout (columnCountW layoutBytes layoutBytes_eq)
 
 public section
 
@@ -350,14 +351,15 @@ theorem tgt_step (hp : Placed code k)
     exact tgt_tail hp h hi cont fin ⟨hd.com, he ▸ hd.x27, hd.x21,
       by simpa only [accOf, he] using hd.acc, by simpa only [accOf, he] using hd.accAt⟩
       hd.x28 hd.x25 hd.x22
-  by_cases hle : cs[i].column ≤ 261
+  by_cases hle : cs[i].column ≤ lit% (columnCountW - 1)
   swap
-  · have hc : (!decide (cs[i].column < 261) && !(cs[i].column.toUInt64.toBitVec == 261#64)) = true := by
-      have h1 : ¬cs[i].column < 261 := by omega
-      have h2 : cs[i].column.toUInt64.toBitVec ≠ 261#64 := fun he ↦ by
+  · have hc : (!decide (cs[i].column < lit% (columnCountW - 1)) && !(cs[i].column.toUInt64.toBitVec ==
+      (BitVec.ofNat 64 lit% (columnCountW - 1)))) = true := by
+      have h1 : ¬cs[i].column < lit% (columnCountW - 1) := by omega
+      have h2 : cs[i].column.toUInt64.toBitVec ≠ (BitVec.ofNat 64 lit% (columnCountW - 1)) := fun he ↦ by
         have hn := congrArg BitVec.toNat he
         rw [UInt64.toNat_toBitVec, hcolN] at hn
-        change cs[i].column = 261 at hn
+        change cs[i].column = lit% (columnCountW - 1) at hn
         omega
       simp [h1, h2]
     simp only [hc, ↓reduceIte] at hc1
@@ -365,23 +367,25 @@ theorem tgt_step (hp : Placed code k)
     obtain ⟨d1, pc1⟩ := st1
     simp only at hc1
     subst hc1
-    exact absent ht1 (by rw [onStack_isSome h.lay cs[i]]; simp [show ¬cs[i].column < 262 by omega])
-  have hc : (!decide (cs[i].column < 261) && !(cs[i].column.toUInt64.toBitVec == 261#64)) = false := by
-    by_cases hlt : cs[i].column < 261
+    exact absent ht1 (by rw [onStack_isSome h.lay cs[i]]; simp [show ¬cs[i].column < lit% columnCountW by omega])
+  have hc : (!decide (cs[i].column < lit% (columnCountW - 1)) && !(cs[i].column.toUInt64.toBitVec ==
+    (BitVec.ofNat 64 lit% (columnCountW - 1)))) = false := by
+    by_cases hlt : cs[i].column < lit% (columnCountW - 1)
     · simp [hlt]
-    · rw [show cs[i].column = 261 by omega]; rfl
+    · rw [show cs[i].column = lit% (columnCountW - 1) by omega]; rfl
   simp only [hc, Bool.false_eq_true, ↓reduceIte] at hc1
   have hlin := h.in_ok ht1.com.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 6416 := rfl
+  have hlb := layoutBytes_eq
   rw [hlb] at hlin
-  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, 6416)]
+  let env2 := Env.ofMachine st1.data [(m0.regs.X1.toBitVec, lit% layoutBytes)]
   have hwf2 : env2.WF := Env.wf_of ⟨⟨hlin.1, hlin.2.1⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hx8 : env2.regs .X8 = BitVec.ofNat 64 cs[i].column := congrArg UInt64.toBitVec e1x8
   have hm2 : Match env2 place2S st1.data :=
     match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
       ⟨ht1.x22, trivial⟩ trivial
-      ⟨by show ((t3 .X8).eval env2).toNat < 784; rw [t3_eval hx8 (by omega)]; omega, trivial⟩ trivial
+      ⟨by show ((t3 .X8).eval env2).toNat < lit% (3 * columnCountW - 2); rw [t3_eval hx8 (by omega)]; omega,
+        trivial⟩ trivial
   have hk23 := b23_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at hk23 run_b23 hwf2 hc1 hm2 fun st2 hm2' hc2 ↦ ?_
   have ht2 := ht1.same (Fr.ofBlock ht1.com.fr hm2 hm2' hwf2 rfl rfl rfl (by simp)) (hm2'.dmem_eq hwf2 rfl)
@@ -402,7 +406,8 @@ theorem tgt_step (hp : Placed code k)
     rw [load_eq_wordOf]
     exact congrArg UInt64.toBitVec (h.place_word ht1.com.fr (by omega))
   have hsome := onStack_isSome h.lay cs[i]
-  simp only [show decide (cs[i].column < 262) = true from decide_eq_true (by omega), Bool.true_and] at hsome
+  simp only [show decide (cs[i].column < lit% columnCountW) = true from decide_eq_true (by omega),
+    Bool.true_and] at hsome
   simp only [PcOk] at hc2
   sym_simp at hc2
   rw [hidx2, hw] at hc2

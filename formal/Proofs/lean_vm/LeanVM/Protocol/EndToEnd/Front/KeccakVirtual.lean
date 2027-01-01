@@ -95,23 +95,13 @@ theorem inputWindows_slots : ∀ v < keccakRunWords, ∀ win ∈ inputWordWindow
   decide +kernel
 
 /-- An input word past the run words is its slot whole. -/
-theorem inputWordWindows_whole {v : ℕ} (hv : keccakRunWords ≤ v) :
+theorem inputWordWindows_whole : ∀ v < keccakInputWords, keccakRunWords ≤ v →
     inputWordWindows v = [⟨wholeSlot v, 0, 64, 0⟩] := by
-  have : keccakFlagCount ≤ keccakRunWords := Nat.le_add_right _ _
-  simp only [inputWordWindows, show ¬ v < keccakFlagCount by omega,
-    show ¬ v < keccakRunWords by omega, ↓reduceIte]
+  decide +kernel
 
 /-- The word of a whole slot is the slot's lane. -/
 theorem wordOf_whole (slot : ℕ) (f : ℕ → UInt64) : wordOf [⟨slot, 0, 64, 0⟩] f = f slot := by
   simp [wordOf]
-
-/-- A whole-slot input word's slot is one of `q_keccak`'s. -/
-theorem wholeSlot_lt {v : ℕ} (hv : v < keccakInputWords) : wholeSlot v < 64 := by
-  have : keccakRunWords = lit% keccakRunWords ∧ keccakInputWords = lit% keccakInputWords ∧
-      qkeccakSlots = 50 := by decide
-  unfold wholeSlot
-  split_ifs
-  all_goals omega
 
 /-! ## `q_keccak` on a candidate -/
 
@@ -243,17 +233,17 @@ theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin lit%
   have hw : keccakRunWords ≤ k.val - lit% keccakOutputWords := by
     have : keccakRunWords = lit% keccakRunWords := by decide +kernel
     omega
-  have hslot : wholeSlot (k.val - lit% keccakOutputWords) < 64 :=
-    wholeSlot_lt (by
-      have : keccakInputWords = lit% keccakInputWords := by decide +kernel
-      omega)
+  have hv' : k.val - lit% keccakOutputWords < keccakInputWords := by
+    have : keccakInputWords = lit% keccakInputWords := by decide +kernel
+    omega
+  have hslot := wholeSlot_lt _ hv'
   have hc : (derivedCol k).2.val - lit% keccakOutputWords = k.val - lit% keccakOutputWords := by
     simp only [derivedCol]; omega
   rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
       (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
   refine (column_wholeSlot prog s (toI prog s q) (derivedCol k) hv
     (by simp only [derivedCol]; omega) ⟨x, hx⟩).trans ?_
-  rw [hc, word_eq_qkOf prog s q _ hslot ⟨x, hx⟩, KeccakGkr.inWord, inputWordWindows_whole hw,
+  rw [hc, word_eq_qkOf prog s q _ hslot ⟨x, hx⟩, KeccakGkr.inWord, inputWordWindows_whole _ hv' hw,
     wordOf_whole, K.ofLane_lane]
 
 /-- **A virtual claim is the extension of the candidate's cells**: the program's claim on virtual

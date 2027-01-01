@@ -176,7 +176,7 @@ theorem keccakOutD_written (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp o
     keccakOutD d κ mem fp oout (packState s) 0 layout.ranges = true ↔
       ∀ k : Fin 13, k.val < (keccakWritten layout s).length →
         readD d κ mem (fp * (g ^ k.val * oout)) = some ((keccakWritten layout s).getD k.val 0) := by
-  have h13 := length_ranges_le layout
+  have h13 := layout.length_ranges.trans_le layout.words_le
   simp only [keccakOutD_iff, keccakWritten_eq, List.length_map, Nat.zero_add]
   exact ⟨fun h k hk ↦ h k.val hk, fun h i hi ↦ h ⟨i, by omega⟩ hi⟩
 

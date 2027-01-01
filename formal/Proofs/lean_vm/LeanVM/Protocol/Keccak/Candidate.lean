@@ -26,10 +26,11 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
 * The words: `outWord` (a state's `64` output words, `outputWords`: the lanes, then runs of its
   bytes), `inWord` (a row's `100` input words, `inputWordWindows`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
-* The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second segment from the
-  committed middle state), `midAgree` (the first segment's output and the committed middle state agree at `inst`, word
-  by word), `inClaimsTrue` (the input-word claims at `inst`), `RegionValid` (the committed middle state is twelve
-  rounds of the input at every step); `slicesTrue`: claims on `q_keccak`.
+* The statements: `outClaimsTrueMid` (the table's output-word claims at `inst`, against the second
+  segment from the committed middle state), `midAgree` (the first segment's output and the committed
+  middle state agree at `inst`, word by word), `inClaimsTrue` (the input-word claims at `inst`),
+  `RegionValid` (the committed middle state is twelve rounds of the input at every step);
+  `slicesTrue`: claims on `q_keccak`.
 * `ZeroOn δ acc n`: the multilinear extension of the table `δ` on `n` bits, with its first
   `|acc|` coordinates bound to `acc`, is identically zero; `zeroOn_escape`: a coordinate drawn
   uniformly makes a nonzero partial extension zero with probability at most `1/|E|`. This is the
@@ -78,9 +79,11 @@ theorem claimTrue_round (col : ℕ → K) {d : ℕ} (hd : d < 12) (P : ℕ) (c :
 /-- The multilinear extension over the steps of a `K`-valued function, at `pt`. -/
 def stepMle (pt : List E) (f : ℕ → K) : E := ∑ x ∈ range (2 ^ h), eqAt pt x * ofK (f x)
 
-/-- A state's output word `w` (`outputWords`): lane `w` for `w < 25`, then the runs of bytes
-(`outputRuns`). -/
+/-- A state's output word `w` (`outputWords`). -/
 def outWord (a : KeccakState) (w : ℕ) : K := K.ofLane (wordOf (outputWordWindows w) (Keccak.lane a))
+
+/-- Output word `w < 25` is lane `w` whole. -/
+theorem outputWordWindows_lane : ∀ w < 25, outputWordWindows w = [⟨w, 0, 64, 0⟩] := by decide
 
 theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
     outWord a w = K.ofLane ((outputWords a).getD w 0) := by
@@ -88,7 +91,7 @@ theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
   rfl
 
 /-- Row `x`'s input word `v` (`inputWordWindows`), over the slots of `q_keccak`: a run word reads
-bits of the input lanes or of `F` (slot `flagSlot`), a whole-slot word its slot (`wholeSlot`). -/
+bits of the input lanes or of `F` (slot `flagSlot`), a whole-slot word its slot. -/
 def inWord (col : ℕ → K) (x v : ℕ) : K :=
   K.ofLane (wordOf (inputWordWindows v) fun s ↦ K.lane (col (x + 2 ^ h * s)))
 

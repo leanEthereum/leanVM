@@ -16,7 +16,7 @@ public import LeanVM.Protocol.WithHash
 import LeanVM.Guest.ExperimentBridge
 public import LeanVM.Guest.WithHash
 import Common.ByteArray
-import LeanVM.Protocol.ErrorBounds
+import LeanVM.Protocol.Errors
 import VCVio.OracleComp.EvalDist.Sum
 public import LeanVM.Guest.B1.Common.Bytes
 public import LeanVM.Protocol.Rpm.Game

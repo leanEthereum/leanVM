@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.AsmKit
+public import LeanVM.Guest.LitRef
 import Mathlib.Tactic.Ring
 
 /-!
@@ -78,10 +79,13 @@ def candBaseM : ℕ :=
     (call 1 + pow2 + num + natCase + body + 3 * kpow 2 + 2 * ctor 2 + body) + stepCapM +
     call 9 + (natCase + regEqM + case + ctor 1 + body) + opt + ctor 3 + ctor 1 + ctor 2 + body
 
-/-- The models at `A = 3`: a step `2^21.4`, Keccak-f `2^20.9` of it. -/
-theorem runner_eq : stepM = 2371398 ∧ runStepM = 2371981 ∧ memPerM = 1671 ∧ codePerM = 1266 ∧
-    candBaseM = 666479 := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl⟩
+/-- The run's price a word of a stack that holds its steps, its memory and its program. -/
+def runPerM : ℕ := runStepM + memPerM + codePerM
+
+/-- The models at `A = 3`. -/
+theorem runner_eq : runStepM = lit% runStepM ∧ memPerM = lit% memPerM ∧
+    codePerM = lit% codePerM ∧ candBaseM = lit% candBaseM := by
+  refine ⟨rfl, rfl, rfl, rfl⟩
 
 end
 

@@ -11,9 +11,9 @@ namespace NativeRustcVmX64.Top.VerifyExecution
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyExecution NativeRustcVmX64.Transcript
 open NativeRustcVmX64.Top NativeRustcVm.Transcript NativeVm.Model
 open NativeRustcVm (Region WordAt)
-open NativeRustcVm.Top (walkRing run_bind_eq ringSwitch_roots)
-open NativeRustcVm.Top (workLayoutOff workOodOff workBusOff workEvalsOff workClaimsOff
-  workKeccakOff workRingOff workScalesOff workWhirOff workScratchOff)
+open NativeRustcVm.Top (walkRing run_bind_eq ringSwitch_roots BytecodeClaimAt workLayoutOff
+  workOodOff workBusOff workEvalsOff workClaimsOff workKeccakOff workRingOff workScalesOff
+  workWhirOff workScratchOff)
 open NativeRustcVm.Layout (LayoutWAt ClaimsWAt OodAt)
 open NativeRustcVm.Ring (coeffCount ringWBytes)
 open NativeRustcVm.KeccakGkr (KeccakOutAt slicesOff)

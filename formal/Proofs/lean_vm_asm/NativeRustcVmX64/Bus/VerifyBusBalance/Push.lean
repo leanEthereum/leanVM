@@ -95,7 +95,7 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   refine exec_then (infix_of b50_in_code (by simp [b50]) hp) exit_b50 hwf (fun _ _ ↦ rfl)
     (match_sideBus hi.fr hi.locals.busPtr) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hW, hMiss, hwr, hzero, hdi, h15, hbx, hk⟩ := ok_b50
-  have hBW : 390096 ≤ busBytes := by rw [busBytes_eq]; decide
+  have hBW : lit% busPointOff ≤ busBytes := by rw [busBytes_eq]; decide
   have hf : St m0 80 st.data := hi.fr.blk hS hwf hm hmid
     (fun q hq ↦ wr1 hS hW (by decide) hBW hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
   have hs : NativeRustcVm.SameOutside d.dmem st.data.dmem (fun q ↦
@@ -109,10 +109,10 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     .inr (.inl (inRange_mono hh (by change busPointOff ≤ busBytecodePointOff; rw [busPointOff_eq, busBytecodePointOff_eq]; decide)))
   have hF : FormsAt st.data.dmem (reg m0 .rcx) forms0 := forms0_at fun j hj ↦ by
     have hL : formBufBytes * j + 8 ≤ busBytes := by
-      change 21672 * j + 8 ≤ busBytes
+      change lit% formBufBytes * j + 8 ≤ busBytes
       rw [busBytes_eq]
       omega
-    have hI : (formBufBytes * j, Sym.lit 0) ∈ (List.range 18).map (fun i ↦ (21672 * i, Sym.lit 0)) :=
+    have hI : (formBufBytes * j, Sym.lit 0) ∈ (List.range 18).map (fun i ↦ (lit% formBufBytes * i, Sym.lit 0)) :=
       List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
     exact wordAt_write_eq hm rfl hL _ (hzero.find hI) rfl
   have hpcV : WordAt st.data.dmem (loc m0 112) (gpow (2 ^ L.logBytecode - 1)).c0 :=

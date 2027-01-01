@@ -70,7 +70,7 @@ theorem tableLayoutWord (h : Pre L rows bl Fm SL m0) {j : Nat} (hj : j < bl.leng
   change (Sym.load 1 (c + 8 * o) 8).eval env = _
   rw [load_rk (m := m) (b := m0.regs.X6.toBitVec) (n := 128) rfl,
     word_in h hs.fr (n := layoutBytes) (by simp [inputs])]
-  rcases hc with rfl | rfl <;> change _ ≤ 6416 <;> omega
+  rcases hc with rfl | rfl <;> change _ ≤ lit% layoutBytes <;> omega
 
 abbrev tablePaddingGuard : SBool :=
   (SBool.ite (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .X28) (.reg .X29)) (.reg .X29)))

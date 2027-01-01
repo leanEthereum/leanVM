@@ -20,7 +20,8 @@ Facts about the transcriptions of `crates/verifier/src/multilinear.rs` at leanVM
 * `stackOffsets_eq`: the order of `stack_offsets`, sorted by "larger first, ties by index", is
   the *stable* sort of the indices by size (`mergeSort_range_stackLe`), and the offsets are the
   prefix sums of the heights in that order (`placeFold_getElem?`, `placeFold_snd`);
-* `stackPoint_aligned`: a placed point is the claim's point followed by the bits of the index above the window.
+* `stackPoint_aligned`: a placed point is the claim's point followed by the bits of the index above
+  the window.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front

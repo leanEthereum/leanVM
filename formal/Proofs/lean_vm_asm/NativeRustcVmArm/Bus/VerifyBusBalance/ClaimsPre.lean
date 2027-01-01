@@ -24,7 +24,7 @@ theorem ClaimInputs.of_keep {m0 : MachineData} {L : LayoutW} {sp w pt tv : Array
     ClaimInputs m0 L sp w pt tv beta d' := by
   have i1 : ((232, 5064) : Nat × Nat) ∈ inputIv := by simp
   have i2 : ((7064, 7088) : Nat × Nat) ∈ inputIv := by simp
-  have hb : busLayoutBytes = 920 := rfl
+  have hb := busLayoutBytes_eq
   refine ⟨BusLayoutWAt.of_same h.push (hk.sameIn i1 (by omega) (by rw [hb]; omega)),
     BusLayoutWAt.of_same h.pull (hk.sameIn i1 (by omega) (by rw [hb]; omega)),
     BusLayoutWAt.of_same h.count (hk.sameIn i1 (by omega) (by rw [hb]; omega)),
