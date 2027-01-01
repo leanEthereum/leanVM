@@ -102,7 +102,6 @@ theorem inBuf_regionL {σ : Val} {L : Main.Layout} {p : V} {off : ℕ}
   simp only at hj
   omega
 
-set_option maxRecDepth 100000 in
 /-- **The prefix's loads read what it reads.** -/
 theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) {κ : ℕ} (hκ : 14 ≤ κ)
     (h : H.Ok) (hs : VtShape H) (S₀ : KeccakState) (fp : ℕ) {rd : Reader} {w : ℕ → E} (hlow : LowDef κ rd)

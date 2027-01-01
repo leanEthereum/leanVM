@@ -506,7 +506,6 @@ theorem flatCalls_mem {σ : Val} {pre : List Stmt} {c : Call} (h : c ∈ flatCal
   obtain ⟨s, hs, hst⟩ := List.mem_filterMap.mp ht
   exact ⟨s, hs, tup, hst, rfl⟩
 
-set_option maxRecDepth 20000 in
 /-- **Every call statement of the prefix holds by a relation loading from `linP`.** -/
 theorem vtP_relIn {κ : ℕ} (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
     (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < v% "x@6", w i = vtWb H cert fs fp i) :

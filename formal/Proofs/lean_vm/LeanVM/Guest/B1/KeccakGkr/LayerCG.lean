@@ -306,7 +306,6 @@ def LayerData.Vals (D : LayerData) (first : ℕ) (σ : Val) (w : ℕ → E) (cur
     σ (.n (locOff first + val% «keccak_layer__L0» "claim_lanes")) = cw.getD 3 0 ∧
     (first = 0 → σ (.n (locOff first + val% «keccak_layer__L0» "claim_local")) = cw.getD 4 0)
 
-set_option maxRecDepth 20000 in
 /-- **A layer's body, completely**, and the values its placement reads. -/
 theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     {C : CallRel} {rd : Reader} {w : ℕ → E} {sp p0 p1 cur claim out iota st : E} {cw : List E}

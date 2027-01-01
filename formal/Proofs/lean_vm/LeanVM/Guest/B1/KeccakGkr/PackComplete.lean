@@ -275,7 +275,6 @@ theorem list_eq_range' {α : Type} (d : α) {l : List α} {n : ℕ} (hl : l.leng
   intro k h1 h2
   simp [List.getElem?_eq_getElem h1]
 
-set_option maxRecDepth 20000 in
 /-- **The eight-round loop's block, completely**: an honest iteration at `x`, and an oracle giving
 the next record's address `tN`, make every atom of the block's honest valuation hold. -/
 theorem pack8Block_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 363 = tN)
@@ -480,7 +479,6 @@ theorem packRem_stores : storesOf 5 packRemPre = packRemS := by decide +kernel
 theorem packRemS_head : ∀ j < 5, Atom.load (.n (28 + j)) (.n 8) (8 + j) ∉ packRemS := by
   decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **The remainder loop's block, completely**: an honest iteration at `x`, and an oracle giving
 the next record's address `tN`, make every atom of the block's honest valuation hold. -/
 theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 56 = tN)

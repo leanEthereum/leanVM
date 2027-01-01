@@ -35,12 +35,6 @@ open LeanVM.Guest.B1.Fwd
 
 variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
 
-theorem goodS_mul_lt {d x y : ℕ} (hx : x < d) (hy : y < d)
-    (h : GoodS rd S w σ (.atom (.mul (.n d) (.n x) (.n y)))) : σ (.n d) = σ (.n x) * σ (.n y) := by
-  simp only [GoodS, Good] at h
-  rwa [ite_pos' ⟨hx, hy⟩] at h
-
-set_option maxRecDepth 20000 in
 /-- The setup's equations. -/
 theorem packSetup_goods {o first : ℕ} (hg : ∀ s ∈ packSetupT o first, GoodS rd S w σ s) :
     Good rd S w σ (.load (.n (o + v% "prev_point")) (.n v% "claim") 2) ∧
@@ -61,18 +55,13 @@ theorem packSetup_goods {o first : ℕ} (hg : ∀ s ∈ packSetupT o first, Good
         σ (.n (o + v% "rem_more~0")) = word 1 0 ∧
     σ (.n (o + v% "rem_more")) = σ (.n (o + v% "rem_more~0")) + σ (.n v% "rem_g") ∧
     σ (.n (o + v% "rem_one")) = word 1 0 := by
-  simp only [packSetupT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
-    implies_true, and_true] at hg
+  simp (disch := omega) only [packSetupT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff,
+    implies_true, and_true, goodS_mul_iff] at hg
   obtain ⟨g1002, -, -, -, -, g1006, g1007, -, -, g1008, g1009, g1010, -, g1011, g1012, g1013, g1014, g1015,
     g1016, g1017, g1018, g1019, g1020, g1021, g1022, -⟩ := hg
-  exact ⟨g1002, g1006, goodS_mul_lt (by omega) (by omega) g1007, g1008, g1009, g1010,
-    goodS_mul_lt (by omega) (by omega) g1011, goodS_mul_lt (by omega) (by omega) g1012,
-    goodS_mul_lt (by omega) (by omega) g1013, goodS_mul_lt (by omega) (by omega) g1014,
-    goodS_mul_lt (by omega) (by omega) g1015, goodS_mul_lt (by omega) (by omega) g1016,
-    goodS_mul_lt (by omega) (by omega) g1017, goodS_mul_lt (by omega) (by omega) g1018,
-    goodS_mul_lt (by omega) (by omega) g1019, g1020, g1021, g1022⟩
+  exact ⟨g1002, g1006, g1007, g1008, g1009, g1010, g1011, g1012, g1013, g1014, g1015, g1016, g1017, g1018, g1019,
+    g1020, g1021, g1022⟩
 
-set_option maxRecDepth 20000 in
 /-- **The pack rounds' setup, completely**: with the claim's point pointer in its record, the
 address of `s`'s run, the first round record in memory (its pointer that address, the cursor `47`
 words on, the product at `s`), and the two loops' relations, the setup holds. -/
@@ -126,7 +115,6 @@ theorem last_kernel {first : ℕ} (hf : first < 2) :
         .load (.n (layOff first + v% "last_fs" + j)) (.n (layOff first + v% "last_rec")) (11 * j)) := by
   interval_cases first <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
-set_option maxRecDepth 20000 in
 /-- **The last record, completely**: with the record `rounds·step_g·rem_g` in memory, its
 pointer, cursor and claim are read, and `lastT` holds. -/
 theorem last_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.n v.idx))
@@ -140,13 +128,11 @@ theorem last_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (.n
       σ (.n (layOff first + v% "last_value")) = vL ∧ ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList C rd σ (lastT (layOff first)) next kret := by
   obtain ⟨hall, hr⟩ := last_kernel hf
+  have hm : Stmt.atom (.mul (.n (layOff first + v% "last_rec")) (.n (layOff first + v% "rem_rounds")) (.n v% "rem_g")) ∈
+      lastT (layOff first) := by simp [lastT]
   have g1023 : σ (.n (layOff first + v% "last_rec")) =
-      σ (.n (layOff first + v% "rem_rounds")) * σ (.n v% "rem_g") :=
-    good_mul ⟨idx_lt (by unfold layOff; omega), idx_lt (by unfold layOff; omega)⟩
-      (show Good rd S w σ (.mul (.n (layOff first + v% "last_rec")) (.n (layOff first + v% "rem_rounds"))
-        (.n v% "rem_g")) from
-      hg (.atom (.mul (.n (layOff first + v% "last_rec")) (.n (layOff first + v% "rem_rounds"))
-        (.n v% "rem_g"))) (by simp [lastT]))
+      σ (.n (layOff first + v% "rem_rounds")) * σ (.n v% "rem_g") := by
+    with_reducible exact (goodS_mul_iff (by omega)).1 (hg _ hm)
   obtain ⟨lt, lcur, lv⟩ := hrec
   rw [← g1023] at lt lcur lv
   have gl : ∀ j < 3, Good rd S w σ

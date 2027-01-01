@@ -158,7 +158,6 @@ theorem vt_linP_cases {q : ℕ × List E} (hq : q ∈ H.linP B fs S₀ fp) :
     rw [show q = (H.ownJ fs fp i, (H.ownF B cert fs fp fps).getD i []) from Prod.ext e1' e2']
     exact vt_ownF_mem hil
 
-set_option maxRecDepth 100000 in
 /-- **`verify_tables`' loads read its words**: the caller's buffers, the frame runs, the own buffers or
 the returned runs. -/
 theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)

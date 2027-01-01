@@ -48,11 +48,6 @@ variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
 def sq3 (T : KeccakState) (c0 c2 c3 : E) : E × Fs :=
   ((⟨T, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve).squeeze
 
-theorem mul_good {d x y : ℕ} (hx : x < d) (hy : y < d) (h : Good rd S w σ (.mul (.n d) (.n x) (.n y))) :
-    σ (.n d) = σ (.n x) * σ (.n y) := by
-  simp only [Good] at h
-  rwa [ite_pos' ⟨hx, hy⟩] at h
-
 /-- **A position round, completely.** -/
 theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {z i a c : ℕ}
     (hac : a + 27 ≤ c) (hpA : AllAtoms pre)
@@ -95,7 +90,7 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
   obtain ⟨c13, c14, c15⟩ := gc
   obtain ⟨-, g16, g17, g18, g19, g20, g21, g22, g23⟩ := gr
   simp only [Good] at c13 c15 g16 g17 g19 g21 g23
-  have e14 := mul_good (by omega) (by omega) c14
+  have e14 := mulG (by omega) (by omega) c14
   have hch : ChallengeOk σ (.n c) (.n (c + 1)) (c + 13) := ⟨c13, e14, c15⟩
   obtain ⟨e0, -, f0⟩ := fsNext_complete (C := C) g0 (hS _ _) h0
   obtain ⟨e2, -, f2⟩ := fsNext_complete (C := C) g2 (hS _ _) h2
@@ -123,9 +118,9 @@ theorem localRound_complete {cur loc vIn : V} {pre : List Stmt} {cap : List V} {
     (evenCells_of (by simp [rate3, rateIns]) hk hcap)
   obtain ⟨q1, q2, -⟩ := sq3_run pk0 pk2 pk3 hz hcap kc hch
   rw [e0, e2, e3] at q1 q2
-  have e18 := mul_good (by omega) (by omega) g18
-  have e20 := mul_good (by omega) (by omega) g20
-  have e22 := mul_good (by omega) (by omega) g22
+  have e18 := mulG (by omega) (by omega) g18
+  have e20 := mulG (by omega) (by omega) g20
+  have e22 := mulG (by omega) (by omega) g22
   have ev : σ (.n (c + 23)) = σ (.n a) + σ (.n (c + 15)) * (σ vIn + (1 + σ (.n (c + 15))) *
       (σ (.n (a + 9)) + (1 + σ (.n (c + 15))) * σ (.n (a + 18)))) := by
     rw [g23, e22, g21, e20, g19, e18, g17, g16, word_one]
@@ -373,7 +368,6 @@ def tailSq (q : ℕ) (σ : Val) (T : KeccakState) : E × Fs :=
   sq3 T (σ (.n (q + val% «keccak_layer__L0» "t[0]"))) (σ (.n (q + val% «keccak_layer__L0» "t[1]")))
       (σ (.n (q + val% «keccak_layer__L0» "t[2]")))
 
-set_option maxRecDepth 20000 in
 /-- **The tail, completely.** -/
 theorem layer_tail_complete {first : ℕ} (hf : first < 2)
     (hσ : ∀ v, σ v = σ (.n v.idx))
@@ -447,9 +441,9 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   obtain ⟨e0, e1, e2, e3, e4, -⟩ := g1'
   simp only [GoodS, Good] at e1 e3
   simp only [GoodS] at e0 e2 e4
-  have e0' := mul_good (h := e0) (by omega) (by omega)
-  have e2' := mul_good (h := e2) (by omega) (by omega)
-  have e4' := mul_good (h := e4) (by omega) (by omega)
+  have e0' := mulG (h := e0) (by omega) (by omega)
+  have e2' := mulG (h := e2) (by omega) (by omega)
+  have e4' := mulG (h := e4) (by omega) (by omega)
   -- the squeeze of `β`
   have g2' := g2
   simp only [tailP2, challengeT, List.cons_append, List.nil_append, List.forall_mem_cons, List.not_mem_nil,
@@ -459,10 +453,10 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
   simp only [permA, GoodS] at gk
   simp only [GoodS, Good] at c22 c24 f23 f25
   simp only [GoodS] at c23 f22 f24
-  have f22' := mul_good (h := f22) (by omega) (by omega)
-  have f24' := mul_good (h := f24) (by omega) (by omega)
+  have f22' := mulG (h := f22) (by omega) (by omega)
+  have f24' := mulG (h := f24) (by omega) (by omega)
   have hch : ChallengeOk σ (.n (W + 5)) (.n (W + 6)) (W + 18) :=
-    ⟨c22, mul_good (h := c23) (by omega) (by omega), c24⟩
+    ⟨c22, mulG (h := c23) (by omega) (by omega), c24⟩
   have hk : ∀ v ∈ rate3 (q + val% «keccak_layer__L0» "t[0]") z, (σ v).limb 2 = 0 := by
     intro v hv
     rcases mem_rateIns hv with h | rfl
@@ -497,8 +491,8 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
     simp only [GoodS, Good] at a1 a3
     simp only [GoodS] at a0 a2
     have hl3 := hw25 ((i % 5 + 3) % 5 + 5 * (i / 5)) (by omega)
-    have a0' := mul_good (h := a0) (by omega) (by omega)
-    have a2' := mul_good (h := a2) (by omega) (by omega)
+    have a0' := mulG (h := a0) (by omega) (by omega)
+    have a2' := mulG (h := a2) (by omega) (by omega)
     rw [show W + 26 + 4 * i + 3 = W + 29 + 4 * i by omega] at a3
     rw [a3, a2', a1, a0', eβ, hfw i hi, hfw _ (by omega), hfw _ (by omega)]
     simp only [lanesOut, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
@@ -571,7 +565,7 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
       rw [hv]
       refine congrArg List.sum (List.map_congr_left fun q hq ↦ ?_)
       rw [hent _ (Nat.mod_lt _ (by norm_num)), hrs5, List.take_take, show min 5 6 = 5 from rfl]
-      congr 2
+      refine congrArg (_ * ·) (congrArg (_ * ·) ?_)
       simp only [topOf]
       rw [List.getD_eq_getElem _ _ (by simp [hlocL]), List.getElem_take,
         ← List.getD_eq_getElem _ 0 (by omega), ← htop]
@@ -582,12 +576,10 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
       exact absurd (hSfl i hi) hnS
   -- the return
   have g3' := mA3
-  simp only [tailA3, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
-    and_true] at g3'
-  obtain ⟨-, gA, c6, c7, c8, c9⟩ := g3'
+  simp (disch := omega) only [tailA3, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
+    and_true, goodS_mul_iff] at g3'
+  obtain ⟨-, gA, c6, c7, c8', c9⟩ := g3'
   simp only [GoodS, Good, addrT] at gA c6 c7 c9
-  simp only [GoodS] at c8
-  have c8' := mul_good (h := c8) (by omega) (by omega)
   -- the blocks
   rw [tailT_split, tailPre, holdsList_append, holdsList_append, holdsList_append]
   refine block_holds hall hσ mA1 ?_ (hflips ?_)

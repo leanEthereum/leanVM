@@ -76,7 +76,6 @@ theorem dispOk_of_vsh {C : CallRel} {rd : Reader} {σ : Val} {s : Stmt} (h : VSH
 
 theorem word_g34 : word 17179869184 0 = gen ^ 34 := word_two_pow (a := 34) (by decide)
 
-set_option maxRecDepth 100000 in
 /-- **The allocations' sizes, by the kernel.** -/
 theorem vt_allocSz : (vtPre.filterMap Stmt.allocSz).map (fun x ↦ x.2) =
     ([.inl 26, .inl 26, .inl 26, .inl 26] : List (ℕ ⊕ V)) ++
@@ -173,7 +172,6 @@ theorem vtAB_cur5 (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   rw [e, ← hlen]
   exact (readsAt_append.mp M.cur).2
 
-set_option maxRecDepth 10000 in
 /-- **Statements `x@7 ..< vtLastAt`**, the window's facts and the evaluations it reads. -/
 theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :

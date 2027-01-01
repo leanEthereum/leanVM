@@ -49,7 +49,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Cor
 open LeanVM.Core.Value.Keccak (cellsOfState)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.VerifySub (ptr loopParams loopOut loopBody ptr_add loopRuns_completeAtLR)
+open LeanVM.Guest.B1.VerifySub (ptr loopParams loopOut loopBody ptr_add loopRuns_completeAtLR good_mul load_val)
 open LeanVM.Guest.B1.Fwd (ev ev_spec ev_params Good Side holds_of_good holds_of_pure)
 
 @[expose] public section
@@ -184,24 +184,6 @@ theorem l10_fit (hrf : Lift.RunsFit fs cert) :
     have := l10_run
     rwa [show vRun v% "run" 13 = .n v% "run" :: vRun v% "run[1]" 12 by simp [vRun, List.range_succ_eq_map]] at this
   simpa using hrf _ _ hf _ _ _ hm
-
-/-! ## Loads on an evaluated valuation -/
-
-section
-variable {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
-
-private theorem load_val {d p : V} {off : ℕ} (hg : Good rd S w σ (.load d p off))
-    (hS : Atom.load d p off ∉ S) {v : E} (h : LoadHolds rd (σ p) off v) : σ d = v := by
-  rcases hg with h' | h'
-  · exact absurd h' hS
-  · rw [h']; unfold Fwd.rdAt; rw [h.2]; rfl
-
-private theorem good_mul {d x y : V} (h : x.idx < d.idx ∧ y.idx < d.idx) (hg : Good rd S w σ (.mul d x y)) :
-    σ d = σ x * σ y := by
-  simp only [Good, h.1, h.2, and_self, ↓reduceIte] at hg
-  exact hg
-
-end
 
 /-! ## An iteration -/
 

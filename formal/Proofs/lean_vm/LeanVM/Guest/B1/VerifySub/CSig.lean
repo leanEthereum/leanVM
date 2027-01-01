@@ -293,7 +293,6 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 include H F hl hargs ha4 hκ hlow Ow hown hexp hfr O hvt5 hout Ch
 
-set_option maxRecDepth 100000 in
 /-- **The honest valuation's data on an honest child.** -/
 noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
   have hd := H.hd
@@ -449,7 +448,6 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 include F D ha4 Ow hdW hlm hsW hm hdd hexp hcp0 hvt0 hvt1 hvt4 hvt5 Ch
 
-set_option maxRecDepth 100000 in
 /-- **The values the frames of the non-slot callees pass**, on an honest child. -/
 theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) args) := by
   have hl := D.hl
