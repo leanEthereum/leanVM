@@ -6,7 +6,7 @@ Python bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the le
 
 <!-- x-release-please-start-version -->
 ```bash
-pip install py-lean-pq==0.27.1
+pip install py-lean-pq==0.28.0
 ```
 <!-- x-release-please-end -->
 

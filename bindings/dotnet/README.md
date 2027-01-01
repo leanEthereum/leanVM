@@ -8,7 +8,7 @@ NuGet, `Ethereum.LeanPq`, .NET 10. The namespace is `Ethereum.PostQuantum`.
 
 <!-- x-release-please-start-version -->
 ```sh
-dotnet add package Ethereum.LeanPq --version 0.27.1
+dotnet add package Ethereum.LeanPq --version 0.28.0
 ```
 <!-- x-release-please-end -->
 

@@ -16,24 +16,24 @@ An aggregate's bytes are the proof only: send its claims (public key, message), 
 | [Zig](zig/README.md) 0.16+ | tarball on each GitHub release | Linux x86_64/aarch64, macOS x86_64/aarch64, Windows x86_64 |
 | [Nim](nim/README.md) 2.4.4+ | `bindings/nim` at tag `bindings-vX.Y.Z` | Linux x86_64/aarch64, macOS x86_64/arm64, Windows x86_64 |
 
-x86_64 needs AVX2 and PCLMULQDQ: outside macOS, loading the library on a CPU that does not report them says so on stderr. On a CPU without them the process then dies of an illegal instruction; under Rosetta 2, which runs them without reporting them, the message is only a warning.
+x86_64 needs AVX2 and PCLMULQDQ.
 
 <!-- x-release-please-start-version -->
 ```sh
-pip install py-lean-pq==0.27.1
-npm install @kevaundray/lean-pq@0.27.1
-dotnet add package Ethereum.LeanPq --version 0.27.1
-go get leanvm.org/go@v0.27.1
-version=0.27.1
+pip install py-lean-pq==0.28.0
+npm install @kevaundray/lean-pq@0.28.0
+dotnet add package Ethereum.LeanPq --version 0.28.0
+go get leanvm.org/go@v0.28.0
+version=0.28.0
 zig fetch --save=lean_pq "https://github.com/leanEthereum/leanVM/releases/download/bindings-v$version/lean-pq-zig-$version.tar.gz"
 ```
 
 ```kotlin
-implementation("io.github.crate-crypto:lean-pq:0.27.1") // Java, Gradle
+implementation("io.github.crate-crypto:lean-pq:0.28.0") // Java, Gradle
 ```
 
 ```nim
-requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.27.1" # Nim, .nimble
+requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.28.0" # Nim, .nimble
 ```
 <!-- x-release-please-end -->
 
@@ -49,7 +49,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 - `log_inv_rate` (1 to 4) sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory. Children may have any rate.
 - An aggregation refuses more than 32 children, and a node that weighs more than `800000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening proof, `800` a blob, `1` a child's claim or statement.
 - Blobs: a `BlobMatrix` of 1 to 32 blobs of 128 KiB, built once. An aggregation over it proves the blobs and carries their 40-byte DA commitment. Without blobs, it carries the first child's, if any. Decoding takes the expected commitment.
-- `setup(threads)`, before the first aggregation or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism, or when the operating system refuses a thread. Proofs run one at a time per process.
+- `setup(threads)`, before the first aggregation or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs run one at a time per process.
 - Running out of memory kills the process: no call returns an error. See [Peak memory](#peak-memory).
 - `set_low_memory(true)` can lower the peak memory ([Peak memory](#peak-memory)) and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
 - When the build leaves a faster tier unused on this CPU, the prover's start prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
@@ -59,16 +59,16 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 
 ## Peak memory
 
-An estimate of the memory one aggregation adds, in GiB: `1` plus each input's cost. A peak can differ from it by a factor of about 2, with the machine and the thread count: measure your own setup, and leave a comfortable margin.
+An estimate of the memory one aggregation adds, in GiB: `1` plus each input's cost. Measure your own setup, and leave a margin.
 
-| rate | per 1,000 leanXMSS | per 1,000 leanSPHINCS | per child | per 1,000 claims children carry | per leanPCS opening proof | per blob |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1/2 | 1.7 | 11 | 0.45 | 0.05 | 0.61 | 0.12 |
-| 1/4 | 2.2 | 13 | 0.89 | 0.04 | 0.8 | 0.19 |
-| 1/8 | 3.1 | 20 | 1.1 | 0.06 | 1.2 | 0.29 |
-| 1/16 | 4.8 | 29 | 2.2 | 0.1 | 2.3 | 0.5 |
+| rate | per 1,000 leanXMSS | per 1,000 leanSPHINCS | per child | per leanPCS opening proof | per blob |
+| --- | --- | --- | --- | --- | --- |
+| 1/2 | 1.7 | 11 | 0.45 | 0.31 | 0.12 |
+| 1/4 | 2.2 | 13 | 0.89 | 0.45 | 0.19 |
+| 1/8 | 3.1 | 20 | 1.1 | 0.72 | 0.29 |
+| 1/16 | 4.8 | 29 | 2.2 | 1.3 | 0.5 |
 
-The leanPCS column is for polynomials of `2^30` words: one of `2^16` words costs about half. A leanPCS commitment to `2^n` words holds at most `24 * 2^n` bytes until it opens. `set_low_memory(true)` lowers some peaks of about 4 to 8 GiB, by about half.
+Measured peaks were 0.5 to 2 times the estimate (Intel Xeon 6787P, 8 threads). A leanPCS commitment to `2^n` words holds at most `24 * 2^n` bytes until it opens. `set_low_memory(true)` lowers some peaks of about 4 to 8 GiB, by about half.
 
 ## leanPCS
 
@@ -114,7 +114,7 @@ Where your build does the final link, it must keep the instructions:
 - C, with the static library `liblean_pq_native.a`: add `-Wl,--no-relax` to the link.
 - Rust, with `lean-pq` as a dependency: a dependency cannot set a link flag for the crate that uses it. In the final crate's `.cargo/config.toml`, add `rustflags = ["-C", "link-arg=-Wl,--no-relax"]` under `[target.'cfg(target_os = "linux")']`.
 
-Check a linked binary with the Lean checkers, one for each scheme. Build them with `cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm`, then run `.lake/build/bin/check-linked-elf-x64 BINARY` and `.lake/build/bin/check-linked-elf-xmss-x64 BINARY` (`check-linked-elf-arm` and `check-linked-elf-xmss-arm` for AArch64). A checker rejects a binary whose proved code the linker rewrote. A binary that holds one wrapper only needs `--wrappers bool` (Python and Node.js) or `--wrappers checked` (a Go, Zig, Nim or C program that calls `lpq_sphincs_verify`, or `lpq_xmss_verify` for the leanXMSS checker). The checker also fails when no call from outside the proved code reaches a selected wrapper; this catches a binary that holds the proved code without calling it, but does not show that the call runs. A binary linked with the aggregation also holds the proved leanVM verifier: check it with `check-linked-elf-vm-x64 BINARY` (`check-linked-elf-vm-arm` for AArch64), built with `cd formal/Proofs/lean_vm_asm && lake build check-linked-elf-vm-x64 check-linked-elf-vm-arm`.
+Check a linked binary with the Lean checkers, one for each scheme. Build them with `cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm`, then run `.lake/build/bin/check-linked-elf-x64 BINARY` and `.lake/build/bin/check-linked-elf-xmss-x64 BINARY` (`check-linked-elf-arm` and `check-linked-elf-xmss-arm` for AArch64). A checker rejects a binary whose proved code the linker rewrote. A binary that holds one wrapper only needs `--wrappers bool` (Python and Node.js) or `--wrappers checked` (a Go, Zig, Nim or C program that calls `lpq_sphincs_verify`, or `lpq_xmss_verify` for the leanXMSS checker). The checker also fails when no call from outside the proved code reaches a selected wrapper; this catches a binary that holds the proved code without calling it, but does not show that the call runs.
 
 A file that runs without a dynamic loader (no `PT_INTERP`, and a static executable, a file whose entry point lies on an executable page, such as a static PIE or a shared library linked with `-e`, or a file that sets `DF_1_PIE`, as `-static-pie` does) relies on its own startup code to apply `PT_GNU_RELRO`, and musl's does not (glibc's does, but the checker cannot tell the libc from the file). There the checker rejects a GOT slot of the proved code in a writable segment, and does not count a call to a wrapper through one, even when `PT_GNU_RELRO` covers it. `ld.bfd` and `lld` put the GOT of a static executable in a writable segment, so such a link needs a linker script that places `.got` in a read-only segment. A static PIE relocates its GOT at startup, so it cannot hold the slots read-only: link a static executable without PIE (`-static -no-pie`) against musl or without a libc (a static glibc link carries `IRELATIVE` relocations, which the checker rejects), or link dynamically, with a `PT_INTERP`, which has none of these restrictions. Zig links a `-linux-musl` target statically unless the executable sets `.linkage = .dynamic`. The checker reads a file without `PT_INTERP` whose entry point lies on no executable page as a shared library, which only a dynamic loader runs (the linkers give a shared library `e_entry = 0`, on its read-only first segment, where a kernel that starts it faults), and accepts `PT_GNU_RELRO` for it, whatever `DF_1_PIE` says. There a GOT slot in a writable segment must not be a word that glibc's lazy binding writes with no relocation record (`GOT[1]` and `GOT[2]` past `DT_PLTGOT`, and the `DT_TLSDESC_GOT` word), unless the file sets `BIND_NOW` (`-z now`). In every file, a GOT slot of the proved code must lie outside `PT_DYNAMIC`, which the loader writes with no relocation record (`DT_DEBUG`, for one). In a static executable, which nothing relocates, the checker rejects a relocation on a GOT slot of the proved code. The checker also rejects a static executable with an allocated, non-empty relocation section, and one without section headers that has a writable segment.
 
