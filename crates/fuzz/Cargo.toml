@@ -25,7 +25,7 @@ doc = false
 
 # Each group of targets is a feature, all on by default, so a group builds alone.
 [features]
-default = ["isa", "soundness", "decoders", "aggregation", "kernels", "liveness", "schemes"]
+default = ["isa", "soundness", "decoders", "aggregation", "kernels", "liveness", "schemes", "diff", "concurrency"]
 # Random and edge-case bytecode straight into the VM: every valid run must prove, verify, and prove alike in every tier.
 isa = ["lean_vm_core/fuzzing"]
 # A malicious prover: mutated proofs, forged transcript messages, wrong statements.
@@ -40,6 +40,15 @@ kernels = ["dep:sha3"]
 liveness = ["dep:lean_vm"]
 # leanXMSS, leanSPHINCS and leanVRF: keys at small parameters sign and verify, byte forms round-trip.
 schemes = ["dep:sha3", "dep:lean_vrf"]
+# The public API from several threads at once, over many calls in one process, and around `setup` and the memory
+# mode: the bytes of a call alone, no panic, no hang, no leak.
+concurrency = ["aggregation"]
+# `crates/verifier` against its allocation-free port (`formal/Bridge/rustc_vm/vm`), whose pinned assembly the Linux
+# bindings run: the same verdict on honest, edited and garbage proofs and aggregates.
+diff = ["soundness", "aggregation", "dep:native_vm"]
+# `diff` against the pinned assembly itself too (`bindings/proved_vm`), on 64-bit little-endian Linux: needs clang and
+# an `llvm-objcopy` of LLVM 19 or later (`rustup component add llvm-tools`).
+diff_asm = ["diff", "dep:proved-vm"]
 # The prover's CPU tiers, each worker in the one its `LEANVM_TIER` names: build with `scripts/tier-rustc` as
 # `RUSTC_WRAPPER` and a baseline below the CPU (`-C target-cpu=x86-64`), or there is no tier but the build's own.
 cpu_tiers = ["dispatch/cpu_tiers"]
@@ -64,7 +73,11 @@ lean_pcs = { path = "../lean_pcs" }
 aggregation = { path = "../aggregation", features = ["fuzzing", "signers-cache"] }
 lean_vm = { path = "../lean_vm", optional = true }
 sha3 = { version = "0.11", optional = true }
+native_vm = { package = "leanvm-native-vm", path = "../../formal/Bridge/rustc_vm/vm", optional = true }
 clap = { version = "4", features = ["derive"] }
+
+[target.'cfg(all(target_os = "linux", target_pointer_width = "64", target_endian = "little", any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
+proved-vm = { path = "../../bindings/proved_vm", optional = true }
 
 [profile.release]
 lto = "thin"
@@ -78,3 +91,9 @@ overflow-checks = true
 debug = "line-tables-only"
 lto = false
 codegen-units = 16
+
+# The port as its assembly is compiled (`formal/Bridge/rustc_vm/build.sh`): its arithmetic wraps, and a panic in
+# `leanvm_verify` aborts the worker.
+[profile.fuzz.package.leanvm-native-vm]
+debug-assertions = false
+overflow-checks = false

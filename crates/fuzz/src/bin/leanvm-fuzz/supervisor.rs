@@ -113,6 +113,11 @@ fn rss_mb(pid: u32) -> Option<u64> {
 /// A stable key for a dead worker, from the end of its stderr: the panic location, the kind of abort.
 fn crash_key(stderr: &str, status: &str) -> String {
     let lines: Vec<&str> = stderr.lines().collect();
+    // `fuzz/sanitize.sh`'s builds: the report ends with `SUMMARY: AddressSanitizer: <kind> <frame>`.
+    if let Some(l) = lines.iter().rev().find(|l| l.starts_with("SUMMARY: ") && l.contains("Sanitizer")) {
+        let summary = l.trim_start_matches("SUMMARY: ");
+        return format!("sanitizer: {}", fuzz::findings::normalize(summary));
+    }
     if lines.iter().any(|l| l.contains("has overflowed its stack")) {
         return "stack overflow".into();
     }
@@ -282,7 +287,13 @@ pub fn run(store: &Store, args: CampaignArgs) {
                     let describe = describe_status(&status);
                     let stderr = tail(&store.worker_file(&w.id, "stderr"), 6000);
                     let detail = format!("worker {describe}\n\nstderr tail:\n{stderr}");
-                    Finding::medium(crash_key(&stderr, &describe), detail)
+                    let key = crash_key(&stderr, &describe);
+                    // A sanitizer's report is memory corruption or a data race: an honest run may compute wrong.
+                    if key.starts_with("sanitizer") {
+                        Finding::high(key, detail)
+                    } else {
+                        Finding::medium(key, detail)
+                    }
                 })
             } else {
                 let finding = if w.case_started.is_some_and(|t| t.elapsed() > timeout) {

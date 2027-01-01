@@ -4,8 +4,12 @@ use crate::Target;
 
 #[cfg(feature = "aggregation")]
 pub mod aggregation;
+#[cfg(feature = "concurrency")]
+pub mod concurrency;
 #[cfg(feature = "decoders")]
 pub mod decoders;
+#[cfg(feature = "diff")]
+pub mod diff;
 #[cfg(feature = "isa")]
 pub mod isa;
 #[cfg(feature = "kernels")]
@@ -34,6 +38,10 @@ pub fn all() -> Vec<&'static Target> {
     all.extend(liveness::TARGETS);
     #[cfg(feature = "schemes")]
     all.extend(schemes::TARGETS);
+    #[cfg(feature = "diff")]
+    all.extend(diff::TARGETS);
+    #[cfg(feature = "concurrency")]
+    all.extend(concurrency::targets());
     all
 }
 

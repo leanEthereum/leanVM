@@ -679,12 +679,18 @@ dependencies = [
  "lean_vm_core",
  "lean_vrf",
  "lean_xmss",
+ "leanvm-native-vm",
  "parallel",
  "pcs",
  "primitives",
+ "proved-vm",
  "sha3",
  "verifier",
 ]
+
+[[package]]
+name = "leanvm-native-vm"
+version = "0.1.0"
 
 [[package]]
 name = "libc"
@@ -907,6 +913,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8fd00f0bb2e90d81d1044c2b32617f68fcb9fa3bb7640c23e9c748e53fb30934"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "proved-build"
+version = "0.0.0"
+
+[[package]]
+name = "proved-vm"
+version = "0.0.0"
+dependencies = [
+ "leanvm-native-vm",
+ "proved-build",
 ]
 
 [[package]]
