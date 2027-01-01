@@ -104,7 +104,7 @@ theorem e728_in (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6) 
     (evi_noWrap h hi) le_rfl (by omega)
 
 /-- A byte from entry `i`'s byte `728` is not one of its first `728`. -/
-theorem not_e728 (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 4592) :
+theorem not_e728 (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 4496) :
     ¬InRange (evi m0 i) 728 (evi m0 i + BitVec.ofNat 64 728 + BitVec.ofNat 64 j) := by
   rw [NativeRustcVm.addr_add_add]
   have := NativeRustcVm.not_inRange_sub (a := evi m0 i) (o := 0) (m := 728) (evi_noWrap h hi)
@@ -126,7 +126,7 @@ theorem keep_mem (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : i < 6)
   have hch : ∀ q, W q → Ch m0 i q := fun q hq ↦
     (hW q hq).elim .inl fun h' ↦ .inr (.inl (e728_in h hi h'))
   refine ⟨ts_keep h hi hk hs hch ts, ?_, fun j hj ↦ ?_⟩
-  · refine BufEWAt.of_same vals (n := 4592) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
+  · refine BufEWAt.of_same vals (n := 4496) (Same.of_sameOutside hs fun j hj hq ↦ ?_) (by omega)
     rcases hW _ hq with hq | hq
     · have hin : InRange (evi m0 i) lit% tableEvalBytes (evi m0 i + BitVec.ofNat 64 728 + BitVec.ofNat 64 j) := by
         rw [NativeRustcVm.addr_add_add]
