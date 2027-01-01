@@ -460,10 +460,11 @@ end
 
 /-! ## A `KECCAK`'s relation
 
-A `KECCAK` atom's condition is its relation (`Core.KeccakHolds`). Its flags are the program's, `KeccakFlags.mk` of an
-input layout and an output layout, whose fields `vc` reduces. The rules below then read its input, the state its words hold
-in the layout (`keccakHolds_0`, `keccakHolds_1`), and give each written word as an equation (`keccakWrites_0`,
-`keccakWrites_1`, `keccakWrites_8`, `keccakWrites_9`), so that `vc` substitutes it: a function of the words read.
+A `KECCAK` atom's condition is its relation (`Core.KeccakHolds`). Its flags are the program's, `KeccakFlags.mk` of
+an input layout and an output layout, whose fields `vc` reduces. The rules below then read its input, the state its
+words hold in the layout (`keccakHolds_0`, `keccakHolds_1`), and give each written word as an equation
+(`keccakWrites_0`, `keccakWrites_1`, `keccakWrites_8`, `keccakWrites_9`), so that `vc` substitutes it: a function of
+the words read.
 
 `keccakHolds_block` is the relation of a `KECCAK` that absorbs a block, in any layout, and `keccakHolds_2` that of a
 fresh one in input layout `2`, on its words. -/
@@ -480,8 +481,8 @@ theorem keccakHolds_words {l : KeccakInputLayout} (hr : f.input = l) : KeccakHol
   subst hr
   simp only [KeccakHolds, keccakInput_eq_some_iff, and_assoc, exists_and_left, exists_eq_left]
 
-/-- **A `KECCAK` in a layout of `16`-byte cells**: its words' limbs `2` are zero, and the half word's limb `1`, and the
-output is Keccak-f[1600] of the state they hold. -/
+/-- **A `KECCAK` in a layout of `16`-byte cells**: its words' limbs `2` are zero, and limb `1` of the one
+that holds eight bytes, and the output is Keccak-f[1600] of the state they hold. -/
 theorem keccakHolds_cells {odd : Bool} (hr : f.input = cellLayout odd) : KeccakHolds f ins outs ↔
     (TopsZero (cellsOf ins) ∧ (cellsOf ins (halfCell odd)).limb 1 = 0) ∧
       KeccakWrites f (keccakF1600 (stateOfCells (cellsOf ins) odd)) outs := by
@@ -545,7 +546,8 @@ theorem keccakHolds_2 (hr : f.input = 2) {h0 h1 h2 v0 v1 v2 v3 e z : E} :
         firstBytes 20 v0 ++ firstBytes 20 v1 ++ firstBytes 20 v2 ++ firstBytes 20 v3 ++ firstBytes 14 e))) outs := by
   let blk : Fin 9 → E := fun c ↦ [h0, h1, h2, v0, v1, v2, v3, e, z].getD c.val 0
   rw [keccakHolds_block (S := zeroState) (blk := blk) fun c ↦ by
-    rw [stateWord_zero, zero_add]; fin_cases c <;> rfl, hr, KeccakInputLayout.Holds, KeccakInputLayout.rate, absorbBlock_eq]
+    rw [stateWord_zero, zero_add]; fin_cases c <;> rfl, hr, KeccakInputLayout.Holds, KeccakInputLayout.rate,
+    absorbBlock_eq]
   refine and_congr ?_ (Iff.of_eq ?_)
   · constructor
     · intro h

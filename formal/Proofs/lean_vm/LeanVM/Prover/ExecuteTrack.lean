@@ -764,17 +764,8 @@ theorem foldlM_inv {α : Type} (f : Mem → α → Except Fault Mem) (P : Mem �
 theorem keccak_out_reads {om : Vector K 9} {o9 : K} {f : KeccakFlags} {out : ℕ} {r r' : Registers K}
     (hex : executeWith img.read r (.keccak om o9 (g ^ out) f) = some r') :
     ∀ k < f.output.words, ∃ v, img.read (r.fp * (g ^ k * g ^ out)) = some v := by
-  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
-  obtain ⟨cells, -, input, -, hrest⟩ := hex
-  intro k hk
-  have h : ∀ c : Fin 13, c.val < (keccakWritten f.output (keccakF1600 input)).length →
-      img.read (r.fp * (g ^ c.val * g ^ out)) = some ((keccakWritten f.output (keccakF1600 input)).getD c.val 0) := by
-    simp only [guard] at hrest
-    split_ifs at hrest with hw
-    · exact hw
-    · simp at hrest
-  have hk13 : k < 13 := Nat.lt_of_lt_of_le hk f.output.words_le
-  exact ⟨_, h ⟨k, hk13⟩ (by rw [length_keccakWritten]; exact hk)⟩
+  obtain ⟨_, _, -, -, hw, -⟩ := executeWith_keccak_iff.mp hex
+  exact fun k hk ↦ ⟨_, hw k hk⟩
 
 theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF) {om : Vector K 9}
     {o9 : K} {f : KeccakFlags} {L : List ℕ} {out : ℕ}
@@ -785,11 +776,9 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
     {s' : St} (e : runOp C s (.keccak L.toArray out f) = .ok s') :
     Keeps (2 ^ κ) (a.add fun c ↦ ∃ k < f.output.words, c = s.fp + (out + k)) s' := by
   have hout := keccak_out_reads hex
-  simp only [executeWith_keccak, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
-  obtain ⟨inp, hinp, -⟩ := hex
-  have hinp := readCells_some hinp
+  obtain ⟨inp, _, hinp, -⟩ := executeWith_keccak_iff.mp hex
   have hlL : L.length = 13 := by rw [← hL.length_eq, List.length_finRange]
-  obtain ⟨cells, output, m1, hrlt, -, -, hwlt, hm1, rfl⟩ := keccak_ok e
+  obtain ⟨cells, input, m1, hrlt, -, -, hwlt, hm1, rfl⟩ := keccak_ok e
   have hreadsU : ∀ x ∈ kReads s.fp L.toArray, x < 2 ^ κ := by
     intro x hx
     have hxl := hrlt x hx
@@ -815,7 +804,7 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
   have hu1 : m1.used ≤ 2 ^ κ := foldlM_inv _ (fun m ↦ m.used ≤ 2 ^ κ) _
     (fun m x m' hx hm h ↦ by
       rw [Mem.put_used h]
-      have hx1 : x.1 ∈ (kWrites s.fp out f output).map (·.1) := List.mem_map_of_mem hx
+      have hx1 : x.1 ∈ (kWrites s.fp out f (keccakF1600 input)).map (·.1) := List.mem_map_of_mem hx
       rw [kWrites_fst] at hx1
       obtain ⟨k, hk', hkx⟩ := List.mem_map.mp hx1
       have := houtU k (List.mem_range.mp hk')
@@ -824,7 +813,7 @@ theorem keccak_keeps (hκ : κ ≤ 28) (hk : Keeps (2 ^ κ) a s) (hwf : s.mem.WF
   · rw [foldl_ensure_written]
     rcases hc' with hc' | ⟨k, hk', rfl⟩
     · exact Mem.written_mono hle1 (hk.w c hc')
-    · have hmem : s.fp + (out + k) ∈ (kWrites s.fp out f output).map (·.1) := by
+    · have hmem : s.fp + (out + k) ∈ (kWrites s.fp out f (keccakF1600 input)).map (·.1) := by
         rw [kWrites_fst]; exact List.mem_map.mpr ⟨k, List.mem_range.mpr hk', rfl⟩
       obtain ⟨x, hx, hx1⟩ := List.mem_map.mp hmem
       have := hputs x hx

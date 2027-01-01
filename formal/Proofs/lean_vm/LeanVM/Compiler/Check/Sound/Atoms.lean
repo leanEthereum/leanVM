@@ -53,8 +53,8 @@ def OpRel : LOp → Prop
   | .mul a b c => wd Γ.L fp c = wd Γ.L fp a * wd Γ.L fp b
   | .deref p off o => LoadSem Γ fp p off o
   | .jump z a b => wd Γ.L fp z = 0 → IsInK (wd Γ.L fp a) ∧ IsInK (wd Γ.L fp b)
-  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl =>
-      Holds Γ.L fp (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl)
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl =>
+      Holds Γ.L fp (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl)
   | _ => True
 
 end
@@ -379,14 +379,14 @@ theorem miOp_ok {f : Facts} {m : Mi} {o : LOp} (h : miOp F f m o = true) (hf : O
   | kec ins outs fl =>
     simp only [miOp] at h
     split at h
-    · next o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl' =>
+    · next o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl' =>
       simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
       obtain ⟨rfl, hins, hlen, houts⟩ := h
       obtain ⟨ws, os, hwl, hol, hrd, hwr, hrel⟩ := keccakHolds_of_holds Γ.L ho
       rw [← keccakIns_eq] at hins
       have hi := cellsAre_ok hP hf hins
       have hil := (forall₂_getElem hi).1
-      have hl13 : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap).length = 13 := by simp [keccakIns]
+      have hl13 : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9).length = 13 := by simp [keccakIns]
       have hws : ws = ins.map (valP Γ.L fp G) := by
         refine list_eq_of_getD (by simp [hwl, hil, hl13]) fun c hc => ?_
         rw [hwl] at hc

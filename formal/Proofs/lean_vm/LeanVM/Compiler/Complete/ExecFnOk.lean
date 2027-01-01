@@ -100,7 +100,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     obtain ⟨s1, -, s3⟩ := hsm
     rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s3 hoff.2.2 h3]
     exact .slot
-  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
       LeanVM.Prover.Exec.OpOf] at h
     simp only [resolveOp, offsetsOkB, List.all_cons, List.all_nil, Bool.and_eq_true, decide_eq_true_eq,
@@ -108,31 +108,31 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, hcap, ho⟩ := hoff
     obtain ⟨rfl, hout, l, rfl, hl⟩ := h
     obtain ⟨s1, s2⟩ := hsm
-    have hoff : ∀ c < 13, keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c < 2 ^ 28 := fun c hc => by
+    have hoff : ∀ c < 13, keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c < 2 ^ 28 := fun c hc => by
       unfold keccakInOff
       split_ifs <;> omega
     -- The decoded read offsets are the instruction's, `keccakInOff … c` for each read word `c`.
-    have hl' : l = keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap := by
+    have hl' : l = keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 := by
       have hlen : l.length = 13 := by rw [← hl.length_eq, List.length_finRange]
       refine List.ext_getElem (by rw [hlen]; simp [keccakIns]) fun c h1 h2 ↦ ?_
       have hc : c < 13 := by omega
       have hR := hl.get (show c < (List.finRange 13).length by simp; omega) h1
       simp only [List.get_eq_getElem, List.getElem_finRange] at hR
-      have he : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap)[c]'h2 =
-          keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c := by
+      have he : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9)[c]'h2 =
+          keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c := by
         simp [keccakIns]
       rw [he]
       refine gpow_eq_op (s1 _ (by simp)) (hoff c hc) ?_
       simp only [Fin.cast_mk] at hR
       rw [hR]
-      exact keccakInputCellOffset_gpow o0 o1 o2 o3 o4 o5 o6 o7 o8 cap ⟨c, hc⟩
+      exact keccakInputCellOffset_gpow o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 ⟨c, hc⟩
     rw [gpow_eq_op s2 ho hout]
     subst hl'
     refine .keccak fun c => ?_
-    have he : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap).toArray.getD c.val 0 =
-        keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.val := by
-      have hlen : c.val < (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap).length := by simp [keccakIns]
-      rw [← keccakIns_getD o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.isLt, List.getD_eq_getElem?_getD,
+    have he : (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9).toArray.getD c.val 0 =
+        keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c.val := by
+      have hlen : c.val < (keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 o9).length := by simp [keccakIns]
+      rw [← keccakIns_getD o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c.isLt, List.getD_eq_getElem?_getD,
         List.getElem?_eq_getElem hlen]
       simp [Array.getD, hlen]
     rw [he]

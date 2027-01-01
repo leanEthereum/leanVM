@@ -190,15 +190,15 @@ theorem decodable_of_offsets {ins : OffsetInstruction} (h : offsetsOkB ins = tru
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
     exact ⟨⟨a, lt_maxCells h.1, rfl⟩, ⟨b, lt_maxCells h.2.1, rfl⟩, ⟨c, lt_maxCells h.2.2, rfl⟩⟩
-  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out f =>
+  | keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
     simp only [offsetsOkB, List.all_cons, List.all_nil, Bool.and_eq_true, decide_eq_true_eq, and_true,
       two_pow_28] at h
     obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, hc, ho⟩ := h
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
     rw [LeanVM.Prover.Exec.maxCells_eq]
-    refine ⟨fun c => ⟨keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c.val, ?_,
-      (keccakInputCellOffset_gpow o0 o1 o2 o3 o4 o5 o6 o7 o8 cap c).symm⟩, ⟨out, by omega, rfl⟩⟩
+    refine ⟨fun c => ⟨keccakInOff o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c.val, ?_,
+      (keccakInputCellOffset_gpow o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 c).symm⟩, ⟨out, by omega, rfl⟩⟩
     have := c.isLt
     unfold keccakInOff
     split_ifs <;> omega

@@ -22,9 +22,9 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The cells of a Keccak state
 
-A cell is a word that holds sixteen bytes, its limb `0` then its limb `1` (`cellBytes`; the Rust's `pack_16_bytes`),
-its limb `2` zero: the words of layouts `0` and `1` (`cellLayout`) but one, a half word of eight bytes, word `8` of
-layout `0` and word `0` of the odd one. Lane `l` of a state is limb `laneLimbIdx odd l` of cell
+A cell is a word that holds sixteen bytes, its limb `0` then its limb `1` (`cellBytes`; the Rust's `bytes_word`),
+its limb `2` zero: the words of layouts `0` and `1` (`cellLayout`) but one, which holds eight bytes (`halfCell`), word
+`8` of layout `0` and word `0` of layout `1`. Lane `l` of a state is limb `laneLimbIdx odd l` of cell
 `laneCellIdx odd l` (`stateOfCells`, `cellsOfState`, `cellLanes`).
 
 The guest reads block `k` of a message from its cell `17k/2` in the layout of `k`'s parity: a block of `136` bytes is
@@ -51,7 +51,7 @@ open LeanVM.Core.Value.KeccakEval
 /-! ## Bytes of cells -/
 
 /-- The sixteen bytes a cell holds: its limb `0`, then its limb `1`, little-endian
-(`pack_16_bytes`, `crates/aggregation/src/cells.rs`). -/
+(`bytes_word`, `crates/aggregation/src/cells.rs`). -/
 def cellBytes (c : E) : List UInt8 := K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)
 
 /-- The bytes of a run of cells, in order. -/
@@ -141,7 +141,7 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
 
 /-! ## Lanes in the two layouts -/
 
-/-- The layout of `16`-byte cells, even or odd. -/
+/-- The layout of `16`-byte cells that the blocks of one parity take: layout `0` for even blocks, `1` for odd ones. -/
 def cellLayout (odd : Bool) : KeccakInputLayout := if odd then 1 else 0
 
 /-- The cell holding lane `l` in the layout `odd`. -/
@@ -395,10 +395,11 @@ theorem wordOfBytes_cell (S : KeccakState) {c : ℕ} (hc : c < 8) :
   simp only [cellLayout, Bool.false_eq_true, ↓reduceIte, KeccakInputLayout.range_0 c (by omega),
     show min (16 * c + 16) 136 = 16 * c + 16 by omega]
 
-/-- The half word of a layout of cells: word `8` of the even one, word `0` of the odd one. -/
+/-- The word of a layout of cells that holds eight bytes: word `8` in layout `0`, word `0` in layout `1`. -/
 def halfCell (odd : Bool) : Fin 13 := if odd then 0 else 8
 
-/-- The words are as a layout of cells says when their limbs `2` are zero, and the half word's limb `1`. -/
+/-- The words are as a layout of cells says when their limbs `2` are zero, and limb `1` of the one
+that holds eight bytes. -/
 theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} :
     ReadsHold (cellLayout odd) cells ↔ TopsZero cells ∧ (cells (halfCell odd)).limb 1 = 0 := by
   have hs : ∀ odd : Bool, ∀ c : Fin 13, (cellLayout odd).size c = if c = halfCell odd then 8 else 16 := by decide
@@ -417,7 +418,7 @@ theorem readsHold_cells {odd : Bool} {cells : Fin 13 → E} :
   exact ⟨fun h ↦ ⟨fun c ↦ (h c).1, (h _).2 rfl⟩, fun h c ↦ ⟨h.1 c, fun _ ↦ h.2⟩⟩
 
 /-- **A `KECCAK`'s input in either layout of cells** is the state its thirteen cells hold, when their limbs `2` are
-zero, and the half word's limb `1`. -/
+zero, and limb `1` of the one that holds eight bytes. -/
 theorem keccakInput_cells {odd : Bool} {cells : Fin 13 → E} {input : KeccakState} :
     keccakInput (cellLayout odd) cells = some input ↔
       (TopsZero cells ∧ (cells (halfCell odd)).limb 1 = 0) ∧ input = stateOfCells cells odd := by
