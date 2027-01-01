@@ -61,14 +61,14 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 
 An estimate of the memory one aggregation adds, in GiB: `1` plus each input's cost. Measure your own setup, and leave a margin.
 
-| rate | per 1,000 leanXMSS | per 1,000 leanSPHINCS | per child | per leanPCS opening proof | per blob |
-| --- | --- | --- | --- | --- | --- |
-| 1/2 | 1.7 | 11 | 0.45 | 0.31 | 0.12 |
-| 1/4 | 2.2 | 13 | 0.89 | 0.45 | 0.19 |
-| 1/8 | 3.1 | 20 | 1.1 | 0.72 | 0.29 |
-| 1/16 | 4.8 | 29 | 2.2 | 1.3 | 0.5 |
+| rate | per 1,000 leanXMSS | per 1,000 leanSPHINCS | per child | per 1,000 claims children carry | per leanPCS opening proof | per blob |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1/2 | 1.7 | 11 | 0.45 | 0.05 | 0.61 | 0.12 |
+| 1/4 | 2.2 | 13 | 0.89 | 0.04 | 0.8 | 0.19 |
+| 1/8 | 3.1 | 20 | 1.1 | 0.06 | 1.2 | 0.29 |
+| 1/16 | 4.8 | 29 | 2.2 | 0.1 | 2.3 | 0.5 |
 
-Measured peaks were 0.5 to 2 times the estimate (Intel Xeon 6787P, 8 threads). A leanPCS commitment to `2^n` words holds at most `24 * 2^n` bytes until it opens. `set_low_memory(true)` lowers some peaks of about 4 to 8 GiB, by about half.
+A leanPCS opening proof costs the most for the largest polynomials; one of `2^16` words costs about half. Measured peaks were 0.5 to 2 times the estimate (Intel Xeon 6787P, 8 threads). A leanPCS commitment to `2^n` words holds at most `24 * 2^n` bytes until it opens. `set_low_memory(true)` lowers some peaks of about 4 to 8 GiB, by about half.
 
 ## leanPCS
 
