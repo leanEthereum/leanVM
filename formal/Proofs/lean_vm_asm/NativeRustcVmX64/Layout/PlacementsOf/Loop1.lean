@@ -141,7 +141,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
   have hb1 : B m0 0 st1.data := Bd.entry_frame hF.stack (by decide) hwf0 hm1 hpro slots_le slots_cs
     b0_mem
   have hrdi1 : reg st1.data .rdi = off (fb m0) 800 := (hm1.regs .rdi _ h7).trans (eval_ptr0 800)
-  have hrdx1 : (reg st1.data .rdx).toNat = 784 := by
+  have hrdx1 : (reg st1.data .rdx).toNat = lit% (8 * stackedCount) := by
     show (st1.data.regs.get64 .rdx).toNat = _; rw [hm1.regs .rdx _ h2]; rfl
   refine call_then hpc1 hms (memset_pre hF hb1 hrdi1 hrdx1 (by omega) (by omega))
     fun st2 hpc2 hrsp2 hpost2 ↦ ?_
@@ -162,7 +162,7 @@ theorem entry (hp : Placed code k) (hms : Spec (label NativeRustcVmX64.Vm.Memset
     (fun _ _ ↦ rfl) (hpc2.trans rfl) hmCached fun st3 hm3 hpc3 ↦ ?_
   have hb3 := hb2.of_block0 hF.stack (by decide) hm3 hok1 slots_le
   have hrdi3 : reg st3.data .rdi = off (fb m0) 16 := (hm3.regs .rdi _ h17).trans (eval_ptr0 16)
-  have hrdx3 : (reg st3.data .rdx).toNat = 784 := by
+  have hrdx3 : (reg st3.data .rdx).toNat = lit% (8 * stackedCount) := by
     show (st3.data.regs.get64 .rdx).toNat = _; rw [hm3.regs .rdx _ h12']; rfl
   refine call_then hpc3 hms (memset_pre hF hb3 hrdi3 hrdx3 (by omega) (by omega))
     fun st4 hpc4 hrsp4 hpost4 ↦ ?_

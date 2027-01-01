@@ -13,7 +13,7 @@ namespace NativeRustcVmArm.Bus.VerifyBusBalance
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 open NativeRustcVmArm.Transcript (after)
-open NativeRustcVm.Bus (busBytecodePointOff busBytes busPointOff busScratchOff busTotalsOff)
+open NativeRustcVm.Bus (busBytecodePointOff busBytes busPointOff busScratchOff busTotalsOff maxBlocks)
 open NativeRustcVm.Layout (formBufBytes)
 
 @[expose] public section
@@ -133,7 +133,7 @@ theorem cert54 : a54.sp = .ptr 0 0 ∧ FitsWrites a54 7088 = true ∧
       oneWords 5112 ++ oneWords 5136) := by decide +kernel
 
 theorem cert55 : a55.sp = .ptr 0 0 ∧ FitsWrites a55 64 = true ∧
-    RegValues a55 (accRegs 0 6840 232 .pushBlocks 52 ++ sideAtoms ++
+    RegValues a55 (accRegs 0 6840 232 .pushBlocks lit% maxBlocks ++ sideAtoms ++
       [(.X21, .reg .X21), (.X25, .ptr 0 3472), (.X26, .reg .X26), (.X29, .ptr 0 6872)]) ∧
     WordValues a55 0 (accFrontSlots 3472) := by decide +kernel
 
@@ -144,7 +144,7 @@ theorem cert57 : a57.sp = .ptr 0 0 ∧ FitsWrites a57 7088 = true ∧
       oneWords 5088 ++ copyWords 5112 7016 ++ copyWords 5136 7040) := by decide +kernel
 
 theorem cert58 : a58.sp = .ptr 0 0 ∧ FitsWrites a58 64 = true ∧
-    RegValues a58 (accRegs 1 6840 1152 .pullBlocks 52 ++ sideAtoms) ∧
+    RegValues a58 (accRegs 1 6840 1152 .pullBlocks lit% maxBlocks ++ sideAtoms) ∧
     WordValues a58 0 (accFrontSlots 3496) := by decide +kernel
 
 theorem cert60 : a60.sp = .ptr 0 0 ∧ FitsWrites a60 7088 = true ∧

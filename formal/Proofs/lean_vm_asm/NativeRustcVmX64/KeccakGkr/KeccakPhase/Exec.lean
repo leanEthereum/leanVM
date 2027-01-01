@@ -17,7 +17,7 @@ The 48 bytes below entry RSP include the callee's return address and two stack a
 namespace NativeRustcVmX64.KeccakGkr.KeccakPhase
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.KeccakPhase NativeRustcVmX64.Transcript
-open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes valuesOff)
+open NativeRustcVm.Tables (tableEvalBytes tableEvalsBytes valuesOff widthCap)
 
 @[expose] public section
 
@@ -63,7 +63,8 @@ theorem ok_b0 :
     S.reg .rdi = some (.reg .rdi) ∧ S.reg .rsi = some (.reg .rsi) ∧
     S.reg .rdx = some (slicePtrS pointLenS 30 26608) ∧
     S.reg .rcx = some (.ite (.not (.cmp .ult .W64 pointLenS (.lit 31))) (.lit 0) pointLenS) ∧
-    S.reg .r8 = some (slicePtrS valuesLenS 191 27336) ∧ S.reg .r9 = some (sliceLenS valuesLenS 191) ∧
+    S.reg .r8 = some (slicePtrS valuesLenS lit% widthCap 27336) ∧ S.reg .r9 =
+      some (sliceLenS valuesLenS lit% widthCap) ∧
     (∀ i < 8, findWrite 0 (8 + i) S.mem = some (.reg .rcx, i)) ∧
     (∀ i < 8, findWrite 0 (16 + i) S.mem = some (.reg .r8, i)) := by
   decide +kernel

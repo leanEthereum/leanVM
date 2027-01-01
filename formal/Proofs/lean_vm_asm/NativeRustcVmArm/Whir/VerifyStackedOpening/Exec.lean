@@ -19,7 +19,7 @@ it touches: the 608-byte frame below SP (region 0 where present), the claims' co
 namespace NativeRustcVmArm.Whir.VerifyStackedOpening
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyStackedOpening
-open NativeRustcVm.Layout (layoutBytes)
+open NativeRustcVm.Layout (layoutBytes columnCountW)
 
 @[expose] public section
 
@@ -31,9 +31,11 @@ def entryS : SState := init [(608, true), (8, false)] (.ptr 0 608) [(.X5, .ptr 1
 /-- Registers only. -/
 def regS : SState := init [] .sp
 /-- `b2`: the layout at X9 − 128, a column below `262` in X12. -/
-def placeS : SState := init [(lit% layoutBytes, false)] .sp [(.X9, .ptr 0 128)] [] [(t3 .X12, 784)]
+def placeS : SState := init [(lit% layoutBytes, false)] .sp [(.X9, .ptr 0 128)] []
+    [(t3 .X12, lit% (3 * columnCountW - 2))]
 /-- `b23`: the layout at X22 − 128, a column below `262` in X8. -/
-def place2S : SState := init [(lit% layoutBytes, false)] .sp [(.X22, .ptr 0 128)] [] [(t3 .X8, 784)]
+def place2S : SState := init [(lit% layoutBytes, false)] .sp [(.X22, .ptr 0 128)] []
+    [(t3 .X8, lit% (3 * columnCountW - 2))]
 /-- `b3`: the claim at X10. -/
 def claimS : SState := init [(904, false)] .sp [(.X10, .ptr 0 0)]
 /-- `b22`: the claim at X28. -/

@@ -65,11 +65,11 @@ structure Filled (m0 : MachineData) (n : Nat) (st : MachineData) : Prop where
   fr : Frame m0 2160 2160 slots (fun _ ↦ False) st
   x19 : st.regs.X19 = m0.regs.X0
   x23 : st.regs.X23.toBitVec = fb m0
-  x10 : st.regs.X10 = κ m0 261
+  x10 : st.regs.X10 = κ m0 lit% (columnCountW - 1)
   cols : ∀ c < n, WordAt st.dmem (fb m0 + BitVec.ofNat 64 (8 * c)) (κ m0 c)
 
 /-- The `KECCAK` table's columns have its height. -/
-theorem κ_keccak (m0 : MachineData) {c : Nat} (hc : 71 ≤ c) : κ m0 c = κ m0 261 := by
+theorem κ_keccak (m0 : MachineData) {c : Nat} (hc : 71 ≤ c) : κ m0 c = κ m0 lit% (columnCountW - 1) := by
   unfold κ
   rw [kapF_keccak _ _ _ hc, kapF_keccak _ _ _ (by decide)]
 

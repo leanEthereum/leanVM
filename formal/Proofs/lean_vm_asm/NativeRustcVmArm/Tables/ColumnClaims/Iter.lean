@@ -37,10 +37,10 @@ private theorem guard_false {m : MachineData} {rs : List (BitVec 64 × Nat)} {c 
       (by show (m.regs.getXReg R.c).toNat - c = j; omega)
   simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, CmpOp.apply, low_W64,
     BitVec.ult, Bus.beq_toNat, hsub, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt (show 261 - c < 2 ^ 64 by omega)]
-  by_cases he : j = 261 - c
+    Nat.mod_eq_of_lt (show lit% (columnCountW - 1) - c < 2 ^ 64 by omega)]
+  by_cases he : j = lit% (columnCountW - 1) - c
   · simp [he]
-  · simp [he, show j < 261 - c by omega]
+  · simp [he, show j < lit% (columnCountW - 1) - c by omega]
 
 omit [Host] in
 private theorem flag_length : (NativeRustcVm.Data.Item.keccakVirtual).bytes.length = lit% columnCountW := by
@@ -176,9 +176,9 @@ private theorem advance (L : LB k R i js je) (hpre : TableColumnClaimsPre ev cs 
     simp only [Sym.eval, Env.ofMachine_regs]
     rw [hr _ (by simp), add_lit _ _ (by
       rw [UInt64.toNat_toBitVec, h.c]; have := base_le i
-      have : (valsOf ev i).size ≤ 191 := vals_le hpre.2.2.1 hi
+      have : (valsOf ev i).size ≤ lit% widthCap := vals_le hpre.2.2.1 hi
       omega), UInt64.toNat_toBitVec, h.c, Nat.add_assoc]
-  have hv : (valsOf ev i).size ≤ 191 := vals_le hpre.2.2.1 hi
+  have hv : (valsOf ev i).size ≤ lit% widthCap := vals_le hpre.2.2.1 hi
   have hend : (atEnd R).eval (Env.ofMachine m [(base m0 80, 80)]) =
       decide (j + 1 = (valsOf ev i).size) := by
     simp only [SBool.eval, Sym.eval, Env.ofMachine_regs, CmpOp.apply, low_W64]
@@ -228,7 +228,7 @@ private theorem push (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumn
   have hpre' := hpre
   obtain ⟨hS, hin, hev, hcR, hcO, -, -, -⟩ := hpre'
   have hpl := pt_le hev hi
-  have hvl : (valsOf ev i).size ≤ 191 := vals_le hev hi
+  have hvl : (valsOf ev i).size ≤ lit% widthCap := vals_le hev hi
   have hinP := ReadIn.sub hin (o := lit% tableEvalBytes * i + 8) (k := 24 * (ptOf ev i).size)
     (by rw [tableEvalsBytes_eq]; omega) (by rw [tableEvalsBytes_eq]; omega)
   have hinV := ReadIn.sub hin (o := lit% tableEvalBytes * i + 736 + 24 * j) (k := 24)
@@ -320,7 +320,7 @@ theorem loop (hpush : PushSpec) (L : LB k R i js je) (hpre : TableColumnClaimsPr
     intro j m hlen hj h
     have hc : globalColumnBasesW.getD i 0 + j < lit% columnCountW := by
       have := base_le i
-      have : (valsOf ev i).size ≤ 191 := vals_le hpre.2.2.1 hi
+      have : (valsOf ev i).size ≤ lit% widthCap := vals_le hpre.2.2.1 hi
       omega
     refine scan L hpre h hc (fun st hh ↦ flag L hpre hh hc ?_ ?_)
     · intro st' hh' hn

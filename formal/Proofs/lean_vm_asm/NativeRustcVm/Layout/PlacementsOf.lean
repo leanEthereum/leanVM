@@ -36,13 +36,13 @@ theorem below_succ (c : Nat) :
 
 theorem below_all : below lit% columnCountW = blockList := rfl
 
-theorem below_length_le {c : Nat} (hc : c ≤ lit% columnCountW) : (below c).length ≤ 98 := by
+theorem below_length_le {c : Nat} (hc : c ≤ lit% columnCountW) : (below c).length ≤ lit% stackedCount := by
   rw [← blockList_length, ← below_all]
   exact ((List.range_sublist.mpr hc).filter _).length_le
 
 /-- A stacked column has a free slot after the previously gathered columns. -/
 theorem below_length_lt {c : Nat} (hc : c < lit% columnCountW) (hb : isBlockF c = true) :
-    (below c).length < 98 := by
+    (below c).length < lit% stackedCount := by
   have h := below_length_le (c := c + 1) (by omega)
   simp only [below_succ, hb, ↓reduceIte, List.length_append, List.length_singleton] at h
   omega
@@ -138,25 +138,25 @@ theorem placed_eq (κ : Nat → Nat) :
 /-- The sizes `2^κ` of the first `j` stacked columns. -/
 @[expose] def psum (κ : Nat → Nat) (j : Nat) : Nat := ((blockList.take j).map fun c ↦ 2 ^ κ c).sum
 
-theorem psum_succ (κ : Nat → Nat) {j : Nat} (hj : j < 98) :
+theorem psum_succ (κ : Nat → Nat) {j : Nat} (hj : j < lit% stackedCount) :
     psum κ (j + 1) = psum κ j + 2 ^ κ (blockList[j]'(by rw [blockList_length]; exact hj)) := by
   unfold psum
   rw [List.take_add_one, List.getElem?_eq_getElem (by rw [blockList_length]; exact hj)]
   simp only [Option.toList_some, List.map_append, List.sum_append, List.map_cons, List.map_nil,
     List.sum_cons, List.sum_nil, Nat.add_zero]
 
-theorem psum_all (κ : Nat → Nat) : psum κ 98 = sumF κ 0 := by
+theorem psum_all (κ : Nat → Nat) : psum κ lit% stackedCount = sumF κ 0 := by
   rw [← placed_eq]
   unfold psum
-  rw [show 98 = blockList.length from blockList_length.symm, List.take_length]
+  rw [show lit% stackedCount = blockList.length from blockList_length.symm, List.take_length]
 
 theorem psum_le (κ : Nat → Nat) (j : Nat) : psum κ j ≤ sumF κ 0 := by
   rw [← psum_all]
   unfold psum
   have h := congrArg (fun l ↦ (l.map fun c ↦ 2 ^ κ c).sum) (List.take_append_drop j blockList)
   simp only [List.map_append, List.sum_append] at h
-  rw [show blockList.take 98 = blockList from by
-    rw [show 98 = blockList.length from blockList_length.symm, List.take_length]]
+  rw [show blockList.take lit% stackedCount = blockList from by
+    rw [show lit% stackedCount = blockList.length from blockList_length.symm, List.take_length]]
   omega
 
 /-- **The committed lanes**: the stacked columns' sizes, rounded up to a lane of `2^(stackLog - 6)`

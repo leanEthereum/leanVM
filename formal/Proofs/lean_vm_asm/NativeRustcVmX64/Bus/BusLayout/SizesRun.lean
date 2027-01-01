@@ -64,7 +64,7 @@ theorem eq_lit_eval [Labels] {env : Env} {x c : Nat} (hc : c < 2 ^ 64)
   simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64]
   exact beq_of_toNat hx (toNat_ofNat_lt hc)
 
-theorem and62_eval {x : BitVec 64} (h : x.toNat = 45 ∨ x.toNat = 52) :
+theorem and62_eval {x : BitVec 64} (h : x.toNat = 45 ∨ x.toNat = lit% maxBlocks) :
     BinOp.and.apply .W32 (UnOp.trunc.apply .W32 x) (BitVec.ofNat 64 62) =
       BitVec.ofNat 64 (2 * (x.toNat / 2)) := by
   apply BitVec.eq_of_toNat_eq
@@ -124,7 +124,7 @@ theorem from_b6 (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data
   have hnf3 : nf m0 ≤ 4 := hpre.2.1
   have hblLen := hpre.2.2.2.2.1
   have hbl2 : 2 ≤ bl.length := by omega
-  have hmb : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hmb : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   have hnb : (reg m0 .r8).toNat = bl.length := hpre.2.2.2.2.2.2.1
   have hrsp := hst.1
   have htop := hst.2.1

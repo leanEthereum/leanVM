@@ -39,7 +39,7 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
   have gc := hm1.regs .X23 _ rfl
   have g19' := hm1.regs .X19 _ rfl
   sym_simp at g0 g2 g19 g20 gc g19'
-  refine memset_call hms hF hpc1 hb1 (o := 0) (n := 784) (by omega)
+  refine memset_call hms hF hpc1 hb1 (o := 0) (n := lit% (8 * stackedCount)) (by omega)
     (by rw [show st1.data.regs.X0 = st1.data.regs.getXReg .X0 from rfl, g0]; rfl)
     (by show (st1.data.regs.getXReg .X2).toBitVec.toNat = _; rw [g2]; rfl)
     fun st2 hpc2 hb2 hsv2 _ ↦ ?_
@@ -51,7 +51,7 @@ theorem entry (hp : Placed code k) (hms : Spec (Labels.label NativeRustcVmArm.Vm
   have gs := hm3.regs .X25 _ rfl
   sym_simp at g0' g2' gs
   have hsp2 : st2.data.regs.SP.toBitVec = fb m0 := hb2.sp
-  refine memset_call hms hF hpc3 hb3 (o := 784) (n := 784) (by omega)
+  refine memset_call hms hF hpc3 hb3 (o := lit% (8 * stackedCount)) (n := lit% (8 * stackedCount)) (by omega)
     (by
       rw [show st3.data.regs.X0 = st3.data.regs.getXReg .X0 from rfl, g0']
       show st2.data.regs.SP.toBitVec + _ = _

@@ -165,7 +165,7 @@ theorem tableAt (h : TableColumnClaimsPre ev cs m0) {t : Nat} (ht : t < 6) :
 theorem plen_le (h : TableColumnClaimsPre ev cs m0) {t : Nat} (ht : t < 6) : plen ev t ≤ 30 :=
   (tableAt h ht).1.1
 
-theorem cnt_le (h : TableColumnClaimsPre ev cs m0) {t : Nat} (ht : t < 6) : cnt ev t ≤ 191 :=
+theorem cnt_le (h : TableColumnClaimsPre ev cs m0) {t : Nat} (ht : t < 6) : cnt ev t ≤ lit% widthCap :=
   (tableAt h ht).2.1
 
 /-- The evaluations' bytes in a body: the entry's. -/

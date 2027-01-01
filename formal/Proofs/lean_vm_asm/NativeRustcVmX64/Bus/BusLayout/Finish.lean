@@ -64,7 +64,7 @@ theorem built [Labels] {d : DataMem} {L : LayoutW} {bl : List NativeRustcVm.Data
     BusLayoutWAt d (off (fb m0) 8)
       (busLayout (fws m0) (bl.map (blockW L.tableLogHeights rows)).toArray) := by
   have hnf : nf m0 ≤ 4 := hpre.2.1
-  have hbl : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hbl : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [busLayout_depth]; exact pre_depth_lt hpre
   · rw [busLayout_depth]; exact hp.depth
@@ -96,7 +96,7 @@ theorem built [Labels] {d : DataMem} {L : LayoutW} {bl : List NativeRustcVm.Data
 /-- Words of the frame kept where memory changed only at `[0, 8)` and `[16, 24)`. -/
 theorem part_keep16 {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     {d d' : DataMem} {i : Nat} (hst : StackOk m0 busLayoutStack) (hnf : nf m0 ≤ 4)
-    (hbl : bl.length ≤ 52) (hi : i ≤ nf m0 + bl.length) (h : Part d L bl m0 i)
+    (hbl : bl.length ≤ lit% maxBlocks) (hi : i ≤ nf m0 + bl.length) (h : Part d L bl m0 i)
     (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (off (fb m0) 0) 8 q ∨
       NativeRustcVm.InRange (off (fb m0) 16) 8 q)) : Part d' L bl m0 i := by
   have hN : 1872 ≤ busLayoutStack := by decide
@@ -132,7 +132,7 @@ theorem finish (hp : Placed code k)
   have hst := hpre.1
   have hN : 1872 ≤ busLayoutStack := by decide
   have hnf3 : nf m0 ≤ 4 := hpre.2.1
-  have hmb : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hmb : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   have hrsp := hst.1
   have htop := hst.2.1
   have hbase : (fb m0).toNat = (rspOf m0).toNat - 1872 := stackBelow_toNat (by omega)

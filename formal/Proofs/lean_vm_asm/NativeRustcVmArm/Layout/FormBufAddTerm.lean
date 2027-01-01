@@ -192,7 +192,7 @@ theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddT
   exact ⟨hs, hf, ht, hB.1, hB.2, hbo, hP.1, hP.2, hpo, hC.1, hC.2, hco, hbp, hbc⟩
 
 theorem Facts.size_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    f.size ≤ 677 := h.form.len_le
+    f.size ≤ lit% formCap := h.form.len_le
 
 theorem Facts.deg_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     t.cols.size ≤ 2 := h.term.degree_le
@@ -307,7 +307,7 @@ private theorem half_write [Labels] {m st : MachineData} {fb u : BitVec 64} {S :
 /-- A new monomial: copy the packed coefficient without assuming anything about padding bytes. -/
 theorem push (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset)) (hc : Ctx m0 st.data)
-    (hlt : f.size < 677) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols)
+    (hlt : f.size < lit% formCap) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols)
     (h19 : st.data.regs.X19 = f.size.toUInt64)
     (h20 : st.data.regs.X20.toBitVec = bb m0 + BitVec.ofNat 64 (8 + 32 * f.size))
     (h21 : st.data.regs.X21 = t.cols.size.toUInt64) : Eventually (step1 Host.exe) (Post f t m0) st := by
@@ -494,7 +494,7 @@ theorem push (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.
 
 /-- A missing monomial in a full buffer cannot be appended. -/
 theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} {st : MachineState}
-    (hF : Facts f t m0) (hpc : st.pc = Host.addrOf (k + b11Offset)) (hc : Ctx m0 st.data) (hn : f.size = 677)
+    (hF : Facts f t m0) (hpc : st.pc = Host.addrOf (k + b11Offset)) (hc : Ctx m0 st.data) (hn : f.size = lit% formCap)
     (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) : Eventually (step1 Host.exe) (Post f t m0) st := by
   obtain ⟨hwf, hm⟩ := frame_match hF hc.frame
   obtain ⟨hres, hmem⟩ := after_eq run_b11 ▸ b11_restores
@@ -642,7 +642,7 @@ theorem next (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.
     rw [e8, ofNat_beq (w := 64) (by omega) (by omega)] at hpc3
     obtain ⟨hpa', hpb'⟩ := Arrays.pc_cond hpc3
     have hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols := fun j hj ↦ hN.ne j (by omega)
-    by_cases hfull : f.size = 677
+    by_cases hfull : f.size = lit% formCap
     · refine Eventually.mono (full hp hF (pc_of (hpb' (by simpa using hfull)) rfl) hc2 hfull hne)
         fun _ h ↦ Or.inl h
     · refine Eventually.mono (push hp hmc hF ((hpa' (by simpa using hfull)).trans

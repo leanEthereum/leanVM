@@ -160,12 +160,12 @@ theorem Ok.col {st : MachineData} {o : Nat} (hok : Ok m0 st o) {i : Nat} (hi : i
 
 /-- **Claim `i` counted**, by its column and its placement's `present` word. -/
 theorem Ok.bit_eq {st : MachineData} {o : Nat} (hok : Ok m0 st o) {i : Nat} (hi : i < cs.size) :
-    bitAt layout cs i = if cs[i].column ≤ 261 then
+    bitAt layout cs i = if cs[i].column ≤ lit% (columnCountW - 1) then
       (if NativeRustcVm.wordOf st.dmem (off (layA m0) (128 + 24 * cs[i].column)) = 0 then 0 else 1)
       else 0 := by
   rw [bitAt_eq hi, onStack_isSome (hok.lay h)]
   change (if (decide (cs[i].column < lit% columnCountW) && _) = true then 1 else 0) = _
-  by_cases hc : cs[i].column ≤ 261
+  by_cases hc : cs[i].column ≤ lit% (columnCountW - 1)
   · have : cs[i].column < lit% columnCountW := by omega
     simp only [this, decide_true, Bool.true_and, hc, ↓reduceIte]
     by_cases hw : NativeRustcVm.wordOf st.dmem (off (layA m0) (128 + 24 * cs[i].column)) = 0
@@ -218,7 +218,7 @@ theorem Ok.col_eval {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j e i : Nat
   exact u64n hc
 
 /-- A placement's `present` word. -/
-theorem Ok.place_load {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j c : Nat} (hc : c ≤ 261)
+theorem Ok.place_load {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j c : Nat} (hc : c ≤ lit% (columnCountW - 1))
     (ret : BitVec 64) :
     (cntEnv m0 st j ret).load 1 (128 + 24 * c) 8 =
       (NativeRustcVm.wordOf st.dmem (off (layA m0) (128 + 24 * c))).toBitVec := by
@@ -229,7 +229,7 @@ theorem Ok.place_load {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j c : Nat
 
 /-- **The `present` bit** `setne` leaves for claim `i`, its column (at most `261`) in `X`. -/
 theorem Ok.bit_val {st : MachineData} {o : Nat} (hok : Ok m0 st o) {j i : Nat} (hi : i < cs.size)
-    (hc : cs[i].column ≤ 261) {ret : BitVec 64} (X : Sym)
+    (hc : cs[i].column ≤ lit% (columnCountW - 1)) {ret : BitVec 64} (X : Sym)
     (hX : (X.eval (cntEnv m0 st j ret)).toNat = cs[i].column) :
     ((Sym.bin .merge .W8 (.lit 0) (.ite (.not (.cmp .eq .W64
       (.loadx 1 128 (.bin .mul .W64 (t3 X) (.lit 8)) 8) (.lit 0))) (.lit 1) (.lit 0))).eval

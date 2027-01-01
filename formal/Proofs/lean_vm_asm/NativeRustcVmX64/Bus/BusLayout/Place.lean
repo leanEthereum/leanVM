@@ -54,7 +54,7 @@ theorem placementAt_keep {m0 : MachineData} {d d' : DataMem} {a n o : Nat} {p : 
 
 theorem part_keep {L : LayoutW} {bl : List NativeRustcVm.Data.Block} {m0 : MachineData}
     {d d' : DataMem} {i a n : Nat} (hst : StackOk m0 busLayoutStack)
-    (hnf : nf m0 ≤ 4) (hbl : bl.length ≤ 52) (hi : i ≤ nf m0 + bl.length)
+    (hnf : nf m0 ≤ 4) (hbl : bl.length ≤ lit% maxBlocks) (hi : i ≤ nf m0 + bl.length)
     (h : Part d L bl m0 i)
     (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (off (fb m0) a) n))
     (hd : 96 + 16 * (i - nf m0) ≤ a ∨ (min i (nf m0) = i ∧ 24 + 16 * i ≤ a ∧ a + n ≤ 88))
@@ -130,7 +130,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
   have hN : 1872 ≤ busLayoutStack := by decide
   have hn54 := pre_n hpre
   have hnf3 : nf m0 ≤ 4 := hpre.2.1
-  have hmb : bl.length ≤ 52 := hpre.2.2.2.2.2.1
+  have hmb : bl.length ≤ lit% maxBlocks := hpre.2.2.2.2.2.1
   have hrsp := hst.1
   have htop := hst.2.1
   have hbase : (fb m0).toNat = (rspOf m0).toNat - 1872 := stackBelow_toNat (by omega)
@@ -266,7 +266,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
           rw [← hm2.regs .r8 _ h8_2, show st2.data.regs.get64 .r8 = _ from e2_8]
           exact toNat_toUInt64' (by omega))
         (toNat_ofNat_lt (by decide))]
-      simp only [decide_eq_true (show t < 52 by omega), Bool.not_true]
+      simp only [decide_eq_true (show t < lit% maxBlocks by omega), Bool.not_true]
     rw [hc2] at hpc2
     simp only [Bool.false_eq_true, ↓reduceIte] at hpc2
     -- `b32`, first part: the placement written.

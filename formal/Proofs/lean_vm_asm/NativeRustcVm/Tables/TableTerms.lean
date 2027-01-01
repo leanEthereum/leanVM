@@ -61,7 +61,7 @@ theorem tw_width {i : Nat} (hi : i < 6) :
   rw [NativeVm.Math.Tables.tablesW_width hi]
   interval_cases i <;> decide +kernel
 
-theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ 191 := by
+theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ lit% widthCap := by
   rw [NativeVm.Math.Tables.tablesW_width hi]
   interval_cases i <;> decide
 
