@@ -131,7 +131,7 @@ theorem reader_proj {m : ℕ}
 
 theorem prodTab_facts (first : ℕ) (hf : first < 2) :
     (prodTab first).length = 47 ∧
-    spChain (vRun (ldV first) 5, pend0 first) (prodTab first) = some (capF first, pendF first) ∧
+    spChain (vRun (ldV first) 4, pend0 first) (prodTab first) = some (capF first, pendF first) ∧
     accOk (projOut.getD · 0) none 0 (prodTab first) = true ∧ accLast none (prodTab first) = some (accL first) ∧
     (prodT (.n v% "sp@1") (.n v% "cursor@1") (muB first)
       (prodTab first)).all isAtom = true ∧
@@ -193,7 +193,7 @@ from `s_run` is the state after, nothing waiting; at `first = 0` it sets the pad
 theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (capF first, pendF first))
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (sqT first) next kret) :
     s.squeeze.1 = σ (.n (layOff first + v% "s_t")) ∧ s.squeeze.2.pend = [] ∧
-      RunOf σ (vRun (layOff first + v% "s_run") 13) s.squeeze.2.state ∧
+      RunOf σ (vRun (layOff first + v% "s_run") 12) s.squeeze.2.state ∧
       (first = 0 → σ (.n (zeroV first)) = 0) ∧ next := by
   interval_cases first
   · simp only [sqT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, holdsList_append, holds_padRunT, permA,
@@ -245,7 +245,7 @@ theorem layerA_holds {first : ℕ}
       (layerSq (plainStart first S w) ((prodTab first).map fun p ↦ σ (.n p.a))).1 =
         σ (.n (layOff first + v% "s_t")) ∧
       (layerSq (plainStart first S w) ((prodTab first).map fun p ↦ σ (.n p.a))).2.pend = [] ∧
-      RunOf σ (vRun (layOff first + v% "s_run") 13)
+      RunOf σ (vRun (layOff first + v% "s_run") 12)
         (layerSq (plainStart first S w) ((prodTab first).map fun p ↦ σ (.n p.a))).2.state ∧
       (first = 0 → σ (.n (zeroV first)) = 0) ∧ next := by
   obtain ⟨hl, hch, hacc, hlast, hall, hld⟩ := prodTab_facts first hfirst
@@ -254,7 +254,7 @@ theorem layerA_holds {first : ℕ}
   obtain ⟨hcp, hmu, hR, h⟩ := headT_holds h
   have hs : (∀ p ∈ prodTab first, ∀ b, p.ld = some b →
       StLoadOk rd σ (.n v% "sp@1") b) →
-      SpOk σ (plainStart first S w) (vRun (ldV first) 5, pend0 first) := by
+      SpOk σ (plainStart first S w) (vRun (ldV first) 4, pend0 first) := by
     intro hL
     obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
     refine ⟨capV_of_load (hL p hp _ (by simpa using hpe)) htok, ?_⟩

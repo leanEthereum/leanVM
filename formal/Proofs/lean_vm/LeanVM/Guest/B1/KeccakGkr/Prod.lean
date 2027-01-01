@@ -21,9 +21,9 @@ import Mathlib.Tactic.IntervalCases
 # The product polynomial
 
 Position `k < 47` (`PPos`): the coefficient read into `a` (`cursor[k]`); with a full queue first
-the permutation of the waiting scalars (`kc`: its eight rate values, the first of the five
-capacity values it reads and the first of its thirteen outputs), the first one after the five loads
-of the state's cells `8..12` through the sponge's pointer (`ld`, `stLoadT`); the coefficient
+the permutation of the waiting scalars (`kc`: its eight rate values, the first of the four
+capacity values it reads and the first of its twelve outputs), the first one after the four loads
+of the state's cells `8..11` through the sponge's pointer (`ld`, `stLoadT`); the coefficient
 packed (`fs_pack` from `fb`), the product `r = reader·a` by its reader (the value `muB + rd`) and the running
 projection `acc = accPrev + r` (`prodPosT`). `prodPositions` computes them. `prodPos_facts` reads the facts off a
 position; `spChain_sound` follows the sponge through the positions (its capacity values and its waiting cells, `SpOk`).
@@ -52,15 +52,15 @@ structure PPos where
   deriving Inhabited
 
 /-- **The positions of the readers `rds`** from the value `a`, the cells `pend` waiting, the running sum at `acc`. A
-full queue (eight cells) is permuted first, on the five capacity values from `cb`, which the first permutation loads,
-into the thirteen values of its run. -/
+full queue (eight cells) is permuted first, on the four capacity values from `cb`, which the first permutation loads,
+into the twelve values of its run. -/
 def prodPositions : List ℕ → ℕ → List ℕ → Option ℕ → Option ℕ → List PPos
   | [], _, _, _, _ => []
   | rd :: rds, a, pend, cb, acc =>
     let full := pend.length == 8
     let ld := if full && cb.isNone then some (a + 1) else none
-    let o := if ld.isSome then a + 6 else a + 1
-    let fb := if full then o + 13 else a + 1
+    let o := if ld.isSome then a + 5 else a + 1
+    let fb := if full then o + 12 else a + 1
     let sum := if acc.isSome then fb + 9 else fb + 8
     ⟨a, ld, if full then some (pend, cb.getD (a + 1), o) else none, fb, rd, fb + 8, acc, sum⟩ ::
       prodPositions rds (sum + 1) ((if full then [] else pend) ++ [fb + 5, fb + 7])
@@ -73,7 +73,7 @@ def prodPosT (fs cur : V) (muB k : ℕ) (p : PPos) : List Stmt :=
       | some b => stLoadT fs b
       | none => []) ⧺
     (match p.kc with
-      | some (ins, cb, o) => [permA (ins.map .n ++ vRun cb 5) (vRun o 13)]
+      | some (ins, cb, o) => [permA (ins.map .n ++ vRun cb 4) (vRun o 12)]
       | none => []) ⧺
     fsPackT (.n p.a) p.fb dsObserve ⧺ [.atom (.mul (.n p.r) (.n (muB + p.rd)) (.n p.a))] ⧺
     (match p.accPrev with
@@ -101,7 +101,7 @@ theorem prodPos_facts {fs cur : V} {muB k : ℕ} {p : PPos}
     LoadHolds rd (σ cur) k (σ (.n p.a)) ∧
     (∀ b, p.ld = some b → StLoadOk rd σ fs b) ∧
     (∀ ins cb o, p.kc = some (ins, cb, o) →
-      (Atom.keccak (ins.map .n ++ vRun cb 5) (vRun o 13) fsFlags).Holds rd σ) ∧
+      (Atom.keccak (ins.map .n ++ vRun cb 4) (vRun o 12) fsFlags).Holds rd σ) ∧
     FsPackOk σ (.n p.a) p.fb dsObserve ∧
     σ (.n p.r) = σ (.n (muB + p.rd)) * σ (.n p.a) ∧
     (∀ q, p.accPrev = some q → σ (.n p.acc) = σ (.n q) + σ (.n p.r)) := by
@@ -160,13 +160,13 @@ def pendCellsV (pv : List (V × V)) : List V := pv.flatMap fun c ↦ [c.1, c.2]
 def cellsOfPos (p : PPos) : V × V := (.n (p.fb + 5), .n (p.fb + 7))
 
 /-- One position on the guest's sponge (its capacity values, its waiting cells): with a full
-queue, the permutation of the waiting cells and the capacity first, its output run's cells `8..12`
+queue, the permutation of the waiting cells and the capacity first, its output run's cells `8..11`
 the next capacity. -/
 def spStep (st : List V × List (V × V)) (p : PPos) : Option (List V × List (V × V)) :=
   match p.kc with
   | some (ins, cb, o) =>
-      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ∧ vRun cb 5 = st.1 then
-        some (vRun (o + 8) 5, [cellsOfPos p])
+      if st.2.length = 4 ∧ ins.map V.n = pendCellsV st.2 ∧ vRun cb 4 = st.1 then
+        some (vRun (o + 8) 4, [cellsOfPos p])
       else none
   | none => if st.2.length < 4 then some (st.1, st.2 ++ [cellsOfPos p]) else none
 
@@ -226,40 +226,40 @@ theorem pendOk_cells : ∀ {qs : List (E × ℕ)} {cs : List (V × V)}, PendOk �
 from `o` is a run of `s.perm`. -/
 theorem spOk_perm_full {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st)
     (hl : st.2.length = 4) {o : ℕ}
-    (hk : (Atom.keccak (pendCellsV st.2 ++ st.1) (vRun o 13) fsFlags).Holds rd σ) :
-    RunOf σ (vRun o 13) s.perm := by
+    (hk : (Atom.keccak (pendCellsV st.2 ++ st.1) (vRun o 12) fsFlags).Holds rd σ) :
+    RunOf σ (vRun o 12) s.perm := by
   have hlen := pendOk_length h.2
   have hpl : (pendCellsV st.2).length = 8 := by
     simp only [pendCellsV, List.length_flatMap, List.length_cons, List.length_nil]
     rw [show (st.2.map fun _ ↦ 2) = List.replicate st.2.length 2 by simp, List.sum_replicate, hl]
     rfl
-  have hcl := permV_cells (by simp [hpl, h.1.length]) hk
-  exact permV (by rw [pendOk_cells h.2 fun v hv ↦ hcl v (List.mem_append_left _ hv),
+  have hcl := Tables.rate_limb2 hpl h.1.length hk
+  exact permV (by rw [pendOk_cells h.2 hcl,
     rateOf_full (by omega)]) h.1 hk
 
 /-- **A permutation of a queue**, the missing cells the padding run's zero `z`: its output run from
 `o` is a run of `s.perm`. -/
 theorem spOk_perm {s : Fs} {st : List V × List (V × V)} (h : SpOk σ s st) (hl : st.2.length ≤ 4)
     {o z : ℕ} (hz : σ (.n z) = 0)
-    (hk : (Atom.keccak (rateIns st.2.length (pendCellsV st.2) z ++ st.1) (vRun o 13) fsFlags).Holds rd σ) :
-    RunOf σ (vRun o 13) s.perm := by
+    (hk : (Atom.keccak (rateIns st.2.length (pendCellsV st.2) z ++ st.1) (vRun o 12) fsFlags).Holds rd σ) :
+    RunOf σ (vRun o 12) s.perm := by
   have hlen := pendOk_length h.2
   have hpl : (pendCellsV st.2).length = 2 * st.2.length := by
     simp [pendCellsV, List.length_flatMap, Nat.mul_comm]
   have ht : (pendCellsV st.2).take (2 * st.2.length) = pendCellsV st.2 :=
     List.take_of_length_le hpl.le
-  have hcl := permV_cells (by rw [List.length_append, length_rateIns hl hpl.ge, h.1.length]) hk
+  have hcl := Tables.rate_limb2 (length_rateIns hl hpl.ge _) h.1.length hk
   refine permV ?_ h.1 hk
   rw [← hlen]
   refine rateIns_words (by omega) hz ?_
   rw [hlen, ht]
-  exact pendOk_cells h.2 fun v hv ↦ hcl v (List.mem_append_left _ (List.mem_append_left _ (by rwa [ht])))
+  exact pendOk_cells h.2 fun v hv ↦ hcl v (List.mem_append_left _ (by rwa [ht]))
 
 /-- One position on the sponge. -/
 theorem spStep_sound {st st' : List V × List (V × V)} {p : PPos} (hs : spStep st p = some st')
     {s : Fs} (h : SpOk σ s st)
     (hk : ∀ ins cb o, p.kc = some (ins, cb, o) →
-      (Atom.keccak (ins.map .n ++ vRun cb 5) (vRun o 13) fsFlags).Holds rd σ)
+      (Atom.keccak (ins.map .n ++ vRun cb 4) (vRun o 12) fsFlags).Holds rd σ)
     (hp : FsPackOk σ (.n p.a) p.fb dsObserve) :
     SpOk σ (s.absorb (σ (.n p.a)) dsObserve) st' := by
   have hcells : (σ (cellsOfPos p).1).limb 2 = 0 → (σ (cellsOfPos p).1, σ (cellsOfPos p).2) =

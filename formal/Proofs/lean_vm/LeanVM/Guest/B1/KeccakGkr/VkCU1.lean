@@ -46,7 +46,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 theorem u_mems :
     Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))) ∈ vkT ∧
         Stmt.atom (.hint (.alloc (.n v% "claims") 286)) ∈ vkT ∧
-    addrT step0I (vRun v% "seg_run" 13) ∈ vkT ∧ addrT v% "fs0@13~4" (vRun v% "gamma_run" 13) ∈ vkT ∧
+    addrT step0I (vRun v% "seg_run" 12) ∈ vkT ∧ addrT v% "fs0@13~4" (vRun v% "gamma_run" 12) ∈ vkT ∧
     Stmt.atom (.hint (.bitsExp (.n v% "s4#1") 5 (.stack [.n v% "y_bits[0]", .n v% "y_bits[1]", .n v% "y_bits[2]",
         .n v% "y_bits[3]", .n v% "y_bits[4]"]))) ∈ vkT ∧
     Stmt.atom (.load (.n v% "seg_w[0]~0") (.n v% "segment") 0) ∈ vkT ∧
@@ -55,7 +55,7 @@ theorem u_mems :
         Stmt.atom (.copy (.n v% "seg_w[1]") (.n v% "seg_w[0]~0")) ∈ vkT := by
   have h : [Stmt.atom (.hint (.allocDyn (.n v% "rounds") (.n v% "rounds~4"))),
       .atom (.hint (.alloc (.n v% "claims") 286)),
-      addrT step0I (vRun v% "seg_run" 13), addrT v% "fs0@13~4" (vRun v% "gamma_run" 13),
+      addrT step0I (vRun v% "seg_run" 12), addrT v% "fs0@13~4" (vRun v% "gamma_run" 12),
       .atom (.hint (.bitsExp (.n v% "s4#1") 5 (.stack [.n v% "y_bits[0]", .n v% "y_bits[1]", .n v% "y_bits[2]",
           .n v% "y_bits[3]", .n v% "y_bits[4]"]))),
       .atom (.load (.n v% "seg_w[0]~0") (.n v% "segment") 0), .atom (.const (.n v% "seg_w[0]~1") (word 1 0)),
@@ -91,7 +91,7 @@ variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
   {fps : List ℕ} {outs : List (List E × Main.Layout)} {dems : List Main.Layout}
 
 theorem u_w :
-    D.w fs cert fp outs 53 = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs 92 = ptr (D.b92 fs fp) ∧
+    D.w fs cert fp outs v% "rounds" = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs v% "claims" = ptr (D.b92 fs fp) ∧
     D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "seg_run")) ∧
     D.w fs cert fp outs v% "fs0@13~4" = ptr (fp + cert fn_idx% «verify_keccak» (.n v% "gamma_run")) := by
   simp (config := { decide := true }) [w]
@@ -122,7 +122,7 @@ theorem u_head (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     D.σA fs cert rd A fp outs (.n v% "step_g@2") = gen ^ ((D.τ - 3) / krStep) ∧
     D.σA fs cert rd A fp outs (.n v% "rem_g@3") = gen ^ ((D.τ - 3) % krStep) ∧
     D.σA fs cert rd A fp outs (.n v% "segment") = D.σA fs cert rd A fp outs (.n v% "rho") * gen ^ D.τ ∧
-    PadRunOk (D.σA fs cert rd A fp outs) 62 ∧ D.σA fs cert rd A fp outs (.n v% "committed") = D.committed ∧
+    PadRunOk (D.σA fs cert rd A fp outs) v% "pad[0]" ∧ D.σA fs cert rd A fp outs (.n v% "committed") = D.committed ∧
     FsPackOk (D.σA fs cert rd A fp outs) (.n v% "committed") v% "committed~0" dsObserve ∧
     (D.σA fs cert rd A fp outs (.n v% "committed_cell[0]"), D.σA fs cert rd A fp outs (.n v% "committed_cell[1]")) =
       Keccak.scalarCells D.committed dsObserve := by
@@ -136,7 +136,7 @@ theorem u_head (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     have := hg (.n (14 + j)) (by interval_cases j <;> simp)
     rw [this]
     exact w_bits hj
-  have hfs : ∀ j < 5, LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "fs0")) (8 + j) ((capOf D.S).getD j 0) := by
+  have hfs : ∀ j < 4, LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "fs0")) (8 + j) ((capOf D.S).getD j 0) := by
     rw [p0]; exact ptrAt_of_reads (ct_fs hc)
   have hcur : LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "cursor@1")) 0 D.committed := by
     rw [p1]; exact ct_cur hc 0 (by simp [xs])

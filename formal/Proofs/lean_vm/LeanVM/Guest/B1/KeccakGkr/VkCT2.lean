@@ -52,7 +52,7 @@ theorem mem_vkT_sl {s : Stmt} (hs : s ∈ slSec) : s ∈ vkT := by
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hs))
 
 /-- The challenge of the slices' last permutation. -/
-abbrev slChT : List Stmt := challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 13)
+abbrev slChT : List Stmt := challengeT (.n (slP v% "slice" 15)) (.n (slP v% "slice" 15 + 1)) (slP v% "slice" 15 + 12)
 
 theorem mem_vkT_ch {s : Stmt} (hs : s ∈ slChT) : s ∈ vkT := by
   unfold vkT
@@ -131,8 +131,8 @@ theorem c0_value : D.c0.value = D.committed + challengeOf D.s0.perm * D.outv := 
 
 /-- **The head and the first claim's record on the layout**, and the values they give. -/
 theorem ct_hf (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    D.σA fs cert rd A fp outs (.n v% "pack_g") = gen ^ (D.τ - 4) ∧ PadRunOk (D.σA fs cert rd A fp outs) 62 ∧
-    RunOf (D.σA fs cert rd A fp outs) (vRun v% "seg_run" 13) D.s0.perm ∧
+    D.σA fs cert rd A fp outs (.n v% "pack_g") = gen ^ (D.τ - 4) ∧ PadRunOk (D.σA fs cert rd A fp outs) v% "pad[0]" ∧
+    RunOf (D.σA fs cert rd A fp outs) (vRun v% "seg_run" 12) D.s0.perm ∧
     D.σA fs cert rd A fp outs (.n v% "committed") = D.committed ∧
     D.σA fs cert rd A fp outs (.n v% "segment") = ptr (A.rhoE + D.τ) ∧
     D.σA fs cert rd A fp outs (.n v% "seg_w[0]") = 1 + challengeOf D.s0.perm ∧

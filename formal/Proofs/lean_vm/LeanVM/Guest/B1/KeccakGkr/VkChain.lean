@@ -64,7 +64,7 @@ theorem steps_holds {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h12 : σ (.
 the next one `KC_SIZE = 22` words on, from the segment's run `seg_run` holding `S` with the committed
 outputs' value `committed` waiting; the last returns the pointer `layers_fs` and the cursor `cursor@13`. -/
 theorem vkStepsT_holds {S : KeccakState}
-    (ht : RunOf σ (vRun v% "seg_run" 13) S) {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
+    (ht : RunOf σ (vRun v% "seg_run" 12) S) {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
     (h12 : σ (.n v% "pack_g") = gen ^ (τ - 4))
     (h28 : σ (.n v% "step_g@2") = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n v% "rem_g@3") = gen ^ ((τ - 3) % krStep))
     {c : KeccakClaim} {cs : List E}

@@ -63,12 +63,14 @@ theorem vsIdxWords_eq : ∀ t < 34, word (vsIdxWords.getD t 0) 0 = 1 + gen ^ 2 ^
 /-- **The calls**. -/
 theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     σ (.n v% "fs0@2~6") = σ (.n v% "stream") * gen ^ 11 ∧
-    C fn_idx% «verify_bus_gkr» ([v% "fs0@2~4", v% "fs0@2~6", v% "g_bus_mu", v% "zeta", 25].map fun i ↦ σ (.n i))
+    C fn_idx% «verify_bus_gkr» ([v% "fs0@2~4", v% "fs0@2~6", v% "g_bus_mu", v% "zeta", v% "stream"].map
+        fun i ↦ σ (.n i))
       ([v% "fs0@2", v% "cursor@1", v% "gkr_leaves"].map fun i ↦ σ (.n i)) ∧
     ReadsAt rd (σ (.n v% "idx_tab")) Tables.idxcList ∧
     σ (.n v% "fp_w") = σ (.n v% "fp_tree") * gen ^ (2 ^ busBits - 2) ∧
-    C fn_idx% «verify_tables» ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", 26, 4,
-        v% "fp_w", v% "beta", 6, v% "chi", v% "idx_tab", v% "gkr_leaves", 25].map fun i ↦ σ (.n i))
+    C fn_idx% «verify_tables» ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g",
+        v% "table_rows", 4,
+        v% "fp_w", v% "beta", 6, v% "chi", v% "idx_tab", v% "gkr_leaves", v% "stream"].map fun i ↦ σ (.n i))
         ([v% "fs0@3", v% "cursor@2", v% "g_zc_n", v% "bc_value", v% "r_word", v% "col_eval_words"].map fun i ↦
             σ (.n i)) ∧
     LoadHolds rd (σ (.n v% "dims_g")) 6 (σ (.n v% "tau_keccak_g")) ∧
@@ -79,7 +81,7 @@ theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     C fn_idx% «keccak_claims» ([v% "r_word", v% "out_weights", v% "word_weights"].map fun i ↦ σ (.n i))
         ([v% "out_claim", v% "in_claim"].map fun i ↦ σ (.n i)) ∧
     C fn_idx% «verify_keccak» ([v% "fs0@3", v% "cursor@2", v% "tau_keccak_g", v% "rho", v% "word_weights",
-        v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", 25].map
+        v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", v% "stream"].map
       fun i ↦ σ (.n i)) ([v% "sp", v% "cursor@3", v% "map_first"].map fun i ↦ σ (.n i)) ∧ next := by
   rw [vsCallsT, List.flatMap_def] at h
   simp only [holdsList_append, vsPV_last] at h
@@ -107,7 +109,7 @@ theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
 theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm32 : m ≤ 32)
     (h341 : σ (.n v% "size_sel") = gen ^ (m - Whir.minOpenLog))
     {rets : List E} (h : Stmt.HoldsList C rd σ vsTailT False (fun rs ↦ rs = rets)) :
-    rets = [] ∧ (Atom.frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 13)).Holds rd σ ∧
+    rets = [] ∧ (Atom.frameAddr (.n v% "sumcheck_target~1") (vRun v% "lambda_run" 12)).Holds rd σ ∧
     σ (.n v% "sumcheck_target~3") = σ (.n v% "g_squares") * gen ^ winTabAt ∧
         C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ) ∧
     C fn_idx% «check_opening_terminal» ([4, v% "zeta", v% "chi", v% "g_bus_mu", v% "g_zc_n", v% "tau_keccak_g",

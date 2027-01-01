@@ -161,7 +161,7 @@ theorem l10_isLoop : coreProgram.loop fn_idx% «verify_tables_loop0» = true := 
 theorem l10_mem {x : Atom} (i : ℕ) (h : l10Atoms[i]? = some (.atom x)) : Stmt.atom x ∈ l10Atoms :=
   List.mem_of_getElem? h
 
-theorem l10_run : Stmt.atom (.frameAddr (.n v% "run_addr") (vRun v% "run" 13)) ∈ l10Atoms := l10_mem 50 (by rfl)
+theorem l10_run : Stmt.atom (.frameAddr (.n v% "run_addr") (vRun v% "run" 12)) ∈ l10Atoms := l10_mem 48 (by rfl)
 
 theorem l10_kernel : l10Atoms.filterMap Main.Stmt.addrS = [(.n v% "run_addr", .n v% "run")] ∧
     l10Atoms.filterMap Main.Stmt.allocSz = [] ∧ l10Atoms.all noLoadIte = true := by
@@ -176,13 +176,13 @@ theorem l10_slice {n : ℕ} {blk : List Stmt} (h : stmtsEqb blk ((l10Atoms.drop 
   exact List.mem_of_mem_drop (List.mem_of_mem_take hs)
 
 theorem l10_fit (hrf : Lift.RunsFit fs cert) :
-    cert fn_idx% «verify_tables_loop0» (.n v% "run") + 13 ≤ fs fn_idx% «verify_tables_loop0» := by
+    cert fn_idx% «verify_tables_loop0» (.n v% "run") + 12 ≤ fs fn_idx% «verify_tables_loop0» := by
   obtain ⟨fn, hf, -, hb⟩ := l10Found
-  have hm : Atom.frameAddr (.n v% "run_addr") (.n v% "run" :: vRun v% "run[1]" 12) ∈ blockAtoms fn.body := by
+  have hm : Atom.frameAddr (.n v% "run_addr") (.n v% "run" :: vRun v% "run[1]" 11) ∈ blockAtoms fn.body := by
     rw [hb]
     refine mem_blockAtoms (List.mem_append_left _ ?_)
     have := l10_run
-    rwa [show vRun v% "run" 13 = .n v% "run" :: vRun v% "run[1]" 12 by simp [vRun, List.range_succ_eq_map]] at this
+    rwa [show vRun v% "run" 12 = .n v% "run" :: vRun v% "run[1]" 11 by simp [vRun, List.range_succ_eq_map]] at this
   simpa using hrf _ _ hf _ _ _ hm
 
 /-! ## An iteration -/
@@ -194,14 +194,14 @@ def l10S : List Atom :=
     .load (.n v% "next_cursor") (.n v% "rec") 4, .load (.n v% "next") (.n v% "rec") 5,
     .load (.n v% "next_cprod") (.n v% "cprod_at@2") 1]
 
-theorem l10_chk : Fwd.chk 5 l10Atoms = some 85 := by decide +kernel
+theorem l10_chk : Fwd.chk 5 l10Atoms = some 82 := by decide +kernel
 
 theorem l10_stores : Fwd.storesOf 5 l10Atoms = l10S := by decide +kernel
 
 /-- The loop's loads: the two records, the stream, the state, the challenge, the running products. -/
 def l10LoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n v% "rec") && decide (q.2 < 6)) || (decide (q.1 = .n v% "cursor") && decide (q.2 < 3)) ||
-    (decide (q.1 = .n v% "fs0") && decide (8 ≤ q.2 ∧ q.2 < 13)) || (decide (q.1 = .n v% "rk_at") && decide (q.2 = 0)) ||
+    (decide (q.1 = .n v% "fs0") && decide (8 ≤ q.2 ∧ q.2 < 12)) || (decide (q.1 = .n v% "rk_at") && decide (q.2 = 0)) ||
     (decide (q.1 = .n v% "cprod_at") && decide (q.2 = 0)) || (decide (q.1 = .n v% "cprod_at@2") && decide (q.2 = 1))
 
 theorem l10C_loads : (l10Atoms.filterMap Stmt.loadS).all l10LoadOk = true := by decide +kernel
@@ -299,19 +299,19 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have H1 := h1 (next := True) (kret := fun _ ↦ True) trivial
   have H2 := h2 (next := True) (kret := fun _ ↦ True) trivial
   simp only [fsNextT, fsPackT, Stmt.HoldsList, Stmt.Holds, and_true] at H0 H1 H2
-  have vc : ∀ j < 5, σ (.n (38 + j)) = (capOf Sk).getD j 0 := fun j hj ↦
-    load_val (gA (.load (.n (38 + j)) (.n v% "fs0") (8 + j))
+  have vc : ∀ j < 4, σ (.n (v% "cap" + j)) = (capOf Sk).getD j 0 := fun j hj ↦
+    load_val (gA (.load (.n (v% "cap" + j)) (.n v% "fs0") (8 + j))
       (l10_mem (36 + j) (by interval_cases j <;> rfl))) (by interval_cases j <;> decide +kernel)
       (by rw [v10]; exact hcap j hj)
-  have v44 : σ (.n v% "zero") = 0 := gA (.const (.n v% "zero") 0) (l10_mem 42 (by rfl))
+  have v44 : σ (.n v% "zero") = 0 := gA (.const (.n v% "zero") 0) (l10_mem 41 (by rfl))
   -- the permutation
   set rate : List V := rateIns 3 [.n v% "c0_cell[0]", .n v% "c0_cell[1]", .n v% "c2_cell[0]", .n v% "c2_cell[1]",
-      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] 44 with hrate
-  have hcl : (capOf Sk).length = 5 := by simp [capOf]
-  have hv : (vRun v% "cap" 5).map σ = capOf Sk := by
+      .n v% "c3_cell[0]", .n v% "c3_cell[1]"] v% "zero" with hrate
+  have hcl : (capOf Sk).length = 4 := by simp [capOf]
+  have hv : (vRun v% "cap" 4).map σ = capOf Sk := by
     apply List.ext_getElem (by simp [vRun, hcl])
     intro j h1 h2
-    have hj : j < 5 := by simpa [vRun] using h1
+    have hj : j < 4 := by simpa [vRun] using h1
     simp only [List.getElem_map, vRun, List.getElem_range]
     rw [vc j hj, List.getD_eq_getElem _ _ h2]
   have e0 := Prod.ext_iff.mp k0
@@ -323,7 +323,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
   have c28 : σ (.n v% "c2_cell[1]") = (Keccak.scalarCells c2 Compile.dsObserve).2 := e1.2
   have c35 : σ (.n v% "c3_cell[0]") = (Keccak.scalarCells c3 Compile.dsObserve).1 := e2.1
   have c37 : σ (.n v% "c3_cell[1]") = (Keccak.scalarCells c3 Compile.dsObserve).2 := e2.2
-  have hmap : (rate ++ vRun v% "cap" 5).map σ = pendCells ([c0, c2, c3].map (·, Compile.dsObserve)) ++
+  have hmap : (rate ++ vRun v% "cap" 4).map σ = pendCells ([c0, c2, c3].map (·, Compile.dsObserve)) ++
       List.replicate (8 - 2 * [c0, c2, c3].length) 0 ++ capOf Sk := by
     rw [hrate, List.map_append, hv]
     simp only [rateIns, List.take, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
@@ -342,90 +342,90 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
       · rw [c35]; exact (scalarCells_limb2 _ _).1
       · rw [c37]; exact (scalarCells_limb2 _ _).2
     · rw [v44]; exact limb_zero 2
-  have gk : Good rd l10S w σ (.keccak (rate ++ vRun v% "cap" 5) (vRun v% "run" 13) fsFlags) :=
-    gA _ (l10_mem 46 (by rw [hrate]; rfl))
-  have hk : (Atom.keccak (rate ++ vRun v% "cap" 5) (vRun v% "run" 13) fsFlags).Holds rd σ :=
-    VerifySub.keccakA_complete (by simp [hrate, rateIns]) (by simp [vRun]) gk
+  have gk : Good rd l10S w σ (.keccak (rate ++ vRun v% "cap" 4) (vRun v% "run" 12) fsFlags) :=
+    gA _ (l10_mem 44 (by rw [hrate]; rfl))
+  have hk : (Atom.keccak (rate ++ vRun v% "cap" 4) (vRun v% "run" 12) fsFlags).Holds rd σ :=
+    VerifySub.keccakA_complete (by simp [vRun]) gk
       (VerifySub.cells0_of (by simp [hrate, rateIns]) hlimb hv)
   set s := ((⟨Sk, []⟩ : Fs).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze with hs
-  have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun v% "cap" 5).map σ)),
-      ⟨permOf ((rate ++ vRun v% "cap" 5).map σ), []⟩) := by
+  have hsq : s = (Compile.challengeOf (permOf ((rate ++ vRun v% "cap" 4).map σ)),
+      ⟨permOf ((rate ++ vRun v% "cap" 4).map σ), []⟩) := by
     rw [hs, ← ((sim_ofWords Sk).absorbAll [c0, c2, c3] Compile.dsObserve).squeeze,
       ofWords_absorbAll_squeeze _ _ _ (by simp), hmap]
     rfl
   have hz : zcRec S0 cl0 xs (k + 1) = (s.2.state, polyEval [c0, cl + sumE [c2, c3], c2, c3] s.1) := by
     rw [zcRec.eq_2]
   have hch : zcCh S0 cl0 xs k = s.1 := by unfold zcCh; rfl
-  have hS1 : (zcRec S0 cl0 xs (k + 1)).1 = permOf ((rate ++ vRun v% "cap" 5).map σ) := by
+  have hS1 : (zcRec S0 cl0 xs (k + 1)).1 = permOf ((rate ++ vRun v% "cap" 4).map σ) := by
     rw [hz, hsq]
-  have hout : ∀ c (hc : c < 13), σ (.n (v% "run" + c)) = cellsOfState (zcRec S0 cl0 xs (k + 1)).1 false ⟨c, hc⟩ := by
+  have hout : ∀ c (hc : c < 12), σ (.n (v% "run" + c)) = cellsOfState (zcRec S0 cl0 xs (k + 1)).1 false ⟨c, hc⟩ := by
     intro c hc
     have := (keccakHolds_fs.mp hk.2.2).2 ⟨c, hc⟩
     simp only [vRun, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range hc, Option.map_some, Option.getD_some, Function.comp_apply] at this
     rw [hS1]; exact this
   -- the challenge
-  have e61 : σ (.n v% "r~0") = word 0 0 1 := gA (.const (.n v% "r~0") (word 0 0 1)) (l10_mem 47 (by rfl))
-  have e62 : σ (.n v% "r~1") = σ (.n v% "r~0") * σ (.n v% "run[1]") := good_mul (by decide) (gA _ (l10_mem 48 (by rfl)))
+  have e61 : σ (.n v% "r~0") = word 0 0 1 := gA (.const (.n v% "r~0") (word 0 0 1)) (l10_mem 45 (by rfl))
+  have e62 : σ (.n v% "r~1") = σ (.n v% "r~0") * σ (.n v% "run[1]") := good_mul (by decide) (gA _ (l10_mem 46 (by rfl)))
   have e63 : σ (.n v% "r") = σ (.n v% "run") + σ (.n v% "r~1") := gA (.add (.n v% "r") (.n v% "run") (.n v% "r~1"))
-      (l10_mem 49 (by rfl))
+      (l10_mem 47 (by rfl))
   have v63 : σ (.n v% "r") = zcCh S0 cl0 xs k := by
     have := challengeT_value (σ := σ) (s0 := .n v% "run") (s1 := .n v% "run[1]") (b := v% "r~0") ⟨e61, e62, e63⟩
       (hout 0 (by norm_num)) (hout 1 (by norm_num))
     rw [this, hch, hsq, hS1]
   -- the round's arithmetic
   have v64 : σ (.n v% "run_addr") = ptr q := by
-    have := gA (.frameAddr (.n v% "run_addr") (vRun v% "run" 13)) (l10_mem 50 (by rfl))
+    have := gA (.frameAddr (.n v% "run_addr") (vRun v% "run" 12)) (l10_mem 48 (by rfl))
     simpa [Good, hw] using this
-  have e65 : σ (.n v% "r_neg~0") = word 1 0 := gA (.const (.n v% "r_neg~0") (word 1 0)) (l10_mem 52 (by rfl))
+  have e65 : σ (.n v% "r_neg~0") = word 1 0 := gA (.const (.n v% "r_neg~0") (word 1 0)) (l10_mem 50 (by rfl))
   have e66 : σ (.n v% "r_neg") = σ (.n v% "r_neg~0") + σ (.n v% "r") := gA
-      (.add (.n v% "r_neg") (.n v% "r_neg~0") (.n v% "r")) (l10_mem 53 (by rfl))
+      (.add (.n v% "r_neg") (.n v% "r_neg~0") (.n v% "r")) (l10_mem 51 (by rfl))
   have e67 : σ (.n v% "next~0") = σ (.n v% "r_neg") * σ (.n v% "c3") := good_mul (by decide)
-      (gA _ (l10_mem 54 (by rfl)))
+      (gA _ (l10_mem 52 (by rfl)))
   have e68 : σ (.n v% "next~1") = σ (.n v% "c2") + σ (.n v% "next~0") := gA
-      (.add (.n v% "next~1") (.n v% "c2") (.n v% "next~0")) (l10_mem 55 (by rfl))
+      (.add (.n v% "next~1") (.n v% "c2") (.n v% "next~0")) (l10_mem 53 (by rfl))
   have e69 : σ (.n v% "next~2") = σ (.n v% "r_neg") * σ (.n v% "next~1") := good_mul (by decide)
-      (gA _ (l10_mem 56 (by rfl)))
+      (gA _ (l10_mem 54 (by rfl)))
   have e70 : σ (.n v% "next~3") = σ (.n v% "claim") + σ (.n v% "next~2") := gA
-      (.add (.n v% "next~3") (.n v% "claim") (.n v% "next~2")) (l10_mem 57 (by rfl))
+      (.add (.n v% "next~3") (.n v% "claim") (.n v% "next~2")) (l10_mem 55 (by rfl))
   have e71 : σ (.n v% "next~4") = σ (.n v% "r") * σ (.n v% "next~3") := good_mul (by decide)
-      (gA _ (l10_mem 58 (by rfl)))
+      (gA _ (l10_mem 56 (by rfl)))
   have e72 : σ (.n v% "next") = σ (.n v% "c0") + σ (.n v% "next~4") := gA
-      (.add (.n v% "next") (.n v% "c0") (.n v% "next~4")) (l10_mem 59 (by rfl))
+      (.add (.n v% "next") (.n v% "c0") (.n v% "next~4")) (l10_mem 57 (by rfl))
   have v72 : σ (.n v% "next") = (zcRec S0 cl0 xs (k + 1)).2 := by
     rw [e72, e71, e70, e69, e68, e67, e66, e65, word_one, v9, v11c, v20, v29, v63, round4_eval, hz, hch]
-  have e73 : σ (.n v% "rk_at") = σ (.n v% "zc_rk") * σ (.n v% "xk") := good_mul (by decide) (gA _ (l10_mem 60 (by rfl)))
+  have e73 : σ (.n v% "rk_at") = σ (.n v% "zc_rk") * σ (.n v% "xk") := good_mul (by decide) (gA _ (l10_mem 58 (by rfl)))
   have v73 : σ (.n v% "rk_at") = ptr bk * gen ^ k := by rw [e73, p3, p0]
   have e74 : σ (.n v% "next_cursor~0") = word 8 0 := gA (.const (.n v% "next_cursor~0") (word 8 0))
-      (l10_mem 62 (by rfl))
+      (l10_mem 60 (by rfl))
   have e75 : σ (.n v% "next_cursor") = σ (.n v% "cursor") * σ (.n v% "next_cursor~0") := good_mul (by decide)
-      (gA _ (l10_mem 63 (by rfl)))
+      (gA _ (l10_mem 61 (by rfl)))
   have v75 : σ (.n v% "next_cursor") = ptr bcur * gen ^ (3 * (k + 1)) := by rw [e75, e74, word_eight, v8]; ring
   have e76 : σ (.n v% "cprod_at") = σ (.n v% "zc_cprod") * σ (.n v% "xk") := good_mul (by decide)
-      (gA _ (l10_mem 66 (by rfl)))
+      (gA _ (l10_mem 64 (by rfl)))
   have v76 : σ (.n v% "cprod_at") = ptr bp * gen ^ k := by rw [e76, p4, p0]
   have l77 : LoadHolds rd (ptr bp * gen ^ k) 0 (((List.range k).map (zcCh S0 cl0 xs)).prod) := by
     rw [loadHolds_mul_gen_pow]; exact lcp k (by omega)
   have v77 : σ (.n v% "cprod") = ((List.range k).map (zcCh S0 cl0 xs)).prod :=
-    load_val (gA (.load (.n v% "cprod") (.n v% "cprod_at") 0) (l10_mem 67 (by rfl))) (by decide +kernel)
+    load_val (gA (.load (.n v% "cprod") (.n v% "cprod_at") 0) (l10_mem 65 (by rfl))) (by decide +kernel)
         (by rw [v76]; exact l77)
   have e78 : σ (.n v% "next_cprod") = σ (.n v% "cprod") * σ (.n v% "r") := good_mul (by decide)
-      (gA _ (l10_mem 68 (by rfl)))
+      (gA _ (l10_mem 66 (by rfl)))
   have e79 : σ (.n v% "cprod_at@2") = σ (.n v% "zc_cprod") * σ (.n v% "xk") := good_mul (by decide)
-      (gA _ (l10_mem 69 (by rfl)))
+      (gA _ (l10_mem 67 (by rfl)))
   have v79 : σ (.n v% "cprod_at@2") = ptr bp * gen ^ k := by rw [e79, p4, p0]
   have l78 : LoadHolds rd (σ (.n v% "cprod_at@2")) 1 (σ (.n v% "next_cprod")) := by
     rw [v79, e78, v77, v63, loadHolds_mul_gen_pow]
     have := lcp (k + 1) (by omega)
     rwa [List.range_succ, List.map_append, List.prod_append, List.map_singleton, List.prod_singleton] at this
-  have e80 : σ (.n v% "more~0") = word 2 0 := gA (.const (.n v% "more~0") (word 2 0)) (l10_mem 71 (by rfl))
+  have e80 : σ (.n v% "more~0") = word 2 0 := gA (.const (.n v% "more~0") (word 2 0)) (l10_mem 69 (by rfl))
   have e81 : σ (.n v% "more~1") = σ (.n v% "xk") * σ (.n v% "more~0") := good_mul (by decide)
-      (gA _ (l10_mem 72 (by rfl)))
+      (gA _ (l10_mem 70 (by rfl)))
   have e82 : σ (.n v% "more") = σ (.n v% "more~1") + σ (.n v% "bound") := gA
-      (.add (.n v% "more") (.n v% "more~1") (.n v% "bound")) (l10_mem 73 (by rfl))
-  have e83 : σ (.n v% "next_x~0") = word 2 0 := gA (.const (.n v% "next_x~0") (word 2 0)) (l10_mem 74 (by rfl))
+      (.add (.n v% "more") (.n v% "more~1") (.n v% "bound")) (l10_mem 71 (by rfl))
+  have e83 : σ (.n v% "next_x~0") = word 2 0 := gA (.const (.n v% "next_x~0") (word 2 0)) (l10_mem 72 (by rfl))
   have e84 : σ (.n v% "next_x") = σ (.n v% "xk") * σ (.n v% "next_x~0") := good_mul (by decide)
-      (gA _ (l10_mem 75 (by rfl)))
+      (gA _ (l10_mem 73 (by rfl)))
   have hpq : IsInK (ptr q) := (hR 0 (by simp [cellsList])).1
   refine ⟨σ, ?_, ?_, by rw [e82, e81, e80, word_gen, p0, p1], by rw [e84, e83, word_gen, p0], v64, ?_⟩
   · simp [loopParams, p0, p1, p2, p3, p4, hl]
@@ -457,7 +457,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     · exact VerifySub.holds_read (by decide +kernel) (gA _ hm) (by rw [v10]; exact hcap 4 (by norm_num))
     · exact hk
     · refine ⟨by rw [v64]; exact hpq, fun c hc w' hw' ↦ ?_⟩
-      have hc' : c < 13 := by simpa [vRun] using hc
+      have hc' : c < 12 := by simpa [vRun] using hc
       have := hR c (by simp [cellsList]; omega)
       rw [v64] at hw'
       have e := Option.some.inj (hw'.symm.trans this.2)

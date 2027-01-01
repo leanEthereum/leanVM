@@ -58,7 +58,7 @@ def residA1Ok (a : Atom) : Bool :=
     | .load _ p off =>
       (p == .n v% "claim" && decide (6 ≤ off) && decide (off < 22)) ||
         (p == .n v% "cursor@1" && decide (off < 47)) ||
-        (p == .n v% "sp@1" && decide (8 ≤ off) && decide (off < 13))
+        (p == .n v% "sp@1" && decide (8 ≤ off) && decide (off < 12))
     | _ => false) || fsKecB a
 
 /-- The residual atoms of the check. -/
@@ -68,10 +68,10 @@ def residC (first : ℕ) : List Atom :=
     .assertEq (.n (accL first + 3)) (.n (accL first + 4))]
 
 /-- The `KECCAK` cells the sections' permutations start from: each position's first packed cell,
-the state's cells loaded through `sp`, and at the first layer the waiting word's cells `p0`, `p1`. -/
+the state's first and last cells loaded through `sp`, and at the first layer the waiting word's cells `p0`, `p1`. -/
 def secABase (first : ℕ) : List ℕ :=
   (prodTab first).map (·.fb + 5) ++
-    ((prodTab first).filterMap (·.ld)).flatMap (fun b ↦ (List.range 5).map (b + ·)) ++
+    ((prodTab first).filterMap (·.ld)).flatMap (fun b ↦ [b, b + 3]) ++
     (if first = 1 then [v% "p0", v% "p1"] else [])
 
 /-- The sponge's first loaded capacity cells, a state's lane `16`: eight bytes. -/
@@ -122,7 +122,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
     (prodTab first).map (fun p ↦ σ (.n p.a)) = prod ∧
       (layerSq (plainStart first T w0) prod).1 = σ (.n (layOff first + v% "s_t")) ∧
       (layerSq (plainStart first T w0) prod).2.pend = [] ∧
-      RunOf σ (vRun (layOff first + v% "s_run") 13) (layerSq (plainStart first T w0) prod).2.state ∧
+      RunOf σ (vRun (layOff first + v% "s_run") 12) (layerSq (plainStart first T w0) prod).2.state ∧
       (first = 0 → σ (.n (zeroV first)) = 0) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList C rd σ (secA1 first ++ secA2 first) next kret := by
@@ -134,7 +134,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
     fun s hs ↦ hg2 s (List.mem_append_left _ hs)
   have hgS : ∀ s ∈ sqT first, GoodS rd S w σ s := fun s hs ↦ hg2 s (List.mem_append_right _ hs)
   -- the permutations read `KECCAK` cells
-  have hld : ∀ p ∈ prodTab first, ∀ b, p.ld = some b → ∀ j (hj : j < 5),
+  have hld : ∀ p ∈ prodTab first, ∀ b, p.ld = some b → ∀ j (hj : j < 4),
       σ (.n (b + j)) = (capOf T)[j]'(by simp [capOf]; omega) := by
     intro p hp b hpb j hj
     obtain ⟨k', hk'⟩ := prodTFrom_pos_mem (fs := .n v% "sp@1")
@@ -151,8 +151,8 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
   have hbase : ∀ v ∈ secABase first, (σ (.n v)).limb 2 = 0 := by
     intro v hv
     simp only [secABase, List.mem_append, List.mem_map, List.mem_flatMap, List.mem_filterMap,
-      List.mem_range] at hv
-    rcases hv with (⟨p, hp, rfl⟩ | ⟨b, ⟨p, hp, hpb⟩, j, hj, rfl⟩) | hv
+      List.mem_cons, List.not_mem_nil, or_false] at hv
+    rcases hv with (⟨p, hp, rfl⟩ | ⟨b, ⟨p, hp, hpb⟩, hv⟩) | hv
     · obtain ⟨k', hk'⟩ := prodTFrom_pos_mem (fs := .n v% "sp@1")
         (cur := .n v% "cursor@1") (muB := muB first)
         (prodTab first) 0 p hp
@@ -160,8 +160,9 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
         hg1 s (List.mem_append_right _ (hk' s (by simp [prodPosT, hs])))
       have hx : p.a < p.fb := by simpa using List.all_eq_true.mp hfb p hp
       exact (fsPack_cells_limb2 hx hpk).1
-    · rw [hld p hp b hpb j hj]
-      exact capOf_limb2 T _ (List.getElem_mem (by simp [capOf]; omega))
+    · rcases hv with rfl | rfl
+      · exact congrArg (E.limb · 2) (hld p hp _ hpb 0 (by omega))
+      · exact congrArg (E.limb · 2) (hld p hp _ hpb 3 (by omega))
     · split at hv
       · rename_i h1
         subst h1
@@ -207,7 +208,7 @@ theorem layerA_complete {first : ℕ} (hf : first < 2) (hσ : ∀ v, σ v = σ (
   obtain ⟨hcp, hmu, hR, hP⟩ := headT_holds hP
   have hs : (∀ p ∈ prodTab first, ∀ b, p.ld = some b →
       StLoadOk rd σ (.n v% "sp@1") b) →
-      SpOk σ (plainStart first T w0) (vRun (ldV first) 5, pend0 first) := by
+      SpOk σ (plainStart first T w0) (vRun (ldV first) 4, pend0 first) := by
     intro hL
     obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hldV
     refine ⟨capV_of_load (hL p hp _ (by simpa using hpe)) hpa.ptrOf, ?_⟩

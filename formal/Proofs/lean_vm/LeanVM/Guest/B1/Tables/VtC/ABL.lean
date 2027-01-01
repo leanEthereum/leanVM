@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 `BufWin`: a pointer starting a run of words inside a buffer. `vtF_loadsInBuf`: the window's loads
 (`x@7 ..< vtLastAt`) read `fp_w`, the evaluations at the cursor, the table sumcheck's sponge pointer's
-cells `8 .. 12`, and the running products and the equality prefix at each table's height.
+cells `8 .. 11`, and the running products and the equality prefix at each table's height.
 
 `vtAB_loads`: on a memory holding `verify_tables`' words (`VtMem`), at the oracle's valuation, every load
 reads the caller's buffers, the frame runs, the own buffers or the returned runs: statements `0 ..< block_index_mle`
@@ -77,7 +77,7 @@ theorem vtF_loadsInBuf (hl : args.length = 16) {bufs : List (E × ℕ)}
     {n : ℕ} (hgn : σv (.n v% "g_zc_n") = gen ^ n) (hτn : ∀ t < 6, τs t ≤ n)
     (hcp : BufWin σv bufs (.n v% "zc_cprod") (n + 1))
     (hpe : BufWin σv bufs (.n v% "zc_peq") (n + 1))
-    (hsp : BufWin σv bufs (.n vtSp) 13) :
+    (hsp : BufWin σv bufs (.n vtSp) 12) :
     LoadsInBuf σv bufs ((vtPre.drop vtFLo).take (vtLastAt - vtFLo)) := by
   intro d p off hs
   rw [stmtsEqb_sound vtF_split] at hs
@@ -243,7 +243,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   · simp only [vtBufsB, vtBufsBIdx, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mP _ (List.mem_append_left _ (List.mem_cons_self (a := (B.fsE, cellsList S₀)))))
-        13 (by simp [cellsList])
+        12 (by simp [cellsList])
       exact ⟨q', h1, by rw [h2, p 0 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mL (B.cur, H.curW) (by simp [VtHonest.linL])) 6
         (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, List.length_singleton]; omega)
@@ -303,9 +303,9 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     ⟨_, ownBuf 1 (by norm_num), 0, by rw [e54, pow_zero, mul_one], by simp; omega⟩
   have hpe : BufWin σh bufs (.n v% "zc_peq") (H.n + 1) :=
     ⟨_, ownBuf 3 (by norm_num), 0, by rw [e69, pow_zero, mul_one], by simp; omega⟩
-  have hsp : BufWin σh bufs (.n v% "sp@2") 13 := by
+  have hsp : BufWin σh bufs (.n v% "sp@2") 12 := by
     rcases Nat.eq_zero_or_pos H.n with h0 | h0
-    · refine win (vtRunAt cert v% "nxt[0]@2" fp, cellsList H.Sz) (mF _ (by simp [LF, vtLfr])) _ 0 13 ?_
+    · refine win (vtRunAt cert v% "nxt[0]@2" fp, cellsList H.Sz) (mF _ (by simp [LF, vtLfr])) _ 0 12 ?_
         (by rw [cellsList_length])
       rw [z66, h0, pow_zero, mul_one]
       simp only [vtTr, l10Ptr, le_refl, ↓reduceIte]
@@ -313,7 +313,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
       refine win (fps.getD lit% vtNPre 0 + m * fs fn_idx% «verify_tables_loop0» + cert fn_idx% «verify_tables_loop0»
           (.n val% «verify_tables_loop0» "run"),
           cellsList (zcRec H.Sz H.target H.xsR (0 + m + 1)).1)
-        (mU _ (List.mem_map.mpr ⟨m, List.mem_range.mpr (by omega), rfl⟩)) _ 0 13 ?_
+        (mU _ (List.mem_map.mpr ⟨m, List.mem_range.mpr (by omega), rfl⟩)) _ 0 12 ?_
         (by rw [cellsList_length])
       rw [z66, hm, pow_zero, mul_one]
       simp only [vtTr, l10Ptr, show ¬(m + 1 ≤ 0) by omega, ↓reduceIte, show m + 1 - 0 - 1 = m by omega]

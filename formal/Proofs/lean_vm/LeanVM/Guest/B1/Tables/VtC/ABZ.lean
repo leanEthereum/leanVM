@@ -186,14 +186,14 @@ theorem vtAB_zPtrs :
 
 /-- The batching challenge's statements evaluation does not settle: its permutation. -/
 noncomputable def vtXiRest : List Stmt := [
-    .atom (.keccak (vtXiRate ++ vtXiCap) (vRun v% "nxt[0]@2" 13) fsFlags)]
+    .atom (.keccak (vtXiRate ++ vtXiCap) (vRun v% "nxt[0]@2" 12) fsFlags)]
 
 theorem vtXiRest_eq : stmtsEqb (((vtAt vtXiLo).take (vtXiHi - vtXiLo)).filter (fun s ↦ !autoB s)) vtXiRest = true := by
   decide +kernel
 
 /-- **The batching challenge**: its permutation's run is the state the rounds start from. -/
 theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
-    σh (.n v% "challenge@1") = H.ξ ∧ RunOf σh (vRun v% "nxt[0]@2" 13) H.Sz := by
+    σh (.n v% "challenge@1") = H.ξ ∧ RunOf σh (vRun v% "nxt[0]@2" 12) H.Sz := by
   have hl : (H.args B).length = 16 := rfl
   have hS : VtHS 0 (pos% «verify_tables» "g_zc_n") rd σh := VtHS.of_vsh (by simpa using vtAB_bus h hs M)
   obtain ⟨_, hst⟩ := (vtB_complete (vtAB_hyp h hs M)).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
@@ -308,7 +308,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (rd := rd)
   obtain ⟨-, -, -, -, a16⟩ := vtAllocVars_Z
   have g := vt_goodAt (rd := rd) (w := vtWb H cert fs fp) hl (pos% «verify_tables» "s47.i0:fs_store.s1#0")
-    (.atom (.frameAddr (.n v% "s47.i0:fs_store.s1#0") (vRun v% "nxt[0]@2" 13))) (by decide +kernel)
+    (.atom (.frameAddr (.n v% "s47.i0:fs_store.s1#0") (vRun v% "nxt[0]@2" 12))) (by decide +kernel)
   simp only [GoodS, fixNe, Good] at g
   have e2355 : σh (.n v% "s47.i0:fs_store.s1#0") = ptr (vtRunAt cert v% "nxt[0]@2" fp) := by
     rw [g]; exact (vtWb_frames H cert fs fp).1

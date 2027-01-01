@@ -68,7 +68,7 @@ words on, the product at `s`), and the two loops' relations, the setup holds. -/
 theorem packSetup_complete {o first : ℕ} (hg : ∀ s ∈ packSetupT o first, GoodS rd S w σ s)
     (hS : Atom.load (.n (o + v% "prev_point")) (.n v% "claim") 2 ∉ S) {pp : E}
     (hpp : LoadHolds rd (σ (.n v% "claim")) 2 pp)
-    (hA : (Atom.frameAddr (.n (o + v% "s_addr")) (vRun (o + v% "s_run") 13)).Holds rd σ)
+    (hA : (Atom.frameAddr (.n (o + v% "s_addr")) (vRun (o + v% "s_run") 12)).Holds rd σ)
     (hrec : RoundRec rd (σ (.n (o + v% "rounds"))) 0 (σ (.n (o + v% "s_addr")))
       (σ (.n v% "cursor@1") * gen ^ 47) (σ (.n (o + v% "prod_s"))))
     (hik : IsInK (1 + σ (.n v% "step_g")))
