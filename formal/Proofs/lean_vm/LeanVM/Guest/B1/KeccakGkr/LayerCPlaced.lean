@@ -122,16 +122,16 @@ noncomputable def layerW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (D : La
   else if i = layOff first + v% "rounds" then ptr (fp + fs (layerName first) + D.y)
   else if i = layOff first + v% "s_addr" then ptr (sRunAt cert first fp)
   else if i = layOff first + v% "local_point" then ptr (fp + fs (layerName first) + D.y + 33)
-  else if i = tW first + 25 then ptr (fp + fs (layerName first) + D.y + 44)
-  else if i = topV (tW first + 13) + 3 then ptr (fp + fs (layerName first) + D.y + 69)
-  else if i = topV (tW first + 13) + 305 then ptr (layRunAt cert first fp)
+  else if i = tW first + 24 then ptr (fp + fs (layerName first) + D.y + 44)
+  else if i = topV (tW first + 12) + 3 then ptr (fp + fs (layerName first) + D.y + 69)
+  else if i = topV (tW first + 12) + 305 then ptr (layRunAt cert first fp)
   else 0
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem layer_idx {first : ℕ} (hf : first < 2) :
     layOff first ≤ 15 ∧ locOff first + val% «keccak_layer__L0» "t_cell[5]" < tW first ∧
-        tW first + 25 < topV (tW first + 13) := by
+        tW first + 24 < topV (tW first + 12) := by
   interval_cases first <;> exact ⟨by decide, by decide +kernel, by decide +kernel⟩
 
 set_option hygiene false in
@@ -139,7 +139,7 @@ set_option hygiene false in
 local macro "layerW_tac" : tactic => `(tactic| (
   obtain ⟨h0, h1, h2⟩ := layer_idx hf
   unfold layerW
-  generalize topV (tW first + 13) = U at *
+  generalize topV (tW first + 12) = U at *
   generalize tW first = T at *
   generalize layOff first = o at *
   split_ifs <;> first | omega | rfl))
@@ -158,13 +158,13 @@ theorem layerW_Local {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
         layerW_tac
 
 theorem layerW_Lanes {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (tW first + 25) = ptr (fp + fs (layerName first) + D.y + 44) := by layerW_tac
+    layerW fs cert D first fp (tW first + 24) = ptr (fp + fs (layerName first) + D.y + 44) := by layerW_tac
 
 theorem layerW_Flips {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (topV (tW first + 13) + 3) = ptr (fp + fs (layerName first) + D.y + 69) := by layerW_tac
+    layerW fs cert D first fp (topV (tW first + 12) + 3) = ptr (fp + fs (layerName first) + D.y + 69) := by layerW_tac
 
 theorem layerW_Beta {first : ℕ} (hf : first < 2) (D : LayerData) (fp : ℕ) :
-    layerW fs cert D first fp (topV (tW first + 13) + 305) = ptr (layRunAt cert first fp) := by layerW_tac
+    layerW fs cert D first fp (topV (tW first + 12) + 305) = ptr (layRunAt cert first fp) := by layerW_tac
 
 /-! ## The callees' words from the layer's -/
 
@@ -278,7 +278,7 @@ theorem s_run_mem {first : ℕ} : Stmt.atom (.frameAddr (.n (layOff first + v% "
   simp [layerPre, packSetupT, addrT]
 
 theorem beta_run_mem {first : ℕ} :
-    Stmt.atom (.frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 12)) ∈ layerPre first := by
+    Stmt.atom (.frameAddr (.n (topV (tW first + 12) + 305)) (vRun (tW first + 5) 12)) ∈ layerPre first := by
   simp [layerPre, tailPre, tailA3, addrT]
 
 theorem runs_mem {σ : Val} {pre : List Stmt} {p r : ℕ} (h : Stmt.atom (.frameAddr (.n p) (vRun r 12)) ∈ pre) :
@@ -347,7 +347,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
   have mS : Stmt.atom (.frameAddr (.n (layOff first + v% "s_addr")) (vRun (layOff first + v% "s_run") 12)) ∈ fn.body :=
       by
     rw [hbody']; exact List.mem_append_left _ s_run_mem
-  have mB : Stmt.atom (.frameAddr (.n (topV (tW first + 13) + 305)) (vRun (tW first + 5) 12)) ∈ fn.body := by
+  have mB : Stmt.atom (.frameAddr (.n (topV (tW first + 12) + 305)) (vRun (tW first + 5) 12)) ∈ fn.body := by
     rw [hbody']; exact List.mem_append_left _ beta_run_mem
   have fitS := runFit hrf hfind mS
   have fitB := runFit hrf hfind mB
@@ -626,16 +626,16 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (D : Layer
     have ga1027 : σ (.n (layOff first + v% "local_point")) = layerW fs cert D first fp
         (layOff first + v% "local_point") :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    have gaLan : σ (.n (tW first + 25)) = layerW fs cert D first fp (tW first + 25) :=
+    have gaLan : σ (.n (tW first + 24)) = layerW fs cert D first fp (tW first + 24) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_cons_of_mem _ List.mem_cons_self)))
-    have gaFl : σ (.n (topV (tW first + 13) + 3)) = layerW fs cert D first fp (topV (tW first + 13) + 3) :=
+    have gaFl : σ (.n (topV (tW first + 12) + 3)) = layerW fs cert D first fp (topV (tW first + 12) + 3) :=
       ga _ (by rw [halloc]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
         (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
     have g1005 : σ (.n (layOff first + v% "s_addr")) = layerW fs cert D first fp (layOff first + v% "s_addr") :=
       hGpre _ s_run_mem
-    have gBeta : σ (.n (topV (tW first + 13) + 305)) =
-        layerW fs cert D first fp (topV (tW first + 13) + 305) := hGpre _ beta_run_mem
+    have gBeta : σ (.n (topV (tW first + 12) + 305)) =
+        layerW fs cert D first fp (topV (tW first + 12) + 305) := hGpre _ beta_run_mem
     have gP : ∀ s ∈ packSetupT (layOff first) first, GoodS rd (layerSt first) (layerW fs cert D first fp) σ s :=
       fun s hs ↦ hG s (by rw [layerT_sections]; simp [hs])
     obtain ⟨-, -, -, e1008, e1009, e1010, e1011, e1012, e1013, e1014, e1015, e1016, e1017, e1018, e1019, e1020, e1021,

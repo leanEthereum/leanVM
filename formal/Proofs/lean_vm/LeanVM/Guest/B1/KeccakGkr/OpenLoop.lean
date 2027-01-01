@@ -49,33 +49,33 @@ variable {rd : Reader}
 
 /-- The loop's rate: the two coefficients' cells (`fsNextT`'s at `12` and `21`), then the
 padding run's zero. -/
-def openRate : List V := rateIns 2 [.n 18, .n 20, .n 27, .n 29] 36
+def openRate : List V := rateIns 2 [.n 18, .n 20, .n 27, .n 29] 35
 
 /-- The loop's body. -/
 def openLoopT : List Stmt :=
   [.atom (.mul (.n 6) (.n 0) (.n 0)), .atom (.mul (.n 7) (.n 6) (.n 6)),
     .atom (.mul (.n 8) (.n 7) (.n 0)), .atom (.mul (.n 9) (.n 2) (.n 8)),
     .atom (.load (.n 10) (.n 9) 0), .atom (.load (.n 11) (.n 9) 1)] ⧺
-  fsNextT (.n 11) 0 12 ⧺ fsNextT (.n 11) 1 21 ⧺ stLoadT (.n 10) 30 ⧺ padRunT 35 ⧺
-  [permA (openRate ++ vRun 30 4) (vRun 40 12)] ⧺ challengeT (.n 40) (.n 41) 53 ⧺
-  [.atom (.mul (.n 56) (.n 3) (.n 0)), .atom (.load (.n 55) (.n 56) 0),
-    .atom (.const (.n 57) (word 1 0)), .atom (.add (.n 58) (.n 57) (.n 55)),
-    addrT 59 (vRun 40 12), .atom (.load (.n 59) (.n 9) 5), .atom (.const (.n 60) (word 4 0)),
-    .atom (.mul (.n 61) (.n 11) (.n 60)), .atom (.load (.n 61) (.n 9) 6),
-    .atom (.load (.n 62) (.n 9) 2), .atom (.mul (.n 63) (.n 58) (.n 21)),
-    .atom (.add (.n 64) (.n 62) (.n 63)), .atom (.mul (.n 65) (.n 55) (.n 64)),
-    .atom (.add (.n 66) (.n 12) (.n 65)), .atom (.load (.n 66) (.n 9) 7),
-    .atom (.load (.n 67) (.n 9) 3), .atom (.mul (.n 68) (.n 4) (.n 0)),
-    .atom (.load (.n 69) (.n 68) 0), .atom (.add (.n 70) (.n 58) (.n 69)),
-    .atom (.mul (.n 71) (.n 67) (.n 70)), .atom (.load (.n 71) (.n 9) 8),
-    .atom (.load (.n 72) (.n 9) 4), .atom (.mul (.n 73) (.n 5) (.n 0)),
-    .atom (.load (.n 74) (.n 73) 0), .atom (.add (.n 75) (.n 58) (.n 74)),
-    .atom (.mul (.n 76) (.n 72) (.n 75)), .atom (.load (.n 76) (.n 9) 9),
-    .atom (.const (.n 77) (word 2 0)), .atom (.mul (.n 78) (.n 0) (.n 77)),
-    .atom (.add (.n 79) (.n 78) (.n 1)), .atom (.const (.n 80) (word 2 0)),
-    .atom (.mul (.n 81) (.n 0) (.n 80)),
-    .callIf (.n 79) fn_idx% «verify_keccak_loop0»
-      [.n 81, .n 1, .n 2, .n 3, .n 4, .n 5],
+  fsNextT (.n 11) 0 12 ⧺ fsNextT (.n 11) 1 21 ⧺ stLoadT (.n 10) 30 ⧺ padRunT 34 ⧺
+  [permA (openRate ++ vRun 30 4) (vRun 38 12)] ⧺ challengeT (.n 38) (.n 39) 50 ⧺
+  [.atom (.mul (.n 53) (.n 3) (.n 0)), .atom (.load (.n 52) (.n 53) 0),
+    .atom (.const (.n 54) (word 1 0)), .atom (.add (.n 55) (.n 54) (.n 52)),
+    addrT 56 (vRun 38 12), .atom (.load (.n 56) (.n 9) 5), .atom (.const (.n 57) (word 4 0)),
+    .atom (.mul (.n 58) (.n 11) (.n 57)), .atom (.load (.n 58) (.n 9) 6),
+    .atom (.load (.n 59) (.n 9) 2), .atom (.mul (.n 60) (.n 55) (.n 21)),
+    .atom (.add (.n 61) (.n 59) (.n 60)), .atom (.mul (.n 62) (.n 52) (.n 61)),
+    .atom (.add (.n 63) (.n 12) (.n 62)), .atom (.load (.n 63) (.n 9) 7),
+    .atom (.load (.n 64) (.n 9) 3), .atom (.mul (.n 65) (.n 4) (.n 0)),
+    .atom (.load (.n 66) (.n 65) 0), .atom (.add (.n 67) (.n 55) (.n 66)),
+    .atom (.mul (.n 68) (.n 64) (.n 67)), .atom (.load (.n 68) (.n 9) 8),
+    .atom (.load (.n 69) (.n 9) 4), .atom (.mul (.n 70) (.n 5) (.n 0)),
+    .atom (.load (.n 71) (.n 70) 0), .atom (.add (.n 72) (.n 55) (.n 71)),
+    .atom (.mul (.n 73) (.n 69) (.n 72)), .atom (.load (.n 73) (.n 9) 9),
+    .atom (.const (.n 74) (word 2 0)), .atom (.mul (.n 75) (.n 0) (.n 74)),
+    .atom (.add (.n 76) (.n 75) (.n 1)), .atom (.const (.n 77) (word 2 0)),
+    .atom (.mul (.n 78) (.n 0) (.n 77)),
+    .callIf (.n 76) fn_idx% «verify_keccak_loop0»
+      [.n 78, .n 1, .n 2, .n 3, .n 4, .n 5],
     .ret []]
 
 open LeanVM.Guest.KernelLit in
@@ -127,14 +127,14 @@ theorem rec_shift {R : E} {j k : ℕ} {v : E} (h : LoadHolds rd (R * gen ^ (5 * 
 theorem word_g2' : word 4 0 = gen ^ 2 := word_two_pow (a := 2) (by decide)
 
 /-- **The round's squeeze**: on the two coefficients packed from `12` and `21`, the padding run
-at `35` and the capacity loaded through the record's pointer naming `S`, the permutation writes the
-run of the sponge with both waiting, and the challenge at `55` is its squeeze. -/
+at `34` and the capacity loaded through the record's pointer naming `S`, the permutation writes the
+run of the sponge with both waiting, and the challenge at `52` is its squeeze. -/
 theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13 dsObserve)
-    (p21 : FsPackOk σ (.n 21) 22 dsObserve) (hz : PadRunOk σ 35) (hc : CapV σ (vRun 30 4) S)
-    (hk : (Atom.keccak (openRate ++ vRun 30 4) (vRun 40 12) fsFlags).Holds rd σ)
-    (hch : ChallengeOk σ (.n 40) (.n 41) 53) :
-    σ (.n 55) = (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.1 ∧
-      RunOf σ (vRun 40 12)
+    (p21 : FsPackOk σ (.n 21) 22 dsObserve) (hz : PadRunOk σ 34) (hc : CapV σ (vRun 30 4) S)
+    (hk : (Atom.keccak (openRate ++ vRun 30 4) (vRun 38 12) fsFlags).Holds rd σ)
+    (hch : ChallengeOk σ (.n 38) (.n 39) 50) :
+    σ (.n 52) = (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.1 ∧
+      RunOf σ (vRun 38 12)
         (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.state ∧
       (((⟨S, []⟩ : Fs).absorb (σ (.n 12)) dsObserve).absorb (σ (.n 21)) dsObserve).squeeze.2.pend = [] := by
   have htop := permV_cells (ins := openRate ++ vRun 30 4) (by simp [openRate, rateIns]) hk
@@ -145,7 +145,7 @@ theorem openRound_run {σ : Val} {S : KeccakState} (p12 : FsPackOk σ (.n 12) 13
     simp [Fs.absorb, rateScalars]
   have hr : openRate.map σ = rateOf [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)] :=
     rateIns_words (ps := [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)])
-      (rate := [.n 18, .n 20, .n 27, .n 29]) (z := 36) (by simp) hz.2.1
+      (rate := [.n 18, .n 20, .n 27, .n 29]) (z := 35) (by simp) hz.2.1
       (by simp only [List.length_cons, List.length_nil, List.take, List.map_cons, List.map_nil,
         pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append, ← c12, ← c21])
   have hrun := permV (s := ⟨S, [(σ (.n 12), dsObserve), (σ (.n 21), dsObserve)]⟩) hr hc hk
@@ -177,25 +177,25 @@ theorem openLoop_step (d : ℕ) (x N R zp lp pt : E)
   obtain ⟨hk, hbody⟩ := hbody
   obtain ⟨hch, hbody⟩ := (holds_challengeT _ _ _ _ _).1 hbody
   simp only [addrT, Stmt.Holds, Atom.Holds] at hbody
-  obtain ⟨e56, l55, e57, e58, hA, l59, e60, e61, l61, l62, e63, e64, e65, e66, l66, l67, e68,
-    l69, e70, e71, l71, l72, e73, l74, e75, e76, l76, e77, e78, e79, e80, e81, -, hcall, -⟩ := hbody
+  obtain ⟨e53, l52, e54, e55, hA, l56, e57, e58, l58, l59, e60, e61, e62, e63, l63, l64, e65,
+    l66, e67, e68, l68, l69, e70, l71, e72, e73, l73, e74, e75, e76, e77, e78, -, hcall, -⟩ := hbody
   have hR : σ (.n 9) = σ (.n 2) * σ (.n 0) ^ 5 := by
     rw [e9, e8, e7, e6]; ring
-  rw [hR] at l10 l11 l59 l61 l62 l66 l67 l71 l72 l76
-  have h58 : σ (.n 58) = 1 + σ (.n 55) := by rw [e58, e57, word_one]
-  refine ⟨⟨_, _, _, _, _, _, _, _, _, l10, l11, l62, l67, l72, l12, l21,
-    by rw [← e68]; exact l69, by rw [← e73]; exact l74,
-    by rw [e61, e60, word_g2'] at l61; exact l61, fun S hS ↦ ?_⟩, fun hne ↦ ?_⟩
+  rw [hR] at l10 l11 l56 l58 l59 l63 l64 l68 l69 l73
+  have h55 : σ (.n 55) = 1 + σ (.n 52) := by rw [e55, e54, word_one]
+  refine ⟨⟨_, _, _, _, _, _, _, _, _, l10, l11, l59, l64, l69, l12, l21,
+    by rw [← e65]; exact l66, by rw [← e70]; exact l71,
+    by rw [e58, e57, word_g2'] at l58; exact l58, fun S hS ↦ ?_⟩, fun hne ↦ ?_⟩
   · obtain ⟨q1, q2, q3⟩ := openRound_run p12 p21 hpad (capV_of_load hst hS) hk hch
-    refine ⟨q3, by rw [← q1, ← e56]; exact l55, ⟨_, addrT_stateAt (by simp) hA q2, l59⟩,
+    refine ⟨q3, by rw [← q1, ← e53]; exact l52, ⟨_, addrT_stateAt (by simp) hA q2, l56⟩,
       fun ch hch ↦ ⟨?_, ?_, ?_⟩⟩
-    · rw [e66, e65, e64, e63, h58, q1, ← hch] at l66; exact l66
-    · rw [e71, e70, h58, q1, ← hch] at l71; exact l71
-    · rw [e76, e75, h58, q1, ← hch] at l76; exact l76
-  · have h79 : σ (.n 79) = σ (.n 0) * gen + σ (.n 1) := by rw [e79, e78, e77, word_gen]
-    have h81 : σ (.n 81) = σ (.n 0) * gen := by rw [e81, e80, word_gen]
-    have := hcall (by rw [h79]; exact hne)
-    simpa [h81] using this
+    · rw [e63, e62, e61, e60, h55, q1, ← hch] at l63; exact l63
+    · rw [e68, e67, h55, q1, ← hch] at l68; exact l68
+    · rw [e73, e72, h55, q1, ← hch] at l73; exact l73
+  · have h76 : σ (.n 76) = σ (.n 0) * gen + σ (.n 1) := by rw [e76, e75, e74, word_gen]
+    have h78 : σ (.n 78) = σ (.n 0) * gen := by rw [e78, e77, word_gen]
+    have := hcall (by rw [h76]; exact hne)
+    simpa [h78] using this
 
 /-- **The loop** from `xt = 1` to `pack_g = g^m` (`0 < m < ordG`): every iteration's facts. -/
 theorem openLoop_all {N R zp lp pt : E} {m : ℕ} (hN : N = gen ^ m) (hm : m < ordG)

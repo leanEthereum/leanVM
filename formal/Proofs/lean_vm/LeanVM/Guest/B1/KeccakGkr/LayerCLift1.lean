@@ -54,7 +54,7 @@ def layerPre (first : ℕ) : List Stmt :=
           tailPre (layOff first) (locOff first) (tW first) (tV first) (zeroV first)))))))))))
 
 /-- The returned values: the address of `β`'s run, the cursor past `t`. -/
-def layerVs (first : ℕ) : List V := [.n (topV (tW first + 13) + 306), .n (topV (tW first + 13) + 309)]
+def layerVs (first : ℕ) : List V := [.n (topV (tW first + 12) + 306), .n (topV (tW first + 12) + 309)]
 
 theorem layerT_pre (first : ℕ) : layerT first = layerPre first ⧺ [.ret (layerVs first)] := by
   rw [layerT_sections, tailT_split]
@@ -85,7 +85,7 @@ def layerGroups (first : ℕ) : List (V × ℕ) :=
     (.n (layOff first + v% "last_cursor"), 36),
     (.n (locOff first + val% «keccak_layer__L0» "claim_lanes"), if first = 1 then keccakOutputWords else 25),
     (.n (layOff first + v% "local_point"), 11),
-    (.n (tW first + 25), 25), (.n (topV (tW first + 13) + 3), 7)] ++
+    (.n (tW first + 24), 25), (.n (topV (tW first + 12) + 3), 7)] ++
     if first = 1 then [] else [(V.n (locOff first + val% «keccak_layer__L0» "claim_local"), 11)]
 
 /-- The calls of the body: the eight-round loop and the remainder loop. -/
@@ -100,7 +100,7 @@ def layerCalls (first : ℕ) : List (Option V × FnId × List V × List V) :=
 /-- The runs the body places: its pointer and its run's first value. -/
 def layerAddrs (first : ℕ) : List (V × V) :=
   [(.n (layOff first + v% "s_addr"), .n (layOff first + v% "s_run")),
-    (.n (topV (tW first + 13) + 305), .n (tW first + 5))]
+    (.n (topV (tW first + 12) + 305), .n (tW first + 5))]
 
 /-- The body's `limbs` hints: its only computed hints not pinned by their next atom. -/
 def layerSites (first : ℕ) : List Atom :=
@@ -119,7 +119,7 @@ theorem layerPre_kernel {first : ℕ} (hf : first < 2) :
     (layerPre first).filterMap Stmt.allocSz =
       [(.n (layOff first + v% "points"), .inr (.n v% "y_g")),
         (.n (layOff first + v% "rounds"), .inl 33), (.n (layOff first + v% "local_point"), .inl 11),
-        (.n (tW first + 25), .inl 25), (.n (topV (tW first + 13) + 3), .inl 7)] ∧
+        (.n (tW first + 24), .inl 25), (.n (topV (tW first + 12) + 3), .inl 7)] ∧
     (layerPre first).all (fun s ↦ !dispB s) = true ∧
     (layerPre first).filterMap Stmt.callS = layerCalls first ∧
     ((layerPre first).filterMap Stmt.loadS).all

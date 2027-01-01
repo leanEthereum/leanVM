@@ -318,13 +318,13 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
       ReadsAt rd (rp j) (cellsList (D.run first (D.recK j)).2.state))
     (hrp0 : w (layOff first + v% "s_addr") = rp 0)
     (hloc : ReadsAt rd (w (layOff first + v% "local_point")) (D.locPt first))
-    (hlan : ReadsAt rd (w (tW first + 25)) (lanesOut (D.locPt first) (D.beta first).1))
-    (hfl : ReadsAt rd (w (topV (tW first + 13) + 3))
+    (hlan : ReadsAt rd (w (tW first + 24)) (lanesOut (D.locPt first) (D.beta first).1))
+    (hfl : ReadsAt rd (w (topV (tW first + 12) + 3))
       (flipsOf (laterWeights (lanesOut (D.locPt first) (D.beta first).1)
         (eqKernel ((D.locPt first).take 6)))))
-    (hout : ReadsAt rd out (D.outW first (w (layOff first + v% "points")) (w (tW first + 25))
-      (w (layOff first + v% "local_point")) (w (topV (tW first + 13) + 3))))
-    (hB : ReadsAt rd (w (topV (tW first + 13) + 305)) (cellsList (D.beta first).2.state))
+    (hout : ReadsAt rd out (D.outW first (w (layOff first + v% "points")) (w (tW first + 24))
+      (w (layOff first + v% "local_point")) (w (topV (tW first + 12) + 3))))
+    (hB : ReadsAt rd (w (topV (tW first + 12) + 305)) (cellsList (D.beta first).2.state))
     (hloop : 1 + gen ^ (D.y / 8) ≠ 0 → C (packLoopName first)
       [1, gen ^ (D.y / 8), w (layOff first + v% "rounds"), cw.getD 2 0, w (layOff first + v% "points")] [])
     (hrem : 1 + gen ^ (D.y % 8) ≠ 0 → C (remLoopName first)
@@ -335,7 +335,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
         out, iota, st] first) w cur cw rp ∧
       Stmt.HoldsList C rd (layerσ rd w [sp, p0, p1, cur, gen ^ D.y,
       gen ^ (D.y / 8), gen ^ (D.y % 8), claim, out, iota, st] first) (layerT first) False
-      (fun r ↦ r = D.rets cur (w (topV (tW first + 13) + 305))) := by
+      (fun r ↦ r = D.rets cur (w (topV (tW first + 12) + 305))) := by
   have hy1 := hD.y_pos
   have hy30 := hD.y_le
   have hpl := hD.product_len
@@ -641,14 +641,14 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     show _ = ((D.loc first).2.absorbAll _ dsObserve).squeeze
     rw [Fs.eq_of_pend hpeR]
   rw [eTail] at HTl
-  have g29 : σ (.n (tW first + 25)) = w (tW first + 25) :=
-    gTP (.atom (.hint (.alloc (.n (tW first + 25)) 25))) (by simp [tailPre, tailA1, tailP2])
-  have gfl : σ (.n (topV (tW first + 13) + 3)) = w (topV (tW first + 13) + 3) :=
-    gTP (.atom (.hint (.alloc (.n (topV (tW first + 13) + 3)) 7))) (by
+  have g29 : σ (.n (tW first + 24)) = w (tW first + 24) :=
+    gTP (.atom (.hint (.alloc (.n (tW first + 24)) 25))) (by simp [tailPre, tailA1, tailP2])
+  have gfl : σ (.n (topV (tW first + 12) + 3)) = w (topV (tW first + 12) + 3) :=
+    gTP (.atom (.hint (.alloc (.n (topV (tW first + 12) + 3)) 7))) (by
       simp [tailPre, tailA1, tailTop])
   have ho' : ∀ k < 6, LoadHolds rd (σ (.n v% "out")) k
-      ((D.outW first (w (layOff first + v% "points")) (w (tW first + 25)) (w (layOff first + v% "local_point"))
-        (w (topV (tW first + 13) + 3))).getD k 0) :=
+      ((D.outW first (w (layOff first + v% "points")) (w (tW first + 24)) (w (layOff first + v% "local_point"))
+        (w (topV (tW first + 12) + 3))).getD k 0) :=
     fun k hk ↦ by rw [a8]; exact kk_readsAt_getD hout (by simp [LayerData.outW]; omega)
   -- the sections in turn
   -- the values

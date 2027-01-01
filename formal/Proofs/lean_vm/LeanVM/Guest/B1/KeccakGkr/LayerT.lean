@@ -619,7 +619,7 @@ def lflipsT (W : ℕ) : List Stmt :=
       [.atom (.load (.n (topV W + 4 + 43 * i + 42)) (.n (topV W + 3)) i)]).flatten
 
 /-- The final check, the squeeze of `β` (continuing the last local round's run, its missing cells the
-padding run's zero `z`) into the run from `W + 5`, `β` its challenge at `W + 20` (`challengeT`), the
+padding run's zero `z`) into the run from `W + 5`, `β` its challenge at `W + 19` (`challengeT`), the
 next claim's record, its flips, the return (the address of `β`'s run and the cursor); `W` the first
 value, `wv` the weight's, `o` and `q` the offsets. -/
 def tailT (o q W wv z : ℕ) : List Stmt :=
@@ -631,30 +631,30 @@ def tailT (o q W wv z : ℕ) : List Stmt :=
     .atom (.assertEq (.n (W + 4)) (.n (q + val% «keccak_layer__L0» "local_value")))] ⧺
   [permA (rate3 (q + val% «keccak_layer__L0» "t[0]") z ++ vRun (q + val% «keccak_layer__L0» "round_cap[10]") 4)
       (vRun (W + 5) 12)] ⧺
-  challengeT (.n (W + 5)) (.n (W + 6)) (W + 18) ⧺
-  [.atom (.mul (.n (W + 21)) (.n (W + 20)) (.n (q + val% «keccak_layer__L0» "t[2]"))),
-    .atom (.add (.n (W + 22)) (.n (q + val% «keccak_layer__L0» "t[1]")) (.n (W + 21))),
-    .atom (.mul (.n (W + 23)) (.n (W + 20)) (.n (W + 22))),
-    .atom (.add (.n (W + 24)) (.n (q + val% «keccak_layer__L0» "t[0]")) (.n (W + 23))),
-    .atom (.load (.n (W + 24)) (.n v% "out") 0),
+  challengeT (.n (W + 5)) (.n (W + 6)) (W + 17) ⧺
+  [.atom (.mul (.n (W + 20)) (.n (W + 19)) (.n (q + val% «keccak_layer__L0» "t[2]"))),
+    .atom (.add (.n (W + 21)) (.n (q + val% «keccak_layer__L0» "t[1]")) (.n (W + 20))),
+    .atom (.mul (.n (W + 22)) (.n (W + 19)) (.n (W + 21))),
+    .atom (.add (.n (W + 23)) (.n (q + val% «keccak_layer__L0» "t[0]")) (.n (W + 22))),
+    .atom (.load (.n (W + 23)) (.n v% "out") 0),
     .atom (.load (.n (o + v% "points")) (.n v% "out") 2),
     .atom (.load (.n (o + v% "local_point")) (.n v% "out") 4),
-    .atom (.hint (.alloc (.n (W + 25)) 25))] ⧺
-  lanesOutT (W + 20) (laneW q) (W + 25) (W + 26) ⧺
-  [.atom (.load (.n (W + 25)) (.n v% "out") 3)] ⧺
-  eqfT (.n (o + v% "local_point")) 0 5 32 (sliceB (W + 13)) ⧺
-  [.atom (.load (.n (topV (W + 13))) (.n (o + v% "local_point")) 5),
-    .atom (.const (.n (topV (W + 13) + 1)) (word 1 0)),
-    .atom (.add (.n (topV (W + 13) + 2)) (.n (topV (W + 13) + 1)) (.n (topV (W + 13)))),
-    .atom (.hint (.alloc (.n (topV (W + 13) + 3)) 7))] ⧺
-  lflipsT (W + 13) ⧺
-  [.atom (.load (.n (topV (W + 13) + 3)) (.n v% "out") 5),
-    addrT (topV (W + 13) + 305) (vRun (W + 5) 12),
-    .atom (.copy (.n (topV (W + 13) + 306)) (.n (topV (W + 13) + 305))),
-    .atom (.const (.n (topV (W + 13) + 307)) (word 68719476736 0)),
-    .atom (.mul (.n (topV (W + 13) + 308)) (.n (o + v% "last_cursor")) (.n (topV (W + 13) + 307))),
-    .atom (.copy (.n (topV (W + 13) + 309)) (.n (topV (W + 13) + 308))),
-    .ret [.n (topV (W + 13) + 306), .n (topV (W + 13) + 309)]]
+    .atom (.hint (.alloc (.n (W + 24)) 25))] ⧺
+  lanesOutT (W + 19) (laneW q) (W + 24) (W + 25) ⧺
+  [.atom (.load (.n (W + 24)) (.n v% "out") 3)] ⧺
+  eqfT (.n (o + v% "local_point")) 0 5 32 (sliceB (W + 12)) ⧺
+  [.atom (.load (.n (topV (W + 12))) (.n (o + v% "local_point")) 5),
+    .atom (.const (.n (topV (W + 12) + 1)) (word 1 0)),
+    .atom (.add (.n (topV (W + 12) + 2)) (.n (topV (W + 12) + 1)) (.n (topV (W + 12)))),
+    .atom (.hint (.alloc (.n (topV (W + 12) + 3)) 7))] ⧺
+  lflipsT (W + 12) ⧺
+  [.atom (.load (.n (topV (W + 12) + 3)) (.n v% "out") 5),
+    addrT (topV (W + 12) + 305) (vRun (W + 5) 12),
+    .atom (.copy (.n (topV (W + 12) + 306)) (.n (topV (W + 12) + 305))),
+    .atom (.const (.n (topV (W + 12) + 307)) (word 68719476736 0)),
+    .atom (.mul (.n (topV (W + 12) + 308)) (.n (o + v% "last_cursor")) (.n (topV (W + 12) + 307))),
+    .atom (.copy (.n (topV (W + 12) + 309)) (.n (topV (W + 12) + 308))),
+    .ret [.n (topV (W + 12) + 306), .n (topV (W + 12) + 309)]]
 
 /-! ## The template -/
 
