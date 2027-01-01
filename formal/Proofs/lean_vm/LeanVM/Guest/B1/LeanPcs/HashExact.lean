@@ -59,7 +59,7 @@ def ChainArg (rd : Reader) (args : List E) : Prop :=
 /-- The loop's statements but its return. -/
 private noncomputable def loopStmts : List Stmt := (fn% «lean_pcs_absorb_loop0»).body.dropLast
 
-/-- The loop's calls: the pair at the record `chain·x^13`, and the loop at `x·g` where `x·g + pairs_g` is not zero. -/
+/-- The loop's calls: the pair at the record `chain·x^12`, and the loop at `x·g` where `x·g + pairs_g` is not zero. -/
 private noncomputable def loopCallOk : Stmt → Bool
   | .atom _ => true
   | .call f args _ => f == fn_idx% «lean_pcs_absorb_pair» && args.length == 2 &&

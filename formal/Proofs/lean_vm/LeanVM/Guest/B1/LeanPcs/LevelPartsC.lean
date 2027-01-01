@@ -267,7 +267,7 @@ theorem permA_holds_runs {rate : List V} (hr : rate.length = 8) {c o : ℕ}
   rw [List.map_append, hrate]
   exact congrArg (rateOf pend ++ ·) hcap.map_vRun
 
-/-- **The five loads through a pointer hold** at a valuation holding the capacity of the state the
+/-- **The four loads through a pointer hold** at a valuation holding the capacity of the state the
 memory holds there. -/
 theorem stLoadOk_of {p : V} {b : ℕ} {ptr : E} {S : KeccakState} (hp : σ p = ptr)
     (hptr : PtrAt rd ptr S) (h : RunIs σ b (capOf S)) : StLoadOk rd σ p b := fun j hj ↦ by
@@ -306,11 +306,11 @@ theorem cellRun_cells {b t : ℕ} {x : E} (h : RunIs σ b (cellRun x t)) (hz : x
   rw [hx] at e
   exact ⟨congrArg Prod.fst e, congrArg Prod.snd e⟩
 
-/-- The honest values of `padRunT`: the padding byte, then four zeros. -/
-def padRun : List E := [keccakPadValue, 0, 0, 0, 0]
+/-- The honest values of `padRunT`: the padding byte, then three zeros. -/
+def padRun : List E := [keccakPadValue, 0, 0, 0]
 
 theorem padRunOk_of_run {b : ℕ} (h : RunIs σ b padRun) : PadRunOk σ b :=
-  ⟨h.head, h.get 1 rfl, h.get 2 rfl, h.get 3 rfl, h.get 4 rfl⟩
+  ⟨h.head, h.get 1 rfl, h.get 2 rfl, h.get 3 rfl⟩
 
 /-- The honest values of `challengeT` on a permutation's output state. -/
 def challengeRun (S : KeccakState) : List E :=

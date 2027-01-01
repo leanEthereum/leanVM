@@ -236,7 +236,7 @@ theorem clKids_run {fm : FnId} {fold tail : List E} {msgE tlE : ℕ} :
           po pd fps outs dems) outs) →
         MemL rd (Kid.lins (clAt cert (clMsgKid fm fold tail msgE tlE) sp rounds S claim curE pre po
           pd fps outs dems))) ∧
-      (∀ R Dacc : ℕ → Prop, (∀ i, sp pre ≤ i → i < sp pre + 13 → R i ∨ Dacc i) →
+      (∀ R Dacc : ℕ → Prop, (∀ i, sp pre ≤ i → i < sp pre + 12 → R i ∨ Dacc i) →
         (∀ i, curE ≤ i → i < curE + 2 * rounds.length → R i ∨ Dacc i) →
         (∀ i, RegionL [(msgE, fold), (tlE, tail)] i → R i) →
         RegionsOk R Dacc (clAt cert (clMsgKid fm fold tail msgE tlE) sp rounds S claim curE pre po

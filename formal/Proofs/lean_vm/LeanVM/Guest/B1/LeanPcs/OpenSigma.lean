@@ -643,7 +643,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     rw [List.nil_append, List.mem_singleton] at hq
     subst hq
     rw [openPre_runs]
-    exact ⟨(oSp, 13), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
+    exact ⟨(oSp, 12), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
       by rw [← hfs]; exact h2⟩
   · rw [openPre_calls, h0]
     refine callsMatch_of_map ?_ rfl
