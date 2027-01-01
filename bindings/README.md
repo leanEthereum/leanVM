@@ -16,7 +16,7 @@ An aggregate's bytes are the proof only: send its claims (public key, message), 
 | [Zig](zig/README.md) 0.16+ | tarball on each GitHub release | Linux x86_64/aarch64, macOS x86_64/aarch64, Windows x86_64 |
 | [Nim](nim/README.md) 2.4.4+ | `bindings/nim` at tag `bindings-vX.Y.Z` | Linux x86_64/aarch64, macOS x86_64/arm64, Windows x86_64 |
 
-x86_64 needs AVX2 and PCLMULQDQ: on a CPU without them, loading the library prints so on stderr and aborts the process.
+x86_64 needs AVX2 and PCLMULQDQ: outside macOS, loading the library on a CPU that does not report them says so on stderr, before the process dies of an illegal instruction.
 
 <!-- x-release-please-start-version -->
 ```sh
