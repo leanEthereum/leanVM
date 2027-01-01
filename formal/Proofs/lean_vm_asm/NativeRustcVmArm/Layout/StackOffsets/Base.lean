@@ -13,7 +13,7 @@ public import NativeRustcVm.Layout.StackOffsets
   log-sizes the code reads (`sizes`).
 - Memory: the order array's address (`ob`) and `offsets`' (`out`, of `cap` words), the arguments
   of the model's `Ords` and `OutAt`.
-- The frame (`Fr`: `Frame` with the offsets as output, `848` bytes, all the stack): a block
+- The frame (`Fr`: `Frame` with the offsets as output, `832` bytes, all the stack): a block
   writing only into one region (`Frame.of_region`), a block of registers only (`run_regs`).
 - The callee-saved registers the body reads (`Regs`).
 -/
@@ -39,7 +39,7 @@ theorem size_sizes (m : MachineData) : (sizes m).size = n m := by
 /-! ## Memory -/
 
 /-- The frame's base. -/
-abbrev fb (m : MachineData) : BitVec 64 := fbase m 848
+abbrev fb (m : MachineData) : BitVec 64 := fbase m 832
 /-- The order array starts at the frame's base. -/
 abbrev ob (m : MachineData) : BitVec 64 := fb m
 /-- `offsets`. -/
@@ -49,9 +49,9 @@ abbrev cap (m : MachineData) : Nat := m.regs.X3.toNat
 
 /-! ## The frame -/
 
-/-- **The body's frame**: `Frame` with the offsets as output, the 848 bytes of stack. -/
+/-- **The body's frame**: `Frame` with the offsets as output, the 832 bytes of stack. -/
 abbrev Fr (m0 : MachineData) : MachineData → Prop :=
-  Frame m0 848 848 slots (InRange (out m0) (8 * cap m0))
+  Frame m0 832 832 slots (InRange (out m0) (8 * cap m0))
 
 theorem mem_nil_of_keepsAll {S₀ S₁ : SState} {rs : List XReg} (h : keepsAll S₀ S₁ rs = true) :
     S₁.mem = [] := by
@@ -61,14 +61,14 @@ theorem mem_nil_of_keepsAll {S₀ S₁ : SState} {rs : List XReg} (h : keepsAll 
 theorem with_mem_nil {S₁ : SState} (h : S₁.mem = []) : { S₁ with mem := [] } = S₁ := by
   cases S₁; cases h; rfl
 
-theorem slots_bounds : ∀ q ∈ slots, lit% (8 * stackedCount) ≤ q.1 ∧ q.1 + 8 ≤ 848 := by decide
+theorem slots_bounds : ∀ q ∈ slots, lit% (8 * stackedCount) ≤ q.1 ∧ q.1 + 8 ≤ 832 := by decide
 
-theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 848) : NativeRustcVm.NoWrap (fb m0) 848 :=
+theorem fb_noWrap {m0 : MachineData} (hS : StackOk m0 832) : NativeRustcVm.NoWrap (fb m0) 832 :=
   (Arrays.frame_ok hS (Nat.le_refl _)).2.1
 
 /-- **A block writing only into the order array** (`len` bytes from its byte `o`) keeps the
 frame. -/
-theorem Fr.of_ords [Labels] {m0 st st' : MachineData} (hS : StackOk m0 848) {o len : Nat}
+theorem Fr.of_ords [Labels] {m0 st st' : MachineData} (hS : StackOk m0 832) {o len : Nat}
     (hol : o + len ≤ lit% (8 * stackedCount)) {S₀ S₁ : SState} (hb : Fr m0 st)
     (hm₀ : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₀ st)
     (hm : Match (Env.ofMachine st [(ob m0 + BitVec.ofNat 64 o, len)]) S₁ st')
@@ -131,22 +131,22 @@ theorem Regs.call {m0 st st' : MachineData} (h : Regs m0 st) (hs : Saved st st')
   h.of fun r hr ↦ hs.1 r (by
     simp [regsList] at hr; rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl)
 
-theorem fb_toNat {m0 : MachineData} (hS : StackOk m0 848) :
-    (fb m0).toNat + 848 ≤ 2 ^ 64 := fb_noWrap hS
+theorem fb_toNat {m0 : MachineData} (hS : StackOk m0 832) :
+    (fb m0).toNat + 832 ≤ 2 ^ 64 := fb_noWrap hS
 
-theorem fb_add {m0 : MachineData} (hS : StackOk m0 848) {c : Nat} (hc : c < 848) :
+theorem fb_add {m0 : MachineData} (hS : StackOk m0 832) {c : Nat} (hc : c < 832) :
     (fb m0 + BitVec.ofNat 64 c).toNat = (fb m0).toNat + c := by
   have := fb_toNat hS
   exact Arrays.toNat_add_ofNat' (by omega)
 
-theorem ob_noWrap {m0 : MachineData} (hS : StackOk m0 848) : NativeRustcVm.NoWrap (ob m0) lit% (8 * stackedCount) :=
+theorem ob_noWrap {m0 : MachineData} (hS : StackOk m0 832) : NativeRustcVm.NoWrap (ob m0) lit% (8 * stackedCount) :=
   (fb_noWrap hS).mono (by decide)
 
-theorem ob_add {m0 : MachineData} (hS : StackOk m0 848) {c : Nat} (hc : c ≤ lit% (8 * stackedCount)) :
+theorem ob_add {m0 : MachineData} (hS : StackOk m0 832) {c : Nat} (hc : c ≤ lit% (8 * stackedCount)) :
     (ob m0 + BitVec.ofNat 64 c).toNat = (ob m0).toNat + c := by
   exact fb_add hS (by omega)
 
-theorem ord_readable {m0 st : MachineData} (hS : StackOk m0 848) (hfr : Fr m0 st)
+theorem ord_readable {m0 st : MachineData} (hS : StackOk m0 832) (hfr : Fr m0 st)
     {o k : Nat} (h : o + k ≤ lit% (8 * stackedCount)) : Readable st (ob m0 + BitVec.ofNat 64 o) k := by
   exact frame_readable hS (Nat.le_refl _) hfr (o := o) (k := k) (by omega)
 
@@ -210,7 +210,7 @@ theorem lbl_20 (hp : Placed code k) : Labels.label NativeRustcVmArm.Vm.StackOffs
   hp.label (j := NativeRustcVmArm.Vm.StackOffsets.b22Offset) NativeRustcVmArm.Vm.StackOffsets.label_20_at
 
 /-- **A block of registers only** from a fresh state keeps the frame and memory. -/
-theorem run_regs {m0 : MachineData} (hS : StackOk m0 848) {ds : List Directive} {kk : Nat}
+theorem run_regs {m0 : MachineData} (hS : StackOk m0 832) {ds : List Directive} {kk : Nat}
     {S1 : SState} {x : Exit} (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds regsS = some (S1, x))
     (hkeep : keepsAll regsS S1 keptRegs = true) {st : MachineState} (hpc : st.pc = Host.addrOf kk)
     (hb : Fr m0 st.data) {R : MachineState → Prop}

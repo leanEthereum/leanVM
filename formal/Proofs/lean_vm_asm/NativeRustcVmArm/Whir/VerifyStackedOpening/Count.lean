@@ -50,7 +50,7 @@ end
 
 public section
 
-/-- **A claim is placed** iff its column is below `262` and its placement's `present` word is
+/-- **A claim is placed** iff its column is below `258` and its placement's `present` word is
 nonzero. -/
 theorem onStack_isSome {d : Mem 64} {a : BitVec 64} {layout : LayoutW} (hl : LayoutWAt d a layout)
     (c : ColumnClaimW) : (c.onStack layout).isSome =

@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Whir.VerifyStackedOpening.Entry
 /-!
 # `verify_stacked_opening`: a step of the counting loop
 
-`cnt_step`: at the loop's head before claim `i`, `b3` reads its column; below `262`, `b2` adds
+`cnt_step`: at the loop's head before claim `i`, `b3` reads its column; below `258`, `b2` adds
 its placement's `present` bit, else `b4` adds nothing; then the head before claim `i + 1`, or `b5`
 after the last claim with every placed claim counted (`AtB5`).
 -/
