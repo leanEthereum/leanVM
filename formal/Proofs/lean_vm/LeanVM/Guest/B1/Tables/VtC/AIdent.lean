@@ -51,12 +51,6 @@ theorem VtHS.sliceAt (h : VtHS lo hi rd σ) (n : ℕ) (blk : List Stmt)
     ∃ kret : List E → Prop, Stmt.HoldsList (coreProgram.Rel rd) rd σ blk True kret :=
   h n blk (vtPre_drop n ▸ heq) hr.1 hr.2
 
-theorem VtHS.atomAt (h : VtHS lo hi rd σ) (n : ℕ) (a : Atom)
-    (heq : stmtsEqb [.atom a] ((vtAt n).take 1) = true) (hr : lo ≤ n ∧ n + 1 ≤ hi := by decide) :
-    a.Holds rd σ := by
-  obtain ⟨_, hs⟩ := h.sliceAt n [.atom a] heq hr
-  exact hs.1
-
 /-- **The blocks within a range hold** when each of its statements does. -/
 theorem VtHS.of_vsh (h : ∀ s ∈ (vtPre.drop lo).take (hi - lo), VSH (coreProgram.Rel rd) rd σ s) :
     VtHS lo hi rd σ := by
