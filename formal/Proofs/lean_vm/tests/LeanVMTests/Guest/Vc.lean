@@ -184,46 +184,46 @@ noncomputable abbrev spLayer : CompiledFunction := Data.functions[fn_idx% «sp_l
 
 theorem spLayer_mem : spLayer ∈ Data.functions := List.getElem_mem _
 
-example : spLayer.instructionCount = 12298 ∧ spLayer.chunks.length = 7 := by
+example : spLayer.instructionCount = 12297 ∧ spLayer.chunks.length = 7 := by
   decide +kernel
 
-/-- Its first instruction, `SET fp[12] = 1`. -/
-example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInstruction.set 12 1 0
+/-- Its first instruction, `SET fp[11] = 1`. -/
+example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInstruction.set 11 1 0
     0).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[12] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12297)) = some (OffsetInstruction.jump 12 0
+/-- Its last, the return `JUMP if fp[11] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12296)) = some (OffsetInstruction.jump 11 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12297) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12296) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A value step: the header at `fp[3]`, `fp[16]`, `fp[8]`, the value at `fp[5]`, the next written to `fp[14]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 10)) =
-    some (OffsetInstruction.keccak 3 16 8 5 18 8 8 13 8 8 14 ⟨2, 9⟩).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 10) (by decide +kernel) rfl (by decide +kernel)
+/-- A value step: the header at `fp[3]`, `fp[15]`, `fp[8]`, the value at `fp[5]`, the next written to `fp[13]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 9)) =
+    some (OffsetInstruction.keccak 3 15 8 5 17 8 8 12 8 8 13 ⟨7, 8⟩).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 9) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A step that writes its value cut at byte `14`, in two words from `fp[23]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1399)) =
-    some (OffsetInstruction.keccak 3 4 460 458 12 8 8 13 8 8 23 ⟨2, 13⟩).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 1399) (by decide +kernel) rfl (by decide +kernel)
+/-- A step that writes its value cut at byte `14`, in two words from `fp[22]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1398)) =
+    some (OffsetInstruction.keccak 3 4 459 457 11 8 8 12 8 8 22 ⟨7, 12⟩).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 1398) (by decide +kernel) rfl (by decide +kernel)
 
-/-- A key's first block, writing its state from `fp[1547]` for a block that starts six bytes before a value's end. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12246)) =
-    some (OffsetInstruction.keccak 3 1626 8 19 20 21 22 23 8 8 1547
-        ⟨2, 4⟩).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12246) (by decide +kernel) rfl (by decide +kernel)
-
-/-- A later block, its first word 18 bytes, the state before it read in place from `fp[1593]` on. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12281)) =
-    some (OffsetInstruction.keccak 1651 1652 1653 1654 1655 1656 1657 1593 1594 1595 1599
+/-- A key's first block, writing its state from `fp[1546]` for a block that starts six bytes before a value's end. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12245)) =
+    some (OffsetInstruction.keccak 3 1619 8 18 19 20 21 22 8 8 1546
         ⟨7, 3⟩).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12281) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12245) (by decide +kernel) rfl (by decide +kernel)
+
+/-- A later block, its first word 18 bytes, the state before it read in place from `fp[1589]` on. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12280)) =
+    some (OffsetInstruction.keccak 1644 1645 1646 1647 1648 1649 1650 1589 1590 1591 1594
+        ⟨6, 2⟩).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 12280) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last `KECCAK`, the key's last block, its value written to `fp[7]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12296)) =
-    some (OffsetInstruction.keccak 1666 1667 1668 1615 1616 1617 1618 1669 1620 1621 7
-        ⟨4, 9⟩).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12296) (by decide +kernel) rfl (by decide +kernel)
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12295)) =
+    some (OffsetInstruction.keccak 1659 1660 1661 1609 1610 1611 1612 1662 1614 1615 7
+        ⟨3, 8⟩).toLeanIsaInstruction :=
+  guest_fetch_of spLayer_mem (i := 12295) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `statement_digest`, the function after `sp_layer`. -/
 noncomputable abbrev stmtDigest : CompiledFunction :=
@@ -231,29 +231,29 @@ noncomputable abbrev stmtDigest : CompiledFunction :=
 
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
-example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 184 := by
+example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 183 := by
   decide +kernel
 
-/-- Its first instruction, `DEREF *(fp[13]·g^0) = fp[56]`. -/
+/-- Its first instruction, `DEREF *(fp[13]·g^0) = fp[55]`. -/
 example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 13 0
-    56).toLeanIsaInstruction :=
+    55).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[164] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 183)) = some (OffsetInstruction.jump 164 0
+/-- Its last, the return `JUMP if fp[163] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 182)) = some (OffsetInstruction.jump 163 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 183) (by decide +kernel) rfl (by decide +kernel)
-
-/-- Its first `KECCAK`, the sponge's first block, over the zero capacity from `fp[16]`, writing its state from `fp[165]` in
-layout `1`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 134)) =
-    some (OffsetInstruction.keccak 3 4 5 6 7 8 9 10 155 16 165 ⟨0, 1⟩).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 134) (by decide +kernel) rfl (by decide +kernel)
-
-/-- Its last, reading the capacity of the state before it from `fp[262]`, writing the digest's two words from `fp[14]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 182)) =
-    some (OffsetInstruction.keccak 266 267 268 269 270 258 259 260 272 262 14 ⟨1, 8⟩).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 182) (by decide +kernel) rfl (by decide +kernel)
+
+/-- Its first `KECCAK`, the sponge's first block, over the zero capacity from `fp[16]`, writing its state from `fp[164]` in
+layout `1`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 133)) =
+    some (OffsetInstruction.keccak 3 4 5 6 7 8 9 10 154 16 164 ⟨0, 1⟩).toLeanIsaInstruction :=
+  guest_fetch_of stmtDigest_mem (i := 133) (by decide +kernel) rfl (by decide +kernel)
+
+/-- Its last, reading the capacity of the state before it from `fp[257]`, writing the digest's two words from `fp[14]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 181)) =
+    some (OffsetInstruction.keccak 260 261 262 263 264 253 254 255 266 257 14 ⟨1, 7⟩).toLeanIsaInstruction :=
+  guest_fetch_of stmtDigest_mem (i := 181) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `fp[2] = 1`, its own frame pointer. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 2 1 0
@@ -262,10 +262,10 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
     (by decide +kernel)
 
 /-- `main`'s `KECCAK` of the DA claim it checks directly, a plain digest read in layout `1`, its two words written
-from `fp[146]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12563)) =
-    some (OffsetInstruction.keccak 129 130 131 145 140 2 133 133 148 133 146 ⟨1, 8⟩).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12563) (by decide +kernel) rfl
+from `fp[145]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12562)) =
+    some (OffsetInstruction.keccak 129 130 131 144 139 2 133 133 147 133 145 ⟨1, 7⟩).toLeanIsaInstruction :=
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12562) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -274,7 +274,7 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[183]? = some (OffsetInstruction.jump 164 0 1) := by
+example : stmtDigest.code[182]? = some (OffsetInstruction.jump 163 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
@@ -282,16 +282,16 @@ example : stmtDigest.code[183]? = some (OffsetInstruction.jump 164 0 1) := by
 /-! ### `KECCAK`'s words in offset form -/
 
 /-- `sp_layer`'s value step reads its words at these offsets. -/
-example : keccakIns 3 16 8 5 18 8 8 13 8 8 = [3, 16, 8, 5, 18, 8, 8, 13, 8, 8, 9, 10, 11] := by decide
+example : keccakIns 3 15 8 5 17 8 8 12 8 8 = [3, 15, 8, 5, 17, 8, 8, 12, 8, 8, 9, 10] := by decide
 
 /-- The instruction's read word `c` is at the offset `keccakIns` lists, its written word `k` at
 `out + k`. -/
-example (c : Fin 13) :
+example (c : Fin 12) :
     keccakInputCellOffset
-        #v[addressOfIndex 3, addressOfIndex 16, addressOfIndex 8, addressOfIndex 5, addressOfIndex 18,
-          addressOfIndex 8, addressOfIndex 8, addressOfIndex 13, addressOfIndex 8]
+        #v[addressOfIndex 3, addressOfIndex 15, addressOfIndex 8, addressOfIndex 5, addressOfIndex 17,
+          addressOfIndex 8, addressOfIndex 8, addressOfIndex 12, addressOfIndex 8]
         (addressOfIndex 8) c =
-      addressOfIndex ((keccakIns 3 16 8 5 18 8 8 13 8 8).getD c 0) := by
+      addressOfIndex ((keccakIns 3 15 8 5 17 8 8 12 8 8).getD c 0) := by
   rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ _ c.isLt]
 
 example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := keccakOutOffset_gpow 57 k
