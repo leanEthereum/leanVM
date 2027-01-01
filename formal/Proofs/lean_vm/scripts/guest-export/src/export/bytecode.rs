@@ -61,11 +61,12 @@ pub fn lean_op(op: &Op) -> String {
         Op::Set { o, k } => format!("LeanIsaInstruction.setConstant (a {o}) (k {} {} {})", k.c0, k.c1, k.c2),
         Op::Deref { o1, o2, o3 } => format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3})"),
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
-        Op::Keccak { o, o9, out, flags } => {
+        Op::Keccak { o, out, flags } => {
             let (input, output) = (flags.input, flags.output);
             // `keccakOperands`, not a vector literal: Lean elaborates nine numerals several times faster than
             // `#v[a i0, …]`, and the guest has tens of thousands of `KECCAK`s.
-            let words = o.map(|o| o.to_string()).join(" ");
+            let [words @ .., o9] = o.map(|o| o.to_string());
+            let words = words.join(" ");
             format!(
                 "LeanIsaInstruction.keccak (keccakOperands {words}) (a {o9}) (a {out}) (KeccakFlags.mk {input} {output})"
             )
