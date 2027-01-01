@@ -197,7 +197,7 @@ theorem vtF_rateTop (hl : args.length = 16) {j : ℕ} (hj : j < vtNPerm) :
 theorem vtF_spNoStore : noStoreB vtSp = true := by decide +kernel
 
 /-- The reads of the table sumcheck's sponge pointer are statements. -/
-theorem vtCap_mem : ∀ i < 5, Stmt.atom (.load (.n (vtCap0 + i)) (.n vtSp) (8 + i)) ∈ vtPre := by
+theorem vtCap_mem : ∀ i < 4, Stmt.atom (.load (.n (vtCap0 + i)) (.n vtSp) (8 + i)) ∈ vtPre := by
   intro i hi
   refine vt_mem_slice (vtPre_drop _ ▸ vtCap_check) ?_
   simp only [vtCapT, stLoadT]
@@ -247,12 +247,11 @@ theorem vtF_cap (hl : args.length = 16) {Sp : KeccakState}
   intro s hm
   have hm' := hs s hm
   simp only [vtCapT, stLoadT, List.mem_cons, List.not_mem_nil, or_false] at hm hm'
-  rcases hm with rfl | rfl | rfl | rfl | rfl
+  rcases hm with rfl | rfl | rfl | rfl
   · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 0 (by norm_num))).2
   · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 1 (by norm_num))).2
   · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 2 (by norm_num))).2
   · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 3 (by norm_num))).2
-  · exact (vtB_readM hl hm' (not_mem_vtSL vtF_spNoStore _ _) (hsp 4 (by norm_num))).2
 
 /-! ## The window -/
 

@@ -101,8 +101,8 @@ def vsSPbcp : List Atom := (List.range busBits).map fun i ↦ .load (.n (vsBcpV 
 def vsSPtree : List Atom :=
   (eqtreeT (.n v% "bc_point") (.n v% "fp_tree") 0 v% "fp_tree~0" busBits).filterMap
     fun | .atom a => some a | _ => none
-def vsSPst1 : List Atom := (List.range 5).map fun j ↦ .load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j)
-def vsSPst2 : List Atom := (List.range 5).map fun j ↦ .load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j)
+def vsSPst1 : List Atom := (List.range 4).map fun j ↦ .load (.n (v% "value_cap" + j)) (.n v% "fs0@1") (8 + j)
+def vsSPst2 : List Atom := (List.range 4).map fun j ↦ .load (.n (v% "map_cap" + j)) (.n v% "sp") (8 + j)
 def vsSPidx : List Atom := (List.range 34).map fun t ↦ .load (.n (v% "idx[0]" + t)) (.n v% "idx_tab") t
 def vsSPmaps : List Atom := (List.range 16).map fun i ↦ .load (.n (vsCh i)) (.n v% "map_challenges") i
 def vsSPctab : List Atom := (List.range 64).map fun j ↦ .load (.n (vsCtabV j)) (.n v% "c_table") j
@@ -524,8 +524,8 @@ theorem vs_st2At : ∀ j < 4, stmtsEqb [vsLd (v% "map_cap" + j) v% "sp" (8 + j)]
 /-- **The words the permutations read first are cells** on the honest valuation, from the digests' halves, the
 root's halves and the loaded states' cells. -/
 theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0)
-    (h8 : ∃ v, LoadHolds rd (w v% "stream") 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd
-        (w v% "stream") 9 v ∧ v.limb 2 = 0)
+    (h8 : ∃ v, LoadHolds rd (w v% "stream") 8 v ∧ v.limb 2 = 0) (h9 : ∃ v,
+        LoadHolds rd (w v% "stream") 9 v ∧ v.limb 2 = 0)
     (hst1 : ∃ T, PtrAt rd (w v% "fs0@1") T) (hst2 : ∃ T, PtrAt rd (w v% "sp") T) : VsKecOk ς := by
   obtain ⟨T1, hT1⟩ := hst1
   obtain ⟨T2, hT2⟩ := hst2

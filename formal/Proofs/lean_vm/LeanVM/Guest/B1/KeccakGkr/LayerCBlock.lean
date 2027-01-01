@@ -209,8 +209,7 @@ def chainAdd8 : Atom → List ℕ
   | _ => []
 
 /-- Every `KECCAK` of `as` is an `fs_perm` reading its words of at most sixteen bytes from the known cells (`base`,
-then what
-each earlier atom adds, `chainAdd`) and its ninth from the known cells of eight bytes (`base8`, `chainAdd8`). -/
+then what each earlier atom adds, `chainAdd`) and its ninth from the known cells of eight bytes (`base8`, `chainAdd8`). -/
 def kecChainB : List ℕ → List ℕ → List Atom → Bool
   | _, _, [] => true
   | base, base8, a :: as => (match a with
@@ -254,7 +253,7 @@ theorem kecChain_holds (hσ : ∀ v, σ v = σ (.n v.idx)) :
       simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true,
         List.contains_iff_mem] at ha
       obtain ⟨⟨⟨⟨rfl, hi⟩, ho⟩, hin⟩, h8⟩ := ha
-      refine ⟨rfl, hi, ho, keccakA_complete hi ho hgA ⟨fun c h9 h10 ↦ ?_, ?_⟩⟩
+      refine ⟨rfl, hi, ho, keccakA_complete ho hgA ⟨fun c h9 h10 ↦ ?_, ?_⟩⟩
       · rw [cellsOf, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map]
         exact hbv _ (hin _ ((mem_lowWords hi).mpr ⟨c, h9, h10, rfl⟩))
       · have := hb8 _ h8

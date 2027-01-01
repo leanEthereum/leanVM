@@ -203,7 +203,7 @@ theorem olA_loadS : olA.filterMap Stmt.loadS =
 theorem ol_frame : Atom.frameAddr (.n 56) (vRun 38 12) ∈
     blockAtoms (fn% «verify_keccak_loop0»).body := by
   rw [openLoop_body]
-  exact List.mem_of_getElem? (i := 44) (by rfl)
+  exact List.mem_of_getElem? (i := 42) (by rfl)
 
 theorem olA_evs (σ : Val) : ∀ l : List Stmt, l.all isAtom = true →
     l.flatMap (flEvs σ) = l.filterMap fun s ↦ match s with

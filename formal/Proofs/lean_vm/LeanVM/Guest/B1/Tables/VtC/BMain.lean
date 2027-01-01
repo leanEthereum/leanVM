@@ -473,7 +473,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
   have h1231 := vsh_store (d := .n v% "x@5") (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
   obtain ⟨Sc, hcapS⟩ := hcap
-  have rdc : ∀ i < 5, σv (.n
+  have rdc : ∀ i < 4, σv (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) (.n
@@ -496,8 +496,6 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]")
           (by decide +kernel) (by decide +kernel)
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]")
-          (by decide +kernel) (by decide +kernel)
-    · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")
           (by decide +kernel) (by decide +kernel)
   have pk1 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n v% "x@1") (b := v% "x@1" + 1) (t := dsObserve)
       (pos := (pos% «verify_tables» "x@1") + 1)
@@ -526,7 +524,7 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
   have g1176 := vtB_glue5 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
-    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
+    (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
   -- every statement
   refine vtB_cover (vtBCuts.take 12) (pos% «verify_tables» "block_index_mle") fun i hi ↦ ?_
   replace hi : i < 12 := hi
@@ -689,7 +687,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   have h1231 := vsh_store (d := .n v% "x@5") (hpoolσ 4 (by norm_num)) x4
   -- the first permutation: `fs0`'s capacity cells and the framework words' cells
   obtain ⟨Sc, hcapS⟩ := hcap
-  have rdc : ∀ i < 5, σv (.n
+  have rdc : ∀ i < 4, σv (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) = (capOf Sc).getD i 0 ∧
       VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n
       (v% "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0" + i)) (.n
@@ -712,8 +710,6 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]")
           (by decide +kernel) (by decide +kernel)
     · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]")
-          (by decide +kernel) (by decide +kernel)
-    · exact key (pos% «verify_tables» "s27.u1.s2.u61.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")
           (by decide +kernel) (by decide +kernel)
   have pk1 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n v% "x@1") (b := v% "x@1" + 1) (t := dsObserve)
       (pos := (pos% «verify_tables» "x@1") + 1)
@@ -742,7 +738,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
   have g1176 := vtB_glue5 hl hpoolσ hidxσ hc6 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
     (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
-    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
+    (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hr1220 hc1220
   -- the first permutation's outputs, a state's cells
   obtain ⟨Sx, hSx⟩ := vtB_keccakRun (rd := rd) (wo := wo) hl (pos% «verify_tables» "nxt[0]@1")
     (rate := [.n v% "rate[0]@1", .n v% "rate[1]@1",

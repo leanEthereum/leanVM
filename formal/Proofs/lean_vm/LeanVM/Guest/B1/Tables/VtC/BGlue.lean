@@ -146,7 +146,7 @@ theorem vtB_keccakAt {rate cap outs : List V} (hl : args.length = 16) (n : ℕ)
     {S : KeccakState} (hc : cap.map (vtσ rd wo args) = capOf S) :
     VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (rate ++ cap) outs fsFlags)) := by
   have hcl : cap.length = 4 := by simpa [capOf] using congrArg List.length hc
-  exact VerifySub.keccakA_complete (rd := rd) (S := vtSL) (by simp [hr, hcl]) ho
+  exact VerifySub.keccakA_complete (rd := rd) (S := vtSL) ho
       (vt_goodAt (rd := rd) (w := wo) hl n _ heq)
     (VerifySub.cells0_of hr hk hc)
 

@@ -63,13 +63,13 @@ theorem vsIdxWords_eq : ∀ t < 34, word (vsIdxWords.getD t 0) 0 = 1 + gen ^ 2 ^
 /-- **The calls**. -/
 theorem vsCallsT_holds (h : Stmt.HoldsList C rd σ vsCallsT next kret) :
     σ (.n v% "fs0@2~6") = σ (.n v% "stream") * gen ^ 11 ∧
-    C fn_idx% «verify_bus_gkr» ([v% "fs0@2~4", v% "fs0@2~6", v% "g_bus_mu", v% "zeta", v% "stream"].map fun i ↦ σ
-        (.n i))
+    C fn_idx% «verify_bus_gkr» ([v% "fs0@2~4", v% "fs0@2~6", v% "g_bus_mu", v% "zeta", v% "stream"].map
+        fun i ↦ σ (.n i))
       ([v% "fs0@2", v% "cursor@1", v% "gkr_leaves"].map fun i ↦ σ (.n i)) ∧
     ReadsAt rd (σ (.n v% "idx_tab")) Tables.idxcList ∧
     σ (.n v% "fp_w") = σ (.n v% "fp_tree") * gen ^ (2 ^ busBits - 2) ∧
-    C fn_idx% «verify_tables» ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", v%
-        "table_rows", 4,
+    C fn_idx% «verify_tables» ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g",
+        v% "table_rows", 4,
         v% "fp_w", v% "beta", 6, v% "chi", v% "idx_tab", v% "gkr_leaves", v% "stream"].map fun i ↦ σ (.n i))
         ([v% "fs0@3", v% "cursor@2", v% "g_zc_n", v% "bc_value", v% "r_word", v% "col_eval_words"].map fun i ↦
             σ (.n i)) ∧

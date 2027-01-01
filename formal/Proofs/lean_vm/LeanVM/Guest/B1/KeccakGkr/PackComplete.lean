@@ -173,7 +173,7 @@ theorem packRound_complete {pp cu pt : V} {q b c : ℕ} {pre : List Stmt} {cap :
   have gk : Good rd S w σ (.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags) :=
     hg (.atom (.keccak (rate2 b z ++ cap) (vRun c 12) fsFlags))
       (by simp [packRoundT, permA])
-  have hk := keccakA_complete (by simp [rate2, rateIns, hcap.length]) (by simp) gk
+  have hk := keccakA_complete (by simp) gk
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
   -- `challenge_from_state`
   have gc : ∀ x, Stmt.atom x ∈ challengeT (.n c) (.n (c + 1)) (c + 12) → Good rd S w σ x :=
@@ -555,7 +555,7 @@ theorem packRemBlock_complete {x N rec pp pt tN : E} (w : ℕ → E) (hw : w 53 
     · exact zero_limb2 hz
   have gk : Good rd packRemS w σ (.keccak (rate2 9 33 ++ vRun 28 4) (vRun lit% remRunV 12)
       fsFlags) := gA _ (by simp [packRemPre, permA])
-  have hk := keccakA_complete (by simp [rate2, rateIns]) (by simp) gk
+  have hk := keccakA_complete (by simp) gk
     (cells0_of (by simp [rate2, rateIns]) hins hcap)
   have HC : ∀ a, Stmt.atom a ∈ challengeT (.n lit% remRunV) (.n 37) 48 → a.Holds rd σ := by
     intro a ha

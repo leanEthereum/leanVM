@@ -127,7 +127,7 @@ theorem slices_completeS {St : List Atom}
     have KC : ∀ g < 16, ∀ {X}, CapV σ (slCap v% "slice" g) X →
         (Atom.keccak (slCells v% "slice" g ++ slCap v% "slice" g) (vRun (slP v% "slice" g) 12) fsFlags).Holds rd σ :=
       fun g h16 X hc ↦ by
-        refine keccakA_complete (S := St) (slIns_length v% "slice" g) (by simp) (hg _ (slSec_perm h16))
+        refine keccakA_complete (S := St) (by simp) (hg _ (slSec_perm h16))
           (cells0_of (by simp [slCells, List.range_succ]) (fun v hv ↦ ?_) hc)
         simp only [slCells, List.mem_flatten, List.mem_map, List.mem_range] at hv
         obtain ⟨_, ⟨j, hj, rfl⟩, hv⟩ := hv
