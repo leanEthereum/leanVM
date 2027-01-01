@@ -34,6 +34,7 @@ evs = {}  # cursor read position -> k
 for p in range(LO, HI):
     m = re.match(r'\.atom \(\.load \(\.n \d+\) \(\.n %d\) (\d+)\)$' % CUR, ir[p])
     if m: evs[p] = int(m.group(1))
+N_CAP = const('KECCAK_STATE') - 8  # the state's words that an absorb keeps
 tags, p = [], LO
 airAt = {a[0]: a[2] for a in air}
 while p < HI:
@@ -44,9 +45,9 @@ while p < HI:
         tags.append((0, evs[p])); p += 1; continue
     if s.startswith('.atom (.keccak'):
         tags.append((1, sum(1 for t in tags if t[0] == 1))); p += 1; continue
-    if s.startswith('.atom (.load ') and ir[p + 5].startswith('.atom (.keccak') and \
+    if s.startswith('.atom (.load ') and ir[p + N_CAP].startswith('.atom (.keccak') and \
             not any(t[0] == 1 for t in tags):
-        tags.append((2, 0)); p += 5; continue  # the first permutation's state cells, through the pointer
+        tags.append((2, 0)); p += N_CAP; continue  # the first permutation's state cells, through the pointer
     if auto(s) or re.match(r'\.atom \(\.load \(\.n \d+\) \(\.n %d\) \d+\)$' % FPW, s):
         p += 1; continue
     if s.startswith('.atom (.assertInK') and tags and tags[-1][0] == 0:
