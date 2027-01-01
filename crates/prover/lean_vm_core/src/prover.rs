@@ -21,8 +21,11 @@ const GROUP: usize = 8;
 
 impl BaseProver {
     /// Warm up the thread pool, so that no timed work pays for starting it. Idempotent.
-    pub fn init() {
-        parallel::init();
+    ///
+    /// # Errors
+    /// If the thread pool cannot start its threads.
+    pub fn init() -> Result<(), String> {
+        parallel::init()
     }
 
     /// Fixes the thread pool's size before it starts; `0` keeps the default. Panics if it is already another.

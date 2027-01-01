@@ -15,7 +15,7 @@ mod signing;
 fn run(cli: Cli) {
     P::set_num_threads(cli.threads);
     P::set_low_memory(cli.low_memory);
-    P::init();
+    P::init().unwrap();
     let plan = bench_harness::Plan::new(cli.repeat, cli.cooldown);
     if cli.tracing && !matches!(&cli.command, Command::Recursion { .. }) {
         bench_harness::init_tracing();

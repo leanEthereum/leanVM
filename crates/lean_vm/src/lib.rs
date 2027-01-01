@@ -19,12 +19,16 @@ pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 /// (0: one per physical core, less one performance core on a host with efficiency cores), picks the prover's CPU tier,
 /// and builds the aggregation program.
 ///
+/// # Errors
+/// If the pool cannot start its threads. Proving and verifying then panic.
+///
 /// # Panics
 /// If the pool already runs with another thread count, or `LEANVM_TIER` names a tier this build does not run on this CPU.
-pub fn setup(threads: usize) {
+pub fn setup(threads: usize) -> Result<(), String> {
     P::set_num_threads(threads);
-    P::init();
+    P::init()?;
     aggregation::unified_guest();
+    Ok(())
 }
 
 /// When `on`, the prover keeps an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory for large proofs, slower

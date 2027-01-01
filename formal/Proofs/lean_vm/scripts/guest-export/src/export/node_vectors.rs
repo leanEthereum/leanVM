@@ -131,7 +131,7 @@ pub fn file() -> File {
         .flat_map(|((_, fresh), carried)| [fresh.clone(), carried.clone()])
         .collect();
     let points: Vec<Vec<F192>> = claims.iter().map(|claim| claim.bytecode_point.clone()).collect();
-    TieredProver::init();
+    TieredProver::init().unwrap();
     let sums = bytecode_sums(&points);
     let (hints, batched) = aggregate_deferred_claims(&public_inputs, &claims, sums);
     let hint = |name: &str| &hints.iter().find(|(n, _)| *n == name).unwrap().1;

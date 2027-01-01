@@ -49,7 +49,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 - `log_inv_rate` (1 to 4) sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory. Children may have any rate.
 - An aggregation refuses more than 32 children, and a node that weighs more than `800000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening proof, `800` a blob, `1` a child's claim or statement.
 - Blobs: a `BlobMatrix` of 1 to 32 blobs of 128 KiB, built once. An aggregation over it proves the blobs and carries their 40-byte DA commitment. Without blobs, it carries the first child's, if any. Decoding takes the expected commitment.
-- `setup(threads)`, before the first aggregation or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs run one at a time per process.
+- `setup(threads)`, before the first aggregation or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism, or when the operating system refuses a thread. Proofs run one at a time per process.
 - Running out of memory kills the process: no call returns an error. See [Peak memory](#peak-memory).
 - `set_low_memory(true)` can lower the peak memory ([Peak memory](#peak-memory)) and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
 - When the build leaves a faster tier unused on this CPU, the prover's start prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.

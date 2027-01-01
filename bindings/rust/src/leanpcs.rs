@@ -62,7 +62,7 @@ fn element(bytes: &Element) -> E {
 ///
 /// - Fails when the number of words is not `2^n` with `16 <= n <= 32`.
 /// - Fails in a process forked while or after its parent started the pool.
-/// - Fails when the library's thread does not start.
+/// - Fails when the library's thread or the prover's threads do not start.
 pub fn commit(words: Vec<u64>) -> Result<Committed, Error> {
     let count = words.len();
     let variables = count.trailing_zeros() as usize;
@@ -107,7 +107,7 @@ impl Committed {
     /// - Fails with [`Error::LeanpcsOpened`] once a call has opened the commitment, or failed in one of
     ///   the two ways below.
     /// - Fails in a process forked while or after its parent started the pool.
-    /// - Fails when the library's thread does not start.
+    /// - Fails when the library's thread or the prover's threads do not start.
     pub fn open(&self, point: &[u8]) -> Result<(Claim, Vec<u8>), Error> {
         let (coordinates, rest) = point.as_chunks::<ELEMENT_LEN>();
         if coordinates.len() != self.variables || !rest.is_empty() {

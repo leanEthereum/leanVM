@@ -31,8 +31,8 @@ pub const MAX_CHILDREN: usize = MAX_RECURSIONS;
 // `Error::InvalidLogInvRate`'s message and the bindings name these bounds.
 const _: () = assert!(MIN_LOG_INV_RATE == 1 && MAX_LOG_INV_RATE == 4);
 
-/// The pool's thread count, once it runs.
-static POOL: OnceLock<usize> = OnceLock::new();
+/// The pool's thread count, once it runs, or why it could not start.
+static POOL: OnceLock<Result<usize, String>> = OnceLock::new();
 
 /// How long memory stays after the last aggregation, one Ethereum slot: an aggregation in that time
 /// reuses it.
@@ -101,7 +101,7 @@ const BUILT: u32 = u32::MAX;
 /// - Fails when `threads` exceeds the machine's parallelism.
 /// - Fails when the pool already runs with another thread count.
 /// - Fails in a process forked while or after its parent started the pool.
-/// - Fails when the library's thread does not start.
+/// - Fails when the library's thread or the prover's threads do not start.
 pub fn setup(threads: usize) -> Result<(), Error> {
     let max = std::thread::available_parallelism().map_or(1, usize::from);
     if threads > max {
@@ -126,9 +126,9 @@ pub fn set_low_memory(on: bool) {
 /// # Errors
 ///
 /// Fails when `bytes` is too large to reserve, in a process forked after the prover started, or
-/// when the library's thread does not start. A size above `isize::MAX` fails before the library's
-/// thread starts; a smaller one the allocator refuses fails on that thread, after which a process
-/// forked from this one cannot prove, as after [`setup`].
+/// when the library's thread or the prover's threads do not start. A size above `isize::MAX`
+/// fails before the library's thread starts; a smaller one the allocator refuses fails on that
+/// thread, after which a process forked from this one cannot prove, as after [`setup`].
 pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     if cfg!(not(unix)) {
         return Ok(());
@@ -203,10 +203,9 @@ fn release_later() -> Option<Release> {
 /// Builds the guest and starts the pool, on the library's thread: the pool's dispatcher.
 pub(crate) fn start(threads: usize) -> Result<usize, Error> {
     build_guest()?;
-    Ok(*POOL.get_or_init(|| {
-        lean_vm::setup(threads);
-        threads
-    }))
+    POOL.get_or_init(|| lean_vm::setup(threads).map(|()| threads))
+        .clone()
+        .map_err(|reason| Error::Thread { reason })
 }
 
 /// Builds the aggregation guest, which decoding, verifying and proving read, unless another process
@@ -280,7 +279,7 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when a raw leanPCS opening proof does not verify, naming its index.
 /// - Fails in a process forked while or after its parent started the pool.
-/// - Fails when the library's thread does not start.
+/// - Fails when the library's thread or the prover's threads do not start.
 pub fn aggregate(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
