@@ -3,7 +3,6 @@ module
 public import LeanVM.Facts.KeccakWords
 public import Mathlib.Data.Nat.Notation
 import Mathlib.Tactic.SplitIfs
-import Mathlib.Logic.Basic
 
 /-!
 # A `KECCAK` step, as what it reads
@@ -69,7 +68,7 @@ theorem executeWith_keccak_iff {read : K → Option E} {r r' : Registers K} {om 
   refine exists_congr fun cells ↦ ?_
   rw [← exists_and_left]
   refine exists_congr fun input ↦ and_congr_right fun _ ↦ and_congr_right fun _ ↦ and_congr ?_ eq_comm
-  exact ⟨fun h k hk ↦ h ⟨k, hk.trans_le f.output.words_le⟩ hk, fun h k hk ↦ h k hk⟩
+  exact ⟨fun h k hk ↦ h ⟨k, Nat.lt_of_lt_of_le hk f.output.words_le⟩ hk, fun h k hk ↦ h k hk⟩
 
 end
 

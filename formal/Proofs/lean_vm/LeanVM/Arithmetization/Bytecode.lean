@@ -27,7 +27,7 @@ Transcribed from:
   twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
   three limbs, `KECCAK`'s eleven offsets and flag word, unused slots zero; `Program::from` stacks
   them at slots `3..16` (`OPCODE_SLOT = 3`);
-* `crates/verifier/src/layout.rs` (`keccak_flag_word`): `KECCAK`'s input layout and output layout as
+* `crates/verifier/src/layout.rs` (`KeccakFlags::word`): `KECCAK`'s input layout and output layout as
   the bits of one word (`keccakFlagWord`).
 
 `entry i` is the bus entry of an instruction, the row `encode` gives; `instructionSlots i` is

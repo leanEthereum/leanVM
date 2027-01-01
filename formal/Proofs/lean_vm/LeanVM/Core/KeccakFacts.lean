@@ -35,7 +35,7 @@ theorem holds_keccak_of {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ} {fp : K} {f : 
     (h : KeccakHolds f ws os) : Holds L fp (.keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f) := by
   obtain ⟨input, hin, hw⟩ := h
   refine ⟨cellsOf ws, fun c ↦ hi c.val c.isLt, input, hin, fun k hk ↦ ?_⟩
-  rw [ho k hk, hw ⟨k, hk.trans_le f.output.words_le⟩ (by rwa [length_keccakWritten])]
+  rw [ho k hk, hw ⟨k, Nat.lt_of_lt_of_le hk f.output.words_le⟩ (by rwa [length_keccakWritten])]
 
 /-- **A `KECCAK` that holds relates its cells' words**: the words `ws` of its thirteen read cells
 and `os` of its output run's `keccakOutCount f` cells are in the core atom's relation. -/

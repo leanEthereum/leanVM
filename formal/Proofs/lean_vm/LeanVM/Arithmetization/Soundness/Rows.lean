@@ -299,10 +299,6 @@ def RowRec.mults (x : RowRec) : List ((String × Array K) × K) :=
   (sendsOf x.pc x.fp x.next x.rbc x.e x.reads).map (·, 1) ++
     gatedInteractions x.gated
 
-/-- Without the multiplicities, a row's interactions are what it sends. -/
-theorem RowRec.mults_map_fst (x : RowRec) : x.mults.map (·.1) = x.sends := by
-  simp [RowRec.mults, RowRec.sends, gatedInteractions_map_fst, Function.comp_def]
-
 /-- A memory pull of multiplicity `1` among a row's interactions is a read the row makes. -/
 theorem RowRec.mem_real_of_mults {x : RowRec} {t : (String × Array K) × K} (ht : t ∈ x.mults)
     (hn : t.1.1 = MemPull.name) (hm : t.2 = 1) :
@@ -326,14 +322,6 @@ def keccakRecOf (r : KeccakRow K) : RowRec :=
   ⟨r.pc, r.fp, ⟨g * r.pc, r.fp⟩, r.rbc, r.entry, [],
     (List.finRange 26).map (keccakGatedRead r)⟩
 
-/-- The interactions of the `KECCAK` row circuit, as `((channel name, message), multiplicity)`, are
-its record's (`keccakRecOf`): a gated pull's multiplicity is its gate. -/
-theorem keccak_mults_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
-    (hx : eval env x = r) :
-    (((keccakTable.main x).operations n).interactionValues env).map
-      (fun i ↦ ((i.channel.name, i.msg), i.mult)) = (keccakRecOf r).mults :=
-  keccak_interactions x env n r hx
-
 /-- A `KECCAK` memory pull of multiplicity `1` is a read the row makes. -/
 theorem keccak_guarded_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
     (hx : eval env x = r) :
@@ -342,8 +330,8 @@ theorem keccak_guarded_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ)
         i.msg ∈ (keccakRecOf r).real.map fun y ↦ memMsgOf y.1 y.2.1 y.2.2 := by
   intro i hi hn hm
   have := List.mem_map_of_mem (f := fun i : Interaction K ↦ ((i.channel.name, i.msg), i.mult)) hi
-  rw [keccak_mults_gen x env n r hx] at this
-  exact RowRec.mem_real_of_mults this hn hm
+  rw [keccak_interactions x env n r hx] at this
+  exact RowRec.mem_real_of_mults (x := keccakRecOf r) this hn hm
 
 /-- The interactions of the `KECCAK` table's row circuit, at the row variable, are the closed
 form's. -/
@@ -355,13 +343,8 @@ theorem keccak_rowInteractions (env : Environment K) :
 /-- A `KECCAK` row sends its record's messages, channel by channel. -/
 theorem keccak_sends_eq (env : Environment K) (n : String) :
     chanOf n (rowSends (opcodeComponent keccakTable) env) =
-      chanOf n (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).sends := by
-  have hx : eval env (varFromOffset KeccakRow 0) = (opcodeComponent keccakTable).rowInput env :=
-    eval_varFromOffset_valueFromOffset ..
-  congr 1
-  rw [rowSends_mk, ← RowRec.mults_map_fst, ← keccak_mults_gen _ env (size KeccakRow) _ hx,
-    List.map_map]
-  rfl
+      chanOf n (keccakRecOf ((opcodeComponent keccakTable).rowInput env)).sends :=
+  congrArg (chanOf n) (keccak_sends_gen _ env (size KeccakRow) _ (eval_varFromOffset_valueFromOffset ..))
 
 /-- **A `KECCAK` row's gates are bits**, under its words and a flag word that is some flags'. -/
 theorem keccak_gates_bits {r : KeccakRow K} (hv : KeccakRowValid r) {f : KeccakFlags}
@@ -393,11 +376,6 @@ theorem keccak_opRow_gates (env : Environment K)
   obtain ⟨f, hf⟩ := keccak_flags_of_decode hdec
   exact keccak_gates_bits hv hf
 
-/-- A `KECCAK` row's bytecode coordinates are its instruction's entry. -/
-theorem keccakRecOf_e (r : KeccakRow K) (f : KeccakFlags) (hf : r.fword = keccakFlagWord f) :
-    (keccakRecOf r).e = busEntry (.keccak r.om r.o9 r.oout f) :=
-  KeccakRow.entry_eq hf
-
 /-- A `KECCAK` row steps to the fall-through under its words, its constraints and its pull
 guarantees (`executeWith_keccak_of_row`). -/
 theorem keccak_opRow_step (env : Environment K)
@@ -414,7 +392,7 @@ theorem keccak_opRow_step (env : Environment K)
   obtain ⟨f, hf, hb⟩ := keccak_row_bound env ha hc hg
   have hv : KeccakRowValid ((opcodeComponent keccakTable).rowInput env) := ha
   generalize (opcodeComponent keccakTable).rowInput env = r at hf hb hv ⊢
-  exact ⟨.keccak r.om r.o9 r.oout f, keccakRecOf_e r f hf, executeWith_keccak_of_row hb,
+  exact ⟨.keccak r.om r.o9 r.oout f, KeccakRow.entry_eq hf, executeWith_keccak_of_row hb,
     fun _ ↦ rfl⟩
 
 /-- **A `KECCAK` row has the shape and, under the guarantees, steps**: it moves to the
