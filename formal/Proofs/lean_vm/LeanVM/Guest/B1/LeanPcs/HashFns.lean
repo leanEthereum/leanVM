@@ -110,8 +110,8 @@ theorem lean_pcs_shake_out {rd : Reader} {msg pad : E} {p s : ℕ} {rets : List 
     (hp : p < ordG) (hs : s < leanPcsTails)
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_shake» [msg, gen ^ p, gen ^ s, pad] rets) :
     ∃ cells : List E, HashCells rd msg p s cells ∧ HashTops cells p s pad ∧
-      rets = [cellN (hashState cells p s pad) false 0, cellN (hashState cells p s pad) false 1,
-        cellN (hashState cells p s pad) false 2] := by
+      rets = [cellN (hashState cells p s pad) 0, cellN (hashState cells p s pad) 1,
+        cellN (hashState cells p s pad) 2] := by
   obtain ⟨-, st, blk, hab, -, s', hs', hsel, ht⟩ := (lean_pcs_shake_iff rd _ _ _ _ _).mp h
   obtain rfl : s = s' := sel_eq hs (by simpa [stailFns] using hs') hsel
   obtain ⟨st', he, c1, hl1, hr1, ht1, hS⟩ := ((lean_pcs_absorb_iff rd _ _).mp hab).out hp

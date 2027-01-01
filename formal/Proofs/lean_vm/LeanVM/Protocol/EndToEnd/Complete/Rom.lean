@@ -143,7 +143,7 @@ probability `(1 - 2^-17)^(2^25) ≤ 2^-320` (`missProb_pow_four_le`). -/
 theorem completenessError_two_pow_25_le :
     LeanVM.completenessError (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 := by
   have hQ : LeanVM.completenessQueries (2 ^ 25) ≤ 2 ^ 52 := by
-    norm_num [LeanVM.completenessQueries, LeanVM.verifierQueries]
+    norm_num [LeanVM.completenessQueries, LeanVM.verifierQueries, LeanVM.verifierCost]
   have hmiss : (1 - (2 : ℝ≥0∞)⁻¹ ^ 17) ^ (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ (52 + 268) :=
     missProb_pow_le
   unfold LeanVM.completenessError

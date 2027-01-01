@@ -181,11 +181,11 @@ theorem b17_mem : ((Bus.after b17 sF16).mem.all fun w ↦
     w.r == 0 && decide (920 ≤ w.off) && decide (w.off + w.n ≤ 984)) = true := by
   rw [Bus.after_eq run_b17]; decide +kernel
 
-theorem b19_lo : ∀ j < 52, ∀ t < 8, findWrite 0 (992 + 16 * j + t) (Bus.after b19 sT).mem =
+theorem b19_lo : ∀ j < lit% maxBlocks, ∀ t < 8, findWrite 0 (992 + 16 * j + t) (Bus.after b19 sT).mem =
     some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X13) (.load 0 (992 + 16 * j) 8), t) := by
   rw [Bus.after_eq run_b19]; decide +kernel
 
-theorem b19_hi : ∀ j < 52, ∀ t < 8, findWrite 0 (992 + 16 * j + 8 + t) (Bus.after b19 sT).mem =
+theorem b19_hi : ∀ j < lit% maxBlocks, ∀ t < 8, findWrite 0 (992 + 16 * j + 8 + t) (Bus.after b19 sT).mem =
     some (.ite (.cmp .eq .W64 (.reg .X14) (.lit j)) (.reg .X12) (.load 0 (992 + 16 * j + 8) 8),
       t) := by
   rw [Bus.after_eq run_b19]; decide +kernel

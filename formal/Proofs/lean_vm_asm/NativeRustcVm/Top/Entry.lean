@@ -1,6 +1,7 @@
 module
 
 public import NativeRustcVm.Mem
+public import NativeVm.Literal
 public import NativeVm.Entry.Checked
 
 /-!
@@ -23,6 +24,8 @@ open NativeVm NativeVm.Entry
 
 /-- The working area's ABI size in bytes. -/
 def workAreaBytes : Nat := 8 * workWords
+
+theorem workAreaBytes_eq : workAreaBytes = lit% workAreaBytes := rfl
 
 /-- The exact regions used after the entry checks succeed: the context, the proof's `L` bytes, the
 program's `n` words, the working area's `workWords`. -/

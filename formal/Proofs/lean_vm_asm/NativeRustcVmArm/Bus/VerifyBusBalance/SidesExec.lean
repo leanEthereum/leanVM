@@ -4,6 +4,7 @@ public import Elf.Arm.Sym
 public import NativeRustcVmArm.Transcript.Glue
 public import NativeRustcVmArm.Rodata
 public import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
+import NativeRustcVm.Bus.Rep
 public meta import Bridge.NativeRustcVmArm.Code.Vm.VerifyBusBalance
 
 /-! Symbolic blocks for the three accumulation calls and the final bus outputs. -/
@@ -12,26 +13,28 @@ namespace NativeRustcVmArm.Bus.VerifyBusBalance
 
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 open NativeRustcVmArm.Transcript (after)
+open NativeRustcVm.Bus (busBytecodePointOff busBytes busPointOff busScratchOff busTotalsOff maxBlocks)
+open NativeRustcVm.Layout (formBufBytes)
 
 @[expose] public section
 
 def sFrame : SState := init [(7184, true)] (.ptr 0 0)
 /-- The frame's words that hold the addresses of the forms from the fourth on (`Spilled`). -/
 abbrev spills : List (Sym × Nat × Int) :=
-  (List.range 15).map fun j ↦ (.load 0 (80 + 8 * j) 8, 1, (21672 * (j + 3) : Nat))
-def sClear : SState := init [(7184, true), (415000, false)] (.ptr 0 0)
-  [(.X19, .ptr 1 0), (.X29, .ptr 1 43344)] [] [] spills
-def sBody : SState := init [(7184, true), (415000, false)] (.ptr 0 0)
-def sFpPush : SState := init [(7184, true), (415000, false)] (.ptr 0 0)
+  (List.range 15).map fun j ↦ (.load 0 (80 + 8 * j) 8, 1, (lit% formBufBytes * (j + 3) : Nat))
+def sClear : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0)
+  [(.X19, .ptr 1 0), (.X29, .ptr 1 lit% (2 * formBufBytes))] [] [] spills
+def sBody : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0)
+def sFpPush : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0)
   [(.X25, .lit 1), (.X26, .ptr 0 5064)]
-def sAccPush : SState := init [(7184, true), (415000, false)] (.ptr 0 0)
-  [(.X27, .ptr 0 6872), (.X28, .ptr 0 3088), (.X29, .lit 393328)]
-def sFpPull : SState := init [(7184, true), (415000, false)] (.ptr 0 0) [(.X26, .ptr 0 5064)]
-def sAccPull : SState := init [(7184, true), (415000, false)] (.ptr 0 0)
+def sAccPush : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0)
+  [(.X27, .ptr 0 6872), (.X28, .ptr 0 3088), (.X29, .lit lit% busScratchOff)]
+def sFpPull : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0) [(.X26, .ptr 0 5064)]
+def sAccPull : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0)
   [(.X25, .ptr 0 3472), (.X29, .ptr 0 6872)]
 def sCount := sBody
-def sPoint : SState := init [(7184, true), (415000, false)] (.ptr 0 0) [(.X24, .ptr 1 390096)]
-def sTotals : SState := init [(7184, true), (415000, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def sPoint : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0) [(.X24, .ptr 1 lit% busPointOff)]
+def sTotals : SState := init [(7184, true), (lit% busBytes, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 
@@ -92,10 +95,10 @@ abbrev sharedIv : List (Nat × Nat) := [(232, 3088), (3088, 5064), (6576, 6816),
 @[expose] def MissFrame (S : SState) (ivs : List (Nat × Nat)) : Bool :=
   S.mem.all fun w ↦ (w.r == 0 &&
       ivs.all (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) ||
-    (w.r != 0 && decide (w.off + w.n ≤ [7184,415000][w.r]?.getD 0))
+    (w.r != 0 && decide (w.off + w.n ≤ [7184,lit% busBytes][w.r]?.getD 0))
 
 abbrev accRegs (side o ol : Nat) (it : NativeRustcVm.Data.Item) (nb : Nat) : List (XReg × Sym) :=
-  [(.X0, .ptr 0 o), (.X1, .reg .X19), (.X2, .bin .add .W64 (.reg .X19) (.lit 393328)),
+  [(.X0, .ptr 0 o), (.X1, .reg .X19), (.X2, .bin .add .W64 (.reg .X19) (.lit lit% busScratchOff)),
    (.X3, .lit side), (.X4, .label (NativeRustcVmArm.itemLabel it)), (.X5, .lit nb),
    (.X6, .reg .X20), (.X7, .ptr 0 ol)]
 abbrev accSlots (fp n w wn beta : Sym) (tree : Nat) : List (Nat × Sym) :=
@@ -116,11 +119,11 @@ abbrev a62 := after b62 sPoint
 abbrev a64 := after b64 sTotals
 
 -- All fields checked here concern the pinned instructions, not the contents of the inbound buffers.
-theorem cert53 : a53.sp = .ptr 0 0 ∧ FitsWrites a53 0 390096 = true ∧
+theorem cert53 : a53.sp = .ptr 0 0 ∧ FitsWrites a53 0 lit% busPointOff = true ∧
     MissFrame a53 sharedIv = true ∧
     RegValues a53 ([(.X0, .lit 1), (.X21, .reg .X0), (.X25, .lit 1), (.X26, .reg .X26),
-      (.X29, .lit 393328)] ++ sideAtoms.tail) ∧
-    WordValues a53 1 ((List.range 18).map fun j ↦ (21672 * j, .lit 0)) := by decide +kernel
+      (.X29, .lit lit% busScratchOff)] ++ sideAtoms.tail) ∧
+    WordValues a53 1 ((List.range 18).map fun j ↦ (lit% formBufBytes * j, .lit 0)) := by decide +kernel
 
 theorem cert54 : a54.sp = .ptr 0 0 ∧ FitsWrites a54 7088 = true ∧
     MissFrame a54 sharedIv = true ∧
@@ -130,7 +133,7 @@ theorem cert54 : a54.sp = .ptr 0 0 ∧ FitsWrites a54 7088 = true ∧
       oneWords 5112 ++ oneWords 5136) := by decide +kernel
 
 theorem cert55 : a55.sp = .ptr 0 0 ∧ FitsWrites a55 64 = true ∧
-    RegValues a55 (accRegs 0 6840 232 .pushBlocks 52 ++ sideAtoms ++
+    RegValues a55 (accRegs 0 6840 232 .pushBlocks lit% maxBlocks ++ sideAtoms ++
       [(.X21, .reg .X21), (.X25, .ptr 0 3472), (.X26, .reg .X26), (.X29, .ptr 0 6872)]) ∧
     WordValues a55 0 (accFrontSlots 3472) := by decide +kernel
 
@@ -141,7 +144,7 @@ theorem cert57 : a57.sp = .ptr 0 0 ∧ FitsWrites a57 7088 = true ∧
       oneWords 5088 ++ copyWords 5112 7016 ++ copyWords 5136 7040) := by decide +kernel
 
 theorem cert58 : a58.sp = .ptr 0 0 ∧ FitsWrites a58 64 = true ∧
-    RegValues a58 (accRegs 1 6840 1152 .pullBlocks 52 ++ sideAtoms) ∧
+    RegValues a58 (accRegs 1 6840 1152 .pullBlocks lit% maxBlocks ++ sideAtoms) ∧
     WordValues a58 0 (accFrontSlots 3496) := by decide +kernel
 
 theorem cert60 : a60.sp = .ptr 0 0 ∧ FitsWrites a60 7088 = true ∧
@@ -149,13 +152,15 @@ theorem cert60 : a60.sp = .ptr 0 0 ∧ FitsWrites a60 7088 = true ∧
     RegValues a60 (accRegs 2 5064 2072 .countBlocks 45 ++ sideAtoms) ∧
     WordValues a60 0 (accCountSlots ++ copyWords 6968 6848) := by decide +kernel
 
-theorem cert62 : a62.sp = .ptr 0 0 ∧ FitsWrites a62 7088 390104 390096 = true ∧
+theorem cert62 : a62.sp = .ptr 0 0 ∧ FitsWrites a62 7088 lit% (busPointOff + 8) lit% busPointOff = true ∧
     MissFrame a62 (sharedIv ++ [(6816,6840),(6968,6992)]) = true ∧
-    RegValues a62 [(.X0,.ptr 1 390096),(.X1,.reg .X23),(.X2,.reg .X22)] ∧
-    WordValues a62 0 (copyWords 6992 5072) ∧ WordValues a62 1 [(390096,.lit 0)] := by decide +kernel
+    RegValues a62 [(.X0,.ptr 1 lit% busPointOff),(.X1,.reg .X23),(.X2,.reg .X22)] ∧
+    WordValues a62 0 (copyWords 6992 5072) ∧ WordValues a62 1 [(lit% busPointOff,.lit 0)] := by decide +kernel
 
-theorem cert64 : a64.sp = .ptr 0 0 ∧ FitsWrites a64 0 391688 391616 = true ∧ RegValues a64 [(.X0,.lit 1)] ∧
-    WordValues a64 1 (copyWords 391616 6816 ++ copyWords 391640 6968 ++ copyWords 391664 6992) := by
+theorem cert64 : a64.sp = .ptr 0 0 ∧ FitsWrites a64 0 lit% busBytecodePointOff lit% busTotalsOff = true ∧
+    RegValues a64 [(.X0,.lit 1)] ∧
+    WordValues a64 1 (copyWords lit% busTotalsOff 6816 ++ copyWords lit% (busTotalsOff + 24) 6968 ++
+      copyWords lit% (busTotalsOff + 48) 6992) := by
   decide +kernel
 
 end

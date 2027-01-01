@@ -19,6 +19,7 @@ open NativeRustcVmX64.Vm.StackOffsets NativeRustcVmX64.Layout.BuildFrame
 open NativeRustcVm (WordAt WordsAt wordOf)
 open NativeRustcVm.Layout (OffsetsFit natWords)
 open NativeRustcVm.Layout.StackOffsets
+open NativeVm.Math.Layout (stackedCount)
 
 public section
 
@@ -68,7 +69,7 @@ theorem outAt_keep {j : Nat} {d d' : Mem 64} (h : OutAt (out m0) (n m0) (sizes m
     exact inRange_off_self (by omega) (by unfold NativeRustcVm.NoWrap at hno; omega)
 
 /-- **The order array, kept** by a change outside the frame. -/
-theorem ordw_keep (hst : StackOk m0 864) (hn : n m0 ≤ 98) {d d' : Mem 64}
+theorem ordw_keep (hst : StackOk m0 864) (hn : n m0 ≤ lit% stackedCount) {d d' : Mem 64}
     (h : WordsAt d (ob m0) (natWords (ord (n m0) (sizes m0)))) {X : BitVec 64 → Prop}
     (hs : NativeRustcVm.SameOutside d d' X)
     (hX : ∀ q, X q → ¬ NativeRustcVm.InRange (stackBelow m0 848) (848 + 8) q) :
@@ -106,7 +107,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
     Eventually (step1 Host.exe) (fun s ↦ Fail k m0 s ∨ End k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b18Offset) ∧ Loop m0 (j + 1) s.data)) st := by
   have hst : StackOk m0 864 := hpre.1
-  have hn : n m0 ≤ 98 := hpre.2.1
+  have hn : n m0 ≤ lit% stackedCount := hpre.2.1
   have hoff : OffStack m0 (out m0) (8 * cap m0) 864 := hpre.2.2.2.2.2.1
   have hno : NativeRustcVm.NoWrap (out m0) (8 * cap m0) := hpre.2.2.2.2.1.2
   have hsoff : OffStack m0 (reg m0 .rdi) (8 * n m0) 864 := hpre.2.2.2.1
@@ -149,7 +150,7 @@ theorem step (hp : Placed code k) (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ c
   -- `b19`: `i = order[j]`
   have hm19 : Match (frameEnv m0 st1.data 848 [] (fun _ ↦ 0) 0) ordS st1.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb1.fr.rsp_eval, trivial⟩ trivial
-      ⟨by show (reg st1.data .rsi).toNat < 784; rw [hsi1]; omega, trivial⟩ trivial
+      ⟨by show (reg st1.data .rsi).toNat < lit% (8 * stackedCount); rw [hsi1]; omega, trivial⟩ trivial
   obtain ⟨hok19, hmem19, hcx19, hK19⟩ := ok_b19
   refine run0 hst (b19_in_code.trans hp.1 (List.cons_ne_nil _ _)) exit_b19 nofun
     (hno1 (by omega)) hb1 hm19 hok19 fun st2 hm2 hpc2 hb2 ↦ ?_

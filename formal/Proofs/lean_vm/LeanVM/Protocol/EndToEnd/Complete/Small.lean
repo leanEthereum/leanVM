@@ -19,10 +19,10 @@ import LeanVM.Facts.CommittedSize
 /-!
 # Completeness for executions within the budget
 
-The completeness theorems of `EndToEnd.Complete` (`Complete/Theorem.lean`) start from a witness at admissible sizes
-(`Sizes.Admissible`), an arithmetization notion. This file closes the gap to the ISA: a valid
-execution (`ValidExecution`) whose committed size (`Execution.committedSize`, stated in the ISA's
-terms in `Spec/LeanVm.lean`) is at most `maxCommitted` has a witness representing it at
+The completeness theorems of `EndToEnd.Complete` (`Complete/Theorem.lean`) start from a witness at
+admissible sizes (`Sizes.Admissible`), an arithmetization notion. This file closes the gap to the
+ISA: a valid execution (`ValidExecution`) whose committed size (`Execution.committedSize`, stated in
+the ISA's terms in `Spec/LeanVm.lean`) is at most `maxCommitted` has a witness representing it at
 admissible sizes (`exists_admissible_witness`), and the honest proof of that witness
 (`honestProofOf`) is accepted (`verify_honestProofOf`), and exists as soon as the proof-of-work
 searches succeed (`honestProofOf_isSome`).
@@ -37,13 +37,13 @@ at its table's height (`blocks_total_eq`):
   `4·2^logMem + 2^logSize + 2^(τ₅ + 6) + 15·2^τ₀ + 15·2^τ₁ + 8·2^τ₂ + 13·2^τ₃ + 14·2^τ₄ +
   27·2^τ₅`
 
-(the four memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
-and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`,
-`KECCAK`'s without its `164` virtual columns, the output and input words), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
-(`TABLE_LOG_FLOORS`). At the witness's sizes it is the execution's committed size
-(`Execution.committedSize`), so it is within the verifier's cap exactly when that is at most
-`maxCommitted`. Every table then has at most `2^29` rows and the memory at most `2^30` words, since
-each table commits at least eight columns at its height and the memory four (`eight_mul_height_le`).
+(the four memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row, and
+the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP` and `KECCAK`, its
+counts), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9` (`TABLE_LOG_FLOORS`). At the witness's sizes
+it is the execution's committed size (`Execution.committedSize`), so it is within the verifier's cap
+exactly when that is at most `maxCommitted`. Every table then has at most `2^29` rows and the memory
+at most `2^30` words, since each table commits at least eight columns at its height and the memory
+four (`eight_mul_height_le`).
 
 ## Wrong readings excluded
 
@@ -66,8 +66,7 @@ open Air.Flat (EnsembleWitness)
 /-! ## The stacked size -/
 
 /-- The committed columns, by table: four of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
-then those of the six opcode tables (`15, 15, 8, 13, 14`, and `27` for `KECCAK`, whose virtual
-columns are not committed). -/
+then those of the six opcode tables, `KECCAK`'s its counts. -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 4 0 ++ [1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++
       List.replicate 8 5 ++ List.replicate 13 6 ++ List.replicate 14 7 ++

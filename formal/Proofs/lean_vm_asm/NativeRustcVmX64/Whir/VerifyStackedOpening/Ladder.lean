@@ -11,6 +11,7 @@ namespace NativeRustcVmX64.Whir.VerifyStackedOpening
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Transcript
 open NativeRustcVmX64.Transcript NativeRustcVm.Whir NativeRustcVmX64.Vm.VerifyStackedOpening
 open LeanVM.Parameters
+open NativeRustcVm.Layout (layoutBytes layoutBytes_eq)
 
 @[expose] public section
 
@@ -78,7 +79,7 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hA.ok
   have hl := (h.ins _ mem_lay).1
-  have hbytes : NativeRustcVm.Layout.layoutBytes = 6416 := rfl
+  have hbytes := layoutBytes_eq
   simp only [hbytes] at hl
   have hlay := hok.lay h
   have hwf1 : ∀ ret, (frameEnv m0 st.data 608 [(layA m0, 24)] (fun _ ↦ 0) ret).WF := fun _ ↦

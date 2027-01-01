@@ -26,7 +26,7 @@ variable [Labels]
 /-- **The third loop** at `.L13`: the placements of the columns below `c` written. -/
 structure I3 (m0 : MachineData) (c : Nat) (st : MachineData) : Prop where
   body : Bd m0 st
-  le : c ≤ 262
+  le : c ≤ lit% columnCountW
   x8 : st.regs.X8.toNat = c
   x9 : st.regs.X9.toBitVec = pp m0 + BitVec.ofNat 64 (24 * c + 16)
   keep : Keep m0 st
@@ -35,14 +35,14 @@ structure I3 (m0 : MachineData) (c : Nat) (st : MachineData) : Prop where
   offs : ∀ c' ∈ blockList, WordAt st.dmem (fb m0 + BitVec.ofNat 64 (2352 + 8 * c'))
     (sumF (κ m0) (keyF (κ m0) c')).toUInt64
   pl : ∀ c' < c, PlacementWAt st.dmem (pp m0 + BitVec.ofNat 64 (24 * c')) (plF (κ m0) c')
-  x21 : st.regs.X21.toNat = 98
+  x21 : st.regs.X21.toNat = lit% stackedCount
   x19 : st.regs.X19 = m0.regs.X0
   sizes : ∀ q (h : q < blockList.length),
-    WordAt st.dmem (fb m0 + BitVec.ofNat 64 (784 + 8 * q)) (κ m0 blockList[q]).toUInt64
+    WordAt st.dmem (fb m0 + BitVec.ofNat 64 (lit% (8 * stackedCount) + 8 * q)) (κ m0 blockList[q]).toUInt64
 
 /-- The sizes of the stacked columns fit a `u64` with room. -/
 theorem Facts.sumF_le {m0 : MachineData} (hF : Facts m0) (kr : Nat) :
-    sumF (κ m0) kr ≤ 262 * 2 ^ 36 :=
+    sumF (κ m0) kr ≤ lit% columnCountW * 2 ^ 36 :=
   NativeRustcVm.Layout.PlacementsOf.sumF_le _ kr fun _ hc ↦ hF.κ_le hc
 
 theorem I2.keep' {m0 st : MachineData} {i : Nat} (h : I2 m0 i st) : Keep m0 st :=
@@ -53,15 +53,17 @@ end
 variable [Host] {k : Nat}
 
 /-- **A turn** of the second loop: the `i`th stacked column's offset into `offsets`. -/
-theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} (hi : i < 98)
+theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} (hi : i < lit% stackedCount)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset)) (hI : I2 m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (i + 1 < 98 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset) ∧
-      I2 m0 (i + 1) s.data) ∨ (i + 1 = 98 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b16Offset) ∧ I2 m0 98 s.data)) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (i + 1 < lit% stackedCount ∧ s.pc =
+      Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset) ∧
+      I2 m0 (i + 1) s.data) ∨ (i + 1 = lit% stackedCount ∧ s.pc =
+        Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b16Offset) ∧ I2 m0 lit% stackedCount s.data)) st := by
   have hb := hI.body
-  have hn : blockList.length = 98 := blockList_length
+  have hn : blockList.length = lit% stackedCount := blockList_length
   have hil : i < blockList.length := by omega
   set c := blockList[i] with hc
-  have hclt : c < 262 := lt_of_mem_blockList (List.getElem_mem hil)
+  have hclt : c < lit% columnCountW := lt_of_mem_blockList (List.getElem_mem hil)
   -- `b14`: the column
   have f0 := frame_readable hF hb (o := 8 * i) (n := 8) (by omega)
   have hwf := Arrays.wf_one f0.1 f0.2
@@ -153,7 +155,7 @@ theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} 
   have g8' := hm3.regs .X8 _ rfl
   have g22 := hm3.regs .X10 _ rfl
   sym_simp at g9' g8' g22
-  have e22 : env.regs .X10 = BitVec.ofNat 64 (98 - i) := by
+  have e22 : env.regs .X10 = BitVec.ofNat 64 (lit% stackedCount - i) := by
     show (st1.data.regs.getXReg .X10).toBitVec = _
     rw [e1 .X10 (by simp)]
     apply BitVec.eq_of_toNat_eq
@@ -205,27 +207,30 @@ theorem turn2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} 
   sym_simp at hpc3
   rw [e22, ofNat_beq' (by omega) (by decide)] at hpc3
   obtain ⟨f3, t3⟩ := Arrays.pc_cond hpc3
-  by_cases hlast : i + 1 = 98
+  by_cases hlast : i + 1 = lit% stackedCount
   · refine .done _ (.inr ⟨hlast, pc_of (t3 (by simp; omega)) rfl, ?_⟩)
     rw [← hlast]; exact hI'
   · exact .done _ (.inl ⟨by omega, (f3 (by simp; omega)).trans (hp.label (j := NativeRustcVmArm.Vm.PlacementsOf.b14Offset) NativeRustcVmArm.Vm.PlacementsOf.label_9_at), hI'⟩)
 
 /-- **The second loop**, from `.L9` to `.L11` with every stacked column's offset placed. -/
-theorem loop2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} (hi : i < 98)
+theorem loop2 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat} (hi : i < lit% stackedCount)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset)) (hI : I2 m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b16Offset) ∧ I2 m0 98 s.data) st := by
-  refine Sym.loop (fun n s ↦ ∃ i, i < 98 ∧ 98 - i = n ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset) ∧
+    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b16Offset) ∧
+      I2 m0 lit% stackedCount s.data) st := by
+  refine Sym.loop (fun n s ↦ ∃ i, i < lit% stackedCount ∧ lit% stackedCount - i = n ∧ s.pc =
+    Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b14Offset) ∧
       I2 m0 i s.data) (fun n s ⟨i, hi, hn, hpc, hI⟩ ↦ ?_) ⟨i, hi, rfl, hpc, hI⟩
   refine Eventually.mono (turn2 hp hF hi hpc hI) fun s h ↦ ?_
   rcases h with ⟨hlt, hpc', hI'⟩ | ⟨_, hpc', hI'⟩
-  · exact Or.inr ⟨98 - (i + 1), by omega, i + 1, hlt, rfl, hpc', hI'⟩
+  · exact Or.inr ⟨lit% stackedCount - (i + 1), by omega, i + 1, hlt, rfl, hpc', hI'⟩
   · exact Or.inl ⟨hpc', hI'⟩
 
 /-- **`b16`**: the third loop's head. -/
 theorem to3 (hp : Placed code k) {m0 : MachineData} {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b16Offset)) (hI : I2 m0 98 st.data) :
+    (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b16Offset))
+      (hI : I2 m0 lit% stackedCount st.data) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b18Offset) ∧ I3 m0 0 s.data) st := by
-  have hn : blockList.length = 98 := blockList_length
+  have hn : blockList.length = lit% stackedCount := blockList_length
   refine regs_step (infix_of b16_in_code (by simp [b16]) hp) run_b16 (rk run_b16) hI.body hpc
     fun st2 hm2 hpc2 hb2 hd2 hr2 ↦ ?_
   have g8 := hm2.regs .X8 _ rfl

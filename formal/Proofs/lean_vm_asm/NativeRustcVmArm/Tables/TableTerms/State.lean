@@ -88,7 +88,7 @@ structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (fo
   fw : FW m0 m (cws m0)
   x26 : rg m .X26 = BitVec.ofNat 64 (8 + 32 * i)
   x20 : rg m .X20 = wp m0 + BitVec.ofNat 64 (24 * i)
-  x21 : rg m .X21 = rg m0 .X6 + BitVec.ofNat 64 (65016 * i)
+  x21 : rg m .X21 = rg m0 .X6 + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i)
   x22 : rg m .X22 = rg m0 .X5 + BitVec.ofNat 64 (8 * i)
   x27 : rg m .X27 = evi m0 i
   x19 : m.regs.X19 = acc.1.c0

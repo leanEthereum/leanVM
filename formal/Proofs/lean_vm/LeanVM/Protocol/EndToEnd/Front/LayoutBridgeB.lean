@@ -70,8 +70,8 @@ def derivedCol (k : Fin lit% nVirtualCols) : Col :=
 
 /-- **A claim of the program, read on a candidate** (the wire's reading): a claim on a `KECCAK`
 virtual column, which the layout does not place, is read as the claim on the instance's virtual
-column it names (`column − keccakOutAt`, at the point, on `τ_KECCAK` variables); every other claim on the
-stack, at its placement (`ColumnClaim.onStack`). -/
+column it names (`column − keccakOutAt`, at the point, on `τ_KECCAK` variables); every other claim
+on the stack, at its placement (`ColumnClaim.onStack`). -/
 def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).stackLog) : Prop :=
   if c.column ∈ keccakVirtualColumns then
     ∃ hl : c.point.length = s.τ 5,

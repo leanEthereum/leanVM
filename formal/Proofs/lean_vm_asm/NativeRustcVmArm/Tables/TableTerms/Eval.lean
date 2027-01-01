@@ -43,8 +43,8 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {heights : Array Nat} 
 
 /-- **Form `j` of table `i`** at the entry. -/
 theorem form_at (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6) (hj : j < 3) :
-    FormBufAt m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i) +
-      BitVec.ofNat 64 (21672 * j)) (fm forms i j) := by
+    FormBufAt m0.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i) +
+      BitVec.ofNat 64 (lit% formBufBytes * j)) (fm forms i j) := by
   have hF := Pre.fms h
   have hi' : i < forms.size := by rw [hF.size, nTables, NativeVm.Math.Tables.tablesW_size]; exact hi
   have hj' : j < forms[i].size := by rw [hF.row_size i hi']; exact hj
@@ -54,7 +54,8 @@ theorem form_at (h : TableTermsPre a s heights forms m0) {i j : Nat} (hi : i < 6
   have e2 : forms[i].getD j #[] = forms[i][j] := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hj', Option.getD_some]
   rw [fm, e1, e2]
-  rw [NativeRustcVm.addr_add_add, show 65016 * i + 21672 * j = formBufBytes * (3 * i + j) by
+  rw [NativeRustcVm.addr_add_add, show lit% (3 * formBufBytes) * i + lit% formBufBytes * j =
+    formBufBytes * (3 * i + j) by
     rw [formBufBytes_eq]; ring]
   exact this
 
@@ -69,8 +70,8 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     (hev : ∀ f, Spec (Labels.label NativeRustcVmArm.Vm.Evaluate.entryLabel) (EvaluatePre f) (EvaluatePost f))
     {ds : List Directive} {j0 : Nat} {S' : SState} (hb : ds.IsInfixAt Host.prog j0)
     (hx : exec ds formS = some (S', .call NativeRustcVmArm.Vm.Evaluate.entryLabel)) {j : Nat}
-    (hj : j < 3) {d : Sym} (ha : evalArgs (after ds formS) (21672 * j) d)
-    (hW : wok (after ds formS) [272, 65016] [false, false] = true)
+    (hj : j < 3) {d : Sym} (ha : evalArgs (after ds formS) (lit% formBufBytes * j) d)
+    (hW : wok (after ds formS) [272, lit% (3 * formBufBytes)] [false, false] = true)
     {os : List Nat} (hos : fok (after ds formS) os = true)
     (hcos : ([16, 24, 32, 40, 48] : List Nat).all (fun o ↦ os.contains o) = true)
     {R : MachineState → Prop} {i : Nat} (hi : i < 6) {f : EW} {o : Array (Array EW × Array EW)}
@@ -83,22 +84,26 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     (hk : keeps (after ds formS) lr = true)
     {z : Sym} (hz : (after ds formS).reg .X23 = some z) (hxs : xs.size = (tb i).width)
     (cont : ∀ m', It a m0 i f o xs s' m' → FW m0 m' (L ++ L') →
-      rg m' .X23 = z.eval (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i)) 65016) →
+      rg m' .X23 = z.eval (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i))
+        lit% (3 * formBufBytes)) →
       NativeRustcVm.EWAt m'.dmem (base m0 272 + BitVec.ofNat 64 152) ((fm forms i j).evaluate xs) →
       Eventually (step1 Host.exe) R ⟨m', Host.addrOf (j0 + ds.length)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf j0⟩ := by
   have hS := Pre.stack h
   have hN := spN h
   have fr := form_rin h hi
-  have hwf : (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i)) 65016).WF :=
+  have hwf : (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i))
+    lit% (3 * formBufBytes)).WF :=
     wf1 hS H.fr.kept fr.1 fr.2.1
-  have hm : Match (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i)) 65016) formS m :=
+  have hm : Match (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i))
+    lit% (3 * formBufBytes)) formS m :=
     match1 hS H.fr.sp (by show rg m .X21 = _; rw [H.x21]; exact (BitVec.add_zero _).symm)
   refine exec_then hb hx hwf hm fun st hma0 hpc ↦ ?_
-  have hma : Match (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i)) 65016)
+  have hma : Match (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i))
+    lit% (3 * formBufBytes))
       (after ds formS) st.data := by rw [Bus.after_eq hx]; exact hma0
   obtain ⟨sp1, a0, a1, a2, a3, a4⟩ := ha
-  have hfr1 := fr_block (szs := [272, 65016]) H.fr hN hm hma hwf (sp1.trans rfl) rfl
+  have hfr1 := fr_block (szs := [272, lit% (3 * formBufBytes)]) H.fr hN hm hma hwf (sp1.trans rfl) rfl
     (hout_none (L := [false, false]) (by decide)) hW
   have kr : ∀ r ∈ lr, st.data.regs.getXReg r = m.regs.getXReg r :=
     fun r hr ↦ rk hma (keeps_get hk hr)
@@ -117,41 +122,44 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     · obtain ⟨src, hle, hsym, hv⟩ := hcopy p hp
       rw [fw_write hma hwf (by omega), hsym, ld0, hv]
   -- The form.
-  have hfj : 21672 * j + 21672 ≤ 65016 := by omega
+  have hfj : lit% formBufBytes * j + lit% formBufBytes ≤ lit% (3 * formBufBytes) := by omega
   have hform := form_at h hi hj
-  have hfm : FormBufAt m.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i) +
-      BitVec.ofNat 64 (21672 * j)) (fm forms i j) :=
+  have hfm : FormBufAt m.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i) +
+      BitVec.ofNat 64 (lit% formBufBytes * j)) (fm forms i j) :=
     FormBufAt.of_same hform (readIn_same h H.fr (rin_sub fr hfj))
-  have hfs : FormBufAt st.data.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i) +
-      BitVec.ofNat 64 (21672 * j)) (fm forms i j) :=
+  have hfs : FormBufAt st.data.dmem (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i) +
+      BitVec.ofNat 64 (lit% formBufBytes * j)) (fm forms i j) :=
     FormBufAt.of_same hform (readIn_same h hfr1 (rin_sub fr hfj))
-  have hsz : (fm forms i j).size ≤ 677 := hfm.len_le
-  have hcnt : (Sym.load 1 (21672 * j) 8).eval
-      (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i)) 65016) =
+  have hsz : (fm forms i j).size ≤ lit% formCap := hfm.len_le
+  have hcnt : (Sym.load 1 (lit% formBufBytes * j) 8).eval
+      (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i)) lit% (3 * formBufBytes)) =
       (fm forms i j).size.toUInt64.toBitVec := by
     rw [ld1, NativeRustcVm.wordOf_of_wordAt hfm.len]
-  have hlt : SBool.eval (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i)) 65016)
-      (.cmp .ult .W64 (.load 1 (21672 * j) 8) (.lit 678)) = true := by
-    show CmpOp.ult.apply .W64 ((Sym.load 1 (21672 * j) 8).eval _) (BitVec.ofNat 64 678) = true
+  have hlt : SBool.eval (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i))
+    lit% (3 * formBufBytes))
+      (.cmp .ult .W64 (.load 1 (lit% formBufBytes * j) 8) (.lit lit% (formCap + 1))) = true := by
+    show CmpOp.ult.apply .W64 ((Sym.load 1 (lit% formBufBytes * j) 8).eval _) (BitVec.ofNat 64 lit% (formCap + 1)) =
+      true
     rw [hcnt, cmp_ult_lit _ _ (by norm_num), toNat_toUInt64 (by omega)]
     exact decide_eq_true (by omega)
   have e0 : st.data.regs.X0.toBitVec = base m0 272 + BitVec.ofNat 64 152 := by
     show rg st.data .X0 = _
     rw [rv hma a0, eval_ptr0]; rfl
-  have e1 : st.data.regs.X1.toBitVec = m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i) +
-      BitVec.ofNat 64 (21672 * j) + BitVec.ofNat 64 8 := by
+  have e1 : st.data.regs.X1.toBitVec = m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i) +
+      BitVec.ofNat 64 (lit% formBufBytes * j) + BitVec.ofNat 64 8 := by
     show rg st.data .X1 = _
     rw [rv hma a1]
     simp only [Sym.eval, hlt, ↓reduceIte, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     show rg m .X21 + _ = _
-    rw [H.x21, NativeRustcVm.addr_add_add _ (21672 * j) 8]
+    rw [H.x21, NativeRustcVm.addr_add_add _ (lit% formBufBytes * j) 8]
     rfl
   have e2 : st.data.regs.X2.toNat = (fm forms i j).size := by
     show (rg st.data .X2).toNat = _
     rw [rv hma a2]
     simp only [Sym.eval, hlt, ↓reduceIte]
-    rw [show (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (65016 * i)) 65016).load 1
-      (21672 * j) 8 = (fm forms i j).size.toUInt64.toBitVec from hcnt]
+    rw [show (E1 m0 m (m0.regs.X6.toBitVec + BitVec.ofNat 64 (lit% (3 * formBufBytes) * i))
+      lit% (3 * formBufBytes)).load 1
+      (lit% formBufBytes * j) 8 = (fm forms i j).size.toUInt64.toBitVec from hcnt]
     exact toNat_toUInt64 (by omega)
   have e3 : st.data.regs.X3.toBitVec = evi m0 i + BitVec.ofNat 64 736 := by
     show rg st.data .X3 = _
@@ -163,9 +171,9 @@ theorem eval_step (h : TableTermsPre a s heights forms m0)
     rw [rv hma a4]
     exact H.x28
   have hle := ev_le
-  have hsub : 736 + 24 * (tb i).width ≤ 5320 := by have := width_le hi; omega
+  have hsub : 736 + 24 * (tb i).width ≤ lit% tableEvalBytes := by have := width_le hi; omega
   have eos := outOk_sub (evi_out h hi) hsub
-  have hterm : 21672 * j + 8 + termBytes * (fm forms i j).size ≤ 65016 := by
+  have hterm : lit% formBufBytes * j + 8 + termBytes * (fm forms i j).size ≤ lit% (3 * formBufBytes) := by
     unfold termBytes; omega
   have tr := rin_sub fr hterm
   rw [← NativeRustcVm.addr_add_add] at tr

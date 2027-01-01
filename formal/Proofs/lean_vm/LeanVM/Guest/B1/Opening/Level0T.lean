@@ -180,12 +180,6 @@ def l0In (z kL k c : ℕ) : ℕ :=
     (if c < l0E z k then oqBs kL k + c else l0Out z kL (k - 1) c)
   else oqBs kL k + l0E z k + (if l0Has z (17 * k / 2 + 8) then 0 else 1)
 
-/-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
-the next block's layout, the last block the digest's two cells. -/
-def l0Flags (z k : ℕ) : KeccakFlags :=
-  ⟨Keccak.cellLayout (Keccak.inLayout k),
-    if k + 1 = l0Bk z then 8 else .asInput (Keccak.cellLayout (Keccak.inLayout (k + 1)))⟩
-
 /-- Block `k ≥ 1`'s sums: the state's cell plus the value of each of the first eight cells it adds to, and cell `8`'s,
 the `0x80` constant set when no value holds it. -/
 def l0XorT (z b pr kL k : ℕ) : List Stmt :=
@@ -203,12 +197,12 @@ def l0BlockT (z b pr kL k : ℕ) : List Stmt :=
   if k = 0 then
     [.atom (.keccak (((List.range 9).map fun c ↦ V.n (l0V z b pr 0 c)) ++
         [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
-      ((List.range (l0OutN z 0)).map fun c ↦ .n (l0Out z kL 0 c)) (l0Flags z 0))]
+      ((List.range (l0OutN z 0)).map fun c ↦ .n (l0Out z kL 0 c)) (absorbFlags 8 (l0Bk z) 0))]
   else
     l0XorT z b pr kL k ⧺
       [.atom (.keccak (((List.range 9).map fun c ↦ V.n (l0In z kL k c)) ++
           ((List.range 4).map fun c ↦ V.n (l0Out z kL (k - 1) (9 + c))))
-        ((List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)) (l0Flags z k))]
+        ((List.range (l0OutN z k)).map fun c ↦ .n (l0Out z kL k c)) (absorbFlags 8 (l0Bk z) k))]
 
 /-- The leaf hash of the leaf hinted from `b`, the zero/padding run at `pr`, from `kL`. -/
 def l0LeafT (z b pr kL : ℕ) : List Stmt := ((List.range (l0Bk z)).map (l0BlockT z b pr kL)).flatten

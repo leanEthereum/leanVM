@@ -12,10 +12,10 @@ import LeanVM.Ram.Price.Decoder.LinkSplit
 # Compiled prices: a raw leanXMSS check off its frame
 
 `xmssCheckR` (`Guest/DecodeR/Xmss.lean`) reads `main_loop3`'s words off its frame (`xw_le`), the
-digest's number, `80` chains' values off the key's stream or the hinted starts
-(`xChainNumR_le`, a digit off the digest's number, `xDigitR_le`) and `32` siblings', each value's
-`20` bytes off its word's number (`wordNat_le`) or its two words' (`cutNat_le`, `digest20Onto_le`), the
-key's and the message's bytes and the randomizer's: **`xmssCheck_le`**.
+digest's number, `80` chains' values off the key's stream or the hinted starts (`xChainNumR_le`, a
+digit off the digest's number, `xDigitR_le`) and `32` siblings', each value's `20` bytes off its
+word's number (`wordNat_le`) or its two words' (`cutNat_le`, `digest20Onto_le`), the key's and the
+message's bytes and the randomizer's: **`xmssCheck_le`**.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -25,9 +25,6 @@ open LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Guest.DecodeR
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Protocol.Verifier
 open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.CostMachine (Op limbs)
-
--- a value's number, before its bytes are cut, goes up to `2^384`
-set_option exponentiation.threshold 512
 
 @[expose] public section
 
@@ -47,31 +44,21 @@ theorem op_mul_le_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 256) (hm : a 
   omega
 
 /-- A product of numbers below `2^192`: `27`. -/
-theorem op_mul_le_384 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) : op .multiply a b ≤ 27 := by
-  have h1 := limbs_le_three ha
-  have h2 := limbs_le_three hb
-  have h3 := limbs_le_six (show a * b < 2 ^ 384 from
-    lt_of_lt_of_le (Nat.mul_lt_mul'' ha hb) (by norm_num))
-  have h4 := Nat.mul_le_mul h1 h2
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A]
-  omega
+theorem op_mul_le_384 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) : op .multiply a b ≤ 27 :=
+  have hm : a * b < 2 ^ (64 * 6) :=
+    lt_pow ((Nat.mul_lt_mul'' ha hb).trans_eq (pow_add 2 192 192).symm) (by norm_num)
+  (op_mul_le_limbs (limbs_le_three ha) (limbs_le_three hb) (limbs_le (by norm_num) hm)).trans
+    (by decide)
 
 /-- A sum below `2^384`: `24`. -/
-theorem op_add_le_384 {a b : ℕ} (hs : a + b < 2 ^ 384) : op .add a b ≤ 24 := by
-  have h1 := limbs_le_six (show a < 2 ^ 384 by omega)
-  have h2 := limbs_le_six (show b < 2 ^ 384 by omega)
-  have h3 := limbs_le_six hs
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A]
-  omega
+theorem op_add_le_384 {a b : ℕ} (hs : a + b < 2 ^ (64 * 6)) : op .add a b ≤ 24 :=
+  (op_le_lin (k := 6) (by norm_num) ((Nat.le_add_right a b).trans_lt hs)
+    ((Nat.le_add_left b a).trans_lt hs) (.inl ⟨rfl, hs⟩)).trans (by decide)
 
 /-- A sum below `2^256`: `22`. -/
 theorem op_add_le_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 256) (hs : a + b < 2 ^ 256) :
-    op .add a b ≤ 22 := by
-  have h1 := limbs_le_four ha
-  have h2 := limbs_le_four hb
-  have h3 := limbs_le_four hs
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A]
-  omega
+    op .add a b ≤ 22 :=
+  (op_le_lin (k := 4) (by norm_num) ha hb (.inl ⟨rfl, hs⟩)).trans (by decide)
 
 /-- A quotient of numbers below `2^256`: `34`. -/
 theorem op_div_le_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 256) : op .divide a b ≤ 34 := by
@@ -205,21 +192,21 @@ theorem wordNat_lt (w : E) : wordNat w < 2 ^ 192 := by
   omega
 
 /-- The cut value's second word's number, shifted. -/
-theorem shiftedNat_lt {cut : ℕ} (hc : cut ≤ 20) (w : E) : 2 ^ (8 * cut) * wordNat w < 2 ^ 352 :=
-  calc 2 ^ (8 * cut) * wordNat w < 2 ^ (8 * cut) * 2 ^ 192 :=
-        Nat.mul_lt_mul_of_pos_left (wordNat_lt w) (Nat.two_pow_pos _)
-    _ = 2 ^ (8 * cut + 192) := (pow_add ..).symm
-    _ ≤ 2 ^ 352 := Nat.pow_le_pow_right (by norm_num) (by omega)
+theorem shiftedNat_lt {cut : ℕ} (hc : cut ≤ 20) (w : E) : 2 ^ (8 * cut) * wordNat w < 2 ^ (160 + 192) :=
+  lt_pow ((Nat.mul_lt_mul_of_pos_left (wordNat_lt w) (Nat.two_pow_pos _)).trans_eq
+    (pow_add ..).symm) (by omega)
 
+set_option exponentiation.threshold 384 in
 /-- A cut value's number is below `2^384`. -/
-theorem cutNat_lt {cut : ℕ} (hc : cut ≤ 20) (a b : E) : cutNat cut a b < 2 ^ 384 := by
+theorem cutNat_lt {cut : ℕ} (hc : cut ≤ 20) (a b : E) : cutNat cut a b < 2 ^ (64 * 6) := by
   have h1 := wordNat_lt a
   have h2 := shiftedNat_lt hc b
   have h3 := Nat.mod_le (wordNat a) (2 ^ (8 * cut))
   unfold cutNat
   split_ifs <;> omega
 
-/-- **A cut value's number** (`cutNat`): one word's number, or two words', the first cut, the second shifted. -/
+/-- **A cut value's number** (`cutNat`): one word's number, or two words', the first cut, the second
+shifted. -/
 theorem cutNat_le {cut : ℕ} (hc : cut ≤ 20) (a b : E) : cutNat.c0.price cut a b ≤ 1000 := by
   have n1 := wordNat_le a
   have n2 := wordNat_le b
@@ -281,14 +268,14 @@ theorem xDigitR_le {D i : ℕ} (hD : D < 2 ^ 192) (hi : i < 80) : xDigitR.c0.pri
 
 /-- A chain's value's number is below `2^384`. -/
 theorem xChainNumR_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (D i : ℕ) :
-    xChainNumR T d L fo D i < 2 ^ 384 := by
+    xChainNumR T d L fo D i < 2 ^ (64 * 6) := by
   unfold xChainNumR
   split_ifs
   · exact cutNat_lt (Guest.B1.Sig.streamCut_le i) _ _
-  · exact (wordNat_lt _).trans (by norm_num)
+  · exact lt_six_limbs (wordNat_lt _)
 
-/-- **Chain `i`'s value's number**: its digit, then two of the stream's words and their number, or its
-start's. -/
+/-- **Chain `i`'s value's number**: its digit, then two of the stream's words and their number, or
+its start's. -/
 theorem xChainNumR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
     (fo : Option K) {D i : ℕ} (hD : D < 2 ^ 192) (hi : i < 80) :
     xChainNumR.c0.price T d L fo D i ≤ 2 * cW + 8500 := by
@@ -342,7 +329,7 @@ theorem xSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sm
     have ih := xSibsOnto_le h hT fo n (z + 1) tl (by omega)
     have f := xw_le h hT fo (j := 189 + z) (by omega)
     have w := wordNat_le (xwR T d L fo (189 + z))
-    have b := digest20Onto_le ((wordNat_lt (xwR T d L fo (189 + z))).trans (by norm_num))
+    have b := digest20Onto_le (lt_six_limbs (wordNat_lt (xwR T d L fo (189 + z))))
       (xSibsOnto T d L fo n (z + 1) tl)
     rw [xSibsOnto.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
