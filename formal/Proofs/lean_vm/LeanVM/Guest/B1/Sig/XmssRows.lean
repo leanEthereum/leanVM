@@ -73,13 +73,6 @@ theorem testBit_index (e : ℕ) {w j : ℕ} (hj : j < 8) :
 
 /-! ## A node's address word -/
 
-private theorem eval_foldl {ρ : XName → E} (f : ℕ → Tm XName) : ∀ (l : List ℕ) (c : Tm XName),
-    (l.foldl (fun a u ↦ Tm.add a (f u)) c).eval ρ = c.eval ρ + (l.map fun u ↦ (f u).eval ρ).sum
-  | [], c => by simp
-  | a :: l, c => by
-    rw [List.foldl_cons, eval_foldl f l, List.map_cons, List.sum_cons, ← add_assoc]
-    rfl
-
 private theorem sum_map_range' (g : ℕ → E) : ∀ n s : ℕ,
     ((List.range' s n).map g).sum = ∑ u ∈ Finset.Ico s (s + n), g u
   | 0, s => by simp
@@ -89,22 +82,20 @@ private theorem sum_map_range' (g : ℕ → E) : ∀ n s : ℕ,
       Finset.sum_eq_sum_Ico_succ_bot (show s < s + 1 + n by omega)]
 
 /-- **A node's address word**: when the `q` cells of the windows above hold their parts of the index `e`,
-node `8 w + s`'s word in the arm of window `w`'s byte is `adrs_words(z, e >> z)`. -/
+node `z`'s word in the arm of window `w`'s byte, `8 w < z ≤ 8 w + 8`, is `adrs_words(z, e >> z)`. -/
 theorem nodeAddr_eval {ρ : XName → E} {e : ℕ} (he : e < 2 ^ 32)
     (hq : ∀ u, 1 ≤ u → u < 4 → ∀ z, 1 ≤ z → z ≤ 8 * u →
-      ρ (.q (4 * u * (u - 1) + z - 1)) = wordN (adrsW 0 (e / 2 ^ (8 * u) % 256 * 2 ^ (8 * u - z))))
-    {w s : ℕ} (hw : w < 4) (h1 : 1 ≤ s) (h8 : s ≤ 8) :
-    (xNodeAddr w (e / 2 ^ (8 * w) % 256) s).eval ρ =
-      wordN (adrsW (8 * w + s) (e / 2 ^ (8 * w + s))) := by
+      ρ (.q (4 * u * (u - 1) + z - 1)) = wordN (lxPart u (e / 2 ^ (8 * u) % 256) z))
+    {w z : ℕ} (hw : w < 4) (h1 : 8 * w < z) (h8 : z ≤ 8 * w + 8) :
+    (xNodeAddr w (e / 2 ^ (8 * w) % 256) z).eval ρ = wordN (adrsW z (e / 2 ^ z)) := by
   have hb : ∀ u < 4, e / 2 ^ (8 * u) % 256 < 256 := fun _ _ ↦ Nat.mod_lt _ (by norm_num)
   have hidx : e / 2 ^ (8 * 0) % 256 + 2 ^ 8 * (e / 2 ^ (8 * 1) % 256) +
       2 ^ 16 * (e / 2 ^ (8 * 2) % 256) + 2 ^ 24 * (e / 2 ^ (8 * 3) % 256) = e := by omega
-  have := nodeAddr_word (b := fun u ↦ e / 2 ^ (8 * u) % 256) hb hw h8
-    (q := fun u ↦ ρ (.q (4 * u * (u - 1) + (8 * w + s) - 1)))
-    fun u hu1 hu2 ↦ by rw [hq u (by omega) hu2 (8 * w + s) (by omega) (by omega)]
+  have := nodeAddr_word (b := fun u ↦ e / 2 ^ (8 * u) % 256) hb hw h1 h8
+    (q := fun u ↦ ρ (.q (4 * u * (u - 1) + z - 1)))
+    fun u hu1 hu2 ↦ hq u (by omega) hu2 z (by omega) (by omega)
   rw [hidx] at this
-  rw [xNodeAddr, eval_foldl fun u ↦ .v (.q (4 * u * (u - 1) + (8 * w + s) - 1)), sum_map_range',
-    show w + 1 + (4 - (w + 1)) = 4 by omega]
+  rw [xNodeAddr, eval_constPlus, List.map_map, sum_map_range', show w + 1 + (4 - (w + 1)) = 4 by omega]
   exact this
 
 /-! ## The hashes' words -/
