@@ -159,7 +159,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   have hk1' : Stmt.HoldsList C rd σ
       [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 4) (vRun LevelV.sz 12)] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk1
-  have hz1 := Tables.permLimbs_of (by simp [rateIns, rootRate]) hk1'
+  have hz1 := Tables.permLimbs_of (by simp [rateIns, rootRate]) (by simp) hk1'
   have hx1z : x1.c2 = 0 := by
     have := hz1 (.n (LevelV.x1 + 1)) (by simp [rateIns, rootRate])
     rwa [pX1.1] at this

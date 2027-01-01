@@ -114,8 +114,8 @@ theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed :
     PtrOf rd (σ oSpPtr) (keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
         #v[seed[4], 0, 0, 0])) ∧ next := by
   simp only [openSeed, permA, addrT, Stmt.HoldsList, Stmt.Holds] at h
-  obtain ⟨lSeed0, lSeed1, lSeed2, -, cZero0, cZero1, cZero2, cZero3, hk1, haddr, hnext⟩ := h
-  simp only [Atom.Holds] at lSeed0 lSeed1 lSeed2 cZero0 cZero1 cZero2 cZero3
+  obtain ⟨lSeed0, lSeed1, lSeed2, -, cZero0, cZero1, cZero2, hk1, haddr, hnext⟩ := h
+  simp only [Atom.Holds] at lSeed0 lSeed1 lSeed2 cZero0 cZero1 cZero2
   have hlen : (digestCells0 seed).length = 3 := by simp [digestCells0]
   have hd : ∀ k (hk : k < 3) (w : E), LoadHolds rd (σ oCrec) (6 + k) w →
       w = (digestCells0 seed)[k]'(by rw [hlen]; exact hk) := fun k hk w hw ↦ by
@@ -132,7 +132,7 @@ theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed :
   have hp1 := (Tables.permHolds_of (by simp) hk1').1
   have hins : openSeedIns.map σ = digestCells0 seed ++ [0, 0, 0, 0, 0, 0, 0, 0, 0] := by
     simp only [openSeedIns, List.map_cons, List.map_nil, eSeed0, eSeed1, eSeed2, cZero0, cZero1,
-      cZero2, cZero3]
+      cZero2]
     simp [digestCells0]
   have r1 : RunOf σ (vRun (val% «lean_pcs_open» "sp") 12) (keccakF1600 (Compile.seedInput
       #v[seed[0], seed[1], seed[2], seed[3]] #v[seed[4], 0, 0, 0])) :=

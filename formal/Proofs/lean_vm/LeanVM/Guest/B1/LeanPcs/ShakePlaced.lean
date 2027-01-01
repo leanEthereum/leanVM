@@ -354,7 +354,7 @@ theorem shakeLevels_placedF (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn
   have hrunA : Stmt.atom (.frameAddr (.n (shA k levels)) (shRun k levels)) ∈
       shakeLevelsA k levels := by simp [shakeLevelsA]
   have hbody : fn.body = shakeLevelsA k levels ⧺ [.ret [.n (shRet k levels)]] := by rw [hb]; rfl
-  have hfit : cert f (.n 1) + 109 ≤ Deployed.fs f := by
+  have hfit : cert f (.n 1) + 102 ≤ Deployed.fs f := by
     have := hR.fit f fn hf (.n (shA k levels)) (.n 1) rs (mem_blockAtoms (by
       rw [hbody, ← hrs]
       exact List.mem_append_left _ hrunA))
