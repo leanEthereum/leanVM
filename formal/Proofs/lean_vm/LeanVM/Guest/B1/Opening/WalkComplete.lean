@@ -202,7 +202,7 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
   obtain ⟨m0, m1⟩ := hat.node (l := l + 1) hl
   rw [halfOf_zero] at n0 s0 m0
   rw [halfOf_one] at n1 s1 m1
-  have hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0 := fun i hi ↦ by rw [hat.zeros i hi, word_zero]
+  have hz : ∀ i < 3, σ (.n (pr + 1 + i)) = 0 := fun i hi ↦ by rw [hat.zeros i hi, word_zero]
   have hnext : qwNode W.w (l + 1) =
       if W.w.1 / 2 ^ l % 2 = 0 then hashPair (qwNode W.w l) (W.w.2.2.getD l default)
       else hashPair (W.w.2.2.getD l default) (qwNode W.w l) :=

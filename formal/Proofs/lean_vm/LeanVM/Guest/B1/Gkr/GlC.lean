@@ -398,7 +398,7 @@ theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
     rw [tb_gkRunL_zero, hv]; simp only [polyEval, List.foldr]; ring
   have hlam : chCells s.perm = s.squeeze.1 := (Keccak.challengeOf_cells _).symm
   refine ⟨tl (2 * p + 8 * m + (k' + 1)), by simpa using SL 0 (by omega), ?_⟩
-  -- the combiner, from the five words loaded through the slot's pointer
+  -- the combiner, from the four words loaded through the slot's pointer
   rw [permFrom_iff (pend := []) (by simp)]
   simp only [StartOf]
   refine ⟨capOf s.state, hsptr.capAt, ?_⟩

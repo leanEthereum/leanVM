@@ -23,7 +23,7 @@ import Mathlib.Tactic.Ring
 
 `aggregate_claims` (`LeanVM/Guest/Program/`) keeps the batching's sponge in rows of nine words
 (`absorb`, `RowR`: a pointer naming its state, then four waiting scalars' cells). Iteration
-`x = g^c` (`aggregate_claims_loop0`) permutes row `c`'s four waiting scalars over the five words
+`x = g^c` (`aggregate_claims_loop0`) permutes row `c`'s four waiting scalars over the four words
 loaded through its pointer, writes the child's pointers `child_fresh·x^24`,
 `child_carried·x^24` into the tables `lf`, `lc`, absorbs the child's `52` words (its public
 input's two cells at `child_pi·x^2` and two zeros by `fs_pack_cell`, its fresh claim's `24` words
@@ -33,7 +33,7 @@ writes row `c + 1`, the last four words waiting and a pointer to the last state'
 which pins the hints (`perm_packed4`, `perm_head`); the last block's hints are pinned by the next
 row's permutation (`RowR`, `tail_cells`).
 
-`vc` computes its body's condition: the row's nine words read, its permutation from the five
+`vc` computes its body's condition: the row's nine words read, its permutation from the four
 words loaded through its pointer (`PermFrom`), the pointers stored, the first block (`L25Head`),
 eleven packed blocks (`L25Blocks`), the last block and the next row (`L25Tail`, the last run's
 address `RetRun`), the loop's next call. `L25V` is that condition, which the kernel compares with
@@ -109,7 +109,7 @@ def L25Tail (rd : Reader) (d : ℕ) (x N absorb cf lf cc lc cpi : E) (S : Keccak
       [x * gen, N, absorb, cf, lf, cc, lc, cpi] []) ∧ True
 
 /-- **An iteration of `aggregate_claims_loop0` at depth `d + 1`**, as `vc` computes it: row `c`'s
-pointer and cells read, its permutation from the five words loaded through the pointer, the
+pointer and cells read, its permutation from the four words loaded through the pointer, the
 pointers stored, the first block, eleven more, the tail. -/
 def L25V (rd : Reader) (d : ℕ) (x N absorb cf lf cc lc cpi : E) : Prop :=
   ∃ q, LoadHolds rd (absorb * p9 x) 0 q ∧
@@ -273,7 +273,7 @@ theorem loads8 {p r0 r1 r2 r3 r4 r5 r6 r7 : E} (h : ReadsAt rd (p * gen) [r0, r1
     H 6 (by omega), H 7 (by omega)⟩
 
 /-- **A row's permutation**: from a row at `p` carrying `st`, its cells `r`, whose top limbs the
-permutation checks zero, and the five words loaded through its pointer permute to `st.perm`. -/
+permutation checks zero, and the four words loaded through its pointer permute to `st.perm`. -/
 theorem row_perm {p q : E} {st : Fs} (hrow : RowR rd p st) (hq : LoadHolds rd p 0 q)
     {r0 r1 r2 r3 r4 r5 r6 r7 : E} (hr : ReadsAt rd (p * gen) [r0, r1, r2, r3, r4, r5, r6, r7])
     (hz : ∀ w ∈ [r0, r1, r2, r3, r4, r5, r6, r7], w.limb 2 = 0)
@@ -285,7 +285,7 @@ theorem row_perm {p q : E} {st : Fs} (hrow : RowR rd p st) (hq : LoadHolds rd p 
   rw [hpin hz, hw.eq_capOf hptr]
   exact permOf_carried st.state st.pend
 
-/-- **A permutation from the five words loaded through `q`**: those words, the rate's top limbs
+/-- **A permutation from the four words loaded through `q`**: those words, the rate's top limbs
 zero, and `K` of the permutation. -/
 theorem permFrom_none {q : E} {rate : List E} {K : KeccakState → Prop} (h : PermFrom rd q rate none K) :
     ∃ ws, CapAt rd q ws ∧ (∀ w ∈ rate, w.limb 2 = 0) ∧

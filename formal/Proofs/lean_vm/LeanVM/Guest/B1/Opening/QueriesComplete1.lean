@@ -63,12 +63,12 @@ theorem oqPad_complete (he : d.emit = true) (hv : d.Hv σ) :
   have hc := d.ch_eq
   have hcv := d.ch_le_v
   have hpl : d.padVals.length = 4 := by rw [padVals_length, he]; rfl
-  have v : ∀ i < 5, σ (.n (d.k2 + i)) =
+  have v : ∀ i < 4, σ (.n (d.k2 + i)) =
       [word 1 0, word 0 0, word 0 0, word 0 0].getD i 0 := fun i hi => by
     rw [d.hv_of hv (by omega) (by omega), val_pad d he hi]
   intro a ha
   simp only [oqPadT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
-  rcases ha with rfl | rfl | rfl | rfl | rfl
+  rcases ha with rfl | rfl | rfl | rfl
   · show σ (.n d.k2) = _
     simpa using v 0 (by omega)
   · show σ (.n (d.k2 + 1)) = _
@@ -77,8 +77,6 @@ theorem oqPad_complete (he : d.emit = true) (hv : d.Hv σ) :
     simpa using v 2 (by omega)
   · show σ (.n (d.k2 + 3)) = _
     simpa using v 3 (by omega)
-  · show σ (.n (d.k2 + 4)) = _
-    simpa using v 4 (by omega)
 
 theorem oqPad_block {Q : E → ℕ → Prop} (he : d.emit = true) (hv : d.Hv σ) :
     BlockOkQ rd σ Q (oqPadT (oqK2 d.s d.b)) :=

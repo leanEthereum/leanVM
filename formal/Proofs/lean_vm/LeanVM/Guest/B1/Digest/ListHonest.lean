@@ -36,7 +36,7 @@ variable {rd : Reader}
 writes the digest of `pre` and their bytes. -/
 theorem ChainR.honest_cells {init : List E} {pre : List UInt8} {n : ℕ} (hpre : pre.length = rate * n)
     (h0 : InitR init (absorbChunks n zeroState pre)) (cells : List E) (hc : ∀ c ∈ cells, c.limb 2 = 0) :
-    ChainR init (padCells cells (16 * cells.length)) (16 * cells.length / rate + 1) 8
+    ChainR init (padCells cells (16 * cells.length)) (16 * cells.length / rate + 1) 7
       (digestCells (keccak256 (pre ++ cellsBytes cells))) := by
   have := ChainR.honest_digest hpre h0 (cells := cells) (len := 16 * cells.length) hc le_rfl
     (getD_cellsBytes_of_le le_rfl) (wordHolds_padCells cells)
