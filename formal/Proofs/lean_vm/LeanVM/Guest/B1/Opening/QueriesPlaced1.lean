@@ -347,20 +347,21 @@ variable (d : QD)
 
 /-- The padding run a row emits. -/
 theorem pad_of_emit {σ : Val} (he : d.emit = true) (hv : d.Hv σ) :
-    σ (.n d.prV) = word 1 0 ∧ ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0 := by
+    σ (.n d.prV) = word 1 0 ∧ ∀ i < 3, σ (.n (d.prV + 1 + i)) = word 0 0 := by
   have hk1 := d.k1_eq
+  have hk2 := d.k2_eq
   have hkL := d.kL_eq
   have hc := d.ch_eq
   have hcv := d.ch_le_v
-  have hpl : d.padVals.length = 5 := by rw [padVals_length, he]; rfl
-  have hpr : d.prV = d.k1 := by simp only [prV, oqPr, he, ↓reduceIte]; rfl
+  have hpl : d.padVals.length = 4 := by rw [padVals_length, he]; rfl
+  have hpr : d.prV = d.k2 := by simp only [prV, oqPr, he, ↓reduceIte]; rfl
   refine ⟨?_, fun i hi => ?_⟩
-  · have := d.hv_of hv (i := d.k1 + 0) (by omega) (by omega)
+  · have := d.hv_of hv (i := d.k2 + 0) (by omega) (by omega)
     rw [val_pad d he (by omega)] at this
     simpa only [hpr, Nat.add_zero, List.getD_cons_zero] using this
-  · have := d.hv_of hv (i := d.k1 + (i + 1)) (by omega) (by omega)
+  · have := d.hv_of hv (i := d.k2 + (i + 1)) (by omega) (by omega)
     rw [val_pad d he (by omega)] at this
-    rw [hpr, show d.k1 + 1 + i = d.k1 + (i + 1) by omega, this]
+    rw [hpr, show d.k2 + 1 + i = d.k2 + (i + 1) by omega, this]
     interval_cases i <;> rfl
 
 theorem rowLen_eq (hs : d.s.RowShape) : rowLen d.s.base d.s.folds = 2 * d.s.ncells := by

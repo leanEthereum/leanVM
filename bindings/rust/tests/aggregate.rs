@@ -1,12 +1,17 @@
 //! leanXMSS and leanSPHINCS aggregation through the safe facade.
 #![cfg(feature = "aggregation")]
 
+use std::fmt::Write;
 use std::sync::LazyLock;
 
+use lean_pq::da::{self, BlobMatrix};
 use lean_pq::{
-    aggregate, aggregate_only, setup, sphincs, warm_memory, xmss, Aggregate, Error, Message,
-    MAX_CHILDREN,
+    aggregate, aggregate_only, setup, sphincs, warm_memory, xmss, Aggregate, Encoding, Error,
+    Message, MAX_CHILDREN, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE,
 };
+
+/// The `log_inv_rate` of most proofs here.
+const LOG_INV_RATE: usize = 2;
 
 /// Two signers, shared by every test so each key is generated once.
 struct Signers {
@@ -20,8 +25,9 @@ static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
 });
 
 /// One proven aggregate over a single leanXMSS claim, shared to prove only once.
-static LEAF: LazyLock<Aggregate> =
-    LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[], &[]).unwrap());
+static LEAF: LazyLock<Aggregate> = LazyLock::new(|| {
+    aggregate(&[], &[xmss_input(FIRST, 0)], &[], &[], None, LOG_INV_RATE).unwrap()
+});
 
 const FIRST: Message = [0x11; 40];
 const SECOND: Message = [0x22; 40];
@@ -50,26 +56,39 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
 
     // Fixture state: a two-level tree of proofs.
     //
-    //     LEAF  = { xmss: (key, FIRST) }
-    //     right = { sphincs: (key, SECOND) }
-    //     root  = LEAF + right + { xmss: (key, SECOND), (key, FIRST) again }
-    let right = aggregate(&[], &[], &[sphincs_input(SECOND)], &[]).unwrap();
+    //     LEAF  = { xmss: (key, FIRST) }                                    rate 1/4
+    //     right = { sphincs: (key, SECOND) }                                rate 1/2
+    //     root  = LEAF + right + { xmss: (key, SECOND), (key, FIRST) again }  rate 1/16
+    let right = aggregate(
+        &[],
+        &[],
+        &[sphincs_input(SECOND)],
+        &[],
+        None,
+        MIN_LOG_INV_RATE,
+    )
+    .unwrap();
     let root = aggregate(
         &[&LEAF, &right],
         &[xmss_input(SECOND, 1), xmss_input(FIRST, 2)],
         &[],
         &[],
+        None,
+        MAX_LOG_INV_RATE,
     )
     .unwrap();
 
     // The bytes are the proof alone: the receiver supplies the claims, here in another order
     // and with a duplicate, and decoding verifies the proof against them.
+    // A child at rate 1/2 decodes on its own too.
+    Aggregate::from_bytes(&right.to_bytes(), &[], &[(sphincs_key, SECOND)], &[], None).unwrap();
     let bytes = root.to_bytes();
     let received = Aggregate::from_bytes(
         &bytes,
         &[(xmss_key, SECOND), (xmss_key, FIRST), (xmss_key, SECOND)],
         &[(sphincs_key, SECOND)],
         &[],
+        None,
     )
     .unwrap();
 
@@ -80,7 +99,7 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
     assert_eq!(received.to_bytes(), bytes);
     assert_eq!(
         format!("{received:?}"),
-        "Aggregate { xmss_claims: 2, sphincs_claims: 1, leanpcs_statements: 0, .. }"
+        "Aggregate { xmss_claims: 2, sphincs_claims: 1, leanpcs_statements: 0, da_commitment: false, .. }"
     );
 }
 
@@ -97,26 +116,48 @@ fn proves_only_the_claims_asked_for() {
         &[],
         &[],
         &[],
+        None,
+        None,
+        LOG_INV_RATE,
     )
     .unwrap();
     assert_eq!(only.xmss_claims(), [(xmss_key, FIRST), (xmss_key, SECOND)]);
     assert_eq!(only.sphincs_claims(), Vec::new());
     let bytes = only.to_bytes();
-    Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST), (xmss_key, SECOND)], &[], &[]).unwrap();
+    Aggregate::from_bytes(
+        &bytes,
+        &[(xmss_key, FIRST), (xmss_key, SECOND)],
+        &[],
+        &[],
+        None,
+    )
+    .unwrap();
     assert_eq!(
         Aggregate::from_bytes(
             &bytes,
             &[(xmss_key, FIRST), (xmss_key, SECOND)],
             &[(sphincs_key, SECOND)],
             &[],
+            None,
         )
         .unwrap_err(),
         Error::AggregateRejected
     );
 
     // A claim the inputs do not cover.
-    let uncovered =
-        aggregate_only(&[&LEAF], &[], &[], &[(xmss_key, SECOND)], &[], &[], &[]).unwrap_err();
+    let uncovered = aggregate_only(
+        &[&LEAF],
+        &[],
+        &[],
+        &[(xmss_key, SECOND)],
+        &[],
+        &[],
+        &[],
+        None,
+        None,
+        LOG_INV_RATE,
+    )
+    .unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
@@ -131,7 +172,7 @@ fn rejects_claims_the_proof_does_not_prove() {
     // The same 40 bytes, read as a leanSPHINCS key.
     let as_sphincs = sphincs::PublicKey::from_bytes(&xmss_key.to_bytes()).unwrap();
     let bytes = LEAF.to_bytes();
-    Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST)], &[], &[]).unwrap();
+    Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST)], &[], &[], None).unwrap();
 
     // Mutations of LEAF's claims { xmss: (key, FIRST) }: each is a different statement.
     //
@@ -147,7 +188,7 @@ fn rejects_claims_the_proof_does_not_prove() {
     ];
     for (xmss_claims, sphincs_claims) in mutations {
         assert_eq!(
-            Aggregate::from_bytes(&bytes, xmss_claims, sphincs_claims, &[]).unwrap_err(),
+            Aggregate::from_bytes(&bytes, xmss_claims, sphincs_claims, &[], None).unwrap_err(),
             Error::AggregateRejected
         );
     }
@@ -165,6 +206,8 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
         &[xmss_input(FIRST, 3), (key, SECOND, forged)],
         &[],
         &[],
+        None,
+        LOG_INV_RATE,
     )
     .unwrap_err();
     assert_eq!(
@@ -177,7 +220,7 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
 
     // Same mutation on the leanSPHINCS list, at index 0.
     let (key, _, forged) = sphincs_input(FIRST);
-    let error = aggregate(&[], &[], &[(key, SECOND, forged)], &[]).unwrap_err();
+    let error = aggregate(&[], &[], &[(key, SECOND, forged)], &[], None, LOG_INV_RATE).unwrap_err();
     assert_eq!(error, Error::InvalidSphincsInput { index: 0 });
 }
 
@@ -187,7 +230,7 @@ fn rejects_more_children_than_one_proof_recurses_over() {
     //
     // The count is checked before any proving, so one shared leaf suffices.
     let children = [&*LEAF; MAX_CHILDREN + 1];
-    let error = aggregate(&children, &[], &[], &[]).unwrap_err();
+    let error = aggregate(&children, &[], &[], &[], None, LOG_INV_RATE).unwrap_err();
     assert_eq!(error, Error::TooManyChildren { count: 33, max: 32 });
     assert_eq!(
         error.to_string(),
@@ -195,11 +238,123 @@ fn rejects_more_children_than_one_proof_recurses_over() {
     );
 }
 
+fn blob(byte: u8) -> Vec<u8> {
+    vec![byte; da::BLOB_LEN]
+}
+
+#[test]
+fn aggregates_blobs_and_carries_their_commitment() {
+    // A leaf over one blob carries its commitment, and a parent without blobs carries the child's.
+    let blobs = BlobMatrix::build(&[blob(1)]).unwrap();
+    let commitment = blobs.commitment();
+    let leaf = aggregate(&[], &[], &[], &[], Some(&blobs), LOG_INV_RATE).unwrap();
+    assert_eq!(leaf.da_commitment(), Some(commitment));
+    let bytes = leaf.to_bytes();
+    Aggregate::from_bytes(&bytes, &[], &[], &[], Some(&commitment)).unwrap();
+    assert_eq!(
+        Aggregate::from_bytes(&bytes, &[], &[], &[], None).unwrap_err(),
+        Error::AggregateRejected
+    );
+    let parent = aggregate(&[&leaf], &[], &[], &[], None, LOG_INV_RATE).unwrap();
+    assert_eq!(parent.da_commitment(), Some(commitment));
+
+    // `aggregate_only` may drop the commitment, and refuses one that no input carries.
+    let only = |da_commitment| {
+        aggregate_only(
+            &[&leaf],
+            &[],
+            &[],
+            &[],
+            &[],
+            &[],
+            &[],
+            None,
+            da_commitment,
+            LOG_INV_RATE,
+        )
+    };
+    assert_eq!(only(None).unwrap().da_commitment(), None);
+    let with_blobs = aggregate_only(
+        &[],
+        &[],
+        &[],
+        &[],
+        &[],
+        &[],
+        &[],
+        Some(&blobs),
+        Some(&commitment),
+        LOG_INV_RATE,
+    )
+    .unwrap();
+    assert_eq!(with_blobs.da_commitment(), Some(commitment));
+    let other = BlobMatrix::build(&[blob(2)]).unwrap().commitment();
+    let error = only(Some(&other)).unwrap_err();
+    assert!(error.to_string().contains("not a child's"), "{error}");
+}
+
+#[test]
+fn commits_to_blobs_as_pinned() {
+    // Blob `k`'s byte `j` is `j + 97 k` mod 256: the commitment pins the bytes' order in a symbol
+    // and the blobs' order.
+    let blobs: Vec<Vec<u8>> = (0..2)
+        .map(|k| {
+            (0..da::BLOB_LEN)
+                .map(|j| u8::try_from((j + 97 * k) % 256).unwrap())
+                .collect()
+        })
+        .collect();
+    let commitment = BlobMatrix::build(&blobs).unwrap().commitment();
+    let hex = commitment.iter().fold(String::new(), |mut hex, byte| {
+        write!(hex, "{byte:02x}").unwrap();
+        hex
+    });
+    assert_eq!(
+        hex,
+        "8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45"
+    );
+}
+
+#[test]
+fn refuses_a_blob_matrix_of_no_blob_too_many_or_a_wrong_length() {
+    let no_blob: [Vec<u8>; 0] = [];
+    assert_eq!(
+        BlobMatrix::build(&no_blob).unwrap_err(),
+        Error::BlobCount { count: 0 }
+    );
+    let too_many = vec![blob(0); da::MAX_BLOBS + 1];
+    assert_eq!(
+        BlobMatrix::build(&too_many).unwrap_err(),
+        Error::BlobCount { count: 33 }
+    );
+    assert_eq!(
+        BlobMatrix::build(&[vec![0; da::BLOB_LEN - 1]]).unwrap_err(),
+        Error::InvalidLength {
+            encoding: Encoding::Blob,
+            expected: da::BLOB_LEN,
+            actual: da::BLOB_LEN - 1,
+        }
+    );
+}
+
 #[test]
 fn aggregates_no_input() {
-    // No children, no raw signatures or opening proofs: a proof of no claims.
-    let bytes = aggregate(&[], &[], &[], &[]).unwrap().to_bytes();
-    Aggregate::from_bytes(&bytes, &[], &[], &[]).unwrap();
+    // No input: a proof of no claims, at rates 1/2 and 1/16.
+    let [fast, small] = [MIN_LOG_INV_RATE, MAX_LOG_INV_RATE].map(|log_inv_rate| {
+        aggregate(&[], &[], &[], &[], None, log_inv_rate)
+            .unwrap()
+            .to_bytes()
+    });
+    for bytes in [&fast, &small] {
+        Aggregate::from_bytes(bytes, &[], &[], &[], None).unwrap();
+    }
+    // A higher `log_inv_rate` gives a smaller proof: the rate reaches the prover.
+    assert!(
+        small.len() < fast.len(),
+        "{} >= {}",
+        small.len(),
+        fast.len()
+    );
 }
 
 #[test]
@@ -224,8 +379,10 @@ fn aggregates_and_decodes_from_a_thread_with_a_small_stack() {
         std::thread::Builder::new()
             .stack_size(stack)
             .spawn(move || {
-                let bytes = aggregate(&[], &xmss, &sphincs, &[]).unwrap().to_bytes();
-                Aggregate::from_bytes(&bytes, &xmss_claims, &sphincs_claims, &[]).unwrap();
+                let bytes = aggregate(&[], &xmss, &sphincs, &[], None, LOG_INV_RATE)
+                    .unwrap()
+                    .to_bytes();
+                Aggregate::from_bytes(&bytes, &xmss_claims, &sphincs_claims, &[], None).unwrap();
             })
             .unwrap()
             .join()
@@ -252,12 +409,51 @@ fn refused_calls_leave_the_thread_count_to_setup() {
             Err(Error::WarmMemory { bytes: usize::MAX })
         );
     }
+    for log_inv_rate in [MIN_LOG_INV_RATE - 1, MAX_LOG_INV_RATE + 1] {
+        assert_eq!(
+            aggregate(&[], &[], &[], &[], None, log_inv_rate).unwrap_err(),
+            Error::InvalidLogInvRate { log_inv_rate }
+        );
+    }
     let key = xmss::PublicKey::from_bytes(&[7; 40]).unwrap();
-    let uncovered = aggregate_only(&[], &[], &[], &[(key, FIRST)], &[], &[], &[]).unwrap_err();
+    let uncovered = aggregate_only(
+        &[],
+        &[],
+        &[],
+        &[(key, FIRST)],
+        &[],
+        &[],
+        &[],
+        None,
+        None,
+        LOG_INV_RATE,
+    )
+    .unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
     );
+    // A DA commitment the result cannot carry: not the blobs', or no child's.
+    let blobs = BlobMatrix::build(&[blob(1)]).unwrap();
+    for (blobs, da_commitment) in [(Some(&blobs), None), (None, Some(&blobs.commitment()))] {
+        let refused = aggregate_only(
+            &[],
+            &[],
+            &[],
+            &[],
+            &[],
+            &[],
+            &[],
+            blobs,
+            da_commitment,
+            LOG_INV_RATE,
+        )
+        .unwrap_err();
+        assert!(
+            refused.to_string().starts_with("aggregation failed: "),
+            "{refused}"
+        );
+    }
     setup(1).unwrap();
 }
 
@@ -270,7 +466,7 @@ fn rejects_tampered_and_truncated_bytes() {
     let mut tampered = bytes.clone();
     *tampered.last_mut().unwrap() ^= 1;
     assert_eq!(
-        Aggregate::from_bytes(&tampered, &claims, &[], &[]).unwrap_err(),
+        Aggregate::from_bytes(&tampered, &claims, &[], &[], None).unwrap_err(),
         Error::AggregateRejected
     );
 
@@ -283,7 +479,7 @@ fn rejects_tampered_and_truncated_bytes() {
 
     // Each fails against the proof's own claims.
     for mutated in [truncated, &moved[..]] {
-        let error = Aggregate::from_bytes(mutated, &claims, &[], &[]).unwrap_err();
+        let error = Aggregate::from_bytes(mutated, &claims, &[], &[], None).unwrap_err();
         assert!(
             matches!(error, Error::MalformedAggregate | Error::AggregateRejected),
             "{error:?}"

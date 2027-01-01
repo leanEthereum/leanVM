@@ -7,8 +7,8 @@
 //! - Construction 4: an aggregate is a succinct argument of knowledge of every signature.
 //! - Theorem 2: it is as unforgeable as the signatures, given adaptive knowledge soundness.
 //!
-//! An encoded aggregate is the proof alone: the claims and the leanPCS statements travel separately,
-//! and a receiver checks the proof against those it expects.
+//! An encoded aggregate is the proof alone: the claims, the leanPCS statements and the DA commitment
+//! travel separately, and a receiver checks the proof against those it expects.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -19,17 +19,17 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::thread::JoinHandle;
 
-pub use lean_vm::PROTOCOL_VERSION;
 use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX_RECURSIONS};
+pub use lean_vm::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, PROTOCOL_VERSION};
 
+use crate::da::{BlobMatrix, Commitment};
 use crate::{leanpcs, sphincs, xmss, Error, Message};
 
 /// The most children one aggregation recurses over.
 pub const MAX_CHILDREN: usize = MAX_RECURSIONS;
 
-/// Exponent of the proof's Reed-Solomon code rate, `rho = 2^-2 = 1/4`: a larger one gives a smaller
-/// proof but slower proving.
-const LOG_INV_RATE: usize = 2;
+// `Error::InvalidLogInvRate`'s message and the bindings name these bounds.
+const _: () = assert!(MIN_LOG_INV_RATE == 1 && MAX_LOG_INV_RATE == 4);
 
 /// The pool's thread count, once it runs.
 static POOL: OnceLock<usize> = OnceLock::new();
@@ -261,6 +261,10 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// - `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
 ///   opening proof. The result proves their [`leanpcs::statement`], not the claims. To prove several
 ///   statements, aggregate each on its own and pass the aggregates as children.
+/// - With `blobs`, the result proves them encoded and carries their DA commitment. Without, it
+///   carries the first child's that has one, if any.
+/// - `log_inv_rate` (1 to 4) sets the proof's rate to `2^-log_inv_rate`: higher gives a smaller
+///   proof but slower proving and more memory.
 /// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
@@ -269,6 +273,7 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// # Errors
 ///
+/// - Fails when `log_inv_rate` is not 1 to 4.
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
 /// - Fails when `leanpcs_opening_proofs` holds more than
 ///   [`leanpcs::MAX_CLAIMS_PER_STATEMENT`](crate::leanpcs::MAX_CLAIMS_PER_STATEMENT) opening proofs.
@@ -281,17 +286,29 @@ pub fn aggregate(
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
+    blobs: Option<&BlobMatrix>,
+    log_inv_rate: usize,
 ) -> Result<Aggregate, Error> {
-    prove(children, xmss, sphincs, leanpcs_opening_proofs, None)
+    prove(
+        children,
+        xmss,
+        sphincs,
+        leanpcs_opening_proofs,
+        blobs,
+        None,
+        log_inv_rate,
+    )
 }
 
 /// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any
-/// order, a repeat counting once. Raw signatures and raw opening proofs whose claims and statements
-/// it drops are still verified and proven.
+/// order, a repeat counting once, and carries `da_commitment`. Raw signatures and raw opening proofs
+/// whose claims and statements it drops are still verified and proven.
 ///
 /// # Errors
 ///
-/// As [`aggregate`]'s, and the prover rejects a claim or a statement the inputs do not cover.
+/// As [`aggregate`]'s, and the prover rejects a claim or a statement the inputs do not cover, a DA
+/// commitment other than the blobs' when there are blobs, and otherwise one no child carries.
+#[allow(clippy::too_many_arguments)] // the public API's inputs
 pub fn aggregate_only(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
@@ -300,17 +317,23 @@ pub fn aggregate_only(
     sphincs_claims: &[(sphincs::PublicKey, Message)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
     leanpcs_statements: &[leanpcs::Statement],
+    blobs: Option<&BlobMatrix>,
+    da_commitment: Option<&Commitment>,
+    log_inv_rate: usize,
 ) -> Result<Aggregate, Error> {
     prove(
         children,
         xmss,
         sphincs,
         leanpcs_opening_proofs,
+        blobs,
         Some(exact_claims(
             xmss_claims,
             sphincs_claims,
             leanpcs_statements,
+            da_commitment,
         )),
+        log_inv_rate,
     )
 }
 
@@ -319,8 +342,13 @@ fn prove(
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
+    blobs: Option<&BlobMatrix>,
     only: Option<AggregateClaims>,
+    log_inv_rate: usize,
 ) -> Result<Aggregate, Error> {
+    if !(MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&log_inv_rate) {
+        return Err(Error::InvalidLogInvRate { log_inv_rate });
+    }
     // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
     // inputs pass.
     unclaimed_or_ours(&POOL_OWNER)?;
@@ -380,19 +408,22 @@ fn prove(
         children.iter().map(|(claims, _)| &claims.lean_pcs[..]),
         only.as_ref().map(|claims| &claims.lean_pcs[..]),
     )?;
+    if let Some(only) = &only {
+        carried(blobs, &children, only.da_commitment)?;
+    }
+    let blobs = blobs.map(|matrix| matrix.0.clone());
     on_library_thread(move || {
         start(0)?;
         let _proving = Proving(memory());
         let output = only.as_ref().map_or(OutputClaims::All, OutputClaims::Only);
-        // No DA blobs.
         let (claims, proof) = lean_vm::aggregate(
             &children,
             xmss,
             sphincs,
             leanpcs_opening_proofs,
-            None,
+            blobs.as_deref(),
             output,
-            LOG_INV_RATE,
+            log_inv_rate,
         )
         .map_err(|reason| Error::Aggregation {
             reason: reason.to_string(),
@@ -489,6 +520,28 @@ fn covered<'a, T: Ord + Copy + 'a>(
     Ok(())
 }
 
+/// Fails as the prover does unless the result can carry `da_commitment`: the blobs' one when there
+/// are blobs, and otherwise none or a child's.
+fn carried(
+    blobs: Option<&BlobMatrix>,
+    children: &[(AggregateClaims, AggregateProof)],
+    da_commitment: Option<Commitment>,
+) -> Result<(), Error> {
+    match blobs {
+        Some(matrix) if da_commitment != Some(matrix.commitment()) => {
+            Err(invalid_input("a node with blobs publishes their root"))
+        }
+        None if da_commitment.is_some()
+            && !children
+                .iter()
+                .any(|(claims, _)| claims.da_commitment == da_commitment) =>
+        {
+            Err(invalid_input("the requested DA root is not a child's"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// The error the prover returns for a request it refuses.
 fn invalid_input(reason: &'static str) -> Error {
     Error::Aggregation {
@@ -496,14 +549,15 @@ fn invalid_input(reason: &'static str) -> Error {
     }
 }
 
-/// A verified recursive proof that each listed public key signed its message, and that each listed
-/// leanPCS statement is the statement of a list of claims whose opening proofs all verified.
+/// A verified recursive proof that each listed public key signed its message, that each listed
+/// leanPCS statement is the statement of a list of claims whose opening proofs all verified, and,
+/// with a DA commitment, that it commits to blobs proven encoded.
 ///
 /// - Every value was either proven here or decoded and verified against the claims and the
 ///   statements it lists.
 /// - A claim names a public key and a message, never the leaf index used.
-/// - Its encoding is the proof alone: send the claims and the statements alongside, or let the
-///   receiver rebuild them.
+/// - Its encoding is the proof alone: send the claims, the statements and the DA commitment
+///   alongside, or let the receiver rebuild them.
 #[derive(Clone)]
 pub struct Aggregate {
     claims: AggregateClaims,
@@ -511,8 +565,8 @@ pub struct Aggregate {
 }
 
 impl Aggregate {
-    /// Verifies that a proof proves exactly these claims and these leanPCS statements, and returns it
-    /// as an aggregate.
+    /// Verifies that a proof proves exactly these claims, these leanPCS statements and this DA
+    /// commitment, and returns it as an aggregate.
     ///
     /// The claims and the statements may come in any order, and a repeated one counts once. The proof
     /// is verified on a thread of its own: the caller's stack does not matter.
@@ -528,8 +582,14 @@ impl Aggregate {
         xmss_claims: &[(xmss::PublicKey, Message)],
         sphincs_claims: &[(sphincs::PublicKey, Message)],
         leanpcs_statements: &[leanpcs::Statement],
+        da_commitment: Option<&Commitment>,
     ) -> Result<Self, Error> {
-        let claims = exact_claims(xmss_claims, sphincs_claims, leanpcs_statements);
+        let claims = exact_claims(
+            xmss_claims,
+            sphincs_claims,
+            leanpcs_statements,
+            da_commitment,
+        );
         on_own_thread(|| {
             build_guest()?;
             let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
@@ -558,7 +618,7 @@ impl Aggregate {
         })
     }
 
-    /// Encodes the proof, without its claims.
+    /// Encodes the proof, without its claims, statements or DA commitment.
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
         self.proof.to_bytes()
@@ -589,6 +649,12 @@ impl Aggregate {
     pub fn leanpcs_statements(&self) -> Vec<leanpcs::Statement> {
         self.claims.lean_pcs.clone()
     }
+
+    /// Returns the proven DA commitment, if any.
+    #[must_use]
+    pub fn da_commitment(&self) -> Option<Commitment> {
+        self.claims.da_commitment
+    }
 }
 
 impl fmt::Debug for Aggregate {
@@ -599,15 +665,18 @@ impl fmt::Debug for Aggregate {
             .field("xmss_claims", &self.claims.lean_xmss.len())
             .field("sphincs_claims", &self.claims.lean_sphincs.len())
             .field("leanpcs_statements", &self.claims.lean_pcs.len())
+            .field("da_commitment", &self.claims.da_commitment.is_some())
             .finish_non_exhaustive()
     }
 }
 
-/// Exactly these claims and statements: each list strictly sorted, as a proof lists them.
+/// Exactly these claims, statements and DA commitment: each list strictly sorted, as a proof lists
+/// them.
 fn exact_claims(
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
     leanpcs_statements: &[leanpcs::Statement],
+    da_commitment: Option<&Commitment>,
 ) -> AggregateClaims {
     AggregateClaims {
         lean_xmss: sorted_claims(xmss_claims.iter().map(|(key, message)| (key.0, *message))),
@@ -617,8 +686,7 @@ fn exact_claims(
                 .map(|(key, message)| (key.0, *message)),
         ),
         lean_pcs: sorted_claims(leanpcs_statements.iter().copied()),
-        // These bindings neither make nor accept LeanDA blob commitments.
-        da_commitment: None,
+        da_commitment: da_commitment.copied(),
     }
 }
 

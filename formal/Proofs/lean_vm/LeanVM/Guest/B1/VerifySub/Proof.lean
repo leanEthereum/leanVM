@@ -21,15 +21,17 @@ import LeanVM.Parameters.Generator
 `vsPiOf rd σ V` reads what `verify_sub` read of the child proof (`Read`: its scalars and its
 openings) off `verify_sub`'s valuation `σ`, the memory `rd` and the
 frame map `V`, choosing nothing and computing no hash: the scalars are the memory's words at
-`stream` (`σ 25`) up to the cursor handed to `open_stacked` (`σ 723`, found by comparing
+`stream` up to the cursor handed to `open_stacked` (`cursor@3`, found by comparing
 `g`-powers, `cursorLen`), then `open_stacked`'s words, and the openings are `open_stacked`'s
-(`open_stacked_osW` at its frame, the specialization read off the dispatch's selector `σ 344`, the
-rate off its selector `σ 114`). `vsBytesOf` is the proof's bytes, `DecodeR.decoderBytes` of them.
+(`open_stacked_osW` at its frame, the specialization read off the dispatch's selector `size_sel`, the
+rate off its selector `rate_sel`). `vsBytesOf` is the proof's bytes, `DecodeR.decoderBytes` of them.
 
 `wordsAt_eq`, `cursorLen_eq`, `gIdx_eq`: the decoding gives what a run read.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -56,21 +58,22 @@ def rateOf (x : E) : ℕ := gIdx Whir.ligNRates x + 1
 
 /-- `open_stacked`'s argument words in `verify_sub`. -/
 def vsOsArgs (σ : Val) : List E :=
-  [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "sumcheck_target~1")),
-    σ (.n (val% «verify_sub» "batch_target")), σ (.n (val% «verify_sub» "x@9")),
-    σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")),
-    σ (.n (val% «verify_sub» "cursor@3")), σ (.n (val% «verify_sub» "sumcheck_target~3")),
-    σ (.n (val% «verify_sub» "g_squares"))]
+  [σ (.n v% "rate_sel"), σ (.n v% "sumcheck_target~1"),
+    σ (.n v% "batch_target"), σ (.n v% "x@9"),
+    σ (.n v% "x@10"), σ (.n v% "g_total"),
+    σ (.n v% "cursor@3"), σ (.n v% "sumcheck_target~3"),
+    σ (.n v% "g_squares")]
 
 /-- `open_stacked`'s return words in `verify_sub`. -/
-def vsOsRets (σ : Val) : List E := [σ (.n (val% «verify_sub» "sumcheck_target")), σ (.n (val% «verify_sub» "point")), σ (.n (val% «verify_sub» "point1")), σ (.n (val% «verify_sub» "inner_total")), σ (.n (val% «verify_sub» "yr_at_tail"))]
+def vsOsRets (σ : Val) : List E := [σ (.n v% "sumcheck_target"), σ (.n v% "point"), σ (.n v% "point1"),
+    σ (.n v% "inner_total"), σ (.n v% "yr_at_tail")]
 
 /-- What was read of the child proof, given `open_stacked`'s witness function `osW` (size's index,
 rate, arguments, returns ↦ stream words, openings). -/
 def piOfW (osW : ℕ → ℕ → List E → List E → List E × List (List Opening)) (rd : Reader) (σ : Val) :
     Read :=
-  let w := osW (dispatchIdx (σ (.n (val% «verify_sub» "size_sel")))) (rateOf (σ (.n (val% «verify_sub» "rate_sel")))) (vsOsArgs σ) (vsOsRets σ)
-  ⟨wordsAt rd (σ (.n (val% «verify_sub» "stream"))) (cursorLen (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "cursor@3")))) ++ w.1, w.2⟩
+  let w := osW (dispatchIdx (σ (.n v% "size_sel"))) (rateOf (σ (.n v% "rate_sel"))) (vsOsArgs σ) (vsOsRets σ)
+  ⟨wordsAt rd (σ (.n v% "stream")) (cursorLen (σ (.n v% "stream")) (σ (.n v% "cursor@3"))) ++ w.1, w.2⟩
 
 /-- `open_stacked`'s witness function at the frame map `V`. -/
 def vsOsW (rd : Reader) (V : FrameMap) : ℕ → ℕ → List E → List E → List E × List (List Opening) :=

@@ -74,7 +74,7 @@ theorem opRows_sends {κ : ℕ} {prog : LeanIsaProgram} (img : MemoryImage κ) (
   obtain ⟨hr1, hr2⟩ := List.mem_filter.mp hr
   simp only [decide_eq_true_eq] at hr2
   subst hr2
-  exact PRow.rowSends_raw (hR r hr1) data n
+  rw [PRow.rowSends_raw (hR r hr1)]
 
 /-- The sends of the memory block: per cell, the seed push and the finalize pull. -/
 def memBlockSends {κ : ℕ} (img : MemoryImage κ) (fin : K → ℕ) : List (String × Array K) :=
@@ -138,7 +138,7 @@ theorem skelWitness_sends (prog : LeanIsaProgram) (input : PublicInput) {κ : �
   refine List.Perm.append_left _ ?_
   have h := fun op ↦ opRows_sends img (skelRows img S) op
     (skelWitness prog input img S hκ hrows).data hR n
-  exact (h .xor).append ((h .mulNative).append ((h .setConstant).append ((h .deref).append
+  exact (h .xor).append ((h .gfmul).append ((h .set).append ((h .deref).append
     ((h .jump).append ((h .keccak).append (List.Perm.refl _))))))
 
 /-- **The six tables hold the rows of `R` regrouped by opcode**: on every channel their messages
@@ -529,7 +529,7 @@ theorem sendsOf_counts_ne_zero {pc fp : K} {next : Registers K} {rbc : K} {e : V
   · exact ⟨by simp [memMsgOf], by simpa [memMsgOf] using hr x hx⟩
   · simp [MemPush, MemPull, BytecodePull] at hn
 
-/-- A row of the witness has nonzero counts: they are powers of `g`, a cancelled pair's `1`. -/
+/-- A row of the witness has nonzero counts: they are powers of `g`. -/
 theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemoryImage κ) (r : PRow) :
     ∀ y ∈ r.sends img,
       (y.1 = MemPull.name ∨ y.1 = BytecodePull.name) →
@@ -541,13 +541,12 @@ theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemoryImage κ) (r : PRow) :
     simp only [readsOf, List.mem_mapIdx] at hx
     obtain ⟨j, -, rfl⟩ := hx
     exact pow_ne_zero _ g_ne_zero
-  · -- A cancelled pair's count is `1`.
-    have hcnt : ∀ x ∈ skipsOf img r.sk r.cnt, x.2.1 = 1 := by
+  · have hcnt : ∀ x ∈ skipsOf img r.sk r.cnt, x.2.1 ≠ 0 := by
       intro x hx
       obtain ⟨⟨pc, fp, ins⟩, exps, bc⟩ := r
       cases ins <;> simp only [skipsOf, List.not_mem_nil] at hx
       obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
-      rfl
+      simp [keccakGatedRead, keccakRowOf, PRow.cnt, g_ne_zero]
     simp only [skipSends, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hy
     obtain ⟨x, hx, rfl | rfl⟩ := hy
     · exact ⟨by simp [memMsgOf], by simp [memMsgOf, hcnt x hx]⟩
@@ -583,7 +582,7 @@ theorem skelWitness_counts_nonzero (prog : LeanIsaProgram) (input : PublicInput)
   have hop : ∃ op, t₀.component = opComponent op ∧ t₀.table = opRows img (skelRows img S) op := by
     simp only [skelTables, List.take, List.mem_cons, List.not_mem_nil, or_false] at ht₀
     rcases ht₀ with rfl | rfl | rfl | rfl | rfl | rfl
-    exacts [⟨.xor, rfl, rfl⟩, ⟨.mulNative, rfl, rfl⟩, ⟨.setConstant, rfl, rfl⟩,
+    exacts [⟨.xor, rfl, rfl⟩, ⟨.gfmul, rfl, rfl⟩, ⟨.set, rfl, rfl⟩,
       ⟨.deref, rfl, rfl⟩, ⟨.jump, rfl, rfl⟩, ⟨.keccak, rfl, rfl⟩]
   obtain ⟨op, hc, htab⟩ := hop
   have hmem := mem_interactions_sends _ hi
@@ -657,7 +656,7 @@ theorem skelWitness_keccakTableValid (prog : LeanIsaProgram) (input : PublicInpu
   have h := (List.mem_filter.mp hr).2
   simp only [decide_eq_true_eq] at h
   cases ins with
-  | keccak om otail ob8 ocap oout ox f =>
+  | keccak os o9 oout f =>
     simp only [PRow.raw, rowOf, rawRow, keccakRowAt_toElements]
     exact keccakRowOf_valid ..
   | _ => simp [LeanIsaInstruction.opcode] at h

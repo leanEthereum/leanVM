@@ -1,7 +1,7 @@
 //go:build cgo
 
 // Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, the leanPCS
-// polynomial commitment, their recursive aggregation, and the consensus VRF.
+// polynomial commitment, their recursive aggregation with LeanDA blobs, and the consensus VRF.
 //
 // On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
 // proved in Lean, and the final link must keep them as they are. cgo does not allow
@@ -48,6 +48,21 @@ const (
 	LeanpcsStatementLen  = 40
 )
 
+// The limits and lengths of LeanDA blobs.
+const (
+	// BlobLen is the length of a blob: 8192 symbols of 16 bytes, each little-endian.
+	BlobLen = 131072
+	// MaxBlobs is the most blobs one matrix, and so one aggregation, takes.
+	MaxBlobs        = 32
+	DaCommitmentLen = 40
+)
+
+// MinLogInvRate and MaxLogInvRate bound logInvRate.
+const (
+	MinLogInvRate = 1
+	MaxLogInvRate = 4
+)
+
 const (
 	statusOK = C.int32_t(0)
 
@@ -61,7 +76,7 @@ const (
 
 func init() {
 	// The ABI revision marker: a library of another revision fails to link here.
-	C.lpq_abi_7()
+	C.lpq_abi_9()
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
@@ -126,8 +141,14 @@ type LeanpcsCommitted struct {
 	state *owned[*C.lpq_leanpcs_committed]
 }
 
+// BlobMatrix owns 1 to MaxBlobs LeanDA blobs, encoded and committed to, for aggregation to prove.
+// Call Close when finished.
+type BlobMatrix struct {
+	state *owned[*C.lpq_blob_matrix]
+}
+
 // Aggregate owns a verified recursive proof that each of its claims was signed, and of its leanPCS
-// statements. Call Close when finished.
+// statements and DA commitment. Call Close when finished.
 type Aggregate struct {
 	state *owned[*C.lpq_aggregate]
 }
@@ -647,26 +668,93 @@ func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 	return statement, err
 }
 
+// NewBlobMatrix encodes 1 to MaxBlobs blobs of BlobLen bytes each and commits to them.
+func NewBlobMatrix(blobs [][]byte) (*BlobMatrix, error) {
+	if len(blobs) < 1 || len(blobs) > MaxBlobs {
+		return nil, fmt.Errorf("leanpq: a blob matrix takes 1 to %d blobs, got %d", MaxBlobs, len(blobs))
+	}
+	for _, blob := range blobs {
+		if len(blob) != BlobLen {
+			return nil, fmt.Errorf("leanpq: blob must be %d bytes, got %d", BlobLen, len(blob))
+		}
+	}
+	records := make([]byte, 0, len(blobs)*BlobLen)
+	for _, blob := range blobs {
+		records = append(records, blob...)
+	}
+	var handle *C.lpq_blob_matrix
+	if err := call(func() C.int32_t {
+		return C.lpq_blob_matrix_create(bytesPointer(records), C.size_t(len(blobs)), &handle)
+	}); err != nil {
+		return nil, err
+	}
+	return &BlobMatrix{state: newOwned(handle)}, nil
+}
+
+// Commitment returns the 40-byte DA commitment an aggregation of these blobs carries.
+func (blobs *BlobMatrix) Commitment() ([40]byte, error) {
+	var commitment [40]byte
+	handle, release, err := blobs.acquire()
+	if err != nil {
+		return commitment, err
+	}
+	defer release()
+	err = fixedResult(commitment[:], "DA commitment", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_blob_matrix_commitment(handle, output)
+	})
+	return commitment, err
+}
+
+// Close releases the native matrix, closing every copy of it. It is safe to call repeatedly.
+func (blobs *BlobMatrix) Close() {
+	if blobs == nil {
+		return
+	}
+	C.lpq_blob_matrix_destroy(blobs.state.take())
+}
+
+func (blobs *BlobMatrix) acquire() (*C.lpq_blob_matrix, func(), error) {
+	if blobs == nil {
+		return nil, nil, errors.New("leanpq: blob matrix is nil")
+	}
+	return blobs.state.acquire("blob matrix")
+}
+
 // AggregateSignatures proves the union of the children's claims and statements, the raw
 // signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs,
 // which are those of at most one statement, in order. Raw signatures and opening proofs are verified
 // first; children are neither consumed nor closed. At most 32 children, within the size budget.
-func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false)
+// With blobs (nil for none), the result proves them encoded and carries their DA commitment; without,
+// it carries the first child's that has one, if any. blobs is not consumed.
+// logInvRate (1 to 4) sets the proof's rate to 2^-logInvRate: higher gives a smaller proof but slower
+// proving and more memory.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim, blobs *BlobMatrix, logInvRate uint32) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, blobs, nil, false, logInvRate)
 }
 
 // AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims
 // and leanPCS statements, in any order, a repeat counting once; each must be one the inputs cover.
-func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, true)
+// It carries exactly daCommitment (nil for none): the blobs' when there are blobs, and otherwise a
+// child's.
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, blobs *BlobMatrix, daCommitment *[40]byte, logInvRate uint32) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, blobs, daCommitment, true, logInvRate)
 }
 
-func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, only bool) (*Aggregate, error) {
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, blobs *BlobMatrix, daCommitment *[40]byte, only bool, logInvRate uint32) (*Aggregate, error) {
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
+	var blobsHandle *C.lpq_blob_matrix
+	if blobs != nil {
+		handle, releaseBlobs, err := blobs.acquire()
+		if err != nil {
+			return nil, err
+		}
+		defer releaseBlobs()
+		blobsHandle = handle
+	}
 	xmssRecords := make([]byte, 0, len(xmss)*xmssRecordLen)
 	for index := range xmss {
 		xmssRecords = append(xmssRecords, xmss[index].PublicKey[:]...)
@@ -686,6 +774,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 		return nil, err
 	}
 	leanpcsStatementRecords := statementRecords(leanpcsStatements)
+	daCommitmentData, daCommitmentLen := daCommitmentBytes(daCommitment)
 	var output *C.lpq_aggregate
 	if err := call(func() C.int32_t {
 		if only {
@@ -697,6 +786,9 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 				bytesPointer(sphincsClaimRecords), C.size_t(len(sphincsClaims)),
 				bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
 				bytesPointer(leanpcsStatementRecords), C.size_t(len(leanpcsStatements)),
+				blobsHandle,
+				daCommitmentData, daCommitmentLen,
+				C.uint32_t(logInvRate),
 				&output,
 			)
 		}
@@ -705,6 +797,8 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 			bytesPointer(xmssRecords), C.size_t(len(xmss)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
 			bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
+			blobsHandle,
+			C.uint32_t(logInvRate),
 			&output,
 		)
 	}); err != nil {
@@ -714,13 +808,14 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 }
 
 // AggregateFromBytes checks that bytes, from Aggregate.Bytes, prove exactly the given claims and
-// leanPCS statements, which may be in any order; a repeat counts once. The encoding is the proof
-// alone: send the claims and statements alongside it or have the receiver rebuild them. Any other
-// set is rejected.
-func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim, leanpcsStatements [][40]byte) (*Aggregate, error) {
+// leanPCS statements, with daCommitment (nil for none). The claims and statements may be in any
+// order; a repeat counts once. The encoding is the proof alone: send the claims, statements and DA
+// commitment alongside it or have the receiver rebuild them. Anything else is rejected.
+func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim, leanpcsStatements [][40]byte, daCommitment *[40]byte) (*Aggregate, error) {
 	xmssRecords := claimRecords(xmssClaims)
 	sphincsRecords := claimRecords(sphincsClaims)
 	leanpcsStatementRecords := statementRecords(leanpcsStatements)
+	daCommitmentData, daCommitmentLen := daCommitmentBytes(daCommitment)
 	var handle *C.lpq_aggregate
 	if err := call(func() C.int32_t {
 		return C.lpq_aggregate_from_bytes(
@@ -728,6 +823,7 @@ func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim, leanpcs
 			bytesPointer(xmssRecords), C.size_t(len(xmssClaims)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincsClaims)),
 			bytesPointer(leanpcsStatementRecords), C.size_t(len(leanpcsStatements)),
+			daCommitmentData, daCommitmentLen,
 			&handle,
 		)
 	}); err != nil {
@@ -736,7 +832,7 @@ func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim, leanpcs
 	return &Aggregate{state: newOwned(handle)}, nil
 }
 
-// Bytes returns the aggregate's proof encoding, without its claims and statements.
+// Bytes returns the aggregate's proof encoding, without its claims, statements and DA commitment.
 func (aggregate *Aggregate) Bytes() ([]byte, error) {
 	handle, release, err := aggregate.acquire()
 	if err != nil {
@@ -783,6 +879,26 @@ func (aggregate *Aggregate) LeanpcsStatements() ([][40]byte, error) {
 		copy(statements[index][:], encoded[index*LeanpcsStatementLen:])
 	}
 	return statements, nil
+}
+
+// DaCommitment returns the DA commitment the aggregate proves, or nil for none.
+func (aggregate *Aggregate) DaCommitment() (*[40]byte, error) {
+	handle, release, err := aggregate.acquire()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	encoded, err := bufferResult(func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_aggregate_da_commitment(handle, output)
+	})
+	if err != nil || len(encoded) == 0 {
+		return nil, err
+	}
+	if len(encoded) != DaCommitmentLen {
+		return nil, fmt.Errorf("leanpq: native DA commitment has %d bytes", len(encoded))
+	}
+	commitment := [40]byte(encoded)
+	return &commitment, nil
 }
 
 // Close releases the native aggregate, closing every copy of it. It is safe to call repeatedly.
@@ -834,6 +950,14 @@ func statementRecords(statements [][40]byte) []byte {
 		records = append(records, statements[index][:]...)
 	}
 	return records
+}
+
+// daCommitmentBytes is a DA commitment as the native bridge takes it: 0 bytes for none.
+func daCommitmentBytes(daCommitment *[40]byte) (*C.uint8_t, C.size_t) {
+	if daCommitment == nil {
+		return nil, 0
+	}
+	return arrayPointer(daCommitment), C.size_t(len(daCommitment))
 }
 
 // openingProofRecords packs the raw leanPCS opening proofs as the native bridge takes them: each claim and its

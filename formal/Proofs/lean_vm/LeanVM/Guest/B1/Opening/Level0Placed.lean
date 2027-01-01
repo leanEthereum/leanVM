@@ -44,13 +44,14 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val
 
 /-- **A leaf run, placed** on its frame: on arguments whose pointers `spec` names are in `K` and
 readable in the region `R`, the cells `sts` names in `R`, a valuation satisfies its atoms, its
-witness hints' cells holding `h`'s words, when its late atoms (`isLate`) hold at every valuation on those
-arguments and hints, the limb hints' cells their words' limbs, that satisfies its other atoms. -/
+witness hints' cells holding `h`'s words (those checked in `K` one limb), when its late atoms (`isLate`) hold at every
+valuation on those arguments and hints, the limb hints' cells their words' limbs, that satisfies its other atoms. -/
 theorem relAtInP_of_run {P : Program} (hP : P.Wf) {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     {spec : List (ℕ × ℕ × ℕ)} {sts : List (ℕ × ℕ)} {k : ℕ}
     (hpar : fn.params = (List.range k).map V.n) (hok : runOk spec sts fn.body k [] [] = true)
     (hspk : ∀ q ∈ spec, q.1 < k) (hstk : ∀ s ∈ sts, s.1 < k) {R : ℕ → Prop}
     {args : List E} (hargs : args.length = k) {h : Val} (hK : ∀ v, (h v).limb 2 = 0)
+    (hL : ∀ x y, Stmt.atom (.assertInK x y) ∈ fn.body → (h x).limb 1 = 0)
     (hptr : ∀ q ∈ spec, IsInK (args.getD q.1 0) ∧ ∀ off, q.2.1 ≤ off → off < q.2.2 →
       (rd ((args.getD q.1 0).limb 0 * addressOfIndex off)).isSome ∧
         ∃ i, (args.getD q.1 0).limb 0 * addressOfIndex off = addressOfIndex i ∧ R i)
@@ -67,10 +68,10 @@ theorem relAtInP_of_run {P : Program} (hP : P.Wf) {f : FnId} {fn : Fn} (hf : P.f
       (∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ fn.body → ∀ v ∈ cells, τ v = h v) ∧
       RelAtInP P fs cert rd R (fun _ ↦ False) fp (fs f) f args (vs.map τ) (evPops rd τ es) := by
   obtain ⟨A, vs, hbody, hA⟩ := runOk_atoms _ _ _ _ hok
-  have hI : RunInv rd spec sts [] [] k (fun v ↦ args.getD v.idx 0) :=
+  have hI : RunInv rd h spec sts [] [] k (fun v ↦ args.getD v.idx 0) :=
     ⟨hspk, hstk, fun q hq ↦ ⟨(hptr q hq).1, fun off hlo hhi ↦ ((hptr q hq).2 off hlo hhi).1⟩,
       fun j hj ↦ absurd hj (by simp), fun r hr ↦ absurd hr (by simp)⟩
-  obtain ⟨τ, h1, h2, h3, h4⟩ := exists_run hK fn.body k [] [] _ hok hI
+  obtain ⟨τ, h1, h2, h3, h4⟩ := exists_run hK fn.body k [] [] _ hok hL hI
   have hp : fn.params.map τ = args := by
     rw [hpar, List.map_map]
     refine List.ext_getElem (by simp [hargs]) fun i hi1 hi2 ↦ ?_
@@ -135,22 +136,22 @@ theorem l0FoldT_noWit (z w b D : ℕ) : noWit (l0FoldT z w b D) = true := by
   rw [noWit_append, noWit_append, noWit_append, l0DotT_noWit, l0DotT_noWit, conjT_noWit]
   rfl
 
+theorem l0PadT_noWit (z b : ℕ) : noWit (l0PadT z b) = true := by
+  unfold l0PadT
+  split
+  · rw [noWit_append]; split <;> rfl
+  · rfl
+
 theorem l0PrepT_fallPops (z b : ℕ) : FallPops rd σ (l0PrepT z b) [rowPop σ b (l0N z)] := by
   unfold l0PrepT
-  refine Sig.FallPops.congr_pops ((FallPops.atom _).append (fallPops_noWit σ ?_)) ?_
-  · split
-    · rw [noWit_append]
-      split <;> rfl
-    · rfl
-  · simp [Atom.pops, Hint.pops, Dest.words, rowPop]
+  refine Sig.FallPops.congr_pops ((((FallPops.atom _).append (fallPops_noWit σ (by split <;> rfl))).append
+    (fallPops_noWit σ (halvesT_noWit _ _ _))).append (fallPops_noWit σ (l0PadT_noWit _ _))) ?_
+  simp [Atom.pops, Hint.pops, Dest.words, rowPop]
 
 theorem l0XorT_noWit (z b pr kL k : ℕ) : noWit (l0XorT z b pr kL k) = true := by
   unfold l0XorT
-  rw [noWit_append, noWit_append, noWit_map fun _ ↦ rfl]
-  refine Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr ⟨rfl, ?_⟩, by split <;> rfl⟩
-  split
-  · exact noWit_map fun j ↦ by cases l0Has z (17 * k / 2 + 4 + j) <;> rfl
-  · rfl
+  rw [noWit_append, noWit_map fun _ ↦ rfl]
+  split <;> rfl
 
 theorem l0LeafT_noWit (z b pr kL : ℕ) : noWit (l0LeafT z b pr kL) = true :=
   noWit_flatten_map fun k _ ↦ by
@@ -186,13 +187,19 @@ theorem mem_l0PrepT_row (z b : ℕ) : Stmt.atom (.hint (.witness "merkle_leaf_ro
 
 /-! ## The late atoms but the stores -/
 
+theorem halvesT_noLate (n : ℕ) (pk : ℕ → ℕ) (h : ℕ) : noLate (halvesT n pk h) = true :=
+  noLate_flatten_map fun _ _ ↦ rfl
+
+theorem l0PadT_noLate (z b : ℕ) : noLate (l0PadT z b) = true := by
+  unfold l0PadT
+  split
+  · rw [noLate_append]; split <;> rfl
+  · rfl
+
 theorem l0XorT_noLate (z b pr kL k : ℕ) : noLate (l0XorT z b pr kL k) = true := by
   unfold l0XorT
-  rw [noLate_append, noLate_append, noLate_map fun _ ↦ rfl]
-  refine Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr ⟨rfl, ?_⟩, by split <;> rfl⟩
-  split
-  · exact noLate_map fun j ↦ by cases l0Has z (17 * k / 2 + 4 + j) <;> rfl
-  · rfl
+  rw [noLate_append, noLate_map fun _ ↦ rfl]
+  split <;> rfl
 
 theorem l0LeafT_noLate (z b pr kL : ℕ) : noLate (l0LeafT z b pr kL) = true :=
   noLate_flatten_map fun k _ ↦ by
@@ -282,32 +289,67 @@ theorem l0Prep_late {sts : List (ℕ × ℕ)} {z b : ℕ} {row : List K}
     (hσ : ∀ j < l0N z, σ (.n (b + j)) = rowCell row j) :
     ∀ a, Stmt.atom a ∈ l0PrepT z b → a.Holds rd σ := by
   intro a ha
-  by_cases hs : isLate sts a = false
-  · exact hA a ha hs
   have ha' := ha
   unfold l0PrepT oqRowT at ha
-  simp only [List.mem_append] at ha
-  rcases ha with h | h
-  · exact absurd (not_late_of_noLate (ss := [_]) rfl _ h) hs
-  · split at h
-    · rename_i hodd
-      simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at h
-      rcases h with (rfl | rfl | rfl) | h
-      · -- the last cell, its word `n - 1` and the zero past the leaf
-        have hN : l0N z = (l0Lanes z + 1) / 2 := rfl
-        have hN1 : 1 ≤ l0N z := by omega
-        have hnone : row.getD (2 * (l0N z - 1) + 1) 0 = 0 := List.getD_eq_default _ _ (by omega)
-        have hk : IsInK (σ (.n (b + l0N z - 1))) := by
-          rw [show b + l0N z - 1 = b + (l0N z - 1) by omega, hσ _ (by omega), rowCell, isInK_ofLimbs_iff, hnone]
-          exact ⟨rfl, rfl⟩
-        exact ⟨hk, hk⟩
-      · exact absurd rfl hs
-      · exact absurd rfl hs
+  rcases List.mem_append.mp ha with ha | h
+  · rcases List.mem_append.mp ha with ha | h
+    · rcases List.mem_append.mp ha with h | h
+      · exact hA a ha' (not_late_of_noLate (ss := [_]) rfl _ h)
       · split at h
-        · simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at h
-          rcases h with rfl | rfl <;> exact absurd rfl hs
+        · -- the last cell, its word `n - 1` and the zero past the leaf
+          rename_i hodd
+          obtain rfl := Stmt.atom.inj (List.mem_singleton.mp h)
+          have hN : l0N z = (l0Lanes z + 1) / 2 := rfl
+          have hnone : row.getD (2 * (l0N z - 1) + 1) 0 = 0 := List.getD_eq_default _ _ (by omega)
+          have hk : IsInK (σ (.n (b + l0N z - 1))) := by
+            rw [show b + l0N z - 1 = b + (l0N z - 1) by omega, hσ _ (by omega), rowCell, isInK_ofLimbs_iff, hnone]
+            exact ⟨rfl, rfl⟩
+          exact ⟨hk, hk⟩
         · simp at h
-    · simp at h
+    · exact hA a ha' (not_late_of_noLate (halvesT_noLate _ _ _) _ h)
+  · exact hA a ha' (not_late_of_noLate (l0PadT_noLate _ _) _ h)
+
+/-! ### The words checked in `K` -/
+
+/-- A block without late atoms checks no word in `K`. -/
+theorem not_assert_of_noLate {ss : List Stmt} (h : noLate ss = true) {x y : V} : Stmt.atom (.assertInK x y) ∉ ss :=
+  fun hm ↦ absurd (not_late_of_noLate h [] hm) (by simp [isLate])
+
+/-- A leaf's preparation checks its last cell in `K` alone, an odd count's. -/
+theorem l0PrepT_assert {z b : ℕ} {x y : V} (h : Stmt.atom (.assertInK x y) ∈ l0PrepT z b) :
+    l0Lanes z % 2 = 1 ∧ x = .n (b + l0N z - 1) := by
+  unfold l0PrepT oqRowT at h
+  rcases List.mem_append.mp h with h | h
+  · rcases List.mem_append.mp h with h | h
+    · rcases List.mem_append.mp h with h | h
+      · exact absurd h (not_assert_of_noLate (ss := [_]) rfl)
+      · split at h
+        · rename_i hodd
+          exact ⟨hodd, (Atom.assertInK.inj (Stmt.atom.inj (List.mem_singleton.mp h))).1⟩
+        · simp at h
+    · exact absurd h (not_assert_of_noLate (halvesT_noLate _ _ _))
+  · exact absurd h (not_assert_of_noLate (l0PadT_noLate _ _))
+
+/-- A fold from `D` checks in `K` values it defines. -/
+theorem l0FoldT_assert {z w b D : ℕ} {x y : V} (h : Stmt.atom (.assertInK x y) ∈ l0FoldT z w b D) :
+    ∃ j, D ≤ j ∧ x = .n j := by
+  have hD : D ≤ l0Cj z D := by unfold l0Cj l0D2 l0DotV l0Tot l0G; omega
+  unfold l0FoldT at h
+  rcases List.mem_append.mp h with h | h
+  · rcases List.mem_append.mp h with h | h
+    · rcases List.mem_append.mp h with h | h
+      · exact absurd h (not_assert_of_noLate (l0DotT_noLate _ _ _ _))
+      · exact absurd h (not_assert_of_noLate (l0DotT_noLate _ _ _ _))
+    · simp only [conjT, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq, reduceCtorEq, false_or,
+        Atom.assertInK.injEq] at h
+      rcases h with ⟨rfl, -⟩ | ⟨rfl, -⟩
+      · exact ⟨_, hD, rfl⟩
+      · exact ⟨_, by omega, rfl⟩
+  · exact absurd h (not_assert_of_noLate (ss := [_]) rfl)
+
+/-- A cell whose second word is past the leaf holds one. -/
+theorem rowCell_limb1 {row : List K} {c : ℕ} (h : row.length ≤ 2 * c + 1) : (rowCell row c).limb 1 = 0 :=
+  List.getD_eq_default _ _ h
 
 /-- **The leaf a frame holds** is the leaf its hint gave. -/
 theorem l0Row_of_hint {z b : ℕ} {row : List K} (hlen : row.length = l0Lanes z)
@@ -431,6 +473,21 @@ theorem l0Row_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < zeroLane
     hP hfr (spec := l0RowSpec) (sts := l0RowSts) (k := 2) (by rw [hpr]; rfl)
     (by rw [hbr]; exact (hrun z hz).1) (by decide) (by decide) (R := R) (args := [eqw, query])
     rfl (h := l0Hint l0B rw) (fun _ ↦ rowCell_limb2 _ _)
+    (fun x y h ↦ by
+      rw [hbr] at h
+      have hN : l0N z = (l0Lanes z + 1) / 2 := rfl
+      have hF : l0B + l0N z ≤ l0F1 z := by unfold l0F1 l0K1 l0Q l0P; split <;> omega
+      rcases List.mem_append.mp h with h | h
+      · simp only [l0RowA, List.mem_append, List.mem_singleton, Stmt.atom.injEq, reduceCtorEq, or_false] at h
+        rcases h with ((((h | h) | h) | h) | h)
+        · exact absurd h (by simp [l0LoadT])
+        · obtain ⟨hodd, rfl⟩ := l0PrepT_assert h
+          exact rowCell_limb1 (c := l0B + l0N z - 1 - l0B) (by omega)
+        · exact absurd h (not_assert_of_noLate (ss := oqPadT _) rfl)
+        · exact absurd h (not_assert_of_noLate (l0LeafT_noLate _ _ _ _))
+        · obtain ⟨j, hj, rfl⟩ := l0FoldT_assert h
+          exact rowCell_limb1 (c := j - l0B) (by omega)
+      · simp [l0RowE] at h)
     (fun q hq ↦ by
       obtain rfl : q = (0, 0, 24) := by simpa [l0RowSpec] using hq
       exact l0_ptr hE hal hreg)
@@ -501,7 +558,7 @@ theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < zeroLan
         (digestHalves (merkleLeafDigest r0)).2, (digestHalves (merkleLeafDigest r1)).1,
         (digestHalves (merkleLeafDigest r1)).2] [l0RowPop z r0, l0RowPop z r1] := by
   obtain ⟨-, frs, -, -, -, hfr, hpr, hbr⟩ := hfn
-  have hb1 : l0B0 + l0N z ≤ l0B1 z := by unfold l0B1 l0K1 l0Q; split <;> omega
+  have hb1 : l0B0 + l0N z ≤ l0B1 z := by unfold l0B1 l0K1 l0Q l0P; split <;> omega
   have hmem : ∀ {s}, s ∈ l0RowsA z → s ∈ l0RowsT z := fun h ↦ List.mem_append_left _ h
   -- the frame's rows are the honest ones, at a valuation whose hints are the rows'
   have hcells : ∀ τ : Val, (∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ l0RowsT z →
@@ -537,6 +594,36 @@ theorem l0Rows_relAtInP (hP : coreProgram.Wf) (hrun : L0RunOk) (hz : z < zeroLan
     (by rw [hbr]; exact (hrun z hz).2) (by decide) (by decide) (R := R) (args := [eqw, qa, qb])
     rfl (h := l0Hint2 z r0 r1)
     (fun v ↦ by unfold l0Hint2; split <;> exact rowCell_limb2 _ _)
+    (fun x y h ↦ by
+      rw [hbr] at h
+      have hN : l0N z = (l0Lanes z + 1) / 2 := rfl
+      have hN9 := lt_l0Lanes hz
+      have h2 : l0B1 z + l0N z ≤ l0F2 z := by unfold l0F2 l0K1 l0Q l0P; split <;> omega
+      have h3 : l0F2 z ≤ l0F3 z := by unfold l0F3 l0DEnd l0Val l0Cj l0D2 l0DotV l0Tot l0G; omega
+      have late : ∀ j, l0F2 z ≤ j → (l0Hint2 z r0 r1 (.n j)).limb 1 = 0 := fun j hj ↦ by
+        show (if j < l0B1 z then _ else rowCell r1 (j - l0B1 z)).limb 1 = 0
+        rw [ite_eq_right (by omega)]
+        exact rowCell_limb1 (by omega)
+      rcases List.mem_append.mp h with h | h
+      · simp only [l0RowsA, List.mem_append, List.mem_singleton, Stmt.atom.injEq, reduceCtorEq, or_false] at h
+        rcases h with (((((((h | h) | h) | h) | h) | h) | h) | h)
+        · exact absurd h (by simp [l0LoadT])
+        · obtain ⟨hodd, rfl⟩ := l0PrepT_assert h
+          show (if l0B0 + l0N z - 1 < l0B1 z then rowCell r0 (l0B0 + l0N z - 1 - l0B0) else _).limb 1 = 0
+          rw [ite_eq_left (by omega)]
+          exact rowCell_limb1 (by omega)
+        · exact absurd h (not_assert_of_noLate (ss := oqPadT _) rfl)
+        · exact absurd h (not_assert_of_noLate (l0LeafT_noLate _ _ _ _))
+        · obtain ⟨hodd, rfl⟩ := l0PrepT_assert h
+          show (if l0B1 z + l0N z - 1 < l0B1 z then _ else rowCell r1 (l0B1 z + l0N z - 1 - l0B1 z)).limb 1 = 0
+          rw [ite_eq_right (by omega)]
+          exact rowCell_limb1 (by omega)
+        · exact absurd h (not_assert_of_noLate (l0LeafT_noLate _ _ _ _))
+        · obtain ⟨j, hj, rfl⟩ := l0FoldT_assert h
+          exact late j hj
+        · obtain ⟨j, hj, rfl⟩ := l0FoldT_assert h
+          exact late j (by omega)
+      · simp [l0RowsE] at h)
     (fun q hq ↦ by
       obtain rfl : q = (0, 0, 24) := by simpa [l0RowsSpec] using hq
       exact l0_ptr hE hal hreg)

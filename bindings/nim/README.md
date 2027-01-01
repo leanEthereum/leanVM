@@ -1,6 +1,6 @@
 # lean-pq Nim bindings
 
-Nim bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the leanPCS polynomial commitment, their aggregation into one proof, and the consensus VRF tree.
+Nim bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the leanPCS polynomial commitment, data-availability (DA) blobs, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -90,12 +90,13 @@ With the keys and signatures above:
 ```nim
 let
   leaf = LeanPqAggregate.init(
+    1, # rate 1/2: faster
     xmss = [XmssSignedMessage(
       publicKey: xmssPublicKey, message: message, signature: xmssSignature)],
     sphincs = [SphincsSignedMessage(
       publicKey: sphincsPublicKey, message: message, signature: sphincsSignature)],
   ).expect("leaf")
-  root = LeanPqAggregate.init([leaf]).expect("root")
+  root = LeanPqAggregate.init(4, [leaf]).expect("root") # rate 1/16: smaller
   encoded = root.toBytes().expect("bytes")
   received = LeanPqAggregate.fromBytes(
     encoded,
@@ -106,10 +107,12 @@ doAssert received.xmssClaims().expect("claims").len == 1
 ```
 
 - `LeanPqAggregate.init` verifies raw signatures first and takes at most `MaxAggregateChildren` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
-- `LeanPqAggregate.init` also takes raw [leanPCS](#leanpcs) opening proofs, in its last argument `leanpcsOpeningProofs`.
-- `LeanPqAggregate.initOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
-- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
-- `LeanPqAggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails for any other set, so every `LeanPqAggregate` is proven.
+- `LeanPqAggregate.init` also takes raw [leanPCS](#leanpcs) opening proofs, in its argument `leanpcsOpeningProofs`.
+- The first argument, `logInvRate` (1 to 4), sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and more memory.
+- `LeanPqBlobMatrix.init(blobs)` encodes and commits to 1 to 32 blobs of 131072 bytes each. Passed as `blobs`, the aggregation proves them encoded and carries their 40-byte DA commitment (`daCommitment`), which `fromBytes` takes as `daCommitment = Opt.some(...)`.
+- `LeanPqAggregate.initOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover. It also takes the `daCommitment` to carry: none, or the blobs' when there are `blobs`, and otherwise a child's.
+- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`), statements (`leanpcsStatements`) and DA commitment (`daCommitment`) alongside it.
+- `LeanPqAggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails for any other set or DA commitment, so every `LeanPqAggregate` is proven.
 - `leanPqSetup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 - A process forked after the prover started cannot aggregate, commit or open.
 
@@ -137,7 +140,7 @@ proc main() =
 
   let
     statement = leanpcsStatement([claim]).expect("statement")
-    leaf = LeanPqAggregate.init(leanpcsOpeningProofs = [(claim: claim, openingProof: openingProof)]).expect("leaf")
+    leaf = LeanPqAggregate.init(2, leanpcsOpeningProofs = [(claim: claim, openingProof: openingProof)]).expect("leaf")
     received = LeanPqAggregate.fromBytes(
       leaf.toBytes().expect("bytes"), leanpcsStatements = [statement]).expect("verifies")
   doAssert received.leanpcsStatements().expect("statements") == @[statement]

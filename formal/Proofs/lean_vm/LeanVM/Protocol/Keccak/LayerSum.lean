@@ -35,14 +35,14 @@ segment coordinate of §`keccak:segments`) is
 `z = y + 2^P·m` (pack `y`, segment `m`), step `x = i + 16y`. For a layer at `step`, the states
 after the round are `roundB (layerRC step m)` of the states `T` before it (`afterRound`); with
 `b = L(T)` the bits entering χ and `S_{z,j} = Σ_i b(z, i, j)·emb_i` the honest product polynomial
-is (`Gpoly`, eq. `keccak:eq:product`)
+is (`Gpoly`, §`keccak:layer`)
 
   `G = Σ_z eq(point, z) Σ_j w_j (κ·S_{z,j} + (κ + S_{z,j+1})·S_{z,j+2})`,  `κ = Σ_i emb_i`.
 
 * `claimSum_round`: the claim's sum on the states after the round is
   `Σ_i μ_i · projE_i(G) + (Σ_m eq(point_P, m)·ι_m(w)) · Σ_i μ_i` (eq. `keccak:eq:projection`);
 * `iota_eq`: the verifier's `iota` is `Σ_m eq(point_P, m)·ι_m(w)`;
-* `eval_Gpoly`: `G(s)` is the χ of the packs' states at `s` (eq. `keccak:eq:at-s`);
+* `eval_Gpoly`: `G(s)` is the χ of the packs' states at `s`;
 * `natDegree_Gpoly`: `G` has degree at most `46`.
 -/
 
@@ -264,7 +264,7 @@ noncomputable def Shat0 (T : States) (P : ℕ) (s : E) (z j : ℕ) : E :=
 /-- `κ(s) = Σ_i emb_i(s)`. -/
 noncomputable def kappaAt (s : E) : E := ∑ i ∈ range 16, (embP i).eval s
 
-/-- **`G(s)`** is χ of the packs' states at `s` (eq. `keccak:eq:at-s`). -/
+/-- **`G(s)`** is χ of the packs' states at `s`. -/
 theorem eval_Gpoly (T : States) (P : ℕ) (point w : List E) (s : E) :
     (Gpoly T P point w).eval s =
       ∑ z ∈ range (2 ^ (P + 1)), eqAt point z * ∑ j ∈ range 1600, w.getD j 0 *
@@ -571,7 +571,7 @@ After the evaluation point `s`, the packs' states at `s`, `Ŝ_j(z) = Σ_i emb_i(
 
   `g(c) = Σ_j w_j (κ·Ŝ_j(c) + (κ + Ŝ_{j+1}(c))·Ŝ_{j+2}(c))`   (`gt`)
 
-is the summand of the pack rounds (eq. `keccak:eq:after-packs`):
+is the summand of the pack rounds (§`keccak:layer`):
 
 * `FP r acc = Σ_{z} eq(r_{≥|acc|}, z) · g(acc ++ z)` is an equality-mode family of degree two
   at `r` (`FP_eqFamily`), equal to `G(s)` before any challenge (`FP_nil`) and to `g(c)` after all
@@ -583,7 +583,7 @@ is the summand of the pack rounds (eq. `keccak:eq:after-packs`):
   verifier's `dot(eq[:1600], w)` is `W` (eq. `keccak:eq:terminal`);
 * `batch_eq`: `T_0 + β(T_1 + βT_2)` at the position point is the claim's sum on the states before
   the round, with weights `keccakLinearTranspose` of the verifier's batched weights and instance
-  weights `emb_i(s)` (eq. `keccak:eq:flat` and step 6).
+  weights `emb_i(s)` (§`keccak:layer`, the linear map).
 -/
 
 section
@@ -788,7 +788,7 @@ theorem batchW_getD (p : List E) (hp : p.length = 11) (beta : E) {j : ℕ} (hj :
   simp only [Option.map_some, Option.getD_some]
   rw [hA 4, hA 3, eqKernel_getD, hp, ite_eq_left (by omega)]
 
-/-- **The batched claim** (eqs. `keccak:eq:flat` and step 6): `T_0 + β(T_1 + βT_2)` at the
+/-- **The batched claim** (§`keccak:layer`, the linear map): `T_0 + β(T_1 + βT_2)` at the
 position point is the claim's sum on the states before the round, at the pack point `c`, with
 instance weights `emb_i(s)` and position weights `Lᵀ` of the batched weights. -/
 theorem batch_eq (c p : List E) (hp : p.length = 11) (beta : E) :

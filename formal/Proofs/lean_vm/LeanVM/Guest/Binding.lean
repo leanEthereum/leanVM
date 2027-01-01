@@ -61,9 +61,6 @@ theorem flatMap_inj {α β : Type} {f : α → List β} {n : ℕ} (hn : 0 < n)
     obtain ⟨h1, h2⟩ := List.append_inj h (by rw [hlen, hlen])
     rw [hf a b h1, flatMap_inj hn hlen hf h2]
 
-theorem kBytes_inj {a b : K} (h : K.toBytes a = K.toBytes b) : a = b :=
-  K.lane_injective (wordBytes_injective h)
-
 theorem length_eBytes (x : E) : (E.toBytes x).length = 24 := by
   simp [E.toBytes, K.toBytes, wordBytes_length]
 
@@ -80,9 +77,9 @@ theorem eBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
   apply E.ext
   rintro ⟨i, hi⟩
   match i, hi with
-  | 0, _ => exact kBytes_inj h0
-  | 1, _ => exact kBytes_inj h1
-  | 2, _ => exact kBytes_inj h2
+  | 0, _ => exact kBytes_injective h0
+  | 1, _ => exact kBytes_injective h1
+  | 2, _ => exact kBytes_injective h2
   | n + 3, hi => exact absurd hi (show ¬ (n + 3 < 3) by omega)
 
 /-- The deferred words' bytes are `24` a word, then `8` zeros after an odd count. -/

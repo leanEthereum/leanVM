@@ -27,6 +27,8 @@ import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Tables.Perms
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak`, assembled
@@ -38,6 +40,8 @@ The body is `vkT` (`vk_body`); its sections (`vkHeadT_holds`, `vkFirstT_holds`, 
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -64,24 +68,25 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
   -- the head
   obtain ⟨h12, -, h28, h42, h57, hpad, hsq, hrun67, l68, ⟨l81, p81⟩, hb⟩ :=
     vkHeadT_holds ht hτ1 hτ2 htg hb
-  have hseg : LoadHolds rd (σ (.n 3)) τ (σ (.n 82)) := by
+  have hseg : LoadHolds rd (σ (.n v% "rho")) τ (σ (.n v% "seg_r")) := by
     rw [h57, loadHolds_mul_gen_pow, Nat.add_zero] at l68; exact l68
   -- the first claim
   obtain ⟨hcr1, h161, h162, hb⟩ := vkFirstT_holds hτ1 hchiL hchi hseg l68 hcsL hcs hb
-  have hpt0 : (keccakFirstClaim (chis.take τ) [σ (.n 82)] (keccakOutputWeights cs, σ (.n 6))
-      (σ (.n 83))).point.getD (τ - 4) 0 = σ (.n 82) := by
+  have hpt0 : (keccakFirstClaim (chis.take τ) [σ (.n v% "seg_r")] (keccakOutputWeights cs, σ (.n v% "out_value"))
+      (σ (.n v% "committed"))).point.getD (τ - 4) 0 = σ (.n v% "seg_r") := by
     have hl : ((chis.take τ).drop 4).length = τ - 4 := by simp; omega
     simp only [keccakFirstClaim]
     rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_append_right (by omega)]
     simp [hl]
-  have hg0 : σ (.n 169) = (eqKernel [σ (.n 82)]).getD 0 0 := by
+  have hg0 : σ (.n v% "seg_w[0]") = (eqKernel [σ (.n v% "seg_r")]).getD 0 0 := by
     rw [h161, LeanVM.Protocol.KeccakGkr.eqKernel_getD]; simp [LeanVM.Protocol.KeccakGkr.eqAt]
-  have hg1 : σ (.n 170) = (eqKernel [σ (.n 82)]).getD 1 0 := by
+  have hg1 : σ (.n v% "seg_w[1]") = (eqKernel [σ (.n v% "seg_r")]).getD 1 0 := by
     rw [h162, LeanVM.Protocol.KeccakGkr.eqKernel_getD]; simp [LeanVM.Protocol.KeccakGkr.eqAt]
   rw [← hpt0] at hg0 hg1
   -- the layers
-  have hw0 : ∀ i < 7, (keccakFirstClaim (chis.take τ) [σ (.n 82)] (keccakOutputWeights cs, σ (.n 6))
-      (σ (.n 83))).weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) := by
+  have hw0 : ∀ i < 7, (keccakFirstClaim (chis.take τ) [σ (.n v% "seg_r")]
+      (keccakOutputWeights cs, σ (.n v% "out_value"))
+      (σ (.n v% "committed"))).weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) := by
     intro i hi
     have : 2 ^ i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by omega)
     simp only [keccakFirstClaim]
@@ -92,54 +97,57 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
   obtain ⟨S3, ms, pt, s4, hsqg, hmsL, hmsR, hP, hptR, hpe4, ht712, h713, h708, l3, l4, h695, hb⟩ :=
     vkOpenT_holds ht643 hτ1 hτ2 h12 htg hpad hchiL hchi hcr' hb
   have hptL : pt.length = τ + qkeccakSlotBits := by
-    have := plainRun_length ms (c'.value + σ (.n 673) * (σ (.n 83) + σ (.n 673) * σ (.n 5)))
+    have := plainRun_length ms (c'.value + σ (.n v% "gamma") *
+        (σ (.n v% "committed") + σ (.n v% "gamma") * σ (.n v% "in_value")))
       ⟨S3, []⟩
     rw [hP, hmsL] at this; exact this
   -- the slices
   have hs4 : s4 = ⟨s4.state, []⟩ := Fs.eq_of_pend hpe4
-  obtain ⟨hslR, hslL, hpend, hrunS, hb⟩ := slicesT_holds (cur := .n 724) (dst := .n 8)
-    (ptr := .n 723) (b := 726) ht712.ptrOf ⟨hpad.2.1, hpad.2.2.1⟩ hb
+  obtain ⟨hslR, hslL, hpend, hrunS, hb⟩ := slicesT_holds (cur := .n v% "slot_cursor") (dst := .n v% "slices")
+    (ptr := .n v% "slot_fs") (b := v% "slice") ht712.ptrOf hb
   -- the ring switch's first challenge
   obtain ⟨hch, hb⟩ := (holds_challengeT _ _ _ _ _).1 hb
-  have hmf : σ (.n (slP 726 15 + 15)) = _ := Tables.runOf_challenge hrunS hch
-  set slices := (List.range 64).map fun z ↦ σ (.n (slB 726 z)) with hslE
+  have hmf : σ (.n (slP v% "slice" 15 + 14)) = _ := Tables.runOf_challenge hrunS hch
+  set slices := (List.range 64).map fun z ↦ σ (.n (slB v% "slice" z)) with hslE
   have hslices : slices.length = 64 := by simp [hslE]
-  have hsget : ∀ z < 64, LoadHolds rd (σ (.n 8)) z (slices.getD z 0) := fun z hz ↦ by
+  have hsget : ∀ z < 64, LoadHolds rd (σ (.n v% "slices")) z (slices.getD z 0) := fun z hz ↦ by
     rw [hslE, List.getD_eq_getElem _ _ (by simpa using hz), List.getElem_map, List.getElem_range]
     exact hslL z hz
   -- the check
-  have hsp : ReadsAt rd (σ (.n 719)) (pt.drop τ) := by
+  have hsp : ReadsAt rd (σ (.n v% "slot_z")) (pt.drop τ) := by
     intro k hk
     rw [h708, loadHolds_mul_gen_pow, List.getElem_drop]
     exact hptR _ (by simp at hk; omega)
-  have hzA : ReadsAt rd (σ (.n 7)) (pt.take 4) := fun k hk ↦ by
+  have hzA : ReadsAt rd (σ (.n v% "z_vals")) (pt.take 4) := fun k hk ↦ by
     rw [List.getElem_take]; exact hptR k (by simp at hk; omega)
   obtain ⟨lanes, loc, hlen, hlocL, hw, l2616, lE, h714, hst, h10, hret⟩ :=
     vkFinT_holds hτ1 hτ2 h12 (by simp [hptL, qkeccakSlotBits_eq']) hsp hcr' h695 hsget
       (by simp; omega) hzA h161 hcsL hcs hesL hes hrunS hb
   have hc'pt : c'.point.length = τ - 3 := hcr'.2.1
   have hc'mu : c'.mu.length = 16 := hcr'.1
-  have hfin : dot (vkWeights τ (chis.take τ) (es, σ (.n 5))
-      (keccakFirstClaim (chis.take τ) [σ (.n 82)] (keccakOutputWeights cs, σ (.n 6)) (σ (.n 83)))
-      c' (σ (.n 673)) pt) slices = σ (.n 725) := by
-    rw [vk_check hτ1 (by simp; omega) (es, σ (.n 5)) (σ (.n 6)) (σ (.n 83)) (σ (.n 82)) hc'pt hc'mu
-      hlocL hw (σ (.n 673)) (by rw [hptL, qkeccakSlotBits_eq']) hslices, h714,
+  have hfin : dot (vkWeights τ (chis.take τ) (es, σ (.n v% "in_value"))
+      (keccakFirstClaim (chis.take τ) [σ (.n v% "seg_r")] (keccakOutputWeights cs, σ (.n v% "out_value"))
+          (σ (.n v% "committed")))
+      c' (σ (.n v% "gamma")) pt) slices = σ (.n v% "final_claim") := by
+    rw [vk_check hτ1 (by simp; omega) (es, σ (.n v% "in_value")) (σ (.n v% "out_value")) (σ (.n v% "committed"))
+        (σ (.n v% "seg_r")) hc'pt hc'mu
+      hlocL hw (σ (.n v% "gamma")) (by rw [hptL, qkeccakSlotBits_eq']) hslices, h714,
       loadHolds_unique l2616 l3, loadHolds_unique lE l4]
   -- the run
-  have habs : (⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).absorb (σ (.n 83)) dsObserve =
-      ⟨(⟨S, []⟩ : Fs).perm, [(σ (.n 83), dsObserve)]⟩ := by
+  have habs : (⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).absorb (σ (.n v% "committed")) dsObserve =
+      ⟨(⟨S, []⟩ : Fs).perm, [(σ (.n v% "committed"), dsObserve)]⟩ := by
     simp [Fs.absorb, rateScalars]
-  have hrun := vk_runsTo τ (chis.take τ) (keccakOutputWeights cs, σ (.n 6)) (es, σ (.n 5))
+  have hrun := vk_runsTo τ (chis.take τ) (keccakOutputWeights cs, σ (.n v% "out_value")) (es, σ (.n v% "in_value"))
     (s0 := ⟨S, []⟩) (ms := ms) hsq (by rw [habs]; exact hrunL) hsqg hmsL hP hslices hfin
   rw [hs4] at hrun
-  have hslR8 : ReadsAt rd (σ (.n 8)) slices := fun z hz ↦ by
+  have hslR8 : ReadsAt rd (σ (.n v% "slices")) slices := fun z hz ↦ by
     have := hsget z (by rw [hslices] at hz; exact hz)
     rwa [List.getD_eq_getElem _ _ hz] at this
   have hfl : (ms.flatMap fun m ↦ [m.1, m.2]).length = 2 * ms.length := pairs_length ms
-  have e644 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length = σ (.n 652) := by rw [h644, pow_one]
-  have e713 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length * gen ^ (ms.flatMap fun m ↦ [m.1, m.2]).length =
-      σ (.n 724) := by rw [e644, h713, hfl, hmsL]
-  refine ⟨[σ (.n 83)] ++ xsL ++ ms.flatMap (fun m ↦ [m.1, m.2]) ++ slices, pt, slices,
+  have e644 : σ (.n v% "cursor@1") * gen ^ 1 * gen ^ xsL.length = σ (.n v% "cursor@13") := by rw [h644, pow_one]
+  have e713 : σ (.n v% "cursor@1") * gen ^ 1 * gen ^ xsL.length * gen ^ (ms.flatMap fun m ↦ [m.1, m.2]).length =
+      σ (.n v% "slot_cursor") := by rw [e644, h713, hfl, hmsL]
+  refine ⟨[σ (.n v% "committed")] ++ xsL ++ ms.flatMap (fun m ↦ [m.1, m.2]) ++ slices, pt, slices,
     σ (.n (vkE + 7)), _, ?_, hrun, hpend, hptR, hslR8, hptL, hslices, hst.ptrOf, ?_⟩
   · rw [List.append_assoc, List.append_assoc, readsAt_append, readsAt_append, readsAt_append]
     refine ⟨fun k hk ↦ ?_, ?_, ?_, ?_⟩

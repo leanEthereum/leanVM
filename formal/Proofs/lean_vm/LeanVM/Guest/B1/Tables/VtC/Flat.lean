@@ -24,6 +24,8 @@ accepts it from its `16` parameters.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.B1.Fwd
 
@@ -32,7 +34,7 @@ open LeanVM.Guest.B1.Fwd
 /-- **`verify_tables`' evaluation list.** -/
 noncomputable def vtEvL : List Stmt := (flatIte vtPre).map fixNe
 
-theorem vt_chk : chk 16 vtEvL = some (val% «verify_tables» "s73#0[5]" + 1) := by decide +kernel
+theorem vt_chk : chk 16 vtEvL = some (v% "s73#0[5]" + 1) := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Tables

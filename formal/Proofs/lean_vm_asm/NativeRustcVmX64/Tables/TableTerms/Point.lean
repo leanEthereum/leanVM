@@ -142,10 +142,10 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hap : NativeRustcVm.Apart (evi m0 i) (8 + 24 * 30) (reg m0 .rcx)
       (24 * min (heights.getD i 0) (reg m0 .r8).toNat) :=
     apart_sub (ev_noWrap h) (Apart.symm' (hpt.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL])))
-      (show 4024 * i + (8 + 24 * 30) ≤ tableEvalsBytes by
-        rw [tableEvals_size_eq]; omega)
+      (show lit% tableEvalBytes * i + (8 + 24 * 30) ≤ tableEvalsBytes by
+        rw [tableEvalsBytes_eq]; omega)
   have hb1' : Bd m0 272 N slots (outs m0) 0 st1.data := hb1
-  have hsub : 8 + 24 * 30 ≤ 4024 := by omega
+  have hsub : 8 + 24 * 30 ≤ lit% tableEvalBytes := by omega
   have hpre : BufEWExtendPre 30 st1.data := by
     unfold BufEWExtendPre
     rw [erdi, ersi, hmin, NativeRustcVm.wordOf_of_wordAt hz]

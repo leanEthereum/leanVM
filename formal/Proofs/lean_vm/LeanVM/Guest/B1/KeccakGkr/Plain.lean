@@ -23,7 +23,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 # `keccak_plain_rounds`
 
 `keccak_plain_rounds(fs0, cursor, value, point, n)`: its specializations `__L6` and `__L4` run
-`n` rounds, each `c₀`, `c₂` read and packed by `fs_next`, one permutation (the first from the five
+`n` rounds, each `c₀`, `c₂` read and packed by `fs_next`, one permutation (the first from the four
 words loaded through `fs0`), the challenge `c` stored at `point[i]` and the claim
 `c₀ + c·((claim + c₂) + c·c₂)`, and return a pointer to the last state, the cursor `·g^(2n)` and
 the claim. `vc` computes each body's condition; `PlRounds` is that condition, which
@@ -34,6 +34,7 @@ the kernel compares with the computed one (`kernel_rfl`), and `plRounds_some_iff
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Value.Keccak (cellsOfState)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

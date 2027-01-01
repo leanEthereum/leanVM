@@ -63,7 +63,7 @@ variable {prog : LeanIsaProgram}
 
 /-- The skeleton stepped from at step `k`: the state and the instruction fetched there. -/
 noncomputable def skAt (t : Execution prog) (k : ℕ) : Skel :=
-  ⟨(stateAt t k).pc, (stateAt t k).fp, (prog.fetch (stateAt t k).pc).getD (.setConstant 0 0)⟩
+  ⟨(stateAt t k).pc, (stateAt t k).fp, (prog.fetch (stateAt t k).pc).getD (.set 0 0)⟩
 
 variable {t : Execution prog}
 
@@ -173,22 +173,20 @@ theorem skelWitness_rowSteps (prog : LeanIsaProgram) (input : PublicInput) {κ :
   have hsends := PRow.rowSends_raw hok t.data
   refine ⟨t, ht, PRow.raw img r, hrow, ?_, ?_⟩
   · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc, Channel.toRaw_name]
-    have hp := hsends StatePull.name
     have e : chanOf StatePull.name (r.sends img) = [#[r.sk.pc, r.sk.fp]] := by
       rw [chanOf, PRow.sends_filter_of_ne img r (by simp [StatePull, MemPull])
         (by simp [StatePull, MemPush])]
       exact sendsOf_statePull _ _ _ _ _ _
-    rw [e] at hp
-    exact List.perm_singleton.mp hp
+    rw [hsends]
+    exact e
   · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc, Channel.toRaw_name]
-    have hp := hsends StatePush.name
     have e : chanOf StatePush.name (r.sends img) =
         [#[(nextOf img r.sk).pc, (nextOf img r.sk).fp]] := by
       rw [chanOf, PRow.sends_filter_of_ne img r (by simp [StatePush, MemPull])
         (by simp [StatePush, MemPush])]
       exact sendsOf_statePush _ _ _ _ _ _
-    rw [e] at hp
-    exact List.perm_singleton.mp hp
+    rw [hsends]
+    exact e
 
 /-- **The witness of a run represents its trace**: the image the data names is the trace's, and
 every step of the trace's register sequence is a row. -/
@@ -249,7 +247,7 @@ theorem constraintCompleteness_rows {prog : LeanIsaProgram} {input : PublicInput
   · intro j
     rw [skelWitness_tableAt_table]
     fin_cases j
-    exacts [hlen .xor, hlen .mulNative, hlen .setConstant, hlen .deref, hlen .jump, hlen .keccak]
+    exacts [hlen .xor, hlen .gfmul, hlen .set, hlen .deref, hlen .jump, hlen .keccak]
 
 /-- **Constraint completeness**. A valid execution of at most `2^maxLogRows` steps has a witness,
 at the trace's memory log-size, satisfying the constraint statement and representing it: the rows

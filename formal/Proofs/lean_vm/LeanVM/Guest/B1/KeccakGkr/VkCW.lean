@@ -14,21 +14,23 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Exact.Every
 import Mathlib.Tactic.IntervalCases
+public import LeanVM.Guest.KernelLit
+import LeanVM.Guest.LitRef
 
 /-!
 # `verify_keccak` within its words
 
-`VkCompleteAtBKE`: by trees exact at every node. The caller's words are the run of `S`'s thirteen
+`VkCompleteAtBKE`: by trees exact at every node. The caller's words are the run of `S`'s twelve
 cells at `fsE` (a permutation's output run), the stream at `curE`, the instance coordinates at
 `rhoE` (with the segment the function stores after them), the output and input words' weights at
 `wtsE`, the opening's point at `zvE` and the slices at `slE`. It returns a pointer to the run of the
 state the slices' full queue is permuted to, a run in its own words (`Lout`), the cursor past the
 words read and that permutation's challenge, the ring map's first.
 
-At the deployed frame sizes the bound is `vkBound = Deployed.fs fn_idx% «verify_keccak» + 431 + 56704`:
+At the deployed frame sizes the bound is `vkBound = Deployed.fs fn_idx% «verify_keccak» + vkRestBound`:
 the frame, the buffers (`vkBufW τ`: the claims' records, the instance's equality table, the
-opening's records) and the callees (`vkKidsW τ`), together at most `431 + 56704` for `9 ≤ τ ≤ 28`
-(`vkWords_le`, the most at `τ = 26`, where the buffers take `431`). A layer's words
+opening's records) and the callees (`vkKidsW τ`), together at most `vkRestBound` for `9 ≤ τ ≤ 28`
+(`vkWords_le`). A layer's words
 are its frame, its buffers, its pack loop's run and its remainder loop's run. The words
 certificates (`Count.Words`) give the frames, the plain rounds' words and the loops' words per
 iteration.
@@ -79,24 +81,46 @@ table (`30`), the opening's records (`5` per coordinate past the pack's first th
 `y = τ - 3` of them). -/
 def vkBufW (τ : ℕ) : ℕ := 286 + 30 + 5 * (τ - 3)
 
+/-- The frame of `verify_keccak`'s loop. -/
+kernel_lit vkLoopW : ℕ := wfsJ idx% «verify_keccak_loop0»
+/-- The frame of the plain rounds over the pack. -/
+kernel_lit vkPlain4W : ℕ := wfsJ idx% «keccak_plain_rounds__L4»
+/-- The frame of the plain rounds over the slot. -/
+kernel_lit vkPlain6W : ℕ := wfsJ idx% «keccak_plain_rounds__L6»
+/-- The first layer's frame. -/
+kernel_lit vkLayer1W : ℕ := wfsJ idx% «keccak_layer__L1»
+/-- A later layer's frame. -/
+kernel_lit vkLayer0W : ℕ := wfsJ idx% «keccak_layer__L0»
+
+/-- The words of an iteration of a layer's pack loop, at least its frame, over both specializations. -/
+kernel_lit vkPackW : ℕ := max (max (wSKtJ idx% «keccak_layer__L0_loop0») (wSKtJ idx% «keccak_layer__L1_loop0»))
+  (max (wfsJ idx% «keccak_layer__L0_loop0») (wfsJ idx% «keccak_layer__L1_loop0»))
+
+/-- The words of an iteration of a layer's remainder loop, likewise. -/
+kernel_lit vkRemW : ℕ := max (max (wSKtJ idx% «keccak_layer__L0_loop1») (wSKtJ idx% «keccak_layer__L1_loop1»))
+  (max (wfsJ idx% «keccak_layer__L0_loop1») (wfsJ idx% «keccak_layer__L1_loop1»))
+
 /-- A layer's words but its frame's, at `y = τ - 3` coordinates: its buffers (`y + 504`), its pack
-loop's run (`352` per iteration, `y / 8` of them, and its frame) and its remainder loop's (`76`
-per iteration, `y % 8` of them, and its frame). -/
-def vkLayerW (y : ℕ) : ℕ := (y + 504) + (352 * (y / 8) + 352) + (76 * (y % 8) + 76)
+loop's run (`y / 8` iterations and its frame) and its remainder loop's (`y % 8` iterations and its frame). -/
+def vkLayerW (y : ℕ) : ℕ :=
+  (y + 504) + (lit% vkPackW * (y / 8) + lit% vkPackW) + (lit% vkRemW * (y % 8) + lit% vkRemW)
 
-/-- `verify_keccak`'s callees' words at `τ`: the opening's loop (`86` per pack coordinate past
-the first four and its frame), the two plain rounds (`172`, `244`), the first layer (frame `2058`)
-and the eleven others (frame `2360`). -/
+/-- `verify_keccak`'s callees' words at `τ`: the opening's loop (an iteration per pack coordinate past
+the first four and its frame), the two plain rounds, the first layer and the eleven others. -/
 def vkKidsW (τ : ℕ) : ℕ :=
-  ((τ - 4) * 86 + 86) + 172 + 244 + (2058 + vkLayerW (τ - 3)) + 11 * (2360 + vkLayerW (τ - 3))
+  ((τ - 4) * lit% vkLoopW + lit% vkLoopW) + lit% vkPlain4W + lit% vkPlain6W +
+    (lit% vkLayer1W + vkLayerW (τ - 3)) + 11 * (lit% vkLayer0W + vkLayerW (τ - 3))
 
-/-- **The buffers and the callees within `431 + 56704` words** for `9 ≤ τ ≤ 28` (the most at `τ = 26`). -/
-theorem vkWords_le {τ : ℕ} (h1 : 9 ≤ τ) (h2 : τ ≤ 28) : vkBufW τ + vkKidsW τ ≤ 431 + 56704 := by
-  unfold vkBufW vkKidsW vkLayerW
+/-- The most words of the buffers and the callees, over `9 ≤ τ ≤ 28`. -/
+kernel_lit vkRestBound : ℕ := ((List.range' 9 20).map fun τ ↦ vkBufW τ + vkKidsW τ).foldl max 0
+
+/-- **The buffers and the callees within `vkRestBound` words** for `9 ≤ τ ≤ 28`. -/
+theorem vkWords_le {τ : ℕ} (h1 : 9 ≤ τ) (h2 : τ ≤ 28) : vkBufW τ + vkKidsW τ ≤ vkRestBound := by
+  unfold vkBufW vkKidsW vkLayerW vkRestBound
   interval_cases τ <;> norm_num
 
 /-- `verify_keccak`'s words at `Deployed.fs`, for `9 ≤ τ ≤ 28`. -/
-noncomputable def vkBound : ℕ := LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» + 431 + 56704
+noncomputable def vkBound : ℕ := LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» + vkRestBound
 
 /-! ## The callees' words at `Deployed.fs` -/
 
@@ -112,13 +136,14 @@ theorem loop_totalLeOn_at {j K : ℕ} {f : FnId} (h : wOkK j f = true) (he : wSK
   exact (h1 rd t args rets hn hp hv hb).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_left _ he) _)
 
-theorem vkLoop_fs : LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» ≤ 86 := by
+theorem vkLoop_fs : LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» ≤ lit% vkLoopW := by
   rw [fs_idx (j := idx% «verify_keccak_loop0») (by decide +kernel)]; decide +kernel
 
-/-- **The layers' pack loops**: `352` words per iteration and their frame, at most `352`. -/
+/-- **The layers' pack loops**: `vkPackW` words per iteration and their frame, at most `vkPackW`. -/
 theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L1_loop0»],
     TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre
-      (fun a ↦ logG (a.getD 1 0) * 352 + LeanVM.Guest.Deployed.fs f) ∧ LeanVM.Guest.Deployed.fs f ≤ 352 := by
+      (fun a ↦ logG (a.getD 1 0) * lit% vkPackW + LeanVM.Guest.Deployed.fs f) ∧
+      LeanVM.Guest.Deployed.fs f ≤ lit% vkPackW := by
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
@@ -129,10 +154,11 @@ theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», f
       (by decide +kernel) (by decide +kernel),
       by rw [fs_idx (j := idx% «keccak_layer__L1_loop0») (by decide +kernel)]; decide +kernel⟩
 
-/-- **The layers' remainder loops**: `76` words per iteration and their frame, at most `76`. -/
+/-- **The layers' remainder loops**: `vkRemW` words per iteration and their frame, at most `vkRemW`. -/
 theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn_idx% «keccak_layer__L1_loop1»],
     TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre
-      (fun a ↦ logG (a.getD 1 0) * 76 + LeanVM.Guest.Deployed.fs f) ∧ LeanVM.Guest.Deployed.fs f ≤ 76 := by
+      (fun a ↦ logG (a.getD 1 0) * lit% vkRemW + LeanVM.Guest.Deployed.fs f) ∧
+      LeanVM.Guest.Deployed.fs f ≤ lit% vkRemW := by
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
@@ -143,10 +169,9 @@ theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn
       (by decide +kernel) (by decide +kernel),
       by rw [fs_idx (j := idx% «keccak_layer__L1_loop1») (by decide +kernel)]; decide +kernel⟩
 
-/-- The layers' frames: `keccak_layer__L1` (the first) at most `2058`, `keccak_layer__L0` at most
-`2360`. -/
-theorem layer_fs : LeanVM.Guest.Deployed.fs fn_idx% «keccak_layer__L1» ≤ 2058 ∧
-    LeanVM.Guest.Deployed.fs fn_idx% «keccak_layer__L0» ≤ 2360 := by
+/-- The layers' frames: `keccak_layer__L1` (the first) and `keccak_layer__L0`. -/
+theorem layer_fs : LeanVM.Guest.Deployed.fs fn_idx% «keccak_layer__L1» ≤ lit% vkLayer1W ∧
+    LeanVM.Guest.Deployed.fs fn_idx% «keccak_layer__L0» ≤ lit% vkLayer0W := by
   rw [fs_idx (j := idx% «keccak_layer__L1») (by decide +kernel),
     fs_idx (j := idx% «keccak_layer__L0») (by decide +kernel)]
   decide +kernel

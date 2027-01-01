@@ -134,7 +134,7 @@ abbrev rP : ℕ := s.claims.leanPcs.length + (pPlan s w).duplicates.length
 /-! ## The oracle and the buffers -/
 
 /-- A DA claim's four cells, `da_verify`'s returns: its root's three, then its challenge. -/
-def daCells (c : DaClaim) : List E := LeanPcs.digestOdd c.daRoot ++ [c.membershipChallenge]
+def daCells (c : DaClaim) : List E := LeanPcs.digestCells1 c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/
 def hOwnDa : Digest256 := match w.daMatrix with
@@ -316,8 +316,7 @@ theorem leanPcsList_cells (l : List LeanPcs.Statement) :
 theorem pCells_top (l : List LeanPcs.Statement) :
     ∀ x ∈ l.flatMap LeanVM.Guest.Prover.leanPcsStatementCells, x.limb 2 = 0 := fun x hx ↦ by
   obtain ⟨c, -, hx⟩ := List.mem_flatMap.mp hx
-  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
-  simp [LeanVM.Guest.Prover.cellOfBytes, limb_ofLimbs]
+  exact LeanVM.Guest.Prover.cellsOfBytes_top _ x hx
 
 end
 end LeanVM.Guest.B1.Main

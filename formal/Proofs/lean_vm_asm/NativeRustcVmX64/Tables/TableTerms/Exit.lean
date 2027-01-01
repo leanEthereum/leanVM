@@ -151,11 +151,11 @@ theorem exit_some (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   · cases h'
     refine ⟨by rw [H.osz, nTables, NativeVm.Math.Tables.tablesW_size], fun j hj ↦ ?_⟩
     have hj6 : j < 6 := by rw [H.osz] at hj; exact hj
-    have hs := kev.sub (o := 4024 * j) (k := 4024)
-      (by rw [tableEvals_size_eq]; omega)
+    have hs := kev.sub (o := lit% tableEvalBytes * j) (k := lit% tableEvalBytes)
+      (by rw [tableEvalsBytes_eq]; omega)
     have he := H.evs j hj
     exact ⟨BufEWAt.of_same he.1 hs (by decide),
-      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 3296) (by decide)) (by decide)⟩
+      BufEWAt.of_same he.2 (hs.sub (o := valuesOff) (k := 4496) (by decide)) (by decide)⟩
   · cases h'
     exact kts H.ts
 

@@ -20,6 +20,7 @@ public import NativeRustcVmArm.Spec.Arrays
 public import NativeRustcVmArm.Spec.Transcript
 public import NativeRustcVmArm.Rodata
 public import NativeRustcVm.Layout.Values
+import NativeVm.Math.Layout
 
 /-!
 # The contracts of `layout.rs`'s and `stack.rs`'s functions and `whir.rs`'s `ladder` on AArch64
@@ -34,7 +35,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 (`NativeVm.Model`); rustc's internal ABI returns an `Option<usize>` as tag X0, value X1, an
 `Option<()>` as X0 `0`/`1` (`okWord`), a larger value through a pointer in X0.
 
-- `form_terms(form)` (X0): the slice (X0, X1) of `formAt form`'s terms, inside `TERMS` (`InTerms`).
+- `form_terms(form)` (X0): the slice (X0, X1) of `formAt form`'s terms, inside `TERMS` (`InTerms`) for a form of the data.
 - `evaluate(out, terms, row)` (X0; X1, X2; X3, X4): `FormW.evaluate` at `out`.
 - `FormBuf::add_term(self, t, c)` (X0, X1; `c` points to an `EW` in X2): `FormW.addTerm`,
   `None` past `formCap`.
@@ -45,9 +46,9 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `stack_point(p, point, stack_log, out)` (`p` X0, X1; X2, X3; X4; X5, rustc fixed `out`'s length
   to `68`): `stackPoint` at `out`, its length in X1, or `None` when longer than `68`.
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
-- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 106`): `stackOffsets`, or
+- `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 96`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
-- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 208]`; X1; X2; X3):
+- `column_kappas(out, log_memory, log_bytecode, heights)` (X0 the `[usize; 258]`; X1; X2; X3):
   `columnKappas`.
 - `placements_of(kappas, placements)` (the 24-byte `Option<(usize, usize)>` result at X0; X1, X2;
   every `kappa ≤ 36`, as `build_layout` gives): `placementsOf`, always `Some` (tag `1`, the stack's
@@ -69,6 +70,7 @@ namespace NativeRustcVmArm
 open NativeRustcArm NativeVm.Model NativeRustcVm.Transcript NativeRustcVm.Layout
 open LeanVM.Parameters
 open NativeRustcVm (wordsOf ewOf EWsAt EWAt WordsAt WordAt)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
@@ -91,17 +93,18 @@ def layoutWPlacementStack : Nat := 0
 def stackPointStack : Nat := 16 + selectorPointStack
 /-- `insertion_sort` uses no stack. -/
 def insertionSortStack : Nat := 0
-/-- The stack `stack_offsets` uses: 64 bytes of saved registers and 848 bytes of locals
+/-- The stack `stack_offsets` uses: 64 bytes of saved registers and 768 bytes of locals
 (`memset`, `insertion_sort` and `bit_length` use none). -/
-def stackOffsetsStack : Nat := 64 + 848 + insertionSortStack + bitLengthStack
-/-- `column_kappas` uses no stack. -/
-def columnKappasStack : Nat := 0
-/-- The stack `placements_of` uses: 80 bytes of saved registers, 4208 bytes of locals,
+def stackOffsetsStack : Nat := 64 + lit% (8 * stackedCount) + insertionSortStack + bitLengthStack
+/-- The stack `column_kappas` uses: 64 bytes of saved registers and its 2064-byte result
+(`memset` and `memcpy` use none). -/
+def columnKappasStack : Nat := 64 + lit% kappasBytes
+/-- The stack `placements_of` uses: 80 bytes of saved registers, 4368 bytes of locals,
 and `stack_offsets`'s stack. -/
-def placementsOfStack : Nat := 80 + 4208 + stackOffsetsStack
-/-- The stack `build_layout` uses: 96 bytes of saved registers, 1696 bytes of locals, and
+def placementsOfStack : Nat := 80 + 4368 + stackOffsetsStack
+/-- The stack `build_layout` uses: 96 bytes of saved registers, 2096 bytes of locals, and
 `placements_of`'s stack. -/
-def buildLayoutStack : Nat := 96 + 1696 + placementsOfStack
+def buildLayoutStack : Nat := 96 + 2096 + placementsOfStack
 /-- The stack `read_announced_sizes` uses: its 288-byte frame and `read_scalars`' or
 `build_layout`'s. -/
 def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
@@ -130,9 +133,9 @@ abbrev maxStackLog : Nat := stackCap
 section
 variable [Labels]
 
-/-- The `n` terms from `a` are inside `TERMS`, or none. -/
+/-- The `n` terms from `a`, a term's address, are inside `TERMS`. -/
 def InTerms (a : BitVec 64) (n : Nat) : Prop :=
-  n = 0 ∨ ∃ k, k + n ≤ NativeRustcVm.Data.terms.length ∧
+  ∃ k < NativeRustcVm.Data.terms.length, k + n ≤ NativeRustcVm.Data.terms.length ∧
     a = rodataAddr .terms + BitVec.ofNat 64 (termBytes * k)
 
 /-! ## Forms -/
@@ -144,7 +147,8 @@ def FormTermsPre (m : MachineData) : Prop := RodataAt m formTermsStack
 def FormTermsPost (m m' : MachineData) : Prop :=
   let f := formAt m.regs.X0.toNat
   m'.regs.X1.toNat = f.size ∧ TermsAt m'.dmem m'.regs.X0.toBitVec f ∧
-    InTerms m'.regs.X0.toBitVec f.size ∧ SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
+    (m.regs.X0.toNat < NativeRustcVm.Data.allForms.length → InTerms m'.regs.X0.toBitVec f.size) ∧
+    SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
 /-- `evaluate`'s precondition: the terms (X1, X2) represent `f`; its result at X0. -/
 def EvaluatePre (f : FormW) (m : MachineData) : Prop :=
@@ -236,11 +240,11 @@ def InsertionSortPost (m m' : MachineData) : Prop :=
       (natsOf m m.regs.X0 m.regs.X1.toNat))) ∧
     Changes m m' insertionSortStack o (8 * m.regs.X1.toNat) ∧ Saved m m'
 
-/-- `stack_offsets`' precondition: at most `106` sizes (X0, X1), the offsets (X2, X3) apart. -/
+/-- `stack_offsets`' precondition: at most `96` sizes (X0, X1), the offsets (X2, X3) apart. -/
 def StackOffsetsPre (m : MachineData) : Prop :=
   let a := m.regs.X0.toBitVec; let n := 8 * m.regs.X1.toNat
   let o := m.regs.X2.toBitVec; let k := 8 * m.regs.X3.toNat
-  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ 106 ∧ Readable m a n ∧
+  StackOk m stackOffsetsStack ∧ m.regs.X1.toNat ≤ lit% stackedCount ∧ Readable m a n ∧
     OffStack m a n stackOffsetsStack ∧ Readable m o k ∧ OffStack m o k stackOffsetsStack ∧
     Apart a n o k
 
@@ -254,13 +258,12 @@ def StackOffsetsPost (m m' : MachineData) : Prop :=
     else m'.regs.X0 = 0) ∧
     Changes m m' stackOffsetsStack o (8 * m.regs.X3.toNat) ∧ Saved m m'
 
-/-- `column_kappas`' precondition: the output's `208` words at X0, the six heights at X3, the
-keccak table's `+ qkeccakSlotBits` not wrapping. -/
+/-- `column_kappas`' precondition: the output's `258` words at X0, the six heights at X3, both off
+the stack. -/
 def ColumnKappasPre (m : MachineData) : Prop :=
-  let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec
-  Readable m o kappasBytes ∧ Readable m h (8 * nTables) ∧ Apart o kappasBytes h (8 * nTables) ∧
-    (natsOf m m.regs.X3 nTables).getD LeanVM.Protocol.Verifier.opKeccak 0 +
-      LeanVM.Protocol.Verifier.qkeccakSlotBits < 2 ^ 64
+  let o := m.regs.X0.toBitVec; let h := m.regs.X3.toBitVec; let s := columnKappasStack
+  StackOk m s ∧ Readable m o kappasBytes ∧ OffStack m o kappasBytes s ∧
+    Readable m h (8 * nTables) ∧ OffStack m h (8 * nTables) s
 
 /-- `column_kappas`' postcondition. -/
 def ColumnKappasPost (m m' : MachineData) : Prop :=
@@ -272,7 +275,7 @@ def ColumnKappasPost (m m' : MachineData) : Prop :=
 /-- `placements_of`'s result, an `Option<(usize, usize)>`: its tag, the two values. -/
 def placementsRetBytes : Nat := 24
 
-/-- `placements_of`'s precondition: the result at X0, the `208` log-sizes at X1, each at most `36`,
+/-- `placements_of`'s precondition: the result at X0, the `258` log-sizes at X1, each at most `36`,
 the placements at X2. -/
 def PlacementsOfPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec; let k := m.regs.X1.toBitVec; let p := m.regs.X2.toBitVec
@@ -295,7 +298,7 @@ def PlacementsOfPost (m m' : MachineData) : Prop :=
       InRange o placementsRetBytes q ∨ InRange (stackBelow m placementsOfStack) placementsOfStack q) ∧
     Saved m m'
 
-/-! ## Phase 1 -/
+/-! ## The announced sizes and the layout -/
 
 /-- `build_layout`'s precondition: X0 the bytecode's length, the six row counts at X2, the layout
 at X3. -/
@@ -333,7 +336,7 @@ def ReadAnnouncedSizesPost (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : T
     SameOutside m.dmem m'.dmem (fun q ↦ InRange l layoutBytes q ∨ InRange t tstateBytes q ∨
       InRange (stackBelow m readAnnouncedSizesStack) readAnnouncedSizesStack q) ∧ Saved m m'
 
-/-! ## Phase 2 -/
+/-! ## The stack's commitment -/
 
 /-- `ladder`'s precondition: its 184-byte result at X0, apart from its stack. -/
 def LadderPre (m : MachineData) : Prop :=

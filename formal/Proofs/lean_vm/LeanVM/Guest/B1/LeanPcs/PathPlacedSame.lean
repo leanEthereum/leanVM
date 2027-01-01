@@ -275,7 +275,7 @@ theorem ppSameLoads_in {k : ℕ} (hL : PathIn L X A P (k + 1)) (hh : X.hashed (k
         (off := recLeaf) (by rw [Adr.recE]; omega)
   · obtain ⟨i, hi, h⟩ := List.mem_flatMap.mp h
     have hi := List.mem_range.mp hi
-    have hlen : i < (digestOdd ((X.path (k + 1)).nodes.getD 0 default)).length := hi
+    have hlen : i < (digestCells1 ((X.path (k + 1)).nodes.getD 0 default)).length := hi
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl
     · have h1 := lj.loadAt hm (k := i) hlen (e := P.leafE (k + 1)) (off := i) rfl

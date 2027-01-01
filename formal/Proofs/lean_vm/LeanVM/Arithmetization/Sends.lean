@@ -70,6 +70,18 @@ def gatedSends (l : List (K × K × K × Vector K 3)) : List (String × Array K)
     [(MemPull.name, memMsgOf y.2.1 y.2.2.1 y.2.2.2),
       (MemPush.name, memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2)]
 
+/-- What gated reads send, as `((channel name, message), multiplicity)`: a gated read's pull has
+multiplicity its flag, its push `1`. -/
+def gatedInteractions (l : List (K × K × K × Vector K 3)) : List ((String × Array K) × K) :=
+  l.flatMap fun y ↦
+    [((MemPull.name, memMsgOf y.2.1 y.2.2.1 y.2.2.2), y.1),
+      ((MemPush.name, memMsgOf y.2.1 (gatedCount y.1 y.2.2.1) y.2.2.2), 1)]
+
+theorem gatedInteractions_map_fst (l : List (K × K × K × Vector K 3)) :
+    (gatedInteractions l).map (·.1) = gatedSends l := by
+  simp only [gatedInteractions, gatedSends, List.map_flatMap]
+  rfl
+
 /-- What cancelled pairs send: for each `(addr, count, v)` the memory pull and the memory push of
 the one tuple `(addr, count, v)`, a gated read at flag `0`. -/
 def skipSends (l : List (K × K × Vector K 3)) : List (String × Array K) :=
@@ -82,6 +94,52 @@ theorem rowSends_mk {Row : TypeMap} [ProvableType Row] (c : GeneralFormalCircuit
     rowSends (opcodeComponent c) env =
       (((c.main (varFromOffset Row 0)).operations (size Row)).interactionValues env).map
         (fun i ↦ (i.channel.name, i.msg)) := rfl
+
+/-! ## The `KECCAK` row -/
+
+/-- A `KECCAK` row's read `j < 24` as a gated read: its gate, its address, its count and its
+limbs. -/
+def keccakGatedRead (r : KeccakRow K) (j : Fin 24) : K × K × K × Vector K 3 :=
+  (keccakGate id r j, keccakAddr id r j, r.cnt[j],
+    #v[keccakLimb id r j 0, keccakLimb id r j 1, keccakLimb id r j 2])
+
+private theorem finRange_24 : List.finRange 24 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+    15, 16, 17, 18, 19, 20, 21, 22, 23] := rfl
+
+/-- **The interactions of the `KECCAK` row circuit**, as `((channel name, message), multiplicity)`,
+in closed form: the state step and the bytecode read, then its twenty-four gated reads. -/
+theorem keccak_interactions (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
+    (hx : eval env x = r) :
+    (((keccakTable.main x).operations n).interactionValues env).map
+      (fun i ↦ ((i.channel.name, i.msg), i.mult)) =
+        (sendsOf r.pc r.fp ⟨g * r.pc, r.fp⟩ r.rbc r.entry []).map (·, 1) ++
+          gatedInteractions ((List.finRange 24).map (keccakGatedRead r)) := by
+  have hgate := eval_keccakGate env x
+  have haddr := eval_keccakAddr env x
+  have hlimb := eval_keccakLimb env x
+  rw [hx] at hgate haddr hlimb
+  subst hx
+  obtain ⟨out, inw, lin, pc, fp, fword, os, o9, oout, cnt, rbc⟩ := x
+  simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakRead, memReadIf,
+    bytecodeRead, AbstractInteraction.eval, Vector.toArray_map, regs_toArray,
+    memMsg_toArray, bytecodeMsg_toArray, hgate, haddr, hlimb,
+    -BitVec.reduceNeg]
+  simp only [finRange_24, sendsOf, KeccakRow.entry, gatedInteractions, keccakGatedRead, memMsgOf,
+    bcMsgOf, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.map_cons, List.map_nil,
+    List.cons_append, List.nil_append, gatedCount, Fin.getElem_fin, Vector.getElem_mk,
+    List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ, Vector.getElem_map]
+  rfl
+
+/-- The sends of the `KECCAK` row circuit, in closed form. -/
+theorem keccak_sends_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ) (r : KeccakRow K)
+    (hx : eval env x = r) :
+    (((keccakTable.main x).operations n).interactionValues env).map
+      (fun i ↦ (i.channel.name, i.msg)) =
+        sendsOf r.pc r.fp ⟨g * r.pc, r.fp⟩ r.rbc r.entry [] ++
+          gatedSends ((List.finRange 24).map (keccakGatedRead r)) := by
+  have h := congrArg (List.map Prod.fst) (keccak_interactions x env n r hx)
+  rw [List.map_map, List.map_append, gatedInteractions_map_fst, List.map_map] at h
+  exact h.trans (congrArg (· ++ _) (List.map_id _))
 
 /-- The memory block's sends are those of `memTable`'s main at the row variable. -/
 theorem rowSends_memComponent (κ : ℕ) (env : Environment K) :

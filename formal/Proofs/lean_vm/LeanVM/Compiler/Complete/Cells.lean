@@ -43,9 +43,8 @@ def opCells : LOp → List Cell
   | .deref o1 _ o3 => [o1, o3]
   | .jump oc od of => [oc, od, of]
   | .slot x _ dst => [x, dst]
-  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
-      [m0, m1, m2, m3, b8] ++ (List.range 4).map (tail + ·) ++ (List.range 4).map (cap + ·) ++
-        (List.range 2).map (x0 + ·) ++ (List.range 2).map (x1 + ·) ++
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f =>
+      [o0, o1, o2, o3, o4, o5, o6, o7, o8] ++ (List.range 3).map (o9 + ·) ++
         (List.range (keccakOutCount f)).map (out + ·)
 
 /-- The cell a place is read from. -/

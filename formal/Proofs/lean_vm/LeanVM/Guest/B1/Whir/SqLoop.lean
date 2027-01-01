@@ -22,7 +22,7 @@ import Mathlib.Tactic.Ring
 # The squeeze loop
 
 At `x = g^j`, the iteration loads the sponge's pointer from the squeeze run's row `sqz·x`, squeezes
-from the five words loaded through it with nothing waiting (`SqStep`), stores the pointer to the
+from the four words loaded through it with nothing waiting (`SqStep`), stores the pointer to the
 output after it, and decodes the challenge's positions and their windows into the records at
 `queries·x^(192/depth)` (`decode_query_windows`, reading the window table `tabs`). `SqIter` is that
 meaning; `sqLoop_sound`: from the loop's relation, it holds at every iteration; `sqChain`: the
@@ -39,7 +39,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.V
 
 variable {P : Program} {rd : Reader}
 
-/-- **One squeeze through a pointer**: from the five words `ws` loaded through `p`, nothing
+/-- **One squeeze through a pointer**: from the four words `ws` loaded through `p`, nothing
 waiting, the permutation whose run `q` points to, its challenge `ch`. -/
 def SqStep (rd : Reader) (p q ch : E) : Prop :=
   ∃ ws, CapAt rd p ws ∧ StateAt rd q (Fs.ofWords ws).perm ∧ ch = challengeOf (Fs.ofWords ws).perm
@@ -75,16 +75,16 @@ def SqIter (rd : Reader) (d cd : ℕ) (sqz queries tabs x : E) : Prop :=
     MeaningDecodeQueryWindows d cd rd [ch, queries * x ^ (192 / d), tabs] []
 
 /-- The value of the records' pointer, where the loop's tail starts one on. -/
-def sqLoopE (lv : OsLv) : ℕ := 34 + osPowLen (192 / lv.depth)
+def sqLoopE (lv : OsLv) : ℕ := 31 + osPowLen (192 / lv.depth)
 
 /-- The squeeze loop's body before its tail. -/
 def sqLoopA (lv : OsLv) : List Stmt :=
-  let pw := osPowSteps 0 (osPowDigits (192 / lv.depth)) 0 34
-  [osMul 5 2 0, osLd 6 5 0] ⧺ stLoadT (.n 6) 7 ⧺ padRunT 12 ⧺
-    [osPerm 0 [] 13 7 17, osCst 30 ySqW, osMul 31 30 18, osAdd 32 17 31, addrT 33 (osRun 17 13),
-      osLd 33 5 1] ⧺
+  let pw := osPowSteps 0 (osPowDigits (192 / lv.depth)) 0 31
+  [osMul 5 2 0, osLd 6 5 0] ⧺ stLoadT (.n 6) 7 ⧺ padRunT 11 ⧺
+    [osPerm 0 [] 12 7 15, osCst 27 ySqW, osMul 28 27 16, osAdd 29 15 28, addrT 30 (osRun 15 12),
+      osLd 30 5 1] ⧺
     pw.1 ⧺ [osMul (sqLoopE lv) 3 pw.2] ⧺
-    [.call (dqwName lv.depth lv.capDepth) [.n 32, .n (sqLoopE lv), .n 4] []]
+    [.call (dqwName lv.depth lv.capDepth) [.n 29, .n (sqLoopE lv), .n 4] []]
 
 theorem sqLoopBody_split (lv : OsLv) (name : FnId) :
     sqLoopBody lv name = (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ⧺
@@ -125,21 +125,21 @@ theorem sqLoop_step (lv : OsLv) (hpw : digitsVal (osPowDigits (192 / lv.depth)) 
     holds_add, osMul, osLd, osCst, osAdd] at h56 hK3 hmul
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil] at hdc
   obtain ⟨m5, l6⟩ := h56
-  obtain ⟨hK, c30, m31, a32, hAd, l12⟩ := hK3
-  have hz : PadRunOk σ 12 := osPad_ok (pad := none) (k := 12) (fun _ h ↦ by cases h) hpd
+  obtain ⟨hK, c27, m28, a29, hAd, l12⟩ := hK3
+  have hz : PadRunOk σ 11 := osPad_ok (pad := none) (k := 11) (fun _ h ↦ by cases h) hpd
   have rK := osPerm_loaded (ps := []) rfl (by simp) rfl (by simp [pendCells]) hz (by omega) hK
-  have hcz := osPerm_cap_limb2 (k := 0) (xs := []) (by decide) rfl (padRunOk_zeros hz (by omega)) hK
-  have hstep : SqStep rd (σ (.n 6)) (σ (.n 33)) (σ (.n 32)) :=
+  have hcz := osPerm_capCells (k := 0) (xs := []) (by decide) rfl hK
+  have hstep : SqStep rd (σ (.n 6)) (σ (.n 30)) (σ (.n 29)) :=
     ⟨_, stLoadT_capAt hst hcz, addrT_stateAt (by simp [osRun]) hAd rK,
-      challengeT_value (s0 := .n 17) (s1 := .n 18) (b := 30) ⟨c30, m31, a32⟩
+      challengeT_value (s0 := .n 15) (s1 := .n 16) (b := 27) ⟨c27, m28, a29⟩
         (by simpa [Fs.ofWords] using runOf_osRun rK 0 (by omega))
         (by simpa [Fs.ofWords] using runOf_osRun rK 1 (by omega))⟩
   have hrow : σ (.n 5) = sqz * x := by rw [m5, h0, h2, mul_comm]
-  have hpwv := osPowSteps_val (C := P.Rel rd) (σ := σ) 0 (osPowDigits (192 / lv.depth)) 0 34
+  have hpwv := osPowSteps_val (C := P.Rel rd) (σ := σ) 0 (osPowDigits (192 / lv.depth)) 0 31
     1 (by rw [pow_one]) hpw1
   rw [hpw, h0] at hpwv
   rw [hpwv, h3] at hmul
-  refine ⟨⟨σ (.n 6), σ (.n 32), σ (.n 33), hrow ▸ l6, hstep, hrow ▸ l12, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨σ (.n 6), σ (.n 29), σ (.n 30), hrow ▸ l6, hstep, hrow ▸ l12, ?_⟩, ?_, ?_⟩
   · have := hdec _ _ (by simpa [h4] using hwt) hdc
     simpa [hmul, h4] using this
   · rw [t2, h0, h1]

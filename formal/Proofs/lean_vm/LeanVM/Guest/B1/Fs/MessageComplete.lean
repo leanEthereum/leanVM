@@ -26,8 +26,8 @@ nonce.
 
 `vc` computes each deployed function's condition with each permutation's output run named
 (`KeccakWrites`, as for `squeeze_point_from`): word by word, the load, the hinted top limb, the
-store, each block's permutation (`OmPerm`, the first over the five words loaded through `fs0`, the
-next over `runCap` of the run before it, its read cells `KECCAK` cells), then the nonce's, then
+store, each block's permutation (`OmPerm`, the first over the four words loaded through `fs0`, the
+next over `runCap` of the run before it, its read cells as layout `0` says), then the nonce's, then
 `challenge_lanes` and the returned run. `OmW` is that condition from word `p`, the block `blk`
 waiting (words with their hints), `rem` words left and the source `src` (`none`, or the run
 before), which the kernel compares with the computed one (`kernel_rfl`); `omPerm_iff` reads a
@@ -39,25 +39,26 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
 /-- A permutation of the rate words `rate` from the source `src`, as `vc` writes it: from `none`,
-over the five words loaded through `fs0`; from `some ys`, over `runCap ys`; its thirteen words
-`KECCAK` cells; `k` of its output run. -/
+over the four words loaded through `fs0`; from `some ys`, over `runCap ys`; its twelve words as
+layout `0` says; `k` of its output run. -/
 private def OmPerm (rd : Reader) (fs0 : E) (rate : List E) (src : Option (List E)) (k : List E → Prop) :
     Prop :=
   match src with
   | none => ∃ w0, LoadHolds rd fs0 8 w0 ∧ ∃ w1, LoadHolds rd fs0 9 w1 ∧ ∃ w2, LoadHolds rd fs0 10 w2 ∧
-      ∃ w3, LoadHolds rd fs0 11 w3 ∧ ∃ w4, LoadHolds rd fs0 12 w4 ∧
-      topsZero (rate ++ [w0, w1, w2, w3, w4]) (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
-        KeccakWrites fsFlags (keccakF1600 (stateOfCells (cells13 (rate ++ [w0, w1, w2, w3, w4])) false))
-          [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ∧
-        k [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12])
-  | some ys => topsZero (rate ++ runCap ys) (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12,
-      KeccakWrites fsFlags (keccakF1600 (stateOfCells (cells13 (rate ++ runCap ys)) false))
-        [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ∧
-      k [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12])
+      ∃ w3, LoadHolds rd fs0 11 w3 ∧
+      reads0 rate [w0, w1, w2, w3] (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11,
+        KeccakWrites fsFlags (keccakF1600 (stateOfCells (cellsOf (rate ++ [w0, w1, w2, w3])) false))
+          [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11] ∧
+        k [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11])
+  | some ys => reads0 rate (runCap ys) (∃ y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11,
+      KeccakWrites fsFlags (keccakF1600 (stateOfCells (cellsOf (rate ++ runCap ys)) false))
+        [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11] ∧
+      k [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11])
 
 /-- **A permutation of up to four scalars packed on hinted top limbs** from a source: the hints are
 the scalars' top limbs, and it is `Fs.perm` of the sponge it continues with them waiting, its run
@@ -71,40 +72,29 @@ private theorem omPerm_iff {rd : Reader} {fs0 : E} {qs : List (E × E × ℕ)} (
   subst hs hm
   have hz : ∀ w ∈ List.replicate (8 - 2 * qs.length) (0 : E), w.limb 2 = 0 := fun w hw ↦ by
     rw [List.eq_of_mem_replicate hw]; exact limb_zero 2
-  have hrate : ∀ (ws : List E), (∀ w ∈ packCells qs ++ List.replicate (8 - 2 * qs.length) 0 ++ ws,
-      w.limb 2 = 0) ↔ (∀ q ∈ qs, q.2.1 = ofK (q.1.limb 2)) ∧ ∀ w ∈ ws, w.limb 2 = 0 := fun ws ↦ by
-    simp only [List.mem_append, or_imp, forall_and, packCells_iff hk]
-    exact ⟨fun h ↦ ⟨h.1.1, h.2⟩, fun h ↦ ⟨⟨h.1, hz⟩, h.2⟩⟩
+  have hrate : (∀ w ∈ packCells qs ++ List.replicate (8 - 2 * qs.length) 0, w.limb 2 = 0) ↔
+      ∀ q ∈ qs, q.2.1 = ofK (q.1.limb 2) := by
+    rw [List.forall_mem_append, packCells_iff hk, and_iff_left hz]
   have hrt : (∀ q ∈ qs, q.2.1 = ofK (q.1.limb 2)) →
       packCells qs ++ List.replicate (8 - 2 * qs.length) 0 = rateOf (packPend qs) := fun h ↦ by
     rw [packCells_honest h, rateOf_eq_cells _ (by simpa [packPend] using hl), packPend, List.length_map]
   cases st with
   | none =>
-    simp only [Option.map_none, OmPerm, StartOf, capAt_iff, kw_exists, topsZero_iff, hrate,
-      List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+    simp only [Option.map_none, OmPerm, StartOf, capAt_iff, kw_exists, reads0_iff, hrate]
     constructor
-    · rintro ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, ⟨hq, t0, t1, t2, t3, t4⟩, hk'⟩
-      refine ⟨hq, [w0, w1, w2, w3, w4], ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4⟩, ?_⟩
+    · rintro ⟨w0, h0, w1, h1, w2, h2, w3, h3, hq, hc, hk'⟩
+      refine ⟨hq, [w0, w1, w2, w3], ⟨w0, w1, w2, w3, rfl, h0, h1, h2, h3, hc⟩, ?_⟩
       rw [← permOf_ofCap, ← hrt hq]
       exact hk'
-    · rintro ⟨hq, _, ⟨w0, w1, w2, w3, w4, rfl, h0, h1, h2, h3, h4, t0, t1, t2, t3, t4⟩, hk'⟩
+    · rintro ⟨hq, _, ⟨w0, w1, w2, w3, rfl, h0, h1, h2, h3, hc⟩, hk'⟩
       rw [← permOf_ofCap, ← hrt hq] at hk'
-      exact ⟨w0, h0, w1, h1, w2, h2, w3, h3, w4, h4, ⟨hq, t0, t1, t2, t3, t4⟩, hk'⟩
+      exact ⟨w0, h0, w1, h1, w2, h2, w3, h3, hq, hc, hk'⟩
   | some S =>
-    simp only [Option.map_some, OmPerm, StartOf, kw_exists, topsZero_iff, hrate]
-    have hc : ∀ w ∈ runCap (cellsList S), w.limb 2 = 0 := by
-      simp only [runCap, cellsList, List.getD_cons_succ, List.getD_cons_zero, List.mem_cons,
-        List.not_mem_nil, or_false]
-      rintro w (rfl | rfl | rfl | rfl | rfl) <;> rfl
-    constructor
-    · rintro ⟨⟨hq, -⟩, hk'⟩
-      refine ⟨hq, ?_⟩
-      rw [← permOf_carried, ← hrt hq]
-      exact hk'
-    · rintro ⟨hq, hk'⟩
-      refine ⟨⟨hq, hc⟩, ?_⟩
-      rw [← permOf_carried, ← hrt hq] at hk'
-      exact hk'
+    simp only [Option.map_some, OmPerm, StartOf, kw_exists, reads0_iff, hrate]
+    rw [and_iff_right (show CapHolds (runCap (cellsList S)) from capHolds_capOf S)]
+    refine and_congr_right fun hq ↦ ?_
+    rw [← permOf_carried, ← hrt hq]
+    rfl
 
 /-- The returned words: `challenge_lanes` on the run `ys` (its challenge, and the high limb derived
 from the hinted `lo`), the pointer `x`, the cursor past word `q - 1`. -/
@@ -121,7 +111,7 @@ private def OmNonce (rd : Reader) (fs0 cur : E) (rets : List E) (p : ℕ) (blk :
   ∃ nn, LoadHolds rd cur p nn ∧ ∃ ln, IsInK ln ∧ IsInK ln ∧
     OmPerm rd fs0 (packCells (obs blk ++ [(nn, ln, 4)]) ++ List.replicate (8 - 2 * (blk.length + 1)) 0)
       src fun ys ↦ ∃ lo, IsInK lo ∧ IsInK ((ys.getD 1 0 + lo) * y⁻¹) ∧
-      ∃ x, IsInK x ∧ (∀ j < 13, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w → w = ys.getD j 0) ∧
+      ∃ x, IsInK x ∧ (∀ j < 12, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w → w = ys.getD j 0) ∧
         omRetsW ys lo x cur (p + 1) = rets
 
 /-- `opening_message`'s condition from word `p`, the block `blk` waiting (words with their hinted
@@ -188,12 +178,12 @@ private theorem obs_isInK {blk : List (E × E)} (hk : ∀ q ∈ blk, IsInK q.2) 
 /-- The returned values on a state's run are `challenge_lanes`' and the pointer's. -/
 private theorem omRet_iff (rd : Reader) (cur : E) (rets : List E) (q : ℕ) (S : KeccakState) :
     (∃ lo, IsInK lo ∧ IsInK (((cellsList S).getD 1 0 + lo) * y⁻¹) ∧
-      ∃ x, IsInK x ∧ (∀ j < 13, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w →
+      ∃ x, IsInK x ∧ (∀ j < 12, ∀ w : E, rd (x.limb 0 * addressOfIndex j) = some w →
         w = (cellsList S).getD j 0) ∧ omRetsW (cellsList S) lo x cur q = rets) ↔
       RetRun rd S fun x ↦ [challengeOf S, powLane S, x, cur * word (2 ^ q) 0] = rets := by
-  have hz : ((cellsList S).getD 1 0).limb 2 = 0 := cellsOfState_limb2 S false 1
+  have hz : ((cellsList S).getD 1 0).limb 2 = 0 := cellsOfState_limb2 S false (c := 1) (by decide)
   simp only [omRetsW]
-  rw [challengeLanes_vc hz (fun hi ↦ ∃ x, IsInK x ∧ (∀ j < 13, ∀ w : E,
+  rw [challengeLanes_vc hz (fun hi ↦ ∃ x, IsInK x ∧ (∀ j < 12, ∀ w : E,
     rd (x.limb 0 * addressOfIndex j) = some w → w = (cellsList S).getD j 0) ∧
       [(cellsList S).getD 0 0 + y * y * (cellsList S).getD 1 0, hi, x, cur * word (2 ^ q) 0] = rets),
     RetRun, Keccak.challengeOf_cells, powLane_eq]
@@ -374,7 +364,7 @@ private theorem om_holds_2 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_nth (n := omName (2, 1)) (j := idx% «opening_message__L2_L1»)
     (f := fn% «opening_message__L2_L1») (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
+    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_0] <;>
     first | exact om_iff 2 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_4 (rd : Reader) (args rets : List E) :
@@ -382,7 +372,7 @@ private theorem om_holds_4 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_nth (n := omName (4, 1)) (j := idx% «opening_message__L4_L1»)
     (f := Fn.«opening_message__L4_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
+    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_0] <;>
     first | exact om_iff 4 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_8 (rd : Reader) (args rets : List E) :
@@ -390,7 +380,7 @@ private theorem om_holds_8 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_nth (n := omName (8, 1)) (j := idx% «opening_message__L8_L1»)
     (f := Fn.«opening_message__L8_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
+    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_0] <;>
     first | exact om_iff 8 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_16 (rd : Reader) (args rets : List E) :
@@ -398,7 +388,7 @@ private theorem om_holds_16 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_nth (n := omName (16, 1)) (j := idx% «opening_message__L16_L1»)
     (f := Fn.«opening_message__L16_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
+    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_0] <;>
     first | exact om_iff 16 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem om_holds_32 (rd : Reader) (args rets : List E) :
@@ -406,7 +396,7 @@ private theorem om_holds_32 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_nth (n := omName (32, 1)) (j := idx% «opening_message__L32_L1»)
     (f := Fn.«opening_message__L32_L1».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨cur, _ | ⟨out, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_all] <;>
+    vc [word_zero, word_one, word_y_sq, word_y_inv, -keccakWrites_0] <;>
     first | exact om_iff 32 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- `opening_message__L{n}_L{nonce}`'s core IR is its meaning, for every deployed message. -/

@@ -41,6 +41,15 @@ internal sealed class LeanpcsCommittedHandle() : SafeHandleZeroOrMinusOneIsInval
     }
 }
 
+internal sealed class BlobMatrixHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
+{
+    protected override bool ReleaseHandle()
+    {
+        Native.BlobMatrixDestroy(handle);
+        return true;
+    }
+}
+
 internal sealed class AggregateHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
 {
     protected override bool ReleaseHandle()

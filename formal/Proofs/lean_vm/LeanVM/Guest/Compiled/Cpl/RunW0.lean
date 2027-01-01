@@ -287,8 +287,7 @@ theorem guest_run_hyps_W0 :
           ((deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval (work s w)) ∧
         SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w) ∧
         T.Every (ExactAt coreProgram M.read) ∧
-        T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop) ∧
-        T.Every (Memory.DeadSlot Memory.deadList) :=
+        T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop) :=
   Budget.guest_run_hyps guest_world
 
 /-- **`W0`'s budget of the re-chosen run is the deployed count of the run.** -/
@@ -299,8 +298,8 @@ theorem progCost_reT_W0 (T : Tree) (ν : ℕ → FnId → Val → V → E) (op :
 /-- **`W0`'s budget of the re-chosen run is within `maxSteps`**, within a committed size of `2^32`. -/
 theorem steps_le_maxSteps_W0 {b : End.Budget} {u : End.Work} {T : Tree} (hb : b.size u ≤ 2 ^ 32)
     (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u) (ν : ℕ → FnId → Val → V → E) :
-    W0.progCost keyedG (Complete.reT W0 T ν) .xor + W0.progCost keyedG (Complete.reT W0 T ν) .mulNative +
-      W0.progCost keyedG (Complete.reT W0 T ν) .setConstant +
+    W0.progCost keyedG (Complete.reT W0 T ν) .xor + W0.progCost keyedG (Complete.reT W0 T ν) .gfmul +
+      W0.progCost keyedG (Complete.reT W0 T ν) .set +
       W0.progCost keyedG (Complete.reT W0 T ν) .deref + W0.progCost keyedG (Complete.reT W0 T ν) .jump +
       W0.progCost keyedG (Complete.reT W0 T ν) .keccak + W0.slots.early ≤ LeanVM.Prover.Exec.maxSteps :=
   Budget.steps_le_maxSteps W0_core fnCost_eq slots_early hb hc ν

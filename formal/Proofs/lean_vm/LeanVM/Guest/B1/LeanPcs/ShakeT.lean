@@ -91,39 +91,34 @@ def partBits (a : ℕ) : ℕ := a - (2 ^ partLevels a - 2)
 /-! ## A level -/
 
 /-- The first value of level `r`, its sibling's first cell: after the node's loads and the levels
-before, a level `21` values and one more at bit `1`, level `0` five more for the padding run. -/
+before, a level `18` values and two more at bit `1`, level `0` four more for the padding run. -/
 def shC : ℕ → ℕ → ℕ
   | _, 0 => 4
-  | k, r + 1 => shC k r + 21 + k / 2 ^ r % 2 + (if r = 0 then 5 else 0)
+  | k, r + 1 => shC k r + 18 + 2 * (k / 2 ^ r % 2) + (if r = 0 then 4 else 0)
 
-/-- The first of the thirteen cells level `r`'s `KECCAK` writes. -/
-def shO (k r : ℕ) : ℕ := shC k (r + 1) - 13
+/-- The first of the twelve cells level `r`'s `KECCAK` writes. -/
+def shO (k r : ℕ) : ℕ := shC k (r + 1) - 12
 
 /-- Cell `j` of the node entering level `r`: the loaded cells, or the state the level before
 wrote. -/
 def shNode (k r j : ℕ) : ℕ := if r = 0 then 1 + j else shO k (r - 1) + j
 
 /-- The padding run's first value, after level `0`'s own. -/
-def shPr (k : ℕ) : ℕ := 12 + k % 2
+def shPr (k : ℕ) : ℕ := 10 + 2 * (k % 2)
 
-/-- The levels before `r` at bit `0`. -/
-def shZ : ℕ → ℕ → ℕ
-  | _, 0 => 0
-  | k, r + 1 => shZ k r + (1 - k / 2 ^ r % 2)
-
-/-- The cells level `r`'s `KECCAK` reads: the block's nine, the zero capacity and value slots. -/
+/-- The cells level `r`'s `KECCAK` reads: the block's nine and the zero capacity. -/
 def shIns (k r : ℕ) : List V :=
   let c := shC k r
   (if k / 2 ^ r % 2 = 0 then
       [V.n (shNode k r 0), .n (shNode k r 1), .n (shNode k r 2), .n c, .n (c + 2), .n (c + 4),
-        .n (c + 5), .n (c + 6), .n (c + 7)]
+        .n (shPr k + 1), .n (shPr k + 1), .n (c + 5)]
     else
-      [V.n c, .n (c + 2), .n (c + 7), .n (shNode k r 1), .n (c + 3), .n (c + 4), .n (c + 5),
-        .n (c + 6), .n (c + 8)]) ++
-    [.n (shPr k + 1), .n (shPr k + 2), .n (shPr k + 3), .n (shPr k + 4)] ++ oqZeroSlots (shPr k)
+      [V.n c, .n (c + 2), .n (c + 5), .n (shNode k r 1), .n (shNode k r 2), .n (c + 6),
+        .n (shPr k + 1), .n (shPr k + 1), .n (c + 7)]) ++
+    [.n (shPr k + 1), .n (shPr k + 2), .n (shPr k + 3)]
 
 /-- The cells level `r`'s `KECCAK` writes. -/
-def shOuts (k r : ℕ) : List V := (List.range 13).map fun j ↦ V.n (shO k r + j)
+def shOuts (k r : ℕ) : List V := (List.range 12).map fun j ↦ V.n (shO k r + j)
 
 /-- Level `r`'s statements before its `KECCAK`: the sibling hinted, its middle cell in `K`, and
 the cells the block reads beside the node's and the sibling's. -/
@@ -133,13 +128,11 @@ def shPrepT (k r : ℕ) : List Stmt :=
     .atom (.assertInK (.n (c + 1)) (.n (c + 1)))] ⧺
   (if k / 2 ^ r % 2 = 0 then
     [.atom (.const (.n (c + 3)) (word 0 31)), .atom (.add (.n (c + 4)) (.n (c + 1)) (.n (c + 3))),
-      .atom (.const (.n (c + 5)) (word 0 0)), .atom (.const (.n (c + 6)) (word 0 0)),
-      .atom (.const (.n (c + 7)) (word 0 (2 ^ 63)))]
+      .atom (.const (.n (c + 5)) (word 0 (2 ^ 63)))]
   else
-    [.atom (.copy (.n (c + 3)) (.n (shNode k r 2))), .atom (.const (.n (c + 4)) (word 31 0)),
-      .atom (.const (.n (c + 5)) (word 0 0)), .atom (.const (.n (c + 6)) (word 0 0)),
-      .atom (.add (.n (c + 7)) (.n (c + 1)) (.n (shNode k r 0))),
-      .atom (.const (.n (c + 8)) (word (2 ^ 63) 0))])
+    [.atom (.const (.n (c + 3)) (word 0 1)), .atom (.mul (.n (c + 4)) (.n (shNode k r 0)) (.n (c + 3))),
+      .atom (.add (.n (c + 5)) (.n (c + 1)) (.n (c + 4))), .atom (.const (.n (c + 6)) (word 31 0)),
+      .atom (.const (.n (c + 7)) (word (2 ^ 63) 0))])
 
 /-- Level `r`'s `KECCAK`. -/
 def shKeccak (k r : ℕ) : Atom :=
@@ -155,26 +148,24 @@ def shLevelT (k r : ℕ) : List Stmt :=
 def shA (k levels : ℕ) : ℕ := shC k levels
 
 /-- Cell `i` of the run: block `r = i / LEAN_PCS_BLK` holds the node entering level `r`, the rest of
-the state it lies in, the level's sibling and the four cells after it; the block after the last
-level's the state above. A cell no statement writes is a value numbered after the address. -/
+the state it lies in and the level's sibling; the block after the last level's the state above. A cell
+no statement writes is a value numbered after the address. -/
 def shRunCell (k levels i : ℕ) : V :=
   let A := shA k levels
-  let r := i / 20
-  let j := i % 20
+  let r := i / 15
+  let j := i % 15
   if r < levels then
-    if j < 3 then .n (shNode k r j)
-    else if j < 13 then (if r = 0 then .n (A + j - 2) else .n (shNode k r j))
-    else if j < 16 ∨ k / 2 ^ r % 2 = 1 then .n (shC k r + (j - 13))
-    else if j = 19 then .n (A + 11 + shZ k r)
-    else .n (shC k r + (j - 12))
-  else if i < 20 * levels + 13 then .n (shNode k levels (i - 20 * levels))
-  else .n (A + 11 + shZ k levels + (i - (20 * levels + 13)))
+    if 12 ≤ j then .n (shC k r + (j - 12))
+    else if r = 0 ∧ 3 ≤ j then .n (A + j - 2)
+    else .n (shNode k r j)
+  else if i < 15 * levels + 12 then .n (shNode k levels (i - 15 * levels))
+  else .n (A + 10 + (i - (15 * levels + 12)))
 
 /-- The run's cells, `LEAN_PCS_RUN` of them. -/
-def shRun (k levels : ℕ) : List V := (List.range 133).map (shRunCell k levels)
+def shRun (k levels : ℕ) : List V := (List.range 102).map (shRunCell k levels)
 
 /-- The returned value: after the address and the run's unwritten cells. -/
-def shRet (k levels : ℕ) : ℕ := shA k levels + 11 + shZ k levels + (120 - 20 * levels)
+def shRet (k levels : ℕ) : ℕ := shA k levels + 10 + (90 - 15 * levels)
 
 /-- The body's atoms: the node's loads, the levels, the run's address and its copy. -/
 def shakeLevelsA (k levels : ℕ) : List Stmt :=

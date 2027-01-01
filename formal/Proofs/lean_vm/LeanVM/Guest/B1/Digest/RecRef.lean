@@ -1,12 +1,12 @@
 /-
   LeanVM.Guest.B1.Digest.RecRef
 
-  A chain record: the thirteen cells of a sponge state in memory, as commands and as a meaning.
+  A chain record: the twelve cells of a sponge state in memory, as commands and as a meaning.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChainRef
+public import LeanVM.Guest.B1.Digest.Chain
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 public import LeanVM.Guest.Ref.Link
 import Mathlib.Data.List.GetD
@@ -18,8 +18,8 @@ A claim list's hash carries its sponge state between frames through heap records
 `KECCAK_STATE` cells, from the zero state (`zero_state`): a frame reads the record before it
 (`state=st[0:KECCAK_STATE]`), and writes the state its last block wrote into the next one.
 
-* `RecAt rd p ws`: the record at `p` holds the thirteen words `ws`;
-* `zeroRec`: the zero state's thirteen words, which `zero_state` writes (`zeroLoads`);
+* `RecAt rd p ws`: the record at `p` holds the twelve words `ws`;
+* `zeroRec`: the zero state's twelve words, which `zero_state` writes (`zeroLoads`);
 * `RecState rd p S`: the record at `p` holds the cells of the state `S` (`stateCells`);
 * `recLoads st p o`: the record's cells read from offset `o` into the names `st c` (or a written
   state's names stored there), `recTms st` those names; `recLoads_iff` is their meaning.
@@ -41,14 +41,14 @@ theorem RecAt.unique {rd : Reader} {p : E} {ws ws' : List E} (h : RecAt rd p ws)
     ws = ws' :=
   readsAt_unique h.2 h'.2 (h.1.trans h'.1.symm)
 
-/-- **The record at `p` holds the state `S`**: its cells in the even layout. -/
+/-- **The record at `p` holds the state `S`**: its cells in layout `0`. -/
 def RecState (rd : Reader) (p : E) (S : KeccakState) : Prop := RecAt rd p (stateCells S)
 
-/-- Thirteen words holding the state `S` are its cells. -/
+/-- Twelve words holding the state `S` are its cells. -/
 theorem InitR.eq_stateCells {ws : List E} {S : KeccakState} (hl : ws.length = keccakState)
     (h : InitR ws S) : ws = Digest.stateCells S := by
   refine List.ext_getElem (by rw [hl, length_stateCells]) fun i h1 h2 => ?_
-  have hi : i < 13 := by rw [length_stateCells] at h2; exact h2
+  have hi : i < 12 := by rw [length_stateCells] at h2; exact h2
   have := h ⟨i, hi⟩
   rw [List.getD_eq_getElem _ _ h1] at this
   rw [this]
@@ -60,10 +60,10 @@ theorem RecState.initR {rd : Reader} {p : E} {S : KeccakState} {ws : List E} (hS
   rw [h.unique hS]
   exact InitR.stateCells S
 
-/-- The zero state's thirteen words. -/
+/-- The zero state's twelve words. -/
 abbrev zeroRec : List E := List.replicate keccakState 0
 
-/-- Thirteen zero words hold the zero state. -/
+/-- Twelve zero words hold the zero state. -/
 theorem InitR.zeroRec : InitR zeroRec zeroState := fun c => by
   rw [cellsOfState_zero]
   simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate, show c.val < keccakState from c.isLt,
@@ -71,7 +71,7 @@ theorem InitR.zeroRec : InitR zeroRec zeroState := fun c => by
 
 variable {X : Type} {rd : Reader}
 
-/-- The thirteen names `st c` of a state. -/
+/-- The twelve names `st c` of a state. -/
 def recTms (st : ℕ → X) : List (Tm X) := (List.range keccakState).map fun c => .v (st c)
 
 /-- A record's cells through `p` from offset `o`, as the names `st c`: read, or stored. -/

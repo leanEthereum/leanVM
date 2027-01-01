@@ -10,7 +10,6 @@ public import LeanVM.Core.Memory.SizeTotal
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
 import LeanVM.Guest.CoreMode.Fam.LoopCtr
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.CoreMode.Fam.PRef
@@ -30,6 +29,7 @@ import LeanVM.Guest.B1.KeccakGkr.PackChain
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 /-!
 # The pack rounds' cursors
@@ -39,16 +39,18 @@ remainder loop, its header names a frame `a` whose parameter `stream` (the layer
 counter is `g^j` below its bound `g^n`, `n < 32`, and its record `rounds·g^j` holds at `11` (`krCap`)
 the cursor `st·g^q` with room for its `S (n - j)` words (`S = stStep rem`, sixteen or two).
 
-`loopQ_all`: at every honest instance, by `Res.insts_down`, given `LayQ` at the layers (`LayQAll`). The loops' callers are the layer and the
-loop itself (`Res.termCallers_all`). The layer calls a loop only at its site (`lay_sites`), so the
-callee's header names the layer's frame and its arguments are the layer's: the counter `1`, the
-bound `step_g` or `rem_g`, the first record's cursor `47` words past the layer's (`layer_setup`), the
-remainder loop's record `16 (y / 8)` words further (`pack_cur`), and `LayQ` gives the room. A tail
-call keeps the header and steps the counter (`Res.loop_path`); the iteration's step moves the cursor
-(`stLoop_next`). The counter lies below the bound at every instance (`loop_ctr_lt`).
+`loopQ_all`: at every honest instance, by `Res.insts_down`, given `LayQ` at the layers (`LayQAll`). The loops' callers
+are the layer and the loop itself (`Res.termCallers_all`). The layer calls a loop only at its site (`lay_sites`), so the
+callee's header names the layer's frame and its arguments are the layer's: the counter `1`, the bound `step_g` or
+`rem_g`, the first record's cursor `47` words past the layer's (`layer_setup`), the remainder loop's record `16 (y / 8)`
+words further (`pack_cur`), and `LayQ` gives the room. A tail call keeps the header and steps the counter
+(`Res.loop_path`); the iteration's step moves the cursor (`stLoop_next`). The counter lies below the bound at every
+instance (`loop_ctr_lt`).
 -/
 
 namespace LeanVM.Guest.EndExec
+
+set_option guest.valFn "keccak_layer__L1"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub
@@ -66,8 +68,9 @@ def stStep (rem : Bool) : ℕ := if rem then 2 else 16
 
 /-- The loop's arguments at the layer's call, the layer's values from `o`. -/
 def stArgs (o : ℕ) (rem : Bool) : List V :=
-  if rem then [.n (o + 1028), .n (valf% «keccak_layer» "rem_g"), .n (o + 1017), .n (o + 1021), .n (o + 1025)]
-  else [.n (o + 1016), .n (valf% «keccak_layer» "step_g"), .n (o + 1010), .n (o + 1008), .n (o + 1009)]
+  if rem then [.n (o + v% "rem_one"), .n v% "rem_g", .n (o + v% "rem_rounds"), .n (o + v% "rem_prev"),
+      .n (o + v% "rem_point")]
+  else [.n (o + v% "pack_one"), .n v% "step_g", .n (o + v% "rounds"), .n (o + v% "prev_point"), .n (o + v% "points")]
 
 /-- The layer's calls of its loops: at their arguments, returning nothing. -/
 def laySiteP (first : ℕ) (g : FnId) (args rets : List V) : Bool :=
@@ -76,11 +79,11 @@ def laySiteP (first : ℕ) (g : FnId) (args rets : List V) : Bool :=
 /-- **A loop's cursor in the layer's stream.** -/
 def LoopQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ first < 2, ∀ rem, f = stLoop first rem →
-    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + valf% «keccak_layer» "stream") < maxCells ∧
+    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + v% "stream") < maxCells ∧
       σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j < n ∧ n < 32 ∧
       LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap
-        (refMem r.img (a + (argBase + valf% «keccak_layer» "stream")) * gen ^ q) ∧
+        (refMem r.img (a + (argBase + v% "stream")) * gen ^ q) ∧
       q + stStep rem * (n - j) ≤ 4096
 
 end
@@ -97,10 +100,10 @@ theorem stLoop_found {first : ℕ} (hf : first < 2) (rem : Bool) :
     ∃ fn, coreProgram.find? (stLoop first rem) = some fn ∧ fn.params = loopParams ∧ fn.loop = true ∧
       Res.endOfFn fn = some none ∧ Stmt.blockCallees (loopBody fn) = [] := by
   interval_cases first <;> cases rem
-  · exact ⟨_, find_pack8_458, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_packRem_459, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_pack8_456, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
-  · exact ⟨_, find_packRem_457, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_pack8_L0, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_packRem_L0, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_pack8_L1, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  · exact ⟨_, find_packRem_L1, rfl, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- A loop returns nothing. -/
 theorem stLoop_rets {first : ℕ} (hf : first < 2) (rem : Bool) {args rets : List E}
@@ -159,8 +162,8 @@ variable {r : PRef}
 theorem lay_loop {first : ℕ} (hf : first < 2) {fn : Fn} (h : coreProgram.find? (layerName first) = some fn) :
     fn.loop = false := by
   interval_cases first
-  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer265); decide +kernel
-  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer264); decide +kernel
+  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer_L0); decide +kernel
+  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer_L1); decide +kernel
 
 /-- **The layer calls its loops only at their sites.** -/
 theorem lay_sites {first : ℕ} (hf : first < 2) : Res.sitesB (laySiteP first) (layerT first) = true := by
@@ -173,18 +176,18 @@ theorem packSetupT_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (packSe
 eight-round loop's call, the remainder loop's record, the counters' `1`. -/
 theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kret : List E → Prop}
     {body : List Stmt} (hbd : body = layerT first) (h : Stmt.HoldsList C rd σ body False kret) :
-    LoadHolds rd (σ (.n (layOff first + 1010))) krCap (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 47) ∧
-      (1 + σ (.n (valf% «keccak_layer» "step_g")) ≠ 0 → C (packLoopName first) [1, σ (.n (valf% «keccak_layer» "step_g")), σ (.n (layOff first + 1010)),
-        σ (.n (layOff first + 1008)), σ (.n (layOff first + 1009))] []) ∧
-      σ (.n (layOff first + 1017)) = σ (.n (layOff first + 1010)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
-      σ (.n (layOff first + 1016)) = 1 ∧ σ (.n (layOff first + 1028)) = 1 := by
+    LoadHolds rd (σ (.n (layOff first + v% "rounds"))) krCap (σ (.n v% "cursor@1") * gen ^ 47) ∧
+      (1 + σ (.n v% "step_g") ≠ 0 → C (packLoopName first) [1, σ (.n v% "step_g"), σ (.n (layOff first + v% "rounds")),
+        σ (.n (layOff first + v% "prev_point")), σ (.n (layOff first + v% "points"))] []) ∧
+      σ (.n (layOff first + v% "rem_rounds")) = σ (.n (layOff first + v% "rounds")) * σ (.n v% "step_g") ∧
+      σ (.n (layOff first + v% "pack_one")) = 1 ∧ σ (.n (layOff first + v% "rem_one")) = 1 := by
   rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
   obtain ⟨ha, -⟩ := holdsList_mem (packSetupT_noRet hf) h
   obtain ⟨-, hrec0, -, -, hloopC, e792, -, -, -⟩ := packSetupT_holds h
-  have e791 := ha (.const (.n (layOff first + 1016)) (word 1 0)) (by simp [packSetupT])
-  have e803 := ha (.const (.n (layOff first + 1028)) (word 1 0)) (by simp [packSetupT])
+  have e791 := ha (.const (.n (layOff first + v% "pack_one")) (word 1 0)) (by simp [packSetupT])
+  have e803 := ha (.const (.n (layOff first + v% "rem_one")) (word 1 0)) (by simp [packSetupT])
   simp only [Atom.Holds] at e791 e803
   exact ⟨hrec0.2.1, hloopC, e792, by rw [e791, word_one], by rw [e803, word_one]⟩
 
@@ -211,11 +214,11 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
   rw [hpl] at hpar
   have hfs := hr.fs_pos
   -- the counter below the bound, at the callee
-  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + valf% «keccak_layer» "stream") < maxCells ∧
+  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + v% "stream") < maxCells ∧
       σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
       LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap
-        (refMem r.img (a + (argBase + valf% «keccak_layer» "stream")) * gen ^ q) ∧
+        (refMem r.img (a + (argBase + v% "stream")) * gen ^ q) ∧
       q + stStep rem * (n - j) ≤ 4096 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt (hfL ▸ hfl) hll hel hpl h4 (by omega)
@@ -243,7 +246,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     obtain ⟨hargs, hrets⟩ := hs
     have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2 (by rw [hloopL]; simp)
     -- the stream at the layer's frame, its parameter `10`
-    obtain ⟨hstLt, hstW⟩ := param_mem hr hI hIt hfI (k := valf% «keccak_layer» "stream") (by rw [hpL]; simp)
+    obtain ⟨hstLt, hstW⟩ := param_mem hr hI hIt hfI (k := v% "stream") (by rw [hpL]; simp)
     simp only [hpL, List.getElem_map, List.getElem_range] at hstW
     -- the layer's cursor and its setup
     obtain ⟨p, y, e7, hy, h9, h10, hroom⟩ := hLay r hr I hI _ σI bufsI kidsI hIt first hf rfl

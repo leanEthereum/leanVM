@@ -609,15 +609,13 @@ def placeAtom (a : Atom) : P Unit := do
   | .keccak ins outs flags =>
       let cs ← ins.mapM cellOf
       let los ← outs.mapM cellAt
-      let some out := los.head? | failP "a KECCAK with no output"
+      let some out := los.head? | failP "a KECCAK with no output (a number that is no layout)"
       let c := fun (i : Nat) => cs.getD i 0
-      -- The instruction reads the runs from `tail`, `cap`, `x0` and `x1` and writes the run from `out`.
-      if !(cs.length == 17 && consecutiveFrom (c 4) ((cs.drop 4).take 4) &&
-          consecutiveFrom (c 9) ((cs.drop 9).take 4) && consecutiveFrom (c 13) ((cs.drop 13).take 2) &&
-          consecutiveFrom (c 15) ((cs.drop 15).take 2) && consecutiveFrom out los &&
+      -- The instruction reads the run from `o9` and writes the run from `out`.
+      if !(cs.length == 12 && consecutiveFrom (c 9) (cs.drop 9) && consecutiveFrom out los &&
           los.length == keccakOutCount flags) then
         failP "a KECCAK whose cells are not its runs"
-      emitOp (.keccak (c 0) (c 1) (c 2) (c 3) (c 4) (c 8) (c 9) out (c 13) (c 15) flags)
+      emitOp (.keccak (c 0) (c 1) (c 2) (c 3) (c 4) (c 5) (c 6) (c 7) (c 8) (c 9) out flags)
   | .frameAddr p run =>
       if ← isLazy p .addr then
         -- `addr(run)`: the address stays symbolic.

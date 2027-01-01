@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.LeanPcs.Absorb
+public import LeanVM.Guest.B1.LeanPcs.HashExact
 public import LeanVM.Guest.B1.KeccakGkr.FlatGRBE
 public import LeanVM.Guest.B1.Digest.ClaimChainPlaced
 public import LeanVM.Guest.Budget.LeanPcsHashWords
@@ -51,16 +52,17 @@ section Tools
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **A function exact on every valid tree is complete by exact trees**, at words and an output
-fixed before the frame pointer. -/
+/-- **A function exact where `A` holds is complete by exact trees**, at words and an output fixed before the frame
+pointer, where a memory with those words has `A`. -/
 theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.toFBTE {κ : ℕ} {f : FnId} {Lin : Layout}
-    {args : List E} {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ} (he : ExactOk f)
+    {args : List E} {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ} {A : Reader → List E → Prop}
+    (he : ExactWhen f A) (hA : ∀ rd, MemL rd Lin → A rd args)
     (h : CompleteAtDTB fs cert κ f Lin args Out T B) :
     CompleteAtFBT fs cert κ f (fun _ ↦ Lin) args (fun _ ↦ Out) exT B := fun fp ↦
   let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm ↦
     let ⟨t, ht, _⟩ := hr rd hl hm
-    ⟨t, ht, every_exact_of_ok he ht.2.1 ht.1⟩⟩
+    ⟨t, ht, he rd t _ _ ht.2.1 ht.1 (hA rd (Main.memL_append.mp hm).2)⟩⟩
 
 /-- **A function without a witness hint, complete by exact trees, is complete by trees that pop
 nothing and are exact.** -/
@@ -167,10 +169,6 @@ theorem absorbLoop_pure :
     coreProgram.PureIn [fn_idx% «lean_pcs_absorb_loop0», fn_idx% «lean_pcs_absorb_pair»] :=
   Tables.pureIn_of_pureInB (by decide +kernel)
 
-/-- `lean_pcs_absorb`'s loop is exact on every valid tree. -/
-theorem absorbLoop_exactOk : ExactOk fn_idx% «lean_pcs_absorb_loop0» :=
-  .free (exactFreeG_of_callee (j := idx% «lean_pcs_absorb») (by decide +kernel))
-
 /-- **`lean_pcs_absorb`'s loop on the honest memory**: `17 p` cells with zero top limbs at `msg`,
 and a chain whose record `j ≤ p` holds the state after their first `2 j` blocks. -/
 theorem absorbLoop_rel {msg chain : E} {p : ℕ} {cells : List E} (hp0 : p ≠ 0) (hp : p < ordG)
@@ -207,7 +205,9 @@ theorem lean_pcs_absorb_loop_completeAt (κ : ℕ) {Lin : Layout} {msgE c p : �
     CompleteAtFBT Deployed.fs cert κ fn_idx% «lean_pcs_absorb_loop0» (fun _ ↦ Lin)
       [gen ^ 0, gen ^ p, gen ^ msgE, gen ^ c] (fun _ ↦ Returns []) exT
       (p * absorbIter + Deployed.fs fn_idx% «lean_pcs_absorb_loop0») :=
-  CompleteAtDTB.toFBTE absorbLoop_exactOk
+  CompleteAtDTB.toFBTE absorbLoop_exact
+    (fun rd hL ↦ ⟨0, p, Nat.pos_of_ne_zero hp0, rfl, rfl, fun j hj ↦
+      state8_of_recState (absorbChain_rec (hmem rd hL).2 (Nat.lt_succ_of_lt hj))⟩)
     (completeAt_of_rel_pureBat absorbLoop_pure List.mem_cons_self (fun rd hL ↦ by
       rw [pow_zero]
       exact absorbLoop_rel hp0 hp hl (hmem rd hL).1 htop fun j hj ↦

@@ -82,10 +82,10 @@ theorem terms_window (i : Nat) (hi : i < Data.allForms.length) :
 /-! ## The data's sizes -/
 
 set_option Elab.async false in
-theorem allForms_length : Data.allForms.length = 727 := by decide +kernel
+theorem allForms_length : Data.allForms.length = lit% formCount := by decide +kernel
 
 set_option Elab.async false in
-theorem terms_length : Data.terms.length = 1087 := by decide +kernel
+theorem terms_length : Data.terms.length = lit% termCount := by decide +kernel
 
 set_option Elab.async false in
 /-- Every monomial of the data has at most two columns, each fitting in its `u16` field. -/
@@ -106,8 +106,20 @@ theorem formStart_add_le (i : Nat) (hi : i < Data.allForms.length) :
     List.drop_eq_getElem_cons (by simpa using hi), List.sum_cons]
   simp [formStart, List.map_take]
 
+set_option Elab.async false in
+theorem forms_start_lt : (Data.forms.all fun s ↦ decide (s.start < lit% termCount)) = true := by
+  decide +kernel
+
+/-- Form `i`'s span starts at a term, though the form may be empty. -/
+theorem formStart_lt (i : Nat) (hi : i < Data.allForms.length) : formStart i < Data.terms.length := by
+  have h := List.all_eq_true.mp forms_start_lt _
+    (List.getElem_mem (show i < Data.forms.length by rw [length_forms]; exact hi))
+  rw [forms_getElem i hi] at h
+  rw [terms_length]
+  simpa only [decide_eq_true_eq] using h
+
 /-- The byte length of `FORMS`' spans. -/
-theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = 11632 := by
+theorem length_forms_bytes : (Data.forms.flatMap Span.bytes).length = lit% formSpansBytes := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     length_forms, allForms_length]
 

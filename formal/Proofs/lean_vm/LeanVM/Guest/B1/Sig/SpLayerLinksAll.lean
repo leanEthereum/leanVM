@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Sig.SpLayerLinks3
 public import LeanVM.Guest.B1.Sig.SpLayerLinks
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Sig.Segments
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -42,15 +43,6 @@ theorem sl_pieces : slMap.Pieces slKc spLayerRef.rets slK0 (cutAt slCuts Fn.«sp
   Map.pieces_of 10 _ _ _ (length_cutAt _ _) (length_cutAt _ _)
     (fun _ hi => (slPiece_parts (sl_piece hi)).1)
     (show slMap.body slKc _ _ _ = true from (slPieceLast_parts sl_piece_last).1)
-
-private theorem callsOk_flatten {C : CallRel} {rd : Reader} :
-    ∀ Q : List (List (Cmd LName)), (∀ i < Q.length, Cmd.noCalls (Q.getD i []) = true) →
-      Cmd.CallsOk C rd Q.flatten
-  | [], _ => trivial
-  | q :: Q, h => by
-    rw [List.flatten_cons, Cmd.callsOk_append]
-    exact ⟨Cmd.callsOk_of_noCalls q (by simpa using h 0 (by simp)),
-      callsOk_flatten Q fun i hi => by simpa using h (i + 1) (by simpa using hi)⟩
 
 /-- `spLayerRef` calls nothing. -/
 theorem sl_calls {C : CallRel} {rd : Reader} : Cmd.CallsOk C rd spLayerRef.body := by

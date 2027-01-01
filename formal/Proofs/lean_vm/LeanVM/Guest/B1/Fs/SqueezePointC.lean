@@ -16,7 +16,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `squeeze_point_from` and `opening_message`, placed
 
-Both bodies are straight, without a `HeapBuf`, their one frame run the last permutation's thirteen
+Both bodies are straight, without a `HeapBuf`, their one frame run the last permutation's twelve
 outputs, its pointer returned. Their relations are their meanings (`squeeze_point_from_holds`,
 `opening_message_holds`), which a memory holding the input state's run, the words they read and
 store and the output run satisfies, so `completeAtDTB_of_runLeafOk` places them.
@@ -31,9 +31,9 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- Each deployed `squeeze_point_from__L{i + 6}` is a straight leaf loading `point[0 .. i + 6)` and
-`fs0[0 .. 13)`, returning the run of its last permutation from `.n (16 (i + 4) + 13)`. -/
-theorem spf_ok : ∀ i < 27, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 13)] (16 * (i + 5) + 13)
-    (16 * (i + 4) + 13) (16 * (i + 5) + 14) 0 13 := by
+`fs0[0 .. 12)`, returning the run of its last permutation from `.n (15 (i + 4) + 11)`. -/
+theorem spf_ok : ∀ i < 27, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 12)] (15 * (i + 5) + 11)
+    (15 * (i + 4) + 11) (15 * (i + 5) + 12) 0 12 := by
   intro i hi
   interval_cases i
   · exact runLeafOk_of (coreProgram_find?_nth (n := spfName 6) (j := idx% «squeeze_point_from__L6»)
@@ -126,16 +126,16 @@ theorem squeeze_point_from_completeAt (fs : FnId → ℕ) (cert : FnId → V →
 
 /-- The pointer of `opening_message__L{n}_L1`'s returned run. -/
 def omRunP : ℕ → ℕ
-  | 2 => 66
-  | 4 => 93
-  | 8 => 142
-  | 16 => 240
-  | _ => 436
+  | 2 => 59
+  | 4 => 89
+  | 8 => 137
+  | 16 => 233
+  | _ => 425
 
 /-- Each deployed `opening_message__L{n}_L1` is a straight leaf loading the cursor below `n + 1`, the
 output below `n` and the input run, returning the run of its last permutation third. -/
-theorem om_ok : ∀ n, (n, 1) ∈ omDeployed → RunLeafOk (omName (n, 1)) [(1, n + 1), (2, n), (0, 13)] (omRunP n)
-    (omRunP n - 22) (omRunP n + 1) 2 13 := by
+theorem om_ok : ∀ n, (n, 1) ∈ omDeployed → RunLeafOk (omName (n, 1)) [(1, n + 1), (2, n), (0, 12)] (omRunP n)
+    (omRunP n - 21) (omRunP n + 1) 2 12 := by
   intro n hn
   simp only [omDeployed, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq, and_true] at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl

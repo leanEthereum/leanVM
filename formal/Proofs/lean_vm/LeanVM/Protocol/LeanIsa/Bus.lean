@@ -28,7 +28,7 @@ ensemble.
   message has more than fifteen coordinates.
 * `sideTuples_ne_consSep`: no tuple of a witness's bus has the constraints' separator.
 * `tuples_perm`: on a stack and a witness that agree, the instance's tuples of a side are the
-  witness's and the opcode tables' constraint tuples (`allConstraints`, §6 "Constraints",
+  witness's and the opcode tables' constraint tuples (`allConstraints`, §sec:omc "Constraints",
   `sec:constraints`).
 -/
 

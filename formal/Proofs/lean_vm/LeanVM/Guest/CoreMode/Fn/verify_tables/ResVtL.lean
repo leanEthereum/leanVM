@@ -45,6 +45,8 @@ own (`vt_zc_front`); a tail call keeps the header and the rest of the parameters
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -55,14 +57,15 @@ open LeanVM.Compiler (argBase)
 /-- **The rounds loop's cursor in `verify_tables`' stream.** -/
 def VtLQ (r : PRef) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_tables_loop0» σ bufs kids →
-    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + val% «verify_tables» "stream") < maxCells ∧
+    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + v% "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "xk")) = gen ^ j ∧
       σ (.n (val% «verify_tables_loop0» "bound")) = gen ^ n ∧ j < n ∧ n < 34 ∧
-      LoadHolds r.img.read (σ (.n (val% «verify_tables_loop0» "zc_rounds")) * σ (.n (val% «verify_tables_loop0» "xk")) ^ 3) 1
-        (refMem r.img (a + (argBase + val% «verify_tables» "stream")) * gen ^ q) ∧
+      LoadHolds r.img.read (σ (.n (val% «verify_tables_loop0» "zc_rounds")) *
+          σ (.n (val% «verify_tables_loop0» "xk")) ^ 3) 1
+        (refMem r.img (a + (argBase + v% "stream")) * gen ^ q) ∧
       q + 3 * (n - j) ≤ 4096
 
-def l10ArgsV : List V := [.n (val% «verify_tables» "s52#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+def l10ArgsV : List V := [.n v% "s52#2", .n v% "g_zc_n", .n v% "zc_rounds", .n v% "zc_rk", .n v% "zc_cprod"]
 
 end
 
@@ -73,7 +76,9 @@ public section
 theorem find_l10 : coreProgram.find? fn_idx% «verify_tables_loop0» = some fn% «verify_tables_loop0» :=
   coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl
 
-theorem l10_facts : (fn% «verify_tables_loop0»).params = .n (val% «verify_tables_loop0» "xk") :: .n (val% «verify_tables_loop0» "bound") :: [.n (val% «verify_tables_loop0» "zc_rounds"), .n (val% «verify_tables_loop0» "zc_rk"), .n (val% «verify_tables_loop0» "zc_cprod")] ∧
+theorem l10_facts : (fn% «verify_tables_loop0»).params = .n (val% «verify_tables_loop0» "xk") ::
+    .n (val% «verify_tables_loop0» "bound") :: [.n (val% «verify_tables_loop0» "zc_rounds"),
+    .n (val% «verify_tables_loop0» "zc_rk"), .n (val% «verify_tables_loop0» "zc_cprod")] ∧
     (fn% «verify_tables_loop0»).loop = true ∧ Res.endOfFn fn% «verify_tables_loop0» = some none ∧
     Stmt.blockCallees (loopBody fn% «verify_tables_loop0») = [] := by
   decide +kernel
@@ -98,15 +103,22 @@ theorem l10_next {x N rounds rkb cprod cur : E} {rets : List E} {j : ℕ}
     obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hpar
     rw [hb, Tables.l10Body, holdsList_append, holdsList_atoms Tables.l10_atoms] at hbody
     have A : ∀ a, Stmt.atom a ∈ Tables.l10Atoms → a.Holds rd σ := hbody.1
-    have m6 := A (.mul (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk")) (.n (val% «verify_tables_loop0» "xk"))) (by simp [Tables.l10Atoms])
-    have m7 := A (.mul (.n (val% «verify_tables_loop0» "rd~1")) (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk"))) (by simp [Tables.l10Atoms])
-    have m8 := A (.mul (.n (val% «verify_tables_loop0» "rd")) (.n (val% «verify_tables_loop0» "zc_rounds")) (.n (val% «verify_tables_loop0» "rd~1"))) (by simp [Tables.l10Atoms])
-    have l9 := A (.load (.n (val% «verify_tables_loop0» "s1#0")) (.n (val% «verify_tables_loop0» "rd")) 1) (by simp [Tables.l10Atoms])
+    have m6 := A (.mul (.n (val% «verify_tables_loop0» "rd~0")) (.n (val% «verify_tables_loop0» "xk"))
+        (.n (val% «verify_tables_loop0» "xk"))) (by simp [Tables.l10Atoms])
+    have m7 := A (.mul (.n (val% «verify_tables_loop0» "rd~1")) (.n (val% «verify_tables_loop0» "rd~0"))
+        (.n (val% «verify_tables_loop0» "xk"))) (by simp [Tables.l10Atoms])
+    have m8 := A (.mul (.n (val% «verify_tables_loop0» "rd")) (.n (val% «verify_tables_loop0» "zc_rounds"))
+        (.n (val% «verify_tables_loop0» "rd~1"))) (by simp [Tables.l10Atoms])
+    have l9 := A (.load (.n (val% «verify_tables_loop0» "s1#0")) (.n (val% «verify_tables_loop0» "rd")) 1)
+        (by simp [Tables.l10Atoms])
     have c36 := A (.const (.n (val% «verify_tables_loop0» "s4#0")) (word 8 0)) (by simp [Tables.l10Atoms])
-    have m37 := A (.mul (.n (val% «verify_tables_loop0» "s4#1")) (.n (val% «verify_tables_loop0» "s1#0")) (.n (val% «verify_tables_loop0» "s4#0"))) (by simp [Tables.l10Atoms])
-    have l37 := A (.load (.n (val% «verify_tables_loop0» "s4#1")) (.n (val% «verify_tables_loop0» "rd")) 4) (by simp [Tables.l10Atoms])
+    have m37 := A (.mul (.n (val% «verify_tables_loop0» "s4#1")) (.n (val% «verify_tables_loop0» "s1#0"))
+        (.n (val% «verify_tables_loop0» "s4#0"))) (by simp [Tables.l10Atoms])
+    have l37 := A (.load (.n (val% «verify_tables_loop0» "s4#1")) (.n (val% «verify_tables_loop0» "rd")) 4)
+        (by simp [Tables.l10Atoms])
     simp only [Atom.Holds] at m6 m7 m8 l9 c36 m37 l37
-    have e8 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) * σ (.n (val% «verify_tables_loop0» "xk")) ^ 3 := by rw [m8, m7, m6]; ring
+    have e8 : σ (.n (val% «verify_tables_loop0» "rd")) = σ (.n (val% «verify_tables_loop0» "zc_rounds")) *
+        σ (.n (val% «verify_tables_loop0» "xk")) ^ 3 := by rw [m8, m7, m6]; ring
     rw [e8] at l9 l37
     obtain rfl := LeanVM.Guest.B1.loadHolds_unique l9 h0
     rw [m37, c36, LeanVM.Guest.B1.word_eight] at l37
@@ -117,19 +129,21 @@ theorem l10_next {x N rounds rkb cprod cur : E} {rets : List E} {j : ℕ}
 /-! ## `verify_tables`' calls -/
 
 theorem vt_facts : (fn% «verify_tables»).loop = false ∧
-    val% «verify_tables» "stream" < (fn% «verify_tables»).params.length ∧
-    (fn% «verify_tables»).params[val% «verify_tables» "stream"]? = some (.n (val% «verify_tables» "stream")) := by
+    v% "stream" < (fn% «verify_tables»).params.length ∧
+    (fn% «verify_tables»).params[v% "stream"]? = some (.n v% "stream") := by
   decide +kernel
 
 /-- **The table sumcheck's rounds loop's setup**: its counter starts at `1`, and the first round record holds the
 cursor `6` words past `verify_tables`' cursor. -/
 theorem vt_zc_front {σ : Val} (h : Tables.VtH rd σ) :
-    σ (.n (val% «verify_tables» "s52#2")) = 1 ∧
-      LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds"))) 1 (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 6) := by
-  have a1933 := h.atomAt (pos% «verify_tables» "s48#0") (.const (.n (val% «verify_tables» "s48#0")) (word 64 0)) (by decide +kernel)
-  have a1934 := h.atomAt (pos% «verify_tables» "s48#1") (.mul (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "s48#0"))) (by decide +kernel)
-  have a1935 := h.atomAt (pos% «verify_tables» "s48#1+1") (.load (.n (val% «verify_tables» "s48#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
-  have a1942 := h.atomAt (pos% «verify_tables» "s52#2") (.const (.n (val% «verify_tables» "s52#2")) (word 1 0)) (by decide +kernel)
+    σ (.n v% "s52#2") = 1 ∧
+      LoadHolds rd (σ (.n v% "zc_rounds")) 1 (σ (.n v% "cursor@1") * gen ^ 6) := by
+  have a1933 := h.atomAt (pos% «verify_tables» "s48#0") (.const (.n v% "s48#0") (word 64 0)) (by decide +kernel)
+  have a1934 := h.atomAt (pos% «verify_tables» "s48#1") (.mul (.n v% "s48#1") (.n v% "cursor@1") (.n v% "s48#0"))
+      (by decide +kernel)
+  have a1935 := h.atomAt (pos% «verify_tables» "s48#1+1") (.load (.n v% "s48#1") (.n v% "zc_rounds") 1)
+      (by decide +kernel)
+  have a1942 := h.atomAt (pos% «verify_tables» "s52#2") (.const (.n v% "s52#2") (word 1 0)) (by decide +kernel)
   simp only [Atom.Holds] at a1933 a1934 a1935 a1942
   refine ⟨by rw [a1942, LeanVM.Guest.B1.word_one], ?_⟩
   rw [a1934, a1933, show (64 : ℕ) = 2 ^ 6 from rfl, LeanVM.Guest.B1.word_two_pow (by norm_num)] at a1935
@@ -162,10 +176,10 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
   obtain rfl : fn = fn% «verify_tables_loop0» := Option.some.inj (hfn.symm.trans find_l10)
   obtain ⟨hpl, hll, hel, hbc⟩ := l10_facts
   rw [hpl] at hpar
-  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + val% «verify_tables» "stream") < maxCells ∧
-      σ (.n 0) = gen ^ j ∧ σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 34 ∧
-      LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 3) 1
-        (refMem r.img (a + (argBase + val% «verify_tables» "stream")) * gen ^ q) ∧
+  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (argBase + v% "stream") < maxCells ∧
+      σ (.n v% "sp@1") = gen ^ j ∧ σ (.n v% "cursor@1") = gen ^ n ∧ j ≤ n ∧ n < 34 ∧
+      LoadHolds r.img.read (σ (.n v% "pi_0") * σ (.n v% "sp@1") ^ 3) 1
+        (refMem r.img (a + (argBase + v% "stream")) * gen ^ q) ∧
       q + 3 * (n - j) ≤ 4096 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt find_l10 hll hel hpl h4 (h6.trans (by norm_num))

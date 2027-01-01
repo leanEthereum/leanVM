@@ -23,31 +23,23 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value LeanVM.Protocol.Verifier
+open Sphincs.OverPermutation (verifyWithKeccak)
+open HashSig (Message)
 
 @[expose] public section
 
 section Complete
 
-variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
+variable {pk : Sphincs.PublicKey} {m : Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
 /-- **The FORS windows at the honest words** are exponents below the arm count. -/
 theorem sph_honest_fw : ∀ i < 2 * spTrees, ∃ k < spArms, sphHonest pk m σ rd bb p (.fw i) = gpow k := by
   intro i hi
-  have : spTrees = 17 := rfl
-  have : spArms = 32 := rfl
-  have h := shFw_le (pk := pk) (m := m) (σ := σ) (i := i) (by omega)
-  refine ⟨shFw pk m σ i, by omega, ?_⟩
-  exact (count_eq _).trans (gen_pow_eq_ofK _).symm
-
-theorem shWin_lt' {j : ℕ} (hj : j < 5) : shWin pk m σ j < spWinArms j := by
-  have h := shWin_le' (pk := pk) (m := m) (σ := σ) hj
-  unfold spWinArms
-  unfold spWinMax' at h
-  split_ifs at h ⊢ <;> omega
+  exact ⟨shFw pk m σ i, shFw_lt hi, rfl⟩
 
 /-- **The index windows at the honest words** are exponents below the arm counts. -/
 theorem sph_honest_win : ∀ j < 5, ∃ k < spWinArms j, sphHonest pk m σ rd bb p (.win j) = gpow k :=
-  fun j hj => ⟨shWin pk m σ j, shWin_lt' hj, (count_eq _).trans (gen_pow_eq_ofK _).symm⟩
+  fun j hj => ⟨shWin pk m σ j, shWin_lt hj, rfl⟩
 
 /-- **`verify_lean_sphincs` is complete at the honest words** of a verifying signature: where `C`
 reads `sp_layer` as `spLayerR`, with the pointer's and the table's words the claim's and the window
@@ -57,7 +49,7 @@ theorem verify_lean_sphincs_complete_honest {C : CallRel} {σ' : Val}
     (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
     (hbbL : ∀ v < 256, LoadHolds rd bb v (word v 0))
     (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))))
-    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true)
+    (hv : verifyWithKeccak pk m σ = true)
     (hcall : ∀ l < 3, (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p))
     (hsg : p = σ' sphSigner) (hbb : bb = σ' sphBb)
     (hp : HonestPops (sphHonest pk m σ rd bb p) pk m σ) :

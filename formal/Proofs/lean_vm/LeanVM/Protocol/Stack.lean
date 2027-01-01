@@ -16,7 +16,7 @@ import Mathlib.Algebra.CharP.Two
 
 The generic stacking of `ToCompPoly/Stacking.lean`, specialised to the two fields of leanVM: the
 blocks are columns over `K`, the stack is the one committed column, and every evaluation is at a
-point of `E` (specification §4.1).
+point of `E` (specification §sec:stacking).
 
 * `Blocks.stackColumn` is the witness stack: block `b` at its window, zero past the last block.
 * `Blocks.readColumn` reads block `b` off *any* column of the stack's height, honest or not.
@@ -32,7 +32,7 @@ point of `E` (specification §4.1).
   types, which is how the aligned columns and the strided slots become one layout.
 * `Blocks.stack_eval_ambient_one` is the one-padded stack over `E` at an arbitrary point, with
   the padding term written as the specification writes it in characteristic two,
-  `1 + Σ_b eq(sel_b, ζ_hi)` (§5.4, equation (2)).
+  `1 + Σ_b eq(sel_b, ζ_hi)` (§sec:leafstack, equation (2)).
 
 Written from the specification, except the strided slots, whose shape is the
 Rust's (`crates/pcs/src/stack_open.rs`, `crates/leanvm_core/src/cpu/mod.rs` at
@@ -97,7 +97,7 @@ section Columns
 
 variable (B : Blocks) {μ : ℕ}
 
-/-- The columns stacked on `μ` variables, zero past the last block: the witness stack (§4.1). -/
+/-- The columns stacked on `μ` variables, zero past the last block: the witness stack (§sec:stacking). -/
 def stackColumn (t : B.Tables K) (μ : ℕ) : Column μ := ⟨B.stackAt t μ 0⟩
 
 /-- Read block `b` off a column of height `2 ^ μ`: the cells of the block's window. -/
@@ -217,23 +217,11 @@ def sliceLayout (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type} {
     simp only [Vector.cast_cast, Vector.cast_rfl]
     rw [eval₂Mle, eval₂Mle, slice_map, evalMle_append_boolVec]
 
-/-- A slice's cell `x` is the block's cell `x + slot · 2 ^ κ`, at the block's offset. -/
-theorem get_sliceLayout (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (k : ℕ) {ι : Type}
-    {κ : ι → ℕ} (slot : ι → Fin (2 ^ k)) (h : ∀ c, B.size b = κ c + k) (q : Column μ) (c : ι)
-    (x : Fin (2 ^ κ c)) :
-    q.values.get (boolIndex ((B.sliceLayout hμ b k slot h).extend c (boolVec x))) =
-      q.values[(cubeIndex x (slot c)).val + B.offset b]'(by
-        have := B.offset_add_pow_le_total b
-        have h1 := (cubeIndex x (slot c)).isLt
-        have h2 : 2 ^ (κ c + k) = 2 ^ B.size b := by rw [h c]
-        omega) := by
-  simp only [sliceLayout, boolVec_append, boolVec_cast, get_extendPoint, Fin.val_cast]
-
 end Columns
 
 /-! ## The one-padded stack in characteristic two -/
 
-/-- The one-padded stack of `E`-tables at an arbitrary point (§5.4, equation (2)): the blocks'
+/-- The one-padded stack of `E`-tables at an arbitrary point (§sec:leafstack, equation (2)): the blocks'
 weighted evaluations, plus the weight `1 + Σ_b eq(sel_b, ζ_hi)` of the uncovered cells. -/
 theorem stack_eval_ambient_one (B : Blocks) (t : B.Tables E) {μ : ℕ} (hμ : B.total ≤ 2 ^ μ)
     (ζ : Vector E μ) :

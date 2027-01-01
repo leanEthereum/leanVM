@@ -10,13 +10,14 @@ public import Bridge.NativeRustcVmX64.Code.Vm.EqKernel.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.SpongeWSqueeze.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.TStateSampleChallenges.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.VerifyGkrGrandProducts.Names
+import NativeRustcVm.Bus.Rep
 public meta import Bridge.NativeRustcVmX64.Code.Vm.VerifyBusBalance
 public meta import NativeRustcVmX64.Sumcheck.Common
 
 /-!
 # Layouts, challenges, and GKR entry in `verify_bus_balance`
 
-Region 0 extends 7264 bytes below the entry RSP, including the space for the ten stack
+Region 0 extends 6976 bytes below the entry RSP, including the space for the ten stack
 arguments of `accumulate_side` and its return address. In the body RSP is at offset 88.
 The prologue probes the page at offset 3120. A call without stack arguments enters at 80.
 -/
@@ -25,12 +26,13 @@ namespace NativeRustcVmX64.Bus.VerifyBusBalance
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyBusBalance
 open NativeRustcVmX64.Transcript NativeRustcVmX64.Sumcheck NativeRustcVmX64.Bus
+open NativeRustcVm.Bus (busLayoutBytes)
 
 @[expose] public section
 
 /-- The prologue's six saved words. -/
 def slots : Slots :=
-  [(7256, .rbp), (7248, .r15), (7240, .r14), (7232, .r13), (7224, .r12), (7216, .rbx)]
+  [(6968, .rbp), (6960, .r15), (6952, .r14), (6944, .r13), (6936, .r12), (6928, .rbx)]
 
 def cs : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
@@ -42,17 +44,17 @@ def l7 : Label := NativeRustcVmX64.itemLabel .pullBlocks
 def l8 : Label := NativeRustcVmX64.itemLabel .countBlocks
 def lF : Label := NativeRustcVmX64.Vm.VerifyBusBalance.label_28
 
-def eS : SState := init [7272, 16] [(.rsp, .ptr 0 7264), (.rsi, .ptr 1 0)]
-def fS (o : Nat) : SState := init [7272] [(.rsp, .ptr 0 (o : Int))]
+def eS : SState := init [6984, 16] [(.rsp, .ptr 0 6976), (.rsi, .ptr 1 0)]
+def fS (o : Nat) : SState := init [6984] [(.rsp, .ptr 0 (o : Int))]
 
 /-- The frame and the loader slot for an indirect memory call. -/
 def gotS (l : Label) : SState :=
-  (init [7272, 8] [(.rsp, .ptr 0 88)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
+  (init [6984, 8] [(.rsp, .ptr 0 88)] [] [] [(.gotSlot l, 1, 0)]).withKnownBytes
     1 0 8 (.label l)
 
 abbrev copyS := gotS "memcpy"
 abbrev setS := gotS "memset"
-abbrev Mid (o : Nat) (S : SState) : Prop := MidOk 7264 o slots S = true
+abbrev Mid (o : Nat) (S : SState) : Prop := MidOk 6976 o slots S = true
 
 /-- Every write is within the given range in region 0. -/
 def W0 (lo hi : Nat) (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi
@@ -109,13 +111,13 @@ sym_block run_b63 := exec b63 (fS 88)
 public theorem exit_b0 : exec b0 eS =
     some (after b0 eS, .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
   run_b0.trans (by rw [after_eq run_b0])
-public theorem ok_b0 : ProOk 7264 80 slots (after b0 eS) = true ∧ W0 80 7264 (after b0 eS) ∧
+public theorem ok_b0 : ProOk 6976 80 slots (after b0 eS) = true ∧ W0 80 6976 (after b0 eS) ∧
     Wrote 0 [(384, .lit 0), (392, .lit 1), (400, .load 1 0 8), (408, .load 1 8 8),
       (112, .reg .r8)] (after b0 eS) ∧
     (after b0 eS).reg .r12 = some (.reg .rdx) ∧ (after b0 eS).reg .rcx = some (.label l6) ∧
     (after b0 eS).reg .rdx = some (.lit 4) ∧ (after b0 eS).reg .rsi = some (.ptr 0 384) ∧
     (after b0 eS).reg .rdi = some (.ptr 0 2288) ∧ (after b0 eS).reg .r15 = some (.load 1 0 8) ∧
-    (after b0 eS).reg .r8 = some (.lit 56) ∧ (after b0 eS).reg .r9 = some (.ptr 1 0) ∧
+    (after b0 eS).reg .r8 = some (.lit 50) ∧ (after b0 eS).reg .r9 = some (.ptr 1 0) ∧
     (after b0 eS).reg .rbx = some (.reg .rcx) ∧ (after b0 eS).reg .rbp = some (.load 1 8 8) ∧
     (after b0 eS).reg .r14 = some (.ptr 1 0) ∧ (after b0 eS).reg .r13 = some (.reg .rdi) := by
   decide +kernel
@@ -129,7 +131,7 @@ public theorem exit_b2 : exec b2 copyS = some (after b2 copyS, .call NativeRustc
 public theorem ok_b2 : Mid 80 (after b2 copyS) ∧ W0 80 128 (after b2 copyS) ∧
     Wrote 0 [(120, .reg .r13)] (after b2 copyS) ∧
     (after b2 copyS).reg .rdi = some (.ptr 0 4272) ∧ (after b2 copyS).reg .rsi = some (.ptr 0 2304) ∧
-    (after b2 copyS).reg .rdx = some (.lit 976) ∧ (after b2 copyS).reg .r13 = some (.load 0 2296 8) ∧
+    (after b2 copyS).reg .rdx = some (.lit 880) ∧ (after b2 copyS).reg .r13 = some (.load 0 2296 8) ∧
     Keeps [.rbx, .rbp, .r12, .r14, .r15] (after b2 copyS) := by decide +kernel
 
 public theorem exit_b3 : exec b3 (fS 88) = some (after b3 (fS 88), .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
@@ -138,7 +140,7 @@ public theorem ok_b3 : Mid 80 (after b3 (fS 88)) ∧ W0 80 4272 (after b3 (fS 88
     Wrote 0 [(4264, .reg .r13)] (after b3 (fS 88)) ∧
     (after b3 (fS 88)).reg .rcx = some (.label l7) ∧ (after b3 (fS 88)).reg .rdx = some (.lit 4) ∧
     (after b3 (fS 88)).reg .rsi = some (.ptr 0 384) ∧ (after b3 (fS 88)).reg .rdi = some (.ptr 0 2288) ∧
-    (after b3 (fS 88)).reg .r8 = some (.lit 56) ∧ (after b3 (fS 88)).reg .r9 = some (.reg .r14) ∧
+    (after b3 (fS 88)).reg .r8 = some (.lit 50) ∧ (after b3 (fS 88)).reg .r9 = some (.reg .r14) ∧
     Keeps cs (after b3 (fS 88)) := by decide +kernel
 
 public theorem exit_b4 : exec b4 (fS 88) = some (after b4 (fS 88), .cond (tag8 2288) lF) :=
@@ -148,15 +150,15 @@ public theorem ok_b4 : TestOk (after b4 (fS 88)) := by decide +kernel
 public theorem exit_b5 : exec b5 copyS = some (after b5 copyS, .call NativeRustcVmX64.Vm.Memcpy.entryLabel) :=
   run_b5.trans (by rw [after_eq run_b5])
 public theorem ok_b5 : Mid 80 (after b5 copyS) ∧ W0 80 88 (after b5 copyS) ∧
-    (after b5 copyS).reg .rdi = some (.ptr 0 5248) ∧ (after b5 copyS).reg .rsi = some (.ptr 0 2296) ∧
-    (after b5 copyS).reg .rdx = some (.lit 984) ∧ Keeps cs (after b5 copyS) := by decide +kernel
+    (after b5 copyS).reg .rdi = some (.ptr 0 5152) ∧ (after b5 copyS).reg .rsi = some (.ptr 0 2296) ∧
+    (after b5 copyS).reg .rdx = some (.lit lit% busLayoutBytes) ∧ Keeps cs (after b5 copyS) := by decide +kernel
 
 public theorem exit_b6 : exec b6 (fS 88) = some (after b6 (fS 88), .call NativeRustcVmX64.Vm.BusLayout.entryLabel) :=
   run_b6.trans (by rw [after_eq run_b6])
 public theorem ok_b6 : Mid 80 (after b6 (fS 88)) ∧ W0 80 88 (after b6 (fS 88)) ∧
     (after b6 (fS 88)).reg .rcx = some (.label l8) ∧ (after b6 (fS 88)).reg .rdx = some (.lit 0) ∧
     (after b6 (fS 88)).reg .rsi = some (.lit 8) ∧ (after b6 (fS 88)).reg .rdi = some (.ptr 0 2288) ∧
-    (after b6 (fS 88)).reg .r8 = some (.lit 49) ∧ (after b6 (fS 88)).reg .r9 = some (.reg .r14) ∧
+    (after b6 (fS 88)).reg .r8 = some (.lit 43) ∧ (after b6 (fS 88)).reg .r9 = some (.reg .r14) ∧
     Keeps cs (after b6 (fS 88)) := by decide +kernel
 
 public theorem exit_b7 : exec b7 (fS 88) = some (after b7 (fS 88), .cond (tag8 2288) lF) :=
@@ -167,8 +169,8 @@ public theorem exit_b8 : exec b8 copyS = some (after b8 copyS, .call NativeRustc
   run_b8.trans (by rw [after_eq run_b8])
 public theorem ok_b8 : Mid 80 (after b8 copyS) ∧ W0 80 240 (after b8 copyS) ∧
     Wrote 0 [(88, .reg .r13), (232, .reg .r12), (104, .reg .rbx)] (after b8 copyS) ∧
-    (after b8 copyS).reg .rdi = some (.ptr 0 6232) ∧ (after b8 copyS).reg .rsi = some (.ptr 0 2296) ∧
-    (after b8 copyS).reg .rdx = some (.lit 984) ∧ Keeps cs (after b8 copyS) := by decide +kernel
+    (after b8 copyS).reg .rdi = some (.ptr 0 6040) ∧ (after b8 copyS).reg .rsi = some (.ptr 0 2296) ∧
+    (after b8 copyS).reg .rdx = some (.lit lit% busLayoutBytes) ∧ Keeps cs (after b8 copyS) := by decide +kernel
 
 public theorem exit_b9 : exec b9 (fS 88) =
     some (after b9 (fS 88), .call NativeRustcVmX64.Vm.TStateSampleChallenges.entryLabel) :=
@@ -184,7 +186,7 @@ public theorem ok_b9 : Mid 80 (after b9 (fS 88)) ∧ W0 80 2024 (after b9 (fS 88
 
 /-- The slot point's zeroing misses the depth, the saved pointers and the stored side layouts. -/
 public theorem keep_b9 : ((after b9 (fS 88)).mem.all fun w ↦ w.r != 0 ||
-    ([(88, 128), (232, 240), (4264, 7216)] : List (Nat × Nat)).all
+    ([(88, 128), (232, 240), (4264, 6928)] : List (Nat × Nat)).all
       (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) = true := by
   decide +kernel
 
@@ -223,7 +225,7 @@ public theorem ok_b14 : Mid 80 pointCopy.out ∧ W0 80 1928 pointCopy.out ∧
 
 /-- Point initialization misses the depth, the saved pointers and the stored side layouts. -/
 public theorem keep_b14 : (pointCopy.out.mem.all fun w ↦ w.r != 0 ||
-    ([(88, 128), (232, 240), (4264, 7216)] : List (Nat × Nat)).all
+    ([(88, 128), (232, 240), (4264, 6928)] : List (Nat × Nat)).all
       (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) = true := by
   decide +kernel
 
@@ -256,9 +258,9 @@ public theorem exit_b62 : exec b62 (fS 88) = some (after b62 (fS 88), .fall) :=
 public theorem ok_b62 : Mid 88 (after b62 (fS 88)) ∧ (after b62 (fS 88)).mem = [] ∧
     (after b62 (fS 88)).reg .rax = some (.lit 0) ∧ Keeps cs (after b62 (fS 88)) := by decide +kernel
 
-public theorem exit_b63 : exec b63 (fS 88) = some (after b63 (fS 88), .ret (.load 0 7264 8)) :=
+public theorem exit_b63 : exec b63 (fS 88) = some (after b63 (fS 88), .ret (.load 0 6976 8)) :=
   run_b63.trans (by rw [after_eq run_b63])
-public theorem ok_b63 : EpiOk 7264 slots (after b63 (fS 88)) = true ∧
+public theorem ok_b63 : EpiOk 6976 slots (after b63 (fS 88)) = true ∧
     (after b63 (fS 88)).mem = [] ∧ Keeps [.rax] (after b63 (fS 88)) := by decide +kernel
 
 end NativeRustcVmX64.Bus.VerifyBusBalance

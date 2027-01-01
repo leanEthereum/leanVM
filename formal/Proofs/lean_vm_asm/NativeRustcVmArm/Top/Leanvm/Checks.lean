@@ -72,12 +72,12 @@ private theorem band7 (x : UInt64) :
   rfl
 
 private theorem counts (a : Entry.Areas) {L n : Nat} (hl : L < 2 ^ 64) (hn : n < 2 ^ 64) :
-    (if !(a.workCount.toBitVec.ult 100196#64) then
+    (if !(a.workCount.toBitVec.ult 129000#64) then
       ((n.toUInt64.toBitVec ||| L.toUInt64.toBitVec) &&& 18446744069414584320#64 == 0#64)
      else false) = decide (CountsOk a L n) := by
   rw [highMask, BitVec.toNat_or, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec,
     toNat_len hn, toNat_len hl, BitVec.ult, UInt64.toNat_toBitVec]
-  simp only [show (100196#64).toNat = workWords from rfl]
+  simp only [show (129000#64).toNat = workWords from rfl]
   by_cases hw : a.workCount.toNat < workWords
   · simp [hw, CountsOk, show ¬ workWords ≤ a.workCount.toNat by omega]
   · simp only [hw, decide_false, Bool.not_false, ↓reduceIte]

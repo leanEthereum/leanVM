@@ -29,7 +29,7 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
     (hfP : EWsAt d.dmem (loc m0 2192) (fpOf L pub w pt mem value (gpow 0) (gpow 1) 1 1).toList) :
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b52Offset)⟩ := by
   have hS := pre_stack h
-  let E := frameEnv m0 d 7264 [] (fun _ ↦ 0) (Host.addrOf (k + b52Offset + b52.length)).toBitVec
+  let E := frameEnv m0 d 6976 [] (fun _ ↦ 0) (Host.addrOf (k + b52Offset + b52.length)).toBitVec
   have hwf : E.WF := wf0 h fr.frame.kept
   refine exec_then (infix_of b52_in_code (by simp [b52]) hp) exit_b52 hwf (fun _ _ ↦ rfl)
     (match_fS fr) fun st hm hpc ↦ ?_
@@ -59,11 +59,11 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pu
     ((hm.regs .rdi _ hdi).trans (eval_loc _)) ((hm.regs .rsi _ hsi).trans hBus)
     ((hm.regs .rdx _ hdx).trans hSc) (congrArg BitVec.toNat (hm.regs .rcx _ hcx))
     (hm.regs .r8 _ h8)
-    (congrArg BitVec.toNat (hm.regs .r9 _ h9)) fun m fm ho hF ht hsame hke hregs ↦ ?_
+    ((congrArg BitVec.toNat (hm.regs .r9 _ h9)).trans side0_len.symm) fun m fm ho hF ht hsame hke hregs ↦ ?_
   change OptEWAt m.dmem (loc m0 152) (some (acc0 L pub w beta pt tv mem value).2) at ho
   change FormsAt m.dmem (reg m0 .rcx) (acc0 L pub w beta pt tv mem value).1 at hF
   change FitsUpTo (acc0 L pub w beta pt tv mem value).1 1 at ht
-  have hk' := keep_acc_call h hfr.frame.sp (by decide : 152 + 32 ≤ 7264) hsame
+  have hk' := keep_acc_call h hfr.frame.sp (by decide : 152 + 32 ≤ 6976) hsame
     (ivs := sideIv ++ [(112, 120)]) (by decide) (by decide) (by decide)
   have A'' := A'.of_keep (keep_side_append hk')
   have hout'' := acc_outputs h hfr.frame.sp (by decide) hout' hke hsame
@@ -90,12 +90,12 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b50Offset)⟩ := by
   have hS := pre_stack h
   have hb := pre_bus h
-  let E := frameEnv m0 d 7264 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) (Host.addrOf (k + b50Offset + b50.length)).toBitVec
+  let E := frameEnv m0 d 6976 [(reg m0 .rcx, busBytes)] (fun _ ↦ 0) (Host.addrOf (k + b50Offset + b50.length)).toBitVec
   have hwf : E.WF := wfBus h hi.fr.frame.kept
   refine exec_then (infix_of b50_in_code (by simp [b50]) hp) exit_b50 hwf (fun _ _ ↦ rfl)
     (match_sideBus hi.fr hi.locals.busPtr) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hW, hMiss, hwr, hzero, hdi, h15, hbx, hk⟩ := ok_b50
-  have hBW : 142416 ≤ busBytes := by rw [busBytes_eq]; decide
+  have hBW : lit% busPointOff ≤ busBytes := by rw [busBytes_eq]; decide
   have hf : St m0 80 st.data := hi.fr.blk hS hwf hm hmid
     (fun q hq ↦ wr1 hS hW (by decide) hBW hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
   have hs : NativeRustcVm.SameOutside d.dmem st.data.dmem (fun q ↦
@@ -109,10 +109,10 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     .inr (.inl (inRange_mono hh (by change busPointOff ≤ busBytecodePointOff; rw [busPointOff_eq, busBytecodePointOff_eq]; decide)))
   have hF : FormsAt st.data.dmem (reg m0 .rcx) forms0 := forms0_at fun j hj ↦ by
     have hL : formBufBytes * j + 8 ≤ busBytes := by
-      change 7912 * j + 8 ≤ busBytes
+      change lit% formBufBytes * j + 8 ≤ busBytes
       rw [busBytes_eq]
       omega
-    have hI : (formBufBytes * j, Sym.lit 0) ∈ (List.range 18).map (fun i ↦ (7912 * i, Sym.lit 0)) :=
+    have hI : (formBufBytes * j, Sym.lit 0) ∈ (List.range 18).map (fun i ↦ (lit% formBufBytes * i, Sym.lit 0)) :=
       List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
     exact wordAt_write_eq hm rfl hL _ (hzero.find hI) rfl
   have hpcV : WordAt st.data.dmem (loc m0 112) (gpow (2 ^ L.logBytecode - 1)).c0 :=
@@ -166,15 +166,15 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     ((ht.regs .rdi _ hdi).trans (eval_loc _)) ((ht.regs .rsi _ hsi).trans (eval_loc _))
     ((ht.regs .rdx _ hdx).trans (eval_loc _)) ((ht.regs .rcx _ hcx).trans (eval_loc _))
     ((ht.regs .r8 _ h8).trans (eval_loc _)) ((ht.regs .r9 _ h9).trans (eval_loc _))
-  have pb {o : Nat} {v : Sym} {x : UInt64} (hI : (o,v) ∈ pushConstWords) (hL : o + 8 ≤ 7272)
-      (he : v.eval (frameEnv m0 m1 7264 [] (fun _ ↦ 0)
+  have pb {o : Nat} {v : Sym} {x : UInt64} (hI : (o,v) ∈ pushConstWords) (hL : o + 8 ≤ 6984)
+      (he : v.eval (frameEnv m0 m1 6976 [] (fun _ ↦ 0)
         (Host.addrOf (k + b51Offset + b51.length)).toBitVec) = x.toBitVec) :
       WordAt t.data.dmem (loc m0 o) x :=
     write_loc ht hL (hwr.find (List.mem_append_right _ hI)) he
-  have zw {o : Nat} (hI : (o, Sym.lit 0) ∈ pushConstWords) (hL : o + 8 ≤ 7272) :
+  have zw {o : Nat} (hI : (o, Sym.lit 0) ∈ pushConstWords) (hL : o + 8 ≤ 6984) :
       WordAt t.data.dmem (loc m0 o) 0 := pb hI hL rfl
   have one {o : Nat} (h0 : (o, Sym.lit 1) ∈ pushConstWords) (h1 : (o + 8, Sym.lit 0) ∈ pushConstWords)
-      (h2 : (o + 16, Sym.lit 0) ∈ pushConstWords) (hl : o + 24 ≤ 7272) : EWAt t.data.dmem (loc m0 o) 1 := by
+      (h2 : (o + 16, Sym.lit 0) ∈ pushConstWords) (hl : o + 24 ≤ 6984) : EWAt t.data.dmem (loc m0 o) 1 := by
     refine NativeRustcVm.ewAt_iff.mpr ⟨pb (x := 1) h0 (by omega) rfl, ?_, ?_⟩
     · rw [off_add (i := 8)]; exact zw h1 (by omega)
     · rw [off_add (i := 16)]; exact zw h2 hl

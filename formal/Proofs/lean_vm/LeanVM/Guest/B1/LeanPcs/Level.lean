@@ -157,24 +157,23 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set x1 := σ (.n LevelV.x1) with hx1
   have hp1 : PtrOf rd (σ (.n LevelV.p1)) S' := eP1 ▸ hp
   have hk1' : Stmt.HoldsList C rd σ
-      [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 5) (vRun LevelV.sz 13)
-        LevelV.zero] True fun _ ↦ True := by
+      [permA (rateIns 2 rootRate LevelV.zero ++ vRun LevelV.cap1 4) (vRun LevelV.sz 12)] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk1
-  have hz1 := Tables.permLimbs_of (by simp [rateIns, rootRate]) hk1'
+  have hz1 := Tables.permLimbs_of (by simp [rateIns, rootRate]) (by simp) hk1'
   have hx1z : x1.c2 = 0 := by
     have := hz1 (.n (LevelV.x1 + 1)) (by simp [rateIns, rootRate])
     rwa [pX1.1] at this
   set F1 : Fs := (⟨S', []⟩ : Fs).absorbAll [x0, x1] dsObserve with hF1
   have hF1e : F1 = ⟨S', [(x0, dsObserve), (x1, dsObserve)]⟩ := by
     simp [hF1, Fs.absorbAll, Fs.absorb, rateScalars]
-  have rK1 : RunOf σ (vRun LevelV.sz 13) F1.perm := by
+  have rK1 : RunOf σ (vRun LevelV.sz 12) F1.perm := by
     rw [hF1e]
-    refine Tables.perm_ptr (z := LevelV.zero) (rate := rateIns 2 rootRate LevelV.zero) rfl
+    refine Tables.perm_ptr (rate := rateIns 2 rootRate LevelV.zero) rfl
       (fun hz ↦ ?_) hp1 hst1 ⟨_, hk1'⟩
     have c0 := fsPackT_cells pX0 (hz (.n (LevelV.x0 + 6)) (by simp [rateIns, rootRate]))
     have c1 := fsPackCellT_cells pX1 hx1z
     refine rateIns_words (ps := [(x0, dsObserve), (x1, dsObserve)]) (rate := rootRate)
-      (z := LevelV.zero) (by simp) (by simp) hpad (by decide) ?_
+      (z := LevelV.zero) (by simp) (hpad.zero (z := LevelV.zero) (by decide)) ?_
     simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append]
     rw [show Keccak.scalarCells x0 dsObserve = _ from c0.symm,
       show Keccak.scalarCells x1 dsObserve = _ from c1.symm]
@@ -203,8 +202,7 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set y0 := σ (.n LevelV.y0) with hy0
   set nn := σ (.n LevelV.nn) with hnn
   have hk2' : Stmt.HoldsList C rd σ
-      [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 5) (vRun LevelV.sq 13)
-        LevelV.zero] True fun _ ↦ True := by
+      [permA (rateIns 2 queryRate LevelV.zero ++ vRun LevelV.cap2 4) (vRun LevelV.sq 12)] True fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk2
   set Qs := oodQ ⟨S', []⟩ x0 x1 mu y0 nn with hQs
   have hQe : Qs = (⟨G.2.state, [(y0, dsObserve), (nn, dsPowNonce)]⟩ : Fs).perm := by
@@ -212,14 +210,14 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
     dsimp only
     rw [hG2]
     simp [Fs.nonceState, Fs.absorb, rateScalars]
-  have rK2 : RunOf σ (vRun LevelV.sq 13) Qs := by
+  have rK2 : RunOf σ (vRun LevelV.sq 12) Qs := by
     rw [hQe]
-    refine Tables.perm_ptr (z := LevelV.zero) (rate := rateIns 2 queryRate LevelV.zero) rfl
+    refine Tables.perm_ptr (rate := rateIns 2 queryRate LevelV.zero) rfl
       (fun hz ↦ ?_) htq.ptrOf hst2 ⟨_, hk2'⟩
     have c0 := fsPackT_cells pY0 (hz (.n (LevelV.y0 + 6)) (by simp [rateIns, queryRate]))
     have c1 := fsPackT_cells pNonce (hz (.n (LevelV.nn + 6)) (by simp [rateIns, queryRate]))
     refine rateIns_words (ps := [(y0, dsObserve), (nn, dsPowNonce)]) (rate := queryRate)
-      (z := LevelV.zero) (by simp) (by simp) hpad (by decide) ?_
+      (z := LevelV.zero) (by simp) (hpad.zero (z := LevelV.zero) (by decide)) ?_
     simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append]
     rw [show Keccak.scalarCells y0 dsObserve = _ from c0.symm,
       show Keccak.scalarCells nn dsPowNonce = _ from c1.symm]
@@ -256,15 +254,15 @@ theorem level_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < 
   set F3 : Fs := ((⟨Qs, []⟩ : Fs).squeezeN (sqCount (192 / depth) Q - 1)).2 with hF3
   have hF3e : F3 = ⟨F3.state, []⟩ := fs_of_pend (squeezeN_pend rfl _)
   have hk3' : Stmt.HoldsList C rd σ
-      [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 5) (vRun LevelV.sl 13) LevelV.zero] True
+      [permA (rateIns 0 [] LevelV.zero ++ vRun LevelV.cap3 4) (vRun LevelV.sl 12)] True
         fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk3
-  have rK3 : RunOf σ (vRun LevelV.sl 13) F3.perm := by
+  have rK3 : RunOf σ (vRun LevelV.sl 12) F3.perm := by
     rw [hF3e]
-    refine Tables.perm_ptr (z := LevelV.zero) (rate := rateIns 0 [] LevelV.zero) (pend := []) rfl
+    refine Tables.perm_ptr (rate := rateIns 0 [] LevelV.zero) (pend := []) rfl
       (fun _ ↦ ?_) (p := .n LevelV.p3) (by rw [eP3]; exact ht') hst3 ⟨_, hk3'⟩
-    exact rateIns_words (ps := []) (rate := []) (z := LevelV.zero) (by simp) (by simp) hpad
-      (by decide) (by simp [pendCells])
+    exact rateIns_words (ps := []) (rate := []) (z := LevelV.zero) (by simp) (hpad.zero (z := LevelV.zero) (by decide))
+      (by simp [pendCells])
   set lam := σ (.n LevelV.lam) with hlam
   have hlamv : lam = F3.squeeze.1 := Tables.runOf_challenge rK3 hch3
   have hptr3 : PtrOf rd (σ (.n LevelV.q3)) F3.squeeze.2.state :=

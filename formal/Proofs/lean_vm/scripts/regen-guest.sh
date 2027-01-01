@@ -148,7 +148,7 @@ part_programs() {
   # The test programs, as the Rust tests, the benchmark and the fixtures load them.
   step "programs: the test programs compiled (guest-backend export programs)"
   lakebuild guest-backend
-  capped .lake/build/bin/guest-backend export programs ../../../crates/prover/lean_vm_core/tests/compiled ${check[@]+"${check[@]}"}
+  capped .lake/build/bin/guest-backend export programs ${check[@]+"${check[@]}"}
 }
 
 part_core_ir() {
@@ -312,12 +312,17 @@ decoder_owners() {
 owner_lines() {
   local out=$1 script=$2
   shift 2
-  lakebuild "$@" && leanrun "scripts/$script" >> "$out"
+  lakebuild "$@" && lean_lines "scripts/$script" "$out.part" && cat "$out.part" >> "$out"
 }
 
 decoder_inputs() {
   lakebuild LeanVM.Guest.DecoderTables.GuestTables LeanVM.Guest.Sites.Inventory &&
-    leanrun scripts/decoder-tables-inputs.lean > "$1/in.txt"
+    lean_lines scripts/decoder-tables-inputs.lean "$1/in.txt"
+}
+
+# What the Lean script $1 prints, in $2. Lean prints an elaboration error there too: a failure shows it.
+lean_lines() {
+  leanrun "$1" > "$2" || { cat "$2" >&2; return 1; }
 }
 
 # One part of the decoder step: its failure ends the step, or under `--keep-going` is listed and the step goes on.

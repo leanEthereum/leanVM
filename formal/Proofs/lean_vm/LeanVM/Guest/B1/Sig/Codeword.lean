@@ -1,15 +1,15 @@
 /-
   LeanVM.Guest.B1.Sig.Codeword
 
-  A codeword's groups as its check walks them: the digit values a group's dispatch takes, each
-  chain's hinted start, and sums of digits.
+  What either scheme's check reads off a codeword's dispatches: the arm a dispatch takes, and the
+  encoding's word as the digits' bytes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssVerify
-public import LeanVM.Guest.B1.Sig.Names
+public import LeanVM.Guest.B1.Sig.WotsRef
 public import LeanVM.Guest.B1.Sig.KBlock
+public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Core.Value.Tower
 public import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
@@ -17,27 +17,25 @@ import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
+import Mathlib.Tactic.SplitIfs
 
 /-!
-# A codeword's groups
+# A codeword's dispatches
 
-leanXMSS's digest is 20 bytes, and a group is one byte: its four digits, most significant first
-(`byteDigit`). A group's dispatch takes the arm of its byte, its selector's exponent (`logG`, the
-unique exponent below the arm count). The guest folds the groups' digit sums into a product of
-powers of `g` (the product is `g ^ 160` exactly when the digits sum to the
-target) and the bytes into two cells, groups `0` to `15` at byte `g` of the first, groups `16` to
-`19` at bytes `0` to `3` of the second (`digest_bytes`: the slot they make holds the digest's 20
-bytes).
+A dispatch takes the arm of its word's exponent (`logG`, the unique exponent below the arm count;
+`dispatch_arm`). Each arm adds its digits' constant to the encoding's word, which is so the sum of the
+constants (`encodeTerm_eval`, `encodeTerm_sum`) and, when they are bytes at their places, the word of those
+twenty bytes (`digest_word`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Value
-open LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
+open LeanVM.Protocol.Verifier LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
+variable {rd : Reader}
 
 /-! ## Exponents -/
 
@@ -69,13 +67,53 @@ theorem logG_lt (x : E) {bound : Nat} (hb : 0 < bound) : logG x bound < bound :=
   | none => simpa using hb
   | some k => simpa using List.mem_range.mp (List.mem_of_find?_eq_some hf)
 
+/-- **A dispatch on `n` arms takes the arm of its word's exponent**: the word is `g` to it. -/
+theorem dispatch_arm {X : Type} {ρ : X → E} {x : X} {n : ℕ} (hn : n ≤ 256) {f : ℕ → List (Cmd X)}
+    (h : Cmd.Sat rd ρ (.match_ (.v x) ((List.range n).map f))) :
+    logG (ρ x) n < n ∧ ρ x = ofK (addressOfIndex (logG (ρ x) n)) ∧ Cmd.SatList rd ρ (f (logG (ρ x) n)) := by
+  obtain ⟨i, hi, e, hs⟩ := (Cmd.satArms_iff 0 _).mp h
+  simp only [List.length_map, List.length_range] at hi
+  simp only [Tm.eval, Nat.zero_add] at e
+  have hk : logG (ρ x) n = i := logG_eq hi (by omega) e
+  rw [hk]
+  exact ⟨hi, e, by simpa using hs⟩
+
 /-! ## Sums of digits -/
 
 theorem eOfNat192_add_shift {S k s : Nat} (hS : S < 2 ^ s) :
     eOfNat192 S + eOfNat192 (2 ^ s * k) = eOfNat192 (S + 2 ^ s * k) := by
   rw [← eOfNat192_xor, Nat.xor_comm, two_pow_mul_xor hS, add_comm]
 
-/-! ## The digest's bytes in two cells -/
+/-! ## The encoding's word -/
+
+section Encoding
+
+variable {X : Type} {ρ : X → E} {encd : ℕ → X} {c : ℕ → ℕ → ℕ} {v : ℕ → ℕ}
+
+/-- **The encoding's word after digit `i`** is the sum of the digits' constants, when the word before it is. -/
+theorem encodeTerm_eval (hc : ∀ i, c i 0 = 0) {i : ℕ}
+    (h : i ≠ 0 → ρ (encd (i - 1)) = ∑ j ∈ Finset.range i, wordN (c j (v j))) :
+    (encodeTerm encd c i (v i)).eval ρ = ∑ j ∈ Finset.range (i + 1), wordN (c j (v j)) := by
+  unfold encodeTerm
+  split_ifs with h0 hv
+  · subst h0
+    rw [Nat.zero_add, Finset.sum_range_one]
+    rfl
+  · rw [Finset.sum_range_succ, ← h h0, hv, hc, show wordN 0 = 0 from rfl, add_zero]
+    rfl
+  · rw [Finset.sum_range_succ, ← h h0]
+    rfl
+
+/-- **The encoding's words**, each its digit's term: the sums of the constants so far. -/
+theorem encodeTerm_sum (hc : ∀ i, c i 0 = 0) {n : ℕ}
+    (h : ∀ i < n, ρ (encd i) = (encodeTerm encd c i (v i)).eval ρ) :
+    ∀ i < n, ρ (encd i) = ∑ j ∈ Finset.range (i + 1), wordN (c j (v j))
+  | 0, hi => (h 0 hi).trans (encodeTerm_eval hc fun h ↦ absurd rfl h)
+  | i + 1, hi => (h _ hi).trans (encodeTerm_eval hc fun _ ↦ encodeTerm_sum hc h i (by omega))
+
+end Encoding
+
+/-! ## The digest's bytes in a word -/
 
 /-- The integer of bytes `v g < 256`, little endian, is below `256 ^ n`. -/
 theorem sumPow_lt (v : Nat → Nat) {n : Nat} (hv : ∀ g < n, v g < 256) :
@@ -125,7 +163,7 @@ theorem sumPow_byte (v : Nat → Nat) {n : Nat} (hv : ∀ g < n, v g < 256) (k :
       have h4 : v n * 256 ^ n ≤ 255 * 256 ^ n := Nat.mul_le_mul_right _ (by omega)
       rw [Nat.div_eq_of_lt (by omega)]
 
-/-- Cells' sums of placed bytes: `eOfNat192` adds them. -/
+/-- Sums of bytes at their places: `eOfNat192` adds them. -/
 theorem sum_eOfNat192 (v : Nat → Nat) {n : Nat} (hv : ∀ g < n, v g < 256) :
     ∑ g ∈ Finset.range n, eOfNat192 (v g * 2 ^ (8 * g)) =
       eOfNat192 (∑ g ∈ Finset.range n, v g * 2 ^ (8 * g)) := by
@@ -136,72 +174,21 @@ theorem sum_eOfNat192 (v : Nat → Nat) {n : Nat} (hv : ∀ g < n, v g < 256) :
       Nat.mul_comm (v n) (2 ^ (8 * n))]
     exact eOfNat192_add_shift (sumPow_lt v fun g hg => hv g (by omega))
 
-/-- A cell holding a number: its sixteen bytes. -/
-theorem cellBytes_eOfNat192_map (N : Nat) :
-    LeanVM.Core.Value.Keccak.cellBytes (eOfNat192 N) =
-      (List.range 16).map fun k => UInt8.ofNat (N / 256 ^ k) := by
-  simp only [LeanVM.Core.Value.Keccak.cellBytes, K.toBytes, wordBytes_eq_map, eOfNat192,
-    ofLimbs_limb0, ofLimbs_limb1]
-  rw [show (16 : Nat) = 8 + 8 from rfl, List.range_add, List.map_append, List.map_map]
-  congr 1
-  · refine List.map_congr_left fun k hk => ?_
-    rw [lane_ofBits, byteOf_ofNat' _ (List.mem_range.mp hk)]
-  · refine List.map_congr_left fun k hk => ?_
-    have hk := List.mem_range.mp hk
-    simp only [Function.comp]
-    rw [lane_ofBits, byteOf_ofNat' _ hk, Nat.div_div_eq_div_mul, pow_add,
-      show (256 : Nat) ^ 8 = 2 ^ 64 by norm_num, Nat.mul_comm]
-
-/-- **The two cells' slot value**: the first `20` bytes of the cells holding numbers `N` and `M`. -/
-theorem slotValue_eOfNat192 (N M : Nat) :
-    slotValue (eOfNat192 N) (eOfNat192 M) =
-      (List.range 20).map fun k =>
-        UInt8.ofNat (if k < 16 then N / 256 ^ k else M / 256 ^ (k - 16)) := by
-  have h : slotValue (eOfNat192 N) (eOfNat192 M) =
-      (LeanVM.Core.Value.Keccak.cellBytes (eOfNat192 N) ++
-        LeanVM.Core.Value.Keccak.cellBytes (eOfNat192 M)).take 20 := by
-    simp [slotValue, placedBytes, keccakValueBytes, LeanVM.Core.Value.Keccak.cellBytes]
-  rw [h, cellBytes_eOfNat192_map, cellBytes_eOfNat192_map]
-  apply List.ext_getElem (by simp)
-  intro k h1 h2
-  simp only [List.length_map, List.length_range] at h2
-  simp only [List.getElem_take, List.getElem_append, List.getElem_map, List.getElem_range,
-    List.length_map, List.length_range]
-  by_cases hk : k < 16
-  · simp [hk]
-  · simp [hk]
-
-/-- **The digest's bytes from the two cells the groups assemble**: groups `0` to `15` at byte `g` of
-the first cell, groups `16` to `19` at byte `g - 16` of the second (`encoded_lo`, `encoded_hi`),
-each group's constant `v * 2 ^ (8 * (g % 16))` summed in the field: the slot they make holds the
-bytes `v g`. -/
-theorem digest_bytes {v : Nat → Nat} (hv : ∀ g < 20, v g < 256) {lo hi : E}
-    (hlo : lo = ∑ g ∈ Finset.range 16, eOfNat192 (v g * 2 ^ (8 * (g % 16))))
-    (hhi : hi = ∑ g ∈ Finset.range 4, eOfNat192 (v (16 + g) * 2 ^ (8 * ((16 + g) % 16)))) :
-    slotValue lo hi = (List.range 20).map fun g => UInt8.ofNat (v g) := by
-  have e0 : ∑ g ∈ Finset.range 16, eOfNat192 (v g * 2 ^ (8 * (g % 16))) =
-      ∑ g ∈ Finset.range 16, eOfNat192 (v g * 2 ^ (8 * g)) :=
-    Finset.sum_congr rfl fun g hg => by rw [Nat.mod_eq_of_lt (Finset.mem_range.mp hg)]
-  have e1 : ∑ g ∈ Finset.range 4, eOfNat192 (v (16 + g) * 2 ^ (8 * ((16 + g) % 16))) =
-      ∑ g ∈ Finset.range 4, eOfNat192 ((fun g => v (16 + g)) g * 2 ^ (8 * g)) :=
-    Finset.sum_congr rfl fun g hg => by
-      rw [show (16 + g) % 16 = g by have := Finset.mem_range.mp hg; omega]
-  rw [hlo, hhi, e0, e1, sum_eOfNat192 v (n := 16) (fun g hg => hv g (by omega)),
-    sum_eOfNat192 (fun g => v (16 + g)) (n := 4) (fun g hg => hv _ (by omega)),
-    slotValue_eOfNat192]
-  refine List.map_congr_left fun k hk => ?_
-  have hk := List.mem_range.mp hk
-  apply UInt8.toNat_inj.mp
-  simp only [UInt8.toNat_ofNat']
-  by_cases h : k < 16
-  · simp only [h, ↓reduceIte]
-    rw [sumPow_byte v (n := 16) (fun g hg => hv g (by omega))]
-    simp only [h, ↓reduceIte]
-    exact (Nat.mod_eq_of_lt (by have := hv k hk; omega)).symm
-  · simp only [h, ↓reduceIte]
-    rw [sumPow_byte (fun g => v (16 + g)) (n := 4) (fun g hg => hv _ (by omega))]
-    simp only [show k - 16 < 4 by omega, ↓reduceIte, show 16 + (k - 16) = k by omega]
-    exact (Nat.mod_eq_of_lt (by have := hv k hk; omega)).symm
+/-- **The digest's word from the bytes the groups assemble** (`encoded`): each group's constant, its byte
+`v g` at byte `g`, summed in the field, is the word of the value of the bytes `v g`. -/
+theorem digest_word {v : Nat → Nat} (hv : ∀ g < 20, v g < 256) {enc : E}
+    (h : enc = ∑ g ∈ Finset.range 20, eOfNat192 (v g * 2 ^ (8 * g))) :
+    enc = valueWord ((List.range 20).map fun g => UInt8.ofNat (v g)) := by
+  rw [h, sum_eOfNat192 v hv, eq_valueWord_iff (by simp)]
+  refine ⟨wordHolds_eOfNat192 (by norm_num) (by
+    have := sumPow_lt v hv
+    norm_num at this ⊢
+    exact this), ?_⟩
+  rw [wordValue, firstBytes_eOfNat192 _ (by norm_num)]
+  refine List.ext_getElem (by simp) fun k h1 _ => ?_
+  rw [length_leBytes] at h1
+  rw [getElem_leBytes, List.getElem_map, List.getElem_range, uint8_ofNat_eq_iff, sumPow_byte v hv k,
+    ite_eq_left h1, Nat.mod_eq_of_lt (hv k h1)]
 
 end
 end LeanVM.Guest.B1.Sig

@@ -16,6 +16,8 @@ import LeanVM.Guest.B1.VerifySub.Ctab
 import LeanVM.Guest.B1.VerifySub.Mid
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.LitRef
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The loads' regions, honestly
@@ -26,6 +28,8 @@ evaluations the stream buffer, `args[5]` the caller's 24 words, the push blocks'
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_sub"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -143,34 +147,35 @@ theorem vs_readsInHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
   · intro r hr
     simp only [vsReadPtrs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact ob (i := 1) (n := 25) (m := 11) (by norm_num) rfl (by omega)
-    · exact ob (i := 2) (n := 26) (m := 6) (by norm_num) rfl l2
-    · exact ob (i := 3) (n := 119) (m := 7) (by norm_num) rfl l3
-    · exact ob (i := 4) (n := 131) (m := 8) (by norm_num) rfl l4
-    · exact ob (i := 7) (n := 404) (m := 4) (by norm_num) rfl l7
-    · exact ob (i := 8) (n := 453) (m := 30) (by norm_num) rfl l8
+    · exact ob (i := 1) (n := v% "stream") (m := 11) (by norm_num) rfl (by omega)
+    · exact ob (i := 2) (n := v% "table_rows") (m := 6) (by norm_num) rfl l2
+    · exact ob (i := 3) (n := v% "dims_g") (m := 7) (by norm_num) rfl l3
+    · exact ob (i := 4) (n := v% "kappa_base") (m := 8) (by norm_num) rfl l4
+    · exact ob (i := 7) (n := v% "bc_point") (m := 4) (by norm_num) rfl l7
+    · exact ob (i := 8) (n := v% "fp_tree") (m := 30) (by norm_num) rfl l8
     · -- the state `squeeze_point_from` returns
       have h5 : RunOut S.spfFs.state [] [] (outs.getD 5 ([], [])).1 (outs.getD 5 ([], [])).2 := by
         have h := hO 5 (by norm_num) (by rw [ek]; rfl); rw [ek] at h; exact h
       obtain ⟨q, hq, hL⟩ := h5
-      refine ⟨q, by rw [wr (j := 5) (k := 0) (n := 367) (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
+      refine ⟨q, by rw [wr (j := 5) (k := 0) (n := v% "fs0@1") (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
       refine Or.inr (Or.inr (oR 5 (by norm_num) (by rw [ek]; rfl) ?_))
       rw [hL]
       exact regionL_of_memV (List.mem_singleton_self _) (by simp [cellsList]; omega)
-    · exact ob (i := 10) (n := 531) (m := 34) (by norm_num) rfl l10
+    · exact ob (i := 10) (n := v% "idx_tab") (m := 34) (by norm_num) rfl l10
     · -- the state `verify_keccak` returns
       have h10 : StOut S.s6.perm [] [ptr (ChildSegs.cK S bs) * gen ^ S.xsKk.length, S.s6.squeeze.1]
           (outs.getD 10 ([], [])).1 (outs.getD 10 ([], [])).2 := by
         have h := hO 10 (by norm_num) (by rw [ek]; rfl); rw [ek] at h; exact h
       obtain ⟨q, S', -, hq, hL⟩ := h10
-      refine ⟨q, by rw [wr (j := 10) (k := 0) (n := 586) (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
+      refine ⟨q, by rw [wr (j := 10) (k := 0) (n := v% "sp") (by norm_num) (by decide) rfl, hq]; rfl, fun k hk ↦ ?_⟩
       exact Or.inr (Or.inr (oR 10 (by norm_num) (by rw [ek]; rfl)
         (regionL_of_memV hL (by simp [cellsList]; omega))))
-    · exact ob (i := 15) (n := 850) (m := 16) (by norm_num) rfl l15
-    · exact ob (i := 16) (n := 851) (m := 64) (by norm_num) rfl l16
+    · exact ob (i := 15) (n := v% "map_challenges") (m := 16) (by norm_num) rfl l15
+    · exact ob (i := 16) (n := v% "c_table") (m := 64) (by norm_num) rfl l16
     · exact ob (i := 0) (n := 6) (m := lit% Tables.nClaims) (by norm_num) rfl l0
     · -- the tables' evaluations, in the stream
-      refine ⟨ChildSegs.cE S bs, by rw [wr (j := 7) (k := 5) (n := 573) (by norm_num) (by decide) rfl, hvt5],
+      refine ⟨ChildSegs.cE S bs, by rw [wr (j := 7) (k := 5) (n := v% "col_eval_words") (by norm_num) (by decide) rfl,
+          hvt5],
         fun k hk ↦ Or.inr (Or.inl ?_)⟩
       have hevals : lit% Tables.nColEvals ≤ Tables.nColEvals := by decide
       have := F.hxsT
@@ -181,7 +186,7 @@ theorem vs_readsInHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
       rw [e]
       generalize Tables.nColEvals = N at *
       exact own 1 (by norm_num) _ (by omega)
-    · exact ob (i := 5) (n := 320) (m := 19) (by norm_num) rfl l5
+    · exact ob (i := 5) (n := v% "zeta") (m := 19) (by norm_num) rfl l5
   · obtain ⟨x, ws, hx, hm, hw⟩ := hout
     exact ⟨x, hx, fun k hk ↦ Or.inl (regionL_of_memV hm (by omega))⟩
   · intro bk hbk
@@ -189,10 +194,10 @@ theorem vs_readsInHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     have hsrc := blockKappaSrc_lt bk hbk
     have hk := pushKappa_lt (logMem := S.logMem) (hs := S.hs)
       (fun x hx ↦ by have := F.hs31 x hx; omega) (by have := S.h30; omega) (b := bk) hbk
-    have h120 : vsWo 0 bs ra outs 120 = gen ^ S.logMem := by
+    have h120 : vsWo 0 bs ra outs v% "g_log_mem" = gen ^ S.logMem := by
       have h1 : Returns [gen ^ S.logMem] (outs.getD 1 ([], [])).1 (outs.getD 1 ([], [])).2 := by
         have h := hO 1 (by norm_num) (by rw [ek]; rfl); rw [ek] at h; exact h
-      rw [wr (j := 1) (k := 0) (n := 120) (by norm_num) (by decide) rfl, h1.1]; rfl
+      rw [wr (j := 1) (k := 0) (n := v% "g_log_mem") (by norm_num) (by decide) rfl, h1.1]; rfl
     refine ⟨sqE + pushKappa S.logMem S.hs bk, ?_, Or.inl (regionL_of_memV hm ?_)⟩
     · rw [ha4, h120, S.kb_pow F hsrc, ← ptr_add, Main.addr_ofK, pushKappa, Nat.add_assoc]
     · have : 34 ≤ expTabAllWords.length := by rw [length_expTabAllWords]; decide

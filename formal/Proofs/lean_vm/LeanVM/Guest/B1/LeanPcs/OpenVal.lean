@@ -38,6 +38,7 @@ open LeanVM.Protocol.Compile (challengeOf)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_add)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 
@@ -107,7 +108,7 @@ namespace OpenIn
 
 /-- The seed's permutation's state: from the seed's three cells, then zeros. -/
 def S1 (I : OpenIn) : KeccakState :=
-  permOf [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  permOf [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 /-- The last level's counter: `shape[SH_MID] · g`. -/
 abbrev last (I : OpenIn) : E := I.mid * word 2 0
@@ -133,46 +134,45 @@ noncomputable def openVal (I : OpenIn) : Val := fun v ↦
     -- 11: the range check of the size's selector, the shape record's result
     rcBound leanPcsNSizes, I.selComp, I.selWord, I.selCompWord, I.shapeRet,
     -- 16: the seed's cells, one and the zero run
-    I.seed0, I.seed1, I.seed2, word 1 0, 0, 0, 0, 0,
-    -- 24: the seed's permutation's run
+    I.seed0, I.seed1, I.seed2, word 1 0, 0, 0, 0,
+    -- 23: the seed's permutation's run
     cellsOfState I.S1 false 0, cellsOfState I.S1 false 1, cellsOfState I.S1 false 2,
     cellsOfState I.S1 false 3, cellsOfState I.S1 false 4, cellsOfState I.S1 false 5,
     cellsOfState I.S1 false 6, cellsOfState I.S1 false 7, cellsOfState I.S1 false 8,
     cellsOfState I.S1 false 9, cellsOfState I.S1 false 10, cellsOfState I.S1 false 11,
-    cellsOfState I.S1 false 12,
-    -- 37: the sponge's pointer, level `0`'s claim
+    -- 35: the sponge's pointer, level `0`'s claim
     I.fs, I.value,
-    -- 39: the root's low scalar
+    -- 37: the root's low scalar
     I.root0, word 0 1, I.root1, word 0 1 * I.root1, I.root0 + word 0 1 * I.root1, word 0 0 1,
     I.root2, word 0 0 1 * I.root2, I.root0 + word 0 1 * I.root1 + word 0 0 1 * I.root2,
-    -- 48: the root's high scalar
+    -- 46: the root's high scalar
     I.root3, word 0 1, I.root4, word 0 1 * I.root4, I.root3 + word 0 1 * I.root4,
-    -- 53: the last level's counter and its range check
+    -- 51: the last level's counter and its range check
     I.mid, word 2 0, I.last, rcBound leanPcsMaxLevels, I.lastComp, I.lastWord, I.lastCompWord,
-    -- 60: level `0`'s shape, the loop over the levels
+    -- 58: level `0`'s shape, the loop over the levels
     word (2 ^ leanPcsHead) 0, I.shape * word (2 ^ leanPcsHead) 0,
     word 2 0, word 2 0 + I.last, word 2 0, word (2 ^ leanPcsHead) 0, I.shape * word (2 ^ leanPcsHead) 0,
-    -- 67: the final level's record
+    -- 65: the final level's record
     I.last * I.last, I.last * I.last * (I.last * I.last), I.last5, I.last5 * I.last5,
     I.chain * (I.last5 * I.last5),
-    -- 72: the final level's shape
+    -- 70: the final level's shape
     word (2 ^ leanPcsHead) 0, I.shape * word (2 ^ leanPcsHead) 0, I.last * I.last,
     I.last * I.last * (I.last * I.last), I.last5, I.last5 * I.last5,
     I.shape * word (2 ^ leanPcsHead) 0 * (I.last5 * I.last5),
-    -- 79: the final level's place in the point
+    -- 77: the final level's place in the point
     word 2 0, I.pt * word 2 0, I.last * I.last, I.last * I.last * (I.last * I.last), I.last5,
     I.pt * word 2 0 * I.last5,
-    -- 85: the final level and the closing point's `1 +`
+    -- 83: the final level and the closing point's `1 +`
     I.yr, I.closing, I.finalValue, I.plusOneRet,
-    -- 89: the glued weights
+    -- 87: the glued weights
     0, word 1 0, word 1 0 + I.last, word 1 0, word (2 ^ leanPcsHead) 0,
     I.shape * word (2 ^ leanPcsHead) 0, I.last * I.last, I.acc * (I.last * I.last),
-    -- 97: the first eq chain
+    -- 95: the first eq chain
     I.rest, word 1 0, word (2 ^ leanPcsFold0) 0, I.pt1 * word (2 ^ leanPcsFold0) 0,
-    -- 101: the second
+    -- 99: the second
     OpenIn.eqStride, I.eqc * OpenIn.eqStride, I.eqc * I.rest, I.pointMid, I.point * I.rest,
     word (2 ^ leanPcsFold0) 0,
-    -- 107: the terminal's check
+    -- 105: the terminal's check
     I.glued, I.pointEq, I.glued + I.pointEq, (I.glued + I.pointEq) * I.finalValue,
     I.lastClaim].getD v.idx 0
 
@@ -248,16 +248,16 @@ theorem openVal_levelsCond :
     openVal I oLevelsCond = word 2 0 + I.last := rfl
 
 /-- The seed's permutation's run holds its state's cells. -/
-theorem openVal_run1 (k : ℕ) (hk : k < 13) :
+theorem openVal_run1 (k : ℕ) (hk : k < 12) :
     openVal I (.n (val% «lean_pcs_open» "sp" + k)) = cellsOfState I.S1 false ⟨k, hk⟩ := by
   interval_cases k <;> rfl
 
 /-- The words the seed's permutation reads. -/
 theorem openVal_seedIns : openSeedIns.map (openVal I) =
-    [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := rfl
+    [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0] := rfl
 
 /-- **The seed's state**, where the three cells loaded are a seed's. -/
-theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = digestEven seed) :
+theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = digestCells0 seed) :
     I.S1 = keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
       #v[seed[4], 0, 0, 0]) := by
   rw [← permOf_seed, ← h]
@@ -475,20 +475,17 @@ private theorem open_disp (h : OpenSide rd I) {fs : List FnId} (hl : fs.length =
 
 /-- The seed's permutation. -/
 private theorem open_perm1 (h : OpenSide rd I) :
-    (Atom.keccak (openSeedIns ++ zeroSlots (val% «lean_pcs_open» "zero"))
-      (vRun (val% «lean_pcs_open» "sp") 13) fsFlags).Holds rd (openVal I) := by
-  refine (holds_keccak_permA rfl (length_vRun (val% «lean_pcs_open» "sp") 13) ⟨rfl, rfl⟩).mpr
-    ⟨fun k ↦ ?_, fun c ↦ ?_⟩
-  · have e : ∀ j (hj : j < 13), (openVal I (openSeedIns[j]'hj)).limb 2 = 0 := by
-      intro j hj
-      interval_cases j <;> first | exact h.seedTop0 | exact h.seedTop1 | exact h.seedTop2 | rfl
-    exact e k.val k.isLt
+    (Atom.keccak openSeedIns (vRun (val% «lean_pcs_open» "sp") 12) fsFlags).Holds rd (openVal I) := by
+  refine holds_keccak_fs_of rfl (length_vRun (val% «lean_pcs_open» "sp") 12) ?_ fun c ↦ ?_
+  · rw [openVal_seedIns]
+    refine ⟨fun c _ _ ↦ ?_, rfl⟩
+    fin_cases c <;> first | exact h.seedTop0 | exact h.seedTop1 | exact h.seedTop2 | rfl
   · rw [getElem_vRun, openVal_seedIns]
     exact openVal_run1 I c.val c.isLt
 
 /-- The frame pointer to the seed's permutation's run. -/
 private theorem open_addr (h : OpenSide rd I) :
-    (Atom.frameAddr oSpPtr (vRun (val% «lean_pcs_open» "sp") 13)).Holds rd (openVal I) :=
+    (Atom.frameAddr oSpPtr (vRun (val% «lean_pcs_open» "sp") 12)).Holds rd (openVal I) :=
   addrT_holds_of (p := I.fs) rfl h.fsAt (runOf_of_cells fun k hk ↦ openVal_run1 I k hk)
 
 private theorem open_levelsCondK (h : OpenSide rd I) :
@@ -517,7 +514,7 @@ theorem openHead_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : Lis
 theorem openSeed_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openSeed next kret := by
   simp only [openSeed, permA, addrT, Stmt.HoldsList, Stmt.Holds]
-  exact ⟨h.seed0, h.seed1, h.seed2, rfl, rfl, rfl, rfl, rfl, open_perm1 h, open_addr h, hn⟩
+  exact ⟨h.seed0, h.seed1, h.seed2, rfl, rfl, rfl, rfl, open_perm1 h, open_addr h, hn⟩
 
 /-- Level `0`'s start is stored at the chain. -/
 theorem openRecord_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :

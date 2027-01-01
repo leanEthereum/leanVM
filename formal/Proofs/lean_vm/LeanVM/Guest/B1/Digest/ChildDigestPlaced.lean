@@ -137,9 +137,9 @@ theorem ccSel_pops : ccSel0.filterMap popSD = [] ∧
 /-! ## The valuation of the names -/
 
 /-- A valuation of `ccdRef`'s names. -/
-def ccRho (e base lim ng b g r mono d0 d1 : E) (run : ℕ → E) : CcdName → E
+def ccRho (e base lim ng b g r mono d0 d1 : E) (run half : ℕ → E) : CcdName → E
   | .e => e | .base => base | .lim => lim | .ng => ng | .b => b | .g => g | .r => r
-  | .mono => mono | .d0 => d0 | .d1 => d1 | .res _ j => [d0, d1].getD j 0 | .run j => run j
+  | .mono => mono | .d0 => d0 | .d1 => d1 | .res _ j => [d0, d1].getD j 0 | .run j => run j | .half j => half j
 
 theorem ccσ (ρ : CcdName → E) :
     ccdMap.sig ρ (.n (val% «child_claim_list_digest» "entries_ptr")) = ρ .e ∧
@@ -337,17 +337,18 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
     have : (2 : ℕ) ^ 20 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) (by omega)
     omega)
   -- the names' words, by branch
-  obtain ⟨run, b, g, r, hz, hnz, hsp⟩ : ∃ (run : ℕ → E) (b g r : E), (n = 0 → b = 0 ∧ g = 0 ∧ r = 0) ∧
+  obtain ⟨run, half, b, g, r, hz, hnz, hsp⟩ : ∃ (run half : ℕ → E) (b g r : E), (n = 0 → b = 0 ∧ g = 0 ∧ r = 0) ∧
       (n ≠ 0 → b = gen ^ bigsOf n ∧ g = gen ^ groupsOf n ∧ r = gen ^ (n % claimGroup)) ∧
-      (n = 0 → Cmd.SatList rd (ccRho (gen ^ eP) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run)
-        (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])) := by
+      (n = 0 → Cmd.SatList rd (ccRho (gen ^ eP) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run half)
+        (sponge (fun j => .v (.run j)) (fun j => .v (.half j)) [] 0 [.v .d0, .v .d1])) := by
     by_cases h0 : n = 0
-    · obtain ⟨f, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CcdName.run j)) (msg := [])
-        (out := [.v .d0, .v .d1]) rfl rfl (HashR.honest [] (by simp) (m := 2) rfl)
-      exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
-        (by simp only [List.map_cons, List.map_nil, Tm.eval, ccRho]; rw [hd h0]; rfl) fun _ => rfl⟩
-    · exact ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
-  set ρ := ccRho (gen ^ eP) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run with hρ
+    · obtain ⟨f, w, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CcdName.run j))
+        (sp := fun j => .v (CcdName.half j)) (msg := []) (out := [.v .d0, .v .d1]) rfl (by simp) rfl
+        (HashR.honest [] (by simp))
+      exact ⟨f, w, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
+        (by simp only [List.map_cons, List.map_nil, Tm.eval, ccRho]; rw [hd h0]; rfl) (fun _ => rfl) fun _ => rfl⟩
+    · exact ⟨fun _ => 0, fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
+  set ρ := ccRho (gen ^ eP) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run half with hρ
   obtain ⟨s0, s2, s3, s4, sC, s5, s6, s7, sm, sC2, r1, r1', r2, r2'⟩ := ccσ ρ
   obtain ⟨rq0, rq1⟩ := ccσ_rets ρ
   simp only [hρ, ccRho] at s0 s2 s3 s4 sC s5 s6 s7 sm sC2 r1 r1' r2 r2' rq0 rq1

@@ -25,6 +25,8 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
@@ -32,12 +34,12 @@ public section
 
 /-- `verify_sub`'s exponents by value, from its values (`vs_valsI`). -/
 def vsE (hs : List ℕ) (lm d n sl : ℕ) (v : ℕ) : ℕ :=
-  if v = val% «verify_sub» "kb[2]" then hs.getD 0 0 else if v = val% «verify_sub» "kb[3]" then hs.getD 1 0
-  else if v = val% «verify_sub» "kb[4]" then hs.getD 2 0 else if v = val% «verify_sub» "kb[5]" then hs.getD 3 0
-  else if v = val% «verify_sub» "kb[6]" then hs.getD 4 0 else if v = val% «verify_sub» "kb[7]" then hs.getD 5 0
-  else if v = val% «verify_sub» "tau_keccak_g" then hs.getD 5 0 else if v = val% «verify_sub» "g_bus_mu" then d
-  else if v = val% «verify_sub» "g_zc_n" then n else if v = val% «verify_sub» "gmv" then sl
-  else if v = val% «verify_sub» "size_sel" then sl - 20 else lm - 1
+  if v = v% "kb[2]" then hs.getD 0 0 else if v = v% "kb[3]" then hs.getD 1 0
+  else if v = v% "kb[4]" then hs.getD 2 0 else if v = v% "kb[5]" then hs.getD 3 0
+  else if v = v% "kb[6]" then hs.getD 4 0 else if v = v% "kb[7]" then hs.getD 5 0
+  else if v = v% "tau_keccak_g" then hs.getD 5 0 else if v = v% "g_bus_mu" then d
+  else if v = v% "g_zc_n" then n else if v = v% "gmv" then sl
+  else if v = v% "size_sel" then sl - 20 else lm - 1
 
 /-- **`verify_sub`'s exponents** (`vsPows`, `vsLes`): each listed value `g^(E v)` within its bounds, the orders, the
 cursors. The memory's log less one, `s17#2`, is `g_log_mem = g^lm` (`dims_g[0]`) over the constant `g`. -/
@@ -47,50 +49,51 @@ theorem vs_exps {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
     ∃ E : ℕ → ℕ, (∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧
         σ (V.n v) = Protocol.Verifier.gen ^ E v) ∧
       (∀ x y c, (x, y, c) ∈ CoreMode.vsLes → E x ≤ E y + c) ∧
-      ∃ gK, (∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK, σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ gX) ∧
-        gK + 208 ≤ 4096 := by
+      ∃ gK, (∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK, σ (V.n x) = σ (.n v% "stream") * Protocol.Verifier.gen ^ gX) ∧
+        gK + CoreMode.vsCursRoom ≤ 4096 := by
   obtain ⟨W⟩ := vs_valsI hr hI ht
   have hroom := W.hroom
   have hsL := W.hsL
   -- the dims' words, read at `dims_g`'s cells by the top-level loads
-  have hld : ∀ v t, Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1) ∈ Res.topAtoms (fn% «verify_sub»).body → t < 6 →
+  have hld : ∀ v t, Atom.load (.n v) (.n v% "dims_g") (t + 1) ∈ Res.topAtoms (fn% «verify_sub»).body → t < 6 →
       σ (.n v) = Protocol.Verifier.gen ^ W.hs.getD t 0 := by
     intro v t hm ht6
-    have hx : (Atom.load (.n v) (.n (val% «verify_sub» "dims_g")) (t + 1)).Holds r.img.read σ := hall _ hm
-    have hy : LoadHolds r.img.read (σ (.n (val% «verify_sub» "dims_g"))) (t + 1)
+    have hx : (Atom.load (.n v) (.n v% "dims_g") (t + 1)).Holds r.img.read σ := hall _ hm
+    have hy : LoadHolds r.img.read (σ (.n v% "dims_g")) (t + 1)
         ((Protocol.Verifier.gen ^ W.lm :: W.hs.map (Protocol.Verifier.gen ^ ·))[t + 1]'(by simp [W.hsL]; omega)) :=
       W.hdims (t + 1) (by simp [W.hsL]; omega)
     have := loadHolds_det hx hy
     rw [this]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show t < W.hs.length by rw [W.hsL]; omega)]
-  have hm : ([(val% «verify_sub» "kb[2]", 0), (val% «verify_sub» "kb[3]", 1), (val% «verify_sub» "kb[4]", 2), (val% «verify_sub» "kb[5]", 3), (val% «verify_sub» "kb[6]", 4),
-      (val% «verify_sub» "kb[7]", 5), (val% «verify_sub» "tau_keccak_g", 5)] : List (ℕ × ℕ)).all
-      (fun p ↦ (Res.topAtoms (fn% «verify_sub»).body).contains (Atom.load (.n p.1) (.n (val% «verify_sub» "dims_g")) (p.2 + 1))) = true := by
+  have hm : ([(v% "kb[2]", 0), (v% "kb[3]", 1), (v% "kb[4]", 2), (v% "kb[5]", 3), (v% "kb[6]", 4),
+      (v% "kb[7]", 5), (v% "tau_keccak_g", 5)] : List (ℕ × ℕ)).all
+      (fun p ↦ (Res.topAtoms (fn% «verify_sub»).body).contains (Atom.load (.n p.1) (.n v% "dims_g") (p.2 + 1))) =
+          true := by
     decide +kernel
-  have hm' : ∀ v t, (v, t) ∈ ([(val% «verify_sub» "kb[2]", 0), (val% «verify_sub» "kb[3]", 1), (val% «verify_sub» "kb[4]", 2), (val% «verify_sub» "kb[5]", 3), (val% «verify_sub» "kb[6]", 4),
-      (val% «verify_sub» "kb[7]", 5), (val% «verify_sub» "tau_keccak_g", 5)] : List (ℕ × ℕ)) →
+  have hm' : ∀ v t, (v, t) ∈ ([(v% "kb[2]", 0), (v% "kb[3]", 1), (v% "kb[4]", 2), (v% "kb[5]", 3), (v% "kb[6]", 4),
+      (v% "kb[7]", 5), (v% "tau_keccak_g", 5)] : List (ℕ × ℕ)) →
       t < 6 → σ (.n v) = Protocol.Verifier.gen ^ W.hs.getD t 0 := fun v t hvt ht6 ↦
     hld v t (List.contains_iff_mem.mp (List.all_eq_true.mp hm (v, t) hvt)) ht6
   -- `g_log_mem = s17#2·g`, `g_log_mem = dims_g[0] = g^lm`
-  have hs17 : σ (.n (val% «verify_sub» "s17#2")) = Protocol.Verifier.gen ^ (W.lm - 1) := by
-    have ha : ([Atom.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0,
-        Atom.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")),
-        Atom.const (.n (val% «verify_sub» "s17#1")) (word 2 0)] : List Atom).all
+  have hs17 : σ (.n v% "s17#2") = Protocol.Verifier.gen ^ (W.lm - 1) := by
+    have ha : ([Atom.load (.n v% "g_log_mem") (.n v% "dims_g") 0,
+        Atom.mul (.n v% "g_log_mem") (.n v% "s17#2") (.n v% "s17#1"),
+        Atom.const (.n v% "s17#1") (word 2 0)] : List Atom).all
         (fun a ↦ (Res.topAtoms (fn% «verify_sub»).body).contains a) = true := by
       decide +kernel
-    have hat : ∀ a ∈ ([Atom.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0,
-        Atom.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")),
-        Atom.const (.n (val% «verify_sub» "s17#1")) (word 2 0)] : List Atom), a.Holds r.img.read σ :=
+    have hat : ∀ a ∈ ([Atom.load (.n v% "g_log_mem") (.n v% "dims_g") 0,
+        Atom.mul (.n v% "g_log_mem") (.n v% "s17#2") (.n v% "s17#1"),
+        Atom.const (.n v% "s17#1") (word 2 0)] : List Atom), a.Holds r.img.read σ :=
       fun a h ↦ hall a (List.contains_iff_mem.mp (List.all_eq_true.mp ha a h))
-    have hx : (Atom.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0).Holds r.img.read σ :=
+    have hx : (Atom.load (.n v% "g_log_mem") (.n v% "dims_g") 0).Holds r.img.read σ :=
       hat _ List.mem_cons_self
-    have hmul : σ (.n (val% «verify_sub» "g_log_mem")) =
-        σ (.n (val% «verify_sub» "s17#2")) * σ (.n (val% «verify_sub» "s17#1")) :=
-      hat (.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")))
+    have hmul : σ (.n v% "g_log_mem") =
+        σ (.n v% "s17#2") * σ (.n v% "s17#1") :=
+      hat (.mul (.n v% "g_log_mem") (.n v% "s17#2") (.n v% "s17#1"))
         (by simp)
-    have hg : σ (.n (val% «verify_sub» "s17#1")) = word 2 0 :=
-      hat (.const (.n (val% «verify_sub» "s17#1")) (word 2 0)) (by simp)
-    have hy : LoadHolds r.img.read (σ (.n (val% «verify_sub» "dims_g"))) 0 (Protocol.Verifier.gen ^ W.lm) :=
+    have hg : σ (.n v% "s17#1") = word 2 0 :=
+      hat (.const (.n v% "s17#1") (word 2 0)) (by simp)
+    have hy : LoadHolds r.img.read (σ (.n v% "dims_g")) 0 (Protocol.Verifier.gen ^ W.lm) :=
       W.hdims 0 (by simp)
     rw [loadHolds_det hx hy, hg, B1.word_gen] at hmul
     have hlm : Protocol.Verifier.gen ^ W.lm = Protocol.Verifier.gen ^ (W.lm - 1) * Protocol.Verifier.gen := by
@@ -104,17 +107,17 @@ theorem vs_exps {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
       ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
       ⟨rfl, rfl, rfl⟩
     · exact ⟨Nat.zero_le _, by have := h31 0 (by omega); show W.hs.getD 0 0 ≤ 30; omega,
-        hm' (val% «verify_sub» "kb[2]") 0 (by simp) (by omega)⟩
+        hm' v% "kb[2]" 0 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 1 (by omega); show W.hs.getD 1 0 ≤ 30; omega,
-        hm' (val% «verify_sub» "kb[3]") 1 (by simp) (by omega)⟩
+        hm' v% "kb[3]" 1 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 2 (by omega); show W.hs.getD 2 0 ≤ 30; omega,
-        hm' (val% «verify_sub» "kb[4]") 2 (by simp) (by omega)⟩
+        hm' v% "kb[4]" 2 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 3 (by omega); show W.hs.getD 3 0 ≤ 30; omega,
-        hm' (val% «verify_sub» "kb[5]") 3 (by simp) (by omega)⟩
+        hm' v% "kb[5]" 3 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 4 (by omega); show W.hs.getD 4 0 ≤ 30; omega,
-        hm' (val% «verify_sub» "kb[6]") 4 (by simp) (by omega)⟩
-    · exact ⟨W.hτ9, W.hτ25, hm' (val% «verify_sub» "kb[7]") 5 (by simp) (by omega)⟩
-    · exact ⟨W.hτ9, W.hτ25, hm' (val% «verify_sub» "tau_keccak_g") 5 (by simp) (by omega)⟩
+        hm' v% "kb[6]" 4 (by simp) (by omega)⟩
+    · exact ⟨W.hτ9, W.hτ25, hm' v% "kb[7]" 5 (by simp) (by omega)⟩
+    · exact ⟨W.hτ9, W.hτ25, hm' v% "tau_keccak_g" 5 (by simp) (by omega)⟩
     · exact ⟨W.hd20, by have := W.hd34; show W.d ≤ 33; omega, W.hmu⟩
     · exact ⟨by have := W.hτ9; have := W.hτn; show 9 ≤ W.n; omega,
         by have := W.hnd; have := W.hd34; show W.n ≤ 33; omega, W.hzc⟩
@@ -134,7 +137,7 @@ theorem vs_exps {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
     · exact ⟨W.gK, le_rfl, W.hc4⟩
 
 /-- `verify_sub`'s index as its value times `g^c` (`vsBase`): its word's exponent plus `c`. -/
-theorem vsBase_rep {σ : Val} (hM : σ (.n (val% «verify_sub» "size_sel")) = σ (.n (val% «verify_sub» "gmv")) * σ (.n (val% «verify_sub» "size_sel~0"))) {i : CIdx} {x c : ℕ}
+theorem vsBase_rep {σ : Val} (hM : σ (.n v% "size_sel") = σ (.n v% "gmv") * σ (.n v% "size_sel~0")) {i : CIdx} {x c : ℕ}
     (h : CoreMode.vsBase i = some (x, c)) {e : ℕ} (hσ : σ (V.n x) = Protocol.Verifier.gen ^ e) (hc : e + c < capE) :
     CoreMode.rep ((idxC i).valW (vw σ)) = some (e + c) := by
   cases i with
@@ -157,25 +160,26 @@ theorem vsBase_rep {σ : Val} (hM : σ (.n (val% «verify_sub» "size_sel")) = �
       have hm := CoreMode.lookup_memL hx'
       simp only [CoreMode.vsMuls, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hm
-      have := rep_mono_gen (c := o) (x := val% «verify_sub» "size_sel") hσ hc
+      have := rep_mono_gen (c := o) (x := v% "size_sel") hσ hc
       simpa [idxC, CoreMode.CCell.valW, CoreMode.prodW, vw, hM, mul_assoc] using this
     · cases h
 
 /-- **A run within the room past a cursor is in the stream** (`vsRoom`), at exponents `E` within `vsPows` and the
-cursors `g^gX` past the stream's base, `gX ≤ gK`, `gK + 208 ≤ 4096`. -/
+cursors `g^gX` past the stream's base, `gX ≤ gK`, `gK + CoreMode.vsCursRoom ≤ 4096`. -/
 theorem vsRoom_sub {σ : Val} {E : ℕ → ℕ}
     (hP : ∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧ σ (V.n v) = Protocol.Verifier.gen ^ E v)
     {gK : ℕ} (hC : ∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK,
-      σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ gX)
-    (hroom : gK + 208 ≤ 4096) {q : CoreMode.CRun} {t : ℕ} (hq : CoreMode.vsRoom q = some t) (ht : t < 208) :
-    (CRes.subR q ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩).Holds σ := by
+      σ (V.n x) = σ (.n v% "stream") * Protocol.Verifier.gen ^ gX)
+    (hroom : gK + CoreMode.vsCursRoom ≤ 4096) {q : CoreMode.CRun} {t : ℕ} (hq : CoreMode.vsRoom q = some t)
+        (ht : t < CoreMode.vsCursRoom) :
+    (CRes.subR q ⟨⟨[(v% "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩).Holds σ := by
   obtain ⟨⟨bs, o⟩, S, lo, hi⟩ := q
   simp only [CoreMode.vsRoom, Option.bind_eq_some_iff, Option.map_eq_some_iff] at hq
   obtain ⟨u, hu, H, hH, rfl⟩ := hq
   have h33 : ∀ p ∈ CoreMode.vsPows, p.2.2 ≤ 33 := by decide +kernel
   -- the base: the stream's, `g^(gX + c)` past it, `c ≤ u`
   have hbase : ∃ gX ≤ gK, ∃ c ≤ u,
-      CoreMode.prodW (vw σ) bs = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ (gX + c) := by
+      CoreMode.prodW (vw σ) bs = σ (.n v% "stream") * Protocol.Verifier.gen ^ (gX + c) := by
     unfold CoreMode.vsExt at hu
     split at hu
     · rename_i x a
@@ -237,10 +241,12 @@ theorem vsRoom_sub {σ : Val} {E : ℕ → ℕ}
   intro x hx
   obtain ⟨ylo, yhi, j, -, hyhi, -, hj, rfl⟩ := hx
   have hjH : S * j ≤ S * (H - 1) := Nat.mul_le_mul_left _ (by have := htop _ hyhi; omega)
-  refine (CoreMode.runSet_const (q := ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) rfl rfl
+  refine (CoreMode.runSet_const (q := ⟨⟨[(v% "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) rfl rfl
     (by norm_num) (by norm_num)).mpr ⟨gX + c + o + S * j, Nat.zero_le _, by omega, ?_⟩
-  simp only [CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, hpb, Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, one_mul,
-    pow_add, LeanVM.Parameters.ofK_mul, show ofK (1 : Parameters.K) = 1 from map_one (algebraMap Parameters.K Parameters.E),
+  simp only [CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, hpb, Value.gen_pow_eq_ofK, addressOfIndex,
+      pow_zero, one_mul,
+    pow_add, LeanVM.Parameters.ofK_mul, show ofK (1 : Parameters.K) = 1 from map_one
+        (algebraMap Parameters.K Parameters.E),
     mul_assoc]
 
 /-- **`verify_sub`'s exponent family holds** at an honest instance (`vsExp`). -/
@@ -259,8 +265,8 @@ theorem vsExp_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, hP, hL, -⟩ := vs_exps hr hI ht hall
-    have hM : σ (.n (val% «verify_sub» "size_sel")) = σ (.n (val% «verify_sub» "gmv")) * σ (.n (val% «verify_sub» "size_sel~0")) :=
-      hall (.mul (.n (val% «verify_sub» "size_sel")) (.n (val% «verify_sub» "gmv")) (.n (val% «verify_sub» "size_sel~0"))) (by decide +kernel)
+    have hM : σ (.n v% "size_sel") = σ (.n v% "gmv") * σ (.n v% "size_sel~0") :=
+      hall (.mul (.n v% "size_sel") (.n v% "gmv") (.n v% "size_sel~0")) (by decide +kernel)
     -- an index's exponent, within its bounds
     have hiv : ∀ i l h', CoreMode.vsIv i = some (l, h') → h' < capE → ∃ y, l ≤ y ∧ y ≤ h' ∧
         CoreMode.rep ((idxC i).valW (vw σ)) = some y ∧ ∀ x c, CoreMode.vsBase i = some (x, c) → y = E x + c := by
@@ -315,7 +321,7 @@ theorem vsExp_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     split at hcx
     · rename_i x
       obtain ⟨gX, hgX, hσ⟩ := hC x (List.contains_iff_mem.mp hcx)
-      refine (CoreMode.runSet_const (q := ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) rfl rfl (by norm_num)
+      refine (CoreMode.runSet_const (q := ⟨⟨[(v% "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) rfl rfl (by norm_num)
         (by norm_num)).mpr ⟨gX + k, Nat.zero_le _, by omega, ?_⟩
       simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, vw, pow_one, mul_one, hσ,
         Value.gen_pow_eq_ofK, addressOfIndex, pow_zero, one_mul, pow_add, LeanVM.Parameters.ofK_mul,
@@ -323,7 +329,7 @@ theorem vsExp_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     · cases hcx
   | .subR q rq, h => by
     simp only [CoreMode.vsExp, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.any_eq_true] at h
-    obtain ⟨⟨hn, rfl⟩, t, hq, ht208⟩ := h
+    obtain ⟨⟨hn, rfl⟩, t, hq, hroomq⟩ := h
     have hf' : f = fn_idx% «verify_sub» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
@@ -332,7 +338,7 @@ theorem vsExp_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, hP, -, gK, hC, hroom⟩ := vs_exps hr hI ht hall
-    exact vsRoom_sub hP hC hroom hq ht208
+    exact vsRoom_sub hP hC hroom hq hroomq
   | .nz _, h | .subP _ _, h => by simp [CoreMode.vsExp] at h
 
 end
@@ -341,7 +347,8 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.verify_sub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+    LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

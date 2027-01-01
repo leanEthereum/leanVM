@@ -61,7 +61,7 @@ theorem shapes_sum_le {ps : List (ℕ × ℕ)} (f : ℕ → ℕ → ℕ) {M : �
 
 /-- `verify_sub`'s instructions of each opcode at the largest opening arm. -/
 noncomputable def childMax : Opcode → ℕ
-  | .xor => cmXor | .mulNative => cmMul | .setConstant => cmSet | .deref => cmDeref
+  | .xor => cmXor | .gfmul => cmMul | .set => cmSet | .deref => cmDeref
   | .jump => cmJump | .keccak => cmKeccak
 
 theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
@@ -70,7 +70,7 @@ theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
 
 /-- The log of the bound on each opcode's instructions within the deployed limits. -/
 def instrLog : Opcode → ℕ
-  | .xor => 25 | .mulNative => 25 | .setConstant => 25 | .deref => 25 | .jump => 23 | .keccak => 24
+  | .xor => 25 | .gfmul => 25 | .set => 25 | .deref => 25 | .jump => 23 | .keccak => 24
 
 section
 

@@ -457,7 +457,7 @@ theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
       [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5)] =
         [queries, ptr ptE, tabs] ++ treeShapeArgs n i ∧
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (ptBody (levelBase i) (levelFolds i)) False
-        (fun r ↦ r = digestOdd root) ∧
+        (fun r ↦ r = digestCells1 root) ∧
       logG (σ (.n 6)) = lqTabLen (levelBase i) (levelFolds i) ∧ σ (.n 7) = ptr b ∧
       CallsMatch σ (flatCalls (ptPre (levelBase i) (levelFolds i)) σ)
         (kidsAt (treeKids n i openings alphas queries tabs Lq (treeEqwE i b)) []
@@ -688,7 +688,7 @@ theorem lean_pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi 
   obtain ⟨x, z, hx, hz, rfl⟩ := evalL_two hm
   obtain ⟨y, hy, rfl⟩ := eval_capShp hx
   have h := completeAt_flatDepRBPR (fs := LeanVM.Guest.Deployed.fs) (cert := cert)
-    hfind hloop 16 Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i) (digestOdd root) hbody'
+    hfind hloop 16 Lin ([queries, ptr ptE, tabs] ++ treeShapeArgs n i) (digestCells1 root) hbody'
     hflat haddrs hnite [lqTabLen (levelBase i) (levelFolds i)]
     (fun _ ↦ [lqTabW (levelBase i) alphas (levelFolds i)])
     (fun _ ↦ .cons hlenT.le .nil)

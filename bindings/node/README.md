@@ -37,7 +37,7 @@ Examples below use `await` inside such an async function, or at the top level of
 
 - Public keys and messages are 40-byte `Buffer`s; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian.
 - An invalid argument to any Promise-returning call rejects it; it never throws.
-- Creating a key, `sign`, `setup`, `warmMemory`, `leanpcsCommit`, `open`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify`, `sphincsVerify`, `leanpcsVerify` and `leanpcsStatement` are synchronous.
+- Creating a key, `sign`, `setup`, `warmMemory`, `leanpcsCommit`, `open`, `blobMatrix`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify`, `sphincsVerify`, `leanpcsVerify` and `leanpcsStatement` are synchronous.
 - If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
 - leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
@@ -65,16 +65,19 @@ A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tr
 const leaf = await lpq.aggregate({
   xmss: [{ publicKey: xmssKey.publicKey, message, signature: xmssSig }],
   sphincs: [{ publicKey: sphincsKey.publicKey, message, signature: sphincsSig }],
+  logInvRate: 1, // rate 1/2: faster
 })
-const root = await lpq.aggregate({ children: [leaf] })
+const root = await lpq.aggregate({ children: [leaf], logInvRate: 4 }) // rate 1/16: smaller
 const proof = root.toBytes()
 
 const received = await lpq.Aggregate.fromBytes(proof, { xmss: root.xmssClaims, sphincs: root.sphincsClaims })
 ```
 
-- `aggregate({ children, xmss, sphincs, leanpcsOpeningProofs })` verifies raw signatures and raw leanPCS opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements ([leanPCS](#leanpcs)), or with `only: { xmss, sphincs, leanpcsStatements }` exactly those, in any order, each one the inputs cover; an omitted list means none.
-- `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
-- `Aggregate.fromBytes(data, { xmss, sphincs, leanpcsStatements })` accepts exactly those `{ publicKey, message }` claims and statements, in any order, and rejects otherwise; an omitted list means none. `xmssClaims`, `sphincsClaims` and `leanpcsStatements` are sorted.
+- `aggregate({ children, xmss, sphincs, leanpcsOpeningProofs, blobs, logInvRate })` verifies raw signatures and raw leanPCS opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements ([leanPCS](#leanpcs)), or with `only: { xmss, sphincs, leanpcsStatements, daCommitment }` exactly those, in any order, each one the inputs cover; an omitted list or commitment means none.
+- `logInvRate` (1 to 4), required, sets the proof's rate to `2^-logInvRate`: higher gives a smaller proof but slower proving and more memory.
+- `await lpq.blobMatrix(blobs)` encodes and commits to 1 to 32 data-availability blobs of 131072 bytes each. Aggregating it as `blobs` proves them encoded, and the result carries their 40-byte DA commitment (`daCommitment`, equal to the matrix's `commitment()`).
+- `toBytes()` is the proof alone: send the claims, statements and DA commitment alongside it, or let the receiver rebuild them.
+- `Aggregate.fromBytes(data, { xmss, sphincs, leanpcsStatements, daCommitment })` accepts exactly those `{ publicKey, message }` claims, statements and DA commitment, in any order, and rejects otherwise; an omitted list or commitment means none. `xmssClaims`, `sphincsClaims` and `leanpcsStatements` are sorted.
 - `setup` rejects if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 
 ## leanPCS
@@ -91,7 +94,7 @@ const { claim, openingProof } = await committed.open(point) // the value is clai
 lpq.leanpcsVerify(claim, openingProof)
 
 const statement = lpq.leanpcsStatement([claim]) // 40 bytes
-const proven = await lpq.aggregate({ leanpcsOpeningProofs: [{ claim, openingProof }] })
+const proven = await lpq.aggregate({ leanpcsOpeningProofs: [{ claim, openingProof }], logInvRate: 2 })
 await lpq.Aggregate.fromBytes(proven.toBytes(), { leanpcsStatements: [statement] })
 ```
 

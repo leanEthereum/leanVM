@@ -76,11 +76,11 @@ theorem encode_keccakFlags (f : KeccakFlags) :
 @[simp] theorem encode_xor (a b c : K) :
     encode (LeanIsaInstruction.xor a b c) = 0 :: encode (a, b, c) := rfl
 
-@[simp] theorem encode_mulNative (a b c : K) :
-    encode (LeanIsaInstruction.mulNative a b c) = 1 :: encode (a, b, c) := rfl
+@[simp] theorem encode_gfmul (a b c : K) :
+    encode (LeanIsaInstruction.gfmul a b c) = 1 :: encode (a, b, c) := rfl
 
-@[simp] theorem encode_setConstant (o : K) (k : E) :
-    encode (LeanIsaInstruction.setConstant o k) = 2 :: encode (o, k) := rfl
+@[simp] theorem encode_set (o : K) (k : E) :
+    encode (LeanIsaInstruction.set o k) = 2 :: encode (o, k) := rfl
 
 @[simp] theorem encode_deref (a b c : K) :
     encode (LeanIsaInstruction.deref a b c) = 3 :: encode (a, b, c) := rfl
@@ -88,10 +88,8 @@ theorem encode_keccakFlags (f : KeccakFlags) :
 @[simp] theorem encode_jump (c d f : K) :
     encode (LeanIsaInstruction.jump c d f) = 4 :: encode (c, d, f) := rfl
 
-@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (x : Fin 2 → K)
-    (f : KeccakFlags) :
-    encode (LeanIsaInstruction.keccak om t b c o x f) = 5 :: encode (om, t, b, c, o, x, f) :=
-  rfl
+@[simp] theorem encode_keccak (os : Vector K 9) (c o : K) (f : KeccakFlags) :
+    encode (LeanIsaInstruction.keccak os c o f) = 5 :: encode (os, c, o, f) := rfl
 
 /-! ## The proof -/
 

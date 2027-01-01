@@ -13,7 +13,7 @@ public import Mathlib.Data.Fintype.Card
 /-!
 # The Johnson count
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
+Annex C of the leanVM specification (`doc/leanvm/body/c-polynomial-commitment-scheme.tex`),
 `thm:johnson-general`, in integer form:
 
 * `jl n a r = ⌊n (a - r) / (a² - n r)⌋`;
@@ -41,7 +41,7 @@ section SetSystem
 
 variable {ι β : Type*} [Fintype ι] [DecidableEq ι]
 
-/-- **Johnson bound, integer form** (Annex B, `thm:johnson-general`): a
+/-- **Johnson bound, integer form** (Annex C, `thm:johnson-general`): a
 family of sets of at least `a` points of an `n`-set, meeting pairwise in at most `r` points, has
 at most `jl n a r` members when `a² > n r`. -/
 theorem card_le_jl (L : Finset β) (T : β → Finset ι) (a r : ℕ)

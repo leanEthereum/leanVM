@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssHonestTop
+public import LeanVM.Guest.B1.Sig.XmssHonestWin
 public import LeanVM.Guest.Pops
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
@@ -20,57 +20,19 @@ import Mathlib.Tactic.Ring
 
 The honest words of each run a hint fills are the entry the signature's hints push
 (`xmssHints`, through `xmssHints_eq`): the claim's hint (`xh_claimHint`), the randomizer
-(`xh_randHint`), the stream's edge (`xh_edgeHint`), the index's shifts and windows (`xh_indexHint`,
-`xh_windowsHint`), the digit groups (`xh_digitsHint`), the chains' starts (`xh_startsHint`), the
-stream (`xh_gridHint`), the siblings (`xh_sibsHint`) and the Q cells (`xh_qHint`). The guest pops
-them in the order of `xmssHints`.
+(`xh_randHint`), the index's shifts and windows (`xh_indexHint`, `xh_windowsHint`), the digit groups
+(`xh_digitsHint`), the chains' starts (`xh_startsHint`), the key's stream (`xh_streamHint`), the
+siblings (`xh_sibsHint`) and the Q cells (`xh_qHint`). The guest pops them in the order of `xmssHints`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Guest.Prover
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Memory
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 open HashSig LeanXmss
 
 @[expose] public section
-
-/-- A list's entries, read back from the front. -/
-theorem xp_map_getD_range {α : Type} (l : List α) (d : α) {n : ℕ} (hn : l.length = n) :
-    (List.range n).map (fun i => l.getD i d) = l := by
-  subst hn
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  simp only [List.getElem_map, List.getElem_range]
-  exact List.getD_eq_getElem _ _ h2
-
-/-- Chunks `f 0, …, f (n - 1)`, each `k` long, are `k n` long. -/
-theorem xp_length_flatMap {α : Type} {k : ℕ} (f : ℕ → List α) (hf : ∀ m, (f m).length = k) :
-    ∀ n, ((List.range n).flatMap f).length = k * n
-  | 0 => rfl
-  | n + 1 => by
-    rw [List.range_succ, List.flatMap_append, List.length_append, xp_length_flatMap f hf n]
-    simp [hf, Nat.mul_succ]
-
-/-- Entry `k m + z` of the chunks `f 0, …, f (n - 1)`, each `k` long, is entry `z` of `f m`. -/
-theorem xp_getD_flatMap_range {α : Type} {k : ℕ} (f : ℕ → List α) (hf : ∀ m, (f m).length = k) (d : α) :
-    ∀ {n m z : ℕ}, m < n → z < k → ((List.range n).flatMap f).getD (k * m + z) d = (f m).getD z d
-  | 0, _, _, hm, _ => absurd hm (Nat.not_lt_zero _)
-  | n + 1, m, z, hm, hz => by
-    have hl : ∀ n, ((List.range n).flatMap f).length = k * n := by
-      intro n
-      induction n with
-      | zero => rfl
-      | succ n ih => rw [List.range_succ, List.flatMap_append, List.length_append, ih]; simp [hf, Nat.mul_succ]
-    rw [List.range_succ, List.flatMap_append]
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hm with h | rfl
-    · rw [List.getD_append _ _ _ _ (by
-        rw [hl]
-        exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hz _) (by rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left _ h))]
-      exact xp_getD_flatMap_range f hf d h hz
-    · rw [List.getD_append_right _ _ _ _ (by rw [hl]; omega), hl, Nat.add_sub_cancel_left]
-      simp
-
-/-- A value's two cells. -/
-theorem length_bytesCells (v : List UInt8) : (bytesCells v).length = 2 := rfl
 
 /-- Four digits, most significant first, folded back into their byte. -/
 theorem fold4_digits {v : ℕ} (hv : v < 256) :
@@ -88,15 +50,11 @@ variable {rd : Reader} {p : E} {pk : PublicKey} {e : LeafIndex} {m : Message} {s
 theorem xh_claimHint :
     (List.range (guest_const% CLAIM_HINT)).map (fun i => xHonestAt rd p pk e m sig (.h i)) =
       claimHint (xdRoot pk) (xdP pk) m.bytes.toList :=
-  xp_map_getD_range _ 0 (by rw [claimHint_eq]; rfl)
+  map_getD_range _ 0 (by rw [claimHint_eq xd_len_root.le]; rfl)
 
 theorem xh_randHint :
     (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.rnd j)) = randomizerHint (xdR sig) :=
-  xp_map_getD_range _ 0 (length_bytesCells _)
-
-theorem xh_edgeHint :
-    (List.range 2).map (fun j => xHonestAt rd p pk e m sig (.edge j)) = (keyStream (xdEnds pk e m sig)).2 :=
-  xp_map_getD_range _ 0 (by rw [keyStream_edges (length_xdEnds pk e m sig)]; rfl)
+  (randomizerHint_eq xd_len_R.le).symm
 
 theorem xh_indexHint :
     (List.range 4).map (fun w => xHonestAt rd p pk e m sig (.his w)) =
@@ -136,46 +94,30 @@ theorem xh_digitsHint :
   rw [fold4_digits (xdByte_lt g)]
   rfl
 
-/-- **The chains' starts** are their hint, chain by chain. -/
-theorem xh_startsHint :
-    (List.range 160).map (fun k => xHonestAt rd p pk e m sig (.start k)) =
-      (List.range 80).flatMap fun i ↦ bytesCells (xdVal sig i) := by
-  refine List.ext_getElem (by rw [xp_length_flatMap _ (fun _ => length_bytesCells _)]; simp) fun k h1 h2 => ?_
-  have hk : k < 160 := by simpa using h1
-  rw [List.getElem_map, List.getElem_range, ← List.getD_eq_getElem _ (0 : E) h2]
-  have h := xp_getD_flatMap_range (fun i => bytesCells (xdVal sig i)) (fun _ => length_bytesCells _) (0 : E)
-    (n := 80) (m := k / 2) (z := k % 2) (by omega) (Nat.mod_lt _ (by norm_num))
-  rw [show 2 * (k / 2) + k % 2 = k by omega] at h
-  rw [h]
-  rfl
+theorem xh_streamHint :
+    (List.range (streamWords 80)).map (fun k => xHonestAt rd p pk e m sig (.st k)) = keyStream (xdEnds pk e m sig) :=
+  map_getD_range _ 0 (by
+    rw [length_keyStream (length_of_mem_xdEnds pk e m sig), xdEnds, List.length_map, List.length_range])
 
-theorem xh_gridHint :
-    (List.range 97).map (fun k => xHonestAt rd p pk e m sig (.st (k + 1))) = (keyStream (xdEnds pk e m sig)).1 :=
-  xp_map_getD_range _ 0 (by rw [keyStream_cells (length_xdEnds pk e m sig)]; simp)
+/-- **The chains' starts** are their hint, a word a chain. -/
+theorem xh_startsHint :
+    (List.range 80).map (fun k => xHonestAt rd p pk e m sig (.start k)) =
+      (List.range 80).map fun i ↦ LeanVM.Core.Value.Keccak.valueWord (xdVal sig i) := rfl
 
 /-- **The siblings** are the path's, level by level. -/
 theorem xh_sibsHint :
-    (List.range 64).map (fun k => xHonestAt rd p pk e m sig (.sib k)) =
-      (List.range 32).flatMap fun l ↦ bytesCells (xdSib sig l) := by
-  refine List.ext_getElem (by rw [xp_length_flatMap _ (fun _ => length_bytesCells _)]; simp) fun k h1 h2 => ?_
-  have hk : k < 64 := by simpa using h1
-  rw [List.getElem_map, List.getElem_range, ← List.getD_eq_getElem _ (0 : E) h2]
-  have h := xp_getD_flatMap_range (fun l => bytesCells (xdSib sig l)) (fun _ => length_bytesCells _) (0 : E)
-    (n := 32) (m := k / 2) (z := k % 2) (by omega) (Nat.mod_lt _ (by norm_num))
-  rw [show 2 * (k / 2) + k % 2 = k by omega] at h
-  rw [h]
-  rfl
+    (List.range 32).map (fun k => xHonestAt rd p pk e m sig (.sib k)) =
+      (List.range 32).map fun l ↦ LeanVM.Core.Value.Keccak.valueWord (xdSib sig l) := rfl
 
 theorem xh_qHint : (List.range 48).map (fun k => xHonestAt rd p pk e m sig (.q k)) = lxQ e.val :=
-  xp_map_getD_range _ 0 (by simp [lxQ, lxWindow, LeanXmss.logLifetime, List.range'])
+  map_getD_range _ 0 (by simp [lxQ, windowWords, lxWindow, LeanXmss.logLifetime, List.range_succ])
 
 end Pushes
 
 /-! ## The pops -/
 
-/-- **A leanXMSS signature's hints as the guest pops them**: the claim's hint, the randomizer, the
-stream's edge, the index, the windows, the digit groups, the chains' starts, the stream, the
-siblings, the Q cells. -/
+/-- **A leanXMSS signature's hints as the guest pops them**: the claim's hint, the randomizer, the index, the windows,
+the digit groups, the chains' starts, the stream, the siblings, the Q cells. -/
 def xmssPops (pk : PublicKey) (m : Message) (sig : Signature) : List Pop :=
   xdHints pk sig.fields.leafIndex m sig
 

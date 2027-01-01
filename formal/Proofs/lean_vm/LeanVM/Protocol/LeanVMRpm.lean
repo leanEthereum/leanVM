@@ -23,21 +23,21 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # leanVM in the random-permutation model
 
-The statements are in `Security/LeanVmSoundness.lean` and `LeanVmCompleteness.lean`: Keccak-256 the sponge
-over one uniformly random permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the
+The statements are in `Security/LeanVmSoundness.lean` and `LeanVmCompleteness.lean`: Keccak-256 the
+sponge over one uniformly random permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the
 adversary querying `π` and `π⁻¹` and flipping coins.
 
 **Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/KnowledgeSoundness.lean`
 assembles for the agreement-set extractor (`knowledgeSoundnessAS_holds`): the adversary's coins do
-not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's experiment is
-`common`'s real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the
-verifier's permutation calls follow the duplex discipline (`duplex_postR`, from `Duplex.lean`), and
-the game makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound_game`, from
-`Ram.Lang.lean`); `Common.keccak256_transfer2` moves the event to the two-oracle random-oracle model, at
-a cost of `q² / 2^508`; there, the adversary's cached Keccak-256 answers are the evaluations of its
-transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random-oracle adversary
-`romAdv` makes at most `Q` oracle queries (`isWeightBound_romAdv`). The bound is
-`soundnessErrorAS Q + (Q + 13786 · 2^30)² / 2^508`, within the end statement's
+not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's experiment is `common`'s
+real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the verifier's
+permutation calls follow the duplex discipline (`duplex_postR`, from `Duplex.lean`), and the game
+makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound_game`, from
+`Ram.Lang.lean`); `Common.keccak256_transfer2` moves the event to the two-oracle random-oracle
+model, at a cost of `q² / 2^508`; there, the adversary's cached Keccak-256 answers are the
+evaluations of its transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the
+random-oracle adversary `romAdv` makes at most `Q` oracle queries (`isWeightBound_romAdv`). The
+bound is `soundnessErrorAS Q + (Q + verifierPermCalls)² / 2^508`, within the end statement's
 (`soundnessRpmAS_le_statement`, `LeanVM.Protocol.LeanVMSoundAS`).
 
 **Completeness** (`completenessRpm`): the same game with no adversary and, after it, the honest

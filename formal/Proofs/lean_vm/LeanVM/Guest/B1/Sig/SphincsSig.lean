@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.SpLayerRef
-public import LeanVM.Guest.B1.Sig.SharedSpl
+public import LeanVM.Guest.B1.Sig.SpLayerValues
 
 /-!
 # The signature of `verify_lean_sphincs`
@@ -22,16 +22,17 @@ hint's.
 
 Every byte of the signature is a hinted word's (`spSigBytes`), in the statement's layout
 (`Sphincs.OverPermutation.verifyBytes`): `R` (`rnd[0]`'s sixteen bytes, then the four bytes of `rnd[1]`, a word of
-`K`); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
-(`ctr[j]` in the exponent), its chains' values and its siblings. A layer's counter and chains are
-names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start, or, at its top digit,
-its end: in the key's `vals` slot for the first two chains, else in the key's grid.
+`K`); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter (`ctrs[l]`),
+its chains' values and its siblings. A layer's chains are names of its `sp_layer` call (`ρl l`): a chain's
+value is its hinted start, or, at its top digit, its end, in the key's stream.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
-open LeanVM.Core.Value.Keccak (cellBytes)
+open LeanVM.Core.Value.Keccak (cellBytes wordValue)
+open Sphincs.OverPermutation (verifyWithKeccak)
+open HashSig (Message)
 
 @[expose] public section
 
@@ -45,13 +46,13 @@ def spRandBytes (ρ : SphName → E) : List UInt8 :=
 siblings; per layer its counter, its chains and its siblings. -/
 noncomputable def spSigBytes (ρ : SphName → E) (ρl : ℕ → LName → E) : List UInt8 :=
   spRandBytes ρ ++
-    (List.range Sphincs.forsTreeCount).flatMap (fun ch => slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)) ++
+    (List.range Sphincs.forsTreeCount).flatMap (fun ch => wordValue (ρ (.fsec ch)) ++
       (List.range Sphincs.forsTreeHeight).flatMap fun z =>
-        slotValue (ρ (.fsib ch (2 * z))) (ρ (.fsib ch (2 * z + 1)))) ++
-    (List.range 3).flatMap fun l => spCounterBytes (ρl l) ++
+        wordValue (ρ (.fsib ch z))) ++
+    (List.range 3).flatMap fun l => spCounterBytes (ρ (.ctr l)) ++
       (List.range Sphincs.chainCount).flatMap (fun i => spChainValue (ρl l) i) ++
       (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z =>
-        slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))
+        wordValue (ρ (.sib l z))
 
 /-- **The signature the check reads**, from its names and its layer calls' names. -/
 noncomputable def spSigOf (ρ : SphName → E) (ρl : ℕ → LName → E) : Sphincs.Signature :=
@@ -74,10 +75,10 @@ def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V)
     ∀ (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
       Stmt.HoldsList C rd σ (seg ++ rest) next kret →
       Stmt.HoldsList C rd σ rest next kret ∧
-        ∃ (pk : Sphincs.PublicKey) (m : HashSig.Message),
+        ∃ (pk : Sphincs.PublicKey) (m : Message),
           ClaimCellsAt rd (σ signer) (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))) ∧
             (ImageReader rd → ByteBits rd (σ bb) →
-              ∀ ρl, Layers rd σ ρl → Sphincs.OverPermutation.verifyWithKeccak pk m (sigOf σ ρl) = true)
+              ∀ ρl, Layers rd σ ρl → verifyWithKeccak pk m (sigOf σ ρl) = true)
 
 end
 end LeanVM.Guest.B1.Sig

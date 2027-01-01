@@ -10,7 +10,7 @@ public import NativeRustcVm.KeccakGkr.Rep
 
 `BasisW<'a>` (`whir.rs`, `#[repr(C)]`, 56 bytes) is the model's `BasisW` (the batching scales and the
 stack claims they weigh) by reference: the scales' slice (address, length), then the addresses of
-the layout, the ring switch's output, phase 6's Keccak output, the column claims and the
+the layout, the ring switch's output, `keccak_phase`'s output, the column claims and the
 out-of-domain claim. The stack claims are those `verifyExecution` hands `verifyStackedOpening`:
 the ring-switched one, every column claim with a placement, the out-of-domain one
 (`stackClaims`).
@@ -30,7 +30,7 @@ open NativeRustcVm.Layout NativeRustcVm.Ring NativeRustcVm.KeccakGkr
 /-- `BasisW`'s bytes. -/
 def basisBytes : Nat := 56
 
-/-- The stack claims of the stacked opening (`verifyExecution`'s phase 7): the ring-switched one,
+/-- The stack claims of the stacked opening in `verifyExecution`: the ring-switched one,
 the column claims with a placement, the out-of-domain one. -/
 def stackClaims (layout : LayoutW) (target : EW) (point coefficients : Array EW)
     (claims : Array ColumnClaimW) (z : Array EW) (value : EW) : Array StackClaimW :=

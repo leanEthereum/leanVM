@@ -9,31 +9,33 @@ namespace NativeRustcVmX64.Tables.ColumnClaims
 
 open NativeRustcX64 NativeRustcX64.Sym NativeVm.Model NativeRustcVm.Tables NativeRustcVmX64.Arrays
 open NativeRustcVmX64.Field NativeRustcVmX64.Tables
-open NativeRustcVm.Layout (claimsBytes)
+open NativeRustcVm.Layout (claimsBytes columnCountW)
 
 public section
 
 variable [Host] {ev : Array (Array EW × Array EW)} {cs : Array ColumnClaimW} {m0 : MachineData}
 
 private theorem guard_eval {R : Regs} {m : MachineData} {rs : List (BitVec 64 × Nat)} {b j : Nat}
-    (hr : reg m R.c = BitVec.ofNat 64 j) (hb : b < 100) (hj : j ≤ 137) :
-    (overBitmap R b).eval (Env.ofMachine m rs) = decide (208 ≤ b + j) := by
-  have hz : 207 - b < 2 ^ 64 := by omega
+    (hr : reg m R.c = BitVec.ofNat 64 j) (hb : b < 100) (hj : j ≤ lit% widthCap) :
+    (overBitmap R b).eval (Env.ofMachine m rs) = decide (lit% columnCountW ≤ b + j) := by
+  have hz : lit% (columnCountW - 1) - b < 2 ^ 64 := by omega
   have ht : j < 2 ^ 64 := by omega
-  have hbv : ((BitVec.ofNat 64 j) == BitVec.ofNat 64 (207 - b)) = decide (j = 207 - b) :=
+  have hbv : ((BitVec.ofNat 64 j) == BitVec.ofNat 64 (lit% (columnCountW - 1) - b)) =
+    decide (j = lit% (columnCountW - 1) - b) :=
     ofNat_beq ht hz
-  have hui : BitVec.ult (BitVec.ofNat 64 j) (BitVec.ofNat 64 (207 - b)) = decide (j < 207 - b) := by
+  have hui : BitVec.ult (BitVec.ofNat 64 j) (BitVec.ofNat 64 (lit% (columnCountW - 1) - b)) =
+    decide (j < lit% (columnCountW - 1) - b) := by
     simp only [BitVec.ult, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ht, Nat.mod_eq_of_lt hz]
   simp only [overBitmap, SBool.eval, Sym.eval, Env.ofMachine_regs, CmpOp.apply, low_W64]
-  change (!BitVec.ult (reg m R.c) (BitVec.ofNat 64 (207 - b)) &&
-    !((reg m R.c) == BitVec.ofNat 64 (207 - b))) = decide (208 ≤ b + j)
+  change (!BitVec.ult (reg m R.c) (BitVec.ofNat 64 (lit% (columnCountW - 1) - b)) &&
+    !((reg m R.c) == BitVec.ofNat 64 (lit% (columnCountW - 1) - b))) = decide (lit% columnCountW ≤ b + j)
   rw [hr, hui, hbv]
-  by_cases h : 208 ≤ b + j
-  · simp [h, show ¬j < 207 - b by omega, show j ≠ 207 - b by omega]
-  · by_cases he : j = 207 - b
+  by_cases h : lit% columnCountW ≤ b + j
+  · simp [h, show ¬j < lit% (columnCountW - 1) - b by omega, show j ≠ lit% (columnCountW - 1) - b by omega]
+  · by_cases he : j = lit% (columnCountW - 1) - b
     · subst j
-      simp [show ¬208 ≤ b + (207 - b) by omega]
-    · simp [h, he, show j < 207 - b by omega]
+      simp [show ¬lit% columnCountW ≤ b + (lit% (columnCountW - 1) - b) by omega]
+    · simp [h, he, show j < lit% (columnCountW - 1) - b by omega]
 
 /-- Columns beyond the bitmap are real; the guard reaches the push block without dereferencing
  the value pointer. -/
@@ -43,7 +45,7 @@ theorem guard_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
     {st : MachineState} (hpc : st.pc = pc) (hL : LoopAt ev cs m0 R t j st.data)
     {Q : MachineState → Prop}
     (cont : ∀ st', LoopAt ev cs m0 R t j st'.data →
-      st'.pc = (if 208 ≤ base t + j then Labels.label lPush else next) →
+      st'.pc = (if lit% columnCountW ≤ base t + j then Labels.label lPush else next) →
       Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
   have hcnt := cnt_le hpre ht
   refine code.run (Env.wf_nil _) (fun _ h ↦ by cases h) (match_nil _) hpc
@@ -51,21 +53,23 @@ theorem guard_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
   have hd := hm.dmem_eq (Env.wf_nil _) hmem
   have he : ∀ r, reg st'.data r = reg st.data r := fun r ↦ hk.reg_eq hm (by simp)
   refine cont st' (hL.congr (fun r _ ↦ he r) (he .rsp) hd) ?_
-  simpa only [PcOk, guard_eval hL.c (@base_lt t) (by omega : j ≤ 137),
+  simpa only [PcOk, guard_eval hL.c (@base_lt t) (by omega : j ≤ lit% widthCap),
     decide_eq_true_eq] using hpc'
 
 omit [Host] in
-private theorem bitmap_length : NativeRustcVm.Data.Item.keccakVirtual.bytes.length = 208 := by decide +kernel
+private theorem bitmap_length : NativeRustcVm.Data.Item.keccakVirtual.bytes.length = lit% columnCountW :=
+    by decide +kernel
 
 omit [Host] in
-theorem outside_real {c : Nat} (hc : 208 ≤ c) : isVirtualColumn c = false := by
+theorem outside_real {c : Nat} (hc : lit% columnCountW ≤ c) : isVirtualColumn c = false := by
   unfold isVirtualColumn
-  have hs : keccakVirtualTable.size = 208 := by rw [keccakVirtualTable, Array.size_map, Array.size_range]; decide +kernel
+  have hs : keccakVirtualTable.size = lit% columnCountW :=
+    by rw [keccakVirtualTable, Array.size_map, Array.size_range]; decide +kernel
   rw [Array.getElem?_eq_none (by omega : keccakVirtualTable.size ≤ c)]
   rfl
 
 omit [Host] in
-private theorem bitmap_byte {c : Nat} (hc : c < 208) :
+private theorem bitmap_byte {c : Nat} (hc : c < lit% columnCountW) :
     NativeRustcVm.Data.Item.keccakVirtual.bytes[c]'(by rw [bitmap_length]; exact hc) =
       if isVirtualColumn c then 1 else 0 := by
   have hc' : c < columnCount := by rw [NativeVm.Math.Layout.columnCount_eq]; exact hc
@@ -90,7 +94,7 @@ private theorem bitmap_addr {R : Regs} {t j : Nat} {m : MachineData} {rs : List 
 /-- The in-range byte has the exact meaning of the model's virtual-column test. -/
 theorem bitmap_step {R : Regs} {t j : Nat} {pc next : Int64} {lPush : Label}
     (code : PlacedStep (BitmapS R (base t)) (.cond bitmapZero lPush) (NoWrite [.rax]) pc next)
-    (hpre : TableColumnClaimsPre ev cs m0) (hbound : base t + j < 208)
+    (hpre : TableColumnClaimsPre ev cs m0) (hbound : base t + j < lit% columnCountW)
     {st : MachineState} (hpc : st.pc = pc) (hL : LoopAt ev cs m0 R t j st.data)
     {Q : MachineState → Prop}
     (cont : ∀ st', LoopAt ev cs m0 R t j st'.data →

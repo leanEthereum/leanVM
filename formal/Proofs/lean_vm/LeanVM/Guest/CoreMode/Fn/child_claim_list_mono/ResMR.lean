@@ -59,7 +59,7 @@ theorem cm_read {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hfl : f ∈ monoLoops) {m : Map MlName} {G nb : ℕ} {cS : E} (hcS : cS = gen ^ (slotCells * G))
-    (hG : 0 < G) (hGb : G ≤ 256)
+    (hG : 0 < G) (hGb : G ≤ 256) (hB : 17 * nb ≤ 2 * (claimCells * G))
     (hlink : m.checkC fn (mlpRef G nb cS f fun rd => coreProgram.Rel rd f) = true)
     (hpos : ownersAt m ((cmSlot, .slot0) :: (List.range G).map fun i => (cmGap + cmStride * i, .gap i)) = true)
     (hgap : gapHints fn = (List.range G).map fun i => .n (cmGap + cmStride * i)) :
@@ -90,7 +90,7 @@ theorem cm_read {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   simp only [mlpRef, List.map_cons, List.map_nil, List.cons.injEq] at hp
   obtain ⟨hx, -, hch, -⟩ := hp
   simp only [mlpRef, Cmd.satList_append] at hsat
-  obtain ⟨h1, cells, -, -, hcl, hcv, -⟩ := mlFrame_fwdAt hsat.1
+  obtain ⟨h1, cells, -, -, hcl, hcv, -⟩ := mlFrame_fwdAt hB hsat.1
   rw [← hx, ← hch] at h1 hcv
   change LoadHolds r.img.read (monoRecAt ch q) _ _ at h1 hcv
   have hg : ∀ i < G, (mlGaps ρ G).getD i 0 = σ (.n (cmGap + cmStride * i)) := fun i hi ↦ by
@@ -133,12 +133,12 @@ theorem cm_reads {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h
   · obtain rfl : fn = Fn.«child_claim_list_mono_loop0».core :=
       Option.some.inj (hf.symm.trans (find% «child_claim_list_mono_loop0»))
-    obtain ⟨aP, N, h⟩ := cm_read hr hO hI ht hf (by decide) cBig_eq (by decide) (by decide) mlp_linked0
+    obtain ⟨aP, N, h⟩ := cm_read hr hO hI ht hf (by decide) cBig_eq (by decide) (by decide) (by decide) mlp_linked0
       (by decide +kernel) loop0_gaps
     exact ⟨aP, N, h.1, h.2.1, h.2.2.1, h.2.2.2.1, by decide, h.2.2.2.2⟩
   · obtain rfl : fn = Fn.«child_claim_list_mono_loop1».core :=
       Option.some.inj (hf.symm.trans (find% «child_claim_list_mono_loop1»))
-    obtain ⟨aP, N, h⟩ := cm_read hr hO hI ht hf (by decide) cGroup_eq (by decide) (by decide) mlp_linked1
+    obtain ⟨aP, N, h⟩ := cm_read hr hO hI ht hf (by decide) cGroup_eq (by decide) (by decide) (by decide) mlp_linked1
       (by decide +kernel) loop1_gaps
     exact ⟨aP, N, h.1, h.2.1, h.2.2.1, h.2.2.2.1, by decide, h.2.2.2.2⟩
 

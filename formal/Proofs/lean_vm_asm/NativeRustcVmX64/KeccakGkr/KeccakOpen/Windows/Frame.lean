@@ -31,7 +31,7 @@ abbrev StackChanged (m0 : MachineData) (os : List Nat) (q : BitVec 64) : Prop :=
 abbrev Changed (m0 : MachineData) (os : List Nat) (q : BitVec 64) : Prop :=
   InRange (committedA m0) 1536 q ∨ StackChanged m0 os q
 
-def temporaries : List Nat := [0, 8, 16, 24, 32, 40, 64, 72, 80, 88, 128, 152, 160, 168, 208, 216]
+def temporaries : List Nat := [0, 16, 24, 32, 40, 48, 80, 88, 96, 104, 152, 160, 168, 216, 224]
 
 end
 
@@ -96,11 +96,11 @@ private theorem fr_ok (hb : BodyAt m0 o d) :
   ⟨Mapped.keeps (frame_mapped h.stack (by decide)) hb.fr.kept, frame_noWrap h.stack (by decide)⟩
 
 include h in
-theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 27) {ret : BitVec 64} :
+theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 99) {ret : BitVec 64} :
     (frameEnv m0 d F [(tableA v, 64)] (fun _ ↦ 0) ret).WF := by
   have hr := windows_ok h
-  have hn : inputWindowsRegion.addr.toNat + 1728 ≤ 2 ^ 64 := hr.2
-  have hl : 64 * v + 64 ≤ 1728 := by omega
+  have hn : inputWindowsRegion.addr.toNat + 6336 ≤ 2 ^ 64 := hr.2
+  have hl : 64 * v + 64 ≤ 6336 := by omega
   have e := toNat_off (b := inputWindowsRegion.addr) (j := 64 * v) (by omega)
   apply frame_wf (fr_ok h hb)
   · intro p hp
@@ -109,17 +109,17 @@ theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 27) {ret : BitVec 64} :
     exact ⟨Mapped.keeps (mapped_off hr.1 hl) hb.fr.kept, hr.2.sub hl⟩
   · apply List.pairwise_pair.mpr
     have ha := apart_frame h (Areas.stack_read h.areas tab_mem)
-    change Apart (fbA m0) 456 inputWindowsRegion.addr 1728 at ha
+    change Apart (fbA m0) 456 inputWindowsRegion.addr 6336 at ha
     exact ha.mono_right (by rw [e]; omega) (by rw [e]; omega)
 
 include h in
 theorem windows_kept (hb : BodyAt m0 o d) : InputWindowsAt d := by
   apply bytesAt_congr h.windows
   intro i hi
-  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
+  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 6336 := by decide +kernel
   rw [hlen] at hi
-  have hn : inputWindowsRegion.addr.toNat + 1728 ≤ 2 ^ 64 := (windows_ok h).2
-  have hq : InRange inputWindowsRegion.addr 1728 (off inputWindowsRegion.addr i) :=
+  have hn : inputWindowsRegion.addr.toNat + 6336 ≤ 2 ^ 64 := (windows_ok h).2
+  have hq : InRange inputWindowsRegion.addr 6336 (off inputWindowsRegion.addr i) :=
     inRange_off_self hi (by omega)
   exact read_kept h hb.same tab_mem hq
 
@@ -400,18 +400,29 @@ theorem keep_ready (h0 : Ready a inst claim x m0 d) (hb : Body m0 d')
       omega
     · exact not_inRange_of_apart (Areas.apart_stack h.areas row_mem) (row_ok h).2
         (noWrap_stackBelow h.stack) hq (outside_stack h (by decide : ∀ i ∈ temporaries, i + 8 ≤ F) hh)
-  refine ⟨hb, ht, ho, h0.ptSize, hinputs, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact keep_fixed h hs (by decide) (by decide) h0.ptPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.committedPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.packSize
-  · exact keep_fixed h hs (by decide) (by decide) h0.claimPoint
-  · exact keep_local_ew h hs temp_miss (o := 248) (by decide) (by decide) h0.gamma
-  · exact keep_fixed h hs (by decide) (by decide) h0.claimPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.inputsPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.slicesPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.instSize
-  · exact keep_fixed h hs (by decide) (by decide) h0.instPtr
-  · exact keep_fixed h hs (by decide) (by decide) h0.value2
+  have keep {o : Nat} {w : BitVec 64} (ho : o + 16 ≤ F + 8)
+      (hm : ∀ i ∈ temporaries, i + 8 ≤ o + 8 ∨ o + 16 ≤ i) (hw : frameWord m0 d o w) : frameWord m0 d' o w :=
+    keep_fixed h hs ho hm hw
+  exact {
+    body := hb
+    ts := ht
+    out := ho
+    ptSize := h0.ptSize
+    inputs := hinputs
+    ptPtr := keep (by decide) (by decide) h0.ptPtr
+    committedPtr := keep (by decide) (by decide) h0.committedPtr
+    packSize := keep (by decide) (by decide) h0.packSize
+    packPtr := keep (by decide) (by decide) h0.packPtr
+    claimPoint := keep (by decide) (by decide) h0.claimPoint
+    gamma := keep_local_ew h hs temp_miss (o := 248) (by decide) (by decide) h0.gamma
+    claimPtr := keep (by decide) (by decide) h0.claimPtr
+    inputsPtr := keep (by decide) (by decide) h0.inputsPtr
+    slicesPtr := keep (by decide) (by decide) h0.slicesPtr
+    instSize := keep (by decide) (by decide) h0.instSize
+    instPtr := keep (by decide) (by decide) h0.instPtr
+    value0 := keep (by decide) (by decide) h0.value0
+    value1 := keep (by decide) (by decide) h0.value1
+    value2 := keep (by decide) (by decide) h0.value2 }
 
 end
 

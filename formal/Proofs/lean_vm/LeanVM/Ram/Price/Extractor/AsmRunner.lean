@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.AsmKit
+public import LeanVM.Guest.LitRef
 import Mathlib.Tactic.Ring
 
 /-!
@@ -9,9 +10,9 @@ import Mathlib.Tactic.Ring
 The models (`AsmKit.lean`) of `AS/Fast/Runner.lean` and of what a step calls (`Registers.next`,
 `memoryVec`, `stepCapLite`, the final registers).
 
-The dearest instruction is `KECCAK`: its seventeen cells read, its input (the state cells' state and
-the value slots), Keccak-f (`24` rounds of `80380`) and its output's cells or placed write, taken as
-a cap (`execKeccakM`) that the link proves (`execD_price_le`).
+The dearest instruction is `KECCAK`: its twelve words read and packed into its input's number,
+Keccak-f (`24` rounds of `80380`) and the words written checked, taken as a cap (`execKeccakM`) that
+the link proves (`execD_price_le`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -39,8 +40,8 @@ def execOtherM : ℕ :=
   3 * (kmul + readM + opt) + eMul + eEq + 3 * (field + word + case) + kmul + ctor 2 + case +
     nextM + ctor 1 + 2 * field
 
-/-- `KECCAK`: its cells, its input, Keccak-f, its output's cells; a cap. -/
-def execKeccakM : ℕ := 2790000
+/-- `KECCAK`: its words read and packed, Keccak-f, the words written checked; a cap. -/
+def execKeccakM : ℕ := 2370000
 
 /-- `execD d kc κ mem r i`. -/
 def execM : ℕ := call 6 + case + fields 8 + max execOtherM execKeccakM + body
@@ -78,10 +79,13 @@ def candBaseM : ℕ :=
     (call 1 + pow2 + num + natCase + body + 3 * kpow 2 + 2 * ctor 2 + body) + stepCapM +
     call 9 + (natCase + regEqM + case + ctor 1 + body) + opt + ctor 3 + ctor 1 + ctor 2 + body
 
-/-- The models at `A = 3`: a step `2^21.4`, Keccak-f `2^20.9` of it. -/
-theorem runner_eq : stepM = 2791398 ∧ runStepM = 2791981 ∧ memPerM = 1671 ∧ codePerM = 1266 ∧
-    candBaseM = 666479 := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl⟩
+/-- The run's price a word of a stack that holds its steps, its memory and its program. -/
+def runPerM : ℕ := runStepM + memPerM + codePerM
+
+/-- The models at `A = 3`. -/
+theorem runner_eq : runStepM = lit% runStepM ∧ memPerM = lit% memPerM ∧
+    codePerM = lit% codePerM ∧ candBaseM = lit% candBaseM := by
+  refine ⟨rfl, rfl, rfl, rfl⟩
 
 end
 

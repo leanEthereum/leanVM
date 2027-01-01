@@ -21,20 +21,20 @@ open NativeVm.Model NativeRustcVm.Data NativeRustcVm.Layout
 @[expose] public section
 
 set_option Elab.async false in
-theorem tuples_length : Data.tuples.length = 161 := by decide +kernel
+theorem tuples_length : Data.tuples.length = 143 := by decide +kernel
 
 set_option Elab.async false in
 /-- Every span of `TUPLES` lies in `FORMS`. -/
-theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ 727)) = true := by
+theorem tuples_end_le : (Data.tuples.all fun sp ↦ decide (sp.start + sp.len ≤ lit% formCount)) = true := by
   decide +kernel
 
 theorem tuple_end_le (tu : Nat) (h : tu < Data.tuples.length) :
-    Data.tuples[tu].start + Data.tuples[tu].len ≤ 727 := by
+    Data.tuples[tu].start + Data.tuples[tu].len ≤ lit% formCount := by
   have := List.all_eq_true.mp tuples_end_le _ (List.getElem_mem h)
   simpa using this
 
 /-- The byte length of `TUPLES`' spans. -/
-theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2576 := by
+theorem length_tuples_bytes : (Data.tuples.flatMap Span.bytes).length = 2288 := by
   rw [length_flatMap_const (k := 16) (fun s ↦ by simp [Span.bytes, natBytes, length_wordBytes]),
     tuples_length]
 
@@ -53,18 +53,6 @@ theorem tupleOf_getElem (tu : Nat) (h : tu < Data.tuples.length) :
     tupleOf tu = ((List.range Data.tuples[tu].len).map fun i ↦
       formAt (Data.tuples[tu].start + i)).toArray := by
   rw [tupleOf, List.getElem?_eq_getElem h]
-
-set_option Elab.async false in
-/-- Every form of the data has a term. -/
-theorem allForms_pos : (Data.allForms.all fun f ↦ decide (0 < f.terms.length)) = true := by
-  decide +kernel
-
-/-- A form of the data's span has a term. -/
-theorem size_formAt_pos {i : Nat} (h : i < 727) : 0 < (formAt i).size := by
-  have hi : i < Data.allForms.length := by rw [allForms_length]; exact h
-  have := List.all_eq_true.mp allForms_pos _ (List.getElem_mem hi)
-  simp only [decide_eq_true_eq] at this
-  simpa [formAt, List.getElem?_eq_getElem hi, FormW.ofForm] using this
 
 /-! ## The block form, slot by slot -/
 

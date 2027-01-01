@@ -66,7 +66,7 @@ theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
   have htops : ∀ c ∈ claimHashWords claim.encode, c.limb 2 = 0 := by
     intro c hc
     simp only [claimHashWords, List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;> exact Digest.limb2_cellN _ _ _
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl <;> exact Digest.limb2_cellN _ (by decide)
   rw [hw] at hmean htops
   have ts : s2.limb 2 = 0 := htops _ (by simp)
   have t0 : k0.limb 2 = 0 := htops _ (by simp)

@@ -31,7 +31,7 @@ internal static unsafe partial class Native
         AbiMarker();
     }
 
-    [LibraryImport(Library, EntryPoint = "lpq_abi_7")]
+    [LibraryImport(Library, EntryPoint = "lpq_abi_9")]
     private static partial void AbiMarker();
 
     /// <summary>
@@ -127,18 +127,19 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create")]
     internal static partial int AggregateCreate(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
-        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, out AggregateHandle output);
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, nint blobs, uint logInvRate, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create_only")]
     internal static partial int AggregateCreateOnly(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
         byte* xmssClaims, nuint xmssClaimCount, byte* sphincsClaims, nuint sphincsClaimCount,
-        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, byte* leanpcsStatements, nuint leanpcsStatementCount, out AggregateHandle output);
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, byte* leanpcsStatements, nuint leanpcsStatementCount,
+        nint blobs, byte* daCommitment, nuint daCommitmentLength, uint logInvRate, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_from_bytes")]
     internal static partial int AggregateFromBytes(
         byte* data, nuint length, byte* xmssClaims, nuint xmssCount, byte* sphincsClaims, nuint sphincsCount,
-        byte* leanpcsStatements, nuint leanpcsStatementCount, out AggregateHandle output);
+        byte* leanpcsStatements, nuint leanpcsStatementCount, byte* daCommitment, nuint daCommitmentLength, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_to_bytes")]
     internal static partial int AggregateToBytes(AggregateHandle aggregate, out Buffer output);
@@ -152,8 +153,20 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_leanpcs_statements")]
     internal static partial int AggregateLeanpcsStatements(AggregateHandle aggregate, out Buffer output);
 
+    [LibraryImport(Library, EntryPoint = "lpq_aggregate_da_commitment")]
+    internal static partial int AggregateDaCommitment(AggregateHandle aggregate, out Buffer output);
+
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_destroy")]
     internal static partial void AggregateDestroy(nint aggregate);
+
+    [LibraryImport(Library, EntryPoint = "lpq_blob_matrix_create")]
+    internal static partial int BlobMatrixCreate(byte* blobs, nuint blobCount, out BlobMatrixHandle output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_blob_matrix_commitment")]
+    internal static partial int BlobMatrixCommitment(BlobMatrixHandle blobs, out Buffer output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_blob_matrix_destroy")]
+    internal static partial void BlobMatrixDestroy(nint blobs);
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_seed")]
     internal static partial int VrfKeyFromSeed(byte* seed, nuint seedLength, out VrfKeyHandle output);

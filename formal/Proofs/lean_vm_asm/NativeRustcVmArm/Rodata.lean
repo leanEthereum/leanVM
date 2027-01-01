@@ -44,8 +44,7 @@ def itemLabel : Item → Label
   | .queryLevels => Vm.Symbols.rodata17Label
   | .forms => Vm.Symbols.rodata18Label
   | .terms => Vm.Symbols.rodata19Label
-  | .keccakSlot => Vm.Symbols.rodata20Label
-  | .keccakVirtual => Vm.Symbols.rodata21Label
+  | .keccakVirtual => Vm.Symbols.rodata20Label
 
 section
 variable [Labels]

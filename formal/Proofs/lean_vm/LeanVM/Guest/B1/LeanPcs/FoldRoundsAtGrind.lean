@@ -66,7 +66,7 @@ theorem of_atomNoWin {ss : List Stmt} (h : ss.all atomNoWin = true) {s : Stmt} (
 /-- **The block's window hints are exact where the inlined grind's atoms are**: every statement of
 `grindLoopA` is an atom, and one that is a window hint is an atom of the inlined grind. -/
 theorem grindLoopA_winExact {bits : ℕ} {σ : Val}
-    (hQ : ∀ s ∈ gcInlineT bits 74 (.n 70) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ) :
+    (hQ : ∀ s ∈ gcInlineT bits 67 (.n 63) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ) :
     ∀ s ∈ grindLoopA bits, ∃ a, s = .atom a ∧ (a.noWin = false → ∀ rd, a.Exact rd σ) := by
   intro s hs
   have hA : (grindRoundHead ⧺ grindRoundFs).all atomNoWin = true := rfl
@@ -120,7 +120,7 @@ theorem grindNode_exact {bits : ℕ} {loop : FnId} {fn : Fn} (hf : coreProgram.f
     (hD : (grindLoopA bits).all Tables.gwNoDisp = true) {rd : Reader} {σ : Val}
     {ks : List Memory.Tree} {args rets : List E}
     (hv : (Memory.Tree.node loop σ [] ks).Valid coreProgram rd args rets)
-    (hQ : ∀ s ∈ gcInlineT bits 74 (.n 70) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ)
+    (hQ : ∀ s ∈ gcInlineT bits 67 (.n 63) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ)
     {Ts : List (Memory.Tree → Prop)} (hTs : ∀ T ∈ Ts, ∀ t, T t → exT rd t)
     (hK : ∀ es vs', walk σ fn.body = .ret es vs' →
       KidsT (calls es) Ts ks ∧ (calls es).length ≤ Ts.length) :
@@ -175,7 +175,7 @@ theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : R
     (s7 : σ (.n 7) = ptr chE * (gen ^ k * gen ^ k)) (s8 : σ (.n 8) = ptr a)
     (s11 : σ (.n 11) = ptr curE * (gen ^ k * gen ^ k * gen ^ k))
     (sA : σ (.n (grindEnd bits + 7)) = ptr alE * gen ^ k)
-    (G : ∀ j, 2 ≤ j → j < gcLen bits → σ (.n (74 + j - 2)) =
+    (G : ∀ j, 2 ≤ j → j < gcLen bits → σ (.n (67 + j - 2)) =
       gcVals rd bits w (ptr sqE * gen ^ winTabAt) j) :
     ∀ q ∈ (grindLoopA bits).filterMap Stmt.loadS, ∃ i,
       (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
@@ -238,22 +238,22 @@ theorem grindLoop_loadsAt {bits : ℕ} (hb : bits ∈ grindBitsDeployed) {rd : R
   · -- the top window's table read
     subst h2
     have hv := G (gcW bits + 7) (by omega) (by unfold gcLen; omega)
-    rw [show 74 + (gcW bits + 7) - 2 = 72 + (gcW bits + 7) by omega, gv_top_ptr] at hv
+    rw [show 67 + (gcW bits + 7) - 2 = 65 + (gcW bits + 7) by omega, gv_top_ptr] at hv
     obtain ⟨e1, e2⟩ := hwin (gcV bits w 0)
       (lt_of_lt_of_le (gcV_zero_lt hsum _) (Nat.pow_le_pow_right (by norm_num) hT8))
     exact ⟨_, by
-      show (σ (.n (72 + (gcW bits + 7)))).limb 0 * addressOfIndex 0 = _
+      show (σ (.n (65 + (gcW bits + 7)))).limb 0 * addressOfIndex 0 = _
       rw [hv]
       exact e1, Or.inl e2⟩
   · -- a window's table read
     subst h2
     have hv := G (gcW bits + 9 * (i + 1) + 6) (by omega) (by unfold gcLen; omega)
-    rw [show 74 + (gcW bits + 9 * (i + 1) + 6) - 2 = 72 + (gcW bits + 9 * (i + 1) + 6) by omega,
+    rw [show 67 + (gcW bits + 9 * (i + 1) + 6) - 2 = 65 + (gcW bits + 9 * (i + 1) + 6) by omega,
       gv_iter (by omega) (by omega) (by omega)] at hv
     obtain ⟨e1, e2⟩ := hwin (gcV bits w (i + 1) % 2 ^ 8)
       (Nat.mod_lt _ (by norm_num))
     exact ⟨_, by
-      show (σ (.n (72 + (gcW bits + 9 * (i + 1) + 6)))).limb 0 * addressOfIndex 0 = _
+      show (σ (.n (65 + (gcW bits + 9 * (i + 1) + 6)))).limb 0 * addressOfIndex 0 = _
       rw [hv]
       exact e1, Or.inl e2⟩
 
@@ -297,43 +297,43 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
   simp only [grindLoopChk, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at hchk
   obtain ⟨⟨⟨⟨⟨⟨hF, hNL⟩, hD⟩, hA⟩, hAd⟩, hCs⟩, hLd⟩ := hchk
   -- the frame run: in the body, fitting the frame
-  have hrunS : Stmt.atom (.frameAddr (.n (grindEnd bits + 6)) (vRun 54 13)) ∈ grindLoopA bits := by
+  have hrunS : Stmt.atom (.frameAddr (.n (grindEnd bits + 6)) (vRun 48 12)) ∈ grindLoopA bits := by
     simp only [grindLoopA, List.mem_append]
     exact Or.inr (by simp [grindRoundTail, addrT])
-  have hfitR : cert loop (.n 54) + 13 ≤ fs loop := by
+  have hfitR : cert loop (.n 48) + 12 ≤ fs loop := by
     have h54 := hrunS
-    rw [vRun_13] at h54
-    have hm : Atom.frameAddr (.n (grindEnd bits + 6)) (.n 54 :: vRun 55 12) ∈
+    rw [vRun_12] at h54
+    have hm : Atom.frameAddr (.n (grindEnd bits + 6)) (.n 48 :: vRun 49 11) ∈
         blockAtoms fn.body := by
       rw [hbody, grindLoopBody]
       exact mem_blockAtoms (List.mem_append_left _ h54)
     simpa using hfit _ _ hf _ _ _ hm
   set tk := decide (rest ≠ []) with htk
-  set c54 := cert loop (.n 54) with hc54
+  set cRun := cert loop (.n 48) with hcRun
   have hlast : tk = false → rest.length = 0 := fun h ↦ by simpa [htk] using h
   have hL := loop_stepDemK (fs := fs) (cert := cert) hf hl κ
     (fun _ ↦ foldLoopLin bits chE curE alE sqE k a (r :: rest) S claim (c :: t.1))
     [gen ^ k, gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE]
     (pre := grindLoopA bits) (c0 := .n (grindEnd bits + 10))
     (args' := [.n (grindEnd bits + 12), .n 1, .n 2, .n 3, .n 4, .n 5]) (vs := [])
-    (by rw [hbody]; rfl) hF hNL (fun fp _ ↦ [(fp + c54, cellsList S')]) (fun _ _ ↦ [])
+    (by rw [hbody]; rfl) hF hNL (fun fp _ ↦ [(fp + cRun, cellsList S')]) (fun _ _ ↦ [])
     (fun fp _ q hq ↦ by
       rw [List.append_nil, List.mem_singleton] at hq
       subst hq
       exact ⟨by simp, by rw [cellsList_length]; omega⟩)
     (fun _ _ ↦ by simp [DisjL]) (fun _ ↦ []) [] 0 exT (fun _ ↦ trivial) (fun _ ↦ le_rfl) tk
     (fun _ _ _ _ ↦ [gen ^ (k + 1), gen ^ n, ptr chE, ptr curE, ptr sqE * gen ^ winTabAt, ptr alE])
-    (fun fp _ _ _ _ ↦ foldLoopLin bits chE curE alE sqE (k + 1) (fp + c54) rest S' claim' t.1)
+    (fun fp _ _ _ _ ↦ foldLoopLin bits chE curE alE sqE (k + 1) (fp + cRun) rest S' claim' t.1)
     (fun _ ↦ FoldLoopOut chE (k + 1) rest.length t) (fun _ _ _ _ h ↦ h.1)
     (rest.length * fs loop + fs (tailKey loop)) (· ≤ rest.length * fs loop + fs (tailKey loop))
-    (fun h fp _ _ _ ↦ htail (by simpa [htk] using h) (fp + c54) _ _ _ ht)
+    (fun h fp _ _ _ ↦ htail (by simpa [htk] using h) (fp + cRun) _ _ _ ht)
     (· ≤ (rest.length + 1) * fs loop + fs (tailKey loop))
     (fun x h1 h2 y hy ↦ foldLoop_bound hlast h1 h2 (by omega))
     (fun _ _ _ _ _ ↦ [])
     (fun fp _ _ _ rest' ↦ [(chE + 2 * (k + 1),
-      ptr (fp + c54) :: claim' :: if tk then demWords rest'.2 else [])])
+      ptr (fp + cRun) :: claim' :: if tk then demWords rest'.2 else [])])
     (fun _ ↦ FoldLoopOut chE k (rest.length + 1) (c :: t.1, t.2))
-    (fun _ _ _ σ ↦ ∀ s ∈ gcInlineT bits 74 (.n 70) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ)
+    (fun _ _ _ σ ↦ ∀ s ∈ gcInlineT bits 67 (.n 63) (.n 4), ∃ a, s = .atom a ∧ ∀ rd, a.Exact rd σ)
     ?_
   · -- the node is exact: its window hints the honest ones, its other hints pinned
     rw [← loop_frames (c := rest.length) (more := tk) _ _ hlast] at hL
@@ -351,7 +351,7 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     rcases outs with _ | ⟨o, os⟩
     · rfl
     · simp [atAllD, OutsOk] at ho
-  set q0 := fp + c54
+  set q0 := fp + cRun
   -- the words of the caller
   have mPairL : (chE + 2 * k, [ptr a, claim]) ∈
       foldLoopLin bits chE curE alE sqE k a (r :: rest) S claim (c :: t.1) := by
@@ -414,8 +414,8 @@ theorem grindLoop_stepAt (hfit : Lift.RunsFit fs cert) {κ : ℕ} (hκ : 8 ≤ �
     grindLoop_valAt (C := fun _ _ _ ↦ True) hκ hlow hb hb0 (n := n) (winTabs_of_expTab mT) hheld
   refine ⟨fun q hq ↦ absurd hq (by simp [atAllD, Kid.lins]), fun htk' ↦ ?_,
     by simp [atAllD, RegionsOk], fun htk' i hi ↦ ?_, σ, ?_, Tables.gw_dispOk hD, ?_, hA, ?_,
-    fun i hi ↦ ⟨(.n 54, 13), List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n (grindEnd bits + 6))
-      (vRun 54 13)), List.mem_flatMap.mpr ⟨_, hrunS, List.mem_singleton_self _⟩, rfl⟩, ?_⟩,
+    fun i hi ↦ ⟨(.n 48, 12), List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n (grindEnd bits + 6))
+      (vRun 48 12)), List.mem_flatMap.mpr ⟨_, hrunS, List.mem_singleton_self _⟩, rfl⟩, ?_⟩,
     ?_, ?_, ?_, ?_, ?_⟩
   · -- the next iteration's words and the rest's demand
     obtain ⟨_, -, ws', q', Lmid', hd', -⟩ := hrest htk'

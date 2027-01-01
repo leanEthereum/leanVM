@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCO
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.KeccakGkr.VkCT1
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The opening on the layout
@@ -23,6 +25,8 @@ layers, the batch, the loop's condition and arguments, the last record's words, 
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_keccak"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -30,8 +34,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- The returned values the opening reads. -/
-theorem retIdx_vals : retIdx 11 0 = 651 ∧ retIdx 11 1 = 652 ∧ retIdx 12 0 = 680 ∧ retIdx 12 1 = 681 ∧
-    retIdx 12 2 = 682 ∧ (vkCalls.getD 11 default).2.2.2.length = 2 ∧
+theorem retIdx_vals : retIdx 11 0 = v% "layers_fs" ∧ retIdx 11 1 = v% "cursor@13" ∧ retIdx 12 0 = v% "fs0@13" ∧
+    retIdx 12 1 = v% "cursor@14" ∧
+    retIdx 12 2 = v% "value@2" ∧ (vkCalls.getD 11 default).2.2.2.length = 2 ∧
     (vkCalls.getD 12 default).2.2.2.length = 3 := by
   decide +kernel
 
@@ -84,15 +89,15 @@ theorem L1_eq (h : D.Ok) : D.L.1 = (D.layer 11).next 0 := by
 /-- **The opening's values on the layout.** -/
 theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) :
-    D.σA fs cert rd A fp outs (.n 652) = ptr (A.curE + D.lcur 12) ∧
-    D.σA fs cert rd A fp outs (.n 678) = D.v4 ∧ D.σA fs cert rd A fp outs (.n 709) ≠ 0 ∧
-    D.σA fs cert rd A fp outs (.n 710) = 1 ∧ D.σA fs cert rd A fp outs (.n 712) = ptr (A.zvE + 4) ∧
-    D.σA fs cert rd A fp outs (.n 714) = ptr (A.rhoE + 4) ∧
-    D.σA fs cert rd A fp outs (.n 706) = ptr (layBase fs (fps.take 13) 11) ∧
-    D.σA fs cert rd A fp outs (.n 719) = ptr (A.zvE + D.τ) ∧
-    D.σA fs cert rd A fp outs (.n 720) = ptr (D.tEnd fs cert (fps.take 14)) ∧
-    D.σA fs cert rd A fp outs (.n 721) = ptr (A.curE + D.lcur 12 + 8 + 2 * D.nm) ∧
-    D.σA fs cert rd A fp outs (.n 722) = D.P13.2.1 := by
+    D.σA fs cert rd A fp outs (.n v% "cursor@13") = ptr (A.curE + D.lcur 12) ∧
+    D.σA fs cert rd A fp outs (.n v% "value@1") = D.v4 ∧ D.σA fs cert rd A fp outs (.n v% "s45#1") ≠ 0 ∧
+    D.σA fs cert rd A fp outs (.n v% "s45#2") = 1 ∧ D.σA fs cert rd A fp outs (.n v% "s45#4") = ptr (A.zvE + 4) ∧
+    D.σA fs cert rd A fp outs (.n v% "s45#6") = ptr (A.rhoE + 4) ∧
+    D.σA fs cert rd A fp outs (.n v% "last_point") = ptr (layBase fs (fps.take 13) 11) ∧
+    D.σA fs cert rd A fp outs (.n v% "slot_z") = ptr (A.zvE + D.τ) ∧
+    D.σA fs cert rd A fp outs (.n v% "opened_fs") = ptr (D.tEnd fs cert (fps.take 14)) ∧
+    D.σA fs cert rd A fp outs (.n v% "sp@2~4") = ptr (A.curE + D.lcur 12 + 8 + 2 * D.nm) ∧
+    D.σA fs cert rd A fp outs (.n v% "opened_value") = D.P13.2.1 := by
   have hτ1 := h.1
   have hτ2 := h.2.1
   have hchL := h.2.2.1
@@ -106,9 +111,9 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   -- the last layer's results
   obtain ⟨hL, rp, hLout⟩ := ctx_layer hc (k := 11) (by norm_num)
   have hy := D.layer_y h (k := 11) (by norm_num)
-  have e651 : D.σA fs cert rd A fp outs (.n 651) = ptr (layRunAt cert 0 (fps.getD 11 0)) := by
+  have e651 : D.σA fs cert rd A fp outs (.n v% "layers_fs") = ptr (layRunAt cert 0 (fps.getD 11 0)) := by
     rw [← r651, σA_retIdx (k := 11) (j := 0) (by norm_num) (by rw [l10]; norm_num), hL]; rfl
-  have e652 : D.σA fs cert rd A fp outs (.n 652) = ptr (A.curE + D.lcur 12) := by
+  have e652 : D.σA fs cert rd A fp outs (.n v% "cursor@13") = ptr (A.curE + D.lcur 12) := by
     rw [← r652, σA_retIdx (k := 11) (j := 1) (by norm_num) (by rw [l10]; norm_num), hL]
     simp only [LayerData.rets, List.getD_cons_succ, List.getD_cons_zero, ptr_mul_gen_pow, hy]
     exact congrArg ptr (by simp only [lcur, ny]; omega)
@@ -119,11 +124,11 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       (layRunAt cert 0 (fps.getD 11 0), cellsList ((D.layer 11).betaSt 0))
       (by rw [← List.getD_eq_getElem _ ([], []), hLout]; simp [firstOf])
     exact hc.taken _ hq
-  have hS2 : PtrAt rd (D.σA fs cert rd A fp outs (.n 651)) ((D.layer 11).betaSt 0) := by
+  have hS2 : PtrAt rd (D.σA fs cert rd A fp outs (.n v% "layers_fs")) ((D.layer 11).betaSt 0) := by
     rw [e651]; exact ptrAt_of_reads hβ
-  have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n 679)) (⟨(D.layer 11).betaSt 0, []⟩ : Fs).perm := by
+  have h679 : StateAt rd (D.σA fs cert rd A fp outs (.n v% "fs0@13~4")) (⟨(D.layer 11).betaSt 0, []⟩ : Fs).perm := by
     rw [b679]
-    have := hc.runs (fp + cert fn_idx% «verify_keccak» (.n 658), cellsList D.S4) (by simp [Lret, Lfr])
+    have := hc.runs (fp + cert fn_idx% «verify_keccak» (.n v% "gamma_run"), cellsList D.S4) (by simp [Lret, Lfr])
     rw [show D.S4 = (⟨(D.layer 11).betaSt 0, []⟩ : Fs).perm by rw [← L2_eq h]; rfl] at this
     exact stateAt_of_readsAt this
   -- the last claim's record, in layer 11's words
@@ -134,11 +139,11 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       (ptr (fps.getD 11 0 + fs (layerName (firstOf 11)) + (D.layer 11).y + 33))
       (ptr (fps.getD 11 0 + fs (layerName (firstOf 11)) + (D.layer 11).y + 69))) (by simp [layerLin])
   rw [← ptr_mul_gen_pow, ← b92] at hrec
-  have hv : LoadHolds rd (D.σA fs cert rd A fp outs (.n 92)) 264 ((D.layer 11).next 0).value := by
+  have hv : LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "claims")) 264 ((D.layer 11).next 0).value := by
     have := hrec 0 (by simp [LayerData.outW])
     rw [loadHolds_mul_gen_pow] at this
     simpa [LayerData.outW, firstOf] using this
-  have hpp : LoadHolds rd (D.σA fs cert rd A fp outs (.n 92)) 266
+  have hpp : LoadHolds rd (D.σA fs cert rd A fp outs (.n v% "claims")) 266
       (ptr (fps.getD 11 0 + fs (layerName 0))) := by
     have := hrec 2 (by simp [LayerData.outW])
     rw [loadHolds_mul_gen_pow] at this
@@ -148,7 +153,7 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   rw [← p3] at hrs
   have hrsL : 4 ≤ (D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1).length := by simp; omega
   have hptL := point_len h
-  have hzs : ReadsAt rd (D.σA fs cert rd A fp outs (.n 7)) (D.point.take 4) := fun k hk ↦ by
+  have hzs : ReadsAt rd (D.σA fs cert rd A fp outs (.n v% "z_vals")) (D.point.take 4) := fun k hk ↦ by
     rw [p7]
     have := ct_zv hc k (by simp at hk; omega)
     simpa using this
@@ -166,9 +171,9 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     simp only [point, P_split]
     rw [List.take_append_of_le_length (by rw [P4_length h]),
       List.take_of_length_le (by rw [P4_length h])]
-  have h53 : ReadsAt rd (D.σA fs cert rd A fp outs (.n 53))
-      [D.σA fs cert rd A fp outs (.n 680), D.σA fs cert rd A fp outs (.n 681),
-        D.σA fs cert rd A fp outs (.n 682), 1,
+  have h53 : ReadsAt rd (D.σA fs cert rd A fp outs (.n v% "rounds"))
+      [D.σA fs cert rd A fp outs (.n v% "fs0@13"), D.σA fs cert rd A fp outs (.n v% "cursor@14"),
+        D.σA fs cert rd A fp outs (.n v% "value@2"), 1,
         eqEval ((D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1).take 4) (D.point.take 4)] := by
     rw [← r680, ← r681, ← r682, σA_retIdx (k := 12) (j := 0) (by norm_num) (by rw [l11]; norm_num),
       σA_retIdx (k := 12) (j := 1) (by norm_num) (by rw [l11]; norm_num),
@@ -176,7 +181,7 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
       List.take_append_of_le_length (by simp [inst]; omega)]
     have := (readsAt_append.mp hbuf).1
     simpa [rec0, e0, ptr_mul_gen_pow, inst] using this
-  have hrm : ReadsAt rd (D.σA fs cert rd A fp outs (.n 53) * gen ^ (5 * (D.τ - 4)))
+  have hrm : ReadsAt rd (D.σA fs cert rd A fp outs (.n v% "rounds") * gen ^ (5 * (D.τ - 4)))
       (ws.drop (5 * (D.rounds.length - 1))) := by
     have h1 := (readsAt_append.mp hbuf).2
     rw [← List.take_append_drop (5 * (D.rounds.length - 1)) ws, readsAt_append] at h1
@@ -197,12 +202,12 @@ theorem u_open (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   · rw [e714, p3, ptr_mul_gen_pow]
   · rw [e706, layBase, getD_take_lt (n := 13) (k := 11) (by norm_num)]; rfl
   · rw [e719, p7, ptr_mul_gen_pow]
-  · have f : D.σA fs cert rd A fp outs (.n 720) = _ := e720 0 (by norm_num)
+  · have f : D.σA fs cert rd A fp outs (.n v% "opened_fs") = _ := e720 0 (by norm_num)
     rw [f, hwd, tEnd, getD_take_lt (n := 14) (k := 13) (by norm_num), hr]; rfl
-  · have f : D.σA fs cert rd A fp outs (.n 721) = _ := e720 1 (by norm_num)
+  · have f : D.σA fs cert rd A fp outs (.n v% "sp@2~4") = _ := e720 1 (by norm_num)
     rw [f, hwd, hr]
     simp [ptr_mul_gen_pow, Nat.add_assoc]
-  · have f : D.σA fs cert rd A fp outs (.n 722) = _ := e720 2 (by norm_num)
+  · have f : D.σA fs cert rd A fp outs (.n v% "opened_value") = _ := e720 2 (by norm_num)
     rw [f, hwd]; rfl
 
 end VkData

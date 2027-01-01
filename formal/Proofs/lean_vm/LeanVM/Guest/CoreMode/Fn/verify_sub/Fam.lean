@@ -7,6 +7,9 @@
 module
 
 public meta import LeanVM.Guest.CoreRef
+import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
@@ -37,7 +40,10 @@ def vsLes : List (ℕ × ℕ × ℕ) :=
   [(val% «verify_sub» "kb[7]", val% «verify_sub» "g_zc_n", 0), (val% «verify_sub» "tau_keccak_g", val% «verify_sub» "g_zc_n", 0),
     (val% «verify_sub» "gmv", val% «verify_sub» "size_sel", 20)]
 
-/-- `verify_sub`'s cursors in its stream `[stream]·[0, 4096)`, each with room for `208` words. -/
+/-- The words a cursor's reads may go past it: the claims' values, the longest list read at one. -/
+abbrev vsCursRoom : ℕ := guest_const% N_CLAIMS
+
+/-- `verify_sub`'s cursors in its stream `[stream]·[0, 4096)`, each with room for `vsCursRoom` words. -/
 def vsCurs : List ℕ :=
   [val% «verify_sub» "cursor@1", val% «verify_sub» "cursor@2", val% «verify_sub» "cursor@3"]
 
@@ -86,17 +92,17 @@ def vsTop : CIdx → Option ℕ
 def vsRoom (q : CRun) : Option ℕ :=
   (vsExt q.base.bases).bind fun t ↦ (vsTop q.hi).map fun H ↦ q.base.off + t + q.stride * (H - 1)
 
-/-- **`verify_sub`'s exponent family**: an order its bounds decide (`vsLt`), a read `c < 208` words past a cursor
-inside its stream, a run within `208` words past a cursor inside it (`vsRoom`), each under branch conditions too
-(`EndExec.vsExp_inst`). -/
+/-- **`verify_sub`'s exponent family**: an order its bounds decide (`vsLt`), a read less than `vsCursRoom` words past a
+cursor inside its stream, a run within `vsCursRoom` words past a cursor inside it (`vsRoom`), each under branch
+conditions too (`EndExec.vsExp_inst`). -/
 def vsExp (fn : Fn) : CRes → Bool
   | .lt a b => fn.id == fn_idx% «verify_sub» && vsLt a b
   | .sub c q => fn.id == fn_idx% «verify_sub» && decide (q = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) &&
       (match c.bases with
         | [(x, 1)] => vsCurs.contains x
-        | _ => false) && decide (c.off < 208)
+        | _ => false) && decide (c.off < vsCursRoom)
   | .subR q r => fn.id == fn_idx% «verify_sub» &&
-      decide (r = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) && (vsRoom q).any (· < 208)
+      decide (r = ⟨⟨[(val% «verify_sub» "stream", 1)], 0⟩, 1, .num 0, .num 4096⟩) && (vsRoom q).any (· < vsCursRoom)
   | .under _ r => vsExp fn r
   | _ => false
 

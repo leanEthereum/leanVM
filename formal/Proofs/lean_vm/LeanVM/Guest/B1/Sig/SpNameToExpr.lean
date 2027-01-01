@@ -19,11 +19,13 @@ their maps' owners own as a bit set of the names' numbers (`Coded`), and write t
 reference commands over `LName` and `SphName` as literals at elaboration (`Lean.ToExpr`).
 
 `sp_layer`'s names are numbered in the order their owners occur in its body, so that its owners'
-numbers ascend (`LeanVM.Guest.Ref.ascending`): the digits, the chains' starts, the digits' range
-checks, then per digit `i`, chain `i`'s slot cells in arm `0`, then the encoding's cell and the
-product every arm writes, then the other arms' slot cells. A chain's start is `start (2 i)`,
-`start (2 i + 1)`: the numbers of `cv i v 0` and `cv i v 1` are unused.
+numbers ascend (`LeanVM.Guest.Ref.ascending`): the encoding, the key's stream, the digits, the
+chains' starts, the digits' range checks and products, then per digit `i`, the values chain `i`
+reaches in arm `0`, then the encoding's word every arm writes, then the other arms' values.
 `verify_lean_sphincs`'s are distinct numbers, family by family.
+
+The cuts of `sp_layer`'s link and the names `verify_lean_sphincs`'s starts from are here too: the links read them both
+as a proof's data and at elaboration.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -33,32 +35,24 @@ open LeanVM.Core LeanVM.Guest.Ref
 @[expose] public section
 
 /-- Where digit `i`'s names start in `sp_layer`'s numbering. -/
-def lDigitBase (i : ℕ) : ℕ := 1000 + 1024 * i
+def lDigitBase (i : ℕ) : ℕ := 1000 + 256 * i
 
 instance : Coded LName where
   code
     | .c0 => 0
     | .t => 1
-    | .kp => 2
-    | .m j => 3 + j
-    | .bb => 5
-    | .lo => 6
-    | .lw => 7
-    | .ctr j => 8 + j
-    | .rcc j k => 20 + 10 * j + k
-    | .cbyte j => 25 + 10 * j
-    | .enc j => 100 + j
-    | .st k => 110 + k
-    | .dig i => 200 + i
-    | .start k => 300 + k
-    | .rc i k => 400 + 4 * i + k
-    | .cv i v u => lDigitBase i + 64 * v + u
-    | .vals j => lDigitBase (j / 2) + 30 + j % 2
-    | .encd i => lDigitBase i + 32
-    | .prod i => 403 + 4 * i
-    | .state j => 100000 + j
-    | .leaf j => 200000 + j
-    | .tmp k => 300000 + k
+    | .m => 2
+    | .ctr => 3
+    | .enc => 4
+    | .st k => 10 + k
+    | .dig i => 60 + i
+    | .start i => 100 + i
+    | .rc i k => 200 + 4 * i + k
+    | .prod i => 203 + 4 * i
+    | .cv i v u => lDigitBase i + 16 * v + u
+    | .encd i => lDigitBase i + 15
+    | .state j => 20000 + j
+    | .leaf => 30000
 
 instance : Coded SphName where
   code
@@ -67,30 +61,36 @@ instance : Coded SphName where
     | .h k => 10 + k
     | .rnd j => 30 + j
     | .junk j => 40 + j
-    | .edge j => 50 + j
-    | .spare r j => 60 + 2 * r + j
+    | .ctr l => 50 + l
+    | .spare r => 60 + r
     | .rcj i k => 70 + 3 * i + k
-    | .dg j => 80 + j
     | .d j => 90 + j
     | .hx j => 100 + j
     | .win j => 120 + j
     | .rcw j k => 130 + 3 * j + k
     | .fw i => 160 + i
     | .rcf i k => 200 + 3 * i + k
-    | .rg k => 400 + k
-    | .fsec ch j => 1000 + 100 * ch + j
+    | .roots k => 400 + k
+    | .fsec ch => 1000 + 100 * ch
     | .fsib ch k => 1000 + 100 * ch + 2 + k
     | .fq ch k => 1000 + 100 * ch + 22 + k
     | .fcur ch k => 1000 + 100 * ch + 30 + k
     | .acc q s => if s < 34 then 1000 + 100 * (s / 2) + 60 + 2 * (s % 2) + q else 4000 + 2 * (s - 34) + q
-    | .rv j => 3000 + j
     | .rst j => 3100 + j
-    | .signed l j => 3200 + 2 * l + j
-    | .leaf l j => 3300 + 2 * l + j
+    | .signed l => 3200 + l
+    | .leaf l => 3300 + l
     | .sib l k => 3400 + 100 * l + k
     | .cur l k => 3700 + 100 * l + k
     | .q k => 4100 + k
     | .tmp k => 5000 + k
+
+/-- The body's pieces: the encoding, the hints and the digits' range checks with the first four digits;
+four digits a piece, the constant the compiler leaves unread before digit `32` with the four after it;
+the rest, the encoding's word and the key's blocks. -/
+def slCuts : List ℕ := 140 :: List.replicate 7 4 ++ [5, 4]
+
+/-- The commands' pieces, cut as the body. -/
+def slRefCuts : List ℕ := 85 :: List.replicate 7 4 ++ [4, 4]
 
 /-- The names `verify_lean_sphincs`'s check starts from (`SphincsLinks.sphPre`): the claim's
 pointer, the window table, the index's parts, the top windows' `q` cells and each FORS tree's `fq`

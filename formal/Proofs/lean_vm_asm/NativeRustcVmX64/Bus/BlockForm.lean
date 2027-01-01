@@ -10,7 +10,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.FormTerms.Names
 # `block_form` on x86-64
 
 The prologue copies the coefficient at RCX to the frame before initializing the form at R8.
-The tuple is below 161, so `b1` loads its span from `TUPLES`; `b3` stores the span end and
+The tuple is below 143, so `b1` loads its span from `TUPLES`; `b3` stores the span end and
 enters the loop with an empty prefix. Each turn obtains the next packed term slice and copies
 the slot's three-limb weight (or zero) to a local argument for `FormBuf::add_scaled`.
 The epilogue returns AL = 1 exactly when the whole form fits in its buffer.
@@ -49,7 +49,7 @@ theorem tsp_eq {m0 : MachineData} (h : (reg m0 .rdi).toNat < NativeRustcVm.Data.
   simp [tsp, List.getElem?_eq_getElem h]
 
 theorem tsp_end {m0 : MachineData} (h : (reg m0 .rdi).toNat < NativeRustcVm.Data.tuples.length) :
-    (tsp m0).start + (tsp m0).len ≤ 727 := by
+    (tsp m0).start + (tsp m0).len ≤ lit% formCount := by
   rw [tsp_eq h]; exact tuple_end_le _ h
 
 /-- **The loop head** `NativeRustcVmX64.Vm.BlockForm.label_4`, `j` slots added. -/
@@ -300,14 +300,8 @@ theorem step (hp : Placed code k)
   have F3 : FormBufAt st3.data.dmem (fo m0) (g m0 j) :=
     NativeRustcVm.Tables.FormBufAt.of_same F2
       (NativeRustcVm.Layout.Same.of_sameOutside hso3 fun _ _ h ↦ h)
-  have hpos : 0 < (formAt ((tsp m0).start + j)).size := size_formAt_pos (by omega)
-  obtain ⟨kk, hkk, hka⟩ : ∃ kk, kk + (formAt ((tsp m0).start + j)).size ≤
-      NativeRustcVm.Data.terms.length ∧ reg st3.data .rax =
-        rodataAddr .terms + BitVec.ofNat 64 (termBytes * kk) := by
-    rcases hIT3 with h | h
-    · omega
-    · exact h
-  obtain ⟨hTr, hTo, hTa⟩ := terms_ok hR hpos hkk hka hFA
+  obtain ⟨kk, hlt, hkk, hka⟩ := hIT3 (by rw [allForms_length]; omega)
+  obtain ⟨hTr, hTo, hTa⟩ := terms_ok hR hlt hkk hka hFA
   -- Callee-saved registers from the head to `form_terms`' return.
   have K3 : ∀ r ∈ [Reg64.rbx, .rbp, .r13, .r14, .r15], reg st3.data r = reg st.data r := by
     intro r hr
@@ -524,7 +518,7 @@ theorem blockForm_spec (hp : Placed code k)
   intro m0 hpre
   have hpre' := hpre
   obtain ⟨hst, hR, htu, hW, hBeta, hFo, hFA, hFW⟩ := hpre
-  have htu' : (reg m0 .rdi).toNat < 161 := by have := tuples_length; omega
+  have htu' : (reg m0 .rdi).toNat < 143 := by have := tuples_length; omega
   have hend := tsp_end htu
   have hnwF := frame_noWrap hst hF
   -- Copy the coefficient before mapping the output: these arguments may alias.
@@ -573,7 +567,7 @@ theorem blockForm_spec (hp : Placed code k)
     FrameWords.block hwfA hm1 (writesIn_of_mid hmid1) (by simp)
       (fun _ _ w hw hzero ↦ False.elim (by have := (hw1 w hw).1; omega)) FWA
   have F1 : FormBufAt st1.data.dmem (fo m0) (g m0 0) := by
-    refine ⟨show 1 ≤ 247 by decide, ?_, fun i hi ↦ ?_⟩
+    refine ⟨show 1 ≤ 625 by decide, ?_, fun i hi ↦ ?_⟩
     · rw [← off_zero (fo m0)]
       exact wordAt_write_eq hm1 (b := fo m0) rfl (by decide) (.lit 1) (hwr1.find (by simp)) rfl
     · have hi0 : i = 0 := by simpa [g, bf_zero, FormW.const] using hi
@@ -601,9 +595,9 @@ theorem blockForm_spec (hp : Placed code k)
   have hc0 : c0.eval (frameEnv m0 stA.data 112 [(fo m0, formBufBytes)] (fun _ ↦ 0) 0) = false := by
     simp only [c0, SBool.eval, Sym.eval, CmpOp.apply, low_W64, Env.ofMachine_regs]
     rw [show stA.data.regs.get64 .rdi = reg m0 .rdi from hkA.reg' hmA (by simp)]
-    rw [ult_of_toNat rfl (show (BitVec.ofNat 64 160).toNat = 160 from rfl),
-      beq_of_toNat rfl (show (BitVec.ofNat 64 160).toNat = 160 from rfl)]
-    rcases (show (reg m0 .rdi).toNat < 160 ∨ (reg m0 .rdi).toNat = 160 by omega) with h | h <;>
+    rw [ult_of_toNat rfl (show (BitVec.ofNat 64 142).toNat = 142 from rfl),
+      beq_of_toNat rfl (show (BitVec.ofNat 64 142).toNat = 142 from rfl)]
+    rcases (show (reg m0 .rdi).toNat < 142 ∨ (reg m0 .rdi).toNat = 142 by omega) with h | h <;>
       simp [h]
   rw [hc0] at hpc1
   simp only [Bool.false_eq_true, ↓reduceIte] at hpc1
@@ -621,7 +615,7 @@ theorem blockForm_spec (hp : Placed code k)
   have hTm := hT.mapped
   rw [length_tuples_bytes] at hTm
   have hwf1 := frame_wf (m0 := m0) (d := st1.data) (F := 112)
-    (rest := [(rodataAddr .tuples, 2576)]) (vars := fun _ ↦ 0) (ret := 0)
+    (rest := [(rodataAddr .tuples, 2288)]) (vars := fun _ ↦ 0) (ret := 0)
     ⟨Mapped.keeps (frame_mapped hst hF) hfr1.kept, hnwF⟩
     (fun x hx ↦ by rw [List.mem_singleton] at hx; subst hx; exact ⟨hTm, hTn⟩)
     (List.pairwise_pair.mpr (Apart.symm' hTa))
@@ -631,24 +625,24 @@ theorem blockForm_spec (hp : Placed code k)
       have hn : b0Offset + 17 + initForm.length = b1Offset := by decide
       omega)))
     (match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hfr1.rsp_eval, trivial⟩ ⟨rfl, trivial⟩
-      ⟨by show (reg st1.data .rdi).toNat < 161; rw [e1di]; exact htu', trivial⟩ trivial)
+      ⟨by show (reg st1.data .rdi).toNat < 143; rw [e1di]; exact htu', trivial⟩ trivial)
     fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hmid2, hmem2, hbp2, h14_2, hk2⟩ := after_eq run_b1 ▸ ok_b1
   have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq hwf1 hmem2
   have hfr2 : Frame m0 112 slots 8 st2.data := Frame.of_block hfr1 hwf1 hm2 hmid2 slots_le
   obtain ⟨hws, hwl⟩ := tuples_words hT _ htu
-  have hx : (Sym.reg .rdi).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2576)]
+  have hx : (Sym.reg .rdi).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2288)]
       (fun _ ↦ 0) 0) = BitVec.ofNat 64 ((Sym.reg .rdi).eval (frameEnv m0 st1.data 112
-        [(rodataAddr .tuples, 2576)] (fun _ ↦ 0) 0)).toNat :=
+        [(rodataAddr .tuples, 2288)] (fun _ ↦ 0) 0)).toNat :=
     BitVec.eq_of_toNat_eq (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (BitVec.isLt _)])
-  have hX : ((Sym.reg .rdi).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2576)]
+  have hX : ((Sym.reg .rdi).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2288)]
       (fun _ ↦ 0) 0)).toNat = (reg m0 .rdi).toNat := by
     show (reg st1.data .rdi).toNat = _; rw [e1di]
-  have hs0 : (spanWord 0).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2576)]
+  have hs0 : (spanWord 0).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2288)]
       (fun _ ↦ 0) 0) = (tsp m0).start.toUInt64.toBitVec := by
     rw [eval_spanWord hx (by rw [hX]; exact htu'), hX, Nat.zero_add, tsp_eq htu]
     exact load_ofMachine rfl hws
-  have hs8 : (spanWord 8).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2576)]
+  have hs8 : (spanWord 8).eval (frameEnv m0 st1.data 112 [(rodataAddr .tuples, 2288)]
       (fun _ ↦ 0) 0) = (tsp m0).len.toUInt64.toBitVec := by
     rw [eval_spanWord hx (by rw [hX]; exact htu'), hX, tsp_eq htu]
     refine load_ofMachine rfl ?_

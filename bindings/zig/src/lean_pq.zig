@@ -1,5 +1,5 @@
 //! Safe Zig bindings for leanXMSS and leanSPHINCS signatures, leanPCS polynomial commitments, their
-//! recursive aggregation, and the VRF tree of the consensus `pq` feature.
+//! recursive aggregation, data-availability blobs, and the VRF tree of the consensus `pq` feature.
 //!
 //! leanXMSS is stateful: a key signs at `2^32` leaf indices, and must never sign two different
 //! messages at the same leaf index. leanSPHINCS is stateless: a key signs at most 130,687
@@ -7,7 +7,8 @@
 //! thousand Keccak permutations, and the key keeps them for signing.
 //! Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
 //! signature's first four bytes are its leaf index, big-endian. Secret keys, VRF
-//! keys, leanPCS commitments and aggregates own native handles, shared by every copy of the struct:
+//! keys, leanPCS commitments, blob matrices and aggregates own native handles, shared by every copy
+//! of the struct:
 //! `deinit` one copy once, then use none.
 const std = @import("std");
 
@@ -27,6 +28,9 @@ pub const vrf_root_len = 40;
 pub const vrf_proof_len = 1320;
 /// The most child aggregates one `Aggregate.create` call accepts.
 pub const max_children = c.LPQ_MAX_CHILDREN;
+/// The bounds of `log_inv_rate`.
+pub const min_log_inv_rate: u32 = c.LPQ_MIN_LOG_INV_RATE;
+pub const max_log_inv_rate: u32 = c.LPQ_MAX_LOG_INV_RATE;
 /// The fewest and the most variables `n` of a leanPCS commitment, which binds `2^n` words.
 pub const leanpcs_min_variables = c.LPQ_LEANPCS_MIN_VARIABLES;
 pub const leanpcs_max_variables = c.LPQ_LEANPCS_MAX_VARIABLES;
@@ -37,6 +41,11 @@ pub const leanpcs_element_len = 24;
 /// The Merkle root.
 pub const leanpcs_commitment_len = 40;
 pub const leanpcs_statement_len = 40;
+/// A blob's bytes: 8192 symbols of 16 bytes, each little-endian.
+pub const blob_len = c.LPQ_BLOB_LEN;
+/// The most blobs a `BlobMatrix`, and so an aggregation, takes.
+pub const max_blobs = c.LPQ_MAX_BLOBS;
+pub const da_commitment_len = c.LPQ_DA_COMMITMENT_LEN;
 
 pub const PublicKey = [public_key_len]u8;
 pub const Message = [message_len]u8;
@@ -48,6 +57,8 @@ pub const VrfProof = [vrf_proof_len]u8;
 pub const LeanpcsCommitment = [leanpcs_commitment_len]u8;
 /// The hash of an ordered list of leanPCS claims.
 pub const LeanpcsStatement = [leanpcs_statement_len]u8;
+/// The commitment to the encoded blobs of a `BlobMatrix`.
+pub const DaCommitment = [da_commitment_len]u8;
 
 pub const Error = error{
     /// The native library reported a checked error; `lastError` has its message.
@@ -63,6 +74,8 @@ pub const Error = error{
     TooManyChildren,
     /// A leanPCS byte string has more than `2^32 - 1` bytes.
     InputTooLong,
+    /// A blob is not `blob_len` bytes.
+    InvalidBlobLength,
 };
 
 /// A raw leanXMSS signature input to `Aggregate.create`. Its layout is the native record.
@@ -405,8 +418,44 @@ pub fn leanpcsStatement(claims: []const []const u8) (Error || std.mem.Allocator.
     return takeFixed(leanpcs_statement_len, output);
 }
 
-/// A verified proof that each listed public key signed its message, and of each listed leanPCS
-/// statement.
+/// 1 to `max_blobs` data-availability blobs, encoded and committed to. Pass it to
+/// `Aggregate.create` to prove them.
+pub const BlobMatrix = struct {
+    handle: *c.lpq_blob_matrix,
+
+    /// Encodes a copy of the blobs, each of `blob_len` bytes, and commits to them. Another length is
+    /// `error.InvalidBlobLength`, and another count of blobs `error.NativeFailure`. The blobs are
+    /// concatenated in memory of `std.heap.c_allocator`.
+    pub fn init(blobs: []const []const u8) (Error || std.mem.Allocator.Error)!BlobMatrix {
+        var records: std.ArrayList(u8) = .empty;
+        defer records.deinit(scratch);
+        // The library refuses too many blobs by their count, before it reads any.
+        if (blobs.len <= max_blobs) {
+            for (blobs) |blob| {
+                if (blob.len != blob_len) return error.InvalidBlobLength;
+                try records.appendSlice(scratch, blob);
+            }
+        }
+        var output: ?*c.lpq_blob_matrix = null;
+        try checkStatus(c.lpq_blob_matrix_create(bytesPtr(records.items), blobs.len, &output));
+        return .{ .handle = output orelse return error.InvalidNativeEncoding };
+    }
+
+    pub fn deinit(self: *BlobMatrix) void {
+        c.lpq_blob_matrix_destroy(self.handle);
+        self.* = undefined;
+    }
+
+    /// The commitment an aggregation of these blobs carries.
+    pub fn commitment(self: *const BlobMatrix) Error!DaCommitment {
+        var output: c.lpq_buffer = .{ .data = null, .len = 0 };
+        try checkStatus(c.lpq_blob_matrix_commitment(self.handle, &output));
+        return takeFixed(da_commitment_len, output);
+    }
+};
+
+/// A verified proof that each listed public key signed its message, of each listed leanPCS
+/// statement, and of the blobs behind its DA commitment, if it has one.
 pub const Aggregate = struct {
     handle: *c.lpq_aggregate,
 
@@ -414,18 +463,24 @@ pub const Aggregate = struct {
     /// and statements and the children's. Children are neither consumed nor retained.
     /// `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
     /// opening proof, or `&.{}` for none: the result proves their `leanpcsStatement`. It is encoded in
-    /// memory of `std.heap.c_allocator`.
+    /// memory of `std.heap.c_allocator`. With `blobs`, the result proves them encoded and carries
+    /// their DA commitment; with `null`, it carries the first child's that has one, if any. `blobs`
+    /// is not consumed. `log_inv_rate` (1 to 4) sets the proof's rate to
+    /// `2^-log_inv_rate`: higher gives a smaller proof but slower proving and more memory.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
+        blobs: ?*const BlobMatrix,
+        log_inv_rate: u32,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, null);
+        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, null, blobs, log_inv_rate);
     }
 
     /// `create`, but the result proves exactly `xmss_claims`, `sphincs_claims` and `leanpcs_statements`,
-    /// in any order, a repeat counting once; each must be one the inputs cover.
+    /// in any order, a repeat counting once; each must be one the inputs cover. It carries exactly
+    /// `da_commitment`: `null` for none, the blobs' when there are blobs, and otherwise a child's.
     pub fn createOnly(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
@@ -434,8 +489,11 @@ pub const Aggregate = struct {
         sphincs_claims: []const Claim,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
         leanpcs_statements: []const LeanpcsStatement,
+        blobs: ?*const BlobMatrix,
+        da_commitment: ?*const DaCommitment,
+        log_inv_rate: u32,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, .{ xmss_claims, sphincs_claims, leanpcs_statements });
+        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, .{ xmss_claims, sphincs_claims, leanpcs_statements, da_commitment }, blobs, log_inv_rate);
     }
 
     fn createWith(
@@ -443,7 +501,9 @@ pub const Aggregate = struct {
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
-        only: ?struct { []const Claim, []const Claim, []const LeanpcsStatement },
+        only: ?struct { []const Claim, []const Claim, []const LeanpcsStatement, ?*const DaCommitment },
+        blobs: ?*const BlobMatrix,
+        log_inv_rate: u32,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         if (children.len > max_children) return error.TooManyChildren;
         var handles: [max_children]?*c.lpq_aggregate = undefined;
@@ -458,9 +518,11 @@ pub const Aggregate = struct {
             try appendPrefixed(&encoded, input.opening_proof);
         }
         const opening_proofs_ptr = bytesPtr(encoded.items);
+        const blobs_handle: ?*c.lpq_blob_matrix = if (blobs) |matrix| matrix.handle else null;
 
         var output: ?*c.lpq_aggregate = null;
         if (only) |claims| {
+            const carried: []const u8 = if (claims[3]) |digest| digest else &.{};
             try checkStatus(c.lpq_aggregate_create_only(
                 children_ptr,
                 children.len,
@@ -476,23 +538,30 @@ pub const Aggregate = struct {
                 encoded.items.len,
                 bytesPtr(std.mem.sliceAsBytes(claims[2])),
                 claims[2].len,
+                blobs_handle,
+                bytesPtr(carried),
+                carried.len,
+                log_inv_rate,
                 &output,
             ));
         } else {
-            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, opening_proofs_ptr, encoded.items.len, &output));
+            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, opening_proofs_ptr, encoded.items.len, blobs_handle, log_inv_rate, &output));
         }
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
 
     /// Verifies that a proof from `Aggregate.toBytes` proves exactly `xmss_claims`,
-    /// `sphincs_claims` and `leanpcs_statements`. They may come in any order; a repeat counts once.
-    /// Fails with `error.NativeFailure` for malformed bytes or any other set.
+    /// `sphincs_claims` and `leanpcs_statements`, with `da_commitment` (`null` for none). The lists
+    /// may come in any order; a repeat counts once. Fails with `error.NativeFailure` for malformed
+    /// bytes, any other set or another DA commitment.
     pub fn fromBytes(
         data: []const u8,
         xmss_claims: []const Claim,
         sphincs_claims: []const Claim,
         leanpcs_statements: []const LeanpcsStatement,
+        da_commitment: ?*const DaCommitment,
     ) Error!Aggregate {
+        const expected: []const u8 = if (da_commitment) |digest| digest else &.{};
         var output: ?*c.lpq_aggregate = null;
         try checkStatus(c.lpq_aggregate_from_bytes(
             bytesPtr(data),
@@ -503,6 +572,8 @@ pub const Aggregate = struct {
             sphincs_claims.len,
             bytesPtr(std.mem.sliceAsBytes(leanpcs_statements)),
             leanpcs_statements.len,
+            bytesPtr(expected),
+            expected.len,
             &output,
         ));
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
@@ -513,7 +584,8 @@ pub const Aggregate = struct {
         self.* = undefined;
     }
 
-    /// The proof alone, without its claims and statements. The caller owns the returned slice.
+    /// The proof alone, without its claims, statements and DA commitment. The caller owns the
+    /// returned slice.
     pub fn toBytes(self: *const Aggregate, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_aggregate_to_bytes(self.handle, &output));
@@ -541,12 +613,23 @@ pub const Aggregate = struct {
         try checkStatus(c.lpq_aggregate_leanpcs_statements(self.handle, &output));
         return takeRecords(LeanpcsStatement, allocator, output);
     }
+
+    /// The proven DA commitment, or `null` for none.
+    pub fn daCommitment(self: *const Aggregate) Error!?DaCommitment {
+        var output: c.lpq_buffer = .{ .data = null, .len = 0 };
+        try checkStatus(c.lpq_aggregate_da_commitment(self.handle, &output));
+        if (output.len == 0) {
+            freeBuffer(output);
+            return null;
+        }
+        return try takeFixed(da_commitment_len, output);
+    }
 };
 
 /// Called on every status, so linking another ABI revision fails in every optimize mode: a
 /// `comptime` reference would emit no symbol outside Debug.
 fn checkAbi() void {
-    c.lpq_abi_7();
+    c.lpq_abi_9();
 }
 
 fn checkStatus(status: i32) Error!void {
@@ -599,7 +682,7 @@ fn takeRecords(comptime T: type, allocator: std.mem.Allocator, buffer: c.lpq_buf
     return records;
 }
 
-/// The memory the leanPCS lists are encoded in for the native calls.
+/// The memory the leanPCS lists and the blobs are copied to for the native calls.
 const scratch = std.heap.c_allocator;
 
 /// Appends `bytes` after their length, 4 bytes little-endian.

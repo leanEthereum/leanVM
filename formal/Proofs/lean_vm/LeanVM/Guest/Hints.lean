@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 public import LeanVM.Protocol.Verifier
 public import LeanVM.Core.Word
 public import LeanVM.Guest.AcceptableChild
@@ -55,8 +55,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 export LeanVM.Guest.Prover (Entry Streams group slotCells claimGroup claimBig digitGroup lxWindow count
-  cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints bytesCells
-  randomizerHint indexWord treeWord keyStream lxQ claimHint xmssHints lowWord lowBytesWord
+  cellOfBytes cellsOfBytes listSplit listPushes digitHints
+  randomizerHint addressWord treeWord keyStream claimHint xmssHints lowWord lowBytesWord
   sphincsLayer spTopWindows sphincsHints leanPcsStatementCells leanPcsStreamCap leanPcsCapMin leanPcsRead
   leanPcsClaimHints leanPcsNodeCells leanPcsSiblingCells leanPcsCapDepth leanPcsOpenedQueries LeanPcsTie LeanPcsTie.code
   LeanPcsTie.hashed leanPcsTieOf leanPcsTieAt leanPcsOwnerAt leanPcsQueryPushes leanPcsOwnAt leanPcsCapNode leanPcsCapFlag

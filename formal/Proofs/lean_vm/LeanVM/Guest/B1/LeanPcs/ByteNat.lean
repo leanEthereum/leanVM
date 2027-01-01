@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.LeanPcs.Roles
 public import LeanVM.Guest.B1.Sig.ClaimHint
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.FieldBits
+import LeanVM.Facts.Lanes
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
 
@@ -223,7 +224,7 @@ theorem laneOf_digits {bs : List ℕ} (hl : bs.length ≤ 8) (h : ∀ b ∈ bs, 
   have hb := toBytes_ofBits_digits hlt
   rw [hd, hpad] at hb
   rw [← leLane_append_zeros _ (8 - bs.length) 0, ← hb, K.toBytes,
-    ← List.append_nil (wordBytes _), leLane_wordBytes_append]
+    ← List.append_nil (wordBytes _), littleEndianLane_wordBytes_append]
 
 /-- **The word of at most eight bytes** is their number's. -/
 theorem bytePiece_digits {bs : List ℕ} (hl : bs.length ≤ 8) (h : ∀ b ∈ bs, b < 256) :

@@ -38,11 +38,12 @@ a zero extension" along its rounds, so the phase starts from that test at `τ` (
 
 * **The batch** (`keccakClaimsSpec`): one polynomial identity test in `rWord`. A candidate's
   mismatches with the claims (`claimDelta`, the output words then the input words) are the
-  coefficients of a polynomial of degree `62`, and its middle state's (`midT`, the output words)
-  of one of degree `35`; unless every coefficient is zero, both vanish at `rWord` with probability
-  `62/|E|` at most (`powSum_escape`), lead `L₀·62/|E|`. Bound to `rWord`, the tests are the
-  reduction's precondition: the output's claim, the middle state's agreement and the input words'
-  claim under the weights the verifier computes (`OutTrue`, `MidTrue`, `InTrue`).
+  coefficients of a polynomial of degree `n - 1`, `n` the claims (`nVirtualCols`), and its middle
+  state's (`midT`, the output words) of one of a lower degree; unless every coefficient is zero,
+  both vanish at `rWord` with probability `(n - 1)/|E|` at most (`powSum_escape`), lead
+  `L₀·(n - 1)/|E|`. Bound to `rWord`, the tests are the reduction's precondition: the output's
+  claim, the middle state's agreement and the input words' claim under the weights the verifier
+  computes (`OutTrue`, `MidTrue`, `InTrue`).
 
 **`keccakPhaseSpec`**: from doom of the claims and `midAgree` at a point of `P + 4` coordinates
 holding the virtual claims (`PhasePre`), to doom of the claims left and the slices ring
@@ -236,12 +237,12 @@ theorem midT_of_true (col : ℕ → K) {tau : List E} {rWord : E}
   exact Finset.sum_congr rfl fun w _ ↦ by rw [midT]; ring
 
 /-- The escape of the batching challenge: the claims' test and the middle state's, polynomials of
-degree `62` and `35` in `rWord`, `62/|E|`. -/
+degree less than the claims' number in `rWord`. -/
 theorem batch_escape {δ μ : ℕ → E} {P : Prop}
     (hq : ¬ ((∀ u < keccakOutputWords + keccakInputWords, δ u = 0) ∧
       (∀ w < keccakOutputWords, μ w = 0) ∧ P)) :
     avgE (fun rWord ↦ indE (powSum δ (keccakOutputWords + keccakInputWords) rWord = 0 ∧
-      powSum μ keccakOutputWords rWord = 0 ∧ P)) ≤ errE 62 := by
+      powSum μ keccakOutputWords rWord = 0 ∧ P)) ≤ errE lit% (nVirtualCols - 1) := by
   by_cases hP : P
   · by_cases hz : ∀ u < keccakOutputWords + keccakInputWords, δ u = 0
     · exact (avgE_mono fun c ↦ indE_mono fun hc ↦ hc.2.1).trans
@@ -278,12 +279,12 @@ theorem claimsPost_of {qk : β → ℕ → K} {R : β → Prop} {tau out input :
 
 /-- **The batch of the table's claims** (`keccakClaims`): from doom of "the output and input
 words' claims hold at `tau` and the middle state agrees there" to doom of the reduction's
-precondition at `tau`. Lead `L₀·62/|E|`, then the follower's `T`. -/
+precondition at `tau`. Lead `L₀·(n - 1)/|E|`, then the follower's `T`. -/
 noncomputable def keccakClaimsSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
     (qk : β → ℕ → K) (R : β → Prop) {tau out input : List E}
     (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords) :
     Spec (keccakClaims out input) (ClaimsPre h C qk R tau out input) (ClaimsPost h C qk R tau)
-      εmax ((L₀ : ℝ≥0∞) * errE 62 + T) T :=
+      εmax ((L₀ : ℝ≥0∞) * errE lit% (nVirtualCols - 1) + T) T :=
   let δ := fun q ↦ claimDelta h (qk q) tau out input
   let μ := fun q ↦ midT h (qk q) tau
   Spec.congr (keccakClaims_eq out input).symm <|
@@ -292,7 +293,7 @@ noncomputable def keccakClaimsSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard 
       (∀ w < keccakOutputWords, μ q w = 0) ∧ R q)
     (fun rWord q ↦ powSum (δ q) (keccakOutputWords + keccakInputWords) rWord = 0 ∧
       powSum (μ q) keccakOutputWords rWord = 0 ∧ R q)
-    (errE 62) fun _ hq ↦ batch_escape hq).mono
+    (errE lit% (nVirtualCols - 1)) fun _ hq ↦ batch_escape hq).mono
     (fun _ hd ↦ Doomed.mono hd fun q ⟨hz, hm, hR⟩ ↦
       ⟨claims_of_claimDelta h (qk q) hz, midAgree_of_midT h (qk q) hm, hR⟩)
     (fun _ _ h' ↦ h') le_rfl le_rfl le_rfl).bind' fun rWord ↦
@@ -424,7 +425,7 @@ theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by
 
 open Classical in
 /-- **The Keccak phase's specification**, for `h = P + 4` steps' variables: from `PhasePre` to
-`PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·62/|E|`) and the Keccak reduction
+`PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·(n - 1)/|E|`) and the Keccak reduction
 (`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·92/|E|`, every pack and
 position round `L₀·3/|E|`, `β`, `gamma` and the opening's rounds `L₀·2/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard ≤ L₀)
@@ -435,15 +436,15 @@ noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax)
     (claims : List ColumnClaim) :
     Spec (keccakPhaseClaims layout claims) (PhasePre (P + 4) (C := C) Wire qk claims)
-      (PhaseOut (P + 4) (C := C) Wire qk) εmax ((L₀ : ℝ≥0∞) * errE 63) T :=
+      (PhaseOut (P + 4) (C := C) Wire qk) εmax ((L₀ : ℝ≥0∞) * errE lit% nVirtualCols) T :=
   let point := ((virtOf claims).headD default).point
   let claims' := claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
   let R := fun q ↦ ∀ c ∈ claims', Wire q c
-  have hlead : (L₀ : ℝ≥0∞) * errE 62 + (L₀ : ℝ≥0∞) * errE 1 =
-      (L₀ : ℝ≥0∞) * errE 63 := by
+  have hlead : (L₀ : ℝ≥0∞) * errE lit% (nVirtualCols - 1) + (L₀ : ℝ≥0∞) * errE 1 =
+      (L₀ : ℝ≥0∞) * errE lit% nVirtualCols := by
     rw [← mul_add, errE_add]
   Spec.congr (keccakPhaseClaims_split layout claims).symm <|
-  (Spec.require (εmax := εmax) (T := (L₀ : ℝ≥0∞) * errE 63)
+  (Spec.require (εmax := εmax) (T := (L₀ : ℝ≥0∞) * errE lit% nVirtualCols)
       (Post := fun _ hh ↦ point.length = P + 4 ∧
         ClaimsPre (P + 4) C qk R point (outOf claims) (inOf claims) hh)
       (fun _ hp hc ↦ ⟨by

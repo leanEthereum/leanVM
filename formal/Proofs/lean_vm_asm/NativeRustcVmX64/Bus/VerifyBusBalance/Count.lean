@@ -38,7 +38,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
     {s : TState} {d : MachineData} (hi : AtCount a s0 L pub m0 w beta pt tv mem mf bf value bp s d) :
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b57Offset)⟩ := by
   have hS := pre_stack h
-  let E := frameEnv m0 d 7264 [] (fun _ ↦ 0) (Host.addrOf (k + b57Offset + b57.length)).toBitVec
+  let E := frameEnv m0 d 6976 [] (fun _ ↦ 0) (Host.addrOf (k + b57Offset + b57.length)).toBitVec
   have hwf : E.WF := wf0 h hi.fr.frame.kept
   refine exec_then (infix_of b57_in_code (by simp [b57]) hp) exit_b57 hwf (fun _ _ ↦ rfl)
     (match_fS hi.fr) fun st hm hpc ↦ ?_
@@ -55,14 +55,14 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
       (by decide) (by decide)) (le_refl 24)
   have ht1 : EWAt st.data.dmem (loc m0 264) (acc1 L pub w beta pt tv mem mf bf value).2 :=
     copy_ew hm rfl (by decide) (fun p hp ↦ hwr p (List.mem_append_right _ hp)) hi.pull
-  have sa {i : Nat} {v : Sym} {x : UInt64} (hI : (8 + 8*i, v) ∈ countWords) (hL : 8 + 8*i + 8 ≤ 7272)
+  have sa {i : Nat} {v : Sym} {x : UInt64} (hI : (8 + 8*i, v) ∈ countWords) (hL : 8 + 8*i + 8 ≤ 6984)
       (he : v.eval E = x.toBitVec) : stackArg st.data i = x.toBitVec :=
     stackArg_at hf.frame.sp (by
       simp only [Nat.zero_add]
       exact write_loc hm hL (hwr.find (List.mem_append_left _ hI)) he)
   have a0 : stackArg st.data 0 = reg m0 .rsi := sa (v := .reg .r14) (x := UInt64.ofBitVec (reg m0 .rsi))
     (by decide) (by decide) hi.layout
-  have a1 : stackArg st.data 1 = loc m0 6232 := sa (v := .ptr 0 6232) (x := UInt64.ofBitVec (loc m0 6232))
+  have a1 : stackArg st.data 1 = loc m0 6040 := sa (v := .ptr 0 6040) (x := UInt64.ofBitVec (loc m0 6040))
     (by decide) (by decide) (eval_loc _)
   have a3 : stackArg st.data 3 = 0 := sa (v := .lit 0) (x := 0) (by decide) (by decide) rfl
   have a4 : stackArg st.data 4 = rodataAddr .one := sa (v := .label (NativeRustcVmX64.itemLabel .one))
@@ -84,7 +84,8 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   have x2 : reg st.data .rdx = off (reg m0 .rcx) busScratchOff := (hm.regs .rdx _ hdx).trans hi.scratch
   have x3 : (reg st.data .rcx).toNat = 2 := congrArg BitVec.toNat (hm.regs .rcx _ hcx)
   have x4 : reg st.data .r8 = rodataAddr .countBlocks := hm.regs .r8 _ h8
-  have x5 : (reg st.data .r9).toNat = (sideBlocks 2).length := congrArg BitVec.toNat (hm.regs .r9 _ h9)
+  have x5 : (reg st.data .r9).toNat = (sideBlocks 2).length :=
+    (congrArg BitVec.toNat (hm.regs .r9 _ h9)).trans side2_len.symm
   have h1 : EWAt st.data.dmem (rodataAddr .one) 1 :=
     show NativeRustcVm.BytesAt st.data.dmem (rodataAddr .one) (NativeRustcVm.ewBytes 1) from
       (cal_ro h hf (by decide) le_acc NativeRustcVm.Data.Item.one).1
@@ -119,7 +120,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L pub m0)
   · rw [a9]; exact NativeRustcVm.ewOf_of_ewAt hTree
   · change OptEWAt m.dmem (loc m0 416) (some (acc2 L pub w beta pt tv mem mf bf value).2) at hz
     change FormsAt m.dmem (reg m0 .rcx) (acc2 L pub w beta pt tv mem mf bf value).1 at hF'
-    have hK' := keep_acc_call h hf.frame.sp (by decide : 416 + 32 ≤ 7264) hsm
+    have hK' := keep_acc_call h hf.frame.sp (by decide : 416 + 32 ≤ 6976) hsm
       (ivs := sideIv ++ [(240, 288)]) (by decide) (by decide) (by decide)
     have hs' := A.of_keep (keep_side_append hK')
     have hout' := acc_outputs h hf.frame.sp (by decide) hout hk hsm

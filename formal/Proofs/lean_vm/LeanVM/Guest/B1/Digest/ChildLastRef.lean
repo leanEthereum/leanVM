@@ -41,6 +41,8 @@ inductive CcName where
   | run (j : ℕ)
   /-- `digest[j]`. -/
   | out (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded CcName where
@@ -49,14 +51,15 @@ instance : Coded CcName where
     | .ent => 1
     | .marks => 2
     | .lastg => 3
-    | .rc c => 8 * c + 5
-    | .off j => 8 * j + 6
-    | .ry j => 8 * j + 7
-    | .rt1 j => 8 * j + 8
-    | .rt2 j => 8 * j + 9
-    | .cell i => 8 * i + 10
-    | .run j => 8 * j + 11
-    | .out j => 8 * j + 12
+    | .rc c => 9 * c + 5
+    | .off j => 9 * j + 6
+    | .ry j => 9 * j + 7
+    | .rt1 j => 9 * j + 8
+    | .rt2 j => 9 * j + 9
+    | .cell i => 9 * i + 10
+    | .run j => 9 * j + 11
+    | .out j => 9 * j + 12
+    | .half j => 9 * j + 13
 
 /-- `marks · g^j`, as the source forms it: claim `j`'s mark is claim `j - 1`'s times `g`. -/
 def cclMark : ℕ → Tm CcName
@@ -79,13 +82,13 @@ def cclMsg (n : ℕ) : List (Tm CcName) := (List.range n).map fun i => .v (.cell
 def cclRef (k : ℕ) : Func CcName where
   params := [.st, .ent, .marks, .lastg]
   body := if k = 0 then
-      recLoads .rc (.v .st) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
-        true [.v (.out 0), .v (.out 1)]
+      recLoads .rc (.v .st) 0 ++ absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 7
     else
       unroll 0 k cclClaim ++ recLoads .rc (.v .st) 0 ++
-        chainC (recTms .rc) (fun j => .v (.run j)) (appR (cclMsg (claimCells * k))
-          ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) true
-          [.v (.out 0), .v (.out 1)]
+        absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          (appR (cclMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k))
+          [.v (.out 0), .v (.out 1)] 7
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- Claim `j` of a child's list, at the offset `o`: `o` passes the range check against `last_g`,
@@ -102,7 +105,7 @@ def ChildLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, ent, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ offs cells : List E,
       offs.length = k ∧ cells.length = claimCells * k ∧
       (∀ j < k, ChildClaimAt rd ent marks lastg j (offs.getD j 0) cells) ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
+      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7 [d0, d1]
   | _, _ => False
 
 variable {rd : Reader}
@@ -127,8 +130,8 @@ theorem cells_of (cells : List E) (n : ℕ) (hl : cells.length = n) :
 
 /-- The chain over no claim cells is the chain over one zero-padded block. -/
 theorem chain_zero {init : List E} {out : List E} :
-    ChainR init (padCells [0] 0) 1 true out ↔
-      ChainR init (padCells [] (16 * (claimCells * 0))) (blocks (claimCells * 0)) true out :=
+    ChainR init (padCells [0] 0) 1 7 out ↔
+      ChainR init (padCells [] (16 * (claimCells * 0))) (blocks (claimCells * 0)) 7 out :=
   Iff.rfl
 
 theorem cclMark_eval (ρ : CcName → E) (j : ℕ) : (cclMark j).eval ρ = ρ .marks * gen ^ j := by
@@ -181,21 +184,21 @@ theorem cclRef_fwd {k : ℕ} {args rets : List E} (h : (cclRef k).Sem rd args re
     subst hk
     rw [Cmd.satList_append, rec_iff] at hb
     refine ⟨_, hb.1, [], [], rfl, rfl, fun j hj => absurd hj (by omega), ?_⟩
-    have := chainC_chainR hb.2
+    have := absorbCmds_chainR (fun _ hj => absurd hj (by omega)) hb.2
     rw [const_eval] at this
     exact chain_zero.mp this
   · rw [Cmd.satList_append, Cmd.satList_append, rec_iff] at hb
     obtain ⟨⟨hcl, hrc⟩, hch⟩ := hb
     refine ⟨_, hrc, (List.range k).map fun j => ρ (.off j),
       (List.range (claimCells * k)).map fun i => ρ (.cell i), by simp, by simp, claims_fwd hcl, ?_⟩
-    have := chainC_chainR hch
+    have := absorbCmds_chainR (splitVars_pad (by simp [cclMsg]) (by simp [cclMsg])) hch
     rwa [cclPad_eval] at this
 
 /-- **`ChildLastM` at the offsets `offs` and the cells `cells`.** -/
 def ChildLastAt (k : ℕ) (rd : Reader) (offs cells : List E) : List E → List E → Prop
   | [st, ent, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ offs.length = k ∧
       cells.length = claimCells * k ∧ (∀ j < k, ChildClaimAt rd ent marks lastg j (offs.getD j 0) cells) ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
+      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7 [d0, d1]
   | _, _ => False
 
 theorem ChildLastM.at {k : ℕ} {args rets : List E} (hm : ChildLastM k rd args rets) :
@@ -217,34 +220,38 @@ theorem cclRef_bwdAt {k : ℕ} {offs cells args rets : List E} (hm : ChildLastAt
     have hc : cells = [] := List.eq_nil_of_length_eq_zero hl
     have ho : offs = [] := List.eq_nil_of_length_eq_zero hlo
     subst hc ho
-    obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms CcName.rc) (tk := fun j => .v (CcName.run j))
-      (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)]) (chain_zero.mpr hch)
+    obtain ⟨g, w, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CcName.rc)
+      (tk := fun j => .v (CcName.run j)) (sp := fun j => .v (CcName.half j))
+      (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)])
+        (fun _ hj => absurd hj (by omega)) (chain_zero.mpr hch)
     let ρ : CcName → E := fun
       | .st => st | .ent => ent | .marks => marks | .lastg => lastg
-      | .rc c => init.getD c 0 | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
+      | .rc c => init.getD c 0 | .run j => g j | .half j => w j | .out j => if j = 0 then d0 else d1 | _ => 0
     have hT : (recTms CcName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
     refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
     show Cmd.SatList rd ρ (cclRef 0).body
     simp only [cclRef, ↓reduceIte]
     rw [Cmd.satList_append, rec_iff, hT]
-    exact ⟨hst, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩
+    exact ⟨hst, hg ρ hT (const_eval ρ _) rfl (fun _ => rfl) fun _ => rfl⟩
   · choose y t1 t2 hy using fun j (hj : j < k) => (hcl j hj).1
     let ry : ℕ → E := fun j => if hj : j < k then y j hj else 0
     let rt1 : ℕ → E := fun j => if hj : j < k then t1 j hj else 0
     let rt2 : ℕ → E := fun j => if hj : j < k then t2 j hj else 0
-    obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms CcName.rc) (tk := fun j => .v (CcName.run j))
+    obtain ⟨g, w, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms CcName.rc)
+      (tk := fun j => .v (CcName.run j)) (sp := fun j => .v (CcName.half j))
       (P := appR (cclMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
-      (out := [.v (.out 0), .v (.out 1)]) hch
+      (out := [.v (.out 0), .v (.out 1)])
+        (splitVars_pad (by simp [cclMsg]) (by simp [cclMsg])) hch
     let ρ : CcName → E := fun
       | .st => st | .ent => ent | .marks => marks | .lastg => lastg
       | .off j => offs.getD j 0 | .ry j => ry j | .rt1 j => rt1 j | .rt2 j => rt2 j
-      | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => g j
+      | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => g j | .half j => w j
       | .out j => if j = 0 then d0 else d1
     have hT : (recTms CcName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
     refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
     show Cmd.SatList rd ρ (if k = 0 then _ else _)
     rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, rec_iff, hT]
-    refine ⟨⟨fun j _ hj => ?_, hst⟩, hg ρ hT ?_ rfl fun _ => rfl⟩
+    refine ⟨⟨fun j _ hj => ?_, hst⟩, hg ρ hT ?_ rfl (fun _ => rfl) fun _ => rfl⟩
     · rw [cclClaim_iff]
       obtain ⟨-, hmark, hcell⟩ := hcl j hj
       refine ⟨?_, hmark, fun c hc => hcell c hc⟩

@@ -27,7 +27,7 @@ open LeanVM.Cli.ReadCore
 The guest elaborates to one core function per compiled function, in the compiler's order (after
 `__jump_tables`), at the compiled function's position (`Dsl.Program.assemble`) and index (`FnId`);
 its `KECCAK` atoms are the compiled function's `KECCAK` instructions, one for one and in order: the
-same flags, seventeen read values, the output run's `keccakOutCount` values at the consecutive
+same flags, twelve read values, the output run's `keccakOutCount` values at the consecutive
 cells from `o_out`, and every value an atom names at one frame offset of the instructions
 (`keccakIns`, `o_out + k`) throughout the function,
 each constant among them `SET` at its offset to its word (checked below with the data, the
@@ -53,15 +53,15 @@ atom is malformed) with the flags. -/
 def keccakAtoms (f : LeanVM.Core.Fn) : List (List LeanVM.Core.V × LeanVM.Semantics.KeccakFlags) :=
   (atomsList f.body).filterMap fun
     | .keccak ins outs fl =>
-        some (if ins.length == 17 && outs.length == keccakOutCount fl then ins ++ outs else [], fl)
+        some (if ins.length == 12 && outs.length == keccakOutCount fl then ins ++ outs else [], fl)
     | _ => none
 
 /-- The `KECCAK` instructions of a compiled function, their offsets in operand order (`n` outputs
 from `o_out` for the atom's `n`) with the flags. -/
 def keccakInstrs (c : CompiledFunction) : List ((Nat → List Nat) × LeanVM.Semantics.KeccakFlags) :=
   c.chunks.flatten.filterMap fun
-    | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl =>
-        some (fun n ↦ keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 ++ (List.range n).map (out + ·), fl)
+    | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 cap out fl =>
+        some (fun n ↦ keccakIns o0 o1 o2 o3 o4 o5 o6 o7 o8 cap ++ (List.range n).map (out + ·), fl)
     | _ => none
 
 /-- Whether a core function's `KECCAK` atoms are a compiled function's instructions. -/
@@ -72,7 +72,7 @@ def keccakAgree (f : LeanVM.Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   let mut off : Std.HashMap LeanVM.Core.V Nat := {}
   for ((vs, ka), (cs, ki)) in as.zip is do
     if ka != ki || vs.isEmpty then return false
-    let cs := cs (vs.length - 17)
+    let cs := cs (vs.length - 12)
     if vs.length != cs.length then return false
     for (v, k) in vs.zip cs do
       match off[v]? with

@@ -41,6 +41,8 @@ import LeanVM.Guest.LitRef
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -122,9 +124,9 @@ theorem vs_gen_pow_ne_one {n : ℕ} (h0 : 0 < n) (h : n < 2 ^ 64 - 1) : gen ^ n 
 
 /-- The size selector: `g^m·g^-20` below `g^12` gives `20 ≤ m`, `size_sel = g^(m - 20)`. -/
 theorem vsPlaceT_size {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
-    {m : ℕ} (hm : m ≤ 32) (h339 : σ (.n (val% «verify_sub» "gmv")) = gen ^ m)
+    {m : ℕ} (hm : m ≤ 32) (h339 : σ (.n v% "gmv") = gen ^ m)
     (h : Stmt.HoldsList C rd σ vsPlaceT next kret) :
-    20 ≤ m ∧ σ (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20) := by
+    20 ≤ m ∧ σ (.n v% "size_sel") = gen ^ (m - 20) := by
   simp only [vsPlaceT, Stmt.HoldsList, Stmt.Holds, vsCall, vsConst, vsMul, vsRange,
     List.map_cons, List.map_nil, Atom.Holds] at h
   obtain ⟨-, -, e340, m341, e342, r341, -⟩ := h
@@ -174,6 +176,8 @@ starting at the state the previous one's run or pointer holds.
 
 namespace LeanVM.Guest.B1.VerifySub
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -183,8 +187,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : Type where
   iv : Digest256
   pi : Digest256
-  hiv : (σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1"))) = digestHalves iv
-  hpi : (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi
+  hiv : (σ (.n v% "iv_0"), σ (.n v% "iv_1")) = digestHalves iv
+  hpi : (σ (.n v% "pi_0"), σ (.n v% "pi_1")) = digestHalves pi
   hpad : PadRunOk σ 7
   -- the announced sizes
   logMem : ℕ
@@ -197,58 +201,60 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hm30 : logMem ≤ 30
   hl1 : 1 ≤ lir
   hl4 : lir ≤ 4
-  h114 : σ (.n (val% «verify_sub» "rate_sel")) = gen ^ (lir - 1)
-  h120 : σ (.n (val% «verify_sub» "g_log_mem")) = gen ^ logMem
+  h114 : σ (.n v% "rate_sel") = gen ^ (lir - 1)
+  h120 : σ (.n v% "g_log_mem") = gen ^ logMem
   hw : ∀ k < 8, WordAt rd σ k (vsRB k)
   hwords : vsWords σ = eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat lir]
-  h331 : HalfAt rd σ 8 334
-  h334 : HalfAt rd σ 9 337
-  hz331 : (σ (.n (val% «verify_sub» "x@9"))).limb 2 = 0
-  hz334 : (σ (.n (val% «verify_sub» "x@10"))).limb 2 = 0
-  hkb : ReadsAt rd (σ (.n (val% «verify_sub» "kappa_base"))) (1 :: gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
-  hdims : ReadsAt rd (σ (.n (val% «verify_sub» "dims_g"))) (gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
+  h331 : HalfAt rd σ 8 v% "x@9"
+  h334 : HalfAt rd σ 9 v% "x@10"
+  hz331 : (σ (.n v% "x@9")).limb 2 = 0
+  hz334 : (σ (.n v% "x@10")).limb 2 = 0
+  hkb : ReadsAt rd (σ (.n v% "kappa_base")) (1 :: gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
+  hdims : ReadsAt rd (σ (.n v% "dims_g")) (gen ^ logMem :: (Tables.tableHeightsOf rowsN).map (gen ^ ·))
   -- the placement and the stack's log
-  hP : Tables.PCtx rd (columnKappas logMem 19 (Tables.tableHeightsOf rowsN)) (σ (.n (val% «verify_sub» "col_offsets")))
+  hP : Tables.PCtx rd (columnKappas logMem 19 (Tables.tableHeightsOf rowsN)) (σ (.n v% "col_offsets"))
   hKB : Tables.KappasBelow (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))
   hst20 : 20 ≤ (Tables.layoutOf bytecode logMem rowsN).stackLog
   hst32 : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ 32
-  h337 : σ (.n (val% «verify_sub» "g_total")) = gen ^ Tables.stackTotal (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))
-  h339 : σ (.n (val% «verify_sub» "gmv")) = gen ^ (Tables.layoutOf bytecode logMem rowsN).stackLog
-  h341 : σ (.n (val% «verify_sub» "size_sel")) = gen ^ ((Tables.layoutOf bytecode logMem rowsN).stackLog - 20)
+  h337 : σ (.n v% "g_total") = gen ^ Tables.stackTotal (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))
+  h339 : σ (.n v% "gmv") = gen ^ (Tables.layoutOf bytecode logMem rowsN).stackLog
+  h341 : σ (.n v% "size_sel") = gen ^ ((Tables.layoutOf bytecode logMem rowsN).stackLog - 20)
   -- the out-of-domain sample
   z : List E
   v : E
   sO : Fs
   hO : RunsTo (readOod (Tables.layoutOf bytecode logMem rowsN).stackLog)
     ((((⟨keccakF1600 (seedInput iv pi), []⟩ : Fs).absorbAll (vsWords σ) dsObserve).absorb
-      (σ (.n (val% «verify_sub» "x@9"))) dsObserve).absorb (σ (.n (val% «verify_sub» "x@10"))) dsObserve)
+      (σ (.n v% "x@9")) dsObserve).absorb (σ (.n v% "x@10")) dsObserve)
     [v] (fun x ↦ eqEval z x, v) sO
   hzL : z.length = (Tables.layoutOf bytecode logMem rowsN).stackLog
-  hz : ReadsAt rd (σ (.n (val% «verify_sub» "ood_z"))) z
-  hv : σ (.n (val% «verify_sub» "x@11")) = v
-  hvL : LoadHolds rd (σ (.n (val% «verify_sub» "stream"))) 10 v
+  hz : ReadsAt rd (σ (.n v% "ood_z")) z
+  hv : σ (.n v% "x@11") = v
+  hvL : LoadHolds rd (σ (.n v% "stream")) 10 v
   -- the bus's challenges
   slots : List E
   S2 : KeccakState
   hslL : slots.length = busBits
-  hsl : ReadsAt rd (σ (.n (val% «verify_sub» "bc_point"))) slots
-  hB : RunsTo busChallenges sO [] (slots, σ (.n (val% «verify_sub» "challenge@6"))) ⟨S2, []⟩
+  hsl : ReadsAt rd (σ (.n v% "bc_point")) slots
+  hB : RunsTo busChallenges sO [] (slots, σ (.n v% "beta")) ⟨S2, []⟩
   hdep20 : 20 ≤ busDepth (Tables.layoutOf bytecode logMem rowsN)
   hdep34 : busDepth (Tables.layoutOf bytecode logMem rowsN) < 34
-  h316 : σ (.n (val% «verify_sub» "g_bus_mu")) = gen ^ busDepth (Tables.layoutOf bytecode logMem rowsN)
+  h316 : σ (.n v% "g_bus_mu") = gen ^ busDepth (Tables.layoutOf bytecode logMem rowsN)
   -- the bus's GKR
   xsG : List E
   r : E × List E × List E
   S3 : KeccakState
-  h523 : σ (.n (val% «verify_sub» "fs0@2~6")) = σ (.n (val% «verify_sub» "stream")) * gen ^ 11
-  hxsG : ReadsAt rd (σ (.n (val% «verify_sub» "fs0@2~6"))) xsG
+  h523 : σ (.n v% "fs0@2~6") = σ (.n v% "stream") * gen ^ 11
+  hxsG : ReadsAt rd (σ (.n v% "fs0@2~6")) xsG
   hG : RunsTo (Tables.gkrPhase (busDepth (Tables.layoutOf bytecode logMem rowsN))) ⟨S2, []⟩ xsG r
     ⟨S3, []⟩
   hrL : r.2.1.length = busDepth (Tables.layoutOf bytecode logMem rowsN)
-  hzeta : ReadsAt rd (σ (.n (val% «verify_sub» "zeta"))) r.2.1
-  h525 : σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "fs0@2~6")) * gen ^ xsG.length
+  hzeta : ReadsAt rd (σ (.n v% "zeta")) r.2.1
+  h525 : σ (.n v% "cursor@1") = σ (.n v% "fs0@2~6") * gen ^ xsG.length
   hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
-    ([527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σ (.n i))
+    ([v% "fs0@2", v% "cursor@1", 0, 1, v% "zeta", v% "g_bus_mu", v% "dims_g", v% "table_rows", 4, v% "fp_w",
+        v% "beta", 6,
+        v% "chi", v% "idx_tab", v% "gkr_leaves", v% "stream"].map fun i ↦ σ (.n i))
   -- the tables
   xsT : List E
   bus : BusResult
@@ -256,29 +262,31 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   /-- The sponge after the tables' evaluations, and the state after `keccak_claims`' challenge. -/
   sT : Fs
   S4 : KeccakState
-  hsq : sT.squeeze = (σ (.n 572), ⟨S4, []⟩)
+  hsq : sT.squeeze = (σ (.n v% "r_word"), ⟨S4, []⟩)
   hbp : bus.bytecodePoint = r.2.1.take 19 ++ slots
-  hxsT : ReadsAt rd (σ (.n (val% «verify_sub» "cursor@1"))) xsT
-  hT : RunsTo (Tables.tablesSeg (claimedBytecodeValue ⟨bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩)
-      (Tables.layoutOf bytecode logMem rowsN) pi slots (σ (.n (val% «verify_sub» "challenge@6"))) r.2.1 r.2.2)
+  hxsT : ReadsAt rd (σ (.n v% "cursor@1")) xsT
+  hT : RunsTo (Tables.tablesSeg (claimedBytecodeValue ⟨bus.bytecodePoint, σ (.n v% "bc_value")⟩)
+      (Tables.layoutOf bytecode logMem rowsN) pi slots (σ (.n v% "beta")) r.2.1 r.2.2)
     ⟨S3, []⟩ xsT (bus, claims) sT
   hcl : claims.length = Tables.nClaims
-  hpool : ReadsAt rd (σ (.n (val% «verify_sub» "claim_pool"))) ((claims.take Tables.nBusClaims).map (·.value))
-  hcew : ReadsAt rd (σ (.n (val% «verify_sub» "col_eval_words"))) (((claims.drop Tables.nBusClaims).take Tables.nColEvals).map (·.value))
+  hpool : ReadsAt rd (σ (.n v% "claim_pool")) ((claims.take Tables.nBusClaims).map (·.value))
+  hcew : ReadsAt rd (σ (.n v% "col_eval_words")) (((claims.drop Tables.nBusClaims).take Tables.nColEvals).map (·.value))
   hctx : Tables.TCtx rd (Tables.layoutOf bytecode logMem rowsN) bus claims
-    [σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "g_zc_n"))]
-  ht565 : StateAt rd (σ (.n (val% «verify_sub» "fs0@3"))) S4
-  h566 : σ (.n (val% «verify_sub» "cursor@2")) = σ (.n (val% «verify_sub» "cursor@1")) * gen ^ xsT.length
+    [σ (.n v% "zeta"), σ (.n v% "chi"), σ (.n v% "g_bus_mu"), σ (.n v% "g_zc_n")]
+  ht565 : StateAt rd (σ (.n v% "fs0@3")) S4
+  h566 : σ (.n v% "cursor@2") = σ (.n v% "cursor@1") * gen ^ xsT.length
   -- the calls of the Keccak phase
-  h571 : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ (Tables.tableHeightsOf rowsN).getD opKeccak 0
-  h576 : σ (.n (val% «verify_sub» "s63#1")) = 1 + σ (.n (val% «verify_sub» "tau_keccak_g"))
-  h577 : σ (.n (val% «verify_sub» "s63#2")) = 1
-  hloop : σ (.n (val% «verify_sub» "s63#1")) ≠ 0 → C fn_idx% «verify_sub_loop0» ([580, 574, 577, 530].map fun i ↦ σ (.n i)) []
-  h580 : σ (.n (val% «verify_sub» "fs0@4~4")) = σ (.n (val% «verify_sub» "col_eval_words")) * gen ^ lit% Tables.virtEval
-  hkcc : C fn_idx% «keccak_claims» ([572, 583, 581].map fun i ↦ σ (.n i))
-    ([584, 585].map fun i ↦ σ (.n i))
-  hvkc : C fn_idx% «verify_keccak» ([568, 569, 574, 577, 581, 584, 585, 575, 576, 25].map
-    fun i ↦ σ (.n i)) ([586, 587, 588].map fun i ↦ σ (.n i))
+  h571 : σ (.n v% "tau_keccak_g") = gen ^ (Tables.tableHeightsOf rowsN).getD opKeccak 0
+  h576 : σ (.n v% "s63#1") = 1 + σ (.n v% "tau_keccak_g")
+  h577 : σ (.n v% "s63#2") = 1
+  hloop : σ (.n v% "s63#1") ≠ 0 → C fn_idx% «verify_sub_loop0»
+      ([v% "s63#2", v% "tau_keccak_g", v% "rho", v% "chi"].map fun i ↦ σ (.n i)) []
+  h580 : σ (.n v% "out_weights") = σ (.n v% "col_eval_words") * gen ^ lit% Tables.virtEval
+  hkcc : C fn_idx% «keccak_claims» ([v% "r_word", v% "out_weights", v% "word_weights"].map fun i ↦ σ (.n i))
+    ([v% "out_claim", v% "in_claim"].map fun i ↦ σ (.n i))
+  hvkc : C fn_idx% «verify_keccak» ([v% "fs0@3", v% "cursor@2", v% "tau_keccak_g", v% "rho", v% "word_weights",
+      v% "out_claim", v% "in_claim", v% "z_vals", v% "slices", v% "stream"].map
+    fun i ↦ σ (.n i)) ([v% "sp", v% "cursor@3", v% "map_first"].map fun i ↦ σ (.n i))
 
 /-- **`verify_sub`'s front.** -/
 theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ)
@@ -286,7 +294,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
     (hbl : bytecode.length = 2 ^ 23) (hcp : Tables.certify_placement_Spec rd)
     (hbg : Tables.verify_bus_gkr_SpecP coreProgram rd)
     (hvt : Tables.verify_tables_SpecP coreProgram bytecode rd) {rets : List E}
-    (hexp : ExpTables rd (σ (.n (val% «verify_sub» "g_squares")))) (hwin : ExpWinTab rd (σ (.n (val% «verify_sub» "g_squares"))))
+    (hexp : ExpTables rd (σ (.n v% "g_squares"))) (hwin : ExpWinTab rd (σ (.n v% "g_squares")))
     (hb : Stmt.HoldsList C rd σ vsT False (fun rs ↦ rs = rets)) :
     Nonempty (VsFront bytecode C rd σ) ∧
       Stmt.HoldsList C rd σ vsBackT False (fun rs ↦ rs = rets) := by
@@ -316,8 +324,8 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   dsimp only at hr63 hpend
   subst hpend
   have hlen4 : (vsChunk σ 1).length = rateScalars := by simp [vsChunk, vsWords, rateScalars]
-  have hr318 : RunOf σ (vRun 321 13) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
-    Tables.perm_next_of (b := 63) (vsRateOf_eq hw (i := 1) (by decide) z1) hr63 p1
+  have hr318 : RunOf σ (vRun v% "reads_run[1]" 12) (⟨S1, vsChunk σ 1⟩ : Fs).perm :=
+    Tables.perm_next_of (b := v% "reads_run[0]") (vsRateOf_eq hw (i := 1) (by decide) z1) hr63 p1
   -- the placement and the stack's log
   rw [holdsList_append] at hb
   obtain ⟨hplace, hb⟩ := (holdsList_noRet _ vsPlaceT_noRet _ _).1 hb
@@ -325,7 +333,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
     vsPlaceT_known hκ hκ6 L hrd hC hcp hexp (by omega) hdsL hk131 hplace
   obtain ⟨hM20, h341⟩ := vsPlaceT_size hκ L hrd hM32 h339 hplace
   -- the push side's depth
-  have hkbv' : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0) := fun s hs8 ↦ by
+  have hkbv' : ∀ s < 8, σ (.n (v% "kb[0]" + s)) = gen ^ (([0, logMem] ++ hs).getD s 0) := fun s hs8 ↦ by
     rw [hkbv s hs8, hds, kbase_getD hsL hs8]
   obtain ⟨h316, hμ34, -⟩ := vsPushT_holds hκ hκ6 L hrd hC hexp
     (fun x hx ↦ by have := hhs31 x hx; omega) (by omega) hkbv' hpush
@@ -333,7 +341,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   rw [holdsList_append] at hb
   obtain ⟨z, v, T, hO, hzL, hz, hvL, h365, hr379, h394, hz331, hz334, hb⟩ :=
     vsOodT_holds hC hpad hM20 hM32 h341 h331 h334 hr318 hb
-  rw [vsOodFs, ← absorb_roots (s := ⟨S1, vsChunk σ 1⟩) hlen4 (σ (.n (val% «verify_sub» "x@9"))) (σ (.n (val% «verify_sub» "x@10")))] at hO
+  rw [vsOodFs, ← absorb_roots (s := ⟨S1, vsChunk σ 1⟩) hlen4 (σ (.n v% "x@9")) (σ (.n v% "x@10"))] at hO
   -- the bus's depth and challenges
   rw [holdsList_append] at hb
   obtain ⟨hμ20, hb⟩ := vsDepthT_holds hκ L hrd hμ34 h316 hb
@@ -356,9 +364,11 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   obtain ⟨e524, e525, e526⟩ := hretG
   -- the tables
   have hTP : Tables.TablesPre pi logMem slots r.2.1 r.2.2 rd
-      [σ (.n (val% «verify_sub» "fs0@2")), σ (.n (val% «verify_sub» "cursor@1")), σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), σ (.n (val% «verify_sub» "zeta")), σ (.n (val% «verify_sub» "g_bus_mu")), σ (.n (val% «verify_sub» "dims_g")), σ (.n (val% «verify_sub» "table_rows")),
-        σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "fs0@3~7")), σ (.n (val% «verify_sub» "challenge@6")), σ (.n (val% «verify_sub» "claim_pool")), σ (.n (val% «verify_sub» "chi")), σ (.n (val% «verify_sub» "idx_tab")), σ (.n (val% «verify_sub» "gkr_leaves")),
-        σ (.n (val% «verify_sub» "stream"))] :=
+      [σ (.n v% "fs0@2"), σ (.n v% "cursor@1"), σ (.n v% "pi_0"), σ (.n v% "pi_1"), σ (.n v% "zeta"),
+        σ (.n v% "g_bus_mu"), σ (.n v% "dims_g"), σ (.n v% "table_rows"),
+        σ (.n v% "g_squares"), σ (.n v% "fp_w"), σ (.n v% "beta"), σ (.n v% "claim_pool"), σ (.n v% "chi"),
+            σ (.n v% "idx_tab"), σ (.n v% "gkr_leaves"),
+        σ (.n v% "stream")] :=
     ⟨hpi, hzeta, by rw [h316, hrL, hμd], by rw [hrL]; exact hd33, hm1, by omega, ⟨ds, hdsL, hd119⟩,
       expTablesAt_of hexp hwin, hslL, by rw [h564]; exact hW, hidx, hvL', by rw [e526]; exact hleaves⟩
   obtain ⟨xsT, sT, S4, rowsN, bus, claims, hrowsL, hrows26, hdims, hh31, hxsT, hbp,
@@ -392,13 +402,13 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
         ∃ r0 r1 r2 r3 r4 r5, rowsN = [r0, r1, r2, r3, r4, r5] := by
       match rowsN, (hrowsL : rowsN.length = 6) with
       | [r0, r1, r2, r3, r4, r5], _ => exact ⟨_, _, _, _, _, _, rfl⟩
-    rw [show vsWords σ = [σ (.n (val% «verify_sub» "x@1")), σ (.n (vsRB (0 + 1))), σ (.n (vsRB (1 + 1))),
+    rw [show vsWords σ = [σ (.n v% "x@1"), σ (.n (vsRB (0 + 1))), σ (.n (vsRB (1 + 1))),
       σ (.n (vsRB (2 + 1))), σ (.n (vsRB (3 + 1))), σ (.n (vsRB (4 + 1))), σ (.n (vsRB (5 + 1))),
-      σ (.n (val% «verify_sub» "x@8"))] from rfl, h27, h103, hr 0 (by decide), hr 1 (by decide),
+      σ (.n v% "x@8")] from rfl, h27, h103, hr 0 (by decide), hr 1 (by decide),
       hr 2 (by decide), hr 3 (by decide), hr 4 (by decide), hr 5 (by decide)]
     rfl
   -- the `KECCAK` table's height
-  have h571 : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ (Tables.tableHeightsOf rowsN).getD opKeccak 0 := by
+  have h571 : σ (.n v% "tau_keccak_g") = gen ^ (Tables.tableHeightsOf rowsN).getD opKeccak 0 := by
     refine loadHolds_unique l571 ?_
     have h6 := hdims 6 (by simp [hHL])
     rw [List.getD_eq_getElem _ _ (show opKeccak < (Tables.tableHeightsOf rowsN).length by
@@ -408,7 +418,8 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
       iv := iv, pi := pi, hiv := hiv, hpi := hpi, hpad := hpad,
       logMem := logMem, lir := lir, rowsN := rowsN, hrowsL := hrowsL, hh31 := hh31,
       hτ25 := hhs5, hm1 := hm1, hm30 := hm30, hl1 := hl1, hl4 := hl4, h114 := h114,
-      h120 := h120, hw := hw, hwords := hwords, h331 := h331, h334 := h334, hz331 := hz331, hz334 := hz334, hkb := hk131,
+      h120 := h120, hw := hw, hwords := hwords, h331 := h331, h334 := h334, hz331 := hz331, hz334 := hz334,
+          hkb := hk131,
       hdims := hdims,
       hP := by rw [h338]; exact hPC,
       hKB := Tables.hypKappa_holds _ (Tables.columnKappas_length _ _ _) h32,
@@ -430,7 +441,8 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
       hG := by rw [hdep, hμd]; exact hrunG,
       hrL := by rw [hdep, hμd]; exact hrL,
       hzeta := hzeta, h525 := e525, hTP := hTP,
-      xsT := xsT, bus := bus, claims := claims, sT := sT, S4 := S4, hsq := hsq, hbp := hbp, hxsT := by rw [e525] at hxsT ⊢; exact hxsT,
+      xsT := xsT, bus := bus, claims := claims, sT := sT, S4 := S4, hsq := hsq, hbp := hbp,
+          hxsT := by rw [e525] at hxsT ⊢; exact hxsT,
       hT := hT _ (bytecodeAt_claimed _ _ _),
       hcl := hcl, hpool := hpool, hcew := hcew, hctx := hctx, ht565 := ht565,
       h566 := h566, h571 := h571, h576 := h576, h577 := h577, hloop := hloop, h580 := h580,

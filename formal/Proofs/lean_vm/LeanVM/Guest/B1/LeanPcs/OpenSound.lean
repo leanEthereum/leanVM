@@ -41,6 +41,7 @@ open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protoco
 open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Whir (FnIs osParams)
 open _root_.LeanPcs
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
@@ -99,7 +100,7 @@ theorem OpenRun.length_xs {n : ℕ} {claim : LeanPcs.Claim} {xs : List E}
 
 /-- The seed's permutation, from the zero state: the seed's three cells, then zeros. -/
 theorem permOf_seed (d : Digest320) :
-    permOf (digestEven d ++ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]) =
+    permOf (digestCells0 d ++ [0, 0, 0, 0, 0, 0, 0, 0, 0]) =
       keccakF1600 (Compile.seedInput #v[d[0], d[1], d[2], d[3]] #v[d[4], 0, 0, 0]) := by
   rw [permOf, ← VerifySub.stateOfCells_seed]
   exact congrArg keccakF1600 (congrArg (stateOfCells · false) (funext fun c ↦ by
@@ -108,16 +109,16 @@ theorem permOf_seed (d : Digest320) :
 /-- **`lean_pcs_open`'s sponge**: for the seed `seed` at the claim's record, the pointer names the
 sponge the seed starts. -/
 theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed : Digest320}
-    (hseed : ReadsAt rd (σ oCrec * gen ^ 6) (digestEven seed))
+    (hseed : ReadsAt rd (σ oCrec * gen ^ 6) (digestCells0 seed))
     (h : Stmt.HoldsList C rd σ openSeed next kret) :
     PtrOf rd (σ oSpPtr) (keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
         #v[seed[4], 0, 0, 0])) ∧ next := by
   simp only [openSeed, permA, addrT, Stmt.HoldsList, Stmt.Holds] at h
-  obtain ⟨lSeed0, lSeed1, lSeed2, -, cZero0, cZero1, cZero2, cZero3, hk1, haddr, hnext⟩ := h
-  simp only [Atom.Holds] at lSeed0 lSeed1 lSeed2 cZero0 cZero1 cZero2 cZero3
-  have hlen : (digestEven seed).length = 3 := by simp [digestEven]
+  obtain ⟨lSeed0, lSeed1, lSeed2, -, cZero0, cZero1, cZero2, hk1, haddr, hnext⟩ := h
+  simp only [Atom.Holds] at lSeed0 lSeed1 lSeed2 cZero0 cZero1 cZero2
+  have hlen : (digestCells0 seed).length = 3 := by simp [digestCells0]
   have hd : ∀ k (hk : k < 3) (w : E), LoadHolds rd (σ oCrec) (6 + k) w →
-      w = (digestEven seed)[k]'(by rw [hlen]; exact hk) := fun k hk w hw ↦ by
+      w = (digestCells0 seed)[k]'(by rw [hlen]; exact hk) := fun k hk w hw ↦ by
     have := hseed k (by rw [hlen]; exact hk)
     rw [loadHolds_mul_gen_pow] at this
     exact loadHolds_unique hw this
@@ -125,15 +126,15 @@ theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed :
   have eSeed1 := hd 1 (by omega) _ lSeed1
   have eSeed2 := hd 2 (by omega) _ lSeed2
   have hk1' : Stmt.HoldsList C rd σ
-      [permA openSeedIns (vRun (val% «lean_pcs_open» "sp") 13) (val% «lean_pcs_open» "zero")] True
+      [permA openSeedIns (vRun (val% «lean_pcs_open» "sp") 12)] True
       fun _ ↦ True := by
     simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk1
   have hp1 := (Tables.permHolds_of (by simp) hk1').1
-  have hins : openSeedIns.map σ = digestEven seed ++ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := by
+  have hins : openSeedIns.map σ = digestCells0 seed ++ [0, 0, 0, 0, 0, 0, 0, 0, 0] := by
     simp only [openSeedIns, List.map_cons, List.map_nil, eSeed0, eSeed1, eSeed2, cZero0, cZero1,
-      cZero2, cZero3]
-    simp [digestEven]
-  have r1 : RunOf σ (vRun (val% «lean_pcs_open» "sp") 13) (keccakF1600 (Compile.seedInput
+      cZero2]
+    simp [digestCells0]
+  have r1 : RunOf σ (vRun (val% «lean_pcs_open» "sp") 12) (keccakF1600 (Compile.seedInput
       #v[seed[0], seed[1], seed[2], seed[3]] #v[seed[4], 0, 0, 0])) :=
     runOf_of_holds (by simp) fun c ↦ by rw [hp1 c, hins, permOf_seed]
   exact ⟨(addrT_stateAt (by simp) haddr r1).ptrOf, hnext⟩

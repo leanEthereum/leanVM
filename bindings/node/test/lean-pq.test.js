@@ -5,6 +5,8 @@ const test = require('node:test')
 const lpq = require('..')
 
 const seed = (byte) => Buffer.alloc(32, byte)
+// The `logInvRate` of most proofs here.
+const LOG_INV_RATE = 2
 
 test('signs and verifies with both schemes', async () => {
   const message = Buffer.alloc(40, 0x42)
@@ -116,10 +118,10 @@ test('aggregates at the last leaf index of a pruned key', async () => {
   const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), 3)
   const signature = await key.sign(message, leaf)
   assert.equal(signature.readUInt32BE(0), leaf)
-  await lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature }] })
+  await lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature }], logInvRate: LOG_INV_RATE })
   const moved = Buffer.from(signature)
   moved.writeUInt32BE(leaf + 1, 0)
-  await assert.rejects(lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature: moved }] }), /does not verify/)
+  await assert.rejects(lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature: moved }], logInvRate: LOG_INV_RATE }), /does not verify/)
 })
 
 test('aggregates both schemes recursively', async () => {
@@ -130,13 +132,16 @@ test('aggregates both schemes recursively', async () => {
 
   const left = await lpq.aggregate({
     xmss: [{ publicKey: xmssKey.publicKey, message: first, signature: await xmssKey.sign(first, 0) }],
+    logInvRate: LOG_INV_RATE,
   })
   const right = await lpq.aggregate({
     sphincs: [{ publicKey: sphincsKey.publicKey, message: first, signature: await sphincsKey.sign(first) }],
+    logInvRate: lpq.MIN_LOG_INV_RATE,
   })
   const root = await lpq.aggregate({
     children: [left, right],
     xmss: [{ publicKey: xmssKey.publicKey, message: second, signature: await xmssKey.sign(second, 1) }],
+    logInvRate: lpq.MAX_LOG_INV_RATE,
   })
 
   const xmssClaims = [
@@ -179,15 +184,26 @@ test('aggregates both schemes recursively', async () => {
   )
 
   // Re-aggregating the root can keep only some of its claims, each one it covers.
-  const only = await lpq.aggregate({ children: [root], only: { xmss: [xmssClaims[0]] } })
+  const only = await lpq.aggregate({ children: [root], only: { xmss: [xmssClaims[0]] }, logInvRate: LOG_INV_RATE })
   assert.deepEqual(only.xmssClaims, [xmssClaims[0]])
   assert.deepEqual(only.sphincsClaims, [])
   const uncovered = { publicKey: xmssKey.publicKey, message: Buffer.alloc(40, 0x33) }
-  await assert.rejects(lpq.aggregate({ children: [root], only: { xmss: [uncovered] } }), /not covered by the inputs/)
+  await assert.rejects(lpq.aggregate({ children: [root], only: { xmss: [uncovered] }, logInvRate: LOG_INV_RATE }), /not covered by the inputs/)
+})
+
+test('refuses a rate out of range or missing', async () => {
+  for (const logInvRate of [lpq.MIN_LOG_INV_RATE - 1, lpq.MAX_LOG_INV_RATE + 1]) {
+    await assert.rejects(lpq.aggregate({ logInvRate }), { message: new RegExp(`log_inv_rate takes 1 to 4, got ${logInvRate}$`) })
+  }
+  for (const input of [undefined, {}]) await assert.rejects(lpq.aggregate(input), TypeError)
+  // Not a `u32`: refused, not wrapped to another rate.
+  for (const logInvRate of [-1, 1.5, 2 ** 32 + 2]) {
+    await assert.rejects(lpq.aggregate({ logInvRate }), /logInvRate must be an integer/)
+  }
 })
 
 test('aggregates no input', async () => {
-  const empty = await lpq.aggregate()
+  const empty = await lpq.aggregate({ logInvRate: LOG_INV_RATE })
   assert.deepEqual(empty.xmssClaims, [])
   assert.deepEqual(empty.sphincsClaims, [])
   const received = await lpq.Aggregate.fromBytes(empty.toBytes())
@@ -344,7 +360,7 @@ test('leanPCS rejects bad words, points, opening proofs and claims', async () =>
 test('aggregates leanPCS opening proofs', async () => {
   const [first, second] = await leanpcsOpeningProofs()
 
-  const leaf = await lpq.aggregate({ leanpcsOpeningProofs: [first, second] })
+  const leaf = await lpq.aggregate({ leanpcsOpeningProofs: [first, second], logInvRate: LOG_INV_RATE })
   assert.deepEqual(leaf.leanpcsStatements, [S12])
   assert.deepEqual(leaf.xmssClaims, [])
   assert.deepEqual(leaf.sphincsClaims, [])
@@ -370,18 +386,19 @@ test('aggregates leanPCS opening proofs', async () => {
     children: [leaf],
     xmss: [{ publicKey: key.publicKey, message, signature: await key.sign(message, 0) }],
     leanpcsOpeningProofs: [first],
+    logInvRate: LOG_INV_RATE,
   })
   const xmssClaims = [{ publicKey: key.publicKey, message }]
   assert.deepEqual(mixed.leanpcsStatements, [S1, S12])
   assert.deepEqual(mixed.xmssClaims, xmssClaims)
   await lpq.Aggregate.fromBytes(mixed.toBytes(), { xmss: xmssClaims, leanpcsStatements: [S12, S1] })
 
-  const kept = await lpq.aggregate({ children: [mixed], only: { leanpcsStatements: [S1, S1] } })
+  const kept = await lpq.aggregate({ children: [mixed], only: { leanpcsStatements: [S1, S1] }, logInvRate: LOG_INV_RATE })
   assert.deepEqual(kept.leanpcsStatements, [S1])
   assert.deepEqual(kept.xmssClaims, [])
   await lpq.Aggregate.fromBytes(kept.toBytes(), { leanpcsStatements: [S1] })
   await assert.rejects(
-    lpq.aggregate({ children: [leaf], only: { leanpcsStatements: [S1] } }),
+    lpq.aggregate({ children: [leaf], only: { leanpcsStatements: [S1] }, logInvRate: LOG_INV_RATE }),
     /not covered by the inputs/,
   )
 })
@@ -389,14 +406,58 @@ test('aggregates leanPCS opening proofs', async () => {
 test('aggregation refuses bad leanPCS opening proofs before proving', async () => {
   const [first, second] = await leanpcsOpeningProofs()
   const bad = { claim: first.claim, openingProof: flipped(first.openingProof) }
-  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: [first, second, bad] }), {
+  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: [first, second, bad], logInvRate: LOG_INV_RATE }), {
     message: 'leanPCS opening proof 2 does not verify',
   })
-  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: Array(lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1).fill(first) }), {
+  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: Array(lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1).fill(first), logInvRate: LOG_INV_RATE }), {
     message: claimCount(lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1),
   })
   await assert.rejects(
-    lpq.aggregate({ leanpcsOpeningProofs: [{ claim: first.claim.subarray(1), openingProof: first.openingProof }] }),
+    lpq.aggregate({ leanpcsOpeningProofs: [{ claim: first.claim.subarray(1), openingProof: first.openingProof }], logInvRate: LOG_INV_RATE }),
     /malformed leanPCS claim/,
   )
+})
+
+test('commits to blobs as pinned', async () => {
+  const blobs = [0, 1].map((k) => Buffer.from(Array.from({ length: lpq.BLOB_LEN }, (_, j) => (j + 97 * k) % 256)))
+  assert.equal(
+    (await lpq.blobMatrix(blobs)).commitment().toString('hex'),
+    '8683e0c14038bbb3b6f4e852a43fd3d900ce02394c1579db80ece8ab2a905ea49209cda93dedce45',
+  )
+})
+
+test('aggregates blobs and carries their DA commitment', async () => {
+  const blobs = await lpq.blobMatrix([Buffer.alloc(lpq.BLOB_LEN, 1)])
+  const daCommitment = blobs.commitment()
+  assert.equal(daCommitment.length, lpq.DA_COMMITMENT_LEN)
+  const leaf = await lpq.aggregate({ blobs, logInvRate: LOG_INV_RATE })
+  assert.deepEqual(leaf.daCommitment, daCommitment)
+  const proof = leaf.toBytes()
+  const received = await lpq.Aggregate.fromBytes(proof, { daCommitment })
+  assert.deepEqual(received.daCommitment, daCommitment)
+  await assert.rejects(lpq.Aggregate.fromBytes(proof), /does not prove the given claims/)
+  const parent = await lpq.aggregate({ children: [leaf], logInvRate: LOG_INV_RATE })
+  assert.deepEqual(parent.daCommitment, daCommitment)
+  const exact = await lpq.aggregate({ blobs, only: { daCommitment }, logInvRate: LOG_INV_RATE })
+  assert.deepEqual(exact.daCommitment, daCommitment)
+
+  // `only` may drop the commitment, and refuses one that no input carries.
+  const dropped = await lpq.aggregate({ children: [leaf], only: {}, logInvRate: LOG_INV_RATE })
+  assert.equal(dropped.daCommitment, null)
+  const other = (await lpq.blobMatrix([Buffer.alloc(lpq.BLOB_LEN, 2)])).commitment()
+  await assert.rejects(
+    lpq.aggregate({ children: [leaf], only: { daCommitment: other }, logInvRate: LOG_INV_RATE }),
+    /not a child's/,
+  )
+})
+
+test('refuses a blob matrix of no blob, too many or a wrong length', async () => {
+  for (const count of [0, lpq.MAX_BLOBS + 1]) {
+    await assert.rejects(lpq.blobMatrix(Array(count).fill(Buffer.alloc(lpq.BLOB_LEN))), {
+      message: `a blob matrix takes 1 to 32 blobs, got ${count}`,
+    })
+  }
+  await assert.rejects(lpq.blobMatrix([Buffer.alloc(lpq.BLOB_LEN - 1)]), {
+    message: 'blob must be 131072 bytes, got 131071',
+  })
 })

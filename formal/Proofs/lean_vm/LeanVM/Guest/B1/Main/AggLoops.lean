@@ -22,7 +22,7 @@ import Mathlib.Tactic.IntervalCases
 # `aggregate_claims`' callees, completely
 
 A permutation's outputs are the words of the cells it reads, so each holds at the honest words:
-the rows hold pointers to the thirteen cells of their sponges' states.
+the rows hold pointers to the twelve cells of their sponges' states.
 
 * `l26_iff`, `l27_iff`: an iteration of `aggregate_claims_loop1` (the records of `bc_chain`) and
   of `aggregate_claims_loop2` (the weights) is its condition, as `vc` computes it.
@@ -40,6 +40,7 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
+open LeanVM.Core.Value.Keccak (stateOfCells)
 
 @[expose] public section
 
@@ -135,24 +136,19 @@ theorem loop_complete {m : ℕ} (hm0 : 0 < m) {I : ℕ → ℕ → Prop}
 
 /-- Every word of a run of the state's cells is its cell. -/
 theorem cells_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
-    ∀ j < 13, ∀ w : E, rd (q.limb 0 * addressOfIndex j) = some w → w = (cellsList S).getD j 0 :=
+    ∀ j < 12, ∀ w : E, rd (q.limb 0 * addressOfIndex j) = some w → w = (cellsList S).getD j 0 :=
   fun j hj w hw ↦ by
     have := (hq j (by simpa [cellsList] using hj)).2
     rw [hw] at this
     rw [Option.some.inj this, List.getD_eq_getElem _ _ (by simpa [cellsList] using hj)]
 
-/-- **A permutation from a pointer to the state's cells**: the five words loaded through it are its
-`capOf`, `KECCAK` cells. -/
+/-- **A permutation from a pointer to the state's cells**: the four words loaded through it are its
+`capOf`. -/
 theorem permFrom_of_reads {q : E} {S : KeccakState} {rate : List E} {k : KeccakState → Prop}
     (hq : ReadsAt rd q (cellsList S)) (hz : ∀ w ∈ rate, w.limb 2 = 0)
-    (hk : k (keccakF1600 (stateOfCells (cells13 (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
-  refine ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
-    _, hq 11 (by simp [cellsList]), _, hq 12 (by simp [cellsList]), (topsZero_iff _ _).mpr ⟨fun w hw ↦ ?_, hk⟩⟩
-  rcases List.mem_append.mp hw with hw | hw
-  · exact hz w hw
-  · simp only [cellsList, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_cons,
-      List.not_mem_nil, or_false] at hw
-    rcases hw with rfl | rfl | rfl | rfl | rfl <;> exact cellsOfState_limb2 _ _ _
+    (hk : k (keccakF1600 (stateOfCells (cellsOf (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
+  exact ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
+    _, hq 11 (by simp [cellsList]), (reads0_iff _ _ _).mpr ⟨hz, capHolds_capOf S, hk⟩⟩
 
 /-- **Packed blocks read and permuted, completely**: on the words at the sources and their honest
 top limbs, `K` of the chain of the blocks' permutations. -/
@@ -287,7 +283,7 @@ theorem l27_complete {m : ℕ} (hm0 : 0 < m) {lf lc pt1 ch w lam : E}
 
 /-! ## `batch_sumcheck__L23` -/
 
-/-- **`batch_sumcheck__L23`, completely**: from a pointer to the cells `8..12` of `S`, on the `23`
+/-- **`batch_sumcheck__L23`, completely**: from a pointer to the cells `8..11` of `S`, on the `23`
 rounds' words at `msgs`, `bsRun`'s challenges at `point` and a run of its last state at `p'`,
 returning `p'` and `bsRun`'s claim. -/
 theorem bs_complete {rounds : List (E × E)} (hl : rounds.length = 23)

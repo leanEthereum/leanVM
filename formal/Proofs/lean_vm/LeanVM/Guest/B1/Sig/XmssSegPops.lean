@@ -1,14 +1,17 @@
 /-
   LeanVM.Guest.B1.Sig.XmssSegPops
 
-  The items `verify_lean_xmss`'s statements pop, read through the link's map: the checks the
-  kernel decides on `main_loop3`'s statements.
+  The values `verify_lean_xmss`'s statements name and what they pop, decided on `main_loop3`'s statements
+  through the link's map.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.XmssLinks
 public import LeanVM.Guest.B1.Sig.TopPops
+public import LeanVM.Guest.B1.Sig.Frame
+-- Read by the decided facts; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
+public import LeanVM.Guest.Pack.main_loop3.Core
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop3
 public import LeanVM.Guest.GuestConst
@@ -16,14 +19,10 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 
 /-!
-# `verify_lean_xmss`'s pops, decided
+# `verify_lean_xmss`'s values and pops, decided
 
-`xSeg`'s top level is atoms and `match`es of atom arms, no call (`x_topOk`, `x_calls`); its items
-are the hints' runs and, at each `match`, its arm's (`x_shape`): the claim's cells, the randomizer,
-the stream's edge, the index, the windows, the digit groups, the chains' starts, the grid, then the
-groups' dispatches, the siblings, the Q cells and the windows' dispatches. Through the map `xMap`,
-the runs' cells are the names' (`x_preOk`, `x_postOk`), a group's and a window's arms pop nothing
-(`x_groupOk`, `x_winOk`), and the dispatches' scrutinees are their names' terms (`x_selOk`).
+The statements `xSeg` name the claim's pointer and the values that they define, `xLo ..< xHi` (`x_frame`). They are
+atoms and `match`es of atom arms that pop nothing, without a call, and pop the hints' runs (`x_chk`, `xPops_eq`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -32,83 +31,50 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Re
 
 @[expose] public section
 
-/-- The first values of the hints' runs in `main_loop3`. -/
-abbrev xvC : ℕ := val% «main_loop3» "h[0]"
-abbrev xvRnd : ℕ := val% «main_loop3» "rnd[0]"
-abbrev xvEdge : ℕ := val% «main_loop3» "edge[0]"
-abbrev xvHis : ℕ := val% «main_loop3» "his[0]"
-abbrev xvWin : ℕ := val% «main_loop3» "windows[0]"
-abbrev xvGrp : ℕ := val% «main_loop3» "groups[0]"
-abbrev xvStart : ℕ := val% «main_loop3» "starts[0]"
-abbrev xvGrid : ℕ := val% «main_loop3» "grid[0]"
-abbrev xvSib : ℕ := val% «main_loop3» "sib[0]"
-abbrev xvQ : ℕ := val% «main_loop3» "q[0]"
+/-- The first value `xSeg` defines, the claim's first hinted cell. -/
+def xLo : ℕ := val% «main_loop3» "h[0]"
 
-/-- A run of `n` frame cells from `base`. -/
-def xRun (base n : ℕ) : Dest := .stack ((List.range n).map fun i => .n (base + i))
+/-- The first value after it, the counter's step. -/
+def xHi : ℕ := val% «main_loop3» "s5#0"
 
-/-- The hints before the groups' dispatches, in the guest's order. -/
-def xPreItems : List (String × Dest) :=
-  [("lx_claim", xRun xvC (guest_const% CLAIM_HINT)), ("lx_rand", xRun xvRnd 2),
-    ("lx_stream_edge", xRun xvEdge 2), ("lx_index", xRun xvHis 4), ("lx_windows", xRun xvWin 4),
-    ("lx_digits", xRun xvGrp 20), ("wots_chain", xRun xvStart 160), ("lx_stream", xRun (xvGrid + 1) 97)]
+/-! ## Its values -/
 
-/-- The hints between the groups' and the windows' dispatches. -/
-def xPostItems : List (String × Dest) := [("lx_sibs", xRun xvSib 64), ("lx_q", xRun xvQ 48)]
+/-- A value `xSeg` may name: the pointer, or one that it defines. -/
+def xValOk (v : V) : Bool :=
+  v.path.isEmpty && Nat.beq v.tag 0 &&
+    (Nat.beq v.idx xSigner.idx || (Nat.ble xLo v.idx && Nat.blt v.idx xHi))
 
-/-- **`xSeg`'s items' shape.** -/
-def xShape : List ((String × Dest) ⊕ V) :=
-  xPreItems.map .inl ++ (List.range 20).map (fun g => .inr (.n (xvGrp + g))) ++ xPostItems.map .inl ++
-    (List.range 4).map fun w => .inr (.n (xvWin + w))
+/-- **The values of `xSeg`**: the pointer, and those it defines. -/
+theorem x_frame : (Stmt.valsList xSeg).all xValOk = true := by
+  rw [← valsAllB_eq]; decide +kernel
 
-/-- The names the runs before the dispatches hold. -/
-def xPreExp : List (String × List (Tm XName)) :=
-  [("lx_claim", (List.range (guest_const% CLAIM_HINT)).map fun i => .v (.h i)),
-    ("lx_rand", (List.range 2).map fun j => .v (.rnd j)),
-    ("lx_stream_edge", (List.range 2).map fun j => .v (.edge j)),
-    ("lx_index", (List.range 4).map fun w => .v (.his w)),
-    ("lx_windows", (List.range 4).map fun w => .v (.win w)),
-    ("lx_digits", (List.range 20).map fun g => .v (.grp g)),
-    ("wots_chain", (List.range 160).map fun k => .v (.start k)),
-    ("lx_stream", (List.range 97).map fun k => .v (.st (k + 1)))]
+/-! ## Its pops -/
 
-/-- The names the runs between the dispatches hold. -/
-def xPostExp : List (String × List (Tm XName)) :=
-  [("lx_sibs", (List.range 64).map fun k => .v (.sib k)), ("lx_q", (List.range 48).map fun k => .v (.q k))]
+/-- **`verify_lean_xmss`'s expected pops**: the claim's hint, the randomizer, the index, the windows, the digit groups,
+the chains' starts and the key's stream, the groups' dispatches, the siblings and the `q` cells, the windows'
+dispatches. -/
+def xEx : List (PopExp XName) :=
+  [runI "lx_claim" (guest_const% CLAIM_HINT) .h, runI "lx_rand" 2 .rnd, runI "lx_index" 4 .his,
+    runI "lx_windows" 4 .win, runI "lx_digits" 20 .grp, runI "wots_chain" 80 .start,
+    runI "lx_stream" (streamWords 80) .st] ++ (List.range 20).map (fun g => matN (.grp g) 256) ++
+  ([runI "lx_sibs" 32 .sib, runI "lx_q" 48 .q] ++ (List.range 4).map fun w => matN (.win w) 256)
 
-/-- Group `g`'s arms pop nothing. -/
-noncomputable def xGroupOk (g : ℕ) : Bool :=
-  (armsAt (topItemsS xSeg) (.n (xvGrp + g))).all fun a => armItems a == some []
+theorem x_chk : chkS xMap xLo xHi xSeg xEx = true := by decide +kernel
 
-theorem x_topOk : topOkV xSeg = true := by decide +kernel
+theorem x_mats : matsOf xEx =
+    (List.range 20).map (fun g => (.v (.grp g), 256)) ++ (List.range 4).map fun w => (.v (.win w), 256) := rfl
 
-theorem x_calls : topCalls xSeg = 0 := by decide +kernel
-
-theorem x_matches : topMatchesC xSeg =
-    (List.range 20).map (fun g => (.n (xvGrp + g), 256)) ++ (List.range 4).map (fun w => (.n (xvWin + w), 256)) := by
-  decide +kernel
-
-theorem x_shape : (topItemsS xSeg).map shapeOf = xShape := by decide +kernel
-
-theorem x_nodup : (xShape.filterMap Sum.getRight?).Nodup := by decide +kernel
-
-theorem x_preOk : itemsOk xMap (val% «main_loop3» "h[0]") (val% «main_loop3» "s5#0") xPreItems xPreExp = true := by
-  decide +kernel
-
-theorem x_postOk : itemsOk xMap (val% «main_loop3» "h[0]") (val% «main_loop3» "s5#0") xPostItems xPostExp = true := by
-  decide +kernel
-
-theorem x_selOk : ((List.range 20).all fun g => valOk xMap (val% «main_loop3» "h[0]") (val% «main_loop3» "s5#0")
-      (.n (xvGrp + g)) (.v (.grp g))) &&
-    (List.range 4).all (fun w => valOk xMap (val% «main_loop3» "h[0]") (val% «main_loop3» "s5#0")
-      (.n (xvWin + w)) (.v (.win w))) = true := by
-  decide +kernel
-
-theorem x_winOk : (List.range 4).all (fun w => (armsAt (topItemsS xSeg) (.n (xvWin + w))).all
-    fun a => armItems a == some []) = true := by
-  decide +kernel
-
-theorem x_groupOk : (List.range 20).all xGroupOk = true := by decide +kernel
+/-- The dispatches pop nothing: the entries are the runs'. -/
+theorem xPops_eq (ρ : XName → E) : expPops ρ xEx [] =
+    [("lx_claim", (List.range (guest_const% CLAIM_HINT)).map fun i => ρ (.h i)),
+      ("lx_rand", (List.range 2).map fun j => ρ (.rnd j)), ("lx_index", (List.range 4).map fun w => ρ (.his w)),
+      ("lx_windows", (List.range 4).map fun w => ρ (.win w)), ("lx_digits", (List.range 20).map fun g => ρ (.grp g)),
+      ("wots_chain", (List.range 80).map fun k => ρ (.start k)),
+      ("lx_stream", (List.range (streamWords 80)).map fun k => ρ (.st k)),
+      ("lx_sibs", (List.range 32).map fun k => ρ (.sib k)), ("lx_q", (List.range 48).map fun k => ρ (.q k))] := by
+  rw [xEx, expPops_append_nc _ _ _ rfl, expPops_append_nc _ _ _ rfl, expPops_append_nc _ _ _ rfl, expPops_mats,
+    expPops_mats]
+  rfl
 
 end
 end LeanVM.Guest.B1.Sig

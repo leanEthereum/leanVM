@@ -1,6 +1,6 @@
 const native = require('./index.js')
 
-const { Aggregate, LeanpcsCommitted, SphincsSecretKey, VrfKey, XmssSecretKey } = native
+const { Aggregate, BlobMatrix, LeanpcsCommitted, SphincsSecretKey, VrfKey, XmssSecretKey } = native
 
 // A native call that refuses an argument (a BigInt leaf index, a seed of the wrong type) throws before it
 // returns its Promise: these reject instead, as the types promise.
@@ -50,15 +50,32 @@ const warmMemory = rejecting(native.warmMemory)
 const leanpcsCommit = rejecting(native.leanpcsCommit)
 LeanpcsCommitted.prototype.open = rejecting(LeanpcsCommitted.prototype.open)
 
+const blobMatrix = rejecting(native.blobMatrix)
+
 Aggregate.fromBytes = async function fromBytes(data, claims) {
-  const { xmss = [], sphincs = [], leanpcsStatements = [] } = claims ?? {}
-  return native.aggregateFromBytes(data, xmss, sphincs, leanpcsStatements)
+  const { xmss = [], sphincs = [], leanpcsStatements = [], daCommitment } = claims ?? {}
+  return native.aggregateFromBytes(data, xmss, sphincs, leanpcsStatements, daCommitment)
 }
 async function aggregate(input) {
-  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], only } = input ?? {}
-  if (only == null) return native.aggregate(children, xmss, sphincs, null, null, leanpcsOpeningProofs)
-  const { xmss: onlyXmss = [], sphincs: onlySphincs = [], leanpcsStatements = [] } = only
-  return native.aggregate(children, xmss, sphincs, onlyXmss, onlySphincs, leanpcsOpeningProofs, leanpcsStatements)
+  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], blobs, only, logInvRate } = input ?? {}
+  // Required: the native side would report a missing one as a failed conversion.
+  if (logInvRate == null) throw new TypeError('aggregate takes logInvRate, from MIN_LOG_INV_RATE to MAX_LOG_INV_RATE')
+  if (only == null) {
+    return native.aggregate(children, xmss, sphincs, logInvRate, null, null, leanpcsOpeningProofs, null, blobs)
+  }
+  const { xmss: onlyXmss = [], sphincs: onlySphincs = [], leanpcsStatements = [], daCommitment } = only
+  return native.aggregate(
+    children,
+    xmss,
+    sphincs,
+    logInvRate,
+    onlyXmss,
+    onlySphincs,
+    leanpcsOpeningProofs,
+    leanpcsStatements,
+    blobs,
+    daCommitment,
+  )
 }
 
 // One assignment per name: Node's CommonJS-to-ESM interop finds named exports only in this form, so
@@ -73,12 +90,19 @@ module.exports.SphincsSecretKey = SphincsSecretKey
 module.exports.sphincsVerify = native.sphincsVerify
 module.exports.VrfKey = VrfKey
 module.exports.vrfVerify = native.vrfVerify
+module.exports.MIN_LOG_INV_RATE = native.MIN_LOG_INV_RATE
+module.exports.MAX_LOG_INV_RATE = native.MAX_LOG_INV_RATE
 module.exports.LEANPCS_MIN_VARIABLES = native.LEANPCS_MIN_VARIABLES
 module.exports.LEANPCS_MAX_VARIABLES = native.LEANPCS_MAX_VARIABLES
 module.exports.LEANPCS_MAX_CLAIMS_PER_STATEMENT = native.LEANPCS_MAX_CLAIMS_PER_STATEMENT
 module.exports.LEANPCS_ELEMENT_LEN = native.LEANPCS_ELEMENT_LEN
 module.exports.LEANPCS_COMMITMENT_LEN = native.LEANPCS_COMMITMENT_LEN
 module.exports.LEANPCS_STATEMENT_LEN = native.LEANPCS_STATEMENT_LEN
+module.exports.BLOB_LEN = native.BLOB_LEN
+module.exports.MAX_BLOBS = native.MAX_BLOBS
+module.exports.DA_COMMITMENT_LEN = native.DA_COMMITMENT_LEN
+module.exports.BlobMatrix = BlobMatrix
+module.exports.blobMatrix = blobMatrix
 module.exports.LeanpcsCommitted = LeanpcsCommitted
 module.exports.leanpcsCommit = leanpcsCommit
 module.exports.leanpcsVerify = native.leanpcsVerify

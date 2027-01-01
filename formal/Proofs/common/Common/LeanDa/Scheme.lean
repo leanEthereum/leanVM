@@ -29,7 +29,7 @@ and `E` on its limbs, the modulus of `E` irreducible over `K` (`BF64.ext3Poly_ir
 `Common.FieldModulus`).
 
 The domain of the Reed-Solomon code is spanned over `GF(2)` by `e_c = x^c`
-(`doc/leanvm/body/d-novel-basis.tex`, the basis of Annex D), so its point of index `b` is the
+(`doc/leanvm/body/b-novel-basis.tex`, the basis of Annex B), so its point of index `b` is the
 element whose bits are `b` (`point`). The novel basis of CompPoly's `AdditiveNTT` is built on
 the first sixteen of them (`basis`).
 
@@ -63,7 +63,7 @@ instance : Finite Symbol := Finite.of_equiv (K × K) Symbol.equivProd.symm
 /-- A proof-only enumeration of the symbols. -/
 noncomputable instance : Fintype Symbol := Fintype.ofFinite Symbol
 
-/-- `e_c = x^c` for `c < 16`, the start of the basis of Annex D. -/
+/-- `e_c = x^c` for `c < 16`, the start of the basis of Annex B. -/
 def basis (c : Fin 16) : K := K.ofBits (2 ^ (c : ℕ))
 
 end
@@ -78,7 +78,7 @@ section
 ## LeanDA
 
 The erasure code commitment of `crates/lean_da`,
-specified in `doc/leanvm/body/10-ethereum.tex`
+specified in `doc/leanvm/body/07-ethereum.tex`
 §sec:leanda, for a matrix of `r` rows.
 
 * **The code** (`encode.rs`). A symbol is a 128-bit word, two limbs of `K` (`Symbol`), the memory
@@ -86,7 +86,7 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   domain points `0 … 2^13 - 1` (in `K`) of the polynomial of degree below `2^13` they determine,
   limb by limb. Its codeword is that polynomial's evaluations on all `2^14` points:
   the inverse additive NTT interpolates, the forward one evaluates, each on both limbs, so the
-  payload is the codeword's first half. The transforms compute these maps (Annex D, Proposition
+  payload is the codeword's first half. The transforms compute these maps (Annex B, Proposition
   prop:ntt); they are not transcribed here.
 * **Cells** (`lib.rs`). A codeword is `128` cells of `128` symbols, cell `j` its symbols
   `128 j … 128 j + 127`. A matrix of `r` codewords has `128 r` cells, cell `j` of row `i` at
@@ -103,7 +103,7 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   two make (`BlobMatrix::merkle_path_for_cell`), checked by `verify_cell`, which hashes the row count
   in last.
 * **Membership** (`verifier/src/da.rs`, the guest program's `da_vector`). One challenge `z ∈ E` gives
-  the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain (Annex D, eq. dual-product,
+  the dual codeword `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` on the domain (Annex B, eq. dual-product,
   at the challenges `z^(2^j)`), with `Ŵ_j` the normalized subspace polynomial of the span of
   `e_0 … e_(j-1)`. A matrix passes when every row, its symbols as words of `E`, is orthogonal to
   `L` (the guest program's `da_verify`). The challenge is drawn

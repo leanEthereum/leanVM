@@ -28,6 +28,7 @@ import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.Data.ValNames.«keccak_layer__L1»
 
 namespace LeanVM.Guest.EndExec
 
@@ -46,7 +47,7 @@ theorem layCur_inst (hL : LayQAll) {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈
     ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / B1.VerifySub.krStep) ∧
       σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % B1.VerifySub.krStep) ∧ y < 32 ∧
       σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 47 + 2 * y) ∧ p + 83 + 2 * y ≤ 4096 := by
-  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 1031 := by
+  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + val% «keccak_layer__L1» "last_cursor" := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
     · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩

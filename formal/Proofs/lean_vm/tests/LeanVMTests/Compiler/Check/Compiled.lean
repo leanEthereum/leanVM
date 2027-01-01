@@ -15,7 +15,7 @@ set_option maxRecDepth 100000
 
 namespace LeanVMTests.Compiler.Check.Compiled
 
-open Lean (ToExpr toExpr mkConst mkApp2 mkApp3)
+open Lean (ToExpr toExpr mkConst mkApp3)
 open LeanVM LeanVM.Core LeanVM.Compiler LeanVM.Semantics LeanVM.Compiler.CheckS LeanVM.Compiler.CheckT
 open LeanVM.Compiler.Complete (CplChecked tmpsApartB givenOf cplChecked_of_check)
 open LeanVM.Compiler.CheckC (checkC)
@@ -26,19 +26,11 @@ instance : ToExpr LeanVM.Parameters.E where
   toTypeExpr := mkConst ``LeanVM.Parameters.E
   toExpr c := let (x, y, z) := limbsOf c; mkApp3 (mkConst ``word) (toExpr x) (toExpr y) (toExpr z)
 
-def flags (b : KeccakFlagBits) (h : b.valid = true) : KeccakFlags := ⟨b, h⟩
-
 /-- `ToExpr` of each type, in this order. -/
 local macro "terms_of " ts:ident+ : command => do
   return ⟨Lean.mkNullNode (← ts.mapM fun t => `(deriving instance ToExpr for $t))⟩
 
-terms_of KeccakFlagBits
-
-instance : ToExpr KeccakFlags where
-  toTypeExpr := mkConst ``KeccakFlags
-  toExpr f := mkApp2 (mkConst ``flags) (toExpr f.toKeccakFlagBits)
-    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true))
-
+terms_of KeccakInputLayout KeccakOutputLayout KeccakFlags
 terms_of Core.Seg V Dest Hint Atom Stmt Core.Fn
 terms_of KVal BitsDest RHint LoopCount LHint LOp CallSite PStmt PFn Tables
 

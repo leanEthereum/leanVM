@@ -11,7 +11,7 @@ import LeanVM.Protocol.LeanVMSound
 public import LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 public import LeanVM.Protocol.Whir.Params.Slack
 import LeanVM.Protocol.EndToEnd.Sound.NoBadProb
-import LeanVM.Protocol.ErrorBounds
+import LeanVM.Protocol.Errors
 public import LeanVM.Protocol.Rom.Statement
 import LeanVM.Protocol.Extraction.Sound
 import LeanVM.Protocol.Extraction.Extract
@@ -25,12 +25,12 @@ public import LeanVM.Protocol.ExperimentVcv
 agreement-set extractor (`Sound.extractAS`, over any near-tuple decoder `D`, on the adversary's
 answers) does not return a valid execution with probability at most `soundnessErrorAS Q`: the
 random-oracle theorem's `(Q + V) · 2^-128 + (Q + V)(Q + V + 1) / 2^255` (an accepted proof whose
-extracted history is not a good run is doomed, `Sound.doomedRun_of_verify`); a fresh challenge of a round
-the extractor lifts making the round bad, `Sound.liftError` in all
+extracted history is not a good run is doomed, `Sound.doomedRun_of_verify`); a fresh challenge of a
+round the extractor lifts making the round bad, `Sound.liftError` in all
 (`Sound.prEvent_logged2_noBadOK_le`; where the adversary did not compute the seed, every round is
-lifted); and a fresh hash answer of the verifier that is a root the replay reads,
-`rootCap · 2^-256` per verifier query (`Sound.prEvent_logged2_roots_le`).
-Outside those the extractor returns a valid execution (`Sound.extractAS_valid`).
+lifted); and a fresh hash answer of the verifier that is a root the replay reads, `rootCap · 2^-256`
+per verifier query (`Sound.prEvent_logged2_roots_le`). Outside those the extractor returns a valid
+execution (`Sound.extractAS_valid`).
 -/
 
 namespace LeanVM
@@ -129,7 +129,6 @@ theorem knowledgeSoundnessRomAS (D : ExactDecoder) {A : Adversary} {Q : ℕ}
   · rw [leanVmQueryBound_eq, failBound_of_offs_nil rfl]
     rfl
   · rw [leanVmQueryBound_eq]
-    rfl
 
 /-! ## The numbers -/
 
@@ -144,18 +143,15 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
       knowledgeSoundnessBoundVcv Q := by
   have hA3 : ((Q + verifierQueries : ℕ) : ℝ≥0∞) + 3 ≤ (Q + 2 ^ 14 : ℝ≥0∞) := by
     have h : Q + verifierQueries + 3 ≤ Q + 2 ^ 14 := by
-      rw [Nat.add_assoc]
-      exact Nat.add_le_add_left (by rw [verifierQueries_eq]; norm_num) Q
+      have := verifierQueries_le
+      omega
     exact_mod_cast h
   have hLift : Sound.liftError ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 :=
     Sound.liftError_le.trans (Common.inv_two_pow_le_of_le (by norm_num))
   have hRoots : (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹) ≤
       (2 : ℝ≥0∞)⁻¹ ^ 128 := by
-    have hn : verifierQueries * Sound.rootCap ≤ 2 ^ 128 := by
-      have := rootCap_le
-      rw [verifierQueries_eq]
-      calc 13786 * Sound.rootCap ≤ 13786 * 2 ^ 16 := Nat.mul_le_mul_left _ this
-        _ ≤ 2 ^ 128 := by norm_num
+    have hn : verifierQueries * Sound.rootCap ≤ 2 ^ 128 :=
+      (Nat.mul_le_mul verifierQueries_le rootCap_le).trans (by norm_num)
     calc (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹)
         = ((verifierQueries * Sound.rootCap : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
           rw [Nat.cast_mul, mul_assoc, ENNReal.inv_pow]
@@ -165,7 +161,8 @@ theorem soundnessRpmAS_le_statement {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
       _ = (2 : ℝ≥0∞)⁻¹ ^ 128 := Common.two_pow_mul_inv_pow 128 128
   have hq : Q + verifierPermCalls ≤ 2 ^ 129 :=
     calc Q + verifierPermCalls ≤ 2 ^ 128 + verifierPermCalls := Nat.add_le_add_right hQ _
-      _ ≤ 2 ^ 129 := by rw [verifierPermCalls_eq]; norm_num
+      _ ≤ 2 ^ 129 := (Nat.add_le_add_left (Nat.mul_le_mul_right _ verifierQueries_le) _).trans
+        (by norm_num)
   have hR : rpmError (Q + verifierPermCalls) ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 :=
     calc rpmError (Q + verifierPermCalls)
         ≤ ((Q + verifierPermCalls : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 379 :=

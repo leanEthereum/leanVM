@@ -22,7 +22,7 @@ challenge (one permutation, `challenge_from_state`), stores it at `point[j]` and
 degree-two round; it returns a pointer to the last state and the last claim.
 
 `vc` computes its condition: round by round, the two words read with their hinted top limbs, the
-permutation (`PermFrom` of `scalarRate`, the first from the five words loaded through `fs0`), the
+permutation (`PermFrom` of `scalarRate`, the first from the four words loaded through `fs0`), the
 challenge stored, then the returned run (`RetRun`), each permutation read by `permFrom_iff`.
 `BsRounds` is that condition for `n` rounds from round `k`, which the kernel compares
 with the computed one (`kernel_rfl`), and `bsRounds_some_iff` its meaning (`bsRun`) after the first
@@ -33,6 +33,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState)
 
 @[expose] public section
 

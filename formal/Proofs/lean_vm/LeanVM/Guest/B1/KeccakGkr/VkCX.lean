@@ -13,6 +13,8 @@ import LeanVM.Guest.B1.KeccakGkr.OpenLoopP
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
 import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The final check, on the honest data
@@ -26,6 +28,8 @@ section returns the slices' last run's address and the cursor past them.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -107,20 +111,20 @@ variable {rd : Reader} {w : ℕ → E} {σ : Val}
 
 /-- **The final check and the return, completely, on the honest data.** -/
 theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx))
-    (hg : ∀ s ∈ vkFinT, GoodS rd vkSt w σ s) (h11 : σ (.n 11) = gen ^ (D.τ - 4))
-    (h673 : σ (.n 673) = D.g.1) (h725 : σ (.n 725) = D.P6.2.1)
-    (h169 : σ (.n 169) = 1 + D.q.1.getD 0 0)
-    (hsp : ReadsAt rd (σ (.n 719)) (D.point.drop D.τ))
-    (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n 92) * gen ^ (22 * 12)) (D.chain 12).1 (D.τ - 3))
-    (h706 : ReadsAt rd (σ (.n 706)) (D.chain 12).1.point)
-    (hsl : ReadsAt rd (σ (.n 8)) D.slices) (hzA : ReadsAt rd (σ (.n 7)) (D.point.take 4))
-    (hcs : ReadsAt rd (σ (.n 4)) (D.cs ++ D.es))
-    (h718 : LoadHolds rd (σ (.n 718)) 3 (eqEval (D.lps.take D.nm) D.P13.1))
-    (h718' : LoadHolds rd (σ (.n 718)) 4 (D.e0 * eqEval (D.pts.take D.nm) D.P13.1))
+    (hg : ∀ s ∈ vkFinT, GoodS rd vkSt w σ s) (h11 : σ (.n v% "pack_g") = gen ^ (D.τ - 4))
+    (h673 : σ (.n v% "gamma") = D.g.1) (h725 : σ (.n v% "final_claim") = D.P6.2.1)
+    (h169 : σ (.n v% "seg_w[0]") = 1 + D.q.1.getD 0 0)
+    (hsp : ReadsAt rd (σ (.n v% "slot_z")) (D.point.drop D.τ))
+    (hcr : ClaimRec rd ((0 : ℕ) = 1) (σ (.n v% "claims") * gen ^ (22 * 12)) (D.chain 12).1 (D.τ - 3))
+    (h706 : ReadsAt rd (σ (.n v% "last_point")) (D.chain 12).1.point)
+    (hsl : ReadsAt rd (σ (.n v% "slices")) D.slices) (hzA : ReadsAt rd (σ (.n v% "z_vals")) (D.point.take 4))
+    (hcs : ReadsAt rd (σ (.n v% "weights")) (D.cs ++ D.es))
+    (h718 : LoadHolds rd (σ (.n v% "opened")) 3 (eqEval (D.lps.take D.nm) D.P13.1))
+    (h718' : LoadHolds rd (σ (.n v% "opened")) 4 (D.e0 * eqEval (D.pts.take D.nm) D.P13.1))
     (hW : ∀ q ∈ finPs, ∀ off, q.2.1 ≤ off → off < q.2.2 → ∃ v, LoadHolds rd (σ q.1) off v)
-    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP 726 15) 13)).Holds rd σ) :
-    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n 724) * gen ^ 64 ∧
-      σ (.n (vkE + 11)) = σ (.n (slP 726 15 + 15)) ∧
+    (hA : (Atom.frameAddr (.n (vkE + 6)) (vRun (slP v% "slice" 15) 12)).Holds rd σ) :
+    σ (.n (vkE + 7)) = σ (.n (vkE + 6)) ∧ σ (.n (vkE + 10)) = σ (.n v% "slot_cursor") * gen ^ 64 ∧
+      σ (.n (vkE + 11)) = σ (.n (slP v% "slice" 15 + 14)) ∧
       ∀ {next : Prop} {kret : List E → Prop},
         kret [σ (.n (vkE + 7)), σ (.n (vkE + 10)), σ (.n (vkE + 11))] →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkFinT next kret := by
@@ -128,21 +132,23 @@ theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx
   have hτ2 := h.2.1
   rw [D.chain_12 h] at hcr h706
   have gA : ∀ s ∈ vkFinA, GoodS rd vkSt w σ s := fun s hs ↦
-    hg s (by rw [vkFinT_split]; exact List.mem_append_left _ hs)
+    hg s (by rw [vkFinT]; exact List.mem_append_left _ hs)
   have gT : ∀ s ∈ vkFinTail, GoodS rd vkSt w σ s := fun s hs ↦
-    hg s (by rw [vkFinT_split]; exact List.mem_append_right _ hs)
+    hg s (by rw [vkFinT]; exact List.mem_append_right _ hs)
   have HA : ∀ {next : Prop} {kret : List E → Prop}, next →
       Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkFinA next kret := fun hn ↦ vkFinA_complete hσ gA hW hn
   -- the section's value, read back
   have hptL := D.point_length h
   have hslL : D.slices.length = 64 := h.2.2.2.2.2.2.2.1
-  have hs : ∀ z < 64, LoadHolds rd (σ (.n 8)) z (D.slices.getD z 0) := fun z hz ↦ by
+  have hs : ∀ z < 64, LoadHolds rd (σ (.n v% "slices")) z (D.slices.getD z 0) := fun z hz ↦ by
     rw [List.getD_eq_getElem _ _ (by omega)]; exact hsl z (by omega)
   obtain ⟨hcs1, hes1⟩ := readsAt_append.1 hcs
   rw [h.2.2.2.1] at hes1
   obtain ⟨lanes, loc, -, hlocL, hw, l3007, lE, hE5, -⟩ :=
-    vkFinA_holds (C := fun _ _ _ ↦ True) (next := True) (kret := fun _ ↦ True) hτ1 hτ2 h11 (by simp [hptL]) hsp hcr h706 hs
-      (by rw [List.length_take, hptL]; omega) hzA h169 h.2.2.2.1 hcs1 h.2.2.2.2.1 hes1 (HA (next := True) (kret := fun _ ↦ True) trivial)
+    vkFinA_holds (C := fun _ _ _ ↦ True) (next := True) (kret := fun _ ↦ True) hτ1 hτ2 h11 (by simp [hptL]) hsp hcr
+        h706 hs
+      (by rw [List.length_take, hptL]; omega) hzA h169 h.2.2.2.1 hcs1 h.2.2.2.2.1 hes1
+          (HA (next := True) (kret := fun _ ↦ True) trivial)
   rw [loadHolds_unique l3007 h718, loadHolds_unique lE h718', h673] at hE5
   -- the specification's value
   have hq : D.q.1 = [D.q.1.getD 0 0] := rfl
@@ -151,12 +157,12 @@ theorem vkFin_complete {D : VkData} (h : D.Ok) (hσ : ∀ v, σ v = σ (.n v.idx
   rw [D.eq_last h, D.eq_inst h] at hvc
   have hok : dot (vkWeights D.τ D.inst D.inputs D.c0 D.L.1 D.g.1 D.point) D.slices = D.P.2.1 :=
     h.2.2.2.2.2.2.2.2
-  have hchk : σ (.n (vkE + 5)) = σ (.n 725) := by
+  have hchk : σ (.n (vkE + 5)) = σ (.n v% "final_claim") := by
     rw [h725, show D.P6.2.1 = D.P.2.1 by rw [VkData.P_split], ← hok, hE5]
     exact hvc.symm
   obtain ⟨p7, e10, p11, HT⟩ := vkFinTail_complete (C := fun _ _ _ ↦ True) gT hchk hA
   refine ⟨p7, e10, p11, fun {next kret} hk ↦ ?_⟩
-  rw [vkFinT_split, holdsList_append]
+  rw [vkFinT, holdsList_append]
   exact HA (HT hk)
 
 end

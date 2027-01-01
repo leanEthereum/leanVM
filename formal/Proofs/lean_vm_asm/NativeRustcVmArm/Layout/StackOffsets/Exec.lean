@@ -4,6 +4,7 @@ public import NativeRustcVmArm.Layout.Common
 public import NativeRustcVmArm.Arrays.Common
 public import NativeRustcVmArm.Layout.InsertionSort.Exec
 public import Bridge.NativeRustcVmArm.Code.Vm.StackOffsets
+import NativeVm.Math.Layout
 public meta import Bridge.NativeRustcVmArm.Code.Vm.StackOffsets
 public meta import NativeRustcVmArm.Layout.Common
 public meta import NativeRustcVmArm.Arrays.Common
@@ -12,7 +13,7 @@ public meta import NativeRustcVmArm.Layout.InsertionSort.Exec
 /-!
 # `stack_offsets`' blocks, run by the symbolic executor
 
-- `entryS`, at the entry: region 0 the 912-byte frame (`b0`; from there the return `b1` and the
+- `entryS`, at the entry: region 0 the 832-byte frame (`b0`; from there the return `b1` and the
   prologue `b2`, which calls `memset`);
 - `regsS`: no memory (`b3`-`b7`, `b9`, `b10`, `b12`-`b17`, `b22`);
 - `quadS`, a turn of the 4-at-a-time loop (`b8`): region 0 the four words, X11 its byte `16`;
@@ -28,11 +29,12 @@ namespace NativeRustcVmArm.Layout.StackOffsets
 open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.StackOffsets
 open NativeRustcVmArm.Arrays (calleeRegs inSlots keepsAll restores savedRegs)
 open NativeRustcVmArm.Layout.InsertionSort (idx)
+open NativeVm.Math.Layout (stackedCount)
 
 @[expose] public section
 
 /-- At the entry: the frame, SP its top. -/
-def entryS : SState := init [(912, true)] (.ptr 0 912)
+def entryS : SState := init [(832, true)] (.ptr 0 832)
 /-- Registers only. -/
 def regsS : SState := init [] .sp
 /-- A turn of the 4-at-a-time loop: the four words (region 0), X11 at byte `16`. -/
@@ -42,12 +44,12 @@ def wordS : SState := init [(8, false)] .sp [(.X9, .ptr 0 0)]
 /-- An access at `[p, i, lsl #3]`: the word (region 0). -/
 def ixS (p i : XReg) : SState := init [(8, false)] .sp [] [] [] [(idx p i, 0, 0)]
 /-- At an epilogue: the frame, SP its base. -/
-def exitS : SState := init [(912, true)] (.ptr 0 0)
+def exitS : SState := init [(832, true)] (.ptr 0 0)
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(848, .X29), (856, .X30), (864, .X24), (872, .X23), (880, .X22), (888, .X21),
-    (896, .X20), (904, .X19)]
+  [(lit% (8 * stackedCount), .X29), (776, .X30), (784, .X24), (792, .X23), (800, .X22), (808, .X21),
+    (816, .X20), (824, .X19)]
 
 /-- The registers the body keeps. -/
 def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
@@ -82,13 +84,13 @@ sym_block run_b23 := exec b23 exitS
 
 public theorem b1_ret :
     (savedRegs.all fun r ↦ (after b1 (after b0 entryS)).reg r == some (.reg r)) ∧
-    (after b1 (after b0 entryS)).sp = .ptr 0 912 ∧ (after b1 (after b0 entryS)).mem = [] := by
+    (after b1 (after b0 entryS)).sp = .ptr 0 832 ∧ (after b1 (after b0 entryS)).mem = [] := by
   decide +kernel
 
 public theorem b2_frame : (after b2 (after b0 entryS)).sp = .ptr 0 0 ∧
-    (∀ p ∈ slots, p.1 + 8 ≤ 912 ∧
+    (∀ p ∈ slots, p.1 + 8 ≤ 832 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b2 (after b0 entryS)).mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ (after b2 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 912) ∧
+    (∀ w ∈ (after b2 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 832) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false →
       (after b2 (after b0 entryS)).reg r = some (.reg r)) := by
   decide +kernel
@@ -133,9 +135,9 @@ public theorem b19_facts :
     (∀ i < 8, findWrite 0 (0 + i) (after b19 (ixS .X20 .X11)).mem = some (.reg .X8, i)) := by
   decide +kernel
 
-public theorem b21_restores : restores slots 912 (after b21 exitS) = true ∧
+public theorem b21_restores : restores slots 832 (after b21 exitS) = true ∧
     (after b21 exitS).mem = [] := by decide +kernel
-public theorem b23_restores : restores slots 912 (after b23 exitS) = true ∧
+public theorem b23_restores : restores slots 832 (after b23 exitS) = true ∧
     (after b23 exitS).mem = [] := by decide +kernel
 
 end NativeRustcVmArm.Layout.StackOffsets

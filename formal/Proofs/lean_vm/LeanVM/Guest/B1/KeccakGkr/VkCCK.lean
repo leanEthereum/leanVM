@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCSpec
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # Stores and the steps' cores
@@ -21,6 +23,8 @@ public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -60,12 +64,9 @@ theorem loads_complete {B : List Stmt} (hall : B.all isAtom = true) (hσ : ∀ v
 
 /-! ## The steps -/
 
-/-- Where step `s ≥ 1` starts. -/
-def stepB (s : ℕ) : ℕ := [0, 265, 296, 326, 365, 402, 441, 470, 507, 541, 580, 617].getD s 0
-
 /-- Step `s ≥ 1` but its call. -/
 def stepCore (s b : ℕ) : List Stmt :=
-  [.atom (.load (.n b) (.n 92) (22 * s + 2)), .atom (.mul (.n (b + 1)) (.n b) (.n 11))] ⧺
+  [.atom (.load (.n b) (.n v% "claims") (22 * s + 2)), .atom (.mul (.n (b + 1)) (.n b) (.n v% "pack_g"))] ⧺
   eqfLevel0T (.n (b + 1)) 0 (b + 2) ⧺ flipsT s (b + 6) ⧺
   iotaSegT s (b + 6) (flipsEnd s (b + 6)) (b + 4) (b + 5)
 
@@ -78,22 +79,24 @@ theorem stepT_split (s b tok cur cb pn : ℕ) :
 
 /-- The first step but its address and call: the flips and the `ι` term on the first claim's
 segment weights. -/
-def stepCore0 : List Stmt := flipsT 0 173 ⧺ iotaSegT 0 173 (flipsEnd 0 173) 169 170
+def stepCore0 : List Stmt := flipsT 0 v% "flips" ⧺ iotaSegT 0 v% "flips" (flipsEnd 0 v% "flips") v% "seg_w[0]"
+    v% "seg_w[1]"
 
 theorem stepT0_split :
-    stepT0 = stepCore0 ++ ([addrT step0I (vRun 67 13)] ⧺ stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1)) :=
+    stepT0 = stepCore0 ++ ([addrT step0I (vRun v% "seg_run" 12)] ⧺ stepTailT 0 (step0I + 1) step0I 0 0 0 (step0I - 1))
+        :=
   by simp only [stepT0, stepCore0, List.append_assoc]
 
 /-- The pointers the flips load through, and their ranges: the output words' weights for the first
 claim, a later claim's record and its flips. -/
 def flipPs (s b : ℕ) : List (V × ℕ × ℕ) :=
-  if s = 0 then [(.n 4, 0, keccakOutputWords)]
-  else (.n 92, 22 * s + 5, 22 * s + 6) :: (List.range (iotaUsed s).length).map fun j ↦
+  if s = 0 then [(.n v% "weights", 0, keccakOutputWords)]
+  else (.n v% "claims", 22 * s + 5, 22 * s + 6) :: (List.range (iotaUsed s).length).map fun j ↦
     (.n (b + 6 + 2 * j), 0, 7)
 
 /-- What the kernel checks of step `s ≥ 1`'s core. -/
 def stepKer (s b : ℕ) : Prop :=
-  noneIn [.load (.n b) (.n 92) (22 * s + 2), .load (.n (b + 2)) (.n (b + 1)) 0] vkSt = true ∧
+  noneIn [.load (.n b) (.n v% "claims") (22 * s + 2), .load (.n (b + 2)) (.n (b + 1)) 0] vkSt = true ∧
   (flipsT s (b + 6)).all isAtom = true ∧
   (resid (atomsL (flipsT s (b + 6)))).all (ldR (flipPs s b)) = true ∧
   noneIn (resid (atomsL (flipsT s (b + 6)))) vkSt = true ∧
@@ -104,11 +107,11 @@ instance (s b : ℕ) : Decidable (stepKer s b) := by unfold stepKer; infer_insta
 
 /-- What the kernel checks of the first step's core. -/
 def stepKer0 : Prop :=
-  (flipsT 0 173).all isAtom = true ∧
-  (resid (atomsL (flipsT 0 173))).all (ldR (flipPs 0 167)) = true ∧
-  noneIn (resid (atomsL (flipsT 0 173))) vkSt = true ∧
-  (iotaSegT 0 173 (flipsEnd 0 173) 169 170).all isAtom = true ∧
-  resid (atomsL (iotaSegT 0 173 (flipsEnd 0 173) 169 170)) = []
+  (flipsT 0 v% "flips").all isAtom = true ∧
+  (resid (atomsL (flipsT 0 v% "flips"))).all (ldR (flipPs 0 v% "flips")) = true ∧
+  noneIn (resid (atomsL (flipsT 0 v% "flips"))) vkSt = true ∧
+  (iotaSegT 0 v% "flips" (flipsEnd 0 v% "flips") v% "seg_w[0]" v% "seg_w[1]").all isAtom = true ∧
+  resid (atomsL (iotaSegT 0 v% "flips" (flipsEnd 0 v% "flips") v% "seg_w[0]" v% "seg_w[1]")) = []
 
 instance : Decidable stepKer0 := by unfold stepKer0; infer_instance
 

@@ -20,11 +20,11 @@ import LeanVM.KernelRfl
 * `perm_eq`: the Spec's permutation input of a sponge the guest carries as `s` permutes to
   `s.perm`; `permOf_carried`: so does the guest's `KECCAK` over the waiting scalars' rate cells and
   the state's `capOf` (`fs_perm`), whose atom `holds_keccak_fs` and `keccakHolds_fs` read as the
-  thirteen cells of `permOf` of its inputs; `carries_absorb`, `carries_squeeze`:
+  twelve cells of `permOf` of its inputs; `carries_absorb`, `carries_squeeze`:
   `Fs.absorb` and `Fs.squeeze` are `absorb` and `squeeze` (`Spec/Verifier/Transcript.lean`,
   at `Id` and `keccakF1600`) on the carried sponge.
-* `RunsTo.bind`, `runsTo_ret`: runs compose (`RunsFromG.bind` through a ground challenge); `runsTo_readE`, `runsTo_readN`, `runsTo_sampleE`,
-  `runsTo_sampleN`: the Spec's reads and samples as runs on the carried sponge
+* `RunsTo.bind`, `runsTo_ret`: runs compose (`RunsFromG.bind` through a ground challenge); `runsTo_readE`,
+  `runsTo_readN`, `runsTo_sampleE`, `runsTo_sampleN`: the Spec's reads and samples as runs on the carried sponge
   (`Fs.absorb … dsObserve`, `Fs.squeeze`).
 * `runsToG_grind`: a proof of work, the nonce absorbed with `dsPowNonce` and permuted, `powOk`
   of the permutation's lane `3` (`Fs.GrindOk`), its challenge left ground; `runsFromG_sample`
@@ -35,6 +35,7 @@ namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core.Value.Keccak (cellsOfState stateOfCells TopsZero)
 
 @[expose] public section
 
@@ -43,15 +44,15 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- The cells of the permutation input: the rate cells of the waiting scalars, then the state's
 `capOf`. -/
 theorem stateOfCells_carried (S : KeccakState) (pend : List (E × ℕ)) :
-    stateOfCells (cells13 (rateOf pend ++ capOf S)) false = duplexInput ⟨S, pend, none⟩ := by
+    stateOfCells (cellsOf (rateOf pend ++ capOf S)) false = duplexInput ⟨S, pend, none⟩ := by
   apply Keccak.stateOfCells_duplex
   · intro c hc
-    simp only [cells13, rateOf]
+    simp only [cellsOf, rateOf]
     rw [List.getD_append _ _ _ _ (by simpa using hc), List.getD_eq_getElem?_getD,
       List.getElem?_map, List.getElem?_range hc]
     rfl
   · intro c hc
-    fin_cases c <;> simp_all [cells13, rateOf, capOf]
+    fin_cases c <;> simp_all [cellsOf, rateOf, capOf]
 
 /-- **The guest's permutation of a sponge is the carried sponge's**: the rate cells of the waiting
 scalars and the state's `capOf` permute to `Fs.perm`. -/
@@ -73,21 +74,21 @@ theorem perm_eq {s : Fs} {sp : Sponge} (h : s.Carries sp) : keccakF1600 (duplexI
   subst h2 h3
   exact perm_congr_capOf h1 _
 
-/-- The thirteen cells a permutation from five loaded words `ws` reads: the waiting scalars' rate
+/-- The twelve cells a permutation from four loaded words `ws` reads: the waiting scalars' rate
 cells, then the words. -/
-def loadedCells (pend : List (E × ℕ)) (ws : List E) (c : Fin 13) : E :=
+def loadedCells (pend : List (E × ℕ)) (ws : List E) (c : Fin 12) : E :=
   if c.val < 8 then Keccak.rateCell pend c.val else ws.getD (c.val - 8) 0
 
 theorem stateOfCells_loadedCells (ws : List E) (pend : List (E × ℕ)) :
     stateOfCells (loadedCells pend ws) false = duplexInput ⟨ofCap ws, pend, none⟩ := by
   kernel_rfl
 
-/-- The words of a permutation's five loads permute as a state of them (`ofCap`). -/
+/-- The words of a permutation's four loads permute as a state of them (`ofCap`). -/
 theorem stateOfCells_ofCap (ws : List E) (pend : List (E × ℕ)) :
-    stateOfCells (cells13 (rateOf pend ++ ws)) false = duplexInput ⟨ofCap ws, pend, none⟩ := by
-  have h : cells13 (rateOf pend ++ ws) = loadedCells pend ws := by
+    stateOfCells (cellsOf (rateOf pend ++ ws)) false = duplexInput ⟨ofCap ws, pend, none⟩ := by
+  have h : cellsOf (rateOf pend ++ ws) = loadedCells pend ws := by
     funext c
-    unfold cells13 loadedCells
+    unfold cellsOf loadedCells
     split
     · rw [List.getD_append _ _ _ _ (by simpa [rateOf] using ‹_›), List.getD_eq_getElem?_getD,
         rateOf, List.getElem?_map, List.getElem?_range ‹_›]
@@ -96,7 +97,7 @@ theorem stateOfCells_ofCap (ws : List E) (pend : List (E × ℕ)) :
       simp [rateOf]
   rw [h, stateOfCells_loadedCells]
 
-/-- **A permutation from five loaded words** is the carried sponge's of `ofCap` of them. -/
+/-- **A permutation from four loaded words** is the carried sponge's of `ofCap` of them. -/
 theorem permOf_ofCap (ws : List E) (pend : List (E × ℕ)) :
     permOf (rateOf pend ++ ws) = (⟨ofCap ws, pend⟩ : Fs).perm := by
   rw [permOf, stateOfCells_ofCap]
@@ -106,47 +107,31 @@ theorem permOf_ofCap (ws : List E) (pend : List (E × ℕ)) :
 theorem capOf_ofCap_capOf (S : KeccakState) : capOf (ofCap (capOf S)) = capOf S := by
   kernel_rfl
 
-/-- The flags of the guest's Fiat-Shamir permutation (`keccak(..., state=sp)`, `fs_perm`): the
-state written whole, both layouts even, no value slot. -/
-abbrev fsFlags : KeccakFlags := ⟨{ state := true }, by decide⟩
+/-- The twelve words of a permutation are as layout `0` says: those of at most sixteen bytes have a zero top limb
+(`TopsZero`), and the ninth holds eight bytes (the state's lane `16`). -/
+def Cells0 (ws : List E) : Prop := TopsZero (cellsOf ws) ∧ (ws.getD 8 0).limb 1 = 0
 
-/-- **The Fiat-Shamir permutation's relation**: the thirteen words it reads have a zero top limb
-(`KECCAK` cells), its four slot words are zero, and its output run holds the thirteen cells, in the
-even layout, of `permOf` of the words. -/
+/-- The flags of the guest's Fiat-Shamir permutation (`keccak(..., state=sp)`, `fs_perm`): the state read and
+written in layout `0`. -/
+abbrev fsFlags : KeccakFlags := .mk 0 0
+
+/-- **The Fiat-Shamir permutation's relation**: the twelve words it reads are as layout `0` says, and its output run
+holds the twelve cells, in layout `0`, of `permOf` of the words. -/
 theorem keccakHolds_fs {ins outs : List E} :
-    KeccakHolds fsFlags ins outs ↔ (∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧
-      (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) ∧
-      ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
-  rw [keccakHolds_noVal rfl]
-  have ht : Value.Keccak.TopsZero (cellsOf ins) ∧ (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) ↔
-      (∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧ (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) := by
-    refine ⟨fun ⟨h, hz⟩ ↦ ⟨fun k ↦ h (k.castLE (by omega)), hz⟩, fun ⟨h, hz⟩ ↦ ⟨fun c ↦ ?_, hz⟩⟩
-    by_cases hc : c.val < 13
-    · exact h ⟨c.val, hc⟩
-    · have e : c.val = 13 + (c.val - 13) := by omega
-      have hc' := hz ⟨c.val - 13, by omega⟩
-      simp only [cellsOf]
-      rw [e, hc']
-      rfl
-  rw [← and_assoc, ht, and_assoc]
-  refine and_congr_right fun _ ↦ and_congr_right fun _ ↦ ?_
-  simp only [KeccakWrites, KeccakFlagBits.written, permOf]
-  exact ⟨fun h c ↦ h c c.isLt, fun h c _ ↦ h c⟩
+    KeccakHolds fsFlags ins outs ↔
+      Cells0 ins ∧ ∀ c : Fin 12, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
+  rw [keccakHolds_cells (odd := false) rfl, keccakWrites_cells (odd := false) rfl]
+  rfl
 
-/-- **`fs_perm`'s atom holds** exactly when its thirteen state values have a zero top limb, its
-four slot values are zero and its thirteen output values are the cells of `permOf` of its first
-thirteen input words. -/
-theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 17)
-    (ho : outs.length = 13) :
-    (Atom.keccak ins outs fsFlags).Holds rd σ ↔
-      (∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0) ∧
-      (∀ k : Fin 4, σ (ins[13 + k.val]'(by omega)) = 0) ∧
-        ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
-  simp only [Atom.Holds, hi, ho, show keccakOutCount fsFlags = 13 from rfl, true_and,
-    keccakHolds_fs]
-  refine and_congr (forall_congr' fun k ↦ ?_) (and_congr (forall_congr' fun k ↦ ?_)
-    (forall_congr' fun c ↦ ?_))
-  all_goals rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]; rfl
+/-- **`fs_perm`'s atom holds** exactly when its twelve input words are as layout `0` says and its twelve output values
+are the cells of `permOf` of them. -/
+theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 12)
+    (ho : outs.length = 12) :
+    (Atom.keccak ins outs fsFlags).Holds rd σ ↔ Cells0 (ins.map σ) ∧
+      ∀ c : Fin 12, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
+  simp only [Atom.Holds, hi, ho, show keccakOutCount fsFlags = 12 from rfl, true_and, keccakHolds_fs]
+  refine and_congr Iff.rfl (forall_congr' fun c ↦ ?_)
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]; rfl
 
 /-- **`Fs.absorb` is `absorb`.** -/
 theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : ℕ) :
@@ -187,7 +172,7 @@ permutation, the same sponge. A function's meaning starts from the words it load
 pointer (`Fs.ofWords`); through a pointer naming `S` that sponge is `Sim` to `⟨S, []⟩`
 (`sim_ofWords`). -/
 
-/-- The sponge of the five words a function loads through its pointer, nothing waiting. -/
+/-- The sponge of the four words a function loads through its pointer, nothing waiting. -/
 def Fs.ofWords (ws : List E) : Fs := ⟨ofCap ws, []⟩
 
 /-- Two sponges with one capacity and one queue. -/
@@ -416,6 +401,41 @@ theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
       pendCells, Keccak.scalarCells, zero_eq_ofLimbs]
   | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
       pendCells, Keccak.scalarCells]
+
+/-- The rate cells of scalars waiting are `KECCAK` cells. -/
+theorem rateOf_limb2 (ps : List (E × ℕ)) : ∀ w ∈ rateOf ps, w.limb 2 = 0 := by
+  intro w hw
+  obtain ⟨c, -, rfl⟩ := List.mem_map.mp hw
+  rfl
+
+/-- **Eight cells, then words `8` to `11` as layout `0` says**, are a permutation's words as it says. -/
+theorem cells0_append {rate ws : List E} (hl : rate.length = 8) (hz : ∀ w ∈ rate, w.limb 2 = 0) (h : CapHolds ws) :
+    Cells0 (rate ++ ws) := by
+  have hr : ∀ c, 8 ≤ c → (rate ++ ws).getD c 0 = ws.getD (c - 8) 0 := fun c hc ↦ by
+    rw [List.getD_append_right _ _ _ _ (hl.le.trans hc), hl]
+  refine ⟨fun c h9 h10 ↦ ?_, (hr 8 le_rfl) ▸ h.2.2⟩
+  rw [cellsOf]
+  rcases Nat.lt_or_ge c.val 8 with hc | hc
+  · rw [List.getD_append _ _ _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
+    exact hz _ (List.getElem_mem _)
+  · rw [hr _ hc]
+    obtain h8 | h11 : c.val = 8 ∨ c.val = 11 := by omega
+    · rw [h8]; exact h.1
+    · rw [h11]; exact h.2.1
+
+/-- The words of a permutation from four loaded ones are as the layout says when those are. -/
+theorem cells0_rateOf (ps : List (E × ℕ)) {ws : List E} (h : CapHolds ws) : Cells0 (rateOf ps ++ ws) :=
+  cells0_append (by simp [rateOf]) (rateOf_limb2 ps) h
+
+/-- **The words of the carried sponge's permutation are as the layout says.** -/
+theorem cells0_carried (S : KeccakState) (ps : List (E × ℕ)) : Cells0 (rateOf ps ++ capOf S) :=
+  cells0_rateOf ps (capHolds_capOf S)
+
+/-- **`fs_perm`'s atom holds** on words as the layout says, its outputs the cells of `permOf` of them. -/
+theorem holds_keccak_fs_of {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 12)
+    (ho : outs.length = 12) (hc : Cells0 (ins.map σ))
+    (h : ∀ c : Fin 12, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c) :
+    (Atom.keccak ins outs fsFlags).Holds rd σ := (holds_keccak_fs hi ho).mpr ⟨hc, h⟩
 
 /-- Absorbing below a full queue appends. -/
 theorem absorbAll_short (s : Fs) (xs : List E) (t : ℕ) (h : s.pend.length + xs.length ≤ 4) :

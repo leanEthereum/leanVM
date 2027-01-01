@@ -5,13 +5,12 @@ public import Spec.Verifier.Bus
 /-!
 # Keccak, by GKR over its rounds
 
-The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; the round constants, rotations and lane
+The protocol is `doc/leanvm/body/d-keccak-gkr.tex`; the round constants, rotations and lane
 permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. A claim is a weighted sum of
 the bits of one state per segment, the weight of bit `j` of instance `i` of pack `y` (sixteen
 consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
 a claim on the states after a round into one on the states before it. The claim on the output
-weighs its bits; the VM's weighs its words (`outputWords`, `Layout.lean`): the `25` lanes, the
-piece of its bytes `16` to `19`, then the value windows a placed write writes.
+weighs its bits; the VM's weighs its words, runs of its bytes (`outputWords`, `Layout.lean`).
 -/
 
 @[expose] public section
@@ -92,7 +91,7 @@ def keccakPointOffset : E := eOfNat (2 ^ 61)
 def yInv : E := ⟨1, 0, 1⟩
 
 /-- A layer's point `s = (t^2 + t + x^61) / y` from its challenge `t`, a two-to-one map
-(`doc/leanvm`, Annex C, "2. Random point"). `y s` has absolute trace one, while `y u` has trace
+(`doc/leanvm`, Annex D, "2. Random point"). `y s` has absolute trace one, while `y u` has trace
 zero for `u` in `K` or `GF(2^96)`, which hold every proper subfield of `E`; so `s` generates `E`. -/
 def keccakLayerPoint (t : E) : E := (t * t + t + keccakPointOffset) * yInv
 
@@ -194,7 +193,8 @@ def keccakFirstClaim (inst segment : List E) (output : List E × E) (committed :
 committed states, then one opening of them. Of the two segments (`keccakSegments`), the last's
 output is the permutation's, `output.1` weighing its bits (bit `j` is bit `j % 64` of lane `j / 64`)
 and `output.2` claiming the weighted sum at `inst`; the first's is committed, its part `committed`.
-`inputs.1` weighs the input words (`inputWords`) and `inputs.2` claims their weighted sum at `inst`.
+`inputs.1` weighs the input words (`inputWordWindows`) and `inputs.2` claims their weighted sum at
+`inst`.
 It returns the opening's point and its slices (for ring switching). The `KECCAK` table's point and
 claims (`keccakClaims`) always have the shape the reduction needs, the table's log-height at least
 `keccakMinStepsLog`, so the shape is not checked. -/

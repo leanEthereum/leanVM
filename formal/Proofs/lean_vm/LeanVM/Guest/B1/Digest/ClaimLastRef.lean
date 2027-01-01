@@ -37,16 +37,19 @@ inductive ClName where
   | run (j : ℕ)
   /-- `digest[j]`. -/
   | out (j : ℕ)
+  /-- The halves of the cells two blocks share: cell `j` of them `half (2 j)` and `half (2 j + 1)`. -/
+  | half (j : ℕ)
   deriving DecidableEq
 
 instance : Coded ClName where
   code
     | .st => 0
     | .blk => 1
-    | .cell i => 4 * i + 2
-    | .rc c => 4 * c + 3
-    | .run j => 4 * j + 4
-    | .out j => 4 * j + 5
+    | .cell i => 5 * i + 2
+    | .rc c => 5 * c + 3
+    | .run j => 5 * j + 4
+    | .out j => 5 * j + 5
+    | .half j => 5 * j + 6
 
 /-- The `n` claim cells. -/
 def clMsg (n : ℕ) : List (Tm ClName) := (List.range n).map fun i => .v (.cell i)
@@ -55,13 +58,13 @@ def clMsg (n : ℕ) : List (Tm ClName) := (List.range n).map fun i => .v (.cell 
 def clRef (k : ℕ) : Func ClName where
   params := [.st, .blk]
   body := if k = 0 then
-      recLoads .rc (.v .st) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
-        true [.v (.out 0), .v (.out 1)]
+      recLoads .rc (.v .st) 0 ++ absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          ((padCells [0] 0).map Tm.const) 1 [.v (.out 0), .v (.out 1)] 7
     else
       unroll 0 (claimCells * k) (fun i => [.load (.v (.cell i)) (.v .blk) (slotAt i)]) ++ recLoads .rc (.v .st) 0 ++
-        chainC (recTms .rc) (fun j => .v (.run j)) (appR (clMsg (claimCells * k))
-          ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) true
-          [.v (.out 0), .v (.out 1)]
+        absorbCmds (fun j => .v (.run j)) (fun j => .v (.half j)) (recTms .rc)
+          (appR (clMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k))
+          [.v (.out 0), .v (.out 1)] 7
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- **`claim_list_last(state, slots, k)`'s meaning**: the state `init` of the record `state`, and the
@@ -70,7 +73,7 @@ padding block alone). -/
 def ClaimLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [st, blk], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ cells : List E,
       cells.length = claimCells * k ∧ SlotsAt rd blk cells ∧
-      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
+      ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) 7 [d0, d1]
   | _, _ => False
 
 variable {rd : Reader}
@@ -115,13 +118,13 @@ theorem clRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
       subst hk
       rw [Cmd.satList_append, rec_iff] at hb
       refine ⟨_, hb.1, [], rfl, slotsAt_nil _ _, ?_⟩
-      have := chainC_chainR hb.2
+      have := absorbCmds_chainR (fun _ hj => absurd hj (by omega)) hb.2
       rw [const_eval] at this
       exact chain_zero.mp this
     · rw [Cmd.satList_append, Cmd.satList_append, reads_iff, rec_iff] at hb
       obtain ⟨⟨hr, hrc⟩, hch⟩ := hb
       refine ⟨_, hrc, (List.range (claimCells * k)).map fun i => ρ (.cell i), by simp, hr, ?_⟩
-      have := chainC_chainR hch
+      have := absorbCmds_chainR (splitVars_pad (by simp [clMsg]) (by simp [clMsg])) hch
       rwa [clPad_eval] at this
   · intro hm
     obtain ⟨st, blk, d0, d1, rfl, rfl⟩ : ∃ st blk d0 d1, args = [st, blk] ∧ rets = [d0, d1] := by
@@ -132,30 +135,34 @@ theorem clRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
     · subst hk
       have hc : cells = [] := List.eq_nil_of_length_eq_zero hl
       subst hc
-      obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms ClName.rc) (tk := fun j => .v (ClName.run j))
-        (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)]) (chain_zero.mpr hch)
+      obtain ⟨g, w, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms ClName.rc)
+        (tk := fun j => .v (ClName.run j)) (sp := fun j => .v (ClName.half j))
+        (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)])
+        (fun _ hj => absurd hj (by omega)) (chain_zero.mpr hch)
       let ρ : ClName → E := fun
         | .st => st | .blk => blk | .rc c => init.getD c 0
-        | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
+        | .run j => g j | .half j => w j | .out j => if j = 0 then d0 else d1 | _ => 0
       have hT : (recTms ClName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
       refine ⟨ρ, rfl, ?_, rfl⟩
       show Cmd.SatList rd ρ (clRef 0).body
       simp only [clRef, ↓reduceIte]
       rw [Cmd.satList_append, rec_iff, hT]
-      exact ⟨hst, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩
-    · obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms ClName.rc) (tk := fun j => .v (ClName.run j))
+      exact ⟨hst, hg ρ hT (const_eval ρ _) rfl (fun _ => rfl) fun _ => rfl⟩
+    · obtain ⟨g, w, hg⟩ := absorbCmds_of_chainR (rd := rd) (st := recTms ClName.rc)
+        (tk := fun j => .v (ClName.run j)) (sp := fun j => .v (ClName.half j))
         (P := appR (clMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
-        (out := [.v (.out 0), .v (.out 1)]) hch
+        (out := [.v (.out 0), .v (.out 1)])
+        (splitVars_pad (by simp [clMsg]) (by simp [clMsg])) hch
       let ρ : ClName → E := fun
         | .st => st | .blk => blk | .cell i => cells.getD i 0 | .rc c => init.getD c 0
-        | .run j => g j | .out j => if j = 0 then d0 else d1
+        | .run j => g j | .half j => w j | .out j => if j = 0 then d0 else d1
       have hT : (recTms ClName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
       have hcs : ((List.range (claimCells * k)).map fun i => ρ (.cell i)) = cells :=
         cells_of cells _ hl
       refine ⟨ρ, rfl, ?_, rfl⟩
       show Cmd.SatList rd ρ (if k = 0 then _ else _)
       rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, reads_iff, rec_iff, hcs, hT]
-      refine ⟨⟨hr, hst⟩, hg ρ hT ?_ rfl fun _ => rfl⟩
+      refine ⟨⟨hr, hst⟩, hg ρ hT ?_ rfl (fun _ => rfl) fun _ => rfl⟩
       rw [clPad_eval, hcs]
 
 end

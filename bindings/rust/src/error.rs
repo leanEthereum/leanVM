@@ -149,6 +149,20 @@ pub enum Error {
         index: usize,
     },
 
+    /// `log_inv_rate` is not 1 to 4.
+    #[error("log_inv_rate takes 1 to 4, got {log_inv_rate}")]
+    InvalidLogInvRate {
+        /// The `log_inv_rate` asked for.
+        log_inv_rate: usize,
+    },
+
+    /// A blob matrix was asked for over no blob or more than 32.
+    #[error("a blob matrix takes 1 to 32 blobs, got {count}")]
+    BlobCount {
+        /// The number of blobs supplied.
+        count: usize,
+    },
+
     /// One aggregation was given more children than one proof can recurse over.
     #[error("aggregation takes at most {max} children, got {count}")]
     TooManyChildren {
@@ -214,6 +228,8 @@ pub enum Encoding {
     SphincsSignature,
     /// A leanPCS point: 24 bytes for each of the `n` variables of its commitment.
     LeanpcsPoint,
+    /// A 131072-byte data-availability blob.
+    Blob,
 }
 
 impl fmt::Display for Encoding {
@@ -227,6 +243,7 @@ impl fmt::Display for Encoding {
             Self::SphincsSecretKey => "leanSPHINCS secret key",
             Self::SphincsSignature => "leanSPHINCS signature",
             Self::LeanpcsPoint => "leanPCS point",
+            Self::Blob => "blob",
         })
     }
 }

@@ -573,9 +573,15 @@ end Calls
 
 /-! ## `verify_bus_gkr`'s dispatch -/
 
-theorem vbgArm_noRet_t : Stmt.noRetList (core% «verify_bus_gkr» s403_t) = true := by decide +kernel
+/-- The two arms of the branch on `odd_g`, which write the root slot. -/
+noncomputable def vbgArms : List Stmt × List Stmt :=
+  match vbgPre[(pos% «verify_bus_gkr» "s27#1") + 1]? with
+  | some (.ite _ t e) => (t, e)
+  | _ => ([], [])
 
-theorem vbgArm_noRet_e : Stmt.noRetList (core% «verify_bus_gkr» s403_e) = true := by decide +kernel
+theorem vbgArm_noRet_t : Stmt.noRetList vbgArms.1 = true := by decide +kernel
+
+theorem vbgArm_noRet_e : Stmt.noRetList vbgArms.2 = true := by decide +kernel
 
 /-- **`verify_bus_gkr`'s tables and root slot**: at `g_bus_mu = g^d`, `d < 33`, `odd_g = g^(d % 2)`,
 `n_four = g^((d - 1) / 8)`, `rem_g = g^(((d - 1) / 2) % 4)`, `start_g = g^(2 - d % 2)`, and the root
@@ -653,8 +659,8 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
   have e174 : σ (.n (val% «verify_bus_gkr» "nxt")) = σ (.n (val% «verify_bus_gkr» "layers")) * gen ^ (6 * (2 - d % 2)) := by
     rw [m174, m172, m171, m170, e169, ← pow_add, ← pow_add, ← pow_add]
     ring_nf
-  have hi := tb_holds_slice hnr h ((pos% «verify_bus_gkr» "s27#1") + 1) [.ite (.n (val% «verify_bus_gkr» "s27#1")) (core% «verify_bus_gkr» s403_t)
-    (core% «verify_bus_gkr» s403_e)] (by decide +kernel)
+  have hi := tb_holds_slice hnr h ((pos% «verify_bus_gkr» "s27#1") + 1) [.ite (.n (val% «verify_bus_gkr» "s27#1")) vbgArms.1 vbgArms.2]
+    (by decide +kernel)
   simp only [Stmt.HoldsList] at hi
   rw [tb_holds_ite_noRet _ _ _ vbgArm_noRet_t vbgArm_noRet_e] at hi
   obtain ⟨⟨-, hfour, htwo⟩, -⟩ := hi

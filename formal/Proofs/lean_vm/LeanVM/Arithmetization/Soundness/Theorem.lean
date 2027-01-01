@@ -19,7 +19,7 @@ public import Security.LeanVmSoundness
 /-!
 # Constraint soundness
 
-Specification Proposition 6.1 and the soundness direction of the constraint statement
+Specification Proposition `prop:walk` and the soundness direction of the constraint statement
 (`SatisfiedBy`), `constraintSoundness`.
 
 **The walk decomposition** (`exists_run_of_perm`). Edges that are steps of the machine, balanced
@@ -33,7 +33,7 @@ and the guarantees of its pulls the two lookup theorems (`mem_channel_sound`,
 `bytecode_guarantee`): Clean's instantiated soundness theorem (`Soundness.Rows`) makes the row
 execute an instruction its bytecode read encodes, the program's at the row's counter
 (`opRecs_bc_sound`). A `KECCAK` row is a step as any other: its input is a function of the cells it
-reads and of its flags (`Soundness.KeccakRow`).
+reads and of its flags (`executeWith_keccak_of_row`).
 
 ## Wrong readings excluded
 
@@ -45,7 +45,7 @@ namespace LeanVM.Arithmetization
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open Air.Flat (Component EnsembleWitness)
 
-/-- **Specification Proposition 6.1, the walk decomposition**: edges that are steps, balanced against a start `s` and the final registers, contain a
+/-- **Specification Proposition `prop:walk`, the walk decomposition**: edges that are steps, balanced against a start `s` and the final registers, contain a
 run from `s` to the final registers, the walk from `s` cut at its first visit of them; each step
 of the run is an edge. -/
 theorem exists_run_of_perm {α : Type*} {prog : LeanIsaProgram} {κ : ℕ} {L :
@@ -232,7 +232,7 @@ theorem exists_walk (h : SatisfiedByB prog input w) (hA : w.Assumptions) :
   exact exists_run_of_perm (fun p ↦ (f p).src) (fun p ↦ (f p).next) (opPairs w)
     (fun p hp ↦ (opRecs_step h hA hf hp).choose_spec.2.1) Registers.initial hperm
 
-/-- **Specification Proposition 6.1**: a balanced state channel over rows that are steps contains a
+/-- **Specification Proposition `prop:walk`**: a balanced state channel over rows that are steps contains a
 run from `(1, 1)` to `(g^(N_prog - 1), 1)`, cut at its first visit of the final state; the remaining
 rows are closed walks. -/
 theorem exists_run_of_balanced (h : SatisfiedBy prog input w) :

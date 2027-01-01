@@ -34,6 +34,8 @@ its reads and its table sumcheck's depth, returned by it (`VtQ`), and its precon
 
 namespace LeanVM.Guest.EndExec
 
+set_option guest.valFn "verify_sub"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 
@@ -42,14 +44,18 @@ public section
 /-- **`verify_sub` calls `verify_tables` at one site.** -/
 theorem vs_vt_sites :
     Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tables» ||
-      (args == [527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map V.n &&
-        rets == [568, 569, 570, 571, 572, 573].map V.n)) VerifySub.vsT = true := by
+      (args == [v% "fs0@2", v% "cursor@1", v% "pi_0", v% "pi_1", v% "zeta", v% "g_bus_mu", v% "dims_g",
+          v% "table_rows", v% "g_squares", v% "fp_w", v% "beta", v% "claim_pool", v% "chi", v% "idx_tab",
+          v% "gkr_leaves", v% "stream"].map V.n &&
+        rets == [v% "fs0@3", v% "cursor@2", v% "g_zc_n", v% "bc_value", v% "r_word", v% "col_eval_words"].map V.n))
+            VerifySub.vsT = true := by
   decide +kernel
 
 /-- **`verify_sub` calls `verify_keccak` at one site.** -/
 theorem vs_vk_sites :
     Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_keccak» ||
-      args == [568, 569, 574, 577, 581, 584, 585, 575, 576, 25].map V.n) VerifySub.vsT = true := by
+      args == [v% "fs0@3", v% "cursor@2", v% "tau_keccak_g", v% "rho", v% "word_weights", v% "out_claim",
+          v% "in_claim", v% "z_vals", v% "slices", v% "stream"].map V.n) VerifySub.vsT = true := by
   decide +kernel
 
 theorem vk_params' : (fn% «verify_keccak»).params = (List.range 10).map V.n := by decide +kernel
@@ -104,10 +110,11 @@ theorem vtQ_step (hr : r.Ok) :
   have e1 := params_get hpar (k := 1) (by decide) rfl
   have e15 := params_get hpar (k := 15) (by decide) rfl
   rw [hrt] at hrJ
-  have e2 : σ (.n (val% «verify_tables» "s73#0[2]")) = σI (.n 570) := by
+  have e2 : σ (.n (val% «verify_tables» "s73#0[2]")) = σI (.n v% "g_zc_n") := by
     have := congrArg (·[2]?) hrJ
     simpa [Tables.vtRets] using this
-  have hz := hJ.atomAt (pos% «verify_tables» "s73#0[2]") (.copy (.n (val% «verify_tables» "s73#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
+  have hz := hJ.atomAt (pos% «verify_tables» "s73#0[2]") (.copy (.n (val% «verify_tables» "s73#0[2]"))
+      (.n (val% «verify_tables» "g_zc_n")))
     (by decide +kernel)
   simp only [Atom.Holds] at hz
   -- `verify_sub`'s values
@@ -158,7 +165,9 @@ theorem vtPQ_step (hr : r.Ok) :
   obtain ⟨pi, lm, w, p, v, h⟩ := W.hTP
   refine ⟨pi, lm, w, p, v, ?_⟩
   have e : (List.range 16).map (fun k ↦ σ (.n k)) =
-      [527, 528, 0, 1, 320, 319, 119, 26, 4, 567, 523, 6, 530, 531, 529, 25].map fun i ↦ σI (.n i) := by
+      [v% "fs0@2", v% "cursor@1", v% "pi_0", v% "pi_1", v% "zeta", v% "g_bus_mu", v% "dims_g", v% "table_rows",
+        v% "g_squares", v% "fp_w", v% "beta", v% "claim_pool", v% "chi", v% "idx_tab", v% "gkr_leaves",
+          v% "stream"].map fun i ↦ σI (.n i) := by
     simpa [Function.comp_def] using hpar
   rw [e]
   exact h

@@ -12,8 +12,7 @@ import Mathlib.Tactic.NormNum
 `RefRd rd M`: the reference reader reads `M` at every power below `2^62` it reads, those cells
 lying below `maxCells`. `OpModed M s op`: the cells instruction `op` reads at state `s` are written
 (for a `MUL`, both operands, or the result and one operand, nonzero in `M`), a `DEREF`'s pointer
-times `g^o` is a power below `maxCells`, and so is a taken `JUMP`'s frame; a placed write's
-cells hold `M`'s bytes past its value (`KeccakPlacedOk`). Then, if the reference executes the
+times `g^o` is a power below `maxCells`, and so is a taken `JUMP`'s frame. Then, if the reference executes the
 instruction at the state's registers on `M` to registers whose `pc` is in the program, the
 executor's instruction succeeds, keeps `Fine`, extends the memory and moves to those registers
 (`runOp_complete`).
@@ -32,22 +31,6 @@ def RefRd (rd : K → Option E) (M : ℕ → E) : Prop :=
 /-- Registers whose `pc` is in the program. -/
 def NextOk (C : Ctx) (r : Registers K) : Prop := ∃ k < C.ops.size, r.pc = g ^ k
 
-/-- A placed write at `fp + out` keeps `M`'s bytes past its value: the `placedCells c` cells from
-`fp + out`, as they are (zero if unwritten), hold `M`'s bytes before and after the value's
-`keccakValueBytes` in their limbs `0` and `1` (`lowBytes`). -/
-def KeccakPlacedOk (M : ℕ → E) (s : St) (out : ℕ) (f : KeccakFlags) : Prop :=
-  ∀ c, f.place = some c →
-    let cells := (List.range (placedCells c)).map fun k ↦ s.fp + (out + k)
-    let bm := cells.flatMap fun a ↦ lowBytes (M a)
-    let bs := cells.flatMap fun a ↦ lowBytes (s.mem.peek a)
-    bm.take (2 * c.val) = bs.take (2 * c.val) ∧
-      bm.drop (2 * c.val + keccakValueBytes) = bs.drop (2 * c.val + keccakValueBytes)
-
-/-- What a `KECCAK` needs from the state it runs at: its seventeen cells written, and its placed
-write keeping `M`'s other bytes. -/
-def KeccakModed (M : ℕ → E) (s : St) (ins : Array ℕ) (out : ℕ) (f : KeccakFlags) : Prop :=
-  (∀ c : Fin 17, s.mem.written (kCell s.fp ins c) = true) ∧ KeccakPlacedOk M s out f
-
 /-- What an instruction needs from the state it runs at. -/
 def OpModed (M : ℕ → E) (s : St) : Op → Prop
   | .xor a b _ => s.mem.written (s.fp + a) = true ∧ s.mem.written (s.fp + b) = true
@@ -60,7 +43,7 @@ def OpModed (M : ℕ → E) (s : St) : Op → Prop
   | .jump c d f => s.mem.written (s.fp + c) = true ∧ s.mem.written (s.fp + d) = true ∧
     s.mem.written (s.fp + f) = true ∧
     (M (s.fp + c) ≠ 0 → ∃ k < maxCells, (M (s.fp + f)).limb 0 = g ^ k)
-  | .keccak ins out f => KeccakModed M s ins out f
+  | .keccak ins _ _ => ∀ c : Fin 12, s.mem.written (kCell s.fp ins c) = true
 
 /-- What a completed instruction gives. -/
 structure OpDone (C : Ctx) (M : ℕ → E) (s s' : St) (r' : Registers K) : Prop where
@@ -144,7 +127,7 @@ theorem mul_tail {m0 : Mem} {M : ℕ → E} (h : Agree m0 M) {ca cb cc : ℕ} (w
 theorem mul_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
     {a b c : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : a < maxCells ∧ b < maxCells ∧ c < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
-    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.mulNative (g ^ a) (g ^ b) (g ^ c)) = some r')
+    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.gfmul (g ^ a) (g ^ b) (g ^ c)) = some r')
     (hmo : OpModed M s (.mul a b c)) :
     ∃ s', runOp C s (.mul a b c) = .ok s' ∧ OpDone C M s s' r' := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
@@ -215,7 +198,7 @@ theorem mul_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r
 theorem set_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
     {o : ℕ} {k : E} (hs : Fine M s) (hrd : RefRd rd M) (hsm : o < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
-    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.setConstant (g ^ o) k) = some r') :
+    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.set (g ^ o) k) = some r') :
     ∃ s', runOp C s (.set o k) = .ok s' ∧ OpDone C M s s' r' := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
   obtain ⟨v, hv, hg⟩ := hex

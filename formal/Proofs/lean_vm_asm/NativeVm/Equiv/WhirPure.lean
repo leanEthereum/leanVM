@@ -8,7 +8,7 @@ public import Spec.Verifier.Whir
 import Mathlib.Data.Nat.Bitwise
 
 /-!
-# Phase 7b's pure steps, the model against the statement
+# The stacked opening's pure steps, the model against the statement
 
 * A query position is a word: `queryBits_toNat` reads `queryBits` as the statement's
   `(eToNat c >>> shift) % 2^depth` for `depth ≤ 64`, and a position `q` is the statement's

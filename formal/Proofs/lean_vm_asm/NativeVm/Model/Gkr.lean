@@ -4,7 +4,7 @@ public import NativeVm.Model.Stack
 public import Spec.Verifier.Bus
 
 /-!
-# Phase 3a: the bus's GKR walk
+# The bus's GKR walk
 
 Models `gkrStep`, `gkrLayers` and `verifyGkrGrandProducts` (`Spec/Verifier/Bus.lean`,
 `bus.rs`).

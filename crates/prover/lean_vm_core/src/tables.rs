@@ -1,4 +1,4 @@
-//! Per-instruction tables (`doc/leanvm/body/07-instruction-tables.tex`). Each opcode is one [`Table`] impl that declares
+//! Per-instruction tables (`doc/leanvm/body/04-leanvm-arithmetization.tex`). Each opcode is one [`Table`] impl that declares
 //! its committed columns, how to fill them from the trace and the read-count columns that feed the count channel; its
 //! bus interactions (flushes) are the verifier's (`flushes`). Column indices here are *local*
 //! (`0..n_committed_columns`); `cpu`'s schema offsets them to global witness columns.
@@ -250,7 +250,7 @@ const _: () = assert!(crate::keccak::MIN_STEPS == 1 << verifier::layout::TABLE_L
 
 // ---- XOR / MUL ---------------------------------------------------------------
 
-/// `XOR` and `MUL_NATIVE` share their column layout, flushes, and fill; they
+/// `XOR` and `GFMUL` share their column layout, flushes, and fill; they
 /// differ only in the opcode tag and in how the destination cell's value rides
 /// the bus (`v_A + v_B` for `XOR`, `v_A·v_B` in `E = K[y]/(y³+y+1)` for `MUL`).
 /// Neither commits that value: the destination's
@@ -407,15 +407,14 @@ struct JumpTable;
 mod jump {
     // After `pc`, `fp` and the three offsets: the condition, destination and frame words, all K-valued, so each a
     // single lane: bus balance forces the stored words into K, exactly as for the DEREF pointer. A guest branches on
-    // g-powers, never on an arbitrary word: `assert a != b` takes an inverse hint instead of a branch
-    // (§sec:prog-div-ne).
+    // g-powers, never on an arbitrary word: `assert a != b` takes an inverse hint instead of a branch.
     pub const V_COND: usize = 5;
     pub const RC: usize = 8;
     pub const RD: usize = 9;
     pub const RF: usize = 10;
     pub const RBC: usize = 11;
     // Then the inverse hint `w = c⁻¹` and the taken indicator `b = [c ≠ 0]` it certifies, which two constraints
-    // pin (the `JUMP` table in `doc/leanvm/body/07-instruction-tables.tex`). Both are single K lanes.
+    // pin (the `JUMP` table in `doc/leanvm/body/04-leanvm-arithmetization.tex`). Both are single K lanes.
     pub const W: usize = 12;
     pub const N: usize = 14;
 }
@@ -489,31 +488,24 @@ impl Table for JumpTable {
 
 // ---- KECCAK ---------------------------------------------------------------------
 
-/// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes nine message cells give, the four `m` cells
-/// and `b8` addressed independently, the four `tail` cells consecutive, in the layout the flag `in_odd` names, and
-/// whose capacity lanes the four cells from `cap` give; under `val` input bytes 42..82 are the two value slots' `x`.
-/// The input lanes are `q_keccak`'s slots, and the output and input words' claims go to the Keccak reduction
-/// ([`verifier::layout::keccak_column`]).
+/// `KECCAK`: the Keccak-f\[1600\] permutation of the state whose bytes twelve words hold, in its input layout.
+/// The output and input words' claims go to the Keccak reduction ([`verifier::layout::keccak_virtual`]): an input word
+/// is a run of a slot's bits or a whole slot of `q_keccak`, an input lane or a head column riding a spare slot.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
-    use primitives::hash::STATE_LANES;
-    use verifier::keccak::{INPUT_WORDS, OUTPUT_WORDS};
+    pub use verifier::layout::{
+        KECCAK_CNT as R0, // a read count per word, in flush order
+        KECCAK_FLAG_COL as FLAG_WORD,
+        KECCAK_HEAD_AT as PC, // the head, in the spare slots' order
+        KECCAK_IN as V_IN,    // the 25 input lanes, in lane order
+        KECCAK_INW as V_INW,  // the run words: the flags, then runs of the input's bytes
+        KECCAK_O0_COL as O_0, // the g-powers of the offset operands `o_0` to `o_9`, then `o_out`
+        KECCAK_OUT as V_OUT,  // the output words
+    };
 
-    pub const PC: usize = 0;
-    pub const FP: usize = 1;
-    pub const FLAG_WORD: usize = 2; // the flags, one word
-    pub const PART_B: usize = 3; // a placed write's bytes below its value in the limb it starts in
-    pub const PART_A: usize = 4; // a placed write's bytes past its value in the limb it ends in
-    pub const O_M0: usize = 5; // the g-powers of the ten offset operands, as `isa::KeccakOp` orders them
-    pub const FILL: usize = O_M0 + 10; // the read limb that holds no lane
-    pub const FILL_B: usize = FILL + 1; // a placed write's limb wholly below its value
-    pub const FILL_A: usize = FILL_B + 1; // a placed write's limb wholly past its value
-    pub const V_IN: usize = FILL_A + 1; // the 25 input lanes, in lane order …
-    pub const V_OUT: usize = V_IN + STATE_LANES; // … the output words
-    pub const V_INW: usize = V_OUT + OUTPUT_WORDS; // the input words: the flags, then words of the input and parts
-    pub const R0: usize = V_INW + INPUT_WORDS; // a read count per cell, in flush order
-    pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
+    pub const FP: usize = PC + 1;
+    pub const RBC: usize = R0 + verifier::layout::KECCAK_COUNTS;
     pub const N: usize = RBC + 1;
 }
 // Each table's columns as many as the verifier's, so its global columns start at `GLOBAL_COLUMN_BASES`.
@@ -522,18 +514,6 @@ const _: () = {
     assert!(arith::N == TABLE_WIDTHS[OP_XOR] && arith::N == TABLE_WIDTHS[OP_MUL]);
     assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
     assert!(keccakt::N == TABLE_WIDTHS[verifier::layout::OP_KECCAK]);
-};
-// The KECCAK columns where the verifier expects them.
-const _: () = {
-    use verifier::layout::{
-        KECCAK_CNT, KECCAK_FILL_A_COL, KECCAK_FILL_B_COL, KECCAK_FILL_COL, KECCAK_FLAG_COL, KECCAK_IN, KECCAK_INW,
-        KECCAK_OUT, KECCAK_PART_A_COL, KECCAK_PART_B_COL,
-    };
-    assert!(keccakt::FLAG_WORD == KECCAK_FLAG_COL && keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT);
-    assert!(keccakt::FILL == KECCAK_FILL_COL && keccakt::FILL_B == KECCAK_FILL_B_COL);
-    assert!(keccakt::FILL_A == KECCAK_FILL_A_COL && keccakt::PART_B == KECCAK_PART_B_COL);
-    assert!(keccakt::PART_A == KECCAK_PART_A_COL);
-    assert!(keccakt::V_INW == KECCAK_INW && keccakt::R0 == KECCAK_CNT);
 };
 
 impl Table for KeccakTable {
@@ -566,18 +546,19 @@ impl Table for KeccakTable {
             primitives::hash::keccak_f_many(&mut outputs[..len]);
             for j in 0..len {
                 let r = ctx.trace.keccak.get(start + j);
-                let k = isa::KeccakOp::of(&ctx.prog[r.pc as usize]);
-                let word = k.flags.word().expect("a program's flags encode");
+                let Op::Keccak { o, out, flags } = ctx.prog[r.pc as usize] else {
+                    unreachable!("a KECCAK row's instruction")
+                };
+                let word = flags.word().expect("a program's flags encode");
                 let mut v = [F64::ZERO; N];
                 v[PC] = ctx.g_at(r.pc);
                 v[FP] = ctx.g_at(r.fp);
-                v[O_M0..FILL].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
+                for (v, offset) in v[O_0..R0].iter_mut().zip(o.into_iter().chain([out])) {
+                    *v = ctx.g_at(offset);
+                }
                 v[FLAG_WORD] = F64(word);
-                let [fill_b, part_b, part_a, fill_a] = r.placed;
-                (v[FILL], v[FILL_B], v[FILL_A]) = (F64(r.fill), F64(fill_b), F64(fill_a));
-                (v[PART_B], v[PART_A]) = (F64(part_b), F64(part_a));
-                let input = verifier::keccak::input_words(&inputs[j], word, part_b, part_a);
-                v[V_INW..R0].copy_from_slice(&input.map(F64));
+                let input = verifier::keccak::run_words(&inputs[j], word);
+                v[V_INW..V_IN].copy_from_slice(&input.map(F64));
                 v[V_OUT..V_INW].copy_from_slice(&verifier::keccak::output_words(&outputs[j]).map(F64));
                 v[R0..RBC].copy_from_slice(&r.r.map(|c| ctx.g_at(c)));
                 v[RBC] = ctx.g_at(r.bytecode_read);

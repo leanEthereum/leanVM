@@ -23,7 +23,7 @@ the level-0 OOD sample call:
 | `opening_message__L{n}_L{nonce}` | `n` stream words read, absorbed and stored at `out`, then (`nonce = 1`) a grinding nonce, then the permutation; it returns that permutation's challenge (the next challenge), its proof-of-work lane (`powLane`, `challenge_lanes`), a pointer to its state and the cursor (`MeaningOpeningMessage`) |
 | `squeeze_point_from__L{n}` | the first challenge given (a message's permutation drew it), `n - 1` more (`MeaningSqueezePointFrom`) |
 
-A meaning states the function's relation exactly: its first permutation reads the five words
+A meaning states the function's relation exactly: its first permutation reads the four words
 through the pointer `fs0` (`CapAt`) and continues the sponge of them (`Fs.ofWords`), the next its
 own output run, and the returned pointer is a run of the last state (`StateAt`). Through a pointer
 naming the sponge `S` (`PtrOf`) the words are `capOf S` and the sponge `S`'s
@@ -57,7 +57,7 @@ theorem Fs.Sim.omState {s t : Fs} (h : s.Sim t) (xs : List E) (nonce : Option E)
   | some nn => exact (h.absorbAll xs dsObserve).nonceState nn
 
 /-- **`opening_message(fs0, cursor, out, n, nonce)`**: the `n` stream words at the cursor, also
-stored at `out`, absorbed on the sponge of the five words `ws` loaded through `fs0`; with
+stored at `out`, absorbed on the sponge of the four words `ws` loaded through `fs0`; with
 `nonce = 1` the word after them is a grinding nonce, absorbed with `dsPowNonce`; then the last
 permutation, of state `omState`. It returns that state's challenge, its proof-of-work lane, a
 pointer to its run and the cursor past what it read. -/
@@ -98,7 +98,7 @@ def opening_message_SpecP (P : Program) : Prop :=
 /-! ## `squeeze_point_from` -/
 
 /-- **`squeeze_point_from(fs0, first, point, n)`**, `n ≥ 2`: the challenge `first`, which a
-permutation already drew, then `n - 1` more squeezed from the sponge of the five words loaded
+permutation already drew, then `n - 1` more squeezed from the sponge of the four words loaded
 through `fs0`, stored at `point`; it returns a pointer to the last state's run. -/
 def MeaningSqueezePointFrom (n : ℕ) (rd : Reader) : List E → List E → Prop
   | [fs0, first, point], rets =>

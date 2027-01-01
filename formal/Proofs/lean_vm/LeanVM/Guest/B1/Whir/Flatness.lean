@@ -72,7 +72,7 @@ theorem osFinalMsg_flat (c : OsCfg) (s : OsSt) : Flat (osFinalMsg c s).1 :=
   flat_append (osPtr_flat _) (flat_append (osCurS_flat _) rfl)
 
 theorem osCommit_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osCommit c lvl lv s).1 := by
-  have hp := osPad_flat s.pad (s.k + 11)
+  have hp := osPad_flat s.pad (s.k + 10)
   have hs := osStIn_flat s.run s.sp (s.k + 6)
   simp only [Flat] at hp hs
   unfold osCommit osPackTop osLanes2
@@ -91,7 +91,7 @@ theorem osRates_flat (c : OsCfg) (lvl : ℕ) (s : OsSt) : Flat (osRates c lvl s)
   simp [osRates, Flat, Stmt.flat, Stmt.isAtom, osCst, osCp, osMul, hp]
 
 theorem osLam_flat (s : OsSt) : Flat (osLam s).1 := by
-  have hp := osPad_flat s.pad (s.k + 5)
+  have hp := osPad_flat s.pad (s.k + 4)
   have hs := osStIn_flat s.run s.sp s.k
   simp only [Flat] at hp hs
   simp [osLam, Flat, Stmt.flat, hp, hs, osPerm, permA]

@@ -27,7 +27,7 @@ end
 public section
 
 variable [Labels] {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
-  {m orig st : MachineData} {gamma value : EW} {b : BitVec 64} {xs : Array EW}
+  {m orig st : MachineData} {r : Nat} {gamma value : EW} {b : BitVec 64} {xs : Array EW}
 
 omit [Labels] in
 theorem External.sub {n o k : Nat} (h : External m b n) (hle : o + k ≤ n) :
@@ -35,7 +35,7 @@ theorem External.sub {n o k : Nat} (h : External m b n) (hle : o + k ≤ n) :
 
 omit [Labels] in
 theorem External.keep {o : Nat} {n : Nat} {bs : List UInt8}
-    (h : External m b n) (hS : StackOk m N) (hs : State m orig gamma value st)
+    (h : External m b n) (hS : StackOk m N) (hs : State m orig gamma value r st)
     (hle : o + bs.length ≤ n) (hat : NativeRustcVm.BytesAt orig.dmem (off b o) bs) :
     NativeRustcVm.BytesAt st.dmem (off b o) bs := by
   refine NativeRustcVm.BytesAt.of_sameOutside hat hs.same fun i hi hq ↦ ?_
@@ -45,7 +45,7 @@ theorem External.keep {o : Nat} {n : Nat} {bs : List UInt8}
 
 omit [Labels] in
 theorem Source.args {p len : UInt64} {n : Nat} (h : Source m orig b xs)
-    (hS : StackOk m N) (hs : State m orig gamma value st) (hle : F + n ≤ N)
+    (hS : StackOk m N) (hs : State m orig gamma value r st) (hle : F + n ≤ N)
     (hp : p.toBitVec = b) (hn : len.toNat = xs.size) : SliceOk st p len n ∧ slice st p len = xs := by
   have hat : EWsAt st.dmem b xs.toList := by
     have he : off b 0 = b := NativeRustcVm.addr_add_zero _
@@ -128,7 +128,7 @@ theorem instance_source (h : KeccakOpenPre a s inst first claim iw m) (hb : Body
   change EWsAt m.dmem (off m.regs.X1.toBitVec 0) inst.toList
   rwa [he]
 
-theorem Opening.keep (h : KeccakOpenPre a s inst first claim iw m) (hs : State m orig gamma value st)
+theorem Opening.keep (h : KeccakOpenPre a s inst first claim iw m) (hs : State m orig gamma value r st)
     {t : TState} {p sl : Array EW} (ha : Opening a m t p sl orig) : Opening a m t p sl st := by
   let ht : External m (tA m) tstateBytes := ⟨Areas.ok (r := ⟨tA m, tstateBytes⟩) (pre_areas h) (.inl mem_ts),
     Areas.apart_stack (w := ⟨tA m, tstateBytes⟩) (pre_areas h) mem_ts⟩

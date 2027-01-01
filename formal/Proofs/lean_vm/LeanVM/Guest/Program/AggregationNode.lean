@@ -193,7 +193,7 @@ guest_fn main : Unit := do
   dupSlots lxTable nLxG nXdupG
   dupSlots leanSphincsTable nLeanSphincsG nSdupG
   dupSlots pcTable nPcG nPdupG
-  -- ---- coverage ---- Every one of the n_total slots is marked exactly once. A covered claim takes SLOT_CELLS cells of its region at an offset its writer chooses: five claim cells, their top limbs zero (a KECCAK reads them or wrote their values, or the raw check's limbs in K make them, or the writer sets them to zero), then the mark (1 + Y^2) g^i, its top limb nonzero. Two of them at offsets less than SLOT_CELLS apart would put one's mark on the other's claim cell, and at one offset two different marks in one cell (each writer's marks lie in its own range of counts, and a gap-walked child list never revisits a slot): write-once memory rejects both, so they are disjoint. Each lies inside its own region, which holds as many as it has slots, and the count below says that they are n_total: they tile the three regions, one on every slot. So every declared claim is covered by a direct check of its own kind or by a verified child.
+  -- ---- coverage ---- Every one of the n_total slots is marked exactly once. A covered claim takes SLOT_CELLS cells of its region at an offset its writer chooses: five claim cells, their top limbs zero (a KECCAK reads them, or the raw check's limbs in K make them, or the writer sets them to zero), then the mark (1 + Y^2) g^i, its top limb nonzero. Two of them at offsets less than SLOT_CELLS apart would put one's mark on the other's claim cell, and at one offset two different marks in one cell (each writer's marks lie in its own range of counts, and a gap-walked child list never revisits a slot): write-once memory rejects both, so they are disjoint. Each lies inside its own region, which holds as many as it has slots, and the count below says that they are n_total: they tile the three regions, one on every slot. So every declared claim is covered by a direct check of its own kind or by a verified child.
   let lxLastG ← val (lxTableSize / GEN ^ SLOT_CELLS)  -- a region's last slot's offset
   let leanSphincsLastG ← val (leanSphincsTableSize / GEN ^ SLOT_CELLS)
   let pcLastG ← val (pcTableSize / GEN ^ SLOT_CELLS)
@@ -236,11 +236,11 @@ guest_fn main : Unit := do
   let ownDa ← val (daDigests * nChildrenG ^ 2)
   vm_if nDirectDaG == GEN then
     let (root0, root1, root2, z) ← daVerify.call tabs
-    -- The root read from lane 1, then the challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`); then Keccak-256's padding.
+    -- The root as output layout 1 writes it, then the challenge as its three limbs and a zero lane: z less its top limb, then that limb (`top_limb`); then Keccak-256's padding.
     let zTop ← topLimb z
     let zLow ← val (z + Y_SQ * zTop)
     let digest ← B.stackBuf 2
-    keccak_row [root0, root1, root2, zLow, zTop, 1, 0, 0, LEAN_PCS_CLOSE_HI] digest (odd := 1) (two := 1)
+    keccak_row [root0, root1, root2, zLow, zTop, 1, 0, 0, LEAN_PCS_CLOSE_HI] digest (input := 1) (output := 7)
     ownDa[GEN ^ 0] := digest[0]
     ownDa[GEN ^ 1] := digest[1]
   else

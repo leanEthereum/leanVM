@@ -7,6 +7,9 @@ __pycache__/
 *.tex.tex
 # The guest the Lean back end compiles, which crates/aggregation/build.rs writes or downloads.
 /guest/compiled.txt*
+# The lock files `cargo metadata` writes beside the tier crates, which are outside the workspace
+# (`cargo machete --with-metadata`).
+/crates/tiers/*/*/Cargo.lock
 
 # formal/
 # Lake builds and dependencies, in every project

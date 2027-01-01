@@ -23,6 +23,7 @@ namespace NativeRustcVmX64.Layout.FormBufAddTerm
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.FormBufAddTerm
 open NativeRustcVmX64.Transcript (after after_eq exec_after EpiOk MidOk ProOk)
+open NativeRustcVm.Layout (formCap)
 
 @[expose] public section
 
@@ -81,8 +82,8 @@ sym_block run_b16 := exec b16 regsS
 @[expose] public def Quiet (S : SState) : Prop := MidOk 58 0 slots S = true ∧ S.mem = []
 
 public theorem b0_facts : keeps entryS (after b0 entryS) = true ∧ (after b0 entryS).mem = [] ∧
-    (after b0 entryS).flags.cf = some (.cmp .ult .W64 nS (.lit 247)) ∧
-    (after b0 entryS).flags.zf = some (.cmp .eq .W64 nS (.lit 247)) := by
+    (after b0 entryS).flags.cf = some (.cmp .ult .W64 nS (.lit lit% formCap)) ∧
+    (after b0 entryS).flags.zf = some (.cmp .eq .W64 nS (.lit lit% formCap)) := by
   decide +kernel
 
 public theorem b1_facts : ProOk 58 0 slots (after b1 (after b0 entryS)) = true ∧
@@ -160,7 +161,7 @@ public theorem b11_facts : MidOk 58 0 slots (after b11 foundS) = true ∧
 
 public theorem b12_facts : Quiet (after b12 regsS) ∧
     Arrays.keepsRegs regsS (after b12 regsS) keepL ∧
-    (after b12 regsS).flags.zf = some (.cmp .eq .W64 (.reg .rax) (.lit 247)) := by
+    (after b12 regsS).flags.zf = some (.cmp .eq .W64 (.reg .rax) (.lit lit% formCap)) := by
   unfold Quiet; decide +kernel
 
 public theorem b13_facts : Quiet (after b13 regsS) ∧ (after b13 regsS).reg .rax = some (.lit 0) := by

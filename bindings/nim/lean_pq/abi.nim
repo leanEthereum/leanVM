@@ -100,6 +100,7 @@ type
   LpqSphincsSecretKey* {.importc: "lpq_sphincs_secret_key", header: lpqHeader,
     incompleteStruct.} = object
   LpqAggregate* {.importc: "lpq_aggregate", header: lpqHeader, incompleteStruct.} = object
+  LpqBlobMatrix* {.importc: "lpq_blob_matrix", header: lpqHeader, incompleteStruct.} = object
   LpqVrfKey* {.importc: "lpq_vrf_key", header: lpqHeader, incompleteStruct.} = object
   LpqLeanpcsCommitted* {.importc: "lpq_leanpcs_committed", header: lpqHeader, incompleteStruct.} = object
 
@@ -112,16 +113,21 @@ const
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
-proc lpqAbi7() {.importc: "lpq_abi_7", header: lpqHeader.}
+proc lpqAbi9() {.importc: "lpq_abi_9", header: lpqHeader.}
   ## The ABI revision marker: a library of another revision fails to link here.
-lpqAbi7()
+lpqAbi9()
 
 let
   lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
+  lpqMinLogInvRate* {.importc: "LPQ_MIN_LOG_INV_RATE", header: lpqHeader.}: cint
+  lpqMaxLogInvRate* {.importc: "LPQ_MAX_LOG_INV_RATE", header: lpqHeader.}: cint
   lpqLeanpcsMinVariables* {.importc: "LPQ_LEANPCS_MIN_VARIABLES", header: lpqHeader.}: cint
   lpqLeanpcsMaxVariables* {.importc: "LPQ_LEANPCS_MAX_VARIABLES", header: lpqHeader.}: cint
   lpqLeanpcsMaxClaimsPerStatement* {.importc: "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
     header: lpqHeader.}: cint
+  lpqBlobLen* {.importc: "LPQ_BLOB_LEN", header: lpqHeader.}: cint
+  lpqMaxBlobs* {.importc: "LPQ_MAX_BLOBS", header: lpqHeader.}: cint
+  lpqDaCommitmentLen* {.importc: "LPQ_DA_COMMITMENT_LEN", header: lpqHeader.}: cint
 
 proc lpqSetup*(threads: csize_t): int32 {.importc: "lpq_setup", header: lpqHeader.}
 proc lpqSetLowMemory*(on: int32) {.importc: "lpq_set_low_memory", header: lpqHeader.}
@@ -189,6 +195,8 @@ proc lpqAggregateCreate*(
   xmss: ptr byte, xmssCount: csize_t,
   sphincs: ptr byte, sphincsCount: csize_t,
   leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
+  blobs: ptr LpqBlobMatrix,
+  logInvRate: uint32,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create", header: lpqHeader.}
 proc lpqAggregateCreateOnly*(
@@ -199,6 +207,9 @@ proc lpqAggregateCreateOnly*(
   sphincsClaims: ptr byte, sphincsClaimCount: csize_t,
   leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
   leanpcsStatements: ptr byte, leanpcsStatementCount: csize_t,
+  blobs: ptr LpqBlobMatrix,
+  daCommitment: ptr byte, daCommitmentLen: csize_t,
+  logInvRate: uint32,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create_only", header: lpqHeader.}
 proc lpqAggregateFromBytes*(
@@ -206,6 +217,7 @@ proc lpqAggregateFromBytes*(
   xmssClaims: ptr byte, xmssCount: csize_t,
   sphincsClaims: ptr byte, sphincsCount: csize_t,
   leanpcsStatements: ptr byte, leanpcsStatementCount: csize_t,
+  daCommitment: ptr byte, daCommitmentLen: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_from_bytes", header: lpqHeader.}
 proc lpqAggregateToBytes*(aggregate: ptr LpqAggregate, output: ptr LpqBuffer): int32 {.
@@ -216,8 +228,18 @@ proc lpqAggregateSphincsClaims*(aggregate: ptr LpqAggregate, output: ptr LpqBuff
   importc: "lpq_aggregate_sphincs_claims", header: lpqHeader.}
 proc lpqAggregateLeanpcsStatements*(aggregate: ptr LpqAggregate, output: ptr LpqBuffer): int32 {.
   importc: "lpq_aggregate_leanpcs_statements", header: lpqHeader.}
+proc lpqAggregateDaCommitment*(aggregate: ptr LpqAggregate, output: ptr LpqBuffer): int32 {.
+  importc: "lpq_aggregate_da_commitment", header: lpqHeader.}
 proc lpqAggregateDestroy*(aggregate: ptr LpqAggregate) {.
   importc: "lpq_aggregate_destroy", header: lpqHeader.}
+
+proc lpqBlobMatrixCreate*(
+  blobs: ptr byte, blobCount: csize_t, output: ptr ptr LpqBlobMatrix): int32 {.
+  importc: "lpq_blob_matrix_create", header: lpqHeader.}
+proc lpqBlobMatrixCommitment*(blobs: ptr LpqBlobMatrix, output: ptr LpqBuffer): int32 {.
+  importc: "lpq_blob_matrix_commitment", header: lpqHeader.}
+proc lpqBlobMatrixDestroy*(blobs: ptr LpqBlobMatrix) {.
+  importc: "lpq_blob_matrix_destroy", header: lpqHeader.}
 
 # `words` is `const uint64_t *`, which Nim's `ptr uint64` does not convert to in C on every target.
 proc lpqLeanpcsCommit*(

@@ -451,7 +451,7 @@ def finalKidsG (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : F
        treeShapeArgs n (levelCount n - 1)
      Lin := fun l ↦ levelTreeL cert H.Q n (levelCount n - 1) loop H.alphas H.openings sqE ptE
        (finalQueriesAt fp) (l.getD 2 0)
-     Out := fun _ ↦ Returns (digestOdd H.root) },
+     Out := fun _ ↦ Returns (digestCells1 H.root) },
    { f := (finalKidNames n).getD 4 0, taken := true
      args := fun _ ↦ [ptr (finalQueriesAt fp), ptr (finalMsgAt fp),
        gen ^ levelQueries n (levelCount n - 1)]
@@ -571,7 +571,7 @@ theorem finalOuts
       (o2.1 = [levelPosLast cert n (levelCount n - 1) loop p2
           (ptr (q1 (q0 p0) (finalMsgAt fp) p1))] ∧
         o2.2 = levelPosRuns cert H.Q n (levelCount n - 1) loop p2) ∧
-      (o3.1 = digestOdd H.root ∧ o3.2 = []) ∧ (o4.1 = [0] ∧ o4.2 = []) ∧
+      (o3.1 = digestCells1 H.root ∧ o3.2 = []) ∧ (o4.1 = [0] ∧ o4.2 = []) ∧
       (o5.1 = [H.claimF, multilinearEval H.fold H.tail] ∧ o5.2 = []) := by
   obtain ⟨h0, h1, h2, h3, h4, h5, -⟩ := ho
   exact ⟨h0 rfl, h1 rfl, h2 rfl, h3 rfl, h4 rfl, h5 rfl⟩

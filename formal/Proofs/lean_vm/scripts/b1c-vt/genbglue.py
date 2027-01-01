@@ -1,8 +1,8 @@
 # usage: python3 -I genbglue.py > ../../LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
-# verify_tables' bus sides outside the selectors (statements 809 ..< 2288 of the guest): one
-# lemma per slice, the statements beyond evaluation by kind (reads of the cursor, fp_w, claim_pool,
-# block_index_mle and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls) and the KECCAKs'
-# cells' top limbs taken as hypotheses.
+# verify_tables' bus sides outside the selectors: one lemma per slice, `vtB_glue0` on, and `vtBCuts`, the lengths of the
+# slices and of the selectors' windows between them, in order. In a slice, the statements beyond evaluation go by kind:
+# the reads of the cursor, fp_w, claim_pool, block_index_mle and gkr_leaves, and the KECCAKs; the others (stores,
+# dispatches, calls), the KECCAKs' rate cells' top limbs and the state their capacity cells hold are hypotheses.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vtflat
@@ -66,7 +66,7 @@ def auto(s):
         return v[1] < v[0] and v[2] < v[0]
     return False
 out = []
-for a, b in SLICES:
+for n, (a, b) in enumerate(SLICES):
     rest = []; proofs = []; specials = []; khyps = []; used = set()
     for k in range(a, b):
         s = top[k]
@@ -85,24 +85,21 @@ for a, b in SLICES:
             used.add(nm)
             continue
         if s.startswith('.atom (.keccak '):
-            # a Fiat-Shamir permutation: thirteen words, then the zero slots `z, z+1, z, z+1`, each a constant `0`
-            ins = re.findall(r'\.n (\d+)', s[:s.index('] [')])
-            z = int(ins[13])
-            assert [int(x) for x in ins[13:]] == [z, z + 1, z, z + 1], (k, s)
-            zc = [j for j in range(k) for v in (z, z + 1) if top[j] == f'.atom (.const (.n {v}) (word 0 0))']
-            assert len(zc) == 2, (k, zc)
-            i13 = ', '.join(f'.n {x}' for x in ins[:13])
-            proofs.append(f'vtB_keccakAt (ins := [{i13}]) (z := {z}) hl {k} (by decide +kernel) rfl rfl '
-                          f'⟨(vt_constAt hl {zc[0]} (by decide +kernel)).trans word_zero, (vt_constAt hl {zc[1]} (by decide +kernel)).trans word_zero⟩ '
-                          f'hk{k}')
-            khyps.append((k, i13))
+            # a Fiat-Shamir permutation: a state's words
+            ins = [f'.n {x}' for x in re.findall(r'\.n (\d+)', s[:s.index('] [')])]
+            assert len(ins) == const('KECCAK_STATE'), (k, s)
+            rate, cap = ', '.join(ins[:8]), ', '.join(ins[8:])
+            proofs.append(f'vtB_keccakAt (rate := [{rate}]) (cap := [{cap}]) hl {k} (by decide +kernel) rfl rfl hr{k} hc{k}')
+            khyps.append((k, rate, cap))
             continue
         specials.append(k)
         proofs.append(f'h{k}')
-    name = f'vtB_glue_{a}'
+    name = f'vtB_glue{n}'
     hyps = ''.join(f'\n    (h{k} : VSH (coreProgram.Rel rd) rd (vtσ rd wo args) ({top[k]}))' for k in specials)
-    # a permutation's cells are `KECCAK` cells, their top limbs zero (`vtB_keccakAt`)
-    hyps += ''.join(f'\n    (hk{k} : ∀ v ∈ [{i13}], (vtσ rd wo args v).limb 2 = 0)' for k, i13 in khyps)
+    # a permutation's rate cells are `KECCAK` cells, their top limbs zero, its capacity cells a state's
+    # (`vtB_keccakAt`)
+    hyps += ''.join(f'\n    (hr{k} : ∀ v ∈ [{rate}], (vtσ rd wo args v).limb 2 = 0) {{S{k} : KeccakState}}'
+                    f'\n    (hc{k} : [{cap}].map (vtσ rd wo args) = capOf S{k})' for k, rate, cap in khyps)
     restl = ',\n    '.join(rest)
     if rest:
         # each statement's proof in turn (`List.forall_mem_cons`), not a case split on the list's
@@ -139,13 +136,21 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
 
 @[expose] public section
+''')
+cuts = []
+for i, (a, b) in enumerate(SLICES):
+    if i and SLICES[i - 1][1] < a: cuts.append(a - SLICES[i - 1][1])
+    cuts.append(b - a)
+print(f'''/-- The bus sides' slices' lengths, in order: `vtB_glue0`, a framework block's selector and so on; the push
+sides' table blocks' selectors are one slice, the count side's another. -/
+def vtBCuts : List ℕ := {cuts}
 
 section
-variable {rd : Reader} {wo : ℕ → E} {args : List E}
+variable {{rd : Reader}} {{wo : ℕ → E}} {{args : List E}}
 ''')
 print('\n'.join(out))
 print('''end

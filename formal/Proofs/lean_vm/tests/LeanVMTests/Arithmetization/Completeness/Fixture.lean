@@ -6,7 +6,7 @@ import Security.LeanVmSoundness
 # Test fixture: a jump to the sentinel on a sum-free image
 
 A program of `2^11` slots whose first instruction is `JUMP [g^2, g^2, g^3]` to the sentinel, and
-every other slot a `SET_CONSTANT` (`jumpProg`), and a valid execution of it, one step on an image
+every other slot a `SET` (`jumpProg`), and a valid execution of it, one step on an image
 whose five words are linearly independent over `GF(2)`, so that no `XOR` executes on it at any
 registers or operands (`badImage_no_xor`). The image holds the public words `y` and `x·y`, the
 `JUMP` operand cells `(d, d)` and `1`, and `x²·y` everywhere else. Its witness has an empty `XOR`
@@ -32,9 +32,9 @@ theorem executeWith_xor_of_reads {read : K → Option E} {r : Registers K} {oA o
     executeWith read r (.xor oA oB oC) = some r.next := by
   simp [executeWith, hA, hB, hC, h]
 
-/-- `SET_CONSTANT` executes to the fall-through when its cell holds its immediate. -/
+/-- `SET` executes to the fall-through when its cell holds its immediate. -/
 theorem executeWith_set_of_read {read : K → Option E} {r : Registers K} {o : K} {k : E}
-    (h : read (r.fp * o) = some k) : executeWith read r (.setConstant o k) = some r.next := by
+    (h : read (r.fp * o) = some k) : executeWith read r (.set o k) = some r.next := by
   simp [executeWith, h]
 
 /-- A `JUMP` whose three cells hold words of `K`, the condition nonzero, goes to the destination
@@ -233,11 +233,11 @@ theorem bad_valid (prog : LeanIsaProgram) (hL : prog.logSize = 11)
 
 /-! ## The program -/
 
-/-- `JUMP [g^2, g^2, g^3]` in slot `0`, `SET_CONSTANT [g^0] 0` in every other slot, the sentinel
+/-- `JUMP [g^2, g^2, g^3]` in slot `0`, `SET [g^0] 0` in every other slot, the sentinel
 included. -/
 def jumpProg : LeanIsaProgram :=
   ⟨11, by decide, fun i ↦
-    if (i : ℕ) = 0 then .jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3) else .setConstant (addressOfIndex 0) 0⟩
+    if (i : ℕ) = 0 then .jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3) else .set (addressOfIndex 0) 0⟩
 
 /-- Its first slot is the `JUMP`. -/
 theorem jumpProg_fetch_one : jumpProg.fetch 1 = some (.jump (addressOfIndex 2) (addressOfIndex 2)

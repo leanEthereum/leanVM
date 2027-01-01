@@ -19,11 +19,11 @@ import Mathlib.Tactic.IntervalCases
 # Soundness of the memory channel
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `b41c196b`. Specification
-Lemma 6.3, Theorem 6.4 and Corollary 6.5 (`doc/leanvm/body/06-bus-interactions.tex`, §6.2 to
-§6.3) for the memory pair, as `mem_channel_sound`: the guarantee of the memory pull
+Lemma `lem:invcnt`, Theorem `thm:omc` and Corollary `cor:addrrange` (`doc/leanvm/body/03-m3-model.tex`, §sec:lookup to
+§sec:memchan) for the memory pair, as `mem_channel_sound`: the guarantee of the memory pull
 (`MemPull.Guarantees`, `Arithmetization.Channels`) for every memory pull of a witness of the
 constraint statement `SatisfiedBy` of multiplicity `1`: every memory pull but the cancelled
-gated pulls of `KECCAK` output cells (leanVM main `40f877dc`, `memory_coords_if`). It
+gated pulls of a `KECCAK`'s writes (`memReadIf`). It
 serves `constraintSoundness`.
 
 **The argument.** A memory message `(addr, count, v)` is read as the triple of its address, count
@@ -38,7 +38,7 @@ pushes `(a, g·c, v)`, a read; at flag `0` it pulls and pushes the one tuple `(a
 `perm_cancel_mid` drops from both sides (`mem_triples_perm`). The counts of the reads are nonzero
 (`CountsNonzero`, which covers every memory pull of the six tables; the verifier's are `1`),
 there are fewer than
-`2^64 - 1` reads (`opReads_length_lt`, from `Caps`: at most twenty-six reads per row, `2^30` rows
+`2^64 - 1` reads (`opReads_length_lt`, from `Caps`: at most twenty-four reads per row, `2^30` rows
 per table, six tables), and each finalize has a seed's key. So `lookup_sound` makes every read's
 key, its address and limbs, a seed's: `(g^i, m_i)`, which is a correct read of word `i`
 (`MemoryImage.read_gpow`, as `κ ≤ 30`). A pull of multiplicity `1` is a read or a finalize
@@ -47,7 +47,7 @@ image hold the public input's words at `g^0` and `g^1` (`input_reads_sound`).
 
 ## Wrong readings excluded
 
-* The finalize counts are not checked by the verifier (§6.2 "Nothing checks the finalize counts")
+* The finalize counts are not checked by the verifier (§sec:lookup "Nothing checks the finalize counts")
   and are not used: a finalize pull is a correct read by its key alone.
 * The guarantee is about the limbs, not the word: two limb triples naming the same word of `E`
   would be different keys, and the seed's limbs are the image's (`limbsOf`).
@@ -318,7 +318,7 @@ theorem mem_pull_of_mult (h : SatisfiedByB prog input w) {f : Air.Flat.Table K �
           (by simp [MemPull, BytecodePush])] at hchan
         exact absurd hchan (List.not_mem_nil)
 
-/-- **Soundness of the memory channel** (specification Lemma 6.3, Theorem 6.4, Corollary 6.5):
+/-- **Soundness of the memory channel** (specification Lemma `lem:invcnt`, Theorem `thm:omc`, Corollary `cor:addrrange`):
 with nonzero counts and fewer than `2^64 - 1` reads, balance of the memory pair makes every memory
 pull of multiplicity `1`, the one whose guarantee a soundness proof assumes, a correct read of
 the image the data names. A gated pull of a `KECCAK` output cell its bytecode does not request has

@@ -4,7 +4,7 @@ public import NativeVm.Model.Transcript
 public import Spec.Verifier.Layout
 
 /-!
-# Phase 1: the announced sizes and the layout
+# The announced sizes and the layout
 
 Models `readAnnouncedSizes` and `buildLayout` (`Spec/Verifier/Lib.lean`,
 `Spec/Verifier/Layout.lean`, `layout.rs`).
@@ -16,8 +16,7 @@ stack's log-size and the lanes its commitment encodes, and the tables' log-heigh
 itself is the program's (`Program`), which only the last check reads.
 
 The instruction tables are fixed data: `tablesW` is the statement's `tables` with every form's
-coefficients as lanes (`FormW.ofForm`), its flushes, count columns and padding row.
-`keccakSlotTable` tabulates `keccakSlot` over the global columns. A form
+coefficients as lanes (`FormW.ofForm`), its flushes, count columns and padding row. A form
 (`FormW`) is the statement's `Form`: its terms in insertion order, each a monomial (sorted column
 indices) and a coefficient.
 -/
@@ -90,9 +89,6 @@ def nTables : Nat := tablesW.size
 
 /-- The global columns: the framework's, then every table's. -/
 def columnCount : Nat := globalColumnCount + tableWidths.sum
-
-/-- `keccakSlot`, tabulated over the global columns. -/
-def keccakSlotTable : Array (Option Nat) := (Array.range columnCount).map keccakSlot
 
 /-- Whether a global column is a `KECCAK` virtual column, tabulated. -/
 def keccakVirtualTable : Array Bool :=
@@ -180,24 +176,19 @@ def columnKappas (logMemory logBytecode : Nat) (heights : Array Nat) : Array Nat
     heights.getD opKeccak 0 + qkeccakSlotBits] ++
     tablesW.flatMap fun t ↦ Array.replicate t.width (heights.getD t.opcode 0)
 
-/-- `placementsOf`: the committed columns stacked, a column with a `q_keccak` slot inside
-`q_keccak`'s block, a virtual column nowhere; the stack's log-size, and the level-0 lanes its
-commitment encodes (`committedLanes`): lane `l` holds the words from `l·2^(stackLog − initialFold)`,
-and the lanes past the placed words are zero. -/
+/-- `placementsOf`: the committed columns stacked, a virtual column nowhere; the stack's
+log-size, and the level-0 lanes its commitment encodes (`committedLanes`): lane `l` holds the words
+from `l·2^(stackLog − initialFold)`, and the lanes past the placed words are zero. -/
 def placementsOf (kappas : Array Nat) : Array (Option Placement) × Nat × Nat :=
-  let slotOf := fun c ↦ (keccakSlotTable[c]?).getD none
-  let blockCols := (Array.range kappas.size).filter fun c ↦ (slotOf c).isNone && !isVirtualColumn c
+  let blockCols := (Array.range kappas.size).filter fun c ↦ !isVirtualColumn c
   let blockSizes := blockCols.map (kappas.getD · 0)
   let (blockOffsets, totalLog) := stackOffsets blockSizes
   let offsets := (blockCols.zip blockOffsets).foldl (fun (acc : Array Nat) (c, o) ↦ acc.set! c o)
     (Array.replicate kappas.size 0)
   let offsetOf := fun c ↦ offsets.getD c 0
   let placements := kappas.zipIdx.map fun (kappa, column) ↦
-    match slotOf column with
-    | some slot =>
-      some ({ variableCount := kappa, index := offsetOf qkeccak + slot * 2 ^ kappa } : Placement)
-    | none =>
-      if isVirtualColumn column then none else some { variableCount := kappa, index := offsetOf column }
+    if isVirtualColumn column then none
+    else some ({ variableCount := kappa, index := offsetOf column } : Placement)
   let stackLog := max LeanVM.Parameters.Whir.minLogStack totalLog
   let placed := blockSizes.foldl (fun placed kappa ↦ placed + 2 ^ kappa) 0
   let shift := stackLog - LeanVM.Parameters.Whir.initialFold
@@ -224,7 +215,7 @@ def buildLayout (bytecodeLen logMemory : Nat) (tableRows : Array Nat) : Option L
       some ⟨logMemory, logBytecode, push, pull, count, placements, stackLog, stackLanes, heights⟩
     else none
 
-/-- **Phase 1** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
+/-- **The announced sizes** (`readAnnouncedSizes`): the memory log-size, the tables' row counts and the WHIR
 rate exponent, each a scalar in `K`, checked; the layout and the rate exponent. -/
 def readAnnouncedSizes (bytecodeLen : Nat) : VM (LayoutW × Nat) := do
   let announced ← readScalars (2 + nTables)

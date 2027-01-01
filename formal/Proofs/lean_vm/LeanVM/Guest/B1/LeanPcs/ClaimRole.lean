@@ -136,7 +136,7 @@ theorem claimOutCells_eq (claim : LeanPcs.Claim) {h01 h23 h45 s01 s23 s45 : E}
     claimOutCells (rootNats claim.commitment.root) claim.value h01 h23 h45 s01 s23 s45 =
       (claimRecOf claim).cells := by
   obtain ⟨e1, e2, e3⟩ := hm
-  simp only [digestEven, List.take_succ_cons, List.take_zero, List.cons.injEq, and_true] at e1
+  simp only [digestCells0, List.take_succ_cons, List.take_zero, List.cons.injEq, and_true] at e1
   obtain ⟨rfl, rfl⟩ := e1
   have e2' : ofK (s45.limb 0) =
       E.ofLimbs (K.ofLane (shake256_320 claim.encode)[4]) 0 0 := by

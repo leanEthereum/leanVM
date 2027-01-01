@@ -23,16 +23,16 @@ import Mathlib.Tactic.IntervalCases
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `b41c196b`.
 
 **The tuples.** Every bus tuple is sixteen `K` slots: a domain separator, then the
-interaction's coordinates, then zeros (specification §5.1,
-`doc/leanvm/body/05-arithmetization.tex`; `crates/lean_vm_core/src/tables.rs`,
+interaction's coordinates, then zeros (specification §sec:m3,
+`doc/leanvm/body/03-m3-model.tex`; `crates/lean_vm_core/src/tables.rs`,
 `SEP_STATE`, `SEP_MEM`, `SEP_BYTECODE`). The three interactions and their coordinate orders:
 
-* state, separator `g^0`: `(pc, fp)` (§6.1, `06-bus-interactions.tex`; `tables.rs`);
+* state, separator `g^0`: `(pc, fp)` (§sec:state, `04-leanvm-arithmetization.tex`; `tables.rs`);
 * memory, separator `g^1`: `(addr, count, v₀, v₁, v₂)`, a read of the word `v` at `addr` with
-  count `count` (§6.2 "Tuple and columns" and "Flush rules", and §6.3;
+  count `count` (§sec:lookup "Tuple and columns" and "Flush rules", and §sec:memchan;
   `tables.rs`, three limbs);
 * bytecode, separator `g^2`: `(pc, count, opcode, op₁, …, op₁₂)`, the bytecode `entry` after the
-  address and the count, fifteen coordinates, the widest message, filling the sixteen slots (§6.4;
+  address and the count, fifteen coordinates, the widest message, filling the sixteen slots (§sec:bytecode;
   `tables.rs` at leanVM main `40f877dc`).
 
 A typed message is one such coordinate list: the state message is the register pair `Regs` of
@@ -43,10 +43,10 @@ sixteen-slot form, and `channelSep` and `channelDir` name each channel's separat
 direction as data, so that the proof system (issue #12) reads the M3 bus off these
 channels rather than transcribing the tuples again (issue #13).
 
-**The channels** (specification §6, Theorem 6.4 and Corollary 6.5). A read is
-`pull (addr, count, v)` and `push (addr, g·count, v)` (§6.2 "Flush rules"). A *gated* read
-(`memReadIf`, the Rust's `memory_coords_if`, `tables.rs` at `40f877dc`, for a `KECCAK`
-cell its flags may leave unread) pushes the counter `count + flag·count·g + flag·count` instead: in
+**The channels** (specification §sec:omc, Theorem `thm:omc` and Corollary `cor:addrrange`). A read is
+`pull (addr, count, v)` and `push (addr, g·count, v)` (§sec:lookup "Flush rules"). A *gated* read
+(`memReadIf`, `memory_if_any` of `crates/verifier/src/layout.rs`, for a word that a `KECCAK`'s
+output layout may leave unwritten) pushes the counter `count + flag·count·g + flag·count` instead: in
 characteristic two that is `g·count` at `flag = 1`, a read, and `count` at `flag = 0`, where the
 push is the pull's own tuple and the pair cancels; its pull is a `Channel.pullIf flag`, so a
 soundness proof may assume its guarantee only at `flag = 1`. The lookup theorem
@@ -57,7 +57,7 @@ channel's `Guarantees`: `MemPull` states the whole lookup fact, `MemoryImage.rea
 named by the prover data, since the image is committed and lives nowhere else; `BytecodePull`
 states only that the pulled entry decodes, through `decode`, to an instruction, a static fact
 about the tuple that names no program (the paragraph on the program below), which is all a table
-needs (`KECCAK`'s flag word must be a valid combination's) and which `Soundness.BytecodeChannel` derives
+needs (`KECCAK`'s flag word must be some flags') and which `Soundness.BytecodeChannel` derives
 from the lookup theorem together with the strong fact, that the entry is the program's at the
 pulled counter. The state pull carries no guarantee: a pulled state need not be reachable, since a
 balanced witness may hold closed walks disjoint from the run, and what the state channel yields is
@@ -94,12 +94,12 @@ their three limbs, and the derived data is well shaped (`Caps.well_shaped`,
 `SatisfiedBy.seed_rows`).
 
 **The program is public and the channels are program-free.** leanVM's bytecode is "public,
-i.e. not committed, the verifier can evaluate it directly" (§6.4, `06-bus-interactions.tex`):
+i.e. not committed, the verifier can evaluate it directly" (§sec:bytecode, `04-leanvm-arithmetization.tex`):
 the eight entry columns ride the bytecode seed and finalize blocks as `Coord::Public`
 (`cpu/layout.rs`; `leaf.rs`), and every opcode table's read
 is its own constant opcode and its own operand columns, `[Const(BC), Col(pc), Col(count),
 Const(opcode), operands…]` (`tables.rs`): no table knows the program, and what binds a
-row's operands to the program is the bus, Theorem 6.4 applied to the bytecode pair. The Lean
+row's operands to the program is the bus, Theorem `thm:omc` applied to the bytecode pair. The Lean
 follows that division of labour. The program is not prover data: Clean's `ProverData` is a
 field of the witness, so a guarantee stated over a program read off it would be about a program
 the prover chose. Nor is it a parameter of the channels
@@ -108,7 +108,7 @@ fixed for all programs. It enters through the verifier only, as leanVM's does: t
 block's fixed columns `bytecodeComponent prog`, whose rows are `bytecodeRowOf prog` with only the
 finalize counts free, and the verifier's sentinel counter `leanIsaVerifier prog`
 (`Arithmetization.Boundary`), as the verifier forms "the program's whole share of the two bytecode
-blocks" itself (§8.6, Bus 4).
+blocks" itself (§sec:e2e-unrolled, Bus 4).
 
 ## Wrong readings excluded
 
@@ -126,7 +126,7 @@ blocks" itself (§8.6, Bus 4).
   `imageOf` (a three-row store yields a one-bit image, tests) and is not `WellShapedData`; the
   empty store is not either, since its image still has one word.
 * The bytecode guarantee is not `True`: `KECCAK`'s gates are defined at a flag word that is
-  no valid combination's (`tables.rs`), so its soundness needs the pulled entry to decode
+  no flags' (`tables.rs`), so its soundness needs the pulled entry to decode
   (`keccak_flags_of_decode`); that every entry on the bus does is a fact about the public
   program (`decode_entry` on the block's rows), and `Soundness.BytecodeChannel` derives it.
 * The bytecode guarantee names no program: neither one read off the prover data, which the
@@ -140,7 +140,7 @@ namespace LeanVM.Semantics
 /-! ## The state message -/
 
 -- The state message is the semantics' register pair: `Regs K` evaluated, `Regs (Expression K)`
--- in a row (specification §6.1). Derived in the structure's own namespace, where Clean's handler
+-- in a row (specification §sec:state). Derived in the structure's own namespace, where Clean's handler
 -- names its helpers after the structure.
 deriving instance ProvableStruct for Registers
 
@@ -153,7 +153,7 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ## Messages -/
 
 /-- The memory tuple after its separator: `(addr, count, v₀, v₁, v₂)`, a read of the word
-`v = v₀ + v₁·y + v₂·y²` at address `addr` with count `count` (specification §6.2, §6.3). -/
+`v = v₀ + v₁·y + v₂·y²` at address `addr` with count `count` (specification §sec:lookup, §sec:memchan). -/
 structure MemMsg (F : Type) where
   /-- The address, `fp · o` for an operand `o`. -/
   addr : F
@@ -164,7 +164,7 @@ structure MemMsg (F : Type) where
   deriving ProvableStruct
 
 /-- The bytecode tuple after its separator: `(pc, count, opcode, op₁, …, op₁₂)`, a read of the
-entry `(opcode, op₁, …, op₁₂)` (`entry`) at counter `pc` (specification §6.4). -/
+entry `(opcode, op₁, …, op₁₂)` (`entry`) at counter `pc` (specification §sec:bytecode). -/
 structure BytecodeMsg (F : Type) where
   /-- The program counter, the entry's address. -/
   pc : F
@@ -213,7 +213,7 @@ def StatePush : Channel K Registers where
   Guarantees _ _ := True
 
 /-- The memory pull, separator `g^1`: a pulled tuple is a correct read of the image named by
-the prover data (specification Theorem 6.4 and Corollary 6.5). -/
+the prover data (specification Theorem `thm:omc` and Corollary `cor:addrrange`). -/
 def MemPull : Channel K MemMsg where
   name := "mem.pull"
   Guarantees m data := (imageOf data).2.read m.addr = some (E.ofLimbs m.v[0] m.v[1] m.v[2])
@@ -225,9 +225,9 @@ def MemPush : Channel K MemMsg where
 
 /-- The bytecode pull, separator `g^2`: the pulled entry decodes to an instruction (`decode`). A
 static fact about the tuple alone, naming no program and reading no data: it is what the `KECCAK`
-table needs (a flag word that is no valid combination's decodes to nothing) and what every entry of the
+table needs (a flag word that is no flags' decodes to nothing) and what every entry of the
 public program satisfies (`decode_entry`). That the entry is the program's at the pulled counter
-is `Soundness.BytecodeChannel`'s, specification Theorem 6.4 on the bytecode pair from the
+is `Soundness.BytecodeChannel`'s, specification Theorem `thm:omc` on the bytecode pair from the
 block's rows (`BytecodeRowsAreTheProgram`); the module docstring says why neither a program
 read off the data nor a program parameter belongs here. -/
 def BytecodePull : Channel K BytecodeMsg where
@@ -242,14 +242,14 @@ def BytecodePush : Channel K BytecodeMsg where
 /-! ## The read gadgets -/
 
 /-- A memory read of the word `v` at `addr` with count `count`: pull `(addr, count, v)`, push
-`(addr, g·count, v)` (specification §6.2 "Flush rules"; `tables.rs`). The pull is a
+`(addr, g·count, v)` (specification §sec:lookup "Flush rules"; `tables.rs`). The pull is a
 `Channel.pull`, so that a soundness proof may assume `MemPull.Guarantees` of it. -/
 def memRead (addr count : Expression K) (v : Vector (Expression K) 3) : Circuit K Unit := do
   MemPull.pull ⟨addr, count, v⟩
   MemPush.push ⟨addr, Expression.const g * count, v⟩
 
 /-- A memory read of the word `v` at `addr` with count `count` when `flag` is `1`
-(`memory_coords_if`, `tables.rs`, and `memory_if`, `crates/verifier/src/layout.rs`):
+(`memory_if_any`, `crates/verifier/src/layout.rs`):
 pull `(addr, count, v)` and push `(addr, count + flag·count·g +
 flag·count, v)`, `g·count` at `flag = 1` and the pull's own tuple at `flag = 0`, where the pair
 cancels. The pull is a `Channel.pullIf flag`: its guarantee is assumed at `flag = 1` only. -/
@@ -257,8 +257,7 @@ def memReadIf (flag addr count : Expression K) (v : Vector (Expression K) 3) : C
   MemPull.pullIf flag ⟨addr, count, v⟩
   MemPush.push ⟨addr, count + Expression.const g * (flag * count) + flag * count, v⟩
 
-/-- The push counter of a gated read (`memReadIf`; `memory_coords_if`, `tables.rs` at
-leanVM main `40f877dc`): `count + g·(flag·count) + flag·count`, the value of `memReadIf`'s push counter, which is `g·count` at
+/-- The push counter of a gated read (`memReadIf`): `count + g·(flag·count) + flag·count`, which is `g·count` at
 `flag = 1` (`gatedCount_one`) and `count` at `flag = 0` (`gatedCount_zero`). -/
 def gatedCount (flag c : K) : K := c + g * (flag * c) + flag * c
 
@@ -272,7 +271,7 @@ theorem gatedCount_zero (c : K) : gatedCount 0 c = c := by
   simp [gatedCount]
 
 /-- A bytecode read of the entry `(opcode, op)` at counter `pc` with count `count`: pull
-`(pc, count, opcode, op)`, push `(pc, g·count, opcode, op)` (specification §6.2, §6.4;
+`(pc, count, opcode, op)`, push `(pc, g·count, opcode, op)` (specification §sec:lookup, §sec:bytecode;
 `tables.rs`). -/
 def bytecodeRead (pc count opcode : Expression K) (op : Vector (Expression K) 12) :
     Circuit K Unit := do
@@ -281,7 +280,7 @@ def bytecodeRead (pc count opcode : Expression K) (op : Vector (Expression K) 12
 
 /-! ## Bus data -/
 
-/-- The direction of a bus flush (specification §5.1 "The bus"), as a channel of a pair carries it.
+/-- The direction of a bus flush (specification §sec:m3 "The bus"), as a channel of a pair carries it.
 It agrees with Clean's `Channel.Direction` tag on every interaction of the ensemble; this one and
 `channelDir` are deleted once the pairs are merged into directed channels (issue #16). -/
 inductive Direction
@@ -295,7 +294,7 @@ def channelDir (c : RawChannel K) : Direction :=
   if c.name = StatePull.name ∨ c.name = MemPull.name ∨ c.name = BytecodePull.name then .pull
   else .push
 
-/-- The domain separator of a channel (specification §5.1 "Domain separation";
+/-- The domain separator of a channel (specification §sec:m3 "Domain separation";
 `tables.rs`): `g^0` for the state pair, `g^1` for memory, `g^2` for bytecode, and `0`,
 which is no separator, for any other channel. -/
 def channelSep (c : RawChannel K) : K :=
@@ -305,7 +304,7 @@ def channelSep (c : RawChannel K) : K :=
   else 0
 
 /-- The sixteen-slot bus tuple of a message on a channel: the channel's separator, then the
-message's elements in order, then zeros (specification §5.1, `05-arithmetization.tex`). -/
+message's elements in order, then zeros (specification §sec:m3, `03-m3-model.tex`). -/
 def busTuple (c : RawChannel K) (msg : List K) : Vector K 16 :=
   let m := fun j : ℕ ↦ msg.getD j 0
   #v[channelSep c, m 0, m 1, m 2, m 3, m 4, m 5, m 6, m 7, m 8, m 9, m 10, m 11, m 12, m 13,
@@ -313,18 +312,18 @@ def busTuple (c : RawChannel K) (msg : List K) : Vector K 16 :=
 
 /-! ## Load-bearing lemmas -/
 
-/-- A state message flattens to `[pc, fp]` (specification §6.1). -/
+/-- A state message flattens to `[pc, fp]` (specification §sec:state). -/
 theorem regs_toElements (s : Registers K) : (toElements s).toList = [s.pc, s.fp] := by
   obtain ⟨pc, fp⟩ := s
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
 
-/-- A memory message flattens to `[addr, count, v₀, v₁, v₂]` (specification §6.2). -/
+/-- A memory message flattens to `[addr, count, v₀, v₁, v₂]` (specification §sec:lookup). -/
 theorem memMsg_toElements (m : MemMsg K) :
     (toElements m).toList = [m.addr, m.count] ++ m.v.toList := by
   obtain ⟨addr, count, v⟩ := m
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
 
-/-- A bytecode message flattens to `[pc, count, opcode, op₁, …, op₁₂]` (specification §6.4). -/
+/-- A bytecode message flattens to `[pc, count, opcode, op₁, …, op₁₂]` (specification §sec:bytecode). -/
 theorem bytecodeMsg_toElements (b : BytecodeMsg K) :
     (toElements b).toList = [b.pc, b.count, b.opcode] ++ b.op.toList := by
   obtain ⟨pc, count, opcode, op⟩ := b

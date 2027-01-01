@@ -85,7 +85,7 @@ theorem lean_pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : �
         RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
       (∀ fp, ∀ t < 256, ∃ j, tabs.limb 0 * addressOfIndex t = addressOfIndex j ∧
         RegionL (Lin fp) j) →
-      (∀ fp, ∀ o, 8 ≤ o → o < 13 → ∃ j, t0.limb 0 * addressOfIndex o = addressOfIndex j ∧
+      (∀ fp, ∀ o, 8 ≤ o → o < 12 → ∃ j, t0.limb 0 * addressOfIndex o = addressOfIndex j ∧
         RegionL (Lin fp) j) →
       (∀ fp rd, LowDef 16 rd → MemL rd (Lin fp) → PtrAt rd t0 S0 ∧
         LpMem cert (levelSqueezes n i) (levelDepth n i) (levelCapDepth n i)
@@ -251,7 +251,7 @@ theorem ood_exactOk : ∀ a ∈ oodArms, ExactOk a := by
 /-- Where `squeeze_point_from__L{mu}`, entered at `fp`, leaves the sponge after its squeezes: the
 run of its last permutation, in its frame. -/
 def spfRunAt (cert : FnId → V → ℕ) (mu fp : ℕ) : ℕ :=
-  fp + cert (spfName mu) (.n (16 * (mu - 2) + 13))
+  fp + cert (spfName mu) (.n (15 * (mu - 2) + 11))
 
 /-- **The out-of-domain point's arm, placed**, at `mu` variables left, within a bound `v` of its
 leaf that is at least its frame: through the run of `S` at `t`, the point at `p` holding `z` and

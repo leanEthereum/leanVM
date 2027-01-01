@@ -11,6 +11,7 @@ import LeanVM.Guest.B1.KeccakGkr.FsComplete
 public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.Digest.PairComplete
+import Mathlib.Data.List.GetD
 
 /-!
 # Blocks, completely
@@ -27,6 +28,7 @@ its side condition.
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Value.Keccak (cellsOfState topWords map_topWords topsZero_iff_topWords topsZero_cellsOfState)
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
@@ -144,10 +146,12 @@ theorem load_val {d p : V} {off : ℕ} (hg : Good rd S w σ (.load d p off))
 
 /-! ## Small facts -/
 
-theorem good_mul {d x y : V} (h : x.idx < d.idx ∧ y.idx < d.idx) (hg : Good rd S w σ (.mul d x y)) :
-    σ d = σ x * σ y := by
-  simp only [Good, h.1, h.2, and_self, ↓reduceIte] at hg
-  exact hg
+/-- A product's equation, its factors' numbers below its own. Rewrite with it before a hypothesis is named: the
+elaborator and the linters put a named one in weak head normal form, which decides the numbers' order in unary. -/
+theorem goodS_mul_iff {d x y : ℕ} (h : x < d ∧ y < d) :
+    GoodS rd S w σ (.atom (.mul (.n d) (.n x) (.n y))) ↔ σ (.n d) = σ (.n x) * σ (.n y) := by
+  simp only [GoodS, Good]
+  rw [ite_pos' h]
 
 theorem holds_mul {d x y : V} (h : x.idx < d.idx ∧ y.idx < d.idx) (hg : Good rd S w σ (.mul d x y)) :
     (Atom.mul d x y).Holds rd σ :=
@@ -165,92 +169,88 @@ theorem holds_read {d p : V} {off : ℕ} (hS : Atom.load d p off ∉ S)
 
 theorem idx_lt {a b : ℕ} (h : a < b) : (V.n a).idx < (V.n b).idx := h
 
-/-- An `fs_perm` `KECCAK` atom (`permA`): the flags `fsFlags`, thirteen values then the value slots at
-`z`, thirteen outputs. -/
-def fsKecB (z : ℕ) : Atom → Bool
-  | .keccak ins outs f => decide (f = fsFlags) && ins.length == 17 && outs.length == 13 &&
-      ins.drop 13 == zeroSlots z
+/-- An `fs_perm` `KECCAK` atom (`permA`): the flags `fsFlags`, twelve values read and twelve written. -/
+def fsKecB : Atom → Bool
+  | .keccak ins outs f => decide (f = fsFlags) && ins.length == 12 && outs.length == 12
   | _ => false
-
-/-- **An `fs_perm` `KECCAK` atom on an evaluated valuation** holds once its value slots are zero
-and the words it reads are `KECCAK` cells. -/
-theorem fsKec_holds {z : ℕ} {a : Atom} (h : fsKecB z a = true) (hg : Good rd S w σ a)
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
-    (hk : ∀ ins outs f, a = .keccak ins outs f → ∀ v ∈ ins.take 13, (σ v).limb 2 = 0) :
-    a.Holds rd σ := by
-  cases a with
-  | keccak ins outs f =>
-    simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-    obtain ⟨⟨⟨rfl, hl⟩, ho⟩, hd⟩ := h
-    have hk' := hk ins outs fsFlags rfl
-    have e : ins = ins.take 13 ++ zeroSlots z := by rw [← hd, List.take_append_drop]
-    rw [e] at hg ⊢
-    exact keccakA_complete (by simp [hl]) ho hg hz hk'
-  | _ => simp [fsKecB] at h
 
 /-! ## Chains of permutations -/
 
-/-- The values an atom adds to the known `KECCAK` cells `base`: a `KECCAK`'s outputs, a copy or a sum
-of known cells, a constant with a zero top limb, the limbs a hint writes. -/
+/-- The values an atom adds to the known `KECCAK` cells `base`: a `KECCAK`'s outputs of at most sixteen bytes (`topWords`), a copy
+or a sum of known cells, a constant with a zero top limb, the limbs a hint writes. -/
 def chainAdd (base : List ℕ) : Atom → List ℕ
-  | .keccak _ outs _ => outs.map (·.idx)
+  | .keccak _ outs _ => (topWords outs).map (·.idx)
   | .copy d s => if base.contains s.idx then [d.idx] else []
   | .add d x y => if base.contains x.idx && base.contains y.idx then [d.idx] else []
   | .const d e => if decide (e.limb 2 = 0) then [d.idx] else []
   | .hint (.limbs _ ds) => ds.map (·.idx)
   | _ => []
 
-/-- Every `KECCAK` of `as` is an `fs_perm` (value slots at `z`) reading its thirteen words from the
-known cells: `base`, then what each earlier atom adds (`chainAdd`). -/
-def kecChainB (z : ℕ) : List ℕ → List Atom → Bool
-  | _, [] => true
-  | base, a :: as => (match a with
-      | .keccak ins _ _ => fsKecB z a && (ins.take 13).all fun v ↦ base.contains v.idx
-      | _ => true) && kecChainB z (base ++ chainAdd base a) as
+/-- The value an atom adds to the known cells of eight bytes, a state's lane `16`: a `KECCAK`'s ninth output. -/
+def chainAdd8 : Atom → List ℕ
+  | .keccak _ outs _ => [(outs.getD 8 default).idx]
+  | _ => []
 
-/-- **An `fs_perm` `KECCAK` that holds writes `KECCAK` cells.** -/
-theorem fsKec_outs_limb2 {ins outs : List V} (hi : ins.length = 17) (ho : outs.length = 13)
-    (h : (Atom.keccak ins outs fsFlags).Holds rd σ) : ∀ v ∈ outs, (σ v).limb 2 = 0 := by
-  intro v hv
-  obtain ⟨c, hc, rfl⟩ := List.getElem_of_mem hv
-  rw [((holds_keccak_fs hi ho).mp h).2.2 ⟨c, by omega⟩]
-  exact cellsOfState_limb2 _ _ _
+/-- Every `KECCAK` of `as` is an `fs_perm` reading its words of at most sixteen bytes from the known cells (`base`,
+then what each earlier atom adds, `chainAdd`) and its ninth from the known cells of eight bytes (`base8`, `chainAdd8`). -/
+def kecChainB : List ℕ → List ℕ → List Atom → Bool
+  | _, _, [] => true
+  | base, base8, a :: as => (match a with
+      | .keccak ins _ _ => fsKecB a && ((topWords ins).all fun v ↦ base.contains v.idx) &&
+          base8.contains (ins.getD 8 default).idx
+      | _ => true) && kecChainB (base ++ chainAdd base a) (base8 ++ chainAdd8 a) as
 
-/-- **A chain of permutations holds** on an evaluated valuation whose value slots are zero, once its
-`base` words are `KECCAK` cells: each permutation reads cells, so the evaluator computes its outputs,
-which are cells in turn. -/
-theorem kecChain_holds (hσ : ∀ v, σ v = σ (.n v.idx)) {z : ℕ}
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) :
-    ∀ (as : List Atom) (base : List ℕ), kecChainB z base as = true →
-      (∀ v ∈ base, (σ (.n v)).limb 2 = 0) → (∀ a ∈ as, Good rd S w σ a) →
+/-- **An `fs_perm` `KECCAK` that holds writes `KECCAK` cells** but for words `9` and `10`, the ninth word of eight
+bytes. -/
+theorem fsKec_outs {ins outs : List V} (hi : ins.length = 12) (ho : outs.length = 12)
+    (h : (Atom.keccak ins outs fsFlags).Holds rd σ) :
+    (∀ v ∈ topWords outs, (σ v).limb 2 = 0) ∧ (σ (outs.getD 8 default)).limb 1 = 0 := by
+  have hc := ((holds_keccak_fs hi ho).mp h).2
+  refine ⟨fun v hv ↦ (topsZero_iff_topWords (ws := outs.map σ) (by simpa)).mp (fun c h9 h10 ↦ ?_) _
+    (map_topWords σ outs ▸ List.mem_map_of_mem hv), ?_⟩
+  · change ((outs.map σ).getD c.val 0).limb 2 = 0
+    rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, hc c]
+    exact topsZero_cellsOfState _ _ c h9 h10
+  · rw [List.getD_eq_getElem _ _ (by omega)]
+    exact congrArg (E.limb · 1) (hc ⟨8, by omega⟩)
+
+/-- **A chain of permutations holds** on an evaluated valuation, once its `base` words are `KECCAK` cells and
+its `base8` words hold eight bytes: each permutation reads cells, so the evaluator computes its outputs, which
+are a state's cells in turn. -/
+theorem kecChain_holds (hσ : ∀ v, σ v = σ (.n v.idx)) :
+    ∀ (as : List Atom) (base base8 : List ℕ), kecChainB base base8 as = true →
+      (∀ v ∈ base, (σ (.n v)).limb 2 = 0) → (∀ v ∈ base8, (σ (.n v)).limb 1 = 0) →
+      (∀ a ∈ as, Good rd S w σ a) →
       ∀ ins outs f, Atom.keccak ins outs f ∈ as → (Atom.keccak ins outs f).Holds rd σ
-  | [], _, _, _, _, _, _, _, h => absurd h (List.not_mem_nil)
-  | a :: as, base, hc, hb, hg, ins, outs, f, hm => by
+  | [], _, _, _, _, _, _, _, _, _, h => absurd h (List.not_mem_nil)
+  | a :: as, base, base8, hc, hb, hb8, hg, ins, outs, f, hm => by
     simp only [kecChainB, Bool.and_eq_true] at hc
     obtain ⟨ha, hc⟩ := hc
     have hgA := hg a List.mem_cons_self
     have hbv : ∀ v : V, v.idx ∈ base → (σ v).limb 2 = 0 := fun v hv ↦ by rw [hσ v]; exact hb _ hv
-    have hHolds : ∀ ins' outs' f', a = .keccak ins' outs' f' → a.Holds rd σ := by
+    have hKec : ∀ ins' outs' f', a = .keccak ins' outs' f' →
+        f' = fsFlags ∧ ins'.length = 12 ∧ outs'.length = 12 ∧ (Atom.keccak ins' outs' fsFlags).Holds rd σ := by
       rintro ins' outs' f' rfl
-      simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha
-      obtain ⟨hfs, hin⟩ := ha
-      refine fsKec_holds hfs hgA hz fun i o g he v hv ↦ ?_
-      cases he
-      exact hbv v (hin v hv)
+      simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true,
+        List.contains_iff_mem] at ha
+      obtain ⟨⟨⟨⟨rfl, hi⟩, ho⟩, hin⟩, h8⟩ := ha
+      refine ⟨rfl, hi, ho, keccakA_complete ho hgA ⟨(topsZero_iff_topWords (by simpa)).mpr ?_, ?_⟩⟩
+      · rw [← map_topWords, List.forall_mem_map]
+        exact fun v hv ↦ hbv v (hin v hv)
+      · have := hb8 _ h8
+        rw [← hσ, List.getD_eq_getElem _ _ (by omega)] at this
+        rwa [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map]
     have hb' : ∀ v ∈ base ++ chainAdd base a, (σ (.n v)).limb 2 = 0 := by
       intro v hv
       rcases List.mem_append.mp hv with hv | hv
       · exact hb v hv
       · cases a with
         | keccak ins' outs' f' =>
-          have hfs : fsKecB z (.keccak ins' outs' f') = true := by
-            simp only [Bool.and_eq_true] at ha; exact ha.1
-          simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hfs
-          obtain ⟨⟨⟨rfl, hi⟩, ho⟩, -⟩ := hfs
+          obtain ⟨rfl, hi, ho, h⟩ := hKec _ _ _ rfl
           simp only [chainAdd, List.mem_map] at hv
           obtain ⟨o, ho', rfl⟩ := hv
           rw [← hσ o]
-          exact fsKec_outs_limb2 hi ho (hHolds _ _ _ rfl) o ho'
+          exact (fsKec_outs hi ho h).1 o ho'
         | copy d s' =>
           simp only [chainAdd] at hv
           split at hv
@@ -289,9 +289,21 @@ theorem kecChain_holds (hσ : ∀ v, σ v = σ (.n v.idx)) {z : ℕ}
             split <;> rfl
           | _ => simp [chainAdd] at hv
         | _ => simp [chainAdd] at hv
+    have hb8' : ∀ v ∈ base8 ++ chainAdd8 a, (σ (.n v)).limb 1 = 0 := by
+      intro v hv
+      rcases List.mem_append.mp hv with hv | hv
+      · exact hb8 v hv
+      · cases a with
+        | keccak ins' outs' f' =>
+          obtain ⟨rfl, hi, ho, h⟩ := hKec _ _ _ rfl
+          rw [chainAdd8, List.mem_singleton] at hv
+          rw [hv, ← hσ]
+          exact (fsKec_outs hi ho h).2
+        | _ => simp [chainAdd8] at hv
     rcases List.mem_cons.mp hm with he | hm
-    · exact he ▸ hHolds _ _ _ he.symm
-    · exact kecChain_holds hσ hz as _ hc hb' (fun a' h ↦ hg a' (List.mem_cons_of_mem _ h)) ins outs f hm
+    · obtain ⟨rfl, -, -, h⟩ := hKec _ _ _ he.symm
+      exact h
+    · exact kecChain_holds hσ as _ _ hc hb' hb8' (fun a' h ↦ hg a' (List.mem_cons_of_mem _ h)) ins outs f hm
 
 end
 end LeanVM.Guest.B1.VerifySub

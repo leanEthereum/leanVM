@@ -29,19 +29,19 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
       (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b21Offset) ∧ PEnd L bl m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmArm.Vm.BusLayout.b15Offset) ∧ PInv L bl m0 (j + 1) st'.data)) st := by
   have hS := hpre.1
-  have hF : 2032 ≤ busLayoutStack := by decide
+  have hF : 1840 ≤ busLayoutStack := by decide
   have hn := pre_n hpre
   have hlt := hI.lt
   -- `b15`: size and offset `j`.
-  have hwf := Bus.wf_frame (F := 2032) hS hF hI.fr.kept
-  have hm : Match (Env.ofMachine st.data [(fb m0, 2032)]) sP st.data :=
+  have hwf := Bus.wf_frame (F := 1840) hS hF hI.fr.kept
+  have hm : Match (Env.ofMachine st.data [(fb m0, 1840)]) sP st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ Bus.base_aligned hS hF rfl, trivial⟩
       (by simp only [Sym.eval, Env.base_ofMachine_eq, List.getElem?_cons_zero, Option.map_some,
             Option.getD_some]; rw [hI.fr.sp]; simp)
       ⟨by show (st.data.regs.getXReg .X23).toBitVec = _; rw [hI.x23]; rfl,
        by show (st.data.regs.getXReg .X22).toBitVec = _; rw [hI.x22]; rfl, trivial⟩ trivial
       ⟨by
-        show (st.data.regs.getXReg .X8).toBitVec.toNat < 60
+        show (st.data.regs.getXReg .X8).toBitVec.toNat < 54
         rw [UInt64.toNat_toBitVec, hI.x8]; omega, trivial⟩ trivial
   refine exec_at (infix_of b15_in_code (by simp [b15]) hp) run_b15 hwf hpc hm
     fun st1 hm1 hpc1 ↦ ?_
@@ -66,13 +66,13 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
   have h12 : st1.data.regs.getXReg .X12 = ((O L bl m0).1.getD j 0).toUInt64 := by
     apply UInt64.toBitVec_inj.mp
     rw [hm1.regs .X12 _ rfl]
-    show Env.load _ 0 (488 + (UnOp.apply (.memExtend ⟨.UXTX, .E3⟩) .W64
+    show Env.load _ 0 (440 + (UnOp.apply (.memExtend ⟨.UXTX, .E3⟩) .W64
       (st.data.regs.getXReg .X8).toBitVec).toNat) 8 = _
-    rw [memExt3, UInt64.toNat_toBitVec, hI.x8, show 488 + j * 8 % 2 ^ 64 = 488 + 8 * j by omega]
+    rw [memExt3, UInt64.toNat_toBitVec, hI.x8, show 440 + j * 8 % 2 ^ 64 = 440 + 8 * j by omega]
     exact load_word (hI.offs j hI.lt)
   obtain ⟨hpcT, hpcF⟩ := pc_of_cond hpc1
   have hc : (SBool.not (SBool.cmp .ult .W64 (.reg .X8) (.reg .X20))).eval
-      (Env.ofMachine st.data [(fb m0, 2032)]) = !decide (j < nf m0) := by
+      (Env.ofMachine st.data [(fb m0, 1840)]) = !decide (j < nf m0) := by
     show (!(SBool.cmp .ult .W64 (.reg .X8) (.reg .X20)).eval _) = _
     rw [eval_ult_reg, hI.x8, hI.x20]
   by_cases hj : j < nf m0

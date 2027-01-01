@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCM
 public import LeanVM.Guest.B1.KeccakGkr.VkCR1
 import LeanVM.Guest.B1.KeccakGkr.VkCH
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # The layout's facts
@@ -23,6 +25,8 @@ import Mathlib.Data.List.GetD
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
+
+set_option guest.valFn "verify_keccak"
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
@@ -80,8 +84,9 @@ def retIdx (k j : ℕ) : ℕ := ((vkCalls.getD k default).2.2.2.getD j (.n 0)).i
 /-- Call `k`'s return `j` is apart from the oracle's other values and names its call and position
 in `vkRetTab`. -/
 def retOkB (k j : ℕ) : Bool :=
-  !(decide (14 ≤ retIdx k j) && decide (retIdx k j < 19)) && retIdx k j != 53 && retIdx k j != 92 &&
-    retIdx k j != 96 && retIdx k j != step0I && retIdx k j != 679 && retIdx k j != 3856 &&
+  !(decide (14 ≤ retIdx k j) && decide (retIdx k j < 19)) && retIdx k j != v% "rounds" &&
+    retIdx k j != v% "claims" && retIdx k j != v% "inst_tree" && retIdx k j != step0I && retIdx k j != v% "fs0@13~4"
+        && retIdx k j != vkE + 6 &&
     VkData.vkRetTab.find? (fun r ↦ r.1 == retIdx k j) == some (retIdx k j, k, j)
 
 theorem retTab_ok : ∀ k < 15, ∀ j < ((vkCalls.getD k default).2.2.2).length, retOkB k j = true := by
@@ -98,7 +103,6 @@ theorem w_retAt {k : ℕ} (hk : k < 15) {j : ℕ} (hj : j < ((vkCalls.getD k def
   simp only [retOkB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq, beq_iff_eq,
     Bool.and_eq_false_iff, decide_eq_false_iff_not] at hb
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := hb
-  rw [show (3856 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
   unfold retIdx at h1 h2 h3 h4 h5 h6 h7 h8
   have h1' : ¬(14 ≤ ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx ∧
       ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx < 19) := by omega
@@ -123,11 +127,11 @@ theorem σA_good {s : Stmt} (hs : s ∈ vkT) (hp : pinB s = false) :
 /-- The arguments: the sponge's run, the cursor, `g^τ`, `rho`, the weights, `in_value`,
 `out_value`, `z_vals`, `slices`, the stream. -/
 theorem σA_params :
-    D.σA fs cert rd A fp outs (.n 0) = ptr A.fsE ∧ D.σA fs cert rd A fp outs (.n 1) = ptr A.curE ∧
-    D.σA fs cert rd A fp outs (.n 2) = gen ^ D.τ ∧ D.σA fs cert rd A fp outs (.n 3) = ptr A.rhoE ∧
-    D.σA fs cert rd A fp outs (.n 4) = ptr A.wtsE ∧ D.σA fs cert rd A fp outs (.n 5) = D.inv ∧
-    D.σA fs cert rd A fp outs (.n 6) = D.outv ∧ D.σA fs cert rd A fp outs (.n 7) = ptr A.zvE ∧
-    D.σA fs cert rd A fp outs (.n 8) = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n 9) = A.stream := by
+    D.σA fs cert rd A fp outs (.n v% "fs0") = ptr A.fsE ∧ D.σA fs cert rd A fp outs (.n v% "cursor@1") = ptr A.curE ∧
+    D.σA fs cert rd A fp outs (.n v% "tau_g") = gen ^ D.τ ∧ D.σA fs cert rd A fp outs (.n v% "rho") = ptr A.rhoE ∧
+    D.σA fs cert rd A fp outs (.n v% "weights") = ptr A.wtsE ∧ D.σA fs cert rd A fp outs (.n v% "in_value") = D.inv ∧
+    D.σA fs cert rd A fp outs (.n v% "out_value") = D.outv ∧ D.σA fs cert rd A fp outs (.n v% "z_vals") = ptr A.zvE ∧
+    D.σA fs cert rd A fp outs (.n v% "slices") = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n v% "stream") = A.stream := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [σA_param (by decide)]; rfl)
 

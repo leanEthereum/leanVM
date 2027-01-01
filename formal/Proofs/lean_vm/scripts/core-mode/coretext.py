@@ -1,11 +1,10 @@
 """The guest's core IR as the generators read it: each function's body, parsed from its pack's Lean text
 (`Pack/*/Core*.lean`)."""
-import collections
 import re, glob, os, functools
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 ROOT = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-TOK = re.compile(r'\s*(?:("(?:[^"\\]|\\.)*")|(::|:=|\+\+|[()\[\],⟨⟩{}])|([A-Za-z_.][A-Za-z0-9_.!?\']*)|(0x[0-9a-fA-F]+|\d+))')
+TOK = re.compile(r'\s*(?:("(?:[^"\\]|\\.)*")|(::|\+\+|[()\[\],⟨⟩])|([A-Za-z_.][A-Za-z0-9_.!?\']*)|(0x[0-9a-fA-F]+|\d+))')
 
 
 def tokens(s):
@@ -75,7 +74,7 @@ class P:
         t = self.t
         while True:
             k, v = t[self.k]
-            if k == 's' or k == 'i' or k == 'n' or (k == 'p' and v in ('(', '[', '⟨', '{')):
+            if k == 's' or k == 'i' or k == 'n' or (k == 'p' and v in ('(', '[', '⟨')):
                 xs.append(self.atom())
             else:
                 break
@@ -95,25 +94,6 @@ class P:
             self.eat(close)
             return xs
 
-    def fields(self):
-        """A structure instance's `field := term` pairs, after its `{`."""
-        xs = []
-        t = self.t
-        if t[self.k] == ('p', '}'):
-            self.k += 1
-            return xs
-        while True:
-            k, v = t[self.k]
-            assert k == 'i', t[self.k]
-            self.k += 1
-            self.eat(':=')
-            xs.append((v, self.expr()))
-            if t[self.k] == ('p', ','):
-                self.k += 1
-                continue
-            self.eat('}')
-            return xs
-
     def atom(self):
         k, v = self.t[self.k]
         self.k += 1
@@ -125,8 +105,6 @@ class P:
                 return ('list', self.seq(']'))
             if v == '⟨':
                 return ('tuple', self.seq('⟩'))
-            if v == '{':
-                return ('struct', self.fields())
             raise ValueError((k, v))
         if k == 's':
             return ('str', v)
@@ -226,10 +204,6 @@ def core_hint(e, env):
 
 # ---- the core IR, parsed once: `core_fn`
 
-def _bool(e):
-    return e == ('id', 'true')
-
-
 def _word(e):
     """A word `(word c0 c1)` or `(word c0 c1 c2)` as `(c0, c1 + 2^64·c2)`: in `K` exactly when the second is `0`."""
     h, a = head(e)
@@ -237,47 +211,11 @@ def _word(e):
     return (a[0], a[1] | (a[2] << 64 if len(a) > 2 else 0))
 
 
-KF_BITS = ('odd', 'outOdd', 'val', 'state', 'two')
-
-
-class KF(collections.namedtuple('KF', KF_BITS + ('place',))):
-    """A `KECCAK`'s flags (`KeccakFlagBits`): the five bits, then `place`, `None` or `0..7`."""
-
-
-def kf(**bits):
-    """The flags with the bits `bits` set, the others clear."""
-    d = {k: False for k in KF_BITS}
-    d.update(place=None)
-    d.update(bits)
-    return KF(**d)
-
-
-def keccak_flags(e):
-    """A `KECCAK`'s flags term `(.mk { val := true, place := some 3, ... })` (or `KeccakFlags.mk`) as a
-    `KF`."""
-    h, a = head(e)
-    # the generated data's validity proof, rfl, after the bits
-    if len(a) == 2 and a[1] == ('id', 'rfl'):
-        a = a[:1]
-    assert h in ('.mk', 'KeccakFlags.mk') and len(a) == 1 and a[0][0] == 'struct', e
-    d = {}
-    for k, v in a[0][1]:
-        if k == 'place':
-            hs, av = head(v)
-            assert hs == 'some' and len(av) == 1, v
-            d[k] = av[0]
-        else:
-            assert k in KF_BITS, k
-            d[k] = _bool(v)
-    return kf(**d)
-
-
 def core_atom(e, env):
     """An atom as `Core.Atom`, values by number: `('const', x, word)`, `('add'|'mul', x, a, b)`, `('copy', x, a)`,
     `('load', p, o, w)`, `('assertEq', a, b)`, `('assertNe', a, b, c)`, `('rangeCheck', ...)`, `('assertInK', a, b)`,
-    `('keccak', ins, outs, flags)` (`keccak_flags`; `ins` the seventeen read values, `outs` the cells written),
-    `('frameAddr', x, xs)`,
-    `('hint', core_hint)`, `('touch', p, o)`."""
+    `('keccak', ins, outs)` (`ins` the twelve read values, `outs` the words written; the flags, which no generator
+    reads, left out), `('frameAddr', x, xs)`, `('hint', core_hint)`, `('touch', p, o)`."""
     h, a = head(e)
     k = h[1:]
     if k == 'const':
@@ -297,7 +235,7 @@ def core_atom(e, env):
     if k == 'assertInK':
         return ('assertInK', val(a[0]), val(a[1]))
     if k == 'keccak':
-        return ('keccak', vals(a[0], env), vals(a[1], env), keccak_flags(a[2]))
+        return ('keccak', vals(a[0], env), vals(a[1], env))
     if k == 'frameAddr':
         return ('frameAddr', val(a[0]), vals(a[1], env))
     if k == 'hint':

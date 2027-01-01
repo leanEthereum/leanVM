@@ -17,11 +17,11 @@ lib.lpq_xmss_secret_key_sign.argtypes = [
 ]
 lib.lpq_aggregate_create.argtypes = [
     c.c_void_p, c.c_size_t, c.c_char_p, c.c_size_t, c.c_char_p, c.c_size_t,
-    c.c_char_p, c.c_size_t, c.POINTER(c.c_void_p),
+    c.c_char_p, c.c_size_t, c.c_void_p, c.c_uint32, c.POINTER(c.c_void_p),
 ]
 lib.lpq_aggregate_from_bytes.argtypes = [
     c.c_void_p, c.c_size_t, c.c_char_p, c.c_size_t, c.c_char_p, c.c_size_t,
-    c.c_char_p, c.c_size_t, c.POINTER(c.c_void_p),
+    c.c_char_p, c.c_size_t, c.c_char_p, c.c_size_t, c.POINTER(c.c_void_p),
 ]
 lib.lpq_buffer_free.argtypes = [Buffer]
 lib.lpq_buffer_free.restype = None
@@ -34,9 +34,9 @@ assert lib.lpq_xmss_secret_key_public_key(key, c.byref(public_key)) == 0
 assert lib.lpq_xmss_secret_key_sign(key, message, len(message), 7, c.byref(signature)) == 0
 claim = c.string_at(public_key.data, public_key.len) + message
 signed = claim + c.string_at(signature.data, signature.len)
-assert lib.lpq_aggregate_create(None, 0, signed, 1, None, 0, None, 0, c.byref(aggregate)) == 0
+assert lib.lpq_aggregate_create(None, 0, signed, 1, None, 0, None, 0, None, 2, c.byref(aggregate)) == 0
 assert lib.lpq_aggregate_to_bytes(aggregate, c.byref(proof)) == 0
-assert lib.lpq_aggregate_from_bytes(proof.data, proof.len, claim, 1, None, 0, None, 0, c.byref(received)) == 0
+assert lib.lpq_aggregate_from_bytes(proof.data, proof.len, claim, 1, None, 0, None, 0, None, 0, c.byref(received)) == 0
 lib.lpq_aggregate_destroy(received)
 lib.lpq_aggregate_destroy(aggregate)
 lib.lpq_xmss_secret_key_destroy(key)

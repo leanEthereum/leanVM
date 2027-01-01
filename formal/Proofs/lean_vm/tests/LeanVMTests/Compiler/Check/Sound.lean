@@ -169,12 +169,12 @@ example : ds [([5, 5], 7)] [5, 5] 3 1 [set selfFp 1] (.halt [] 12 33) = some tru
 example : ds [([5, 5], 7)] [5, 5] 3 1 [] (.halt [] 12 33) = some false := by decide +kernel
 
 /-! `KECCAK`: the inputs in order, the outputs consecutive, the flags. -/
-def fl : KeccakFlags := { state := true }
-def fl' : KeccakFlags := { state := true, odd := true }
+def fl : KeccakFlags := ⟨0, 0⟩
+def fl' : KeccakFlags := ⟨1, 0⟩
 noncomputable def kc := fun (m o : Nat) (f : KeccakFlags) =>
-  ck 9 0 0 [.atom (.keccak ((List.range 17).map fun k => .n (40 + k)) ((List.range (keccakOutCount fl)).map fun k =>
+  ck 9 0 0 [.atom (.keccak ((List.range 12).map fun k => .n (40 + k)) ((List.range (keccakOutCount fl)).map fun k =>
     .n (70 + k)) fl), .ret []]
-    [.op [] (.keccak m 41 42 43 44 48 49 o 53 55 f), one, .ret [] 12]
+    [.op [] (.keccak m 41 42 43 44 45 46 47 48 49 o f), one, .ret [] 12]
 example : kc 40 70 fl = some true := by decide +kernel
 example : kc 41 70 fl = some false := by decide +kernel
 example : kc 40 71 fl = some false := by decide +kernel

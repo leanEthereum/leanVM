@@ -5,7 +5,7 @@ public import Spec.Keccak
 /-!
 # The fields
 
-`K = GF(2^64)`, `E = GF(2^192)` and the generator `g` of leanVM (specification §2,
+`K = GF(2^64)`, `E = GF(2^192)` and the generator `g` of leanVM (specification §sec:vm,
 `doc/leanvm/body/02-vm-specification.tex`), on machine words:
 
 ```text
@@ -18,8 +18,8 @@ g = x                                        a generator of K^× (order 2^64 - 1
 `x^64 = x^4 + x^3 + x + 1`; `E` multiplies by `y^3 = y + 1` (characteristic
 two). `K` inverts by Fermat, `a⁻¹ = a^(2^64 - 2)`, by Itoh and Tsujii's chain, and `E` by its norm
 to `K`; both send `0` to `0`. Negation is the identity and subtraction is addition. Wire words go
-through `K.ofBits`. Then the field encodings of Keccak: a lane as a `K` word, a `K` word as bytes,
-and a digest as two `E` elements.
+through `K.ofBits`. Then the field encodings of Keccak: a lane as a `K` word, a word as bytes and
+back, and a digest as two `E` elements.
 
 These are the operations only. That they make fields, and that `y^3 + y + 1` is irreducible
 over `K`, is proved outside the statement (`common`), which also gives ring isomorphisms with
@@ -217,6 +217,12 @@ def K.toBytes (a : K) : List UInt8 := Protocol.KeccakHash.wordBytes a.lane
 /-- The 24 bytes of an `E` word: its three limbs' bytes, `y^0` first. -/
 def E.toBytes (x : E) : List UInt8 :=
   K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1) ++ K.toBytes (x.limb 2)
+
+/-- The `E` word whose first bytes are `bytes` and whose others are zero: `E.toBytes`'s inverse on
+`24` bytes. Bytes past the first `24` are not read. -/
+def E.ofBytes (bytes : List UInt8) : E :=
+  let limb := fun i ↦ K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
+  E.ofLimbs (limb 0) (limb 1) (limb 2)
 
 end LeanVM.Parameters
 

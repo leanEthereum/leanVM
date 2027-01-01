@@ -14,18 +14,19 @@ of the table merged in on it (`slot_accumulateSide`).
 namespace NativeRustcVm.Bus
 
 open NativeVm.Model LeanVM.Protocol.Verifier
+open NativeRustcVm.Layout (formCap)
 
 @[expose] public section
 
 /-- Table `o`'s form of side `s`. -/
 def slot (F : Array (Array FormW)) (o s : Nat) : FormW := (F.getD o #[]).getD s #[]
 
-/-- A side's forms fit their `FormBuf`s (at most `148` terms): each block's form, and every form
+/-- A side's forms fit their `FormBuf`s (at most `formCap` terms): each block's form, and every form
 after the side. -/
 def SideFits (F : Array (Array FormW)) (side : Nat) (B : Array BusBlockW) (SL : BusLayoutW)
     (fps w : Array EW) (beta : EW) (point : Array EW) (tree : EW) : Prop :=
-  (∀ b ∈ B, (NativeVm.Model.blockForm b w beta).size ≤ formCapW) ∧
-    ∀ row ∈ (accumulateSide F side B SL fps w beta point tree).1, ∀ f ∈ row, f.size ≤ formCapW
+  (∀ b ∈ B, (NativeVm.Model.blockForm b w beta).size ≤ formCap) ∧
+    ∀ row ∈ (accumulateSide F side B SL fps w beta point tree).1, ∀ f ∈ row, f.size ≤ formCap
 
 /-- The tables' forms' shape: `6` tables, `3` sides each. -/
 def Shape (F : Array (Array FormW)) : Prop := F.size = nTables ∧ ∀ row ∈ F, row.size = 3

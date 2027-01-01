@@ -69,6 +69,7 @@ RULES = [
     # `Protocol/Whir/Params/Deployed.lean` too.
     (r"formal/(?P<project>Proofs/lean_vm)/(cli/CompileGuest\.lean|scripts/compile-guest"
      r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean"
+     r"|LeanVM/Facts/KeccakWords\.lean"
      r"|LeanVM/(Cli/(Generate|Names)|Generated|GetElemDecide|Protocol/Whir/Params/Deployed)\.lean)",
      RUST_READERS, "project"),
     (r"formal/(?P<project>Proofs/common)/Common/(FieldBridgeK|FieldLaws|FieldModulus|KBits)\.lean", RUST_READERS,

@@ -52,14 +52,12 @@
 \newcommand{\ain}{a_{\mathrm{in}}}             % the bits entering chi, in the one-layer example
 \newcommand{\aout}{a_{\mathrm{out}}}           % and those leaving it
 \newcommand{\kin}[1]{\mathsf{in}_{#1}}        % the KECCAK table's input lane #1, slot #1 of \qkeccak
-\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the value window W_16 at 25, value windows above), a virtual column
+\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1 for #1 < 25), a virtual column [KECCAK_OUT]
 \newcommand{\kinw}[1]{\mathsf{iw}_{#1}}       % the KECCAK table's input word #1, a virtual column [KECCAK_INW]
-\newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of a 20-byte value [window_word]
-\newcommand{\kiwin}[1]{\mathsf{I}_{#1}}       % an input window: bytes #1 to #1 + 7 of a KECCAK input [value_word]
-\newcommand{\kflag}[1]{\mathit{#1}}           % a KECCAK flag, a bit of the flag word F
+\newcommand{\kib}[2]{\mathsf{in}[#1,#2)}      % the bytes #1 to #2 - 1 of a KECCAK's input state, at most eight, from byte 0 of an element of K
+\newcommand{\kob}[2]{\mathsf{out}[#1,#2)}     % the same bytes of its output state
 \newcommand{\kmix}{\gamma}                    % the batching challenge of the reduction's opening [gamma]
 \newcommand{\kwc}{r_{\mathrm{word}}}          % the challenge batching the KECCAK table's word claims [r_word]
-\newcommand{\kmid}[1]{\mathsf{mid}_{#1}}      % segment 0's output lane #1, as a word (the middle state)
 
 % ---------- VM ----------
 \newcommand{\loc}[1]{\mem[\fp\cdot #1]}
@@ -82,8 +80,8 @@
 \newcommand{\rdf}[1]{\dsep{read}\,\tup{#1}}   % a pull/push pair differing only in the count
 \newcommand{\dsep}[1]{\mathsf{#1}}
 \newcommand{\opc}[1]{\mathsf{op}_{\mathsf{#1}}}
-\newcommand{\kbc}{\kappa_{\mathrm{bc}}}   % log bytecode length
-\newcommand{\kmem}{\kappa_{\mathrm{mem}}}  % log memory length
+\newcommand{\kbc}{\kappa_{\mathrm{bytecode}}}   % log bytecode length
+\newcommand{\kmem}{\kappa_{\mathrm{memory}}}  % log memory length
 \newcommand{\nread}{N_{\mathrm{read}}}   % total read flushes in a proof
 \newcommand{\ntab}{N_{\mathrm{tab}}}     % number of tables (fixed by the arithmetization)
 \newcommand{\nside}{N_{\mathrm{side}}}   % grand-product sides: push, pull, count

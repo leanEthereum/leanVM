@@ -812,6 +812,12 @@ pub struct Products {
     pub values: [F192; N_BUS_TREES],
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Whether this thread proves a bus that does not balance, for the verifier to refuse.
+    pub(crate) static PROVE_UNBALANCED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Prove the bus's identity-padded grand products as one RLC-batched radix-four GKR: push, pull, then count. Push
 /// and pull have one product by construction, so one root is sent for both, then the count's.
 ///
@@ -846,13 +852,12 @@ fn prove_products_with(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState, two_
     let identities = leaves.each_ref().map(|lane| lane.ones.clone());
     let mut layers = leaves.map(|lane| build_layers(lane, mu));
     let roots: [F192; N_BUS_TREES] = std::array::from_fn(|tree| layers[tree][mu][0]);
+    let balanced = roots[0] == roots[1];
+    #[cfg(test)]
+    let balanced = balanced || PROVE_UNBALANCED.get();
     #[cfg(feature = "fuzzing")]
-    let honest = !crate::cpu::tamper::tampered();
-    #[cfg(not(feature = "fuzzing"))]
-    let honest = true;
-    if honest {
-        assert_eq!(roots[0], roots[1], "push and pull products must agree");
-    }
+    let balanced = balanced || crate::cpu::tamper::tampered();
+    assert!(balanced, "push and pull products must agree");
     ps.add_scalar(roots[0]);
     ps.add_scalar(roots[2]);
     let mut point = Vec::new();

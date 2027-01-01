@@ -2,7 +2,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Arc};
 use std::thread;
 
-use lean_pq::{leanpcs, sphincs, vrf, xmss, Message};
+use lean_pq::{da, leanpcs, sphincs, vrf, xmss, Message};
 use napi::bindgen_prelude::{
     AsyncTask, BigUint64Array, Buffer, Either, Error, Object, Result, Status, Task,
 };
@@ -316,6 +316,43 @@ impl Aggregate {
             .map(|statement| statement.to_vec().into())
             .collect()
     }
+
+    #[napi(getter)]
+    pub fn da_commitment(&self) -> Option<Buffer> {
+        self.inner
+            .da_commitment()
+            .map(|commitment| commitment.to_vec().into())
+    }
+}
+
+#[napi]
+pub struct BlobMatrix {
+    inner: da::BlobMatrix,
+}
+
+#[napi]
+impl BlobMatrix {
+    #[napi]
+    pub fn commitment(&self) -> Buffer {
+        self.inner.commitment().to_vec().into()
+    }
+}
+
+pub struct BlobMatrixTask {
+    blobs: Vec<Vec<u8>>,
+}
+
+impl Task for BlobMatrixTask {
+    type Output = da::BlobMatrix;
+    type JsValue = BlobMatrix;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        da::BlobMatrix::build(&std::mem::take(&mut self.blobs)).map_err(api_error)
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(BlobMatrix { inner: output })
+    }
 }
 
 #[napi]
@@ -588,6 +625,7 @@ pub struct AggregateFromBytesTask {
     xmss: Vec<RawClaim>,
     sphincs: Vec<RawClaim>,
     leanpcs_statements: Vec<Vec<u8>>,
+    da_commitment: Option<Vec<u8>>,
 }
 
 impl Task for AggregateFromBytesTask {
@@ -597,8 +635,15 @@ impl Task for AggregateFromBytesTask {
     fn compute(&mut self) -> Result<Self::Output> {
         let (xmss, sphincs) = claim_lists(&self.xmss, &self.sphincs)?;
         let leanpcs_statements = statement_list(&self.leanpcs_statements)?;
-        lean_pq::Aggregate::from_bytes(&self.data, &xmss, &sphincs, &leanpcs_statements)
-            .map_err(api_error)
+        let da_commitment = expected_da_commitment(self.da_commitment.as_deref())?;
+        lean_pq::Aggregate::from_bytes(
+            &self.data,
+            &xmss,
+            &sphincs,
+            &leanpcs_statements,
+            da_commitment.as_ref(),
+        )
+        .map_err(api_error)
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -606,6 +651,10 @@ impl Task for AggregateFromBytesTask {
             inner: Arc::new(output),
         })
     }
+}
+
+fn expected_da_commitment(bytes: Option<&[u8]>) -> Result<Option<da::Commitment>> {
+    bytes.map(|bytes| array(bytes, "DA commitment")).transpose()
 }
 
 /// Claim lists, as `Aggregate::from_bytes` and `aggregate_only` take them.
@@ -641,15 +690,18 @@ pub struct AggregateTask {
     xmss: Vec<RawSignedMessage>,
     sphincs: Vec<RawSignedMessage>,
     leanpcs_opening_proofs: Vec<RawLeanpcsOpenedClaim>,
+    blobs: Option<da::BlobMatrix>,
     /// The claims to prove, all covered ones if `None`.
     only: Option<Only>,
+    log_inv_rate: u32,
 }
 
-/// The claims and leanPCS statements of `aggregate`'s `only`.
+/// The claims, leanPCS statements and DA commitment of `aggregate`'s `only`.
 struct Only {
     xmss: Vec<RawClaim>,
     sphincs: Vec<RawClaim>,
     leanpcs_statements: Vec<Vec<u8>>,
+    da_commitment: Option<Vec<u8>>,
 }
 
 impl Task for AggregateTask {
@@ -685,10 +737,18 @@ impl Task for AggregateTask {
             .collect::<Result<Vec<_>>>()?;
         let children = self.children.iter().map(Arc::as_ref).collect::<Vec<_>>();
         match &self.only {
-            None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs),
+            None => lean_pq::aggregate(
+                &children,
+                &xmss,
+                &sphincs,
+                &leanpcs_opening_proofs,
+                self.blobs.as_ref(),
+                self.log_inv_rate as usize,
+            ),
             Some(only) => {
                 let (xmss_claims, sphincs_claims) = claim_lists(&only.xmss, &only.sphincs)?;
                 let leanpcs_statements = statement_list(&only.leanpcs_statements)?;
+                let da_commitment = expected_da_commitment(only.da_commitment.as_deref())?;
                 lean_pq::aggregate_only(
                     &children,
                     &xmss,
@@ -697,6 +757,9 @@ impl Task for AggregateTask {
                     &sphincs_claims,
                     &leanpcs_opening_proofs,
                     &leanpcs_statements,
+                    self.blobs.as_ref(),
+                    da_commitment.as_ref(),
+                    self.log_inv_rate as usize,
                 )
             }
         }
@@ -713,6 +776,14 @@ impl Task for AggregateTask {
 /// Proofs and signatures are compatible only between builds with the same protocol version.
 #[napi]
 pub const PROTOCOL_VERSION: u32 = lean_pq::PROTOCOL_VERSION;
+
+/// The smallest `logInvRate`.
+#[napi]
+pub const MIN_LOG_INV_RATE: u32 = lean_pq::MIN_LOG_INV_RATE as u32;
+
+/// The largest `logInvRate`.
+#[napi]
+pub const MAX_LOG_INV_RATE: u32 = lean_pq::MAX_LOG_INV_RATE as u32;
 
 /// The fewest variables of a leanPCS committed polynomial: at least `2^16` words.
 #[napi]
@@ -737,6 +808,18 @@ pub const LEANPCS_COMMITMENT_LEN: u32 = leanpcs::COMMITMENT_LEN as u32;
 /// Byte length of a leanPCS statement.
 #[napi]
 pub const LEANPCS_STATEMENT_LEN: u32 = leanpcs::STATEMENT_LEN as u32;
+
+/// Byte length of a blob.
+#[napi]
+pub const BLOB_LEN: u32 = da::BLOB_LEN as u32;
+
+/// The most blobs in a `BlobMatrix`.
+#[napi]
+pub const MAX_BLOBS: u32 = da::MAX_BLOBS as u32;
+
+/// Byte length of a DA commitment.
+#[napi]
+pub const DA_COMMITMENT_LEN: u32 = da::COMMITMENT_LEN as u32;
 
 /// When `on`, lower peak memory, slower proving. Off by default.
 #[napi]
@@ -945,6 +1028,16 @@ pub fn leanpcs_statement(claims: Vec<Buffer>) -> Result<Buffer> {
     Ok(statement.to_vec().into())
 }
 
+#[napi(ts_return_type = "Promise<BlobMatrix>")]
+pub fn blob_matrix(env: &Env, blobs: Vec<Buffer>) -> Result<Object<'_>> {
+    on_own_thread(
+        env,
+        BlobMatrixTask {
+            blobs: blobs.iter().map(|blob| blob.to_vec()).collect(),
+        },
+    )
+}
+
 #[napi(ts_return_type = "Promise<Aggregate>")]
 pub fn aggregate_from_bytes(
     env: &Env,
@@ -952,6 +1045,7 @@ pub fn aggregate_from_bytes(
     xmss: Vec<Claim>,
     sphincs: Vec<Claim>,
     leanpcs_statements: Option<Vec<Buffer>>,
+    da_commitment: Option<Buffer>,
 ) -> Result<Object<'_>> {
     let leanpcs_statements = leanpcs_statements.unwrap_or_default();
     on_own_thread(
@@ -964,6 +1058,7 @@ pub fn aggregate_from_bytes(
                 .iter()
                 .map(|bytes| bytes.to_vec())
                 .collect(),
+            da_commitment: da_commitment.map(|bytes| bytes.to_vec()),
         },
     )
 }
@@ -976,10 +1071,13 @@ pub fn aggregate<'env>(
     children: Vec<&Aggregate>,
     xmss: Vec<SignedMessage>,
     sphincs: Vec<SignedMessage>,
+    log_inv_rate: f64,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
     leanpcs_opening_proofs: Option<Vec<LeanpcsOpenedClaim>>,
     only_leanpcs_statements: Option<Vec<Buffer>>,
+    blobs: Option<&BlobMatrix>,
+    only_da_commitment: Option<Buffer>,
 ) -> Result<Object<'env>> {
     let raw = |claims: Option<Vec<Claim>>| {
         claims
@@ -988,16 +1086,20 @@ pub fn aggregate<'env>(
             .map(RawClaim::from)
             .collect()
     };
-    let only = (only_xmss.is_some() || only_sphincs.is_some() || only_leanpcs_statements.is_some())
-        .then(|| Only {
-            xmss: raw(only_xmss),
-            sphincs: raw(only_sphincs),
-            leanpcs_statements: only_leanpcs_statements
-                .unwrap_or_default()
-                .iter()
-                .map(|bytes| bytes.to_vec())
-                .collect(),
-        });
+    let only = (only_xmss.is_some()
+        || only_sphincs.is_some()
+        || only_leanpcs_statements.is_some()
+        || only_da_commitment.is_some())
+    .then(|| Only {
+        xmss: raw(only_xmss),
+        sphincs: raw(only_sphincs),
+        leanpcs_statements: only_leanpcs_statements
+            .unwrap_or_default()
+            .iter()
+            .map(|bytes| bytes.to_vec())
+            .collect(),
+        da_commitment: only_da_commitment.map(|bytes| bytes.to_vec()),
+    });
     on_own_thread(
         env,
         AggregateTask {
@@ -1009,7 +1111,9 @@ pub fn aggregate<'env>(
                 .into_iter()
                 .map(RawLeanpcsOpenedClaim::from)
                 .collect(),
+            blobs: blobs.map(|matrix| matrix.inner.clone()),
             only,
+            log_inv_rate: uint32(log_inv_rate, "logInvRate")?,
         },
     )
 }

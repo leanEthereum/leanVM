@@ -8,6 +8,8 @@ public class LeanpcsTests
 {
     private const string Uncovered = "not covered by the inputs";
 
+    private const int LogInvRate = LeanPqTests.LogInvRate;
+
     private static readonly byte[][] Commitments =
     [
         Convert.FromHexString("ecdcd3480e10308e55fc236bb1ee062c154da7b7f67ec513844035b7c5c6be2e2d8222a36a22789b"),
@@ -134,7 +136,7 @@ public class LeanpcsTests
     [Test]
     public void AggregatesOpeningProofsAloneAndWithSignatures()
     {
-        using Aggregate leaf = LeanPq.Aggregate([], [], [], [_first, _second]);
+        using Aggregate leaf = LeanPq.Aggregate([], [], [], LogInvRate, [_first, _second]);
         Assert.That(leaf.GetLeanpcsStatements(), Is.EqualTo(new[] { S12 }));
         Assert.That(leaf.GetXmssClaims(), Is.Empty);
         Assert.That(leaf.GetSphincsClaims(), Is.Empty);
@@ -157,7 +159,7 @@ public class LeanpcsTests
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(new byte[LeanPq.SeedLength], 4);
         SignedMessage signed = new(xmss.GetPublicKey(), message, xmss.Sign(message, 0));
         SignatureClaim claim = new(xmss.GetPublicKey(), message);
-        using Aggregate mixed = LeanPq.Aggregate([leaf], [signed], [], [_first]);
+        using Aggregate mixed = LeanPq.Aggregate([leaf], [signed], [], LogInvRate, [_first]);
         Assert.That(mixed.GetLeanpcsStatements(), Is.EqualTo(new[] { S1, S12 }));
         Assert.That(mixed.GetXmssClaims(), Is.EqualTo(new[] { claim }));
         using (Aggregate received = Aggregate.FromBytes(mixed.ToBytes(), [claim], [], [S12, S1]))
@@ -165,14 +167,14 @@ public class LeanpcsTests
             Assert.That(received.GetLeanpcsStatements(), Is.EqualTo(new[] { S1, S12 }));
         }
 
-        using (Aggregate kept = LeanPq.AggregateOnly([mixed], [], [], [], [], leanpcsStatements: [S1, S1]))
+        using (Aggregate kept = LeanPq.AggregateOnly([mixed], [], [], [], [], LogInvRate, leanpcsStatements: [S1, S1]))
         {
             Assert.That(kept.GetLeanpcsStatements(), Is.EqualTo(new[] { S1 }));
             Assert.That(kept.GetXmssClaims(), Is.Empty);
             using Aggregate received = Aggregate.FromBytes(kept.ToBytes(), [], [], [S1]);
             Assert.That(received.GetLeanpcsStatements(), Is.EqualTo(new[] { S1 }));
         }
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([leaf], [], [], [], [], leanpcsStatements: [S1]))!.Message,
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([leaf], [], [], [], [], LogInvRate, leanpcsStatements: [S1]))!.Message,
             Does.Contain(Uncovered));
     }
 
@@ -180,13 +182,13 @@ public class LeanpcsTests
     public void AggregationRefusesBadOpeningProofs()
     {
         (byte[], byte[]) tampered = (_first.Claim, Flipped(_first.OpeningProof));
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [_first, _second, tampered]))!.Message,
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], LogInvRate, [_first, _second, tampered]))!.Message,
             Is.EqualTo("leanPCS opening proof 2 does not verify"));
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], [tampered]))!.Message,
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], LogInvRate, [tampered]))!.Message,
             Is.EqualTo("leanPCS opening proof 0 does not verify"));
 
         var tooMany = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxClaimsPerStatement + 1).ToArray();
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], tooMany))!.Message,
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], LogInvRate, tooMany))!.Message,
             Is.EqualTo(ClaimCount(tooMany.Length)));
     }
 

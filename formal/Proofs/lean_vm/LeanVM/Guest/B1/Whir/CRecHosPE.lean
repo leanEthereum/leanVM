@@ -45,12 +45,8 @@ def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (rd : Reader) (t : Tr
 
 /-- **The exponent tables hold the split tables.** -/
 theorem splitTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
-    SplitTabs rd (ptr sqE * gen ^ winTabAt) := by
-  have hr : ∀ o < 1262, LoadHolds rd (ptr sqE) o (expTabWord o) := by
-    intro o ho
-    have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
-    simpa [expTabAllWords] using this
-  exact splitTabs_of_expSplitTab ((expTabAll_iff rd _).2 hr).2.2
+    SplitTabs rd (ptr sqE * gen ^ winTabAt) :=
+  splitTabs_of_expSplitTab (expTab_vsExp h).2.2
 
 /-- The placed words fill more than half the stack, and no more than it. -/
 private theorem placed_bounds {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)

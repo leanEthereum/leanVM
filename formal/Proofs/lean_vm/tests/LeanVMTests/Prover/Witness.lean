@@ -145,7 +145,7 @@ def terminal : E :=
 #guard polyEval (round (st 1)) 0 + polyEval (round (st 1)) 1 == polyEval (round (st 0)) (chal 0)
 #guard polyEval (round (st 2)) 0 + polyEval (round (st 2)) 1 == polyEval (round (st 1)) (chal 1)
 #guard polyEval (round (st 2)) (chal 2) == terminal
-#guard (tableEvals (st 3)).length == 202
+#guard (tableEvals (st 3)).length == 252
 #guard (st 3).free == 0
 
 end LeanVMTests.Prover.Table
@@ -155,7 +155,7 @@ end LeanVMTests.Prover.Table
 
 A program of two slots, `SET [g^2] = 5` then the last slot, run one step from the initial state on
 a memory of `2^16` words holding `5` at word `2`, no `KECCAK` step: `witness?` accepts it (and
-rejects the same memory run for two steps), its counts are one `SET_CONSTANT`, and `witness?`
+rejects the same memory run for two steps), its counts are one `SET`, and `witness?`
 builds its sizes, its columns (word `2` read once: its finalize count is `g`) and its stack of `2^μ`
 cells.
 -/
@@ -166,8 +166,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover
 
 /-- `SET [g^2] = 5`, then the last slot. -/
 def toyProg : LeanIsaProgram :=
-  ⟨1, by decide, fun i ↦ if i.val = 0 then .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 5) 0 0)
-    else .setConstant (addressOfIndex 3) 0⟩
+  ⟨1, by decide, fun i ↦ if i.val = 0 then .set (addressOfIndex 2) (E.ofLimbs (K.ofBits 5) 0 0)
+    else .set (addressOfIndex 3) 0⟩
 
 /-- The zero public input. -/
 def toyInput : PublicInput := ⟨fun _ ↦ 0⟩
@@ -184,12 +184,12 @@ def toyTrace2 : Execution toyProg := ⟨16, toyImage, 2⟩
 #guard (witness? toyProg toyInput toyTrace).isSome
 #guard !(witness? toyProg toyInput toyTrace2).isSome
 #guard (runSteps (LeanVM.Extraction.powIndex 16) (LeanVM.Extraction.powIndex 1) toyProg
-  toyTrace).map (fun st ↦ opCount st .setConstant) == some 1
+  toyTrace).map (fun st ↦ opCount st .set) == some 1
 #guard
   match witness? toyProg toyInput toyTrace with
   | some W => W.rows == [0, 0, 1, 0, 0, 0] && W.layout.logMemory == 16 &&
       W.stack.size == 2 ^ W.layout.stackLog &&
-      W.cols.size == 208 && (W.cols.getD 3 #[]).getD 2 0 == g &&
+      W.cols.size == 258 && (W.cols.getD 3 #[]).getD 2 0 == g &&
       (W.cols.getD 3 #[]).getD 3 0 == 1
   | none => false
 

@@ -43,7 +43,7 @@ theorem off_lt {k lvl : ℕ} (hk : k ≤ 10) : off k lvl < 2 ^ 64 := by
 /-- **The root's cells**, at `tree·g^(6·2^k - 6)` where the last level is in memory. -/
 theorem root_loads {tree : E} {k : ℕ} {leaves : List LeanPcs.Digest320} (h : leaves.length = 2 ^ k)
     (hr : ReadsAt rd (tree * gen ^ off k k) (treeCells (treeLvl leaves k))) (i : ℕ) (hi : i < 3) :
-    LoadHolds rd tree (6 * 2 ^ k - 6 + i) ((digestOdd (nodeRoot k leaves))[i]'hi) := by
+    LoadHolds rd tree (6 * 2 ^ k - 6 + i) ((digestCells1 (nodeRoot k leaves))[i]'hi) := by
   have h0 := (readsAt_treeCells _ _).mp hr 0 (by rw [length_treeLvl h k le_rfl]; exact Nat.two_pow_pos _)
   rw [mul_zero, pow_zero, mul_one, off_self] at h0
   rw [nodeRoot_treeLvl, List.headD_eq_getD]
@@ -104,7 +104,7 @@ theorem dl_sound {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) :
         exact hlvl l (by omega) p hp _ _ hc0 hc1
     have hload : ∀ (x : V) (i : ℕ) (hi : i < 3),
         (atomsIn P).any (isLoadAt x (.n (valf% «da_levels» "tree")) (6 * 2 ^ k - 6 + i)) = true →
-          σ x = (digestOdd (nodeRoot k leaves))[i]'hi := fun x i hi h =>
+          σ x = (digestCells1 (nodeRoot k leaves))[i]'hi := fun x i hi h =>
       loadHolds_unique (load_sound h hat) (root_loads hlv (hmem k le_rfl) i hi)
     have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
     have v0 := hload _ 0 (by decide) hr0

@@ -8,17 +8,15 @@ module
 
 public import LeanVM.Guest.B1.Digest.RecRef
 public import LeanVM.ToMathlib.List
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
 /-!
 # Whole blocks from any state
 
-`ChainR.state` and `ChainR.honest_state` (`B1/Digest/Chain.lean`) read a chain of whole blocks from
-the state after a prefix of bytes. leanPCS's hashes carry their state through records, a pair of
-blocks a record, so their frames are read from the state a record holds, whatever it is
-(`ChainR.stateFrom`, `RecState.of_chain`). One `KECCAK` on rate words that are a state's cells plus
-a block's is `absorbBlock` of the block (`keccakWords_block`).
+leanPCS's hashes carry their state through records, a pair of blocks a record, so their frames are read from the state a
+record holds, whatever it is (`RecState.of_chain`, on `ChainR.stateFrom`), and its cells by number (`cellN`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -58,41 +56,7 @@ theorem readsAt_sub {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) (a
   rw [loadHolds_mul_gen_pow, List.getElem_take, List.getElem_drop]
   exact h (a + k) (by omega)
 
-/-- **A chain of whole blocks without padding from the state `S0` writes the state after them.** -/
-theorem ChainR.stateFrom {init cells out : List E} {S0 : KeccakState} {B : ℕ} (h0 : InitR init S0)
-    (hB : 0 < B) (h : ChainR init cells B false out) :
-    InitR out (absorbChunks B S0 (cellsBytes cells)) := by
-  obtain ⟨ws, hw⟩ := h
-  have hW := ChainR.writes h0 hw (B - 1) (by omega)
-  rw [ite_eq_left (by omega)] at hW
-  have hwc := chain_last (P := cells) (S0 := S0) (O := chainOut S0 cells)
-    (fun k _ => chainOut_eq ..) hB
-  have hall : (chainFlags false out.length B (B - 1)).state = true := by simp [chainFlags]
-  have ho : (chainFlags false out.length B (B - 1)).outOdd = false := by
-    simp [chainFlags, show B - 1 + 1 = B by omega]
-  intro c
-  rw [hW.cell_all rfl hall c, ho, hwc]
-
-/-- **The cells of the state after whole blocks hold their chain** from the state `S0`. -/
-theorem ChainR.of_stateFrom {init cells : List E} {S0 : KeccakState} {B : ℕ} (h0 : InitR init S0)
-    (hc : ∀ c ∈ cells, c.limb 2 = 0) (hB : 0 < B) :
-    ChainR init cells B false (stateCells (absorbChunks B S0 (cellsBytes cells))) := by
-  have hwc := chain_last (P := cells) (S0 := S0) (O := chainOut S0 cells)
-    (fun k _ => chainOut_eq ..) hB
-  have hP : ∀ i, (cells.getD i 0).limb 2 = 0 := fun i => by
-    rw [List.getD_eq_getElem?_getD]
-    cases hx : cells[i]? with
-    | none => exact limb_zero 2
-    | some a => exact hc a (List.mem_of_getElem? hx)
-  refine ChainR.of_writes h0 hP ?_ ?_
-  · simp [length_stateCells, keccakOutCount, KeccakFlagBits.written, chainFlags]
-  · have ho : (chainFlags false (stateCells (absorbChunks B S0 (cellsBytes cells))).length B
-        (B - 1)).outOdd = false := by simp [chainFlags, show B - 1 + 1 = B by omega]
-    unfold KeccakWrites
-    rw [chainFlags_place, ho, hwc]
-    exact fun c _ => getD_ofFn13 _ c
-
-/-- A record of thirteen words holding a state is that state's record. -/
+/-- A record of twelve words holding a state is that state's record. -/
 theorem RecAt.recState {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h : RecAt rd p ws)
     (hS : InitR ws S) : RecState rd p S := by
   rw [RecState, ← InitR.eq_stateCells h.1 hS]
@@ -102,119 +66,41 @@ theorem RecAt.recState {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h 
 them.** -/
 theorem RecState.of_chain {rd : Reader} {p q : E} {S0 : KeccakState} {init cells out : List E}
     {B : ℕ} (hS : RecState rd p S0) (hi : RecAt rd p init) (hB : 0 < B)
-    (h : ChainR init cells B false out) (ho : RecAt rd q out) :
+    (h : ChainR init cells B 0 out) (ho : RecAt rd q out) :
     RecState rd q (absorbChunks B S0 (cellsBytes cells)) :=
   ho.recState (h.stateFrom (hS.initR hi) hB)
 
+/-- **One block in layout `0` reads its cell `8` as eight bytes.** -/
+theorem ChainR.half_one {init P : List E} {last : KeccakOutputLayout} {out : List E} {S0 : KeccakState}
+    (h0 : InitR init S0) (h : ChainR init P 1 last out) : (P.getD 8 0).limb 1 = 0 := by
+  obtain ⟨_, _, _, hc⟩ := h.keccakChain h0
+  simpa [chainWord] using (wordHolds_eight_iff.mp (hc.word8_holds Nat.one_pos rfl)).2
+
 /-! ## A state's cells, by number -/
 
-/-- Cell `c` of the state `S` in the layout `odd`, zero past the thirteenth. -/
-def cellN (S : KeccakState) (odd : Bool) (c : ℕ) : E :=
-  if h : c < 13 then cellsOfState S odd ⟨c, h⟩ else 0
+/-- Cell `c` of the state `S` in layout `0`, zero past the twelfth. -/
+def cellN (S : KeccakState) (c : ℕ) : E := (Digest.stateCells S).getD c 0
 
-theorem cellN_fin (S : KeccakState) (odd : Bool) (c : Fin 13) :
-    cellN S odd c = cellsOfState S odd c := by
-  unfold cellN
-  split
-  · rfl
-  · exact absurd c.isLt ‹_›
+theorem getD_stateCells (S : KeccakState) (c : ℕ) : (Digest.stateCells S).getD c 0 = cellN S c := rfl
 
-/-- A state's cells have zero top limbs. -/
-theorem limb2_cellN (S : KeccakState) (odd : Bool) (c : ℕ) : (cellN S odd c).limb 2 = 0 := by
-  unfold cellN
-  split
-  · rfl
-  · exact limb_zero 2
+/-- `cellN` at a cell number of the layout. -/
+theorem cellN_fin (S : KeccakState) (c : Fin 12) : cellN S c = cellsOfState S false c := getD_ofFn12 _ c
+
+/-- A state's first nine cells have zero top limbs. -/
+theorem limb2_cellN (S : KeccakState) {c : ℕ} (h : c < 9) : (cellN S c).limb 2 = 0 := by
+  rw [show cellN S c = _ from cellN_fin S ⟨c, by omega⟩]
+  exact cellsOfState_limb2 S false h
 
 /-- **A record's cell reads its state's.** -/
 theorem RecState.load {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) {i : ℕ}
-    (hi : i < 13) : LoadHolds rd p i (cellN S false i) := by
-  have hc : (Digest.stateCells S)[i]'(by rw [length_stateCells]; exact hi) = cellN S false i := by
-    unfold Digest.stateCells
-    rw [List.getElem_ofFn]
-    exact (cellN_fin S false ⟨i, hi⟩).symm
-  rw [← hc]
+    (hi : i < 12) : LoadHolds rd p i (cellN S i) := by
+  rw [cellN, List.getD_eq_getElem _ _ (by rw [length_stateCells]; exact hi)]
   exact h.2 i _
 
 /-- **A word read at a record's cell is its state's.** -/
 theorem RecState.load_eq {rd : Reader} {p : E} {S : KeccakState} (h : RecState rd p S) {i : ℕ}
-    (hi : i < 13) {w : E} (hw : LoadHolds rd p i w) : w = cellN S false i :=
+    (hi : i < 12) {w : E} (hw : LoadHolds rd p i w) : w = cellN S i :=
   loadHolds_unique hw (h.load hi)
-
-/-! ## One `KECCAK`, its rate and capacity words given -/
-
-/-- A `KECCAK`'s seventeen read words: nine rate words `f`, four capacity words `g`, zero slots. -/
-def blockWords (f g : ℕ → E) : List E :=
-  (List.range 9).map f ++ (List.range 4).map g ++ List.replicate 4 0
-
-theorem length_blockWords (f g : ℕ → E) : (blockWords f g).length = 17 := by
-  simp [blockWords]
-
-theorem getD_blockWords_rate (f g : ℕ → E) {c : ℕ} (hc : c < 9) :
-    (blockWords f g).getD c 0 = f c := by
-  rw [blockWords, List.append_assoc, List.getD_eq_getElem?_getD,
-    List.getElem?_append_left (by simpa using hc), ← List.getD_eq_getElem?_getD,
-        List.getD_map_range f hc]
-
-theorem getD_blockWords_cap (f g : ℕ → E) {c : ℕ} (h9 : 9 ≤ c) (hc : c < 13) :
-    (blockWords f g).getD c 0 = g (c - 9) := by
-  rw [blockWords, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using hc),
-    List.getElem?_append_right (by simpa using h9), List.length_map, List.length_range,
-    ← List.getD_eq_getElem?_getD, List.getD_map_range g (by omega)]
-
-theorem getD_blockWords_slot (f g : ℕ → E) {c : ℕ} (hc : 13 ≤ c) :
-    (blockWords f g).getD c 0 = 0 := by
-  rw [blockWords, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simpa using hc),
-    List.getElem?_replicate]
-  split <;> rfl
-
-/-- **One `KECCAK` whose rate words are a state's cells plus a block's and whose capacity words
-are the state's** absorbs the block: the block's cells have zero top limbs, and the output cells
-are those of `absorbBlock`. -/
-theorem keccakWords_block {flags : KeccakFlags} (hv : flags.val = false) {S : KeccakState}
-    {blk : List E} {f g : ℕ → E}
-    (hf : ∀ c < 9, f c = cellN S flags.odd c + blk.getD c 0)
-    (hg : ∀ k < 4, g k = cellN S flags.odd (9 + k)) (outs : List E) :
-    Ref.KeccakWords (blockWords f g) outs flags ↔
-      outs.length = keccakOutCount flags ∧ (∀ i < 9, (blk.getD i 0).limb 2 = 0) ∧
-        KeccakWrites flags (absorbBlock S (blockBytes flags.odd blk)) outs := by
-  have hI : ∀ c : Fin 13, cells13 (blockWords f g) c =
-      cellsOfState S flags.odd c + if c.val < 9 then blk.getD c 0 else 0 := fun c => by
-    rw [cells13, ← cellN_fin]
-    by_cases h9 : c.val < 9
-    · rw [getD_blockWords_rate f g h9, hf c h9, ite_pos' h9]
-    · rw [getD_blockWords_cap f g (by omega) c.isLt, hg _ (by omega), ite_neg' h9, add_zero,
-        show 9 + (c.val - 9) = c.val by omega]
-  constructor
-  · rintro ⟨-, hl, hK⟩
-    refine ⟨hl, fun i hi => ?_, hK.out_block hv hI⟩
-    have ht := ((keccakHolds_noVal hv).mp hK).1 ⟨i, by omega⟩
-    change ((blockWords f g).getD i 0).limb 2 = 0 at ht
-    rwa [getD_blockWords_rate f g hi, hf i hi, limb_add, limb2_cellN, zero_add] at ht
-  · rintro ⟨hl, ht, hw⟩
-    refine ⟨length_blockWords f g, hl, KeccakHolds.of_block hv (fun c => ?_) (fun k => ?_) hI hw⟩
-    · change ((blockWords f g).getD c.val 0).limb 2 = 0
-      by_cases h9 : c.val < 9
-      · rw [getD_blockWords_rate f g h9, hf c h9, limb_add, limb2_cellN, zero_add]
-        exact ht c h9
-      · by_cases h13 : c.val < 13
-        · rw [getD_blockWords_cap f g (by omega) h13, hg _ (by omega)]
-          exact limb2_cellN ..
-        · rw [getD_blockWords_slot f g (by omega)]
-          exact limb_zero 2
-    · exact getD_blockWords_slot f g (by omega)
-
-/-- **The thirteen cells a `KECCAK` writes under `state`**, given by a function of the cell. -/
-theorem keccakWrites_range {flags : KeccakFlags} (hp : flags.place = none)
-    (hs : flags.state = true) (O : KeccakState) (F : ℕ → E) :
-    KeccakWrites flags O ((List.range 13).map F) ↔ ∀ c < 13, F c = cellN O flags.outOdd c := by
-  rw [KeccakWrites, hp, written_of_state hp hs]
-  constructor
-  · intro h c hc
-    have := h ⟨c, hc⟩ hc
-    rwa [List.getD_map_range F hc, ← cellN_fin] at this
-  · intro h c hc
-    rw [List.getD_map_range F c.isLt, h c c.isLt, cellN_fin]
 
 end
 end LeanVM.Guest.B1.Digest

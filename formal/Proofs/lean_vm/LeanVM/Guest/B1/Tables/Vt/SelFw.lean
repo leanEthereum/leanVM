@@ -28,6 +28,8 @@ The push side's framework blocks `0 .. 3` (state, public input, memory, bytecode
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -50,45 +52,51 @@ def vtFwTail (w : ℕ) : Option ℕ → List Stmt
 
 /-- A framework block's selector statements, values from `w`, its `kappa_g` the variable `kv`. -/
 def vtFwSelT (w b kv : ℕ) (prev : Option ℕ) : List Stmt :=
-  [.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n w) (.n kv)), .atom (.const (.n (w + 1)) vtW33),
+  [.atom (.mul (.n v% "g_bus_mu") (.n w) (.n kv)), .atom (.const (.n (w + 1)) vtW33),
     .atom (.rangeCheck (.n w) (.n (w + 2)) (.n (w + 3)) (.n (w + 4)) (.n (w + 1))),
     .atom (.const (.n (w + 5)) vtW34), .atom (.hint (.allocDyn (.n (w + 6)) (.n (w + 5)))),
     .atom (.hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (w + 6)) 0 34))),
-    .atom (.mul (.n (w + 7)) (.n (w + 6)) (.n kv)), .atom (.mul (.n (w + 8)) (.n (val% «verify_tables» "zeta1")) (.n kv)),
-    .atom (.mul (.n (w + 9)) (.n (val% «verify_tables» "idxc_tab")) (.n kv)),
+    .atom (.mul (.n (w + 7)) (.n (w + 6)) (.n kv)), .atom (.mul (.n (w + 8)) (.n v% "zeta1") (.n kv)),
+    .atom (.mul (.n (w + 9)) (.n v% "idxc_tab") (.n kv)),
     .dispatch (.n w) vtBsNames [.n (w + 7), .n (w + 8), .n (w + 9)] [.n (w + 10), .n (w + 11)],
     .atom (.assertEq (.n (w + 11)) (.n (vtBoffV b)))] ⧺
   vtFwTail w prev
 
-theorem vtFw0_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@1") 0 (val% «verify_tables» "kb[0]") none)
-    ((vtAt (pos% «verify_tables» "sel_len_g@1")).take (vtFwSelT (val% «verify_tables» "sel_len_g@1") 0 (val% «verify_tables» "kb[0]") none).length) = true := by
+theorem vtFw0_check : stmtsEqb (vtFwSelT v% "sel_len_g@1" 0 v% "kb[0]" none)
+    ((vtAt (pos% «verify_tables» "sel_len_g@1")).take (vtFwSelT v% "sel_len_g@1" 0 v% "kb[0]" none).length) = true := by
   decide +kernel
 
-theorem vtFw1_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@2") 1 (val% «verify_tables» "kappa_g@1") (some (val% «verify_tables» "eq_hi@1")))
-    ((vtAt (pos% «verify_tables» "sel_len_g@2")).take (vtFwSelT (val% «verify_tables» "sel_len_g@2") 1 (val% «verify_tables» "kappa_g@1") (some (val% «verify_tables» "eq_hi@1"))).length) = true := by
+theorem vtFw1_check : stmtsEqb (vtFwSelT v% "sel_len_g@2" 1 v% "kappa_g@1" (some v% "eq_hi@1"))
+    ((vtAt (pos% «verify_tables» "sel_len_g@2")).take (vtFwSelT v% "sel_len_g@2" 1 v% "kappa_g@1"
+        (some v% "eq_hi@1")).length) = true := by
   decide +kernel
 
-theorem vtFw2_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@4") 2 (val% «verify_tables» "kb[1]") (some (val% «verify_tables» "selector_sum@1")))
-    ((vtAt (pos% «verify_tables» "sel_len_g@4")).take (vtFwSelT (val% «verify_tables» "sel_len_g@4") 2 (val% «verify_tables» "kb[1]") (some (val% «verify_tables» "selector_sum@1"))).length) = true := by
+theorem vtFw2_check : stmtsEqb (vtFwSelT v% "sel_len_g@4" 2 v% "kb[1]" (some v% "selector_sum@1"))
+    ((vtAt (pos% «verify_tables» "sel_len_g@4")).take (vtFwSelT v% "sel_len_g@4" 2 v% "kb[1]"
+        (some v% "selector_sum@1")).length) = true := by
   decide +kernel
 
-theorem vtFw3_check : stmtsEqb (vtFwSelT (val% «verify_tables» "sel_len_g@3") 3 (val% «verify_tables» "kappa_g@2") (some (val% «verify_tables» "sel_len_g@4" + 12)))
-    ((vtAt (pos% «verify_tables» "sel_len_g@3")).take (vtFwSelT (val% «verify_tables» "sel_len_g@3") 3 (val% «verify_tables» "kappa_g@2") (some (val% «verify_tables» "sel_len_g@4" + 12))).length) = true := by
+theorem vtFw3_check : stmtsEqb (vtFwSelT v% "sel_len_g@3" 3 v% "kappa_g@2" (some (v% "sel_len_g@4" + 12)))
+    ((vtAt (pos% «verify_tables» "sel_len_g@3")).take (vtFwSelT v% "sel_len_g@3" 3 v% "kappa_g@2"
+        (some (v% "sel_len_g@4" + 12))).length) = true := by
   decide +kernel
 
 /-- Block `1`'s `kappa_g = kb[0]·g^1` (the public input's). -/
 theorem vt_fw1_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
-    σ (.n (val% «verify_tables» "kappa_g@1")) = σ (.n (val% «verify_tables» "kb[0]")) * gen ^ 1 := by
-  have c := h.atomAt (pos% «verify_tables» "kappa_g@1~0") (.const (.n (val% «verify_tables» "kappa_g@1~0")) (word 2 0)) (by decide +kernel)
-  have m := h.atomAt (pos% «verify_tables» "kappa_g@1") (.mul (.n (val% «verify_tables» "kappa_g@1")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@1~0"))) (by decide +kernel)
+    σ (.n v% "kappa_g@1") = σ (.n v% "kb[0]") * gen ^ 1 := by
+  have c := h.atomAt (pos% «verify_tables» "kappa_g@1~0") (.const (.n v% "kappa_g@1~0") (word 2 0)) (by decide +kernel)
+  have m := h.atomAt (pos% «verify_tables» "kappa_g@1") (.mul (.n v% "kappa_g@1") (.n v% "kb[0]")
+      (.n v% "kappa_g@1~0")) (by decide +kernel)
   simp only [Atom.Holds] at c m
   rw [m, c, show (2 : ℕ) = 2 ^ 1 by norm_num, word_two_pow (by norm_num)]
 
 /-- Block `3`'s `kappa_g = kb[0]·g^19` (the bytecode's). -/
 theorem vt_fw3_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
-    σ (.n (val% «verify_tables» "kappa_g@2")) = σ (.n (val% «verify_tables» "kb[0]")) * gen ^ 19 := by
-  have c := h.atomAt (pos% «verify_tables» "kappa_g@2~0") (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
-  have m := h.atomAt (pos% «verify_tables» "kappa_g@2") (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)
+    σ (.n v% "kappa_g@2") = σ (.n v% "kb[0]") * gen ^ 19 := by
+  have c := h.atomAt (pos% «verify_tables» "kappa_g@2~0") (.const (.n v% "kappa_g@2~0") (word 524288 0))
+      (by decide +kernel)
+  have m := h.atomAt (pos% «verify_tables» "kappa_g@2") (.mul (.n v% "kappa_g@2") (.n v% "kb[0]")
+      (.n v% "kappa_g@2~0")) (by decide +kernel)
   simp only [Atom.Holds] at c m
   rw [m, c, show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num)]
 
@@ -115,9 +123,9 @@ include hμ
 theorem vt_fwblock {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
     {w b kv pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
-      true) {point : List E} (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
-    (hz1 : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
-    (hidxc : ∀ t < 34, LoadHolds rd (σ (.n (val% «verify_tables» "idxc_tab"))) t (1 + gen ^ 2 ^ t))
+      true) {point : List E} (hmu : σ (.n v% "g_bus_mu") = gen ^ point.length) (hml : point.length < 33)
+    (hz1 : ReadsAt rd (σ (.n v% "zeta1")) (point.map (1 + ·)))
+    (hidxc : ∀ t < 34, LoadHolds rd (σ (.n v% "idxc_tab")) t (1 + gen ^ 2 ^ t))
     {κ : ℕ} (hκ : σ (.n kv) = gen ^ κ) (hκb : κ < 34)
     {off : ℕ} (hoff : σ (.n (vtBoffV b)) = gen ^ off) (hob : off < 2 ^ 62) :
     κ ≤ point.length ∧ σ (.n (w + 10)) = Placement.eqAbove ⟨κ, off⟩ point ∧
@@ -146,7 +154,7 @@ theorem vt_fwblock {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
   rw [m15, hκ] at hrc
   have ez1 : zs1 = (point.map (1 + ·)).drop κ :=
     tbReadsAt_unique hrz1 (tbReadsAt_drop hz1 κ) (by simp; omega)
-  have hidl : ReadsAt rd (σ (.n (val% «verify_tables» "idxc_tab"))) vtIdxcList := fun t ht => by
+  have hidl : ReadsAt rd (σ (.n v% "idxc_tab")) vtIdxcList := fun t ht => by
     simp only [vtIdxcList, List.length_map, List.length_range] at ht
     simp only [vtIdxcList, List.getElem_map, List.getElem_range]
     exact hidxc t ht

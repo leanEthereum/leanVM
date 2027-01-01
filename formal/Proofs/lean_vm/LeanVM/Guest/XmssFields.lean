@@ -19,6 +19,11 @@ namespace LeanVM.Guest.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 
+/-- The leanXMSS path windows' parts of the address words of the nodes below them (`lx_q`), at the leaf index `index`. -/
+def lxQ (index : Nat) : Entry :=
+  windowWords index LeanXmss.logLifetime
+    ((List.range (LeanXmss.logLifetime / lxWindow)).map fun u ↦ (lxWindow * u, lxWindow))
+
 /-- **A leanXMSS signature's hints on the fields** (`xmssHints`, on the key's and the signature's
 fields): the digits of the digest over Keccak-f[1600] and each chain recovered from its value. -/
 def xmssHintsFields (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
@@ -30,21 +35,18 @@ def xmssHintsFields (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     pk.root index message σ.randomizer)
   let chains := List.finRange LeanXmss.chainCount
   let digit (i : LeanXmss.ChainIndex) : HashSig.WinternitzDigit := HashSig.digestDigits digest i
-  let ends := chains.map fun i ↦ Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600
-    pk.parameter index i (digit i) (σ.chainValues i))
-  let stream := keyStream (ends.flatMap (HashSig.littleEndianBytes 20))
+  let ends := chains.map fun i ↦ HashSig.littleEndianBytes 20 (Id.run (LeanXmss.Fields.recoverChain
+    (m := Id) keccakF1600 pk.parameter index i (digit i) (σ.chainValues i)))
   [("lx_claim", claimHint (HashSig.littleEndianBytes 20 pk.root)
       (HashSig.littleEndianBytes 20 pk.parameter) message.bytes.toList),
     ("lx_rand", randomizerHint (HashSig.littleEndianBytes 20 σ.randomizer)),
-    ("lx_stream_edge", stream.2),
     ("lx_index", shifts.map lowWord),
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)),
     ("lx_digits", digitHints (chains.map fun i ↦ (digit i).val)),
-    ("wots_chain", chains.flatMap fun i ↦
-      bytesCells (HashSig.littleEndianBytes 20 (σ.chainValues i))),
-    ("lx_stream", stream.1),
-    ("lx_sibs", (List.finRange LeanXmss.logLifetime).flatMap fun l ↦
-      bytesCells (HashSig.littleEndianBytes 20 (σ.authenticationPath l))),
+    ("wots_chain", chains.map fun i ↦ E.ofBytes (HashSig.littleEndianBytes 20 (σ.chainValues i))),
+    ("lx_stream", keyStream ends),
+    ("lx_sibs", (List.finRange LeanXmss.logLifetime).map fun l ↦
+      E.ofBytes (HashSig.littleEndianBytes 20 (σ.authenticationPath l))),
     ("lx_q", lxQ index.val)]
 
 open LeanXmss.Bridge in
@@ -62,7 +64,7 @@ theorem xmssHints_eq_fields (pk : LeanXmss.PublicKey) (message : HashSig.Message
   have hp := sig_path sv
   generalize hF : LeanXmss.PublicKey.fields ⟨pkv⟩ = F at hP hR
   generalize hS : LeanXmss.Signature.fields ⟨sv⟩ = S at hρ he hc hp
-  unfold xmssHints xmssHintsFields
+  unfold xmssHints xmssHintsFields lxQ
   dsimp only
   rw [messageDigest_xmss, ← he, ← hP, ← hR, ← hρ]
   generalize hd : HashSig.keccak _ = d
@@ -86,20 +88,11 @@ theorem xmssHints_eq_fields (pk : LeanXmss.PublicKey) (message : HashSig.Message
     (HashSig.base2b d 2 LeanXmss.chainCount) (LeanXmss.Signature.chainValues ⟨sv⟩)
     (by simp [LeanXmss.Signature.chainValues, HashSig.chunks, LeanXmss.chainCount]) hdig
     (fun i ↦ (hc i).symm)
-  have hold : ((List.finRange LeanXmss.chainCount).map fun i ↦
-      Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600 F.parameter S.leafIndex i
-        (HashSig.digestDigits (BitVec.ofNat 160 (ofLittleEndian d)) i) (S.chainValues i))).flatMap
-          (HashSig.littleEndianBytes 20) =
-      (List.ofFn fun i ↦ valueBytesOf (Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600
-        F.parameter S.leafIndex i (HashSig.digestDigits (BitVec.ofNat 160 (ofLittleEndian d)) i)
-        (S.chainValues i)))).flatten := by
-    simp only [List.ofFn_eq_map]; rfl
   simp only [List.cons.injEq, Prod.mk.injEq, true_and, and_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · rw [hends, ← hold]
+  refine ⟨?_, ?_, ?_, ?_⟩
   · rw [hlist]
-  · simp only [hvals, List.flatMap_def, List.map_map, List.ofFn_eq_map]; rfl
-  · rw [hends, ← hold]
-  · simp only [← hp, List.flatMap_def, List.map_map, List.ofFn_eq_map]; rfl
+  · simp only [hvals, List.map_map, List.ofFn_eq_map]; rfl
+  · rw [hends, List.ofFn_eq_map]
+  · simp only [← hp, List.map_map, List.ofFn_eq_map]; rfl
 
 end LeanVM.Guest.Prover

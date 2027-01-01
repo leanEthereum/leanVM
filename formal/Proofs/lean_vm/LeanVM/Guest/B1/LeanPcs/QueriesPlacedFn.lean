@@ -110,7 +110,7 @@ structure QueriesIn (L : Main.Layout) (X : Lvl) (A : Adr) (ews : List E) : Prop 
   wins : ∀ k < X.ws.length, InRun L (A.winsE k, winsWords X.w X.cd (X.path k).leafIndex)
   cap : ∀ k < X.ws.length, tieReaches (X.path k).tie →
     InRun L (A.capE + 3 * capIdx X.w (X.path k).leafIndex,
-      digestOdd ((X.path k).nodes.getD (qw * X.w) default)) ∧
+      digestCells1 ((X.path k).nodes.getD (qw * X.w) default)) ∧
     InRun L (A.flagsE + capIdx X.w (X.path k).leafIndex, [1])
 
 /-- The function's caller's words with the first record hold what the loop reads from its first
@@ -187,7 +187,7 @@ theorem lean_pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0
     {ews : List E} {leafRun : List K → List E} {off : ℕ} {Bp : ℕ → ℕ} {Bmax : ℕ}
     (hleaf : LeafPlacedHyp cert X ews leafRun off)
     (hnode : ∀ k < X.ws.length,
-      digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
+      digestCells1 ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
     (hpath : PathPlacedHyp cert X Bp) (hBp : ∀ k < n, Bp k ≤ Bmax) (hiter : IterHonest X n)
     (hcode : ∀ k < X.ws.length, (X.path k).tie.code < 3 + 6 * X.w)
     (hruns : ∀ k < X.ws.length, X.runs k ≤ recWins) (A : Adr) (L : Main.Layout)

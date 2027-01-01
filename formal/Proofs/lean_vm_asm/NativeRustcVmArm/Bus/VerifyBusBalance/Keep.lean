@@ -15,14 +15,14 @@ open NativeRustcVm.Layout NativeRustcVmArm.Bus.Gkr
 @[expose] public section
 
 abbrev sideRegions (m0 : MachineData) : List (BitVec 64 × Nat) :=
-  [(base m0 7248, 7248), (m0.regs.X3.toBitVec, 153560)]
+  [(base m0 7088, 7088), (m0.regs.X3.toBitVec, lit% busBytes)]
 abbrev sideEnv (m0 m : MachineData) : Env := Env.ofMachine m (sideRegions m0)
 abbrev StackWrite (m0 : MachineData) (q : BitVec 64) : Prop :=
   InRange (stackBelow m0 verifyBusBalanceStack) verifyBusBalanceStack q
 abbrev BusWrite (m0 : MachineData) (o n : Nat) (q : BitVec 64) : Prop :=
   InRange (off m0.regs.X3.toBitVec o) n q
 abbrev SideWrite (m0 : MachineData) (q : BitVec 64) : Prop :=
-  StackWrite m0 q ∨ BusWrite m0 0 144008 q ∨ BusWrite m0 145648 7912 q
+  StackWrite m0 q ∨ BusWrite m0 0 lit% busBytecodePointOff q ∨ BusWrite m0 lit% busScratchOff lit% formBufBytes q
 
 /-- The shared arguments and unchanged output bytes, tracked relative to the start of the sides. -/
 structure SideTrack (m0 : MachineData) (d d' : Mem 64) : Prop where
@@ -45,15 +45,15 @@ theorem side_wf (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} (hf : 
 /-- Where a side block can write: below the saved registers, or inside a certified bus interval. -/
 theorem side_block (h : VerifyBusBalancePre a s0 L pub m0) {m m' : MachineData} (hf : Body m0 m)
     {S S' : SState} (hm : Match (sideEnv m0 m) S m) (hm' : Match (sideEnv m0 m) S' m')
-    (hsp : S'.sp = S.sp) {hi lo localMax : Nat} (hhi : hi ≤ 153560)
-    (hwrite : FitsWrites S' localMax hi lo = true) (hle : localMax ≤ 7152 := by decide) : Body m0 m' ∧
+    (hsp : S'.sp = S.sp) {hi lo localMax : Nat} (hhi : hi ≤ lit% busBytes)
+    (hwrite : FitsWrites S' localMax hi lo = true) (hle : localMax ≤ 6992 := by decide) : Body m0 m' ∧
       SameOutside m.dmem m'.dmem (fun q ↦ StackWrite m0 q ∨ BusWrite m0 lo (hi-lo) q) := by
   have hS := pre_stack h
   have hwf := side_wf h hf
   have hn := hS.2.1
   have hN := N_ge
-  have hnw : m0.regs.X3.toBitVec.toNat + 153560 ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
-  have hw : ∀ w ∈ S'.mem, (w.r = 0 ∧ w.off + w.n ≤ 7152) ∨
+  have hnw : m0.regs.X3.toBitVec.toNat + lit% busBytes ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
+  have hw : ∀ w ∈ S'.mem, (w.r = 0 ∧ w.off + w.n ≤ 6992) ∨
       (w.r = 1 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) := by
     intro w hw
     have H := List.all_eq_true.mp hwrite w hw
@@ -66,7 +66,7 @@ theorem side_block (h : VerifyBusBalancePre a s0 L pub m0) {m m' : MachineData} 
     · refine .inr ⟨by rw [hr]; decide, ?_⟩
       intro b sz hb
       rw [hr] at hb
-      change some (m0.regs.X3.toBitVec, 153560) = some (b,sz) at hb
+      change some (m0.regs.X3.toBitVec, lit% busBytes) = some (b,sz) at hb
       cases hb
       exact ⟨by omega, fun i hi' ↦ .inr (.inl (by
         rw [busBytes_eq]; exact NativeRustcVm.inRange_add hi' (by decide)))⟩
@@ -77,12 +77,12 @@ theorem side_block (h : VerifyBusBalancePre a s0 L pub m0) {m m' : MachineData} 
     obtain ⟨w, hw', b, sz, hb, h1, h2⟩ := hq'
     rcases hw w hw' with ⟨hr, hend⟩ | ⟨hr, hlo, hend⟩
     · rw [hr] at hb
-      change some (base m0 7248, 7248) = some (b,sz) at hb
+      change some (base m0 7088, 7088) = some (b,sz) at hb
       cases hb
       exact .inl (Bus.frame_inRange hn hN ((Sym.inRange_iff (base_noWrap (by omega))).mpr
         ⟨by omega, by omega⟩))
     · rw [hr] at hb
-      change some (m0.regs.X3.toBitVec, 153560) = some (b,sz) at hb
+      change some (m0.regs.X3.toBitVec, lit% busBytes) = some (b,sz) at hb
       cases hb
       have he : (off m0.regs.X3.toBitVec lo).toNat = m0.regs.X3.toBitVec.toNat + lo :=
         NativeRustcVm.toNat_add_ofNat (by omega)
@@ -127,25 +127,25 @@ theorem bus_window_keep (h : VerifyBusBalancePre a s0 L pub m0) {d d' : Mem 64} 
 /-- A block's narrower bus writes are within the bus output prefix. -/
 theorem block_side_write (h : VerifyBusBalancePre a s0 L pub m0) {d d' : Mem 64} {lo hi : Nat}
     (hs : SameOutside d d' (fun q ↦ StackWrite m0 q ∨ BusWrite m0 lo (hi-lo) q))
-    (hh : hi ≤ 144008) : SameOutside d d' (SideWrite m0) := by
+    (hh : hi ≤ lit% busBytecodePointOff) : SameOutside d d' (SideWrite m0) := by
   refine NativeRustcVm.SameOutside.mono hs fun q hq ↦ hq.elim .inl fun hq ↦ .inr (.inl ?_)
-  have hb : m0.regs.X3.toBitVec.toNat + 153560 ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
+  have hb : m0.regs.X3.toBitVec.toNat + lit% busBytes ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
   rcases Nat.eq_zero_or_pos (hi-lo) with hz | hz
   · rw [hz] at hq; exact False.elim (Bus.not_inRange_zero _ _ hq)
   have e : (off m0.regs.X3.toBitVec lo).toNat = m0.regs.X3.toBitVec.toNat + lo :=
     NativeRustcVm.toNat_add_ofNat (by omega)
   change InRange (off m0.regs.X3.toBitVec lo) (hi-lo) q at hq
   rw [Sym.inRange_iff (by rw [e]; omega), e] at hq
-  change InRange (m0.regs.X3.toBitVec + 0#64) 144008 q
+  change InRange (m0.regs.X3.toBitVec + 0#64) lit% busBytecodePointOff q
   rw [BitVec.add_zero, Sym.inRange_iff (by omega)]
   omega
 
 theorem side_callee (h : VerifyBusBalancePre a s0 L pub m0) {m : MachineData} (hf : Body m0 m)
-    {Nc : Nat} (hh : 7248 + Nc ≤ verifyBusBalanceStack) {q : BitVec 64}
+    {Nc : Nat} (hh : 7088 + Nc ≤ verifyBusBalanceStack) {q : BitVec 64}
     (hq : InRange (stackBelow m Nc) Nc q) : StackWrite m0 q := by
   have hN := (pre_stack h).2.1
   have hm : Nc ≤ m.regs.SP.toNat := (hf.stackOk (pre_stack h) rfl hh).2.1
-  have hspf : m.regs.SP.toNat = m0.regs.SP.toNat - 7248 := by
+  have hspf : m.regs.SP.toNat = m0.regs.SP.toNat - 7088 := by
     rw [← UInt64.toNat_toBitVec, hf.sp, base_toNat (by omega)]
   change InRange (base m Nc) Nc q at hq
   change InRange (base m0 verifyBusBalanceStack) verifyBusBalanceStack q
@@ -174,7 +174,7 @@ theorem SideTrack.block {m m' : MachineData} {S : SState} {start : Mem 64}
     (h : VerifyBusBalancePre a s0 L pub m0) (T : SideTrack m0 start m.dmem) (hf : Body m0 m)
     (hm : Match (sideEnv m0 m) S m') (hk : MissFrame S sharedIv = true) {lo hi : Nat}
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ StackWrite m0 q ∨ BusWrite m0 lo (hi-lo) q))
-    (hh : hi ≤ 144008) : SideTrack m0 start m'.dmem :=
+    (hh : hi ≤ lit% busBytecodePointOff) : SideTrack m0 start m'.dmem :=
   T.step (keepIv_block hm (side_wf h hf) rfl (by decide) hk)
     (hm.kept (side_wf h hf)) (block_side_write h hs hh)
 
@@ -191,7 +191,7 @@ theorem SideTrack.keepClaims {d d' : Mem 64} {s : TState} {cs : Array ColumnClai
     rcases hq with hq | hq | hq
     · exact .inl hq
     · exact .inr (bus_sub hb.2.1 (by rw [busBytes_eq]; decide) hq)
-    · exact .inr (bus_sub (o := 145648) (n := 7912) hb.2.1 (by rw [busBytes_eq]) hq)
+    · exact .inr (bus_sub (o := lit% busScratchOff) (n := lit% formBufBytes) hb.2.1 (by rw [busBytes_eq]) hq)
   refine ⟨ht.frame T.mem (fun q hq ↦ ?_) T.write,
     NativeRustcVm.Tables.ClaimsWAt.of_same hc (Same.of_sameOutside T.write fun j hj hq ↦ ?_)⟩
   · rcases hcover q hq with hq | hq
@@ -205,7 +205,7 @@ theorem SideTrack.keepClaims {d d' : Mem 64} {s : TState} {cs : Array ColumnClai
     · exact bus_not_cl h hq hin
 
 theorem SideTrack.keepBytecode {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L pub m0)
-    (T : SideTrack m0 d d') : Same d d' (off m0.regs.X3.toBitVec 144008) 1640 := by
+    (T : SideTrack m0 d d') : Same d d' (off m0.regs.X3.toBitVec lit% busBytecodePointOff) 1640 := by
   have hb := (pre_bus h).2.1
   refine bus_window_same h T.write (by rw [busBytes_eq]; decide) fun q hq ↦ ?_
   rcases hq with hq | hq
@@ -213,7 +213,8 @@ theorem SideTrack.keepBytecode {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L p
       (by rw [busBytes_eq]; decide) (by rw [busBytes_eq]; decide) (.inl (by decide)))
       (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; decide))
       (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]; decide)) hq
-  · have H := bus_windows_apart h (o := 145648) (o' := 144008) (n := 7912) (n' := 1640)
+  · have H := bus_windows_apart h (o := lit% busScratchOff) (o' := lit% busBytecodePointOff)
+      (n := lit% formBufBytes) (n' := 1640)
       (by rw [busBytes_eq]; decide +kernel) (by rw [busBytes_eq]; decide +kernel) (.inr (by decide))
     exact NativeRustcVm.Apart.not_inRange H
       (NativeRustcVm.NoWrap.sub hb (by rw [busBytes_eq]))
@@ -221,8 +222,8 @@ theorem SideTrack.keepBytecode {d d' : Mem 64} (h : VerifyBusBalancePre a s0 L p
 
 /-- Intervals disjoint from the accumulator's result keep their contents. -/
 theorem acc_keep (h : VerifyBusBalancePre a s0 L pub m0) {m m' : MachineData} (hf : Body m0 m)
-    {o : Nat} (ho : o+32 ≤ 7248) {ivs : List (Nat × Nat)}
-    (hb : ivs.all (fun p ↦ decide (p.2 ≤ 7248)) = true)
+    {o : Nat} (ho : o+32 ≤ 7088) {ivs : List (Nat × Nat)}
+    (hb : ivs.all (fun p ↦ decide (p.2 ≤ 7088)) = true)
     (hm : ivs.all (fun p ↦ decide (p.2 ≤ o) || decide (o+32 ≤ p.1)) = true)
     (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m accumulateSideStack)
       accumulateSideStack q ∨ AccWritten m0 o q)) : KeepIv ivs m0 m.dmem m'.dmem := by
@@ -235,7 +236,7 @@ theorem acc_keep (h : VerifyBusBalancePre a s0 L pub m0) {m m' : MachineData} (h
   · exact outs_not_frame h _ (.inr (.inl (bus_sub (pre_bus h).2.1 (by rfl) hq))) (loc_in j hi)
 
 theorem acc_track (h : VerifyBusBalancePre a s0 L pub m0) {start : Mem 64} {m m' : MachineData}
-    (hf : Body m0 m) (T : SideTrack m0 start m.dmem) {o : Nat} (ho : o + 32 ≤ 7248)
+    (hf : Body m0 m) (T : SideTrack m0 start m.dmem) {o : Nat} (ho : o + 32 ≤ 7088)
     (hm : sharedIv.all (fun p ↦ decide (p.2 ≤ o) || decide (o+32 ≤ p.1)) = true)
     (sv : Saved m m') (hs : SameOutside m.dmem m'.dmem (fun q ↦ InRange (stackBelow m accumulateSideStack)
       accumulateSideStack q ∨ AccWritten m0 o q)) : SideTrack m0 start m'.dmem := by
@@ -245,10 +246,10 @@ theorem acc_track (h : VerifyBusBalancePre a s0 L pub m0) {start : Mem 64} {m m'
   · exact .inl (side_callee h hf le_acc hq)
   · exact .inl (Bus.frame_inRange (pre_stack h).2.1 N_ge (loc_frame (pre_stack h) ho hq))
   · refine .inr (.inl ?_)
-    change InRange (m0.regs.X3.toBitVec + 0#64) 144008 q
+    change InRange (m0.regs.X3.toBitVec + 0#64) lit% busBytecodePointOff q
     rw [BitVec.add_zero]
-    have hb : m0.regs.X3.toBitVec.toNat + 153560 ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
-    have he : formsBytes = 142416 := busPointOff_eq
+    have hb : m0.regs.X3.toBitVec.toNat + lit% busBytes ≤ 2 ^ 64 := busBytes_eq ▸ (pre_bus h).2.1
+    have he := formsBytes_eq
     rw [he] at hq
     rw [Sym.inRange_iff (by omega)] at hq ⊢
     omega

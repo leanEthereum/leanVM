@@ -383,12 +383,6 @@ def mulT (S x y z : ℕ) (a : Atom) : Bool :=
   | .rangeCheck a b _ _ k => isC (cod E k) z &. isC (cod E a) x &. isC (cod E b) y &. bit S x
   | _ => false
 
-/-- `keccakTie`. -/
-def kecT (out : ℕ) (f : KeccakFlags) (a : Atom) : Bool :=
-  match a with
-  | .keccak _ outs f' => decide (f' = f) &. Nat.beq (len outs) (keccakOutCount f) &. cAre E outs out
-  | _ => false
-
 section
 variable (n : ℕ) (st : St) (cs : List Stmt)
 
@@ -415,11 +409,9 @@ def oRd (S o1 o2 o3 : ℕ) : R :=
 def oSt (o1 o2 : ℕ) : R := putH st o1 (oneB o2) fun st => nxt n st cs
 def oDer (S o1 o2 o3 : ℕ) : R :=
   chk (bit S o1) (ife (bit S o3) (oSt n st cs o1 o2) (oRd E n st cs S o1 o2 o3))
-def oKec (S m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ) (f : KeccakFlags) : R :=
-  chk (bit S m0 &. bit S m1 &. bit S m2 &. bit S m3 &. runIn S tail 4 &. bit S b8 &. runIn S cap 4 &. runIn S x0 2 &.
-      runIn S x1 2) (natSeqK (keccakOutCount f) fun c =>
-    ife (Option.casesOn (motive := fun _ => Bool) f.place true fun _ => runIn S out c) (fS n st cs (insRun S out c))
-      (seekQ E (kecT E out f) st cs (fun cs st => fS n st cs (insRun S out c)) .no))
+def oKec (S o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ) (f : KeccakFlags) : R :=
+  chk (bit S o0 &. bit S o1 &. bit S o2 &. bit S o3 &. bit S o4 &. bit S o5 &. bit S o6 &. bit S o7 &. bit S o8 &.
+      runIn S o9 3) (natSeqK (keccakOutCount f) fun c => fS n st cs (insRun S out c))
 
 /-- `opAt`. -/
 def opK (o : LOp) : R :=
@@ -432,7 +424,7 @@ def opK (o : LOp) : R :=
   | .deref o1 o2 o3 => oDer E n st cs st.S o1 o2 o3
   | .jump c d f => chk (bit st.S c) (chk (bit st.S d) (chk (bit st.S f) (nxt n st cs)))
   | .slot .. => .no
-  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f => oKec E n st cs st.S m0 m1 m2 m3 tail b8 cap out x0 x1 f
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f => oKec n st cs st.S o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out f
 
 /-- An arm's exit instruction. -/
 def exitK (o : LOp) : R :=

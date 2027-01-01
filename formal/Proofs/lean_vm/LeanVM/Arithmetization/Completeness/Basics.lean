@@ -84,13 +84,13 @@ theorem xor_constraints (env : Environment K) :
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, opcodeComponent, xorTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
-/-- The `MUL_NATIVE` table asserts nothing. -/
+/-- The `GFMUL` table asserts nothing. -/
 theorem mul_constraints (env : Environment K) :
     (opcodeComponent mulTable).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, opcodeComponent, mulTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
-/-- The `SET_CONSTANT` table asserts nothing. -/
+/-- The `SET` table asserts nothing. -/
 theorem set_constraints (env : Environment K) :
     (opcodeComponent setTable).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
@@ -106,7 +106,7 @@ theorem deref_constraints (env : Environment K) :
 theorem keccak_constraints (env : Environment K) :
     (opcodeComponent keccakTable).operations.ConstraintsHold env := by
   rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, opcodeComponent, keccakTable, memRead, memReadIf, bytecodeRead,
+  simp only [circuit_norm, opcodeComponent, keccakTable, keccakRead, memReadIf, bytecodeRead,
     -BitVec.reduceNeg]
 
 /-- The memory block asserts nothing. -/

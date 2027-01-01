@@ -1,6 +1,6 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use lean_pq::{leanpcs, sphincs, vrf, xmss, Message};
+use lean_pq::{da, leanpcs, sphincs, vrf, xmss, Message};
 use pyo3::buffer::PyUntypedBuffer;
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyValueError};
@@ -342,6 +342,34 @@ fn leanpcs_statement_list(statements: &[PyBackedBytes]) -> PyResult<Vec<leanpcs:
         .collect()
 }
 
+#[pyclass(name = "BlobMatrix", frozen, module = "py_lean_pq")]
+struct PyBlobMatrix {
+    inner: da::BlobMatrix,
+}
+
+#[pymethods]
+impl PyBlobMatrix {
+    /// Encodes 1 to `MAX_BLOBS` blobs of `BLOB_LEN` bytes each and commits to them.
+    #[classmethod]
+    fn build(
+        _cls: &Bound<'_, PyType>,
+        py: Python<'_>,
+        blobs: Vec<PyBackedBytes>,
+    ) -> PyResult<Self> {
+        Ok(Self {
+            inner: native(py, || da::BlobMatrix::build(&blobs))?.map_err(api_error)?,
+        })
+    }
+
+    fn commitment<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        PyBytes::new(py, &self.inner.commitment())
+    }
+}
+
+fn optional_da_commitment(bytes: Option<&PyBackedBytes>) -> PyResult<Option<da::Commitment>> {
+    bytes.map(|bytes| fixed(bytes, "DA commitment")).transpose()
+}
+
 #[pyclass(name = "Aggregate", frozen, module = "py_lean_pq")]
 struct PyAggregate {
     inner: lean_pq::Aggregate,
@@ -361,8 +389,8 @@ fn claims<'py, const N: usize>(
 impl PyAggregate {
     #[classmethod]
     #[pyo3(
-        signature = (data, xmss_claims = Vec::new(), sphincs_claims = Vec::new(), leanpcs_statements = Vec::new()),
-        text_signature = "(data, xmss_claims=(), sphincs_claims=(), leanpcs_statements=())"
+        signature = (data, xmss_claims = Vec::new(), sphincs_claims = Vec::new(), leanpcs_statements = Vec::new(), da_commitment = None),
+        text_signature = "(data, xmss_claims=(), sphincs_claims=(), leanpcs_statements=(), da_commitment=None)"
     )]
     fn from_bytes(
         _cls: &Bound<'_, PyType>,
@@ -371,9 +399,11 @@ impl PyAggregate {
         xmss_claims: Vec<Claim>,
         sphincs_claims: Vec<Claim>,
         leanpcs_statements: Vec<PyBackedBytes>,
+        da_commitment: Option<PyBackedBytes>,
     ) -> PyResult<Self> {
         let (xmss_claims, sphincs_claims) = claim_lists(&xmss_claims, &sphincs_claims)?;
         let leanpcs_statements = leanpcs_statement_list(&leanpcs_statements)?;
+        let da_commitment = optional_da_commitment(da_commitment.as_ref())?;
         Ok(Self {
             inner: native(py, || {
                 lean_pq::Aggregate::from_bytes(
@@ -381,6 +411,7 @@ impl PyAggregate {
                     &xmss_claims,
                     &sphincs_claims,
                     &leanpcs_statements,
+                    da_commitment.as_ref(),
                 )
             })?
             .map_err(api_error)?,
@@ -423,6 +454,13 @@ impl PyAggregate {
             .iter()
             .map(|statement| PyBytes::new(py, statement))
             .collect()
+    }
+
+    #[getter]
+    fn da_commitment<'py>(&self, py: Python<'py>) -> Option<Bound<'py, PyBytes>> {
+        self.inner
+            .da_commitment()
+            .map(|commitment| PyBytes::new(py, &commitment))
     }
 }
 
@@ -512,8 +550,8 @@ fn claim_lists(xmss_claims: &[Claim], sphincs_claims: &[Claim]) -> PyResult<Clai
 
 #[pyfunction]
 #[pyo3(
-    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, leanpcs_opening_proofs = Vec::new(), leanpcs_statements = None),
-    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, leanpcs_opening_proofs=(), leanpcs_statements=None)"
+    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, leanpcs_opening_proofs = Vec::new(), leanpcs_statements = None, blobs = None, da_commitment = None, *, log_inv_rate),
+    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, leanpcs_opening_proofs=(), leanpcs_statements=None, blobs=None, da_commitment=None, *, log_inv_rate)"
 )]
 #[allow(clippy::too_many_arguments)]
 fn aggregate(
@@ -525,6 +563,9 @@ fn aggregate(
     sphincs_claims: Option<Vec<Claim>>,
     leanpcs_opening_proofs: Vec<(PyBackedBytes, PyBackedBytes)>,
     leanpcs_statements: Option<Vec<PyBackedBytes>>,
+    blobs: Option<Bound<'_, PyBlobMatrix>>,
+    da_commitment: Option<PyBackedBytes>,
+    log_inv_rate: usize,
 ) -> PyResult<PyAggregate> {
     let children = children
         .iter()
@@ -554,9 +595,16 @@ fn aggregate(
         .iter()
         .map(|(claim, opening_proof)| Ok((leanpcs_claim(claim)?, opening_proof.to_vec())))
         .collect::<PyResult<Vec<_>>>()?;
+    let blobs = blobs.as_ref().map(|blobs| &blobs.get().inner);
+    let da_commitment = optional_da_commitment(da_commitment.as_ref())?;
     // Any of these lists asks for exactly those claims and statements; an omitted one means none.
     let only = if xmss_claims.is_none() && sphincs_claims.is_none() && leanpcs_statements.is_none()
     {
+        if da_commitment.is_some() {
+            return Err(PyValueError::new_err(
+                "da_commitment needs xmss_claims, sphincs_claims or leanpcs_statements",
+            ));
+        }
         None
     } else {
         let (xmss_claims, sphincs_claims) = claim_lists(
@@ -567,7 +615,14 @@ fn aggregate(
         Some((xmss_claims, sphincs_claims, leanpcs_statements))
     };
     native(py, || match &only {
-        None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs),
+        None => lean_pq::aggregate(
+            &children,
+            &xmss,
+            &sphincs,
+            &leanpcs_opening_proofs,
+            blobs,
+            log_inv_rate,
+        ),
         Some((xmss_claims, sphincs_claims, leanpcs_statements)) => lean_pq::aggregate_only(
             &children,
             &xmss,
@@ -576,6 +631,9 @@ fn aggregate(
             sphincs_claims,
             &leanpcs_opening_proofs,
             leanpcs_statements,
+            blobs,
+            da_commitment.as_ref(),
+            log_inv_rate,
         ),
     })?
     .map(|inner| PyAggregate { inner })
@@ -609,11 +667,17 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("LEANPCS_ELEMENT_LEN", leanpcs::ELEMENT_LEN)?;
     module.add("LEANPCS_COMMITMENT_LEN", leanpcs::COMMITMENT_LEN)?;
     module.add("LEANPCS_STATEMENT_LEN", leanpcs::STATEMENT_LEN)?;
+    module.add("BLOB_LEN", da::BLOB_LEN)?;
+    module.add("MAX_BLOBS", da::MAX_BLOBS)?;
+    module.add("DA_COMMITMENT_LEN", da::COMMITMENT_LEN)?;
+    module.add("MIN_LOG_INV_RATE", lean_pq::MIN_LOG_INV_RATE)?;
+    module.add("MAX_LOG_INV_RATE", lean_pq::MAX_LOG_INV_RATE)?;
     module.add("LeanPqError", py.get_type::<LeanPqError>())?;
     module.add_class::<PyXmssSecretKey>()?;
     module.add_class::<PySphincsSecretKey>()?;
     module.add_class::<PyVrfKey>()?;
     module.add_class::<PyAggregate>()?;
+    module.add_class::<PyBlobMatrix>()?;
     module.add_class::<PyLeanpcsCommitted>()?;
     module.add_function(wrap_pyfunction!(setup, module)?)?;
     module.add_function(wrap_pyfunction!(set_low_memory, module)?)?;

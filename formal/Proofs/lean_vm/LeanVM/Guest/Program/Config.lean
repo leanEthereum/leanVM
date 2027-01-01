@@ -29,7 +29,7 @@ def INV_GEN : Nat := LeanVM.Guest.Placeholders.INV_GEN
 
 /-! ## The field, GF(2^192) -/
 
-/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A KECCAK cell is a word whose top limb is zero, which the memory bus enforces for every cell a KECCAK reads or writes. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
+/-! Tower F192 = F64[Y]/(Y^3+Y+1). Y_TOWER embeds Y and Y_SQ embeds Y^2 for reassembling a word lo + mid*Y + top*Y^2, and Y_INV = Y^2 + 1 splits a word into its limbs once the low one is hinted. A cell of 16 bytes is a word whose top limb is zero, which a KECCAK enforces of every word it reads or writes as 16 bytes. COORD_BASIS is the coordinate basis e_i of F192 (which spans the WHOLE field, unlike the g-power basis GEN**i, which spans only F64): a value reconstructs as Σ b_i·COORD_BASIS[i] from its coordinate bits. -/
 
 def FIELD_BITS : Nat := 192
 
@@ -171,11 +171,10 @@ def INDEX_MLE_FACTORS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.IN
 
 def N_CLAIMS : Nat := LeanVM.Guest.Placeholders.N_CLAIMS
 
-/-! A bus tuple's coordinates index the 2^N_TUPLE_BITS fingerprint slots, a weight each (doc sec:gp). The stacked bytecode has BYTECODE_COLS encoding columns, stacked along LOG2_BYTECODE_COLS selector bits into ONE multilinear; push and pull share their GKR point, so the columns are opened ONCE. -/
+/-! A bus tuple's coordinates index the 2^N_TUPLE_BITS fingerprint slots, a weight each (doc sec:gp). The bytecode's encoding columns are stacked along LOG2_BYTECODE_COLS selector bits into ONE multilinear; push and pull share their GKR point, so the columns are opened ONCE. -/
 
 def N_TUPLE_BITS : Nat := 4
 def N_TUPLE_SLOTS : Nat := 16
-def BYTECODE_COLS : Nat := LeanVM.Guest.Placeholders.BYTECODE_COLS
 def LOG2_BYTECODE_COLS : Nat := LeanVM.Guest.Placeholders.LOG2_BYTECODE_COLS
 
 /-! ## The six tables -/
@@ -193,14 +192,13 @@ def TABLE_COLS_CAP : Nat := LeanVM.Guest.Placeholders.TABLE_COLS_CAP
 
 /-! ## Keccak, by GKR over its rounds -/
 
-/-! q_keccak holds a step's state every KECCAK_DEPTH rounds but its output, a lane per slot and a word per step; a pack is KECCAK_PACK consecutive steps, embedded in a polynomial of degree under KECCAK_EMBED_BITS whose products have KECCAK_PROD_BITS coefficients. The *_START / *_IDX pairs are index lists: row i is IDX[START[i] .. START[i + 1]]. -/
+/-! q_keccak holds a step's state every KECCAK_DEPTH rounds but its output, a lane per slot and a word per step; a pack is KECCAK_PACK consecutive steps, embedded in a polynomial whose products have KECCAK_PROD_BITS coefficients. The *_START / *_IDX pairs are index lists: row i is IDX[START[i] .. START[i + 1]]. -/
 
 def KECCAK_DEPTH : Nat := LeanVM.Guest.Placeholders.KECCAK_DEPTH
 def KECCAK_SEGMENTS : Nat := LeanVM.Guest.Placeholders.KECCAK_SEGMENTS
 def KECCAK_SEG_LOG : Nat := LeanVM.Guest.Placeholders.KECCAK_SEG_LOG
 def KECCAK_PACK : Nat := LeanVM.Guest.Placeholders.KECCAK_PACK
 def KECCAK_PACK_LOG : Nat := 4
-def KECCAK_EMBED_BITS : Nat := LeanVM.Guest.Placeholders.KECCAK_EMBED_BITS
 def KECCAK_PROD_BITS : Nat := LeanVM.Guest.Placeholders.KECCAK_PROD_BITS
 def KECCAK_POINT_OFFSET : Nat := LeanVM.Guest.Placeholders.KECCAK_POINT_OFFSET
 def KECCAK_PROJ_A : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.KECCAK_PROJ_A
@@ -225,7 +223,7 @@ def KECCAK_LANES : Nat := 25
 def KECCAK_Z_BITS : Nat := 6
 def KECCAK_LANE_BITS : Nat := 5
 
-/-! The output's words (verifier::keccak::output_words): its lanes, then value windows over lanes 0 to 2, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_words): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
+/-! The output's words (verifier::keccak::output_words): its lanes, then byte runs of them, each output window KECCAK_OWIN_* a word's run of a lane's bits [FROM, END), weighing x^z times SCALE on bit z. The input words (verifier::keccak::input_word_windows): the KECCAK_N_FLAGS flags, bits of q_keccak's slot KECCAK_FLAG_SLOT, then byte runs of slots and whole slots, the input windows KECCAK_IWIN_* grouped by their run and SCALE. -/
 
 def KECCAK_OUT_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_OUT_WORDS
 def KECCAK_IN_WORDS : Nat := LeanVM.Guest.Placeholders.KECCAK_IN_WORDS
@@ -394,19 +392,17 @@ def LIG_RESIDUAL_PREFIX_LEN : List (Nat × Nat × Nat) := LeanVM.Guest.Placehold
 def LIG_FOLDS_OFF : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_FOLDS_OFF
 def LIG_MIN_SHIFT_INV : Nat := LeanVM.Guest.Placeholders.LIG_MIN_SHIFT_INV
 
-/-! eval_b claim descriptors. CLAIM_POINT_BUF says which point buffer a pooled claim's x-part lives in, CLAIM_COMMITTED_COL maps it to the compact index of the committed column it must open (a virtual KECCAK value claim maps to QKECCAK), CLAIM_QKECCAK_SLOT_BITS holds the bits of the q_keccak slot a virtual claim reads (zero for a non-virtual one), and QKECCAK_COMMITTED_COL is the ring-switch target. A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, they (the output words, then the input words), from KECCAK_OUT_POOL on, go to the Keccak reduction (`keccak_claims`). -/
+/-! eval_b claim descriptors. CLAIM_POINT_BUF says which point buffer a pooled claim's x-part lives in, CLAIM_COMMITTED_COL maps it to the compact index of the committed column it must open (a virtual KECCAK claim maps to QKECCAK), and QKECCAK_COMMITTED_COL is the ring-switch target. A KECCAK virtual column's claim is POINT_BUF_KECCAK_OUT: never opened, they (the output words, then the input words), from KECCAK_OUT_POOL on, go to the Keccak reduction (`keccak_claims`). -/
 
 def POINT_BUF_ZETA : Nat := 0
 def POINT_BUF_RHO : Nat := 1
-def POINT_BUF_QKECCAK_RHO : Nat := 3
-def POINT_BUF_KECCAK_OUT : Nat := 4
+def POINT_BUF_KECCAK_OUT : Nat := 2
 def KECCAK_OUT_POOL : Nat := LeanVM.Guest.Placeholders.KECCAK_OUT_POOL
 def CLAIM_POINT_BUF : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_POINT_BUF
 def CLAIM_COMMITTED_COL : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_COMMITTED_COL
 /-- a claim's low dimension, as a kappa source -/
 def CLAIM_KAPPA_SRC : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_KAPPA_SRC
 def CLAIM_KAPPA_ADJ : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_KAPPA_ADJ
-def CLAIM_QKECCAK_SLOT_BITS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.CLAIM_QKECCAK_SLOT_BITS
 def QKECCAK_COMMITTED_COL : Nat := LeanVM.Guest.Placeholders.QKECCAK_COMMITTED_COL
 /-- the Keccak opening's point: the step, then the slot -/
 def QKECCAK_VARS_CAP : Nat := COUNT_BITS + QKECCAK_SLOT_LOG
@@ -440,7 +436,7 @@ def STMT_CELLS : Nat := STMT_DEFER_OFF + 3 * STMT_PAIRS + 2 * (DEFER_STMT_CELLS 
 
 /-! ## The hash -/
 
-/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into the KECCAK_STATE-cell state its predecessor wrote, its rate cells then its capacity cells, and the last output's first two cells are the digest. A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
+/-! Every hash but leanPCS's and LeanDA's commitment's (SHAKE256-320, below) is Keccak-256 (primitives::hash::hash): a block is 136 bytes, eight and a half cells, one KECCAK, a block after the first XORed into words 0 to 8 of the KECCAK_STATE-cell state its predecessor wrote, and the last output's first two cells are the digest (one word in a hash over values, below). A hash of runtime length carries its state through a heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`). -/
 
 def KECCAK_STATE : Nat := LeanVM.Guest.Placeholders.KECCAK_STATE
 
@@ -468,23 +464,24 @@ def MONO_REC : Nat := KECCAK_STATE + 1
 
 /-! ## Hashes over values -/
 
-/-! Every hash of either scheme is Th(P, A, x) = Keccak-256(P | A | x), 20-byte values: P, FIPS 205's 22-byte compressed address A, then the values from byte 42, one KECCAK row each in the even layout (`keccak_row`). Cell 0 is P[0..16]; cell 1 P[16..20], the layer, the tree (big endian), the type and the key pair's first two bytes; cell 2's low limb the key pair's last two bytes, the address words w2 and w3's first two bytes, its high limb w3's last two; cells 3 to 7 zero but for a node's padding, PAD_NODE at cell 5's byte 2; cell 8 the closing byte, CLOSE; the capacity zero. A row of one or two values reads them from slots (`val`), two cells holding a value at their first 20 bytes: the value, then the padding slot [1, 0] (`th_value`) or the second value (`th_node`). A hash's value is placed at byte 0 of a fresh slot. A many-valued input (a one-time key, the FORS key) is a stream of cells, block 0 reading its first two values from slots and the rest from GRID0 on, hinted (`stream_hash`). Its grid holds it from cell GRID_AT, inside the slots' values and so zero, which makes block 0's cells 4 to 7 one run. -/
+/-! The first block of a hash Th (`WotsC.lean`) has the public parameter and the address before its values, which start at byte STREAM_HEAD, VALUE_BYTES each. The padding's closing byte is byte 7 of word 8 in input layout 0, CLOSE, and byte 13 of word 7 in input layout 7, CLOSE_TH. -/
 
-def PAD_NODE : Nat := 2 ^ 16
 def CLOSE : Nat := 2 ^ 63
-def GRID0 : Nat := LeanVM.Guest.Placeholders.GRID0
-def GRID_AT : Nat := GRID0 - 1
+def CLOSE_TH : Nat := 2 ^ 111
+def KECCAK_RATE : Nat := 136
+def STREAM_HEAD : Nat := 42
+def VALUE_BYTES : Nat := 20
 
-/-! The address words' places: w2's last byte at cell 2's bit 40, w3's last at bit 72. -/
+/-! The address words' places: w2's last byte at word 2's bit 24, w3's last at bit 56. -/
 
-def W2_AT : Nat := 2 ^ 40
-def W3_AT : Nat := 2 ^ 72
+def W2_AT : Nat := 2 ^ 24
+def W3_AT : Nat := 2 ^ 56
 /-- `GEN ** 32`, the integer whose word is `g^32` -/
 def X32 : Nat := 2 ^ 32
 
 /-! ## WOTS+C (host-supplied) -/
 
-/-! leanXMSS's one-time keys: V chains of CHAIN_LENGTH positions, whose digits are dispatched DIGIT_GROUP at a time, a byte of the digest. The digest's first 20 bytes are placed in a slot. -/
+/-! leanXMSS's one-time keys: V chains of CHAIN_LENGTH positions, whose digits are dispatched DIGIT_GROUP at a time, a byte of the digest. The digest's first 20 bytes are one word. -/
 
 def W : Nat := LeanVM.Guest.Placeholders.W
 /-- `V`, named apart from the core IR's values (`LeanVM.Core.V`), which the guest's functions name -/
@@ -508,11 +505,6 @@ def LX_FRAME0 : Nat := LeanVM.Guest.Placeholders.LX_FRAME0
 def LX_FRAME : Nat := LeanVM.Guest.Placeholders.LX_FRAME
 def SP_FRAME0 : Nat := LeanVM.Guest.Placeholders.SP_FRAME0
 def SP_FRAME : Nat := LeanVM.Guest.Placeholders.SP_FRAME
-
-/-! leanXMSS's one-time public key's input: its last cell LX_LAST, WOTS_BLOCKS blocks. -/
-
-def LX_LAST : Nat := LeanVM.Guest.Placeholders.LX_LAST
-def WOTS_BLOCKS : Nat := LeanVM.Guest.Placeholders.WOTS_BLOCKS
 
 /-! ## LeanXMSS (host-supplied) -/
 
@@ -547,12 +539,6 @@ def SP_TREE_TYPE : Nat := LeanVM.Guest.Placeholders.SP_TREE_TYPE
 def SP_FORS_TYPE : Nat := LeanVM.Guest.Placeholders.SP_FORS_TYPE
 def SP_ROOTS_TYPE : Nat := LeanVM.Guest.Placeholders.SP_ROOTS_TYPE
 def SP_ENC_TYPE : Nat := LeanVM.Guest.Placeholders.SP_ENC_TYPE
-
-/-! The one-time public key's input ends in stream cell SP_LAST, SP_WOTS_BLOCKS blocks; the FORS key's in SP_ROOTS_LAST, three blocks. -/
-
-def SP_LAST : Nat := LeanVM.Guest.Placeholders.SP_LAST
-def SP_WOTS_BLOCKS : Nat := LeanVM.Guest.Placeholders.SP_WOTS_BLOCKS
-def SP_ROOTS_LAST : Nat := LeanVM.Guest.Placeholders.SP_ROOTS_LAST
 
 /-! The top layer's leaf, 20 bits, is dispatched in SP_TOP_WINDOWS windows. -/
 
@@ -676,15 +662,15 @@ def LV_SCALE : Nat := 8
 def LV_OOD : Nat := 9
 def LEAN_PCS_LV : Nat := 10
 
-/-! SHAKE256-320: Keccak-f on blocks of 136 bytes, the last padded 0x1F .. 0x80, and a digest the state's lanes 0 to 4. A digest (d0 .. d4) is three cells in the odd layout, (0, d0) (d1, d2) (d3, d4), which a KECCAK writing its state in that layout leaves in the state's first three cells. A path's hinted sibling is in the even layout instead, (d0, d1) (d2, d3) (d4, 0). -/
+/-! SHAKE256-320: Keccak-f on blocks of 136 bytes, the last padded 0x1F .. 0x80, and a digest the state's lanes 0 to 4. A digest (d0 .. d4) is three cells in layout 1, (d0) (d1, d2) (d3, d4), which a KECCAK writing its state in that layout leaves in the state's first three cells. A path's hinted sibling is in layout 0 instead, (d0, d1) (d2, d3) (d4, 0). -/
 
 def LEAN_PCS_PAD : Nat := 31
 def LEAN_PCS_PAD_HI : Nat := LEAN_PCS_PAD * Y_TOWER
 def LEAN_PCS_CLOSE_HI : Nat := CLOSE * Y_TOWER
 
-/-! A window's run (`shake_levels`): a block of LEAN_PCS_BLK cells a level, block r the node entering level r, then, from LEAN_PCS_SIB, the level's sibling as its cells 0, 2 and 1 and four cells of the level's block. The block after the last level's is the node above. -/
+/-! A window's run (`shake_levels`): a block of LEAN_PCS_BLK cells a level, block r the node entering level r, then, from LEAN_PCS_SIB, the level's sibling as its cells 0, 2 and 1. The block after the last level's is the node above. -/
 
-def LEAN_PCS_BLK : Nat := 20
+def LEAN_PCS_BLK : Nat := KECCAK_STATE + 3
 def LEAN_PCS_SIB : Nat := KECCAK_STATE
 def LEAN_PCS_TOP : Nat := LEAN_PCS_BLK * QW
 def LEAN_PCS_RUN : Nat := LEAN_PCS_TOP + KECCAK_STATE
@@ -728,8 +714,6 @@ def DA_VHAT_COLUMN : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.DA_VH
 def DA_LOG_M : Nat := LOG_BLOB_SYMBOLS + 1
 /-- symbols in a cell -/
 def DA_CELL : Nat := 2 ^ LOG_CELL_SYMBOLS
-/-- SHAKE256 blocks of a cell's digest: 16 bytes a symbol, then the padding's first byte -/
-def DA_CELL_BLOCKS : Nat := (16 * DA_CELL + 136) / 136
 /-- log of the cells per row -/
 def DA_BLOCK_BITS : Nat := DA_LOG_M - LOG_CELL_SYMBOLS
 /-- cells per row -/

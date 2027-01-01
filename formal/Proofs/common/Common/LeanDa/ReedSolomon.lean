@@ -5,7 +5,7 @@ public import Common.LeanDa.Scheme
 /-!
 # The domain's bits, and the symbols as words of `E`
 
-`doc/leanvm/body/d-novel-basis.tex` §sec:ntt-duality on the crate's domain: the `2^14` points
+`doc/leanvm/body/b-novel-basis.tex` §sec:ntt-duality on the crate's domain: the `2^14` points
 `point b` of `K`, the span of `e_0 … e_13`, embedded in `E`, where the symbols live as memory words
 (`Symbol.toE`, `rowE`).
 

@@ -39,16 +39,16 @@ private theorem keepCounterRead (h : VerifyBusBalancePre a s0 L pub m0) {ivs : L
     (hf : St m0 80 x)
     (hs : NativeRustcVm.SameOutside x.dmem u.dmem
       (fun q ↦ InRange (stackBelow x readScalarStack) readScalarStack q ∨ LocalT m0 416 32 q))
-    (hle : ivs.all (fun p ↦ decide (p.2 ≤ 7264)) = true)
+    (hle : ivs.all (fun p ↦ decide (p.2 ≤ 6976)) = true)
     (hge : ivs.all (fun p ↦ decide (80 ≤ p.1)) = true)
     (hdis : ivs.all (fun p ↦ decide (p.2 ≤ 416) || decide (416 + 32 ≤ p.1)) = true) :
     KeepIv ivs m0 x.dmem u.dmem :=
   keepLocalT h hf.frame.sp (by decide) le_rs hs (by decide) hle hge hdis
 
 private theorem tagNone {d : MachineData} (h : WordAt d.dmem (loc m0 416) 0) :
-    (tag8 416).eval (frameEnv m0 d 7264 [] (fun _ ↦ 0) 0) = true := by
-  have hw := load1_of_tag (env := frameEnv m0 d 7264 [] (fun _ ↦ 0) 0) (r := 0) (w := 0) (.inl rfl) h
-  change CmpOp.apply .eq .W8 ((frameEnv m0 d 7264 [] (fun _ ↦ 0) 0).load 0 416 1) 0#64 = true
+    (tag8 416).eval (frameEnv m0 d 6976 [] (fun _ ↦ 0) 0) = true := by
+  have hw := load1_of_tag (env := frameEnv m0 d 6976 [] (fun _ ↦ 0) 0) (r := 0) (w := 0) (.inl rfl) h
+  change CmpOp.apply .eq .W8 ((frameEnv m0 d 6976 [] (fun _ ↦ 0) 0).load 0 416 1) 0#64 = true
   rw [hw]
   rfl
 
@@ -101,7 +101,7 @@ private theorem firstClaim (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
     Eventually (step1 Host.exe) (Goal a s0 L pub m0) ⟨d, Host.addrOf (k + b26Offset)⟩ := by
   have hS := pre_stack h
   have hC := pre_cl h
-  let E := frameEnv m0 d 7264 [(reg m0 .r8, 8)] (fun _ ↦ 0) (Host.addrOf (k + b26Offset + b26.length)).toBitVec
+  let E := frameEnv m0 d 6976 [(reg m0 .r8, 8)] (fun _ ↦ 0) (Host.addrOf (k + b26Offset + b26.length)).toBitVec
   have clSize : 8 ≤ claimsBytes := by decide
   have hc8 : NativeRustcVm.NoWrap (reg m0 .r8) 8 := by
     exact Nat.le_trans (Nat.add_le_add_left clSize _) hC.2.1
@@ -118,7 +118,7 @@ private theorem firstClaim (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
   have hf := fr.blk hS hwf ht (after_eq run_b26 ▸ hm)
     (fun q hq ↦ wr1 hS (after_eq run_b26 ▸ hw) (by decide) (by decide) hc8 hwout hq)
   have hs : NativeRustcVm.SameOutside d.dmem t.data.dmem
-      (fun q ↦ InRange (fb m0) 7264 q ∨ InRange (reg m0 .r8) 8 q) := by
+      (fun q ↦ InRange (fb m0) 6976 q ∨ InRange (reg m0 .r8) 8 q) := by
     intro q hq
     refine ht.get?_mem0 hwf fun hw' ↦ hq (written_fb1 hS N_ge ?_ hc8 hw')
     intro w hW
@@ -168,7 +168,7 @@ private theorem firstClaim (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
   have hf27 := (hu.block0 hS N_ge hwf27 hz hm27 slots_le (by simp [hw27])).1
   have hd27 := hz.dmem_eq hwf27 hw27
   have hp27 : z.pc = Host.addrOf (k + b28Offset) := by
-    change z.pc = (if alZ.eval (frameEnv m0 u 7264 [] (fun _ ↦ 0) 0) = true then _ else _) at hpc27
+    change z.pc = (if alZ.eval (frameEnv m0 u 6976 [] (fun _ ↦ 0) 0) = true then _ else _) at hpc27
     simpa only [alZ_false hAl, Bool.false_eq_true, ite_false, Nat.add_assoc, b27_next] using hpc27
   have hregs27 : Keeps [.rbp, .r12, .r13, .r14, .r15] (after b27 (fS 88)) := by decide
   have rbx : reg z.data .rbx = reg m0 .rdi := by

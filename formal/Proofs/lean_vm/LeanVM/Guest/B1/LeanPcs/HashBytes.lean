@@ -28,87 +28,12 @@ open LeanVM.Protocol.Compile (Bytes)
 
 @[expose] public section
 
-/-! ## The padded cells, with any suffix -/
-
-/-- Cell `i` of the padded cells: the cell, plus the padding bytes it holds. -/
-theorem padCellsWith_getD (sfx : ℕ) (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead len) :
-    (padCellsWith sfx cells len).getD i 0 = cells.getD i 0 +
-      (if i = len / 16 then byteCell len sfx else 0) +
-      (if i = (rate * (len / rate + 1) - 1) / 16 then
-        byteCell (rate * (len / rate + 1) - 1) 0x80 else 0) := by
-  have hlen : i < (cells ++ List.replicate (padRead len - cells.length) 0).length := by
-    rw [List.length_append, List.length_replicate]; omega
-  have hbase : (cells ++ List.replicate (padRead len - cells.length) 0).getD i 0 =
-      cells.getD i 0 := by
-    rcases Nat.lt_or_ge i cells.length with h | h
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left h, List.getD_eq_getElem?_getD]
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right h, List.getElem?_replicate,
-        ite_pos' (by omega)]
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
-  unfold padCellsWith xorByte
-  rw [getD_modify' _ _ _ _ _ (by rw [List.length_modify]; exact hlen),
-    getD_modify' _ _ _ _ _ hlen, hbase]
-  by_cases h1 : len / 16 = i <;> by_cases h2 : (rate * (len / rate + 1) - 1) / 16 = i
-  · rw [ite_pos' h2, ite_pos' h1, ite_pos' h1.symm, ite_pos' h2.symm]
-  · rw [ite_neg' h2, ite_pos' h1, ite_pos' h1.symm, ite_neg' (Ne.symm h2), add_zero]
-  · rw [ite_pos' h2, ite_neg' h1, ite_neg' (Ne.symm h1), ite_pos' h2.symm, add_zero]
-  · rw [ite_neg' h2, ite_neg' h1, ite_neg' (Ne.symm h1), ite_neg' (Ne.symm h2), add_zero,
-      add_zero]
-
-/-! ## A block reads its cells where its layout holds lanes -/
-
-/-- **A block's permutation depends on its cells' limbs that hold lanes.** -/
-theorem absorbBlock_congr (S : KeccakState) (odd : Bool) {blk blk' : List E}
-    (h : ∀ l < 17, (blk.getD (laneCellIdx odd l) 0).limb (laneLimb odd l) =
-      (blk'.getD (laneCellIdx odd l) 0).limb (laneLimb odd l)) :
-    absorbBlock S (blockBytes odd blk) = absorbBlock S (blockBytes odd blk') := by
-  rw [absorbBlock_eq, absorbBlock_eq]
-  refine congrArg keccakF1600 (congrArg Vector.ofFn (funext fun i ↦ ?_))
-  split
-  · rename_i hi
-    rw [leLane_blockBytes odd blk hi, leLane_blockBytes odd blk' hi, h i hi]
-  · rfl
-
-/-- A block's permutation depends on its nine cells. -/
-theorem absorbBlock_congr_cells (S : KeccakState) (odd : Bool) {blk blk' : List E}
-    (h : ∀ c < 9, blk.getD c 0 = blk'.getD c 0) :
-    absorbBlock S (blockBytes odd blk) = absorbBlock S (blockBytes odd blk') :=
-  absorbBlock_congr S odd fun l hl => by rw [h _ (laneCellIdx_lt_nine odd hl)]
-
-/-- In the even layout, a block's permutation reads its cell `8` at its low limb. -/
-theorem absorbBlock_congr_even (S : KeccakState) {blk blk' : List E}
-    (h : ∀ c < 8, blk.getD c 0 = blk'.getD c 0)
-    (h8 : (blk.getD 8 0).limb 0 = (blk'.getD 8 0).limb 0) :
-    absorbBlock S (blockBytes false blk) = absorbBlock S (blockBytes false blk') :=
-  absorbBlock_congr S false fun l hl => by
-    by_cases h16 : l = 16
-    · subst h16
-      exact h8
-    · have hc : laneCellIdx false l < 8 := by
-        simp only [laneCellIdx, Bool.false_eq_true, false_or, show ¬ 17 ≤ l by omega, ↓reduceIte]
-        omega
-      rw [h _ hc]
-
 /-! ## A tail's state is the sponge's -/
 
 /-- The padding's last byte is `endWord`, in the last block's cell `8`. -/
 theorem byteCell_end (odd : Bool) :
     byteCell (rate * ((if odd then 1 else 0) + 1) - 1) 0x80 = endWord odd := by
   cases odd <;> rfl
-
-/-- `byteCell` of a position in a cell's high half has a zero low limb. -/
-theorem limb0_byteCell {pos : ℕ} (v : ℕ) (h : 8 ≤ pos % 16) : (byteCell pos v).limb 0 = 0 := by
-  rw [byteCell, ite_neg' (by omega)]
-  rfl
-
-/-- One block absorbed. -/
-theorem absorbChunks_one (S : KeccakState) (bs : List UInt8) :
-    absorbChunks 1 S bs = absorbBlock S bs := absorbBlock_take S bs
-
-/-- Two blocks absorbed. -/
-theorem absorbChunks_two (S : KeccakState) (bs : List UInt8) :
-    absorbChunks 2 S bs = absorbBlock (absorbBlock S bs) (bs.drop rate) := by
-  simp only [absorbChunks, absorbBlock_take]
 
 /-- **Over cells that hold a message `M`, a tail with the pad `byteCell M.length sfx` leaves the
 sponge's state**: `absorbChunks` of the message padded after the byte `sfx`. -/
@@ -128,47 +53,21 @@ theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S :
   rw [htake] at hbytes
   have hread : padRead M.length = tailOff odd + 9 := by
     rw [padRead, hB]; cases odd <;> rfl
-  -- The last block's nine cells are the padded cells'.
-  have hlast : ∀ c < 9, (lastCells (cs.drop (tailOff odd)) j odd (byteCell M.length sfx)).getD c 0 =
-      ((padCellsWith sfx cs M.length).drop (tailOff odd)).getD c 0 := fun c hc => by
-    rw [getD_lastCells _ _ _ _ hc, List.getD_drop, List.getD_drop,
-      padCellsWith_getD _ _ _ (by omega), h16, hB, byteCell_end]
-    have e1 : (tailOff odd + c = tailOff odd + j) ↔ c = j := by omega
-    have e2 :
-        (tailOff odd + c = (rate * ((if odd = true then 1 else 0) + 1) - 1) / 16) ↔ c = 8 := by
-      cases odd <;> first | (simp [tailOff, rate]; omega) | simp [tailOff, rate]
-    simp only [e1, e2]
-    by_cases hcj : c ≤ j
-    · rw [ite_pos' hcj]
-    · rw [ite_neg' hcj, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
+  have hcells : tailCells cs j odd (byteCell M.length sfx) = padCellsWith sfx cs M.length := by
+    refine List.ext_getD 0 ?_ fun i hi => ?_
+    · rw [padCellsWith, length_xorByte, length_xorByte, List.length_append, List.length_replicate, hread]
+      simp only [tailCells, List.length_map, List.length_range]
+      omega
+    have hi : i < tailOff odd + 9 := by simpa [tailCells] using hi
+    rw [getD_tailCells _ _ _ _ hi, padCellsWith_getD _ _ _ (by omega), h16, hB, byteCell_end]
+    have e : (rate * ((if odd = true then 1 else 0) + 1) - 1) / 16 = tailOff odd + 8 := by cases odd <;> rfl
+    rw [e]
+    by_cases hij : i ≤ tailOff odd + j
+    · rw [ite_pos' hij]
+    · rw [ite_neg' hij, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
       rfl
-  unfold tailState
-  rw [absorbBlock_congr_cells _ odd hlast, ← hbytes, absorbChunks_take]
-  generalize hP : padCellsWith sfx cs M.length = P at hlast ⊢
-  cases odd with
-  | false =>
-    have hB' : M.length / rate = 0 := by simpa using hB
-    rw [hB', Nat.zero_add, absorbChunks_one]
-    simp only [preState, tailOff, blockBytes, Bool.false_eq_true, ↓reduceIte, List.drop_zero]
-  | true =>
-    have hB' : M.length / rate = 1 := by simpa using hB
-    have h16' : M.length / 16 = 8 + j := by simpa [tailOff] using h16
-    have hpre : preState S cs true = absorbBlock S (cellsBytes P) := by
-      have h := absorbBlock_congr_even S (blk := cs) (blk' := P) (fun c hc => by
-          rw [← hP, padCellsWith_getD _ _ _ (by rw [hread]; simp only [tailOff, ↓reduceIte]; omega),
-            h16', hB', ite_neg' (by omega), ite_neg' (by simp only [rate]; omega), add_zero,
-            add_zero]) (by
-          rw [← hP, padCellsWith_getD _ _ _ (by rw [hread]; simp only [tailOff, ↓reduceIte]; omega),
-            h16', hB', ite_neg' (show ¬ 8 = (rate * (1 + 1) - 1) / 16 by decide), add_zero,
-            limb_add]
-          by_cases h8 : 8 = 8 + j
-          · rw [ite_pos' h8, limb0_byteCell _ (by simp only [rate] at hB'; omega), add_zero]
-          · rw [ite_neg' h8, limb_zero, add_zero])
-      simpa only [preState, blockBytes, Bool.false_eq_true, ↓reduceIte] using h
-    have hb : blockBytes true (P.drop (tailOff true)) = (cellsBytes P).drop rate := by
-      simp only [blockBytes, tailOff, ↓reduceIte, cellsBytes_drop, List.drop_drop]
-      rfl
-    rw [hB', hpre, hb, absorbChunks_two]
+  rw [tailState, hcells, ← hbytes, absorbChunks_take, hB]
+  cases odd <;> rfl
 
 /-! ## After the pairs -/
 
@@ -176,11 +75,6 @@ theorem tailState_eq_absorbChunks {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (S :
 Keccak-256's at `0x01`, SHAKE256's at `0x1F`. -/
 def spongeState (sfx : UInt8) (data : Bytes) : KeccakState :=
   absorbChunks (data.length / rate + 1) zeroState (padBytesWith sfx data)
-
-/-- Keccak-256 is the digest of its sponge's state. -/
-theorem keccak256_eq_spongeState (data : Bytes) :
-    keccak256 data = digestOf (spongeState 0x01 data) :=
-  keccak256_eq_absorbChunks data
 
 /-- SHAKE256-320 is the first five lanes of its sponge's state. -/
 theorem shake256_320_eq_spongeState (data : Bytes) :
@@ -234,42 +128,17 @@ theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c < 256)
       rw [ite_pos' (by omega), ite_pos' (by simp; omega)]
       rfl
 
-/-- **A word added to a tail's last cell is a word of its pad.** A whole block before the last
-block reads its cell `8` at the low limb alone: where that is the last cell, the word's low limb is
-zero. -/
-theorem tailState_add_last (S : KeccakState) {cs cs' : List E} {j : ℕ} {odd : Bool} {b : E}
-    (pad : E)
-    (h : ∀ i ≤ tailOff odd + j, cs'.getD i 0 = cs.getD i 0 + if i = tailOff odd + j then b else 0)
-    (h8 : odd = true → j = 0 → b.limb 0 = 0) :
-    tailState S cs' j odd pad = tailState S cs j odd (b + pad) := by
-  have hlast : lastCells (cs'.drop (tailOff odd)) j odd pad =
-      lastCells (cs.drop (tailOff odd)) j odd (b + pad) := by
-    unfold lastCells
-    refine List.map_congr_left fun i _ => ?_
-    rw [List.getD_drop, List.getD_drop]
-    by_cases hij : i ≤ j
-    · rw [ite_pos' hij, ite_pos' hij, h _ (by omega)]
-      by_cases he : i = j
-      · rw [ite_pos' (show tailOff odd + i = tailOff odd + j by omega), ite_pos' he, ite_pos' he,
-          add_assoc (cs.getD _ 0)]
-      · rw [ite_neg' (show ¬ tailOff odd + i = tailOff odd + j by omega), ite_neg' he, ite_neg' he,
-          add_zero]
-    · have he : ¬ i = j := by omega
-      rw [ite_neg' hij, ite_neg' hij, ite_neg' he, ite_neg' he]
-  have hpre : preState S cs' odd = preState S cs odd := by
-    cases odd with
-    | false => rfl
-    | true =>
-      have ht : tailOff true = 8 := rfl
-      show absorbBlock S (blockBytes false cs') = absorbBlock S (blockBytes false cs)
-      refine absorbBlock_congr_even S (fun i hi => ?_) ?_
-      · rw [h i (by omega), ite_neg' (by omega), add_zero]
-      · rw [h 8 (by omega), limb_add]
-        by_cases hj : 8 = tailOff true + j
-        · rw [ite_pos' hj, h8 rfl (by omega), add_zero]
-        · rw [ite_neg' hj, limb_zero, add_zero]
-  unfold tailState
-  rw [hpre, hlast]
+/-- **A word added to a tail's last cell is a word of its pad.** -/
+theorem tailCells_add_last {cs cs' : List E} {j : ℕ} {odd : Bool} {b : E} (pad : E)
+    (h : ∀ i ≤ tailOff odd + j, cs'.getD i 0 = cs.getD i 0 + if i = tailOff odd + j then b else 0) :
+    tailCells cs' j odd pad = tailCells cs j odd (b + pad) := by
+  refine List.map_congr_left fun i _ => ?_
+  by_cases hij : i ≤ tailOff odd + j
+  · rw [ite_pos' hij, ite_pos' hij, h i hij]
+    split
+    · rw [add_assoc (cs.getD i 0)]
+    · rw [add_zero]
+  · simp only [hij, show ¬ i = tailOff odd + j by omega, ↓reduceIte]
 
 /-- The cells after the pairs hold the message after the pairs' bytes. -/
 theorem cellsBytes_drop_pairs {cells : List E} {data : Bytes} {p : ℕ}

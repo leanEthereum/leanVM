@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.BSels
+import LeanVM.Guest.LitRef
 import LeanVM.Guest.B1.Tables.VtC.InBuf
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
@@ -29,6 +30,8 @@ as `vt_asm_totals`); every load reads inside the buffers `vtBufsB`.
 
 namespace LeanVM.Guest.B1.Tables
 
+set_option guest.valFn "verify_tables"
+
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
@@ -37,7 +40,7 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 /-- `block_index_mle`'s honest words: the index MLE of the memory's and the bytecode's prefixes
 at the push side's public-input, memory and bytecode blocks. -/
-def vtIdxBufW (point : List E) (lm : ℕ) : List E := (List.range 169).map fun b ↦
+def vtIdxBufW (point : List E) (lm : ℕ) : List E := (List.range lit% nBlocks).map fun b ↦
   if b = 1 then indexMle (point.take 1) else if b = 2 then indexMle (point.take lm)
   else if b = 3 then indexMle (point.take 19) else 0
 
@@ -66,10 +69,10 @@ structure VtBIn where
 /-- The buffers the bus sides read and write: the cursor (the framework's words and the bytecode's
 value), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`, the point `zeta`. -/
 def vtBufsBIdx : List (ℕ × ℕ) :=
-  [(0, 13), (val% «verify_tables» "cursor@1", 6), (val% «verify_tables» "fp_w", 16),
-  (val% «verify_tables» "claim_pool", 5),
-    (val% «verify_tables» "block_index_mle", 169), (val% «verify_tables» "gkr_leaves", 3),
-    (val% «verify_tables» "zeta", 1)]
+  [(0, 12), (v% "cursor@1", 6), (v% "fp_w", 16),
+  (v% "claim_pool", 5),
+    (v% "block_index_mle", lit% nBlocks), (v% "gkr_leaves", 3),
+    (v% "zeta", 1)]
 
 /-- The buffers, as pointers and lengths. -/
 def vtBufsB (σ : Val) : List (E × ℕ) := vtBufsBIdx.map fun q ↦ (σ (.n q.1), q.2)
@@ -97,56 +100,56 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   hleaves : ReadsAt rd (args.getD 14 0) D.leaves
   /-- `idxc_tab` holds the index MLE's factors. -/
   hidxc : ReadsAt rd (args.getD 13 0) vtIdxcW
-  /-- `fs0`'s capacity cells, `KECCAK` cells. -/
-  hcap : ∀ i < 5, ∃ v, LoadHolds rd (args.getD 0 0) (8 + i) v ∧ v.limb 2 = 0
+  /-- `fs0`'s capacity cells, a state's. -/
+  hcap : ∃ S, PtrAt rd (args.getD 0 0) S
   /-- The earlier statements' values (`vtS_complete`). -/
-  ekb : ∀ i < 8, vtσ rd wo args (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0,
+  ekb : ∀ i < 8, vtσ rd wo args (.n (v% "kb[0]" + i)) = gen ^ ([0,
   D.lm] ++ vtTauList (vtHt D.rows)).getD i 0
-  eoP : ∀ x < 60, vtσ rd wo args (.n (vtBoffV x)) =
+  eoP : ∀ x < lit% nSideBlocks, vtσ rd wo args (.n (vtBoffV x)) =
     gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD x 0
-  eoC : ∀ x < 49, vtσ rd wo args (.n (vtBoffV (120 + x))) =
+  eoC : ∀ x < lit% nCountBlocks, vtσ rd wo args (.n (vtBoffV (lit% countBlock0 + x))) =
     gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD x 0
   eSh : ∀ t < 6, vtσ rd wo args (.n (vtShLen t)) = gen ^ (D.point.length - vtHt D.rows t)
-  e699 : vtσ rd wo args (.n (val% «verify_tables» "zeta1")) = wo (val% «verify_tables» "zeta1")
+  e699 : vtσ rd wo args (.n v% "zeta1") = wo v% "zeta1"
   eSp : ∀ t < 6, vtσ rd wo args (.n (vtEqV t)) = wo (vtShV t + 11) ∧
     vtσ rd wo args (.n (vtGV t)) = wo (vtShV t + 15)
   hpw : ∀ t < 6, vtσ rd wo args (.n (vtPadV t)) =
     paddingWeight (D.point.take (vtHt D.rows t)) (vtRw D.rows t)
   /-- The own buffers' words. -/
-  hz1 : ReadsAt rd (wo (val% «verify_tables» "zeta1")) (D.point.map (1 + ·))
+  hz1 : ReadsAt rd (wo v% "zeta1") (D.point.map (1 + ·))
   hrun : ∀ t < 6, RunTables rd (wo (vtShV t + 11)) (wo (vtShV t + 15))
     (D.point.length - vtHt D.rows t) (D.point.drop (vtHt D.rows t))
     ((D.point.map (1 + ·)).drop (vtHt D.rows t))
     ((gSquaresList.drop (vtHt D.rows t)).take (D.point.length - vtHt D.rows t))
-  hidxB : ReadsAt rd (wo (val% «verify_tables» "block_index_mle")) (vtIdxBufW D.point D.lm)
+  hidxB : ReadsAt rd (wo v% "block_index_mle") (vtIdxBufW D.point D.lm)
   /-- Each side's blocks fit in the bus cube. -/
   hfitP : ((vtSizesP D.lm (vtHt D.rows)).map (2 ^ ·)).sum ≤ 2 ^ D.point.length
   hfitC : ((vtSizesC (vtHt D.rows)).map (2 ^ ·)).sum ≤ 2 ^ D.point.length
   /-- The offsets' bits and digits at the hinted buffers. -/
   hbitsF : ∀ b < 4, ReadsAt rd (wo (vtFwW b + 6))
     (offBits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0))
-  hdigP : ∀ i < 56, ReadsAt rd (wo (vtPushSel.getD i default).2.2.1)
+  hdigP : ∀ i < lit% nTableBlocks, ReadsAt rd (wo (vtPushSel.getD i default).2.2.1)
     (offDigits ((stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (4 + i) 0)
       (vtHt D.rows (vtPushSel.getD i default).2.2.2.1))
-  hdigC : ∀ i < 49, ReadsAt rd (wo (vtCountSel.getD i default).2.2.1)
+  hdigC : ∀ i < lit% nCountBlocks, ReadsAt rd (wo (vtCountSel.getD i default).2.2.1)
     (offDigits ((stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0)
       (vtHt D.rows (vtCountSel.getD i default).2.2.2.1))
   /-- The callees' returns. -/
   hwF : ∀ b < 4, wo (vtFwW b + 10) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length b D.point ∧
     wo (vtFwW b + 11) = gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0
-  hwP : ∀ i < 56, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
+  hwP : ∀ i < lit% nTableBlocks, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (4 + i) D.point ∧
     wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (4 + i) 0
-  hwC : ∀ i < 49, wo (vtSelE (vtCountSel.getD i default).2.2.1
+  hwC : ∀ i < lit% nCountBlocks, wo (vtSelE (vtCountSel.getD i default).2.2.1
       (vtCountSel.getD i default).2.2.2.1) =
       blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point ∧
     wo (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0
-  hwI : wo (val% «verify_tables» "coord_val@1") = indexMle (D.point.take 1) ∧
-    wo (val% «verify_tables» "coord_val@6") = indexMle (D.point.take D.lm) ∧
-    wo (val% «verify_tables» "coord_val@2") = indexMle (D.point.take 19)
+  hwI : wo v% "coord_val@1" = indexMle (D.point.take 1) ∧
+    wo v% "coord_val@6" = indexMle (D.point.take D.lm) ∧
+    wo v% "coord_val@2" = indexMle (D.point.take 19)
   /-- The bytecode's size. -/
   hbc : D.bc.length = 2 ^ 23
 

@@ -25,7 +25,7 @@ share a cell.
 
 namespace LeanVM.Compiler.CheckS
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Compiler
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Core LeanVM.Compiler
 
 @[expose] public section
 
@@ -35,30 +35,15 @@ def plain (o : LOp) : Bool :=
   | .jump .. => false
   | _ => true
 
-def sameB (a b : Bool) : Bool := bif a then b else !b
-
-theorem sameB_eq {a b : Bool} (h : sameB a b = true) : a = b := by cases a <;> cases b <;> first | rfl | cases h
-
-/-- Two `KECCAK`s have the same flags. -/
+/-- Two `KECCAK`s have the same flags: the same two layouts. -/
 def sameFlags (f g : KeccakFlags) : Bool :=
-  sameB f.odd g.odd && (sameB f.outOdd g.outOdd && (sameB f.val g.val && (sameB f.state g.state &&
-    (sameB f.two g.two && match f.place with
-      | none => match g.place with
-          | none => true
-          | _ => false
-      | some a => match g.place with
-          | some b => Nat.beq a.val b.val
-          | none => false))))
+  Nat.beq f.input.val g.input.val && Nat.beq f.output.val g.output.val
 
 theorem sameFlags_eq {f g : KeccakFlags} (h : sameFlags f g = true) : f = g := by
-  obtain ⟨⟨a, b, c, d, i, p⟩, hf⟩ := f
-  obtain ⟨⟨a1, b1, c1, d1, i1, p1⟩, hg⟩ := g
-  simp only [sameFlags, Bool.and_eq_true] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  have hp : p = p1 := by
-    cases p <;> cases p1 <;> first | rfl | cases h6 | exact congrArg some (Fin.ext (Nat.eq_of_beq_eq_true h6))
-  cases sameB_eq h1; cases sameB_eq h2; cases sameB_eq h3; cases sameB_eq h4; cases sameB_eq h5; cases hp
-  rfl
+  obtain ⟨r, w⟩ := f
+  obtain ⟨r', w'⟩ := g
+  simp only [sameFlags, Bool.and_eq_true, Nat.beq_eq] at h
+  exact congrArg₂ KeccakFlags.mk (Fin.ext h.1) (Fin.ext h.2)
 
 /-- What the first instruction that defines a cell says of it. -/
 inductive Fact where
@@ -256,10 +241,9 @@ def miOp (f : Facts) (m : Mi) (o : LOp) : Bool :=
       | _ => false
   | .frame _ _ => false
   | .kec ins outs fl => match o with
-      | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 fl' =>
+      | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out fl' =>
           decide (fl' = fl) &&
-          (cellsAre F f ins [m0, m1, m2, m3, t, t + 1, t + 2, t + 3, b8, cap, cap + 1, cap + 2, cap + 3,
-            x0, x0 + 1, x1, x1 + 1] &&
+          (cellsAre F f ins [o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o9 + 1, o9 + 2] &&
           (Nat.beq outs.length (keccakOutCount fl) && runAt F outs out))
       | _ => false
 

@@ -9,8 +9,8 @@
 //! words, `cell_0 + y^2 cell_1 = sum_(i < 4) lane_i y^i`.
 //! A grinding nonce waits like a scalar, and the challenge drawn next carries the proof of work in its permutation's
 //! fourth lane, so a grind costs no permutation of its own. So sending a round's coefficients and drawing its challenge
-//! is one permutation, and a guest replays it as one `KECCAK` instruction whose message cells are the scalars and
-//! whose lane 16 and capacity cells are the previous output's.
+//! is one permutation, and a guest replays it as one `KECCAK` instruction whose words 0 to 7 are the scalars and
+//! whose words 8 to 12 are the previous output's.
 
 // A CPU tier's copy links the crate it copies (`crates/tiers/generate.sh`).
 #[cfg(leanvm_tier)]

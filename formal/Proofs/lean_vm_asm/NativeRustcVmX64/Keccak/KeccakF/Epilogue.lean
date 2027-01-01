@@ -138,12 +138,12 @@ theorem epilogue_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineDat
     rw [← frame_add m0, BitVec.add_assoc]
     rfl
   · intro A hA0
-    have hb : bytesOf m0.dmem (m0.regs.get64 .rdi) 200 = stateBytes A := by
+    have hb : bytesOf m0.dmem (m0.regs.get64 .rdi) 200 = Keccak.stateBytes A := by
       rw [← length_stateBytes A]
       exact Hasher.bytesOf_of_bytesAt hA0
     have hst : stAfter m0 24 = keccakF1600 A := by
       rw [stAfter, hb, stateOf_stateBytes, roundsTo_24]
-    show BytesAt st.data.dmem (m0.regs.get64 .rdi) (stateBytes (keccakF1600 A))
+    show BytesAt st.data.dmem (m0.regs.get64 .rdi) (Keccak.stateBytes (keccakF1600 A))
     rw [← hst]
     refine bytesAt_stateBytes fun j hj => ?_
     generalize stAfter m0 24 = B at *

@@ -102,7 +102,7 @@ theorem runTop_nodeAt {k : ℕ} {run : E} {d : Digest320} {sibs : List Digest320
 
 /-- A node that lies behind a moved pointer is loaded through the pointer, from the move. -/
 theorem NodeAt.load_add {p : E} {n : ℕ} {d : Digest320} (h : NodeAt rd (p * gen ^ n) d) {j : ℕ}
-    (hj : j < 3) : LoadHolds rd p (n + j) ((digestOdd d).getD j 0) :=
+    (hj : j < 3) : LoadHolds rd p (n + j) ((digestCells1 d).getD j 0) :=
   (loadHolds_mul_gen_pow rd p n j _).mp (h.load hj)
 
 section Own

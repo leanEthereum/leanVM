@@ -2,6 +2,7 @@ module
 
 public import NativeRustcVm.Bus.Blocks
 public import NativeRustcVm.Bus.FitsModel
+public import NativeRustcVm.Bus.Rep
 import NativeVm.Equiv.LayoutBuild
 
 /-!
@@ -15,13 +16,14 @@ The data's blocks of a side have the statement's tuples' monomials (`keys_blocks
 namespace NativeRustcVm.Bus
 
 open NativeVm.Model LeanVM.Protocol.Verifier NativeRustcVm.Data
+open NativeRustcVm.Layout (formCap)
 
 @[expose] public section
 
 /-- Every slot's form fits, but those of the sides `≥ k`, which are empty. -/
 def FitsUpTo (F : Array (Array FormW)) (k : Nat) : Prop :=
   Shape F ∧ ∀ o < nTables, ∀ s < 3,
-    (s < k → (colsL (slot F o s)).length ≤ formCapW) ∧ (k ≤ s → colsL (slot F o s) = [])
+    (s < k → (colsL (slot F o s)).length ≤ formCap) ∧ (k ≤ s → colsL (slot F o s) = [])
 
 /-- A side's data blocks. -/
 def sideBlocks (side : Nat) : List Block :=
@@ -30,6 +32,12 @@ def sideBlocks (side : Nat) : List Block :=
 end
 
 public section
+
+/-! ## The sides' sizes -/
+
+theorem side0_len : (sideBlocks 0).length = lit% maxBlocks := by decide +kernel
+theorem side1_len : (sideBlocks 1).length = lit% maxBlocks := by decide +kernel
+theorem side2_len : (sideBlocks 2).length = 43 := by decide +kernel
 
 /-! ## The blocks' monomials -/
 

@@ -75,7 +75,7 @@ pub use proof::AggregateProof;
 pub const MAX_RECURSIONS: usize = 32;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 24;
+pub const PROTOCOL_VERSION: u32 = 26;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 

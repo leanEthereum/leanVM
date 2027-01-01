@@ -114,14 +114,6 @@ def tables : List Table :=
       (spansFrom 0 (LeanVM.Protocol.Verifier.tables.map fun t ↦ t.padding.length))).map
     fun (t, s) ↦ ⟨t.opcode, t.width, s⟩
 
-/-- A column's `q_keccak` slot as a byte, `NO_SLOT = 255` for none. -/
-def slotByte : Option Nat → UInt8
-  | some s => s.toUInt8
-  | none => 255
-
-/-- `KECCAK_SLOT`: `keccakSlotTable`. -/
-def keccakSlot : List UInt8 := (List.range columnCount).map fun c ↦ slotByte (LeanVM.Protocol.Verifier.keccakSlot c)
-
 /-- `KECCAK_VIRTUAL`: whether a column is an uncommitted input or output word. -/
 def keccakVirtual : List Bool :=
   (List.range columnCount).map fun c ↦ decide (c ∈ keccakVirtualColumns)
@@ -232,14 +224,14 @@ def Table.bytes (t : Table) : List UInt8 :=
 inductive Item where
   | zero | one | keccakOutputWindows | keccakInputWindows | rmfeProject | keccakRC | yInv
   | rmfeEmbed | keccakRho | tuples | tables | padding | pushBlocks | pullBlocks | countBlocks
-  | perChallenge | queryTable | queryLevels | forms | terms | keccakSlot | keccakVirtual
+  | perChallenge | queryTable | queryLevels | forms | terms | keccakVirtual
   deriving DecidableEq, Repr
 
 /-- Every item, in the order of its label in the assembly. -/
 def Item.all : List Item :=
   [.zero, .one, .keccakOutputWindows, .keccakInputWindows, .rmfeProject, .keccakRC, .yInv,
     .rmfeEmbed, .keccakRho, .tuples, .tables, .padding, .pushBlocks, .pullBlocks, .countBlocks,
-    .perChallenge, .queryTable, .queryLevels, .forms, .terms, .keccakSlot, .keccakVirtual]
+    .perChallenge, .queryTable, .queryLevels, .forms, .terms, .keccakVirtual]
 
 /-- An item's bytes. -/
 def Item.bytes : Item → List UInt8
@@ -263,7 +255,6 @@ def Item.bytes : Item → List UInt8
   | .queryLevels => Data.queryLevels.flatten.flatMap natBytes
   | .forms => Data.forms.flatMap Span.bytes
   | .terms => Data.terms.flatMap Term.bytes
-  | .keccakSlot => Data.keccakSlot
   | .keccakVirtual => Data.keccakVirtual.map fun b ↦ if b then 1 else 0
 
 end

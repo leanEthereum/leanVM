@@ -182,7 +182,7 @@ theorem csQ_step (hr : r.Ok) :
       rw [hbody0, VerifySub.termT, holdsList_append, holdsList_append, holdsList_append, VerifySub.termHeadT,
         holdsList_append, holdsList_append] at hb
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hb
-      obtain ⟨-, -, -, -, -, -, -, -, hb⟩ := hb
+      obtain ⟨-, -, -, -, -, -, hb⟩ := hb
       obtain ⟨hkbl, hb⟩ := VerifySub.kbLoads_holds VerifySub.kbLen hb
       simp only [Stmt.HoldsList] at hb
       obtain ⟨-, hb⟩ := hb

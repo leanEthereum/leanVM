@@ -13,7 +13,7 @@ public import ArkLib.Data.CodingTheory.ReedSolomon
 # Interleaved words and their lists
 
 The objects of Annex B, `def:interleaved`, of the leanVM specification (leanVM `127510d1`,
-`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), for an arbitrary linear code
+`doc/leanvm/body/c-polynomial-commitment-scheme.tex`), for an arbitrary linear code
 `C : Submodule F (ι → F)` over a field and a finite row index `ρ`.
 
 * An *interleaved word* is a matrix `O : ρ → ι → F`, rows by columns; it is an *interleaved

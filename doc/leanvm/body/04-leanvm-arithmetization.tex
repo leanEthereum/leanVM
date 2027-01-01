@@ -1,0 +1,195 @@
+% !TeX root = ../drafts/04-leanvm-arithmetization.tex
+\section{leanVM's arithmetization}\label{sec:omc}
+
+The machine runs four interactions on the bus, differentiated by their domain separators (\S\ref{sec:m3}): the VM state, the read-only memory, the public bytecode and the constraints. The memory and the bytecode are lookups using offline memory checking~\cite{BEGKN94}.
+
+\subsection{VM State}\label{sec:state}
+
+The state interaction uses domain separator $\dsep{ST} = \gen^{0}$, and carries the 2 registers, program counter and frame pointer: $\tup{\dsep{ST},\pc,\fp}$. Each instruction row pulls its current state and pushes its successor $\tup{\dsep{ST},\nxt{\pc},\nxt{\fp}}$; the bus is preseeded by pushing the initial state $\tup{\dsep{ST},\pc_{\mathrm{initial}},\fp_{\mathrm{initial}}} = \tup{\dsep{ST},\gen^0,\gen^0}$ and pulling the final state $\tup{\dsep{ST},\pc_{\mathrm{final}},\fp_{\mathrm{final}}} = \tup{\dsep{ST},\gen^{2^{\kbc}-1},\gen^0}$ (boundary conditions).
+\begin{proposition}[Balance implies the existence of a valid execution]\label{prop:walk}
+Let $\mathcal R$ be a finite multiset of rows, each pulling a state $\bpull(r)$ and pushing a state $\bpush(r)$, and suppose the state channel balances:
+\[
+  \mset{\bpush(r):r\in\mathcal R}\uplus\mset{(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}})}
+  \;=\;\mset{\bpull(r):r\in\mathcal R}\uplus\mset{(\pc_{\mathrm{final}},\fp_{\mathrm{final}})} .
+\]
+Then $\mathcal R$ splits into rows $r_1,\dots,r_L$ with
+\[
+  \bpull(r_1)=(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}}),\qquad \bpush(r_i)=\bpull(r_{i+1}),\qquad \bpush(r_L)=(\pc_{\mathrm{final}},\fp_{\mathrm{final}}),
+\]
+$\bpush(r_i)\neq(\pc_{\mathrm{final}},\fp_{\mathrm{final}})$ for $i<L$, and rows forming closed walks.
+\end{proposition}
+
+\begin{proof}
+Build the directed multigraph $G$ on the states: one edge $\bpull(r)\to \bpush(r)$ per row, plus one edge $e$ from $(\pc_{\mathrm{final}},\fp_{\mathrm{final}})$ to $(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}})$.
+
+Fix a state $x$. Its in-degree in $G$ counts the rows with $\bpush(r)=x$, plus $e$ if $x=(\pc_{\mathrm{initial}},\fp_{\mathrm{initial}})$. Its out-degree counts the rows with $\bpull(r)=x$, plus $e$ if $x=(\pc_{\mathrm{final}},\fp_{\mathrm{final}})$. Those two counts are the multiplicities of $x$ on the two sides of the hypothesis, so they are equal: $G$ is balanced at every state.
+
+A finite balanced multigraph is a union of edge-disjoint closed walks: follow unused edges from any vertex, which balance always permits on entering one, until a vertex repeats; remove the closed walk found and repeat. Deleting $e$ from the closed walk that contains it leaves $r_1,\dots,r_L$, cut at its first visit of the final state (what follows that visit is a closed walk of its own).
+\end{proof}
+
+\subsection{Memory}\label{sec:memchan}
+
+The memory is an array of $2^{\kmem}$ cells, $1\le\kmem\le30$ (\S\ref{sec:vm}). Bus interaction uses domain separation $\sep=\dsep{MEM} = \gen^{1}$. A memory word is $192$-bit (i.e. one $\E$-element), so $\ncomp=3$: memory is committed as its three limbs, the $\K$-valued multilinears $\mem_0,\mem_1,\mem_2$ in $\kmem$ variables, with
+\[
+  \mem=\mem_0+y\,\mem_1+y^2\,\mem_2 .
+\]
+\paragraph{Public input.} The verifier supplies two boundary reads at count $1$, of $v_0=\textsf{input}_0+\textsf{input}_1y$ at $\gen^0$ and of $v_1=\textsf{input}_2+\textsf{input}_3y$ at $\gen^1$: for each $i$, it pulls $\tup{\dsep{MEM},\gen^{i},1,v_i}$ and pushes $\tup{\dsep{MEM},\gen^{i},\gen,v_i}$, a block of two leaves on each side. Their counts are public constants, so they add no leaf to the count product, and Theorem~\ref{thm:omc} forces $\mem[\gen^i]=v_i$. An honest prover counts them as the first reads of these two cells, so its later reads of them start at count $\gen$.
+
+\subsection{Bytecode}\label{sec:bytecode}
+
+The bytecode is an array of $2^{\kbc}$ instructions, $\kbc \le 30$ (\S\ref{sec:e2e-bc}). Bus interaction uses domain separation $\sep=\dsep{BC} = \gen^{2}$. An instruction is an opcode plus twelve operand slots (\S\ref{sec:e2e-bc}), so $\ncomp=13$: with the separator, the address and the count ahead of them, an entry has $16$ coordinates. \texttt{KECCAK}'s, the widest, uses all $16$, hence the $m=16$ slots of \S\ref{sec:m3}. Coordinate $3$ is the opcode, naming the instruction:
+\[
+  \opc{XOR}=\gen^{0},\ \ \opc{MUL}=\gen^{1},\ \ \opc{SET}=\gen^{2},\ \ \opc{DRF}=\gen^{3},\ \ \opc{JMP}=\gen^{4},\ \ \opc{KEC}=\gen^{5}.
+\]
+The program is public, i.e.\ not committed: the verifier evaluates it directly.
+
+\subsection{Constraints}\label{sec:constraints}
+
+The constraint interaction uses domain separator $\dsep{CONS}=\gen^{3}$. A row whose columns must satisfy the constraints $C_1=\dots=C_k=0$, each $C_i$ a polynomial of degree at most $d$ and $k<m$ so that the tuple fits the bus, pushes $\tup{\dsep{CONS},C_1,\dots,C_k}$ and pulls $\tup{\dsep{CONS},0,\dots,0}$. No other flush carries $\dsep{CONS}$, so balance makes every pushed tuple $\tup{\dsep{CONS},0,\dots,0}$: each $C_i$ vanishes on every executed row. Only \texttt{JUMP} has constraints (\S\ref{sec:tab-jump}).
+
+\subsection{Meeting the lookup's hypotheses}\label{sec:lookup-caps}
+
+\paragraph{Checking the hypotheses.} The proof checks balance with a grand product (\S\ref{sec:gp}) and that every count is nonzero with the count product (\S\ref{sec:count-product}). The read bound follows from the instance caps.
+
+\paragraph{Instance caps.} The verifier checks the announced sizes against public caps (\S\ref{sec:e2e-unrolled}): at most $2^{30}$ rows per table, at most $2^{30}$ memory cells (\S\ref{sec:memchan}) and at most $2^{30}$ bytecode instructions (\S\ref{sec:bytecode}). A row reads at most $25$ times (\texttt{KECCAK}: $12$ words read, $12$ written and its bytecode entry), so the six tables and the public input (\S\ref{sec:memchan}) flush $\nread\le25\cdot6\cdot2^{30}+2<2^{38}$ reads, far under the $2^{64}-1$ that Lemma~\ref{lem:invcnt} requires.
+
+\paragraph{Gated reads.} A \texttt{KECCAK} write may be gated by a sum $F'$ of bytecode flags (\S\ref{sec:tab-keccak}): its push counter is $\cnt\,(1+F'(\gen+1))$. At $F'=1$ it is a read; at $F'=0$ its push and pull are the same tuple, so it flushes nothing. The theorem therefore covers it when $F'\in\{0,1\}$, which holds: $F'$ sums flags of output layouts, and the verifier checks on the public bytecode that exactly one of these flags is set (\S\ref{sec:e2e-bc}). Any other $F'$ would make it a read with a step other than $\gen$, which Lemma~\ref{lem:invcnt} does not cover.
+
+\subsection{The instruction tables}\label{sec:tables}
+
+Each instruction has its own table. Write $\rdf{\sep,\addr,\cnt,\val_0,\val_1, \dots}$ for the pair \pull\ $\tup{\sep,\addr,\cnt,\val_0,\val_1, \dots }$, \push\ $\tup{\sep,\addr,\gen\cdot\cnt,\val_0,\val_1, \dots}$: every flush below but the state's and the constraints'.
+
+\subsubsection{\texttt{XOR}}\label{sec:tab-xor}
+
+\texttt{XOR}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A}+\loc{o_B}$, the $192$-bit field sum (in $\E$).
+\begin{itemize}
+\item \textbf{Columns:} $\pc,\fp$; operands $o_A,o_B,o_C$; the two read values $(v_{A,i})_{i\in\{0,1,2\}}$ and $(v_{B,i})_{i\in\{0,1,2\}}$; memory counts $r_A,r_B,r_C$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Flushes:}
+  \begin{itemize}
+  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{XOR},o_A,o_B,o_C,0,0}$.
+  \item \textbf{Memory:}
+    \begin{align*}
+      &\rdf{\dsep{MEM},\fp\cdot o_X,r_X,v_{X,0},v_{X,1},v_{X,2}}\quad(X\in\{A,B\}),\\
+      &\rdf{\dsep{MEM},\fp\cdot o_C,r_C,v_{A,0}+v_{B,0},v_{A,1}+v_{B,1},v_{A,2}+v_{B,2}}.
+    \end{align*}
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{\texttt{GFMUL}}\label{sec:tab-mul}
+
+\texttt{GFMUL}\ $[o_A,o_B,o_C]$ asserts $\loc{o_C}=\loc{o_A} \cdot \loc{o_B}$, the $192$-bit field multiplication (in $\E$).
+\begin{itemize}
+\item \textbf{Columns:} $\pc,\fp$; operands $o_A,o_B,o_C$; the two read values $(v_{A,i})_{i\in\{0,1,2\}}$ and $(v_{B,i})_{i\in\{0,1,2\}}$; memory counts $r_A,r_B,r_C$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Flushes:}
+  \begin{itemize}
+  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{MUL},o_A,o_B,o_C,0,0}$.
+  \item \textbf{Memory} (the destination carries $v_Av_B$ in $\E$, of degree two). With $y^3=y+1$ (\S\ref{sec:vm}), put
+    \[
+    p_0=v_{A,0}v_{B,0},\quad
+    p_1=v_{A,0}v_{B,1}+v_{A,1}v_{B,0},\quad
+    p_2=v_{A,0}v_{B,2}+v_{A,1}v_{B,1}+v_{A,2}v_{B,0},
+    \]
+    \[
+    p_3=v_{A,1}v_{B,2}+v_{A,2}v_{B,1},\qquad
+    p_4=v_{A,2}v_{B,2},
+    \]
+    twelve products over the nine pairs $v_{A,i}v_{B,j}$:
+    \begin{align*}
+      &\rdf{\dsep{MEM},\fp\cdot o_X,r_X,v_{X,0},v_{X,1},v_{X,2}}\quad(X\in\{A,B\}),\\
+      &\rdf{\dsep{MEM},\fp\cdot o_C,r_C,p_0+p_3,p_1+p_3+p_4,p_2+p_4}.
+    \end{align*}
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{\texttt{SET}}\label{sec:tab-set}
+
+\texttt{SET}\ $[o,k_0,k_1,k_2]$ asserts $\loc{o}=k_0+k_1y+k_2y^2$.
+\begin{itemize}
+\item \textbf{Columns:} $\pc,\fp$; operand $o$; immediate $(k_i)_{i\in\{0,1,2\}}$; memory count $r$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Flushes:}
+  \begin{itemize}
+  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{SET},o,k_0,k_1,k_2,0}$.
+  \item \textbf{Memory:} $\rdf{\dsep{MEM},\fp\cdot o,r,k_0,k_1,k_2}$.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{\texttt{DEREF}}\label{sec:tab-deref}
+
+\texttt{DEREF}\ $[o_1,o_2,o_3]$ reads a pointer and asserts the cell it points to. The row reads three cells:
+\begin{itemize}
+\item the \emph{pointer} $p$, at $\fp\cdot o_1$;
+\item the \emph{target} $v_2$, at the dereferenced address $p\cdot o_2$;
+\item the \emph{local} value $v_3$, at $\fp\cdot o_3$.
+\end{itemize}
+The instruction asserts $v_2=v_3$, so the row holds one value for both.
+\begin{itemize}
+\item \textbf{Columns:} $\pc,\fp$; operands $o_1,o_2,o_3$; pointer $p$ (a single $\K$-limb); the local value $(v_{3,i})_{i\in\{0,1,2\}}$; memory counts $r_1,r_2,r_3$; bytecode count $r_{\mathrm{bc}}$.
+\item \textbf{Flushes:}
+  \begin{itemize}
+  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{DRF},o_1,o_2,o_3,0,0}$.
+  \item \textbf{Memory:}
+    \begin{align*}
+      &\rdf{\dsep{MEM},\fp\cdot o_1,r_1,p,0,0},\\
+      &\rdf{\dsep{MEM},p\cdot o_2,r_2,v_{3,0},v_{3,1},v_{3,2}},\\
+      &\rdf{\dsep{MEM},\fp\cdot o_3,r_3,v_{3,0},v_{3,1},v_{3,2}}.
+    \end{align*}
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{\texttt{JUMP}}\label{sec:tab-jump}
+
+\texttt{JUMP}\ $[o_c,o_d,o_f]$ performs a conditional jump on whether the condition $v_{\mathrm{cond}}=\loc{o_c}$ is nonzero. It transfers to $\pc\gets v_{\pc} = \loc{o_d}$, $\fp\gets v_{\fp} = \loc{o_f}$ when $v_{\mathrm{cond}}\neq0$, and defaults to $\pc\gets\gen\cdot\pc$, $\fp\gets\fp$ otherwise. $v_{\mathrm{cond}}, v_{\fp}, v_{\pc}$ must be $\K$-valued. The branch follows a boolean indicator column $b=[\,v_{\mathrm{cond}}\neq0\,]$, pinned through a prover-supplied inverse $w$ by the two constraints below (\S\ref{sec:constraints}): $v_{\mathrm{cond}}\neq0$ gives $b=1$ by the second, and $v_{\mathrm{cond}}=0$ gives $b=0$ by the first.
+
+\begin{itemize}
+\item \textbf{Columns:} $\pc,\fp$; operands $o_c,o_d,o_f$; the condition $v_{\mathrm{cond}}$, the destination $v_{\pc}$ and the frame $v_{\fp}$; memory counts $r_c,r_d,r_f$; bytecode count $r_{\mathrm{bc}}$; inverse $w$ (honest prover sets $w = v_{\mathrm{cond}}^{-1}$ if $v_{\mathrm{cond}}\neq0$, otherwise $w=0$); boolean indicator $b$.
+\item \textbf{Flushes:}
+  \begin{itemize}
+  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},b\,v_{\pc}+b\,(\gen\cdot\pc)+\gen\cdot\pc,\;b\,v_{\fp}+b\,\fp+\fp}$.
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{JMP},o_c,o_d,o_f,0,0}$.
+  \item \textbf{Memory:}
+    \begin{align*}
+      &\rdf{\dsep{MEM},\fp\cdot o_c,r_c,v_{\mathrm{cond}},0,0},\\
+      &\rdf{\dsep{MEM},\fp\cdot o_d,r_d,v_{\pc},0,0},\\
+      &\rdf{\dsep{MEM},\fp\cdot o_f,r_f,v_{\fp},0,0}.
+    \end{align*}
+  \item \textbf{Constraints:} \push\ $\tup{\dsep{CONS},\;b+v_{\mathrm{cond}}\,w,\;v_{\mathrm{cond}}\,(b+1)}$, \pull\ $\tup{\dsep{CONS},0,0}$.
+  \end{itemize}
+\end{itemize}
+
+\subsubsection{\texttt{KECCAK}}\label{sec:tab-keccak}
+
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. We write $[a,b)$ for the bytes $a$ to $b-1$ of a state. For $a<b\le a+8$, $\kib{a}{b}\in\K$ is the element whose first bytes are $[a,b)$ of the row's input state and whose other bytes are zero, and $\kob{a}{b}$ the same on its output state.
+
+The table has $187$ columns:
+\begin{itemize}
+\item $63$ output words $\kout{w}$: the lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$, $\ell<25$; the \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the \emph{heads} $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,18)$;
+\item $99$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $22$ bits of $F$; the same chunks on the input, $\kinw{22+i}$; the heads $\kinw{56+j}=\kib{h'_j}{h'_j+2}$, $(h'_0,h'_1,h'_2,h'_3)=(0,8,16,32)$; the lanes $\kinw{60+\ell}=\kin{\ell}=\kib{8\ell}{8\ell+8}$; and the row's fourteen columns $\pc$, $\fp$, $F$, $o_0,\dots,o_9$, $o_{\mathit{out}}$: column $n<14$ of this list is $\kinw{85+n}$, held by slot $50+n$ of $\qkeccak$, which the permutation leaves free;
+\item $25$ committed counts: $r_c$ for the word read $c<12$, $r_{12+k}$ for the word written $k<12$, and $r_{\mathrm{bc}}$.
+\end{itemize}
+An output or input word is one element of $\K$. They are virtual: none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them.
+
+\paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk or a head, or two of them laid end to end, $\kib{a}{b}=\kib{a}{m}+x^{8(m-a)}\,\kib{m}{b}$: so $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
+
+\paragraph{Words.} Let $m^{L}_{c,i}$ be limb $i$ of the word read $c$ in input layout $L$, and $d^{M}_{k,i}$ limb $i$ of the word written $k$ in output layout $M$, zero if $M$ has no word $k$. With $F_n$ bit $n$ of $F$, which the bytecode read binds, the row's words $c,k<9$ are
+\[
+  u_{c,i}=\sum_{L<8}F_{L}\,m^{L}_{c,i},\qquad t_{k,i}=\sum_{M<14}F_{8+M}\,d^{M}_{k,i}.
+\]
+A valid program sets one flag of each sum, so these are the limbs in the two layouts that $F$ names. Words $9$ to $11$ are the same in every layout that has them, and take no flag: $u_{9+k,i}=\kin{17+3k+i}$ and $t_{9+k,i}=\kout{17+3k+i}$, $k<3$, but $u_{11,2}=t_{11,2}=0$. Memory holds each word that the row reads, so that word holds its number of bytes: the assertion of \S\ref{sec:vm}.
+
+\begin{itemize}
+\item \textbf{Flushes:} $26$ a side.
+  \begin{itemize}
+  \item \textbf{State:} \pull\ $\tup{\dsep{ST},\pc,\fp}$, \push\ $\tup{\dsep{ST},\gen\cdot\pc,\fp}$.
+  \item \textbf{Bytecode:} $\rdf{\dsep{BC},\pc,r_{\mathrm{bc}},\opc{KEC},o_0,\dots,o_9,o_{\mathit{out}},F}$.
+  \item \textbf{Memory:} with $o'_c$ the reference of the word read $c$ ($o_c$ for $c\le9$, then $\gen^{c-9}o_9$),
+    \begin{align*}
+      &\rdf{\dsep{MEM},\fp\cdot o'_c,r_c,u_{c,0},u_{c,1},u_{c,2}}\quad(c<12),\\
+      &\rdf{\dsep{MEM},\gen^{k}\fp\cdot o_{\mathit{out}},r_{12+k},t_{k,0},t_{k,1},t_{k,2}}\quad(k<12).
+    \end{align*}
+    The second is gated (\S\ref{sec:lookup}) by the sum of the flags of the output layouts that have a word $k$: all of them for $k=0$ (no gate), all but $8$ for $k=1$, and $0$ to $6$ for $k\ge2$.
+  \end{itemize}
+\end{itemize}

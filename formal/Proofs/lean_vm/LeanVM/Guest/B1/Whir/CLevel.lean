@@ -241,14 +241,14 @@ theorem osCommit_lt (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
       (osCommit c lvl lv s).2.pow0 < (osCommit c lvl lv s).2.k ∧
       (osCommit c lvl lv s).2.ys.getD 0 0 < (osCommit c lvl lv s).2.k ∧
       s.k ≤ (osCommit c lvl lv s).2.k ∧ (osCommit c lvl lv s).2.co = s.co + 4 := by
-  set pd := osPad s.pad (s.k + 11) with hpd
-  set q := (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) { s with k := pd.2.2 + 17, pad := some pd.2.1 }).2.2.k
+  set pd := osPad s.pad (s.k + 10) with hpd
+  set q := (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) { s with k := pd.2.2 + 16, pad := some pd.2.1 }).2.2.k
     with hq
-  have hp : s.k + 11 ≤ pd.2.2 := osPad_k s.pad (s.k + 11)
-  have hq' : pd.2.2 + 17 ≤ q :=
-    osMatS_k c.plan (osOodz c) ((lvl + 1) * ligColsCap) { s with k := pd.2.2 + 17, pad := some pd.2.1 }
-  have e : (osCommit c lvl lv s).2.k = q + 1 + 9 + 14 + 20 ∧ (osCommit c lvl lv s).2.word0 = q + 1 + 9 + 14 + 19 ∧
-      (osCommit c lvl lv s).2.pow0 = q + 1 + 9 + 14 + 16 ∧ (osCommit c lvl lv s).2.ys = [q + 1] ∧
+  have hp : s.k + 10 ≤ pd.2.2 := osPad_k s.pad (s.k + 10)
+  have hq' : pd.2.2 + 16 ≤ q :=
+    osMatS_k c.plan (osOodz c) ((lvl + 1) * ligColsCap) { s with k := pd.2.2 + 16, pad := some pd.2.1 }
+  have e : (osCommit c lvl lv s).2.k = q + 1 + 9 + 13 + 19 ∧ (osCommit c lvl lv s).2.word0 = q + 1 + 9 + 13 + 18 ∧
+      (osCommit c lvl lv s).2.pow0 = q + 1 + 9 + 13 + 15 ∧ (osCommit c lvl lv s).2.ys = [q + 1] ∧
       (osCommit c lvl lv s).2.co = s.co + 4 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   obtain ⟨e1, e2, e3, e4, e5⟩ := e
   rw [e1, e2, e3, e4, e5]
@@ -320,7 +320,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
         (σ (.n osRate)) (σ (.n (osOodz c))) (σ (.n (osFch c))) (σ (.n (osQpos c)))
         (σ (.n osTabs)) (σ (.n (osZeros c))) ∧
       (osLevel c lvl lv st).2.run = true ∧
-      RunOf σ' (osRun (osLevel c lvl lv st).2.sp 13) (W.SL lv S (σ (.n st.claim)))) := by
+      RunOf σ' (osRun (osLevel c lvl lv st).2.sp 12) (W.SL lv S (σ (.n st.claim)))) := by
   set cl := σ (.n st.claim) with hcl
   set cur := st.cur σ with hcur
   set k := st.k with hk
@@ -385,7 +385,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
       s2.cur σ' = MidW.cur1 lv cur * gen ^ 4 ∧ s2.claim = s1.claim ∧
       cvOf (osCommit c lvl lv s1).1 σ' = commitCV W.t1 (challengeOf (W.P1 S cl))
         (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)) W.t2 ∧
-      s2.run = true ∧ RunOf σ' (osRun s2.sp 13) (W.S2 lv S cl))
+      s2.run = true ∧ RunOf σ' (osRun s2.sp 12) (W.S2 lv S cl))
     (fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH0⟩ ↦ by
       obtain ⟨st1, hcur1, -, -, -⟩ := (ho1 C0 rd1 hH0).2
       have sf1 : s1.Sf c := st1.ok.sf
@@ -466,7 +466,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
       σ' (.n s5.lam) = W.lam lv S cl ∧ σ' (.n s5.lamInv) = lamInvOf (W.lam lv S cl) ∧
       s5.cur σ' = MidW.cur1 lv cur * gen ^ 4 ∧
       cvOf (osLam s4).1 σ' = [[W.lam lv S cl, zeroOf (W.lam lv S cl)]] ∧
-      s5.run = true ∧ RunOf σ' (osRun s5.sp 13) (W.SL lv S cl))
+      s5.run = true ∧ RunOf σ' (osRun s5.sp 12) (W.SL lv S cl))
     (fun σ1 ha1 ho1 ↦ BlkA.of_ne fun ⟨C0, rd1, hH0⟩ ↦ by
       obtain ⟨ok4, -, hcur4, -, -, -, -⟩ := (ho1 C0 rd1 hH0).2
       have h := osLam_complete (M := M) (H := H) (c := c) (st := s4) σ1 ok4.sf

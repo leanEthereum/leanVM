@@ -7,7 +7,7 @@
 
 module
 
-public import Spec.Guest.Prover
+public import LeanVM.Guest.HintWords
 public import LeanVM.Guest.ClaimCells
 import Common.Codec
 import Common.Lanes
@@ -66,7 +66,7 @@ theorem cellsBytes_cellsOfBytes80 {b : List UInt8} (h : b.length = 80) :
     ((LeanVM.Guest.Prover.cellsOfBytes b).flatMap fun c ↦
       K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) = b := by
   refine Eq.trans ?_ (lanesBytes_ofFn_leLane b 10 h)
-  simp [LeanVM.Guest.Prover.cellsOfBytes, LeanVM.Guest.Prover.cellOfBytes, h, List.range_succ,
+  simp [LeanVM.Guest.Prover.cellsOfBytes_eq, LeanVM.Guest.Prover.cellOfBytes, h, List.range_succ,
     List.ofFn_succ, K.toBytes, lanesBytes, leLane_eq_bytesLane, List.drop_drop, E.limb]
 
 /-- The bytes of the three cells of `b`'s `48` bytes are `b`. -/
@@ -74,7 +74,7 @@ theorem cellsBytes_cellsOfBytes48 {b : List UInt8} (h : b.length = 48) :
     ((LeanVM.Guest.Prover.cellsOfBytes b).flatMap fun c ↦
       K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) = b := by
   refine Eq.trans ?_ (lanesBytes_ofFn_leLane b 6 h)
-  simp [LeanVM.Guest.Prover.cellsOfBytes, LeanVM.Guest.Prover.cellOfBytes, h, List.range_succ,
+  simp [LeanVM.Guest.Prover.cellsOfBytes_eq, LeanVM.Guest.Prover.cellOfBytes, h, List.range_succ,
     List.ofFn_succ, K.toBytes, lanesBytes, leLane_eq_bytesLane, List.drop_drop, E.limb]
 
 /-- **A leanPCS statement read back from its first three cells** is the statement, whatever
@@ -110,7 +110,7 @@ theorem leanPcsStatementCells_pad (s : LeanPcs.Statement) :
   have hl := length_leanPcsStatementBytes s
   have e : (LeanVM.Guest.Prover.leanPcsStatementCells s).getD 2 0 =
       LeanVM.Guest.Prover.cellOfBytes ((leanPcsStatementBytes s).drop 32) := by
-    simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes, hl, List.range_succ]
+    simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes_eq, hl, List.range_succ]
   have e2 : ((leanPcsStatementBytes s).drop 32).drop (8 * 1) = List.replicate 40 0 := by
     rw [List.drop_drop]
     exact drop_leanPcsStatementBytes s 0
@@ -127,7 +127,7 @@ theorem leanPcsStatementCells_zero (s : LeanPcs.Statement) {i : Nat} (hi : i = 3
   have e : (LeanVM.Guest.Prover.leanPcsStatementCells s).getD i 0 =
       LeanVM.Guest.Prover.cellOfBytes ((leanPcsStatementBytes s).drop (16 * i)) := by
     rcases hi with rfl | rfl <;>
-      simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes, hl, List.range_succ]
+      simp [LeanVM.Guest.Prover.leanPcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes_eq, hl, List.range_succ]
   rw [e]
   rcases hi with rfl | rfl
   · rw [show 16 * 3 = 40 + 8 from rfl, drop_leanPcsStatementBytes]

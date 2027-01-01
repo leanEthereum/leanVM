@@ -2,6 +2,7 @@
 //! handles and owned buffers, not a public API.
 #![allow(clippy::missing_safety_doc)] // Safety contract is documented in include/lean_pq_native.h.
 
+use lean_pq::da::{self, BlobMatrix};
 use lean_pq::{leanpcs, sphincs, vrf, xmss, Aggregate, Message, MESSAGE_LEN, PUBLIC_KEY_LEN};
 use std::cell::RefCell;
 use std::ffi::c_int;
@@ -37,6 +38,8 @@ pub struct AggregateHandle(Aggregate);
 pub struct VrfKeyHandle(vrf::Key);
 /// Opaque ownership handle. Bindings only ever pass its address back to this library.
 pub struct LeanpcsCommittedHandle(leanpcs::Committed);
+/// Opaque ownership handle. Bindings only ever pass its address back to this library.
+pub struct BlobMatrixHandle(BlobMatrix);
 
 fn set_error(message: impl Into<String>) {
     LAST_ERROR.with(|error| *error.borrow_mut() = message.into());
@@ -152,7 +155,7 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
 
 /// The ABI revision marker, declared in the header: bump its name with every record or signature change.
 #[no_mangle]
-pub extern "C" fn lpq_abi_7() {}
+pub extern "C" fn lpq_abi_9() {}
 
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
@@ -665,6 +668,51 @@ unsafe fn claim_lists(
     Ok((xmss, sphincs))
 }
 
+/// The blob matrix an aggregation takes, if any.
+unsafe fn blobs<'a>(matrix: *mut BlobMatrixHandle) -> Option<&'a BlobMatrix> {
+    matrix.as_ref().map(|handle| &handle.0)
+}
+
+/// A DA commitment: none for 0 bytes.
+unsafe fn da_commitment(data: *const u8, len: usize) -> Result<Option<da::Commitment>, String> {
+    Ok(match len {
+        0 => None,
+        _ => Some(array(data, len, "DA commitment")?),
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_blob_matrix_create(
+    blob_records: *const u8,
+    blob_count: usize,
+    out: *mut *mut BlobMatrixHandle,
+) -> c_int {
+    ffi(|| {
+        let out = handle_slot(out, "blob matrix")?;
+        // The count is checked before any blob is read.
+        if !(1..=da::MAX_BLOBS).contains(&blob_count) {
+            return Err(lean_pq::Error::BlobCount { count: blob_count }.to_string());
+        }
+        let blobs: Vec<_> = records(blob_records, blob_count, da::BLOB_LEN, "blobs")?.collect();
+        let matrix = BlobMatrix::build(&blobs).map_err(|e| e.to_string())?;
+        put_handle(out, BlobMatrixHandle(matrix));
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_blob_matrix_commitment(
+    matrix: *mut BlobMatrixHandle,
+    out: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| put_buffer(out, handle(matrix, "blob matrix")?.0.commitment().to_vec()))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_blob_matrix_destroy(matrix: *mut BlobMatrixHandle) {
+    destroy(matrix)
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn lpq_aggregate_create(
     children: *const *mut AggregateHandle,
@@ -675,6 +723,8 @@ pub unsafe extern "C" fn lpq_aggregate_create(
     sphincs_count: usize,
     leanpcs_opening_proofs_data: *const u8,
     leanpcs_opening_proofs_len: usize,
+    blob_matrix: *mut BlobMatrixHandle,
+    log_inv_rate: u32,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -689,8 +739,15 @@ pub unsafe extern "C" fn lpq_aggregate_create(
         )?;
         let leanpcs_opening_proofs =
             leanpcs_opening_proofs(leanpcs_opening_proofs_data, leanpcs_opening_proofs_len)?;
-        let aggregate = lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs)
-            .map_err(|e| e.to_string())?;
+        let aggregate = lean_pq::aggregate(
+            &children,
+            &xmss,
+            &sphincs,
+            &leanpcs_opening_proofs,
+            blobs(blob_matrix),
+            log_inv_rate as usize,
+        )
+        .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })
@@ -712,6 +769,10 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
     leanpcs_opening_proofs_len: usize,
     leanpcs_statement_records: *const u8,
     leanpcs_statement_count: usize,
+    blob_matrix: *mut BlobMatrixHandle,
+    da_commitment_data: *const u8,
+    da_commitment_len: usize,
+    log_inv_rate: u32,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -734,6 +795,7 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
             leanpcs_opening_proofs(leanpcs_opening_proofs_data, leanpcs_opening_proofs_len)?;
         let leanpcs_statements =
             leanpcs_statements(leanpcs_statement_records, leanpcs_statement_count)?;
+        let da_commitment = da_commitment(da_commitment_data, da_commitment_len)?;
         let aggregate = lean_pq::aggregate_only(
             &children,
             &xmss,
@@ -742,6 +804,9 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
             &sphincs_claims,
             &leanpcs_opening_proofs,
             &leanpcs_statements,
+            blobs(blob_matrix),
+            da_commitment.as_ref(),
+            log_inv_rate as usize,
         )
         .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
@@ -759,6 +824,8 @@ pub unsafe extern "C" fn lpq_aggregate_from_bytes(
     sphincs_count: usize,
     leanpcs_statement_records: *const u8,
     leanpcs_statement_count: usize,
+    da_commitment_data: *const u8,
+    da_commitment_len: usize,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -766,11 +833,13 @@ pub unsafe extern "C" fn lpq_aggregate_from_bytes(
         let (xmss, sphincs) = claim_lists(xmss_claims, xmss_count, sphincs_claims, sphincs_count)?;
         let leanpcs_statements =
             leanpcs_statements(leanpcs_statement_records, leanpcs_statement_count)?;
+        let da_commitment = da_commitment(da_commitment_data, da_commitment_len)?;
         let aggregate = Aggregate::from_bytes(
             bytes(data, len, "aggregate")?,
             &xmss,
             &sphincs,
             &leanpcs_statements,
+            da_commitment.as_ref(),
         )
         .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
@@ -830,6 +899,21 @@ pub unsafe extern "C" fn lpq_aggregate_leanpcs_statements(
     ffi(|| {
         let statements = handle(aggregate, "aggregate")?.0.leanpcs_statements();
         put_buffer(out, statements.concat())
+    })
+}
+
+/// The DA commitment: 40 bytes, or none for an aggregate without one.
+#[no_mangle]
+pub unsafe extern "C" fn lpq_aggregate_da_commitment(
+    aggregate: *mut AggregateHandle,
+    out: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| {
+        let commitment = handle(aggregate, "aggregate")?.0.da_commitment();
+        put_buffer(
+            out,
+            commitment.map_or_else(Vec::new, |commitment| commitment.to_vec()),
+        )
     })
 }
 

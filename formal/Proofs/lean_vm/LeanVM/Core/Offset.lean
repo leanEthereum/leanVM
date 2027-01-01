@@ -1,6 +1,6 @@
 module
 
-public import Spec.LeanIsa
+public import LeanVM.Facts.KeccakWords
 import Mathlib.Data.Nat.Notation
 
 /-!
@@ -31,21 +31,14 @@ inductive OffsetInstruction
   | deref (o1 o2 o3 : ℕ)
   /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
   | jump (oc od of : ℕ)
-  /-- `KECCAK`: its nine message cells `fp[m0], …, fp[m3]`, `fp[tail + k]` (`k < 4`), `fp[b8]`, its
-  four capacity cells `fp[cap + k]` and its two value slots `fp[x0]`, `fp[x0 + 1]` and `fp[x1]`,
-  `fp[x1 + 1]` are read, and the output cells from `fp[out]` on are written, as `flags` say
-  (`executeWith`). -/
-  | keccak (m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ) (flags : KeccakFlags)
+  /-- `KECCAK`: the twelve words `fp[o0], …, fp[o8]` and `fp[o9 + k]` (`k < 3`) are read, and the
+  words from `fp[out]` on are written, in the layouts `flags` name (`executeWith`). -/
+  | keccak (o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out : ℕ) (flags : KeccakFlags)
   deriving DecidableEq
 
-/-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
-`KeccakFlags`, the set ones only, its validity `rfl`: `(.mk { val := true, place := some 3 } rfl)`. -/
-def keccakFlagsTerm (f : KeccakFlags) : String :=
-  let bits := [(f.odd, "odd"), (f.outOdd, "outOdd"), (f.val, "val"), (f.state, "state"),
-    (f.two, "two")]
-  let fields := (bits.filter (·.1)).map (s!"{·.2} := true") ++
-    (f.place.toList.map fun c ↦ s!"place := some {c.val}")
-  "(.mk { " ++ ", ".intercalate fields ++ " } rfl)"
+/-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is `KeccakFlags`, the
+numbers of its layouts: `(.mk 2 8)`. -/
+def keccakFlagsTerm (f : KeccakFlags) : String := s!"(.mk {f.input.val} {f.output.val})"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
 def OffsetInstruction.padding : OffsetInstruction := .set 0 0 0 0
@@ -57,19 +50,19 @@ def OffsetInstruction.immediateWord (k0 k1 k2 : ℕ) : E :=
 /-- The instruction of the ISA (`LeanIsaInstruction`) an offset-form instruction denotes. -/
 def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstruction
   | .xor a b c => .xor (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
-  | .mul a b c => .mulNative (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
-  | .set o k0 k1 k2 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1 k2)
+  | .mul a b c => .gfmul (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
+  | .set o k0 k1 k2 => .set (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1 k2)
   | .deref o1 o2 o3 => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3)
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
-  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+  | .keccak o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 out flags =>
       .keccak
-        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
-        (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
-        (pair (addressOfIndex x0) (addressOfIndex x1)) flags
+        #v[addressOfIndex o0, addressOfIndex o1, addressOfIndex o2, addressOfIndex o3, addressOfIndex o4,
+          addressOfIndex o5, addressOfIndex o6, addressOfIndex o7, addressOfIndex o8]
+        (addressOfIndex o9) (addressOfIndex out) flags
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :
-    OffsetInstruction.padding.toLeanIsaInstruction = .setConstant (LeanVM.Guest.Data.a 0) (LeanVM.Guest.Data.k 0 0 0) :=
+    OffsetInstruction.padding.toLeanIsaInstruction = .set (LeanVM.Guest.Data.a 0) (LeanVM.Guest.Data.k 0 0 0) :=
   rfl
 
 end

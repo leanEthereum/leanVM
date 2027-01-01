@@ -63,8 +63,8 @@ theorem ReadsIf.load_add {j : ℕ} (h : ReadsIf rd (p * gen ^ j) xs) {k : ℕ} {
 
 /-! ## Nodes and runs -/
 
-/-- **The node `d` is what is read through `p`**, in the odd layout. -/
-def NodeIf (rd : Reader) (p : E) (d : Digest320) : Prop := ReadsIf rd p (digestOdd d)
+/-- **The node `d` is what is read through `p`**, in layout `1`. -/
+def NodeIf (rd : Reader) (p : E) (d : Digest320) : Prop := ReadsIf rd p (digestCells1 d)
 
 /-- **A window's run is what is read through `run`** (`RunAt` on `ReadsIf`): block `r` reads the
 path's node after `r` levels, and from `LEAN_PCS_SIB` level `r`'s sibling. -/

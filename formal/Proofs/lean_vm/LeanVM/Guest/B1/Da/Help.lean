@@ -40,8 +40,8 @@ theorem loopShape_params {fn : Fn} {f : FnId} (hshape : loopShapeF fn f = true)
 theorem levels_root_of {tree c0 c1 c2 : E} {k L : ℕ} (hk : DlDepth k) (hL : L ≤ 10)
     (hkL : ofK (Parameters.addressOfIndex k) = gen ^ L)
     (hrel : coreProgram.Rel rd (daLevelsName k) [tree] [c0, c1, c2]) {g : ℕ → LeanPcs.Digest320}
-    (hf : ∀ i < 2 ^ L, ReadsAt rd (tree * gen ^ (3 * i)) (digestOdd (g i))) :
-    [c0, c1, c2] = digestOdd (mRoot L g) := by
+    (hf : ∀ i < 2 ^ L, ReadsAt rd (tree * gen ^ (3 * i)) (digestCells1 (g i))) :
+    [c0, c1, c2] = digestCells1 (mRoot L g) := by
   have hk11 : k < 11 := by unfold DlDepth at hk; omega
   have hkl : k = L := by
     rw [← gen_pow_eq_ofK] at hkL

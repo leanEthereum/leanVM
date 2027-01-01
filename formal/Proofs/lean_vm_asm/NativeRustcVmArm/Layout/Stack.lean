@@ -6,7 +6,7 @@ public import NativeRustcVmArm.Layout.CommitStack
 public import NativeRustcVmArm.Layout.ReadOod
 
 /-!
-# Phase 2 and the claims on AArch64: `push_claim`, `ladder`, `commit_stack`, `read_ood`
+# The stack's commitment and the claims on AArch64: `push_claim`, `ladder`, `commit_stack`, `read_ood`
 
 The contracts of `stack.rs`'s `push_claim`, `commit_stack` and `read_ood` and `whir.rs`'s `ladder`,
 proved. The build fails if an axiom footprint grows beyond Lean's three standard axioms.
