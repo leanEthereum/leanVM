@@ -19,7 +19,7 @@ The trusted base is what a reviewer must trust: `Spec/`, `Security/` and the par
 
 - Use `Nat`, `List`, `Array` and `List.ofFn ... |>.sum`, never `∑`, `Finset` or other Mathlib idioms.
 - Write a probabilistic game in `Rpm` (`Security/Probability.lean`). Add its VCVio copy in the proofs' `Vcv` module and prove the `_iff_vcv` theorem that equates the two.
-- Pin the new end theorem everywhere the others are: the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `Proofs/lean_vm/axiom-pins.txt`.
+- Pin the new end theorem everywhere the others are: the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `Proofs/lean_vm/axiom-pins.txt`, there with what it states (`NAME=STATEMENT@MODULE`).
 - A definition that redefines a library object (a field, a `clog`, a sum) gets a bridge lemma to the library's, listed in `formal/AGENTS.md`.
 
 ## Change the statement

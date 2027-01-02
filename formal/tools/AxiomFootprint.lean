@@ -13,6 +13,12 @@ name `ROOT` (the module `ROOT` and its submodules), an `axiom` declared there in
 then covers what a module states without naming it, which a search of the source cannot promise.
 It prints one line per such argument, with the number of declarations and their axioms.
 
+A `DECLARATION` of the form `NAME=STATEMENT@MODULE` also checks what `NAME` states: its type must be the constant
+`STATEMENT`, declared in `MODULE`, applied to arguments, or `∀ x₁ … xₙ, STATEMENT x₁ … xₙ`, so that it takes no
+hypothesis of its own. A proof module can declare a constant that the source of an end theorem then names instead of the
+statement's (`LeanVM.Security.Theorems` for `Security.Theorems`, in a theorem of the namespace `LeanVM`), or a macro or
+an unexpander that hides it from `#check`; the compiled type holds the constant itself.
+
 `--closed CLASS INSTANCE`, before the declarations, is for a project whose theorems take a class of facts as an
 instance argument, one module giving the instance. An axiom footprint does not show such an argument, so the checker
 also fails when
@@ -126,6 +132,37 @@ private def otherSources (env : Environment) (cls inst : Name) : Array String :=
     if n == inst || !gives c || c matches .ctorInfo _ || n == cls ++ `mk ++ `_flat_ctor then out
     else out.push s!"'{n}' also gives '{cls}': only '{inst}' may"
 
+/-- The constant that `type` states: its head, when `type` is that constant applied to arguments, or to exactly the
+variables that `type` binds, in order. Any other binder could be a hypothesis. -/
+private def statementOf (type : Expr) : Option Name :=
+  let rec go (binders : Nat) : Expr → Option Name
+    | .forallE _ _ b _ => go (binders + 1) b
+    | .mdata _ e => go binders e
+    | e =>
+      let bound := (Array.range binders).map fun i => Expr.bvar (binders - 1 - i)
+      if binders == 0 || e.getAppArgs == bound then e.getAppFn.constName? else none
+  go 0 type
+
+/-- `NAME=STATEMENT@MODULE`, or a declaration alone. -/
+private def parsePin (text : String) : Option (String × Option (Name × Name)) :=
+  match text.splitOn "=" with
+  | [name] => some (name, none)
+  | [name, pin] => match pin.splitOn "@" with
+    | [statement, module] =>
+      if name.isEmpty || name.endsWith ".*" || statement.isEmpty || module.isEmpty then none
+      else some (name, some (statement.toName, module.toName))
+    | _ => none
+  | _ => none
+
+/-- Why `name` does not state `statement` of `module`, if it does not. -/
+private def misstated (env : Environment) (name statement module : Name) : Option String := do
+  let info ← env.find? name
+  let some stated := statementOf info.type
+    | some s!"{name} does not state '{statement}': its type is not that constant applied to arguments"
+  let home := (env.getModuleIdxFor? stated).bind fun i => env.header.moduleNames[i.toNat]?
+  if stated == statement && home == some module then none
+  else some s!"{name} states '{stated}' of {home.getD .anonymous}, not '{statement}' of {module}"
+
 def main (args : List String) : IO UInt32 := do
   let (closed, args) := match args with
     | path :: project :: modules :: "--closed" :: cls :: inst :: rest =>
@@ -137,6 +174,10 @@ def main (args : List String) : IO UInt32 := do
   if declaration.startsWith "--" then
     IO.eprintln s!"error: {project}: '{declaration}' needs CLASS INSTANCE and a declaration"
     return 2
+  for text in declaration :: rest do
+    if (parsePin text).isNone then
+      IO.eprintln s!"error: {project}: '{text}' is not NAME=STATEMENT@MODULE"
+      return 2
   let roots := modules.splitOn " "
   if roots.any String.isEmpty then
     IO.eprintln s!"error: {project}: expected one or more module names"
@@ -156,7 +197,8 @@ def main (args : List String) : IO UInt32 := do
     for e in otherSources env cls inst do
       IO.eprintln s!"error: {project}: {e}"
       passed := false
-  for text in declaration :: rest do
+  for argument in declaration :: rest do
+    let some (text, pin) := parsePin argument | return 2
     -- `ROOT.*`: the declarations of the loaded modules under `ROOT`.
     let names : Array Name ← if text.endsWith ".*" then do
         let root : Name := (text.dropEnd 2).toString.toName
@@ -201,6 +243,12 @@ def main (args : List String) : IO UInt32 := do
         | _, _ =>
           IO.eprintln s!"error: {project}: {name} depends on more axioms: '{dependency}'"
           passed := false
+    if let some (statement, module) := pin then
+      if let some e := misstated env text.toName statement module then
+        IO.eprintln s!"error: {project}: {e}"
+        passed := false
+      else if (env.find? text.toName).isSome then
+        IO.println s!"'{text}' states '{statement}' of {module}"
     if text.endsWith ".*" then
       IO.println s!"'{text}': {names.size} declarations, depending on axioms: {all.toList}"
   return if passed then 0 else 1
