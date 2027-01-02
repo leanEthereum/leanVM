@@ -240,6 +240,8 @@ fn transpose_bytes(rows: [[u64; 4]; 8]) -> [u64; 32] {
         });
         // Register `d` holds bytes `2 d, 2 d + 1` of the rows, then bytes `16 + 2 d, 17 + 2 d`.
         let mut out = [0u64; 32];
+        // One pointer for both halves: a second `as_mut_ptr` would invalidate the first one.
+        let dst = out.as_mut_ptr();
         for d in 0..8 {
             let (x, y) = (b[d / 2], b[4 + d / 2]);
             let v = if d % 2 == 0 {
@@ -247,11 +249,7 @@ fn transpose_bytes(rows: [[u64; 4]; 8]) -> [u64; 32] {
             } else {
                 _mm256_unpackhi_epi32(x, y)
             };
-            _mm256_storeu2_m128i(
-                out.as_mut_ptr().add(16 + 2 * d).cast(),
-                out.as_mut_ptr().add(2 * d).cast(),
-                v,
-            );
+            _mm256_storeu2_m128i(dst.add(16 + 2 * d).cast(), dst.add(2 * d).cast(), v);
         }
         out
     }
