@@ -33,7 +33,7 @@ where $\klin$ is pi $\circ$ rho $\circ$ theta, the product is chi, and $\krc_R$ 
 There exist $\Ftwo$-linear maps $\kemb:\Ftwo^{16}\to\Ftwo^{\le23}[X]$ and $\kproj:\Ftwo^{\le46}[X]\to\Ftwo^{16}$ with $\kproj\bigl(\kemb(u)\cdot\kemb(v)\bigr)=u\wedge v$ for all $u,v$, $\wedge$ being the coordinatewise product.
 \end{lemma}
 
-The proof is in \S\ref{keccak:rmfe-proof}. Let $\kemb_i$ embed the unit vector at $i\in\cube{4}$ and $\kemb_{\allone}=\sum_i\kemb_i$, so that $\kproj(\kemb_{\allone}\cdot\kemb(u))=u$. Each bit of $\kproj(G)$ is a sum of coefficients of $G$, so $\kproj$ applies just as well to a polynomial $G$ with coefficients in $\E$, giving $\kproj(G)\in\E^{16}$. For some weights $\kw\in\E^{16}$, we use the notation $\inner{\kw}{\kproj(G)} = \sum_{i < 16} {\kw}_i{\kproj(G)}_i$ (Fact~\ref{fact:eq}).
+The proof is in \S\ref{keccak:rmfe-proof}. Let $\kemb_i$ embed the unit vector at $i\in\cube{4}$ and $\kemb_{\allone}=\sum_i\kemb_i$, so that $\kproj(\kemb_{\allone}\cdot\kemb(u))=u$. Each bit of $\kproj(G)$ is a sum of coefficients of $G$, so $\kproj$ applies just as well to a polynomial $G$ with coefficients in $\E$, giving $\kproj(G)\in\E^{16}$. For some weights $\kw\in\E^{16}$, we use the notation $\inner{\kw}{\kproj(G)} = \sum_{i < 16} {\kw}_i{\kproj(G)}_i$ (Definition~\ref{def:inner}).
 
 The key idea is to \emph{pack} the permutations in groups of sixteen. At one position, the bits of a pack's sixteen permutations form a vector $u\in\Ftwo^{16}$, which $\kemb$ turns into a single polynomial. Chi's product of two bits then becomes, for the whole pack, one carry-less product of two such polynomials, from which $\kproj$ reads back the sixteen products.
 

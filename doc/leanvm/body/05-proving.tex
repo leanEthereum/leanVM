@@ -17,12 +17,15 @@ For $X,Y\in\E^{\kappa}$,
 
 $\eq$ is multilinear, and on the boolean hypercube $\cube{2\kappa}$, $\eq(X,Y)$ is $1$ if $X=Y$ and $0$ otherwise.
 
+\begin{definition}[Inner product over the boolean hypercube]\label{def:inner}
+For $a,b$ defined over $\cube{\kappa}$, $\inner{a}{b}=\sum_{x\in\cube{\kappa}}a(x)\,b(x)$.
+\end{definition}
+
 \begin{fact}[$\eq$ carries the interpolation weights]\label{fact:eq}
 For an arbitrary point $r\in\E^{\kappa}$,
 \[
-  \mle{f}(r)=\sum_{x\in\cube{\kappa}}f(x)\,\eq(r,x)=\inner{f}{\eq(r,\cdot)},
+  \mle{f}(r)=\sum_{x\in\cube{\kappa}}f(x)\,\eq(r,x)=\inner{f}{\eq(r,\cdot)}.
 \]
-writing $\inner{a}{b}=\sum_{x\in\cube{\kappa}}a(x)\,b(x)$ for the inner product over the hypercube.
 Binding only the first $\ell\le\kappa$ variables gives the same identity with the rest left free: for $r\in\E^{\ell}$ and $x\in\cube{\kappa-\ell}$,
 \[
   \mle{f}(r,x)=\sum_{u\in\cube{\ell}}\eq(r,u)\,f(u,x),
@@ -81,11 +84,9 @@ A public-coin protocol is \emph{round-by-round (RBR) sound with errors} $(\varep
 Interactive soundness error is then at most $\sum_i \varepsilon_i$. After Fiat-Shamir, it is $\max_i \varepsilon_i$ per random-oracle query~\cite{CCHLRR19,BCS16}.
 
 \begin{definition}[Inner-product commitment scheme]\label{def:ipcs}
-A \emph{weighted claim} about a multilinear $g:\cube{M}\to\K$ is a pair $(W,c)$ asserting $\inner{W}{g}=c$, with $c\in\E$ and the weight $W:\cube{M}\to\E$ \emph{MLE-friendly}: the verifier can evaluate $\mle{W}$ anywhere in $\mathrm{poly}(M)$ operations. An \emph{inner-product commitment scheme} commits to $g$ and later proves any such claim,
-\[
-  \inner{W}{g}=\sum_{w\in\cube{M}}W(w)\,g(w)=c .
-\]
-The commitment is over $\K$, the opening over $\E$ (see Annex~\ref{annex:pcs}). An evaluation claim $\mle{g}(r)=c$ is the case $W=\eq(r,\cdot)$, by Fact~\ref{fact:eq}.
+A \emph{weighted claim} about a multilinear $g:\cube{M}\to\K$ is a pair $(W,c)$ asserting $\inner{W}{g}=c$, with $c\in\E$ and the weight $W:\cube{M}\to\E$ \emph{MLE-friendly}: the verifier can evaluate $\mle{W}$ anywhere in $\mathrm{poly}(M)$ operations. An \emph{inner-product commitment scheme} commits to $g$ and later proves any such claim: $\inner{W}{g}=c$. An evaluation claim $\mle{g}(r)=c$ is the case $W=\eq(r,\cdot)$, by Fact~\ref{fact:eq}.
+
+In our case, the commitment is over $\K$, the opening over $\E$ (see Annex~\ref{annex:pcs}).
 \end{definition}
 
 \subsection{Committing the witness}
@@ -99,17 +100,13 @@ Suppose we want to commit to $T$ multilinears $P_1,\dots,P_T$ over boolean hyper
 \]
 zero-padded to length $2^{M}$, with $\nstack:=\textstyle\sum_i 2^{\kappa_i}$ the number of placed field elements and $M=\max(16,\lceil\log_2\nstack\rceil)$, the least stack the verifier accepts. Placed largest first, $P_i$ starts at an offset that is a multiple of $2^{\kappa_i}$; writing $\mathsf{sel}_i\in\cube{M-\kappa_i}$ for the high bits of that offset,
 \[
-  \widetilde P_i(z)\;=\;\widetilde q(z,\mathsf{sel}_i)\qquad(z\in\cube{\kappa_i}).
+  \widetilde P_i(z)\;=\;\widetilde q(z,\mathsf{sel}_i)\qquad(z\in\E^{\kappa_i}),
 \]
-Conversely, a claim on the stack splits along the $P_i$: writing $\zeta=(\zeta_{<\kappa},\zeta_{\ge\kappa})$ for the split of $\zeta\in\E^{M}$ after $\kappa$ coordinates,
+both sides being multilinear and equal on $\cube{\kappa_i}$. An evaluation claim $\widetilde P_i(\zeta)=c$ is thus the weighted claim $\inner{W}{q}=c$ on the stack, with $W=\eq((\zeta,\mathsf{sel}_i),\cdot)$ (Fact~\ref{fact:eq}). Conversely, a claim on the stack splits along the $P_i$: writing $\zeta=(\zeta_{<\kappa},\zeta_{\ge\kappa})$ for the split of $\zeta\in\E^{M}$ after $\kappa$ coordinates,
 \begin{equation}
   \widetilde q(\zeta)\;=\;\sum_i\eq(\mathsf{sel}_i,\zeta_{\ge\kappa_i})\,\widetilde P_i(\zeta_{<\kappa_i}),
 \end{equation}
-the zero padding contributing nothing. An evaluation claim $\widetilde P_i(\zeta)=c$ is therefore a claim on the stack,
-\[
-  \widetilde q(\zeta,\mathsf{sel}_i)\;=\;\sum_{w\in\cube{M}}\eq\bigl((\zeta,\mathsf{sel}_i),w\bigr)\,\widetilde q(w)\;=\;c,
-\]
-a weighted sum over $\widetilde q$ with weight $W(w)=\eq((\zeta,\mathsf{sel}_i),w)$.
+the zero padding contributing nothing.
 
 \subsubsection{Committing to booleans via Ring-Switching}\label{sec:ringswitch}
 
@@ -121,9 +118,8 @@ Both multisets (\emph{pulls} and \emph{pushes}) carry the same number of tuples,
 
 \emph{Fingerprint.} The verifier samples $\alpha\in\E^{4}$ and maps each tuple $\btup \in \K^{16}$ to a single $\E$-element, the tuple's multilinear extension at $\alpha$:
 \[
-\pi_\alpha(\btup)\;=\;\sum_{\iota\in\cube{4}}\eq(\alpha,\iota)\,\btup_\iota ,
+\pi_\alpha(\btup)\;=\;\sum_{\iota\in\cube{4}}\eq(\alpha,\iota)\,\btup_\iota\;=\;\mle{\btup}(\alpha),
 \]
-the sixteen slots indexed by their bits, low bit first.
 
 \emph{Product check.} The verifier samples $\beta\in\E$, and checks:
 \begin{equation}
