@@ -32,4 +32,5 @@ A theorem of `formal/Security/` or `formal/Bridge/` weaker than it claims (a vac
 
 ## Low
 
-A bug with no known security impact, such as undefined behavior in Rust, or an error in the documentation.
+- A bug with no known security impact, such as undefined behavior in Rust, or an error in the documentation.
+- A bug in leanVM as a general purpose SNARK that does not affect Ethereum's use case of leanVM (our "guest program"). For instance: a bug in the Lean4 zkDSL compiler that does not affect our guest (the guest is formally verified anyway), or a bug in the witness generation specific to a handcrafted leanISA program that doesn't apply to our guest.
