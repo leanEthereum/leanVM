@@ -24,7 +24,7 @@ pub struct Program {
 pub enum ProgramError {
     /// The verifier refuses its bytecode.
     Bytecode(verifier::VerifierError),
-    /// A hint at this pc, the least such, has parameters the executor cannot compute with.
+    /// A hint at this pc, the least such, is past the bytecode or has parameters the executor cannot compute with.
     Hint(u32),
 }
 
@@ -32,7 +32,10 @@ impl std::fmt::Display for ProgramError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Bytecode(e) => write!(f, "the verifier refuses the bytecode: {e}"),
-            Self::Hint(pc) => write!(f, "a hint at pc {pc} has parameters the executor cannot compute with"),
+            Self::Hint(pc) => write!(
+                f,
+                "a hint at pc {pc} is past the bytecode or the executor cannot compute it"
+            ),
         }
     }
 }
@@ -59,14 +62,15 @@ impl Deref for Program {
 impl Program {
     /// The program, or why it is none: the verifier would refuse its bytecode (one not a power of two long, longer
     /// than `2^MAX_LOG_BYTECODE`, or a `KECCAK` whose flags name no bytecode word), or a hint asks what the executor
-    /// cannot compute ([`ProgramError::Hint`]): bits past a word's 192, a window or an integer of more than 64 bits,
-    /// other than one to three limbs, or digits of 128 bits or more.
+    /// cannot compute ([`ProgramError::Hint`]): one past the bytecode, bits past a word's 192, a window or an integer
+    /// of more than 64 bits, an exponent of more than 40 bits, other than one to three limbs, or digits of 128 bits or
+    /// more.
     pub fn new(compiled: CompiledProgram) -> Result<Self, ProgramError> {
-        let unfit = compiled.hints.iter().filter(|(_, hints)| !hints.iter().all(hint_fits));
+        let n = compiled.prog.len();
+        let unfit = (compiled.hints.iter()).filter(|(pc, hints)| **pc as usize >= n || !hints.iter().all(hint_fits));
         if let Some(pc) = unfit.map(|(&pc, _)| pc).min() {
             return Err(ProgramError::Hint(pc));
         }
-        let n = compiled.prog.len();
         let mut stacked = vec![0; n << BUS_BITS];
         for (pc, op) in compiled.prog.iter().enumerate() {
             let tuple = encode(op).ok_or(ProgramError::Bytecode(verifier::VerifierError::BytecodeShape))?;
@@ -165,11 +169,11 @@ mod tests {
     use verifier::E;
     use verifier::layout::gpow;
 
-    /// A program of two `SET`s with `hint` at pc 1.
-    fn with_hint(hint: RHint) -> Result<Program, ProgramError> {
+    /// A program of two `SET`s with `hint` at `pc`.
+    fn with_hint(pc: u32, hint: RHint) -> Result<Program, ProgramError> {
         Program::new(CompiledProgram {
             prog: vec![Op::Set { o: 0, k: E::ZERO }; 2],
-            hints: [(1, vec![hint])].into(),
+            hints: [(pc, vec![hint])].into(),
             main_frame: 2,
             fn_ranges: Vec::new(),
             src_lines: Vec::new(),
@@ -220,9 +224,14 @@ mod tests {
             (digits(40, 1), digits(41, 1)),
         ];
         for (fits, past) in cases {
-            assert!(with_hint(fits.clone()).is_ok(), "{fits:?}");
-            assert_eq!(with_hint(past.clone()).err(), Some(ProgramError::Hint(1)), "{past:?}");
+            assert!(with_hint(1, fits.clone()).is_ok(), "{fits:?}");
+            assert_eq!(
+                with_hint(1, past.clone()).err(),
+                Some(ProgramError::Hint(1)),
+                "{past:?}"
+            );
         }
+        assert_eq!(with_hint(2, limbs(1)).err(), Some(ProgramError::Hint(2)));
     }
 
     /// The split tables against square-and-multiply, on both sides of the `2^16` boundary and at the ends of the range.

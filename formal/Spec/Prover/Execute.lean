@@ -45,8 +45,8 @@ The compiler's programs are such programs, and the differential tests compare th
   (`bitDecompose`, `windowsExp`), a window of more than `64` bits (`windowsExp`), more than `64`
   bits (`log2Ceil`), more than `40` (`bitDecomposeExp`, `digitDecomposeExp`) or digits of `128` bits
   or more (`digitDecomposeExp`) is refused there when the program loads;
-* hints at a `pc` outside the program are dropped here, where it panics, and two lists at one
-  `pc`, which it cannot represent, keep the last here;
+* hints at a `pc` outside the program are dropped here, where it refuses the program when it
+  loads, and two lists at one `pc`, which it cannot represent, keep the last here;
 * a print hint is none here, and there it faults when its cell lies past `maxCells`.
 -/
 
