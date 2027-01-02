@@ -10,7 +10,9 @@
 
 use core::ops::RangeInclusive;
 
-pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, th, th_digests, wipe};
+pub use keccak256::{
+    ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, th, th_digests, wipe, wiping_stack,
+};
 
 use crate::*;
 

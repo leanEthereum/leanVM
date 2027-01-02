@@ -23,6 +23,7 @@
 use std::fmt;
 use std::ops::RangeInclusive;
 
+use lean_xmss::internals::wipe;
 use lean_xmss::{
     key_gen, sign as xmss_sign, LeafIndex as UpstreamLeafIndex, LeanXmssExpandedSecretKey,
     LeanXmssPublicKey, LeanXmssSignature, SecretKey as UpstreamSecretKey,
@@ -124,9 +125,7 @@ impl PublicKey {
 ///
 /// Dropping it wipes its seed, best effort.
 pub struct SecretKey {
-    /// The seed, all of the key.
-    seed: Seed,
-    /// The tree derived from the seed, which makes signing fast.
+    /// The seed, all of the key, and the tree derived from it, which makes signing fast.
     expanded: LeanXmssExpandedSecretKey,
 }
 
@@ -149,10 +148,11 @@ impl SecretKey {
     ///
     /// The seed is the whole secret: never derive a second key from it.
     #[must_use]
-    pub fn from_seed(seed: Seed) -> Self {
+    pub fn from_seed(mut seed: Seed) -> Self {
         // Key generation also returns the public key, which the expanded key already holds.
         let (expanded, _) = key_gen(&seed);
-        Self { seed, expanded }
+        wipe(&mut seed);
+        Self { expanded }
     }
 
     /// A key with the leaf indices `0..2^b` only, for testnets (the specification's `keygen S b`).
@@ -161,10 +161,11 @@ impl SecretKey {
     /// # Errors
     ///
     /// Fails when `b` is above 32.
-    pub fn pruned(seed: Seed, b: u32) -> Result<Self, Error> {
-        let expanded =
-            LeanXmssExpandedSecretKey::pruned(&seed, b).ok_or(Error::InvalidXmssPruning { b })?;
-        Ok(Self { seed, expanded })
+    pub fn pruned(mut seed: Seed, b: u32) -> Result<Self, Error> {
+        let expanded = LeanXmssExpandedSecretKey::pruned(&seed, b);
+        wipe(&mut seed);
+        let expanded = expanded.ok_or(Error::InvalidXmssPruning { b })?;
+        Ok(Self { expanded })
     }
 
     /// Decodes a key from its 32-byte seed, as slowly as [`Self::generate`].
@@ -188,7 +189,7 @@ impl SecretKey {
     /// The bytes are secret key material.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SECRET_KEY_LEN] {
-        self.seed
+        *self.expanded.secret_key()
     }
 
     /// Encodes the key's cache: its range, then the lowest level of its tree it stores, 80 MiB
@@ -212,13 +213,14 @@ impl SecretKey {
     ///
     /// Fails when the bytes are not this key's tree cache.
     pub fn from_cache_bytes(
-        seed: Seed,
+        mut seed: Seed,
         public_key: &PublicKey,
         cache: &[u8],
     ) -> Result<Self, Error> {
-        let expanded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &public_key.0, cache)
-            .ok_or(Error::InvalidXmssCache)?;
-        Ok(Self { seed, expanded })
+        let expanded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &public_key.0, cache);
+        wipe(&mut seed);
+        let expanded = expanded.ok_or(Error::InvalidXmssCache)?;
+        Ok(Self { expanded })
     }
 
     /// Returns the key's public key.
@@ -251,12 +253,6 @@ impl SecretKey {
             return Err(Error::XmssLeafIndex { leaf_index });
         }
         Ok(Signature(xmss_sign(&self.expanded, message, leaf_index)))
-    }
-}
-
-impl Drop for SecretKey {
-    fn drop(&mut self) {
-        lean_xmss::internals::wipe(&mut self.seed);
     }
 }
 

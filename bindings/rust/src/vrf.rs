@@ -49,8 +49,9 @@ pub type Proof = [Value; TREE_DEPTH + 1];
 const _: fn(VrfProof) -> Proof = |proof| proof;
 
 /// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and its tree from one
-/// cached layer, about `sqrt(R)` nodes for `R` slots, up to the root. Memory is not zeroized on
-/// drop.
+/// cached layer, about `sqrt(R)` nodes for `R` slots, up to the root.
+///
+/// Dropping it wipes its seed, best effort.
 #[derive(Clone, Debug)]
 pub struct Key(VrfKey);
 
