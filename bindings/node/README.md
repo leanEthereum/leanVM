@@ -10,7 +10,7 @@ npm install @kevaundray/lean-pq@0.28.0
 ```
 <!-- x-release-please-end -->
 
-Node.js 18.17 or newer to use it; building it from source needs 20.17 or newer (`@napi-rs/cli`'s minimum, 22.13 or newer on Node 22). Prebuilt for Linux x64 and arm64 (glibc 2.17+, musl), macOS x64 and arm64 and Windows x64; x64 needs AVX2 and PCLMULQDQ. The binary comes as an optional dependency, so `--omit=optional` leaves the package unable to load.
+Node.js 20.12 or newer to use it (21.7 or newer on Node 21): an older one aborts the process on an argument that is an object but not a `Buffer`; building it from source needs 20.17 or newer (`@napi-rs/cli`'s minimum, 22.13 or newer on Node 22). Prebuilt for Linux x64 and arm64 (glibc 2.17+, musl), macOS x64 and arm64 and Windows x64; x64 needs AVX2 and PCLMULQDQ. The binary comes as an optional dependency, so `--omit=optional` leaves the package unable to load.
 
 ## Sign and verify
 
