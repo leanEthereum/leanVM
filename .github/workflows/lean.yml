@@ -332,7 +332,7 @@ jobs:
           path: ${{ runner.temp }}/lean-vm-profile/
           if-no-files-found: ignore
 
-  # The machine-code proofs of the functions that the signature verifiers share (`formal/Bridge`, their statements, and
+  # The machine-code proofs of the leanSPHINCS verifier and the functions it calls (`formal/Bridge`, their statements, and
   # `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`):
   # their build and every check of it, in their own workflow. The job id names the required check.
   lean-sig-asm-formalization:

@@ -34,12 +34,12 @@ inductive WrapperMode where
 def sphincsArmElfSpecFor (mode : WrapperMode) : ArmElfSpec where
   codeFns :=
     [ (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
-      (Common.Memcpy.entryLabel, Common.Memcpy.code),
-      (Common.Memset.entryLabel, Common.Memset.code),
-      (Common.KeccakF.entryLabel, Common.KeccakF.code),
-      (Common.Update.entryLabel, Common.Update.code),
-      (Common.Finalize.entryLabel, Common.Finalize.code),
-      (Common.Hash.entryLabel, Common.Hash.code),
+      (Lib.Memcpy.entryLabel, Lib.Memcpy.code),
+      (Lib.Memset.entryLabel, Lib.Memset.code),
+      (Lib.KeccakF.entryLabel, Lib.KeccakF.code),
+      (Lib.Update.entryLabel, Lib.Update.code),
+      (Lib.Finalize.entryLabel, Lib.Finalize.code),
+      (Lib.Hash.entryLabel, Lib.Hash.code),
       (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
       (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code) ] ++
     match mode with

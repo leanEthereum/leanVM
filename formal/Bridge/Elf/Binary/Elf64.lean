@@ -96,7 +96,6 @@ def DF_1_PIE    : UInt64 := 0x08000000
 
 -- Symbol constants
 def SHN_UNDEF : UInt16 := 0
-def STB_LOCAL : UInt8  := 0
 
 -- Relocation types
 def R_X86_64_NONE      : UInt32 := 0
@@ -784,10 +783,6 @@ def File.notExportedInDynsym (f : File) (name : String) : Bool :=
 def File.findSym (f : File) (name : String) : Option Sym :=
   let target := name.toUTF8.data.toList
   f.symtab.find? fun s => s.nameBytes == target && s.shndx != SHN_UNDEF && s.size > 0
-
-/-- Find a defined symbol at a given virtual address `vaddr` in `.symtab` (if any). -/
-def File.findSymAt (f : File) (vaddr : Nat) : Option Sym :=
-  f.symtab.find? fun s => s.value == vaddr && s.shndx != SHN_UNDEF && s.size > 0
 
 /-- Validate a single `R_X86_64_RELATIVE` relocation entry, or one of type `relativeType` (enforcing
 `symIdx == 0` per the psABI and rejecting negative addends). -/

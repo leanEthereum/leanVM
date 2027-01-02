@@ -115,7 +115,7 @@ theorem Run.hashCallD (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {S' : SState}
-    (hx : exec ds (frameS k) = some (S', .call NativeRustcArm.Common.Hash.entryLabel))
+    (hx : exec ds (frameS k) = some (S', .call NativeRustcArm.Lib.Hash.entryLabel))
     (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hk : KnownOK r m k) {o d n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 d))
     (h2 : S'.reg .X2 = some (.lit n)) (hn : n < 135) (ho : Scratch o 32) (hd : d + n ≤ 16960)
@@ -142,7 +142,7 @@ theorem Run.hashCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hp
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {env : Env} {S₀ S' : SState}
-    (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Hash.entryLabel))
+    (hx : exec ds S₀ = some (S', .call NativeRustcArm.Lib.Hash.entryLabel))
     (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hm : Match env S₀ m)
     (hwf : env.WF) (hE : EnvF r m env) {o d n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 d))
@@ -170,7 +170,7 @@ theorem Run.memcpyCallX (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {env : Env} {S₀ S' : SState}
-    (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
+    (hx : exec ds S₀ = some (S', .call NativeRustcArm.Lib.Memcpy.entryLabel))
     (hok : keepOKD S' = true) {m : MachineData} (hK : KeepD r m) (hm : Match env S₀ m)
     (hwf : env.WF) (hE : EnvF r m env) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))

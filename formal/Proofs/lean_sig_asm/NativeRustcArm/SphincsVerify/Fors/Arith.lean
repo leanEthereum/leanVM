@@ -56,14 +56,6 @@ theorem bytes_leafIdx {c leaf : Nat} (hc : c < 17) (hl : leaf < 1024) :
   rw [e1, e2, Nat.shiftLeft_add_eq_or_of_lt hlt, Nat.or_comm,
     Nat.mod_eq_of_lt (by omega : leaf < 2 ^ 32)]
 
-/-- A row of the frame: the base plus `o + s c`, as `c * s + (base + o)`. -/
-theorem bv_row (b : BitVec 64) (c o s : Nat) :
-    BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 s))
-      (b + BitVec.ofInt 64 o) = b + BitVec.ofNat 64 (o + s * c) := by
-  simp only [BinOp.apply, Sym.low_W64, Sym.ext_W64]
-  rw [BitVec.ofInt_natCast, BitVec.ofNat_add, BitVec.ofNat_mul]
-  ac_rfl
-
 /-- A row of the frame, the base as the register's: `c * s + (b + o)`. -/
 theorem bv_row' (b : BitVec 64) (c o s : Nat) :
     BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 c) (BitVec.ofNat 64 s))

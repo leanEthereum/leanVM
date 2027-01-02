@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
 
 public import NativeRustcX64.KeccakF.RoundLanes
 
@@ -85,21 +85,21 @@ end
 
 variable [Host]
 
-theorem halves_placed {k : Nat} (hp : Placed Common.KeccakF.code k) :
-    (firstHalf ++ secondHalf).IsInfixAt Host.prog (k + Common.KeccakF.b1Offset) := by
+theorem halves_placed {k : Nat} (hp : Placed Lib.KeccakF.code k) :
+    (firstHalf ++ secondHalf).IsInfixAt Host.prog (k + Lib.KeccakF.b1Offset) := by
   rw [firstHalf, secondHalf, List.take_append_drop]
-  exact Common.KeccakF.b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
+  exact Lib.KeccakF.b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
 omit [Host] in
-theorem second_next : Common.KeccakF.b1Offset + firstHalf.length + secondHalf.length =
-    Common.KeccakF.b2Offset := by decide +kernel
+theorem second_next : Lib.KeccakF.b1Offset + firstHalf.length + secondHalf.length =
+    Lib.KeccakF.b2Offset := by decide +kernel
 
 /-- The first unrolled round ends at the intermediate lane layout. -/
-theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
+theorem first_step {k : Nat} (hp : Placed Lib.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData} (hA : At m0 i m) :
     Eventually (step1 Host.exe) (fun st => MidAt m0 (i + 1) st.data ∧
-      st.pc = Host.addrOf (k + (Common.KeccakF.b1Offset + firstHalf.length)))
-      ⟨m, Host.addrOf (k + Common.KeccakF.b1Offset)⟩ := by
+      st.pc = Host.addrOf (k + (Lib.KeccakF.b1Offset + firstHalf.length)))
+      ⟨m, Host.addrOf (k + Lib.KeccakF.b1Offset)⟩ := by
   let env := roundEnv m0 m i
   have hwf : env.WF := roundEnv_wf hpre hi hA.kept hA.same
   have hb0 : env.regions[0]? = some (frame m0, 296) := rfl
@@ -153,13 +153,13 @@ theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
   · simpa only [PcOk, Nat.add_assoc] using hpc
 
 /-- The second unrolled round returns to the loop-head layout. -/
-theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
+theorem second_step {k : Nat} (hp : Placed Lib.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData}
     (hA : MidAt m0 (i + 1) m) :
     Eventually (step1 Host.exe) (fun st => At m0 (i + 2) st.data ∧
-      st.pc = if i + 2 = 24 then Host.addrOf (k + Common.KeccakF.b2Offset)
-        else Host.addrOf (k + Common.KeccakF.b1Offset))
-      ⟨m, Host.addrOf (k + (Common.KeccakF.b1Offset + firstHalf.length))⟩ := by
+      st.pc = if i + 2 = 24 then Host.addrOf (k + Lib.KeccakF.b2Offset)
+        else Host.addrOf (k + Lib.KeccakF.b1Offset))
+      ⟨m, Host.addrOf (k + (Lib.KeccakF.b1Offset + firstHalf.length))⟩ := by
   let env := roundEnv m0 m i
   have hwf : env.WF := roundEnv_wf hpre hi hA.kept hA.same
   have hb0 : env.regions[0]? = some (frame m0, 296) := rfl
@@ -180,7 +180,7 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
     change (rcAddr + BitVec.ofNat 64 (8 * i)) + 8#64 = _
     rw [addr_add, Nat.mul_add]
   have hpsec : secondHalf.IsInfixAt Host.prog
-      (k + (Common.KeccakF.b1Offset + firstHalf.length)) := by
+      (k + (Lib.KeccakF.b1Offset + firstHalf.length)) := by
     simpa only [Nat.add_assoc] using (List.IsInfixAt.append (halves_placed hp)).2
   refine exec_then hpsec secondBody hwf nofun hm
     fun st hm' hpc => .done _ ⟨?_, ?_⟩
@@ -217,8 +217,8 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
     · exact allOf_imp (fun p hp h => by
         rw [show i + 2 = (i + 1) + 1 by omega, stAfter_succ m0 hi, par_round _ _ (hc p hp)]
         exact h) hpar
-  · have hlab : Labels.label Common.KeccakF.label_1 = Host.addrOf (k + Common.KeccakF.b1Offset) :=
-      hp.label Common.KeccakF.label_1_at
+  · have hlab : Labels.label Lib.KeccakF.label_1 = Host.addrOf (k + Lib.KeccakF.b1Offset) :=
+      hp.label Lib.KeccakF.label_1_at
     simp only [PcOk] at hpc
     rw [hpc, hlab]
     sym_simp
@@ -235,12 +235,12 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
       simp only [hb, h, Bool.not_false, ↓reduceIte]
 
 /-- **One pair of rounds of the loop.** -/
-theorem round_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
+theorem round_step {k : Nat} (hp : Placed Lib.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData} (hA : At m0 i m) :
     Eventually (step1 Host.exe) (fun st => At m0 (i + 2) st.data ∧
-      st.pc = if i + 2 = 24 then Host.addrOf (k + Common.KeccakF.b2Offset)
-        else Host.addrOf (k + Common.KeccakF.b1Offset))
-      ⟨m, Host.addrOf (k + Common.KeccakF.b1Offset)⟩ := by
+      st.pc = if i + 2 = 24 then Host.addrOf (k + Lib.KeccakF.b2Offset)
+        else Host.addrOf (k + Lib.KeccakF.b1Offset))
+      ⟨m, Host.addrOf (k + Lib.KeccakF.b1Offset)⟩ := by
   refine Eventually.bind (first_step hp hpre hi hA) fun st ⟨hmid, hpc⟩ => ?_
   obtain ⟨m', pc⟩ := st
   simp only at hpc

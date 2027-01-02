@@ -56,10 +56,6 @@ theorem bytesAt_add_zero_c {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : 
     BytesAt d (a + BitVec.ofNat 64 0) bs := by
   simpa using h
 
-theorem BytesAt.of_add_zero_c {d : DataMem} {a : BitVec 64} {bs : List UInt8}
-    (h : BytesAt d (a + BitVec.ofNat 64 0) bs) : BytesAt d a bs := by
-  simpa using h
-
 /-- **Bytes side by side** in the frame. -/
 theorem BytesAt.cat_c {r : Run} {d : DataMem} {o o' : Nat} {a b : List UInt8}
     (h1 : BytesAt d (r.off o) a) (h2 : BytesAt d (r.off o') b) (ho : o' = o + a.length) :
@@ -220,13 +216,6 @@ theorem written_three {env : Env} {S : SState} {m' : MachineData} (hm : Match en
   · right; right
     rw [Sym.inRange_iff (by rw [ho'']; omega), ho'']
     omega
-
-/-- A register a block keeps, in the environment of the state it starts from. -/
-theorem reg_same {m m' : MachineData} {regions : List (BitVec 64 × Nat)}
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hm : Match (Env.ofMachine m regions vars ret) S m') {y : Reg64} (h : S.reg y = some (.reg y)) :
-    m'.regs.get64 y = m.regs.get64 y :=
-  hm.regs y _ h
 
 /-! ## Values stored by the step's blocks -/
 

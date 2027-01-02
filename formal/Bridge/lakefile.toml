@@ -4,8 +4,7 @@ version = "0.1.0"
 # the signature job does not need them: `Proofs/lean_vm_asm`'s build (`vm-asm-proofs.yml`, `check-all.sh lean_vm_asm`)
 # builds the modules it imports and the two code libraries whole (`@bridge/NativeRustcVm{Arm,X64}Code`), and the
 # kernel replay builds all four in this workspace.
-defaultTargets = ["BridgeElf", "BridgeRustcIngest", "BridgeNative", "SphincsAsmStatement", "XmssAsmStatement", "NativeRustcArmCode",
-  "NativeRustcX64Code"]
+defaultTargets = ["BridgeElf", "BridgeRustcIngest", "BridgeNative", "SphincsAsmStatement", "NativeRustcArmCode", "NativeRustcX64Code"]
 
 [leanOptions]
 warningAsError = true
@@ -25,7 +24,7 @@ git = "https://github.com/kevaundray/kraken"
 rev = "6930e39c710ac5e5307612e985f97520858023ab"
 
 # What the end theorems on rustc's machine code state: the statements
-# (`SphincsAsm/Statement/`, `XmssAsm/Statement/`, `VmAsm/Statement/`), the ELF host and layout they read (`Elf/`), the
+# (`SphincsAsm/Statement/`, `VmAsm/Statement/`), the ELF host and layout they read (`Elf/`), the
 # ingested assembly (`NativeRustc*/Code`, `Wrapper/Code`, `Rodata/Names`, from the pinned `rustc/asm/*.s` and
 # `rustc_vm/vm/asm/*.s` through `RustcIngest`), the signature's layout (`Native/Sphincs/Layout.lean`) and the leanVM
 # verifier's caller contract (`NativeVm/`, `NativeRustcVm/Mem/Basic.lean`). The proofs are `Proofs/elf`,
@@ -34,11 +33,11 @@ rev = "6930e39c710ac5e5307612e985f97520858023ab"
 # sources are found from its parent.
 [[input_file]]
 name = "rustcArmInputs"
-path = "rustc/asm/signatures-aarch64.s"
+path = "rustc/asm/sphincs-aarch64.s"
 
 [[input_file]]
 name = "rustcX64Inputs"
-path = "rustc/asm/signatures-x86_64.s"
+path = "rustc/asm/sphincs-x86_64.s"
 
 [[input_file]]
 name = "rustcArmWrapperInputs"
@@ -46,7 +45,7 @@ path = "rustc/asm/wrapper-aarch64.s"
 
 [[input_file]]
 name = "rustcArmAligns"
-path = "rustc/asm/signatures-aarch64.aligns"
+path = "rustc/asm/sphincs-aarch64.aligns"
 
 [[input_file]]
 name = "rustcArmWrapperAligns"
@@ -58,27 +57,11 @@ path = "rustc/asm/wrapper-x86_64.s"
 
 [[input_file]]
 name = "rustcX64Aligns"
-path = "rustc/asm/signatures-x86_64.aligns"
+path = "rustc/asm/sphincs-x86_64.aligns"
 
 [[input_file]]
 name = "rustcX64WrapperAligns"
 path = "rustc/asm/wrapper-x86_64.aligns"
-
-[[input_file]]
-name = "rustcArmXmssWrapperAligns"
-path = "rustc/asm/xmss-wrapper-aarch64.aligns"
-
-[[input_file]]
-name = "rustcX64XmssWrapperAligns"
-path = "rustc/asm/xmss-wrapper-x86_64.aligns"
-
-[[input_file]]
-name = "rustcArmXmssWrapperInputs"
-path = "rustc/asm/xmss-wrapper-aarch64.s"
-
-[[input_file]]
-name = "rustcX64XmssWrapperInputs"
-path = "rustc/asm/xmss-wrapper-x86_64.s"
 
 # The pinned assembly of the leanVM verifier (`rustc_vm/vm/asm/`, from `rustc_vm/build.sh`), the function names
 # its ingestion keeps and the x86-64 alignment directives that pad zero bytes (`Arch.zeroAligns`).
@@ -124,28 +107,20 @@ srcDir = ".."
 roots = []
 globs = ["Bridge.SphincsAsm.Statement.+"]
 
-[[lean_lib]]
-name = "XmssAsmStatement"
-srcDir = ".."
-roots = []
-globs = ["Bridge.XmssAsm.Statement.+"]
-
 # The ingested assembly: `needs` makes the assembly an input of each `Code` module's trace.
 [[lean_lib]]
 name = "NativeRustcArmCode"
 srcDir = ".."
 roots = ["Bridge.NativeRustcArm.Code"]
 globs = ["Bridge.NativeRustcArm.Code.*", "Bridge.NativeRustcArm.Wrapper.Code.+"]
-needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns", "@/rustcArmXmssWrapperInputs",
-  "@/rustcArmXmssWrapperAligns"]
+needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns"]
 
 [[lean_lib]]
 name = "NativeRustcX64Code"
 srcDir = ".."
 roots = ["Bridge.NativeRustcX64.Code"]
 globs = ["Bridge.NativeRustcX64.Code.*", "Bridge.NativeRustcX64.Wrapper.Code.+"]
-needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns", "@/rustcX64XmssWrapperInputs",
-  "@/rustcX64XmssWrapperAligns"]
+needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns"]
 
 # What the leanVM verifier's statements read beside the ELF host: the caller's contract and the prepared program
 # (`Bridge/NativeVm/`), the memory predicates and the `.rodata` labels of the ingested verifier.

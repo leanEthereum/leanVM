@@ -1,8 +1,8 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcX64.Code.Common.Update.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Update.Names
 
 public import NativeRustcX64.Hasher.UpdateLoop
 
@@ -17,18 +17,10 @@ epilogue (`b9`) pops them and returns the hasher.
 
 namespace NativeRustcX64.Hasher.Update
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Update
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Update
 open NativeRustcX64.KeccakF NativeRustcX64.Hasher
 
 public section
-
-theorem frm_add {m0 : MachineData} (n : Nat) (h : n ≤ 112) :
-    frm m0 + BitVec.ofInt 64 (n : Int) = spAt m0 - BitVec.ofNat 64 (112 - n) := by
-  rw [frm, BitVec.ofInt_natCast]
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
-  have := (spAt m0).isLt
-  omega
 
 /-- The return address: the frame's bytes 112 to 119, the entry's 8 bytes at RSP. -/
 theorem load_ret {env : Env} {m0 m : MachineData} (g : Geo m0) (hm0 : Mapped m0.dmem (frm m0) 120)
@@ -68,9 +60,9 @@ variable [Host] {k : Nat}
 
 /-- **`Hasher::update` meets its contract.** -/
 theorem update_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre
+    (hmemcpy : Spec (Labels.label NativeRustcX64.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Labels.label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Labels.label NativeRustcX64.Lib.Update.entryLabel) UpdatePre
       UpdatePost := by
   intro m0 hpre
   have g := geo_of hpre

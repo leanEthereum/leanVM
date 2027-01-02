@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Update.Names
+public import Bridge.NativeRustcX64.Code.Lib.Update.Names
 
 public import NativeRustcX64.Hasher.Bytes
 public import NativeRustcX64.Hasher.UpdateExec
@@ -22,7 +22,7 @@ numbers (`Geo`, `geo_of`); the input and the round constants as at the entry (`i
 
 namespace NativeRustcX64.Hasher.Update
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Update
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Update
 open NativeRustcX64.KeccakF NativeRustcX64.Hasher
 
 @[expose] public section
@@ -350,49 +350,49 @@ theorem match_headS {m0 m : MachineData} [Labels] (hpre : UpdatePre m0)
 variable [Host] {k : Nat}
 
 theorem hb0 (hp : Placed code k) :
-    b0.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b0Offset) :=
+    b0.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b0Offset) :=
   b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb2 (hp : Placed code k) :
-    b2.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b2Offset) :=
+    b2.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b2Offset) :=
   b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb3 (hp : Placed code k) :
-    b3.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b3Offset) :=
+    b3.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b3Offset) :=
   b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb4 (hp : Placed code k) :
-    b4.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b4Offset) :=
+    b4.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b4Offset) :=
   b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb5 (hp : Placed code k) :
-    b5.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b5Offset) :=
+    b5.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b5Offset) :=
   b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb6 (hp : Placed code k) :
-    b6.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b6Offset) :=
+    b6.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b6Offset) :=
   b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb7 (hp : Placed code k) :
-    b7.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b7Offset) :=
+    b7.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b7Offset) :=
   b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb8 (hp : Placed code k) :
-    b8.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b8Offset) :=
+    b8.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b8Offset) :=
   b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
 theorem hb9 (hp : Placed code k) :
-    b9.IsInfixAt (Host.prog) (k + NativeRustcX64.Common.Update.b9Offset) :=
+    b9.IsInfixAt (Host.prog) (k + NativeRustcX64.Lib.Update.b9Offset) :=
   b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.entryLabel =
-      Host.addrOf (k + NativeRustcX64.Common.Update.b0Offset) :=
-  hp.label NativeRustcX64.Common.Update.entry_at
+    Labels.label NativeRustcX64.Lib.Update.entryLabel =
+      Host.addrOf (k + NativeRustcX64.Lib.Update.b0Offset) :=
+  hp.label NativeRustcX64.Lib.Update.entry_at
 theorem lbl_5 (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.label_5 =
-      Host.addrOf (k + NativeRustcX64.Common.Update.b2Offset) :=
-  hp.label NativeRustcX64.Common.Update.label_5_at
+    Labels.label NativeRustcX64.Lib.Update.label_5 =
+      Host.addrOf (k + NativeRustcX64.Lib.Update.b2Offset) :=
+  hp.label NativeRustcX64.Lib.Update.label_5_at
 theorem lbl_1 (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.label_1 =
-      Host.addrOf (k + NativeRustcX64.Common.Update.b3Offset) :=
-  hp.label NativeRustcX64.Common.Update.label_1_at
+    Labels.label NativeRustcX64.Lib.Update.label_1 =
+      Host.addrOf (k + NativeRustcX64.Lib.Update.b3Offset) :=
+  hp.label NativeRustcX64.Lib.Update.label_1_at
 theorem lbl_6 (hp : Placed code k) :
-    Labels.label NativeRustcX64.Common.Update.label_6 =
-      Host.addrOf (k + NativeRustcX64.Common.Update.b9Offset) :=
-  hp.label NativeRustcX64.Common.Update.label_6_at
+    Labels.label NativeRustcX64.Lib.Update.label_6 =
+      Host.addrOf (k + NativeRustcX64.Lib.Update.b9Offset) :=
+  hp.label NativeRustcX64.Lib.Update.label_6_at
 
 end
 

@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.KeccakF.Names
+public import Bridge.NativeRustcArm.Code.Lib.KeccakF.Names
 
 public import NativeRustcArm.Hasher.FinalizeB
 
@@ -14,7 +14,7 @@ state's (`b4b_byte`: the state is `xorBlock` of the hasher's state and the final
 
 namespace NativeRustcArm.Hasher.Finalize
 
-open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Common.Finalize NativeRustcArm
+open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Lib.Finalize NativeRustcArm
 
 public section
 
@@ -82,10 +82,10 @@ variable [Host] {k : Nat}
 
 /-- **The final block absorbed.** -/
 theorem stage4_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Labels.label NativeRustcArm.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : FinalizePre m0) (hpro : Pro m0 m1) (hs3 : Stage3 m0 m1 m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Common.Finalize.b5Offset) ∧ Stage4 m0 m1 st.data)
-      ⟨m, Host.addrOf (k + (NativeRustcArm.Common.Finalize.b4Offset + b4a.length))⟩ := by
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Lib.Finalize.b5Offset) ∧ Stage4 m0 m1 st.data)
+      ⟨m, Host.addrOf (k + (NativeRustcArm.Lib.Finalize.b4Offset + b4a.length))⟩ := by
   have g := geo_of hpre
   have gr := geoRc_of hpre
   have hf := frAt_toNat g

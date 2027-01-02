@@ -1,9 +1,9 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Hash.Names
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcX64.Code.Common.Memset.Names
+public import Bridge.NativeRustcX64.Code.Lib.Hash.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memset.Names
 
 public import NativeRustcX64.Hasher.HashTail
 
@@ -18,7 +18,7 @@ output (`Keccak.hashBytes`, `hashBytes_short`), pops the callee-saved registers 
 
 namespace NativeRustcX64.Hasher.Hash
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Hash
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Hash
 open NativeRustcX64.Hasher.Finalize (after after_eq stackBelow_toNat)
 
 public section
@@ -34,10 +34,10 @@ variable [Host] {k : Nat}
 
 /-- **`keccak256::hash` meets its contract.** -/
 theorem hash_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcX64.Common.Hash.entryLabel) HashPre HashPost := by
+    (hmemcpy : Spec (Labels.label NativeRustcX64.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Labels.label NativeRustcX64.Lib.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Labels.label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Labels.label NativeRustcX64.Lib.Hash.entryLabel) HashPre HashPost := by
   intro m0 hpre
   have g := geo_of hpre
   have hf := frAt_toNat g

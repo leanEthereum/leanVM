@@ -462,7 +462,7 @@ theorem Run.memsetCallR (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} {S' : SState}
-    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Common.Memset.entryLabel))
+    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Lib.Memset.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a n : Nat}
     (h0 : ∀ m₁, Match (r.env m) S' m₁ → Run.RegIs m₁ .X0 (r.off a))

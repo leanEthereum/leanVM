@@ -355,10 +355,10 @@ both wrappers are placed, and concrete entry states meet every hypothesis of `Ve
 `WrapperCheckedInvalid` (on rejected arguments). -/
 theorem hypotheses_hold_together :
     ∃ (kV kMc kMs kK kU kF kH kW kT kB kC : Nat),
-      Placed Sphincs.SphincsVerify.code kV ∧ Placed Common.Memcpy.code kMc ∧
-      Placed Common.Memset.code kMs ∧ Placed Common.KeccakF.code kK ∧
-      Placed Common.Update.code kU ∧ Placed Common.Finalize.code kF ∧
-      Placed Common.Hash.code kH ∧ Placed Sphincs.WotsLeaf.code kW ∧ Placed Sphincs.TreeFold.code kT ∧
+      Placed Sphincs.SphincsVerify.code kV ∧ Placed Lib.Memcpy.code kMc ∧
+      Placed Lib.Memset.code kMs ∧ Placed Lib.KeccakF.code kK ∧
+      Placed Lib.Update.code kU ∧ Placed Lib.Finalize.code kF ∧
+      Placed Lib.Hash.code kH ∧ Placed Sphincs.WotsLeaf.code kW ∧ Placed Sphincs.TreeFold.code kT ∧
       Placed Wrapper.Bool.code kB ∧ Placed Wrapper.Checked.code kC ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),

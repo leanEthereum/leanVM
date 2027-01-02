@@ -176,12 +176,6 @@ theorem length_held (hb : HoldsBytes ws len) : ((wordsBytes ws).take len).length
   rw [List.length_take, length_wordsBytes, hb.1]
   omega
 
-/-- A word past the held bytes is zero. -/
-theorem getD_words_of_le (hb : HoldsBytes ws len) {i : Nat} (hi : len ≤ 8 * i) :
-    ws.getD i 0 = 0 := by
-  rw [← littleEndianLane_wordsBytes, littleEndianLane_eq,
-    laneOf_congr (g := fun _ ↦ 0) fun k _ ↦ getD_wordsBytes_of_le hb (by omega), laneOf_zero]
-
 /-- **Lane `k` of the `j`-th whole block is word `17 j + k`.** -/
 theorem lane_block (hb : HoldsBytes ws len) (j : Nat) {k : Nat} (hk : k < 17) :
     littleEndianLane ((((wordsBytes ws).take len).drop (136 * j)).take 136) k =
@@ -294,21 +288,5 @@ theorem keccak256_lane (data : List UInt8) {k : Nat} (hk : k < 4) :
       Keccak.lane (absorbWith perm (data.length / 136) (Vector.replicate 25 0) data) k := by
   rw [keccak256, LeanVM.Fast.Keccak.keccak256With_id]
   interval_cases k <;> rfl
-
-/-- **The state before the last permutation**: lane `i` is the lane XOR the remaining word
-`17 N + i` (zero past the held bytes) XOR the padding's two words. -/
-theorem lane_lastBlock {ws : List UInt64} {len : Nat} (hb : HoldsBytes ws len) (A : KeccakState)
-    {i : Nat} (hi : i < 25) :
-    Keccak.lane (xorRate A (littleEndianLane
-        (padBlock (((wordsBytes ws).take len).drop (136 * (len / 136)))))) i =
-      Keccak.lane A i ^^^ ws.getD (17 * (len / 136) + i) 0 ^^^
-        (if i = len % 136 / 8 then 1 <<< (8 * (len % 136 % 8)).toUInt64 else 0) ^^^
-        (if i = 16 then 0x8000000000000000 else 0) := by
-  rw [lane_xorRate _ _ hi]
-  split
-  · rw [lane_padBlock hb ‹_›]
-    simp only [UInt64.xor_assoc]
-  · rw [getD_words_of_le hb (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-    simp
 
 end Native.Keccak.Proof

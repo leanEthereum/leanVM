@@ -84,7 +84,7 @@ public sealed unsafe class XmssSecretKey : IDisposable
 
     /// <summary>
     /// Returns the key's cache, without any secret: its range, then the lowest level of its tree it
-    /// stores (80 MiB for the full key).
+    /// stores (10 MiB for the full key).
     /// </summary>
     public byte[] CacheToBytes() => Native.Take(Native.XmssCacheToBytes(_handle, out Native.Buffer buffer), buffer);
 

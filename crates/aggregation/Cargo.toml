@@ -14,6 +14,7 @@ keccak256.workspace = true
 fiat_shamir_prover.workspace = true
 claims.workspace = true
 lean_xmss.workspace = true
+eth-xmss-vrf = { workspace = true, optional = true }
 lean_sphincs.workspace = true
 lean_da.workspace = true
 lean_pcs.workspace = true
@@ -28,7 +29,7 @@ tracing.workspace = true
 
 [features]
 # `signers_cache`: cached benchmark signers, for tests and the CLI.
-signers-cache = ["dep:rand"]
+signers-cache = ["dep:rand", "dep:eth-xmss-vrf"]
 # `dbg-env`: the `DBG_*` environment variables (AGENTS.md); without it they do nothing, as in a shipped build.
 dbg-env = ["dispatch/dbg-env"]
 
@@ -36,4 +37,5 @@ dbg-env = ["dispatch/dbg-env"]
 keccak256.workspace = true
 
 [dev-dependencies]
+eth-xmss-vrf.workspace = true
 rand.workspace = true

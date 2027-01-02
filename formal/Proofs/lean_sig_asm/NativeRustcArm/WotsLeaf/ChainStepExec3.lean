@@ -74,6 +74,4 @@ public theorem b26_regs : s26.reg .X0 = some (.ptr 0 1896) ∧ s26.reg .X1 = som
     s26.reg .X24 = some (.lit 20) := by
   decide +kernel
 
-public theorem b26_cov : covers s26.mem 0 520 8 (.lit 62) = true := by decide +kernel
-
 end NativeRustcArm.WotsLeaf

@@ -1,8 +1,8 @@
 module
 
 public import Elf.X64.Sym
-public import Bridge.NativeRustcX64.Code.Common.Finalize
-public meta import Bridge.NativeRustcX64.Code.Common.Finalize
+public import Bridge.NativeRustcX64.Code.Lib.Finalize
+public meta import Bridge.NativeRustcX64.Code.Lib.Finalize
 
 /-!
 # `Hasher::finalize`'s blocks, run by the symbolic executor (x86-64)
@@ -29,7 +29,7 @@ The symbolic states its proof starts blocks from and the executor's results (`ru
 
 namespace NativeRustcX64.Hasher.Finalize
 
-open NativeRustcX64.Sym NativeRustcX64.Common.Finalize
+open NativeRustcX64.Sym NativeRustcX64.Lib.Finalize
 
 @[expose] public section
 

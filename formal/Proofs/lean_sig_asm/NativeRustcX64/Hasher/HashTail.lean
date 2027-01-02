@@ -1,7 +1,7 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcX64.Code.Common.Memset.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memset.Names
 
 public import NativeRustcX64.Hasher.HashInv
 
@@ -17,7 +17,7 @@ state (`b2b_byte`: the zero state XOR the final block) and calls `keccak_f`.
 
 namespace NativeRustcX64.Hasher.Hash
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Hash
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Hash
 open NativeRustcX64.Hasher.Finalize (after after_eq getD_finalBlock byteOf_xorW8
   byteOf_ofNat_lt byteOf_ofNat_ofBytes)
 
@@ -114,8 +114,8 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the copies**: the block holds the input then zeros. -/
 theorem block_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemcpy : Spec (Labels.label NativeRustcX64.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Labels.label NativeRustcX64.Lib.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : HashPre m0) :
     Eventually (step1 Host.exe)
       (fun st => st.pc = Host.addrOf (k + b2Offset) ∧ ∃ m1, Pro m0 m1 ∧ Fr m0 m1 st.data ∧
@@ -335,7 +335,7 @@ theorem block_spec (hp : Placed code k)
 
 /-- **The final block absorbed**: `PAD_FIRST`, `PAD_LAST`, the lanes copied, `keccak_f`. -/
 theorem final_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Labels.label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : HashPre m0) (hpro : Pro m0 m1) (hfr : Fr m0 m1 m)
     (hst : Stage m0 m false) :
     Eventually (step1 Host.exe)

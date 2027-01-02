@@ -100,18 +100,6 @@ theorem byteOf_ofNat_zero (l : Nat) : byteOf (BitVec.ofNat 64 l) 0 = l.toUInt8 :
   rw [Nat.mod_mod_of_dvd _ (by decide : 256 ∣ 2 ^ 64)]
 
 omit [Labels] in
-/-- The low two bytes of a value have its low two bytes. -/
-theorem byteOf_bytes02 (x : BitVec 64) {t : Nat} (ht : t < 2) :
-    byteOf (UnOp.apply (.bytes 0 2) .W64 x) t = byteOf x t := by
-  have hx := x.isLt
-  simp only [UnOp.apply, byteOf_mod, Sym.bytesOf, BitVec.toNat_ofNat]
-  interval_cases t
-  · simp
-  · simp
-    congr 1
-    omega
-
-omit [Labels] in
 theorem same_trans {d d' d'' : DataMem} {P Q : BitVec 64 → Prop} (h1 : SameOutside d d' P)
     (h2 : SameOutside d' d'' Q) (hQ : ∀ p, Q p → P p) : SameOutside d d'' P := fun p hp ↦ by
   rw [h2 p fun h ↦ hp (hQ p h), h1 p hp]

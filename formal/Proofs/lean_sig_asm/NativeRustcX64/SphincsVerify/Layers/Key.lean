@@ -40,11 +40,6 @@ theorem idx_lt (r : Run) : r.idx.toNat < 2 ^ 30 := by
   simp only [show (5 : UInt64).toNat = 5 from rfl, Nat.shiftLeft_eq, Nat.reduceMod]
   omega
 
-theorem toNat_shr (a : UInt64) (k : Nat) (hk : k < 64) :
-    (a >>> (k.toUInt64)).toNat = a.toNat / 2 ^ k := by
-  rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
-  simp [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hk]
-
 theorem key0_eq (idx : UInt64) :
     OtsKey.ofIndex 0 idx = ⟨0, idx >>> 5, (idx &&& 31).toUInt32⟩ := by
   have h : ((1 : UInt64) <<< (5 : Nat).toUInt64) - 1 = 31 := by decide

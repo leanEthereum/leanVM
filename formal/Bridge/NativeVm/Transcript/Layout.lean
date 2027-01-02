@@ -25,21 +25,4 @@ def Fits (b : UInt64) (n : Nat) : Prop := b.toNat + 8 * n ≤ 2 ^ 64
 def Disj (a : UInt64) (n : Nat) (b : UInt64) (m : Nat) : Prop :=
   a.toNat + 8 * n ≤ b.toNat ∨ b.toNat + 8 * m ≤ a.toNat
 
-/-! ## The context's words -/
-
-/-- The proof's address. -/
-def ctxProof : Nat := 0
-/-- The proof's byte count `L`. -/
-def ctxProofLen : Nat := 1
-/-- The prepared program's address. -/
-def ctxProgram : Nat := 2
-/-- The prepared program's word count. -/
-def ctxProgramLen : Nat := 3
-/-- The public input's digest, four words. -/
-def ctxPublic : Nat := 4
-/-- The working area's address. -/
-def ctxWork : Nat := 8
-/-- The working area's word count. -/
-def ctxWorkLen : Nat := 9
-
 end NativeVm.Transcript

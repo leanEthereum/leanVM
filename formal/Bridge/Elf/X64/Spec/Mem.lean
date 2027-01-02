@@ -12,7 +12,7 @@ data memory, apart and not wrapping around; it returns with `dest` in RAX, the `
 the stack beyond the return address `call` pushed (`StackOk m 0`).
 
 The contracts say nothing about `df` or the vector registers (`zmms`). No shared function writes
-them (`Common.<Fn>.code_noZmmsDf` in `NativeRustcX64.Callees`), and `Eventually.lift_stripZmmsDf`
+them (`Lib.<Fn>.code_noZmmsDf` in `NativeRustcX64.Callees`), and `Eventually.lift_stripZmmsDf`
 (`Elf.X64.Frame`) shows that a run of a program made of such code keeps both.
 -/
 

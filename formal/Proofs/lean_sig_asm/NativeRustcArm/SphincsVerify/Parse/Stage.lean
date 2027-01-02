@@ -340,7 +340,7 @@ variable (r : Run) [NativeRustcArm.Host]
 theorem scall (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : Callees)
     {ds : List Directive} {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j)
     (hj : j + ds.length = j') {kn : List (XReg × Kind)} {sd : List (Nat × Nat)} {S' : SState}
-    (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
+    (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Lib.Memcpy.entryLabel))
     (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : Run.frameWrites S' = true) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
@@ -366,7 +366,7 @@ theorem scall (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : 
 theorem sset (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : Callees)
     {ds : List Directive} {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j)
     (hj : j + ds.length = j') {kn : List (XReg × Kind)} {sd : List (Nat × Nat)} {S' : SState}
-    (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Common.Memset.entryLabel))
+    (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Lib.Memset.entryLabel))
     (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : Run.frameWrites S' = true) {a n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.lit 0))
@@ -406,7 +406,7 @@ write the facts `Ln`, the other facts, the spilled words, the registers and the 
 theorem shop (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre) (hc : Callees)
     {ds : List Directive} {j j' : Nat} (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j)
     (hj : j + ds.length = j') {kn : List (XReg × Kind)} {sd : List (Nat × Nat)} {S' : SState}
-    (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
+    (hx : exec ds (stageS kn sd) = some (S', .call NativeRustcArm.Lib.Memcpy.entryLabel))
     (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : Run.frameWrites S' = true) {a b s n : Nat} (hs : s + n ≤ 6772)
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))

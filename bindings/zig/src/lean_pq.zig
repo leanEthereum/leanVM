@@ -199,7 +199,7 @@ pub const XmssSecretKey = struct {
     }
 
     /// The key's cache, without any secret: its range, then the lowest level of its tree it stores
-    /// (80 MiB for the full key). The caller owns the returned slice.
+    /// (10 MiB for the full key). The caller owns the returned slice.
     pub fn cacheToBytes(self: *const XmssSecretKey, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_xmss_secret_key_cache_to_bytes(self.handle, &output));

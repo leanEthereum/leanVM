@@ -1,7 +1,6 @@
 //! The reference implementation's own known answers, <https://github.com/ethereum/lean-xmss>, in
 //! `tests/lean_xmss/reference.hex`: each line a name, a verdict, then a public key, a message and a signature in hex,
-//! or `@base`, an earlier line, and each field's changed bytes as `offset:hex`. Verification runs without std;
-//! signing needs it.
+//! or `@base`, an earlier line, and each field's changed bytes as `offset:hex`.
 
 use super::*;
 
@@ -71,37 +70,16 @@ fn reference_verdicts() {
     }
 }
 
-/// Seed `[9; 32]` at `b = 10` gives the reference's public key and signatures. The reference's other keys use ranges
-/// the specification no longer has, so only their public parameters and one-time signatures are checked.
-#[cfg(feature = "std")]
+/// Seed `[9; 32]` at `b = 10` gives the reference's public key and signatures through `eth-xmss-vrf`, the signer
+/// leanVM uses.
 #[test]
 fn reference_keys_and_signatures() {
     let cases = cases();
-    let sk = LeanXmssExpandedSecretKey::pruned(&[9; SECRET_KEY_LEN], 10).unwrap();
+    let sk = eth_xmss_vrf::xmss::SecretKey::from_seed(&[9; 32], 10).unwrap();
     for name in ["python_key0_0", "python_key0_1"] {
         let (pk, message, reference) = parts(cases.iter().find(|c| c.name == name).unwrap());
-        assert_eq!(sk.public_key(), pk, "{name}");
-        assert_eq!(
-            sign(&sk, &message, reference.leaf_index).to_bytes()[..],
-            reference.to_bytes()[..],
-            "{name}"
-        );
-    }
-    for (seed, leaves, names) in [
-        (
-            7,
-            LeafIndex::MAX - 1023..=LeafIndex::MAX,
-            &["python_key1_2", "python_key1_3"][..],
-        ),
-        (5, 0x0403_0000..=0x0403_03ff, &["python_key2_4"][..]),
-    ] {
-        let seed = [seed; SECRET_KEY_LEN];
-        let (pp, sk_prf) = key_values(&seed, &leaves);
-        for &name in names {
-            let (pk, message, reference) = parts(cases.iter().find(|c| c.name == name).unwrap());
-            assert_eq!(pk.public_param, pp, "{name}");
-            let one_time = wots_sign(&pp, &pk.merkle_root, &seed, &sk_prf, reference.leaf_index, &message).unwrap();
-            assert_eq!(one_time, (reference.randomizer, reference.chain_values), "{name}");
-        }
+        assert_eq!(sk.public_key().to_bytes(), pk.to_bytes(), "{name}");
+        let signature = sk.sign(&message, reference.leaf_index).unwrap();
+        assert_eq!(signature.to_bytes()[..], reference.to_bytes()[..], "{name}");
     }
 }

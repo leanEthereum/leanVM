@@ -10,21 +10,22 @@ The elaboration commands in `RustcIngest.Arm` and `RustcIngest.X64` parse commit
 and elaborate these generated declarations while the native proofs build. The architecture adapters
 are separate because Kraken's AArch64 and x86-64 declare the same root names.
 
-For each scheme, the core functions are those reachable from its entry (`<scheme>_verify`) by
+A module is ingested from one scheme's program, the leanSPHINCS verifier's or the leanVM verifier's. Its
+core functions are those reachable from its entry (`<scheme>_verify`) by
 calls, jumps and references to other functions, without entering the two panic entries of `core`
 (`isPanic`). Each has a Lean name: the one the caller's table of names gives it (`readNames`: a line
-`<symbol> <Name>` each), else its `shortName`. A scheme's modules are under `Code/<dir>/`, `dirOf` its
+`<symbol> <Name>` each), else its `shortName`. The scheme's modules are under `Code/<dir>/`, `dirOf` its
 name. A
 function of rustc's assembly starts at `name:` followed by `.Lfunc_begin<n>:` and ends at
 `.Lfunc_end<n>:`. Its text keeps instructions and labels, and the directives inside it the
 architecture keeps (`Arch.bodyDirective`: x86-64's loop alignment, but for an alignment directive that pads
 zero bytes: see `Arch.zeroAligns`); its local labels are renamed after
 the function (`.LBB<n>_<b>` to `.L<Fn>_<b>`, `.Ltmp<k>` to `.L<Fn>_tmp<k>` when an instruction refers
-to it, otherwise dropped, as is `.Lfunc_begin<n>`), so that a function rustc emits identically for two
-schemes ingests identically. Such a function is written once, under `Common/`, and the ingestion fails
-if two schemes' functions of one name differ. `Common/Program` holds these shared functions as one
-program, `code := List.flatten [<their code, in the assembly's order>, traps, rodata]`, with the panic
-entries they call and the data they refer to, found as for a scheme.
+to it, otherwise dropped, as is `.Lfunc_begin<n>`), so that a function's text does not depend on the
+functions around it. The signature verifier's functions outside its own crate (`isLib`: the Keccak
+and memory routines) are under `Lib/`. `Lib/Program` holds these functions as one program,
+`code := List.flatten [<their code, in the assembly's order>, traps, rodata]`, with the panic entries
+they call and the data they refer to, found as for a scheme.
 
 Each function is split into basic blocks: one starts at each label (unless the block so far holds
 labels only) and after each branch, call or return. A function's module holds its blocks
@@ -375,7 +376,6 @@ def shortName (sym : String) : Option String :=
   else if sym.endsWith "9panicking9panic_fmt" then some "PanicFmt"
   else if sym.endsWith "5index16slice_index_fail" then some "SliceIndexFail"
   else if sym.endsWith "6option13unwrap_failed" then some "UnwrapFailed"
-  else if sym == "xmss_verify" then some "XmssVerify"
   else if sym == "sphincs_verify" then some "SphincsVerify"
   else if sym.endsWith "9keccak2568keccak_f" then some "KeccakF"
   else if sym.endsWith "6Hasher6update" then some "Update"
@@ -388,7 +388,7 @@ def shortName (sym : String) : Option String :=
 /-- A scheme's entry: `<scheme>_verify`. -/
 def entryOf (scheme : String) : String := s!"{scheme}_verify"
 
-/-- `Xmss` for `xmss`. -/
+/-- `Sphincs` for `sphincs`. -/
 def capitalize (s : String) : String :=
   match s.toList with
   | c :: cs => String.ofList (c.toUpper :: cs)
@@ -398,13 +398,13 @@ def capitalize (s : String) : String :=
 def dirOf (scheme : String) : String :=
   if scheme == "leanvm" then "Vm" else capitalize scheme
 
-/-- Whether to emit `Labels` for `schemes`: not for `leanvm`, whose program is too long for a kernel
+/-- Whether to emit `Labels` for `scheme`: not for `leanvm`, whose program is too long for a kernel
 search of it per label; its proofs place labels by their distinct-label lemmas. -/
-def labelsFor (schemes : Array String) : Bool := !schemes.contains "leanvm"
+def labelsFor (scheme : String) : Bool := scheme != "leanvm"
 
-/-- The script that writes the wrappers of the modules ingested for `schemes`, from `formal/`. -/
-def wrappersScript (schemes : Array String) : String :=
-  if schemes.contains "leanvm" then "Proofs/lean_vm_asm/ingest/wrappers.sh"
+/-- The script that writes the wrappers of the modules ingested for `scheme`, from `formal/`. -/
+def wrappersScript (scheme : String) : String :=
+  if scheme == "leanvm" then "Proofs/lean_vm_asm/ingest/wrappers.sh"
   else "Proofs/lean_sig_asm/ingest/wrappers.sh"
 
 variable {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
@@ -679,7 +679,7 @@ def labelOffsetName (name : String) : String :=
 def labelFactName (name : String) : String :=
   if name == "entryLabel" then "entry_at" else name ++ "_at"
 
-/-- The modules of a function in `dir` (`Common`, `Xmss`, ...): its blocks and `code`, with the
+/-- The modules of a function in `dir` (`Lib`, `Sphincs`, ...): its blocks and `code`, with the
 offset lemmas `b<k>_in_code`. Returns the files and the function's namespace. -/
 def fnModules (arch : Arch I C) (dir : String) (f : Fn I C) : Array File × String := Id.run do
   let ns := s!"{arch.ns}.{dir}.{f.short}"
@@ -784,185 +784,171 @@ def dataItemsOf (arch : Arch I C) (env : Environment) (rodata : Array (String ×
       dataItems := dataItems.push item
   return dataItems
 
-/-- All files of the ingested schemes. -/
-def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : IO (Array File) := do
-  -- Functions in several schemes: identical, written once.
-  let mut count : Std.HashMap String Nat := {}
-  for s in schemes do
-    for f in s.fns do count := count.insert f.sym (count.getD f.sym 0 + 1)
-  let mut common : Std.HashMap String (Fn I C) := {}
-  for s in schemes do
-    for f in s.fns do
-      if count.getD f.sym 0 > 1 then
-        match common[f.sym]? with
-        | some g =>
-          unless g.lines == f.lines && g.prog == f.prog do
-            throw <| IO.userError s!"{f.sym} differs between schemes"
-        | none => common := common.insert f.sym f
+/-- Whether the function `sym` of `scheme`'s program goes under `Code/Lib/`: for a signature scheme,
+a function other than its entry whose mangled name does not hold `lean_<scheme>` after its length, so
+the functions of other crates (Keccak, memory routines). A misfiled function fails the build and
+`wrappers.sh --check`, not a theorem: the statements name each program in full. The leanVM
+verifier's functions stay under its own directory. -/
+def isLib (scheme sym : String) : Bool :=
+  let crate := s!"lean_{scheme}"
+  scheme != "leanvm" && sym != entryOf scheme && (sym.splitOn s!"{crate.length}{crate}").length == 1
+
+/-- All files of the ingested scheme `s`. -/
+def emit (arch : Arch I C) (env : Environment) (s : Scheme I C) : IO (Array File) := do
   let mut files : Array File := #[]
-  for s in schemes do
-    for f in s.fns do
-      let mut seen : Std.HashSet String := {}
-      for (name, _, _) in fnLabels f do
-        if seen.contains name then throw <| IO.userError s!"{f.sym}: duplicate generated label name {name}"
-        seen := seen.insert name
-      unless (fnLabels f).any (fun (name, _, _) => name == "entryLabel") do
-        throw <| IO.userError s!"{f.sym}: missing entry label"
-  let mut commonNs : Std.HashMap String String := {}
-  let mut commonFns : Array (Fn I C) := #[]
-  for s in schemes do
-    for f in s.fns do
-      if common.contains f.sym && !commonNs.contains f.sym then
-        let (fs, ns) := fnModules arch "Common" f
-        files := files ++ fs
-        commonNs := commonNs.insert f.sym ns
-        commonFns := commonFns.push f
-  -- The shared functions as one program: the panic entries they call and the data they refer to,
-  -- directly or through data words, as `ingestScheme` finds a scheme's.
-  let mut allData : Array (String × Array Datum) := #[]
-  for s in schemes do
-    for (l, items) in s.rodata do
-      unless allData.any (·.1 == l) do allData := allData.push (l, items)
+  for f in s.fns do
+    let mut seen : Std.HashSet String := {}
+    for (name, _, _) in fnLabels f do
+      if seen.contains name then throw <| IO.userError s!"{f.sym}: duplicate generated label name {name}"
+      seen := seen.insert name
+    unless (fnLabels f).any (fun (name, _, _) => name == "entryLabel") do
+      throw <| IO.userError s!"{f.sym}: missing entry label"
+  -- The functions under `Lib/`.
+  let libFns := s.fns.filter fun f => isLib s.name f.sym
+  let mut libNs : Std.HashMap String String := {}
+  for f in libFns do
+    let (fs, ns) := fnModules arch "Lib" f
+    files := files ++ fs
+    libNs := libNs.insert f.sym ns
+  -- The `Lib/` functions as one program: the panic entries they call and the data they refer to,
+  -- directly or through data words, as `ingestScheme` finds the scheme's.
   let mut called : Array String := #[]
   let mut refs : Array String := #[]
-  for f in commonFns do
+  for f in libFns do
     let localLabels := f.prog.filterMap fun | .label l => some l | _ => none
     for d in f.prog do
       for l in referencedLabels d do
         if localLabels.contains l then continue
         if isPanic l then
           unless called.contains l do called := called.push l
-        else if allData.any (·.1 == l) then
+        else if s.rodata.any (·.1 == l) then
           unless refs.contains l do refs := refs.push l
   let mut i := 0
   while i < refs.size do
-    for d in ((allData.find? (·.1 == refs[i]!)).map (·.2)).getD #[] do
+    for d in ((s.rodata.find? (·.1 == refs[i]!)).map (·.2)).getD #[] do
       if let .word _ l' := d then
         unless refs.contains l' do refs := refs.push l'
     i := i + 1
-  let commonTraps := panicSuffixes.toArray.filterMap fun p => called.find? (·.endsWith p)
-  let commonData := allData.filter fun (l, _) => refs.contains l
-  let programMod := s!"{arch.ns}.Code.Common.Program"
-  unless commonFns.isEmpty do
-    let cns := s!"{arch.ns}.Common"
-    let pieces := commonFns.toList.map (fun f => s!"{commonNs[f.sym]!}.code") ++ [s!"{cns}.traps", s!"{cns}.rodata"]
-    let doc := "# The functions the signature verifiers share, as one program\n\n" ++
-      "`code`: the shared functions in the assembly's order, `traps` and `rodata`, derived from committed " ++
+  let libTraps := panicSuffixes.toArray.filterMap fun p => called.find? (·.endsWith p)
+  let libData := s.rodata.filter fun (l, _) => refs.contains l
+  let programMod := s!"{arch.ns}.Code.Lib.Program"
+  unless libFns.isEmpty do
+    let lns := s!"{arch.ns}.Lib"
+    let pieces := libFns.toList.map (fun f => s!"{libNs[f.sym]!}.code") ++ [s!"{lns}.traps", s!"{lns}.rodata"]
+    let doc := "# The functions outside the signature verifier's crate, as one program\n\n" ++
+      "`code`: these functions in the assembly's order, `traps` and `rodata`, derived from committed " ++
       "rustc assembly."
     files := files.push (modPath programMod,
-      header doc (commonFns.toList.map fun f => s!"{arch.ns}.Code.Common.{f.short}") ++
-      s!"namespace {cns}\n\n@[expose] public section\n\n" ++
-      s!"/-- Each panic entry the core calls: its label, then `{arch.trapAsm}`. -/\ndef traps : List Directive := {listSrc (← trapItemsOf arch env commonTraps)}\n\n" ++
-      rodataSrc (← dataItemsOf arch env commonData) ++
-      s!"/-- The shared functions, a trap for each panic entry they call, and the data they refer to. -/\n" ++
+      header doc (libFns.toList.map fun f => s!"{arch.ns}.Code.Lib.{f.short}") ++
+      s!"namespace {lns}\n\n@[expose] public section\n\n" ++
+      s!"/-- Each panic entry the core calls: its label, then `{arch.trapAsm}`. -/\ndef traps : List Directive := {listSrc (← trapItemsOf arch env libTraps)}\n\n" ++
+      rodataSrc (← dataItemsOf arch env libData) ++
+      s!"/-- These functions, a trap for each panic entry they call, and the data they refer to. -/\n" ++
       s!"def code : Program := List.flatten [{", ".intercalate pieces}]\n\n" ++
-      s!"end\n\nend {cns}\n")
-  for s in schemes do
-    let S := s.dir
-    let ns := s!"{arch.ns}.{S}"
-    let mut fnNs : Array (Fn I C × String) := #[]
-    for f in s.fns do
-      match commonNs[f.sym]? with
-      | some n => fnNs := fnNs.push (f, n)
-      | none =>
-        let (fs, n) := fnModules arch S f
-        files := files ++ fs
-        fnNs := fnNs.push (f, n)
-    let fnMods := fnNs.toList.map fun (_, n) =>
-      s!"{arch.ns}.Code.{(n.drop (arch.ns.length + 1)).toString}"
-    -- The program.
-    let trapItems ← trapItemsOf arch env s.traps
-    let dataItems ← dataItemsOf arch env s.rodata
-    let pieces := fnNs.toList.map (fun (_, n) => s!"{n}.code") ++ [s!"{ns}.traps", s!"{ns}.rodata"]
-    let doc := s!"# `{entryOf s.name}` as rustc compiles it\n\n" ++
-      s!"The program `code`: the core functions, a trap for each panic entry they call (`traps`), " ++
-      s!"and the data they refer to (`rodata`), derived from committed rustc assembly."
-    let schemeMod := s!"{arch.ns}.Code.{S}"
-    let symbolNs := s!"{ns}.Symbols"
-    let symbolMod := s!"{arch.ns}.Code.{S}.Names"
-    let symbolPairs := (s.traps.mapIdx fun i l => (s!"trap{i}Label", l)) ++
-      (s.rodata.mapIdx fun i (l, _) => (s!"rodata{i}Label", l))
-    let mut symbolSrc := ""
-    for (name, sym) in symbolPairs do
-      symbolSrc := symbolSrc ++ s!"abbrev {name} : String := {sym.quote}\n\n"
-    files := files.push (modPath symbolMod,
-      header "Program data and trap symbols derived from committed rustc assembly." [] ++
-      s!"namespace {symbolNs}\n\n@[expose] public section\n\n" ++ symbolSrc ++ s!"end\n\nend {symbolNs}\n")
-    files := files.push (modPath schemeMod,
-      header doc fnMods ++ s!"namespace {ns}\n\n@[expose] public section\n\n" ++
-      s!"/-- Each panic entry the core calls: its label, then `{arch.trapAsm}`. -/\ndef traps : List Directive := {listSrc trapItems}\n\n" ++
-      rodataSrc dataItems ++
-      s!"/-- The program. -/\ndef code : Program := List.flatten [{", ".intercalate pieces}]\n\n" ++
-      s!"end\n\nend {ns}\n")
-    let alignCases := s.alignments.toList.map fun (l, k) => s!"  | {l.quote} => {k}\n"
-    files := files.push (modPath s!"{schemeMod}Align",
-      header "Data-section alignment for the printer only." [] ++
-      s!"namespace {ns}\n\npublic def dataAlign : String → Nat\n" ++
-      String.join alignCases ++ s!"  | _ => 0\n\nend {ns}\n")
-    -- Offsets of every function and block.
-    let mut off := 0
-    let mut offLemmas := ""
-    for h : p in [0:fnNs.size] do
-      let (f, n) := fnNs[p]
-      let starts := blockStarts arch f.prog
-      offLemmas := offLemmas ++
-        s!"@[expose] public def {f.short}.programOffset : Nat := {off}\n\n" ++
-        s!"public theorem {f.short}.code_at : {n}.code.IsInfixAt {ns}.code {f.short}.programOffset :=\n  List.isInfixAt_flatten_of (i := {p}) rfl (by decide +kernel)\n\n"
-      for h : k in [0:starts.size] do
-        offLemmas := offLemmas ++
-          s!"public theorem {f.short}.b{k}_at : {n}.b{k}.IsInfixAt {ns}.code ({f.short}.programOffset + {n}.b{k}Offset) :=\n  {n}.b{k}_in_code.trans {f.short}.code_at (List.cons_ne_nil _ _)\n\n"
-      off := off + f.prog.size
-    let trapOff := off
-    let dataOff := trapOff + trapItems.size
-    let total := dataOff + dataItems.size
+      s!"end\n\nend {lns}\n")
+  let S := s.dir
+  let ns := s!"{arch.ns}.{S}"
+  let mut fnNs : Array (Fn I C × String) := #[]
+  for f in s.fns do
+    match libNs[f.sym]? with
+    | some n => fnNs := fnNs.push (f, n)
+    | none =>
+      let (fs, n) := fnModules arch S f
+      files := files ++ fs
+      fnNs := fnNs.push (f, n)
+  let fnMods := fnNs.toList.map fun (_, n) =>
+    s!"{arch.ns}.Code.{(n.drop (arch.ns.length + 1)).toString}"
+  -- The program.
+  let trapItems ← trapItemsOf arch env s.traps
+  let dataItems ← dataItemsOf arch env s.rodata
+  let pieces := fnNs.toList.map (fun (_, n) => s!"{n}.code") ++ [s!"{ns}.traps", s!"{ns}.rodata"]
+  let doc := s!"# `{entryOf s.name}` as rustc compiles it\n\n" ++
+    s!"The program `code`: the core functions, a trap for each panic entry they call (`traps`), " ++
+    s!"and the data they refer to (`rodata`), derived from committed rustc assembly."
+  let schemeMod := s!"{arch.ns}.Code.{S}"
+  let symbolNs := s!"{ns}.Symbols"
+  let symbolMod := s!"{arch.ns}.Code.{S}.Names"
+  let symbolPairs := (s.traps.mapIdx fun i l => (s!"trap{i}Label", l)) ++
+    (s.rodata.mapIdx fun i (l, _) => (s!"rodata{i}Label", l))
+  let mut symbolSrc := ""
+  for (name, sym) in symbolPairs do
+    symbolSrc := symbolSrc ++ s!"abbrev {name} : String := {sym.quote}\n\n"
+  files := files.push (modPath symbolMod,
+    header "Program data and trap symbols derived from committed rustc assembly." [] ++
+    s!"namespace {symbolNs}\n\n@[expose] public section\n\n" ++ symbolSrc ++ s!"end\n\nend {symbolNs}\n")
+  files := files.push (modPath schemeMod,
+    header doc fnMods ++ s!"namespace {ns}\n\n@[expose] public section\n\n" ++
+    s!"/-- Each panic entry the core calls: its label, then `{arch.trapAsm}`. -/\ndef traps : List Directive := {listSrc trapItems}\n\n" ++
+    rodataSrc dataItems ++
+    s!"/-- The program. -/\ndef code : Program := List.flatten [{", ".intercalate pieces}]\n\n" ++
+    s!"end\n\nend {ns}\n")
+  let alignCases := s.alignments.toList.map fun (l, k) => s!"  | {l.quote} => {k}\n"
+  files := files.push (modPath s!"{schemeMod}Align",
+    header "Data-section alignment for the printer only." [] ++
+    s!"namespace {ns}\n\npublic def dataAlign : String → Nat\n" ++
+    String.join alignCases ++ s!"  | _ => 0\n\nend {ns}\n")
+  -- Offsets of every function and block.
+  let mut off := 0
+  let mut offLemmas := ""
+  for h : p in [0:fnNs.size] do
+    let (f, n) := fnNs[p]
+    let starts := blockStarts arch f.prog
     offLemmas := offLemmas ++
-      s!"@[expose] public def trapsOffset : Nat := {trapOff}\n\n" ++
-      s!"@[expose] public def rodataOffset : Nat := {dataOff}\n\n" ++
-      s!"@[expose] public def programLength : Nat := {total}\n\n" ++
-      s!"public theorem traps_at : {ns}.traps.IsInfixAt {ns}.code trapsOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size}) rfl (by decide +kernel)\n\n" ++
-      s!"public theorem rodata_at : {ns}.rodata.IsInfixAt {ns}.code rodataOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size + 1}) rfl (by decide +kernel)\n\n" ++
-      s!"public theorem code_length : {ns}.code.length = programLength := by decide +kernel\n\n"
-    let doc := s!"# Where each block of `{entryOf s.name}`'s program is\n\n" ++
-      s!"Each core function's and each block's index in `{ns}.code` (`<Fn>.code_at`, `<Fn>.b<k>_at`), the traps' and the data's."
-    files := files.push (modPath s!"{schemeMod}.Offsets",
-      header doc [schemeMod] ++ s!"namespace {ns}\n\n" ++ sequential ++ offLemmas ++ s!"end {ns}\n")
-    -- Labels.
-    let mut labels : Array (String × Nat) := #[]
-    let mut k := 0
-    let labelsOf (ds : Array (Kraken.Directive I C)) : Array (Option String) :=
-      ds.map fun | .label l => some l | _ => none
-    let all : Array (Option String) := (fnNs.flatMap fun (f, _) => labelsOf f.prog) ++
-      s.traps.flatMap (fun t => #[some t, none]) ++
-      s.rodata.flatMap (fun (l, items) => #[some l] ++ items.map fun _ => none)
-    for d in all do
-      if let some l := d then
-        if labels.any (·.1 == l) then throw <| IO.userError s!"{s.name}: label {l} defined twice"
-        labels := labels.push (l, k)
-      k := k + 1
-    unless k == total do throw <| IO.userError "internal: program size"
-    let shortOf : Std.HashMap String String := s.traps.foldl
-      (fun m t => match shortName t with | some n => m.insert t n | none => m)
-      (fnNs.foldl (fun m (f, _) => m.insert f.sym f.short) {})
-    let mut labLemmas := ""
-    let mut idents : Array String := #[]
-    for (l, idx) in labels do
-      let id := labelIdent shortOf l
-      if idents.contains id then throw <| IO.userError s!"{s.name}: two labels named {id}"
-      idents := idents.push id
-      labLemmas := labLemmas ++
-        s!"public theorem label_{id} : {ns}.code.findIdx? (· = .label {l.quote}) = some {idx} := by decide +kernel\n\n"
-    let doc := s!"# Where each label of `{entryOf s.name}`'s program is\n\n" ++
-      s!"For each label, the index of its `.label` directive in `{ns}.code`, its only one (`label_<l>`, the label's\n" ++
-      s!"name without `.L`)."
-    if arch.labels then
-      files := files.push (modPath s!"{schemeMod}.Labels",
-        header doc [schemeMod] ++ s!"namespace {ns}\n\n" ++ sequential ++ labLemmas ++ s!"end {ns}\n")
+      s!"@[expose] public def {f.short}.programOffset : Nat := {off}\n\n" ++
+      s!"public theorem {f.short}.code_at : {n}.code.IsInfixAt {ns}.code {f.short}.programOffset :=\n  List.isInfixAt_flatten_of (i := {p}) rfl (by decide +kernel)\n\n"
+    for h : k in [0:starts.size] do
+      offLemmas := offLemmas ++
+        s!"public theorem {f.short}.b{k}_at : {n}.b{k}.IsInfixAt {ns}.code ({f.short}.programOffset + {n}.b{k}Offset) :=\n  {n}.b{k}_in_code.trans {f.short}.code_at (List.cons_ne_nil _ _)\n\n"
+    off := off + f.prog.size
+  let trapOff := off
+  let dataOff := trapOff + trapItems.size
+  let total := dataOff + dataItems.size
+  offLemmas := offLemmas ++
+    s!"@[expose] public def trapsOffset : Nat := {trapOff}\n\n" ++
+    s!"@[expose] public def rodataOffset : Nat := {dataOff}\n\n" ++
+    s!"@[expose] public def programLength : Nat := {total}\n\n" ++
+    s!"public theorem traps_at : {ns}.traps.IsInfixAt {ns}.code trapsOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size}) rfl (by decide +kernel)\n\n" ++
+    s!"public theorem rodata_at : {ns}.rodata.IsInfixAt {ns}.code rodataOffset :=\n  List.isInfixAt_flatten_of (i := {fnNs.size + 1}) rfl (by decide +kernel)\n\n" ++
+    s!"public theorem code_length : {ns}.code.length = programLength := by decide +kernel\n\n"
+  let doc := s!"# Where each block of `{entryOf s.name}`'s program is\n\n" ++
+    s!"Each core function's and each block's index in `{ns}.code` (`<Fn>.code_at`, `<Fn>.b<k>_at`), the traps' and the data's."
+  files := files.push (modPath s!"{schemeMod}.Offsets",
+    header doc [schemeMod] ++ s!"namespace {ns}\n\n" ++ sequential ++ offLemmas ++ s!"end {ns}\n")
+  -- Labels.
+  let mut labels : Array (String × Nat) := #[]
+  let mut k := 0
+  let labelsOf (ds : Array (Kraken.Directive I C)) : Array (Option String) :=
+    ds.map fun | .label l => some l | _ => none
+  let all : Array (Option String) := (fnNs.flatMap fun (f, _) => labelsOf f.prog) ++
+    s.traps.flatMap (fun t => #[some t, none]) ++
+    s.rodata.flatMap (fun (l, items) => #[some l] ++ items.map fun _ => none)
+  for d in all do
+    if let some l := d then
+      if labels.any (·.1 == l) then throw <| IO.userError s!"{s.name}: label {l} defined twice"
+      labels := labels.push (l, k)
+    k := k + 1
+  unless k == total do throw <| IO.userError "internal: program size"
+  let shortOf : Std.HashMap String String := s.traps.foldl
+    (fun m t => match shortName t with | some n => m.insert t n | none => m)
+    (fnNs.foldl (fun m (f, _) => m.insert f.sym f.short) {})
+  let mut labLemmas := ""
+  let mut idents : Array String := #[]
+  for (l, idx) in labels do
+    let id := labelIdent shortOf l
+    if idents.contains id then throw <| IO.userError s!"{s.name}: two labels named {id}"
+    idents := idents.push id
+    labLemmas := labLemmas ++
+      s!"public theorem label_{id} : {ns}.code.findIdx? (· = .label {l.quote}) = some {idx} := by decide +kernel\n\n"
+  let doc := s!"# Where each label of `{entryOf s.name}`'s program is\n\n" ++
+    s!"For each label, the index of its `.label` directive in `{ns}.code`, its only one (`label_<l>`, the label's\n" ++
+    s!"name without `.L`)."
+  if arch.labels then
+    files := files.push (modPath s!"{schemeMod}.Labels",
+      header doc [schemeMod] ++ s!"namespace {ns}\n\n" ++ sequential ++ labLemmas ++ s!"end {ns}\n")
   -- The root.
-  let mods := (if commonFns.isEmpty then [] else [programMod]) ++ schemes.toList.flatMap fun s =>
-    [s!"{arch.ns}.Code.{s.dir}.Offsets"] ++
-      (if arch.labels then [s!"{arch.ns}.Code.{s.dir}.Labels"] else [])
-  let what := if schemes.all (·.name == "leanvm") then "the leanVM verifier" else "the signature verifiers"
-  let doc := s!"# rustc's code for {what}, ingested\n\nThe programs, their blocks' indices and their labels' indices, derived during elaboration."
+  let mods := (if libFns.isEmpty then [] else [programMod]) ++ [s!"{arch.ns}.Code.{s.dir}.Offsets"] ++
+    (if arch.labels then [s!"{arch.ns}.Code.{s.dir}.Labels"] else [])
+  let doc := s!"# rustc's code for `{entryOf s.name}`, ingested\n\nThe program, its blocks' indices and its labels' indices, derived during elaboration."
   files := files.push (modPath s!"{arch.ns}.Code", header doc mods)
   return files
 

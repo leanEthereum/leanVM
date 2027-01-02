@@ -6,8 +6,17 @@ fn test_message() -> Message {
     std::array::from_fn(|i| (i * 3 + 7) as u8)
 }
 
-fn pruned(seed: &SecretKey, b: u32) -> LeanXmssExpandedSecretKey {
-    LeanXmssExpandedSecretKey::pruned(seed, b).unwrap()
+/// `eth-xmss-vrf`'s key of `seed` pruned at `b`: leanVM's signer.
+fn pruned(seed: &[u8; 32], b: u32) -> eth_xmss_vrf::xmss::SecretKey {
+    eth_xmss_vrf::xmss::SecretKey::from_seed(seed, b).unwrap()
+}
+
+fn public_key(sk: &eth_xmss_vrf::xmss::SecretKey) -> LeanXmssPublicKey {
+    LeanXmssPublicKey::from_bytes(&sk.public_key().to_bytes())
+}
+
+fn sign(sk: &eth_xmss_vrf::xmss::SecretKey, message: &Message, leaf_index: LeafIndex) -> LeanXmssSignature {
+    LeanXmssSignature::from_bytes(&sk.sign(message, leaf_index).unwrap().to_bytes())
 }
 
 fn unhex(hex: &str) -> Vec<u8> {
@@ -17,27 +26,61 @@ fn unhex(hex: &str) -> Vec<u8> {
         .collect()
 }
 
-/// `pruned` matches the specification's test vectors: public keys for `b = 0, 1, 2`, and a signature at leaf 3 for
-/// `b = 2`. `b = 33` fails.
+/// The signer's keys are the specification's: public keys for `b = 0, 1, 2`, and a signature at leaf 3 for `b = 2`
+/// that verifies.
 #[test]
 fn pruned_is_the_specifications_key() {
     let lines: Vec<Vec<u8>> = include_str!("spec.hex").lines().skip(1).map(unhex).collect();
-    let seed: SecretKey = std::array::from_fn(|i| 0x80 + i as u8);
+    let seed: [u8; 32] = std::array::from_fn(|i| 0x80 + i as u8);
     for b in 0..3 {
-        let sk = LeanXmssExpandedSecretKey::pruned(&seed, b).unwrap();
-        assert_eq!(sk.public_key().to_bytes()[..], lines[b as usize][..], "b = {b}");
-        assert_eq!(sk.leaf_indices(), 0..=(1 << b) - 1);
+        assert_eq!(
+            public_key(&pruned(&seed, b)).to_bytes()[..],
+            lines[b as usize][..],
+            "b = {b}"
+        );
     }
-    let sk = LeanXmssExpandedSecretKey::pruned(&seed, 2).unwrap();
+    let sk = pruned(&seed, 2);
     let message: Message = lines[3][..].try_into().unwrap();
     let signature = sign(&sk, &message, 3);
     assert_eq!(signature.to_bytes()[..], lines[4][..]);
-    assert!(verify(&sk.public_key(), &message, &signature));
-    assert!(LeanXmssExpandedSecretKey::pruned(&seed, LOG_LIFETIME as u32 + 1).is_none());
-    // `b = 11`, two nodes at the cached level. Checked against an independent implementation of the specification.
-    let pk = pruned(&seed, 11).public_key().to_bytes();
+    assert!(verify(&public_key(&sk), &message, &signature));
+    // `b = 11`, checked against an independent implementation of the specification.
+    let pk = public_key(&pruned(&seed, 11)).to_bytes();
     let pinned = "3c5d7a8eb0e41f036aed1ec76e185e723f21e830e9e506e18562281c6583b70c4f58673ca9ad16a4";
     assert_eq!(pk[..], unhex(pinned)[..]);
+    // `b = 14`, two nodes at the level the signer stores, and `b = 2`'s cache: its range, then that level's node.
+    let pk = public_key(&pruned(&seed, 14)).to_bytes();
+    let pinned = "b8bfa268b47e342f21a25e1a37539863fc517d8e47f33ff181aa02696f28058ceb879d4284d3e3e1";
+    assert_eq!(pk[..], unhex(pinned)[..]);
+    let pinned = "000000000300000012738892a5668781bc1330c35de727ac7b2d8156";
+    assert_eq!(sk.cache_to_bytes(), unhex(pinned));
+}
+
+/// The signer loads the full key of the known answer's seed from a cache over made-up nodes of level 13 (node `j`
+/// holding `j`) only under the known answer's public parameter, which the seed and the full range derive.
+#[test]
+fn full_key_loads_under_the_known_answers_parameter() {
+    let seed: [u8; 32] = std::array::from_fn(|i| (37 * i + 11) as u8);
+    let line = include_str!("known_answer.hex").lines().next().unwrap();
+    let pp: PublicParam = unhex(line)[..N].try_into().unwrap();
+    let mut level: Vec<Digest> = (0..1u32 << (LOG_LIFETIME - 13))
+        .map(|j| std::array::from_fn(|k| j.to_le_bytes().get(k).copied().unwrap_or(0)))
+        .collect();
+    let cache = [&0u32.to_le_bytes()[..], &u32::MAX.to_le_bytes(), level.as_flattened()].concat();
+    for z in 14..=LOG_LIFETIME {
+        level = level
+            .chunks(2)
+            .zip(0..)
+            .map(|(c, j)| node(&pp, z, j, &[c[0], c[1]]))
+            .collect();
+    }
+    let load = |pp: &PublicParam| {
+        let pk: [u8; PUB_KEY_SIZE] = [*pp, level[0]].concat().try_into().unwrap();
+        eth_xmss_vrf::xmss::SecretKey::from_cache_bytes(&seed, &pk.into(), &cache).is_ok()
+    };
+    let mut other = pp;
+    other[0] ^= 1;
+    assert!(load(&pp) && !load(&other));
 }
 
 /// `signature` of `message` verifies under `pk`, and not when anything changes: its leaf index moved to a neighbour,
@@ -73,40 +116,27 @@ fn verifies_and_binds(pk: &LeanXmssPublicKey, message: &Message, signature: &Lea
     }
 }
 
-/// A pruned key signs at its first, middle and last leaf index, for `b` below, at and above the cached level.
+/// A pruned key's signatures at its first, middle and last leaf index verify and bind, for `b` below, at and above
+/// the level of the tree the signer stores, 13.
 #[test]
 fn signatures_verify_and_bind() {
     let message = test_message();
-    for b in [0, 1, 2, 10, 11] {
-        let sk = pruned(&[b as u8; SECRET_KEY_LEN], b);
+    for b in [0, 1, 2, 13, 14] {
+        let sk = pruned(&[b as u8; 32], b);
         let last = (1 << b) - 1;
         for e in [0, last / 2, last] {
-            let signature = sign(&sk, &message, e);
-            assert_eq!(sign(&sk, &message, e), signature, "signing is deterministic");
-            verifies_and_binds(&sk.public_key(), &message, &signature);
+            verifies_and_binds(&public_key(&sk), &message, &sign(&sk, &message, e));
         }
     }
-}
-
-/// A key signs at no leaf index from `2^b` on.
-#[test]
-#[should_panic(expected = "outside the pruned key's range")]
-fn key_does_not_sign_outside_its_range() {
-    sign(&pruned(&[0; SECRET_KEY_LEN], 2), &test_message(), 4);
 }
 
 /// One seed at two values of `b` gives two different keys: a signature of one doesn't verify under the other.
 #[test]
 fn keys_of_one_seed_have_their_own_parameters() {
-    let (seed, message) = ([4; SECRET_KEY_LEN], test_message());
+    let (seed, message) = ([4; 32], test_message());
     let (sk, other) = (pruned(&seed, 2), pruned(&seed, 3));
-    let (pk, other_pk) = (sk.public_key(), other.public_key());
-    let params = [
-        *pk_public_param(&pk),
-        *pk_public_param(&other_pk),
-        key_values(&seed, &(0..=LeafIndex::MAX)).0,
-    ];
-    assert!(params[0] != params[1] && params[0] != params[2] && params[1] != params[2]);
+    let (pk, other_pk) = (public_key(&sk), public_key(&other));
+    assert_ne!(pk_public_param(&pk), pk_public_param(&other_pk));
     assert_ne!(pk.to_bytes()[N..], other_pk.to_bytes()[N..]);
     let signature = sign(&sk, &message, 3);
     assert!(verify(&pk, &message, &signature));
@@ -125,65 +155,8 @@ fn public_keys_are_ordered_as_their_bytes() {
     }
 }
 
-/// A key loaded from its cache signs like the original. A wrong cache is refused.
-#[test]
-fn cache_round_trip() {
-    let seed = [2; SECRET_KEY_LEN];
-    let leaf_indices = 0..=4095;
-    let sk = pruned(&seed, 12);
-    assert_eq!(sk.leaf_indices(), leaf_indices);
-    let pk = sk.public_key();
-    let bytes = sk.cache_to_bytes();
-    let loaded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &bytes).unwrap();
-    assert_eq!(loaded.public_key(), pk);
-    assert_eq!(loaded.leaf_indices(), leaf_indices);
-    assert_eq!(loaded.cache_to_bytes(), bytes);
-    for leaf_index in [0, 2047, 4095] {
-        assert_eq!(
-            sign(&loaded, &test_message(), leaf_index),
-            sign(&sk, &test_message(), leaf_index)
-        );
-    }
-    for cut in [
-        &bytes[1..],
-        &bytes[8..],
-        &bytes[..bytes.len() - 1],
-        &bytes[..8],
-        &bytes[..7],
-        &[],
-    ] {
-        assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, cut).is_none());
-    }
-    // One node too many.
-    let longer = [&bytes[..], &[0; N]].concat();
-    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &longer).is_none());
-
-    // One bit flipped in the leaf indices or in any of the four nodes.
-    assert_eq!(bytes.len(), 8 + 4 * N);
-    for at in [0, 1, 4, 5, 8, 8 + N, 8 + 2 * N, bytes.len() - 1] {
-        let mut tampered = bytes.clone();
-        tampered[at] ^= 1;
-        assert!(
-            LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &tampered).is_none(),
-            "byte {at}"
-        );
-    }
-    // Leaf indices that aren't `0..=2^b - 1`: `0..=2^13 - 2` (same number of one bits as `2^12 - 1`), swapped ends,
-    // `0..=2^32 - 1`.
-    let not_pruned = [&0u32.to_le_bytes()[..], &0x1FFEu32.to_le_bytes(), &bytes[8..]].concat();
-    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &not_pruned).is_none());
-    let swapped = [&bytes[4..8], &bytes[..4], &bytes[8..]].concat();
-    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &swapped).is_none());
-    let whole = [&0u32.to_le_bytes()[..], &u32::MAX.to_le_bytes(), &bytes[8..]].concat();
-    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &pk, &whole).is_none());
-    // Another key's cache.
-    let other_pk = pruned(&[9; 32], 12).public_key();
-    assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
-}
-
 /// The hash inputs byte by byte, from the layout alone, through `keccak256` directly: a chain step, a tree node, a
-/// one-time public key and the message digest with its digits, then a whole verification of a signature, with the
-/// key's derivation, the first randomizer and the revealed chain starts.
+/// one-time public key and the message digest with its digits, then a whole verification of a signature of the signer.
 #[test]
 fn hash_layout() {
     let pp: PublicParam = std::array::from_fn(|i| i as u8 + 1);
@@ -236,10 +209,9 @@ fn hash_layout() {
         .collect();
     assert_eq!(digits(&digest).to_vec(), msb_first);
 
-    // A whole verification by the layout, with the key's derivation, its first randomizer and its revealed secrets.
-    let seed = [6; SECRET_KEY_LEN];
-    let sk = pruned(&seed, 2);
-    let (pk, leaf_index) = (sk.public_key().to_bytes(), 2u32);
+    // A whole verification by the layout.
+    let sk = pruned(&[6; 32], 2);
+    let (pk, leaf_index) = (public_key(&sk).to_bytes(), 2u32);
     let bytes = sign(&sk, &test_message(), leaf_index).to_bytes();
     let (pp, root) = (&pk[..N], &pk[N..]);
     let prefix = |typ: u8, keypair: u32, word2: u32, word3: u32| {
@@ -254,32 +226,7 @@ fn hash_layout() {
         .concat()
     };
     assert_eq!(bytes[..4], leaf_index.to_be_bytes());
-    let shake = |parts: &[&[u8]], len: usize| {
-        let mut out = vec![0; len];
-        keccak256::shake256(parts, &mut out);
-        out
-    };
-    // `P | SK.prf`: SHAKE256 of `"leanXMSS" | 0^4 | BE32(first) | BE32(last)`, the `KEYS` address, then the seed.
-    let block = [&b"leanXMSS"[..], &[0; 4], &0u32.to_be_bytes(), &3u32.to_be_bytes()].concat();
-    let keys = shake(&[&block, &prefix(9, 0, 0, 0)[N..], &seed], N + 32);
-    assert_eq!(keys[..N], *pp);
-    // `R = R_0 + i`, big endian, `R_0` the first `n` bytes of Keccak-256(SK.prf | P | FRAME | M | BE32(e)), `i < 2^32`.
-    let r_0 = [
-        &keys[N..],
-        pp,
-        &[0x00, 0x12],
-        context,
-        &test_message(),
-        &leaf_index.to_be_bytes(),
-    ]
-    .concat();
-    assert_eq!(r_0.len(), 116);
-    let r_0 = keccak256::hash(&r_0);
     let r = &bytes[4..4 + N];
-    let int = |bytes: &[u8]| bytes.iter().fold(0u128, |v, &b| v << 8 | u128::from(b));
-    assert_eq!(r[..4], r_0[..4]);
-    assert!(int(&r[4..]).wrapping_sub(int(&r_0[4..N])) < 1 << 32);
-    let starts = shake(&[&prefix(5, leaf_index, 0, 0), &seed], V * N);
     let input = [
         r,
         pp,
@@ -298,10 +245,6 @@ fn hash_layout() {
         .collect();
     assert_eq!(x.iter().sum::<u32>(), 160);
     let values = bytes[4 + N..].chunks(N);
-    // A chain opened at digit 0 reveals its start.
-    for (i, value) in values.clone().take(V).enumerate().filter(|&(i, _)| x[i] == 0) {
-        assert_eq!(value, &starts[i * N..][..N]);
-    }
     let ends: Vec<u8> = (0..V as u32)
         .zip(values.clone())
         .flat_map(|(i, value)| {

@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "claims",
  "dispatch",
+ "eth-xmss-vrf",
  "fiat_shamir_prover",
  "isa",
  "keccak256",
@@ -116,6 +117,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -196,9 +198,9 @@ checksum = "a6ef517f0926dd24a1582492c791b6a4818a4d94e789a334894aa15b0d12f55c"
 
 [[package]]
 name = "cpufeatures"
-version = "0.3.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
+checksum = "792875f53bfca91efff5671af88fdc4e2522c9f2252002f23045316c3aaaba4f"
 dependencies = [
  "libc",
 ]
@@ -221,6 +223,7 @@ dependencies = [
  "block-buffer",
  "const-oid",
  "crypto-common",
+ "zeroize",
 ]
 
 [[package]]
@@ -237,6 +240,17 @@ dependencies = [
  "lean_vm_core_x86v4",
  "lean_vm_core_x86v4gfni",
  "verifier",
+]
+
+[[package]]
+name = "eth-xmss-vrf"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7a5be55167793c321b55557a7d80e672eb3e4d20aecd30ffc3f9ed3b53cf3a8"
+dependencies = [
+ "keccak",
+ "sha3",
+ "zeroize",
 ]
 
 [[package]]
@@ -374,12 +388,13 @@ dependencies = [
 
 [[package]]
 name = "keccak"
-version = "0.2.2"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8f198d1db720e4940b5a493201d199d9f24f568f8f746bd13706243a2f71598"
+checksum = "28996985e93b439ec41d932c04b414f8cdfacc0d6b7e98814eee1fe68f1eceb8"
 dependencies = [
  "cfg-if",
  "cpufeatures",
+ "hybrid-array",
 ]
 
 [[package]]
@@ -590,10 +605,10 @@ dependencies = [
  "aggregation",
  "claims",
  "dispatch",
+ "eth-xmss-vrf",
  "lean_da",
  "lean_pcs",
  "lean_sphincs",
- "lean_vrf",
  "lean_xmss",
  "verifier",
 ]
@@ -720,16 +735,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "lean_vrf"
-version = "0.1.0"
-dependencies = [
- "keccak256",
-]
-
-[[package]]
 name = "lean_xmss"
 version = "0.1.0"
 dependencies = [
+ "eth-xmss-vrf",
  "keccak256",
  "rand",
 ]
@@ -743,6 +752,7 @@ dependencies = [
  "bench_harness",
  "clap",
  "dispatch",
+ "eth-xmss-vrf",
  "isa",
  "keccak256",
  "lean_da",
@@ -1345,3 +1355,9 @@ dependencies = [
  "quote",
  "syn",
 ]
+
+[[package]]
+name = "zeroize"
+version = "1.9.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"

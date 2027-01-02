@@ -165,12 +165,6 @@ private theorem find_keccakPi : ∀ p < 25,
       Vector.getElem_setIfInBounds_ne, Vector.getElem_ofFn, Nat.reduceEqDiff, Nat.mod_self,
       Nat.add_zero, Nat.sub_zero, Nat.add_one_sub_one, Nat.reduceSub]
 
-/-- `keccakF1600`, restated. -/
-def keccakFLanes (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a
-
-/-- `keccakF1600` is its restatement. -/
-theorem keccakF_eq_keccakFLanes : @keccakF1600 = @keccakFLanes := rfl
-
 /-! ## The permutation on lanes held in scalars -/
 
 /-- The round constants as an array. -/

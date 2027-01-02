@@ -4,12 +4,12 @@ import Lean.Data.Json
 import Kraken.X64.Parser
 import Kraken.X64.PrintATT
 import Kraken.X64.Semantics
-import Bridge.NativeRustcX64.Code.Common.Memcpy
-import Bridge.NativeRustcX64.Code.Common.Memset
-import Bridge.NativeRustcX64.Code.Common.KeccakF
-import Bridge.NativeRustcX64.Code.Common.Update
-import Bridge.NativeRustcX64.Code.Common.Finalize
-import Bridge.NativeRustcX64.Code.Common.Hash
+import Bridge.NativeRustcX64.Code.Lib.Memcpy
+import Bridge.NativeRustcX64.Code.Lib.Memset
+import Bridge.NativeRustcX64.Code.Lib.KeccakF
+import Bridge.NativeRustcX64.Code.Lib.Update
+import Bridge.NativeRustcX64.Code.Lib.Finalize
+import Bridge.NativeRustcX64.Code.Lib.Hash
 import Bridge.NativeRustcX64.Code.Sphincs.SphincsVerify
 import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf
 import Bridge.NativeRustcX64.Code.Sphincs.TreeFold
@@ -358,12 +358,12 @@ def forms : List String × List String := Id.run do
       if let some k := formOf i then
         covered := covered.insert k
   let progs : List Program := [
-    Common.Memcpy.code,
-    Common.Memset.code,
-    Common.KeccakF.code,
-    Common.Update.code,
-    Common.Finalize.code,
-    Common.Hash.code,
+    Lib.Memcpy.code,
+    Lib.Memset.code,
+    Lib.KeccakF.code,
+    Lib.Update.code,
+    Lib.Finalize.code,
+    Lib.Hash.code,
     Sphincs.SphincsVerify.code,
     Sphincs.WotsLeaf.code,
     Sphincs.TreeFold.code,

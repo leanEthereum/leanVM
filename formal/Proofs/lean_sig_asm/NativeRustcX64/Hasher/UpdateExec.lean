@@ -1,8 +1,8 @@
 module
 
 public import Elf.X64.Sym
-public import Bridge.NativeRustcX64.Code.Common.Update
-public meta import Bridge.NativeRustcX64.Code.Common.Update
+public import Bridge.NativeRustcX64.Code.Lib.Update
+public meta import Bridge.NativeRustcX64.Code.Lib.Update
 
 /-!
 # `Hasher::update`'s blocks, run by the symbolic executor (x86-64)
@@ -24,7 +24,7 @@ The symbolic states its proof starts blocks from and the executor's results (`ru
 
 namespace NativeRustcX64.Hasher.Update
 
-open NativeRustcX64.Sym NativeRustcX64.Common.Update
+open NativeRustcX64.Sym NativeRustcX64.Lib.Update
 
 @[expose] public section
 

@@ -29,8 +29,6 @@ def fS (k : List (XReg × Sym)) (bs : List (Sym × Nat) := []) (ws : List Write 
 /-- A literal 64-bit word in the frame. -/
 def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
 
-theorem fS_nil (k : List (XReg × Sym)) : fS k [] [] = frameS k := rfl
-
 /-- The literal words `ws` are in the frame's memory. -/
 def Run.LitOK (r : Run) (m : MachineData) (ws : List Write) : Prop :=
   ∀ w ∈ ws, ∃ o v, w = litW o v ∧ BytesAt m.dmem (r.off o) (wordBytes v.toUInt64)

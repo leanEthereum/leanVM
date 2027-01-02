@@ -157,7 +157,7 @@ PREFIXES = {
     "Proofs/lean_vm": ("LeanVM", "LeanVMTests"),
     "Proofs/elf": ("Elf", "RustcIngest"),
     "Proofs/lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
-                            "SphincsAsmWitness", "XmssAsm", "XmssAsmWitness"),
+                            "SphincsAsmWitness"),
     "Proofs/lean_vm_asm": ("NativeVm", "NativeRustcVm", "NativeRustcVmArm", "NativeRustcVmX64", "VmAsm",
                            "VmAsmWitness"),
 }

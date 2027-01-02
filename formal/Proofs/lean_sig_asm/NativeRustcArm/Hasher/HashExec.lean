@@ -1,8 +1,8 @@
 module
 
 public import Elf.Arm.Sym
-public import Bridge.NativeRustcArm.Code.Common.Hash
-public meta import Bridge.NativeRustcArm.Code.Common.Hash
+public import Bridge.NativeRustcArm.Code.Lib.Hash
+public meta import Bridge.NativeRustcArm.Code.Lib.Hash
 
 /-!
 # `keccak256::hash`'s blocks, run by the symbolic executor
@@ -24,7 +24,7 @@ to 335, the callee-saved registers at 336 to 399. The symbolic states its proof 
 
 namespace NativeRustcArm.Hasher.Hash
 
-open NativeRustcArm.Sym NativeRustcArm.Common.Hash
+open NativeRustcArm.Sym NativeRustcArm.Lib.Hash
 
 @[expose] public section
 

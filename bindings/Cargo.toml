@@ -22,7 +22,7 @@ aggregation = { path = "../crates/aggregation" }
 allocator = { path = "../crates/allocator", features = ["library"] }
 lean_xmss = { path = "../crates/lean_xmss" }
 lean_sphincs = { path = "../crates/lean_sphincs" }
-lean_vrf = { path = "../crates/lean_vrf" }
+eth-xmss-vrf = { version = "=0.8.0", default-features = false, features = ["std"] }
 lean-pq = { path = "rust" }
 proved-build = { path = "proved_build" }
 proved-sphincs = { path = "proved_sphincs" }

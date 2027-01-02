@@ -73,7 +73,7 @@ theorem mid_update {lbl : Label} (hupdate : Spec (Labels.label lbl) UpdatePre Up
 
 /-- **`b2`**: `update(hasher, PK.seed, 20)`. -/
 theorem u2_spec (hp : Placed code k)
-    (hupdate : Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupdate : Spec (Labels.label NativeRustcX64.Lib.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
     Eventually (step1 Host.exe)
@@ -95,7 +95,7 @@ theorem u2_spec (hp : Placed code k)
 
 /-- **`b3`**: `update(hasher, address, 22)`. -/
 theorem u3_spec (hp : Placed code k)
-    (hupdate : Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupdate : Spec (Labels.label NativeRustcX64.Lib.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
     Eventually (step1 Host.exe)
@@ -119,7 +119,7 @@ theorem u3_spec (hp : Placed code k)
 
 /-- **`b4`**: `update(hasher, children, 40)`. -/
 theorem u4_spec (hp : Placed code k)
-    (hupdate : Spec (Labels.label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost)
+    (hupdate : Spec (Labels.label NativeRustcX64.Lib.Update.entryLabel) UpdatePre UpdatePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
     Eventually (step1 Host.exe)

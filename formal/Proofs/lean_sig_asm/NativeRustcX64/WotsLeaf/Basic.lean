@@ -1,11 +1,11 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Finalize.Names
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcX64.Code.Common.Memset.Names
-public import Bridge.NativeRustcX64.Code.Common.Update.Names
-public import Bridge.NativeRustcX64.Code.Common.Hash.Names
+public import Bridge.NativeRustcX64.Code.Lib.Finalize.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memset.Names
+public import Bridge.NativeRustcX64.Code.Lib.Update.Names
+public import Bridge.NativeRustcX64.Code.Lib.Hash.Names
 public import Bridge.NativeRustcX64.Rodata.Names
 
 public import NativeRustcX64.Spec.WotsLeaf

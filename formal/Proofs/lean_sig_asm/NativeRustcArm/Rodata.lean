@@ -5,8 +5,8 @@ public import NativeRustcArm.Spec.Keccak
 /-!
 # The round constants in rustc's data
 
-`Common.rc_data`: the table rustc's assembly holds at `NativeRustcArm.roundConstantsLabel`, in the shared
-functions' program (`Common.rodata`), is Keccak's round constants (`rcBytes`). So `rcTable`, that table, is
+`Lib.rc_data`: the table rustc's assembly holds at `NativeRustcArm.roundConstantsLabel`, in the shared
+functions' program (`Lib.rodata`), is Keccak's round constants (`rcBytes`). So `rcTable`, that table, is
 `rcBytes` (`rcTable_eq`), and a loader that puts it at its label meets `RcAt` (`RcAt.of_table`).
 -/
 
@@ -16,10 +16,10 @@ namespace NativeRustcArm
 set_option Elab.async false
 
 /-- The round constants in rustc's data are Keccak's. -/
-public theorem Common.rc_data : dataAt NativeRustcArm.roundConstantsLabel NativeRustcArm.Common.rodata = some rcBytes := by
+public theorem Lib.rc_data : dataAt NativeRustcArm.roundConstantsLabel NativeRustcArm.Lib.rodata = some rcBytes := by
   decide +kernel
 
-public theorem rcTable_eq : rcTable = rcBytes := tableAt_of_dataAt Common.rc_data
+public theorem rcTable_eq : rcTable = rcBytes := tableAt_of_dataAt Lib.rc_data
 
 /-- A loader that put rustc's round-constants table at its label, apart from the stack, meets `RcAt`. -/
 public theorem RcAt.of_table [Labels] {m : MachineData} {n : Nat} (hb : BytesAt m.dmem rcAddr rcTable)

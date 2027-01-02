@@ -3,18 +3,14 @@ module
 import Kraken.AArch64.Print
 import Bridge.NativeRustcArm.Code.Sphincs
 import Bridge.NativeRustcArm.Code.SphincsAlign
-import Bridge.NativeRustcArm.Code.Xmss
-import Bridge.NativeRustcArm.Code.XmssAlign
 import Bridge.NativeRustcArm.Wrapper.Code.Bool
 import Bridge.NativeRustcArm.Wrapper.Code.Checked
-import Bridge.NativeRustcArm.Wrapper.Code.XmssBool
-import Bridge.NativeRustcArm.Wrapper.Code.XmssChecked
-import Bridge.NativeRustcArm.Code.Common.Program
+import Bridge.NativeRustcArm.Code.Lib.Program
 
 /-!
 # `print-rustc-code-arm`
 
-`lake exe print-rustc-code-arm sphincs FILE.s` (or `xmss`) writes an ingested rustc program
+`lake exe print-rustc-code-arm sphincs FILE.s` writes an ingested rustc program
 as an assembly file, each directive printed by Kraken's printer
 (`Kraken.AArch64.Print.directive`). Sections and alignment are added: each function (a label
 not starting with `.L`) opens a section `.text.<name>`, as rustc's do, and each data label of `rodata`
@@ -48,20 +44,17 @@ def asmFile (code rodata : Program) (dataAlign : String → Nat) : Except String
   return text ++ data
 
 public def main (args : List String) : IO UInt32 := do
-  if args == ["common-entries"] then
-    for l in [NativeRustcArm.Common.Memcpy.entryLabel, NativeRustcArm.Common.Memset.entryLabel,
-        NativeRustcArm.Common.KeccakF.entryLabel, NativeRustcArm.Common.Update.entryLabel,
-        NativeRustcArm.Common.Finalize.entryLabel, NativeRustcArm.Common.Hash.entryLabel] do
+  if args == ["lib-entries"] then
+    for l in [NativeRustcArm.Lib.Memcpy.entryLabel, NativeRustcArm.Lib.Memset.entryLabel,
+        NativeRustcArm.Lib.KeccakF.entryLabel, NativeRustcArm.Lib.Update.entryLabel,
+        NativeRustcArm.Lib.Finalize.entryLabel, NativeRustcArm.Lib.Hash.entryLabel] do
       IO.println l
     return 0
   let prog? : Option (Program × Program × (String → Nat)) := match args with
-    | ["xmss", _] => some (NativeRustcArm.Xmss.code, NativeRustcArm.Xmss.rodata, NativeRustcArm.Xmss.dataAlign)
     | ["sphincs", _] => some (NativeRustcArm.Sphincs.code, NativeRustcArm.Sphincs.rodata, NativeRustcArm.Sphincs.dataAlign)
     | ["wrapper_bool", _] => some (NativeRustcArm.Wrapper.Bool.code, [], fun _ => 0)
     | ["wrapper_checked", _] => some (NativeRustcArm.Wrapper.Checked.code, [], fun _ => 0)
-    | ["xmss_wrapper_bool", _] => some (NativeRustcArm.Wrapper.XmssBool.code, [], fun _ => 0)
-    | ["xmss_wrapper_checked", _] => some (NativeRustcArm.Wrapper.XmssChecked.code, [], fun _ => 0)
-    | ["common", _] => some (NativeRustcArm.Common.code, NativeRustcArm.Common.rodata, fun _ => 0)
+    | ["lib", _] => some (NativeRustcArm.Lib.code, NativeRustcArm.Lib.rodata, fun _ => 0)
     | _ => none
   match prog?, args with
   | some (code, rodata, dataAlign), [_, path] =>
@@ -69,5 +62,5 @@ public def main (args : List String) : IO UInt32 := do
     | .ok s => IO.FS.writeFile path s; return 0
     | .error e => IO.eprintln e; return 1
   | _, _ =>
-    IO.eprintln "usage: print-rustc-code-arm ((xmss|sphincs|wrapper_bool|wrapper_checked|xmss_wrapper_bool|xmss_wrapper_checked|common) FILE.s | common-entries)"
+    IO.eprintln "usage: print-rustc-code-arm ((sphincs|wrapper_bool|wrapper_checked|lib) FILE.s | lib-entries)"
     return 2

@@ -125,12 +125,12 @@ private theorem verify_correct_aux
     [NativeRustcArm.Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hpMemset : Placed Common.Memset.code kMemset)
-    (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hpUpdate : Placed Common.Update.code kUpdate)
-    (hpFinalize : Placed Common.Finalize.code kFinalize)
-    (hpHash : Placed Common.Hash.code kHash)
+    (hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hpMemset : Placed Lib.Memset.code kMemset)
+    (hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hpUpdate : Placed Lib.Update.code kUpdate)
+    (hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (hpHash : Placed Lib.Hash.code kHash)
     (hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (hpTree : Placed Sphincs.TreeFold.code kTree)
     -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).
@@ -212,12 +212,12 @@ theorem verify_confined_aux
     [NativeRustcArm.Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hpMemset : Placed Common.Memset.code kMemset)
-    (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hpUpdate : Placed Common.Update.code kUpdate)
-    (hpFinalize : Placed Common.Finalize.code kFinalize)
-    (hpHash : Placed Common.Hash.code kHash)
+    (hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hpMemset : Placed Lib.Memset.code kMemset)
+    (hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hpUpdate : Placed Lib.Update.code kUpdate)
+    (hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (hpHash : Placed Lib.Hash.code kHash)
     (hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (hpTree : Placed Sphincs.TreeFold.code kTree)
     -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).

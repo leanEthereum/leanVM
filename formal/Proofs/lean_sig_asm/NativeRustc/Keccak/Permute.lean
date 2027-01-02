@@ -98,8 +98,6 @@ theorem par_round (A : KeccakState) (rc : UInt64) {x : Nat} (hx : x < 5) :
 /-- The state after the first `i` rounds. -/
 def roundsTo (A : KeccakState) (i : Nat) : KeccakState := (keccakRC.take i).foldl Keccak.round A
 
-theorem roundsTo_zero (A : KeccakState) : roundsTo A 0 = A := rfl
-
 /-- One round more. -/
 theorem roundsTo_succ (A : KeccakState) {i : Nat} (hi : i < 24) :
     roundsTo A (i + 1) = Keccak.round (roundsTo A i) (keccakRC.getD i 0) := by

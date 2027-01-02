@@ -464,55 +464,18 @@ def checkLinkedElfX64 (spec : X64ElfSpec) (elfBytes : ByteArray)
   verifyX64Elf spec elfBytes lay
   pure lay
 
-/-- Whether the bytes at `va` decode to `prog`, with its own branch targets and GOT slots. -/
-def x64ProgramAt (elf : File) (va : Nat) (prog : Program) : Bool :=
-  match scanX64Func elf va prog with
-  | .error _ => false
-  | .ok (szs, _, gots, _) =>
-    match elf.vaddrToSlice va (szs.foldl (· + ·) 0) with
-    | none => false
-    | some slice =>
-      let localLabels := x64ProgramLabels va prog szs
-      match matchX64Program slice va prog (fun l => (localLabels.find? (fun p => p.1 == l)).map (·.2))
-          (fun l => (gots.find? (fun p => p.1 == l)).map (·.2)) (fun _ => true) with
-      | .ok _ => true
-      | .error _ => false
-
-/-- Whether the bytes at `va` are the wrapper of another scheme: they decode to a program of
-`others` (`x64ProgramAt`) that makes at least one call whose target the file fixes (a direct call,
-or one through a GOT slot whose value the file fixes), and every such call reaches `verifier`. A
-wrapper is a few instructions around one call, so one scheme's wrapper (`xmss_verify_bool` beside
-`sphincs_verify_bool`) can match the other's program byte for byte and differ only in its callee.
-Bytes that cannot be scanned are no wrapper. -/
-def x64IsOtherWrapper (elf : File) (others : List Program) (verifier : Nat) (va : Nat) : Bool :=
-  others.any fun oprog =>
-    x64ProgramAt elf va oprog &&
-      match scanX64Func elf va oprog with
-      | .error _ => false
-      | .ok (_, calls, _, _) => !calls.isEmpty && calls.all (·.2 == verifier)
-
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
-copies. A copy does not count when it is the wrapper of another scheme: `otherVerifier` is the
-address of that scheme's verifier in `elf`, from a check of the whole file against that scheme's
-specification (`checkLinkedElfX64`), and `others` are that scheme's wrappers (`x64IsOtherWrapper`).
-Without `otherVerifier` every copy counts, and so does every copy that calls anything else,
-whatever it calls. It counts strict copies only (`x64FuncCopies` at every byte offset of every
-executable segment, writable ones included): bytes that decode to the instructions of the
-function, any target for its calls to other functions. A copy whose GOT loads or calls a linker
-relaxed (`lea`, `addr32 call`) is not counted. Applied to the entry points a binding calls: a
-second copy of one is code that `verifyX64Elf` checks against nothing, so a caller could reach it
-in place of the checked one. A callee needs no such check, as the checked entry points call the
-checked callee addresses; rustc can also emit a callee such as `keccak_f` again for unrelated Rust
-code. -/
-def x64DuplicateCopies (fns : List (String × Program)) (elf : File) (others : List Program := [])
-    (otherVerifier : Option Nat := none) : List (String × List Nat) :=
+copies. It counts strict copies only (`x64FuncCopies` at every byte offset of every executable
+segment, writable ones included): bytes that decode to the instructions of the function, any target
+for its calls to other functions. A copy whose GOT loads or calls a linker relaxed (`lea`,
+`addr32 call`) is not counted. Applied to the entry points a binding calls: a second copy of one is
+code that `verifyX64Elf` checks against nothing, so a caller could reach it in place of the checked
+one. A callee needs no such check, as the checked entry points call the checked callee addresses;
+rustc can also emit a callee such as `keccak_f` again for unrelated Rust code. -/
+def x64DuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
-    let copies := x64FuncCopies elf prog [] (writable := true)
-    let counted := match otherVerifier with
-      | none => copies
-      | some verifier => copies.filter (! x64IsOtherWrapper elf others verifier ·)
-    match counted with
-    | _ :: _ :: _ => some (name, counted)
+    match x64FuncCopies elf prog [] (writable := true) with
+    | copies@(_ :: _ :: _) => some (name, copies)
     | _ => none
 
 /-- The x86-64 call edges into `target` from outside the `excluded` ranges `(start, size)`: the
@@ -563,13 +526,6 @@ theorem verifyX64Elf_structuralOk {spec : X64ElfSpec} {elfBytes : ByteArray} {la
   cases hs : lay.structuralOk spec with
   | true => rfl
   | false => simp [hs] at hok
-
-theorem verifyX64Elf_bytes {spec : X64ElfSpec} {elfBytes : ByteArray} {lay : X64ElfLayout}
-    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
-    verifyX64ElfBytes spec elfBytes lay = .ok () := by
-  unfold verifyX64Elf at hok
-  rw [verifyX64Elf_structuralOk hok] at hok
-  simpa using hok
 
 /-- Construct a valid Kraken `Host` from any structurally certified x86-64 layout. -/
 @[instance_reducible]

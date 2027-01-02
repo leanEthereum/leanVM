@@ -2,7 +2,7 @@
 """Generate a concrete Lean 4 `Host` witness from a linked Linux ELF binary.
 
 Usage:
-  elf_witness.py --arch {x86_64,aarch64} [--scheme {sphincs,xmss}] --elf PATH --out PATH [options]
+  elf_witness.py --arch {x86_64,aarch64} --elf PATH --out PATH [options]
 
 Verifies the linked ELF with the Lean checker `check-linked-elf-{x64,arm}` (`linked_layout.py`),
 reads exact virtual addresses, per-instruction byte sizes, `.rodata` addresses, and (on x86-64)
@@ -16,10 +16,6 @@ GOT slot addresses, and emits a standalone Lean module that:
   4. Exhibits concrete `MachineData` non-vacuity witnesses (from `--snapshot`, `--kat-hex`, or
      default synthetic state) and optional adversarial `--edge-layouts` witnesses (aliased buffers,
      exact `2^64` boundaries, zero-gap adjacency, and unaligned x86-64 stack).
-
-The steps above are `--scheme sphincs` (the default). `--scheme xmss` (`xmss_witness.py`) does the
-same for `xmss_verify` and its six callees with `check-linked-elf.py --scheme xmss`, and
-instantiates `NativeRustc{X64,Arm}.XmssVerifier.verify_correct` and `verify_confined`.
 """
 
 import argparse
@@ -448,13 +444,13 @@ theorem {p}_confined :
 
 
 ARM_FUNCS = [
-    ("memcpy", "Common.Memcpy.code", "memcpy"),
-    ("memset", "Common.Memset.code", "memset"),
+    ("memcpy", "Lib.Memcpy.code", "memcpy"),
+    ("memset", "Lib.Memset.code", "memset"),
     ("sphincs_verify", "Sphincs.SphincsVerify.code", "sphincs"),
-    ("_RNvCsndc0WgnAaH_9keccak2568keccak_f", "Common.KeccakF.code", "keccakF"),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update", "Common.Update.code", "update"),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize", "Common.Finalize.code", "finalize"),
-    ("_RNvCsndc0WgnAaH_9keccak2564hash", "Common.Hash.code", "hash"),
+    ("_RNvCsndc0WgnAaH_9keccak2568keccak_f", "Lib.KeccakF.code", "keccakF"),
+    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update", "Lib.Update.code", "update"),
+    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize", "Lib.Finalize.code", "finalize"),
+    ("_RNvCsndc0WgnAaH_9keccak2564hash", "Lib.Hash.code", "hash"),
     ("_RNvNtCs7AsXKTrMLuF_12lean_sphincs4wots9wots_leaf", "Sphincs.WotsLeaf.code", "wots"),
     ("_RNvNtCs7AsXKTrMLuF_12lean_sphincs6scheme9tree_fold", "Sphincs.TreeFold.code", "tree"),
 ]
@@ -1117,11 +1113,10 @@ def load_kat_hex(path):
 
 def main():
     parser = argparse.ArgumentParser(description="Emit a concrete Lean Host witness for a linked ELF binary")
-    parser.add_argument("--scheme", default="sphincs", choices=("sphincs", "xmss"), help="Verifier to witness")
     parser.add_argument("--arch", required=True, choices=("x86_64", "aarch64"))
     parser.add_argument("--elf", required=True, help="Path to linked Linux ELF binary")
     parser.add_argument("--out", help="Output Lean witness path")
-    parser.add_argument("--asm", help="Path to signatures-{arch}.s")
+    parser.add_argument("--asm", help="Path to sphincs-{arch}.s")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
     parser.add_argument("--load-bias", default="0", help="Hex or decimal ASLR load bias to add to ELF vaddrs")
@@ -1135,12 +1130,6 @@ def main():
 
     if not args.out and not args.emit_layout_json:
         raise SystemExit("pass at least one of --out or --emit-layout-json")
-    if args.scheme == "xmss":
-        import xmss_witness
-
-        xmss_witness.main(args)
-        return
-
     funcs, rodata, got_slots, fn_sizes, _, _ = linked_layout.inspect_elf(
         args.arch, pathlib.Path(args.elf), args.clang, args.objdump, args.checker_arg, args.asm
     )

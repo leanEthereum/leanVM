@@ -41,9 +41,6 @@ theorem treeFold_eq (seed : List UInt8) (key : Sphincs.OtsKey) (leaf : List UInt
     (path : List (List UInt8)) :
     Sphincs.treeFold seed key leaf path = foldTo seed key leaf path path.length := rfl
 
-theorem foldTo_zero (seed : List UInt8) (key : Sphincs.OtsKey) (leaf : List UInt8)
-    (path : List (List UInt8)) : foldTo seed key leaf path 0 = leaf := rfl
-
 theorem foldTo_succ (seed : List UInt8) (key : Sphincs.OtsKey) (leaf : List UInt8)
     (path : List (List UInt8)) (z : Nat) :
     foldTo seed key leaf path (z + 1) = fstep seed key path z (foldTo seed key leaf path z) := by

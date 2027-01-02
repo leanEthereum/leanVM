@@ -6,27 +6,23 @@ import Bridge.Elf.ElfWitness
 import Bridge.Elf.Arm.Host
 import Bridge.Elf.Arm.Basic
 import Bridge.NativeRustcArm.Rodata.Names
-import Bridge.NativeRustcArm.Code.Common.Memcpy
-import Bridge.NativeRustcArm.Code.Common.Memset
-import Bridge.NativeRustcArm.Code.Common.KeccakF
-import Bridge.NativeRustcArm.Code.Common.Update
-import Bridge.NativeRustcArm.Code.Common.Finalize
-import Bridge.NativeRustcArm.Code.Common.Hash
+import Bridge.NativeRustcArm.Code.Lib.Memcpy
+import Bridge.NativeRustcArm.Code.Lib.Memset
+import Bridge.NativeRustcArm.Code.Lib.KeccakF
+import Bridge.NativeRustcArm.Code.Lib.Update
+import Bridge.NativeRustcArm.Code.Lib.Finalize
+import Bridge.NativeRustcArm.Code.Lib.Hash
 import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify
 import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
 import Bridge.NativeRustcArm.Code.Sphincs.TreeFold
 import Bridge.SphincsAsm.Statement.Arm
-import Bridge.NativeRustcArm.Code.Xmss.XmssVerify
-import Bridge.XmssAsm.Statement.Arm
 
 /-!
 # Concrete AArch64 Kraken `Host` Executor
 
-Executes the proved functions of one scheme (`--scheme sphincs`, the default: the nine of
-`SphincsAsm.Statement.Arm.verifyCodes`; `--scheme xmss`: the seven of `xmss_verify`) using Kraken's exact
+Executes the nine proved functions of `SphincsAsm.Statement.Arm.verifyCodes` using Kraken's exact
 AArch64 `Directives.interp` on the address-sorted `Host` layout exported from a real linked Linux
-AArch64 ELF binary, across the scheme's `known_answer.hex` and `known_answer_rejects.hex`
-(leanXMSS: and the cases of `xmssDerivedRejects`),
+AArch64 ELF binary, across leanSPHINCS's `known_answer.hex` and `known_answer_rejects.hex`,
 dynamically checking memory confinement, stack alignment, callee-saved register preservation, and
 return value in `X0`.
 `--shard K/N` runs only the vectors whose index is `K` modulo `N`, so that `N` processes share them.
@@ -36,94 +32,25 @@ namespace RunElfArm
 
 open Lean NativeRustc.ElfWitness NativeRustcArm
 
-/-- A part of a verification's input. -/
-inductive Part where
-  | pk
-  | msg
-  | sig
+/-- The proved programs, in the order of the layout's sections. -/
+def provedFns : List (String × Program) := [
+  (Lib.Memcpy.entryLabel, Lib.Memcpy.code),
+  (Lib.Memset.entryLabel, Lib.Memset.code),
+  (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
+  (Lib.KeccakF.entryLabel, Lib.KeccakF.code),
+  (Lib.Update.entryLabel, Lib.Update.code),
+  (Lib.Finalize.entryLabel, Lib.Finalize.code),
+  (Lib.Hash.entryLabel, Lib.Hash.code),
+  (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
+  (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)]
 
-/-- What the executor runs for one scheme: the proved programs in the order of the layout's
-sections, the `.rodata` tables as (key in the layout JSON, label, bytes), the entry, the proved
-frame, the input sizes, the crate that holds the known answers, the number of lines of its
-`known_answer_rejects.hex`, and reject cases derived from the known answer (name, part, offset,
-mask: the byte at `offset` of `part` XORed with `mask`). -/
-structure Scheme where
-  fns : List (String × Program)
-  tables : List (String × String × List UInt8)
-  entry : String
-  stackSize : Nat
-  pkSize : Nat
-  msgSize : Nat
-  sigSize : Nat
-  crate : String
-  fileRejects : Nat
-  derivedRejects : List (String × Part × Nat × UInt8)
+/-- The `.rodata` tables: their key in the layout JSON, their label and their bytes. -/
+def rodataTables : List (String × String × List UInt8) := [
+  ("rc", roundConstantsLabel, SphincsAsm.Statement.Arm.roundConstsBytes),
+  ("frame", frameLabel, SphincsAsm.Statement.Arm.frameBytes)]
 
-def sphincs : Scheme where
-  fns := [
-    (Common.Memcpy.entryLabel, Common.Memcpy.code),
-    (Common.Memset.entryLabel, Common.Memset.code),
-    (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
-    (Common.KeccakF.entryLabel, Common.KeccakF.code),
-    (Common.Update.entryLabel, Common.Update.code),
-    (Common.Finalize.entryLabel, Common.Finalize.code),
-    (Common.Hash.entryLabel, Common.Hash.code),
-    (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
-    (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)]
-  tables := [
-    ("rc", roundConstantsLabel, SphincsAsm.Statement.Arm.roundConstsBytes),
-    ("frame", frameLabel, SphincsAsm.Statement.Arm.frameBytes)]
-  entry := Sphincs.SphincsVerify.entryLabel
-  stackSize := SphincsAsm.Statement.Arm.sphincsStackSize
-  pkSize := SphincsAsm.Statement.pkSize
-  msgSize := SphincsAsm.Statement.msgSize
-  sigSize := SphincsAsm.Statement.sigSize
-  crate := "lean_sphincs"
-  fileRejects := 21
-  derivedRejects := []
-
-/-- The reject cases of `cli/CheckXmssBytesKat.lean`'s `derivedRejects`, which the crate's file
-does not hold: the highest bit of a byte at the other end of each field and of fields in the
-middle. A signature is the leaf index (4 bytes), the randomizer (20), 80 chain values (20 each,
-from byte 24) and 32 path nodes (20 each, from byte 1624); a public key is the public parameter
-(20) and the root (20). -/
-def xmssDerivedRejects : List (String × Part × Nat × UInt8) := [
-  ("leaf_index_last_byte", .sig, 3, 0x80),
-  ("randomizer_last_byte", .sig, 23, 0x80),
-  ("first_chain_value_last_byte", .sig, 24 + 19, 0x80),
-  ("middle_chain_value", .sig, 24 + 40 * 20, 0x80),
-  ("last_chain_value_first_byte", .sig, 24 + 79 * 20, 0x80),
-  ("first_path_node_last_byte", .sig, 1624 + 19, 0x80),
-  ("middle_path_node", .sig, 1624 + 16 * 20, 0x80),
-  ("last_path_node_first_byte", .sig, 1624 + 31 * 20, 0x80),
-  ("public_param_last_byte", .pk, 19, 0x80),
-  ("root_last_byte", .pk, 39, 0x80),
-  ("message_last_byte", .msg, 39, 0x80)]
-
-def xmss : Scheme where
-  fns := [
-    (Common.Memcpy.entryLabel, Common.Memcpy.code),
-    (Common.Memset.entryLabel, Common.Memset.code),
-    (Xmss.XmssVerify.entryLabel, Xmss.XmssVerify.code),
-    (Common.KeccakF.entryLabel, Common.KeccakF.code),
-    (Common.Update.entryLabel, Common.Update.code),
-    (Common.Finalize.entryLabel, Common.Finalize.code),
-    (Common.Hash.entryLabel, Common.Hash.code)]
-  tables := [
-    ("rc", roundConstantsLabel, XmssAsm.Statement.Arm.roundConstsBytes),
-    ("frame", XmssAsm.Statement.Arm.framedContextLabel, XmssAsm.Statement.Arm.framedContextBytes)]
-  entry := Xmss.XmssVerify.entryLabel
-  stackSize := XmssAsm.Statement.Arm.xmssStackSize
-  pkSize := XmssAsm.Statement.pkSize
-  msgSize := XmssAsm.Statement.msgSize
-  sigSize := XmssAsm.Statement.sigSize
-  crate := "lean_xmss"
-  fileRejects := 11
-  derivedRejects := xmssDerivedRejects
-
-/-- `bytes` with the byte at `offset` XORed with `mask`. -/
-def flipAt (bytes : Array UInt8) (offset : Nat) (mask : UInt8) : Array UInt8 :=
-  bytes.modify offset (· ^^^ mask)
+/-- The lines of `lean_sphincs`'s `known_answer_rejects.hex`. -/
+def fileRejects : Nat := 21
 
 def hexDigit (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
@@ -230,7 +157,7 @@ where
     | .require_exec_access _ ok => go (ok ())
     | @Effects.undefined _ t cont => go (cont (t.from_hash undefSeed))
 
-def runOne (scheme : Scheme) (exe : Executable)
+def runOne (exe : Executable)
     (pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)))
     (labels : Labels) (tables : List (UInt64 × List UInt8))
     (pkBytes msgBytes sigBytes : Array UInt8) (expected : Bool)
@@ -242,10 +169,10 @@ def runOne (scheme : Scheme) (exe : Executable)
   let sigAddr : UInt64 := 0x10002000
   let retAddrU64 : UInt64 := 0x12345678
   let retAddr : Int64 := Int64.ofBitVec retAddrU64.toBitVec
-  let stkLowU64 : UInt64 := spAddr - UInt64.ofNat scheme.stackSize
+  let stkLowU64 : UInt64 := spAddr - UInt64.ofNat SphincsAsm.Statement.Arm.sphincsStackSize
 
   let mut dmem : DataMem := ∅
-  dmem := storeZeroRange dmem stkLowU64.toBitVec scheme.stackSize
+  dmem := storeZeroRange dmem stkLowU64.toBitVec SphincsAsm.Statement.Arm.sphincsStackSize
   for (v, bytes) in tables do
     dmem := storeArr dmem v.toBitVec bytes.toArray
   dmem := storeArr dmem pkAddr.toBitVec pkBytes
@@ -254,10 +181,10 @@ def runOne (scheme : Scheme) (exe : Executable)
 
   let initDmem := dmem
   let allowedRead : List (UInt64 × Nat) := [
-    (stkLowU64, scheme.stackSize),
-    (pkAddr, scheme.pkSize), (msgAddr, scheme.msgSize), (sigAddr, scheme.sigSize)
+    (stkLowU64, SphincsAsm.Statement.Arm.sphincsStackSize),
+    (pkAddr, SphincsAsm.Statement.pkSize), (msgAddr, SphincsAsm.Statement.msgSize), (sigAddr, SphincsAsm.Statement.sigSize)
   ] ++ tables.map fun (v, bytes) => (v, bytes.length)
-  let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, scheme.stackSize)]
+  let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, SphincsAsm.Statement.Arm.sphincsStackSize)]
 
   let entryRegs : Reg64s := {
     SP := spAddr, X0 := pkAddr, X1 := msgAddr, X2 := sigAddr, X30 := retAddrU64,
@@ -266,7 +193,7 @@ def runOne (scheme : Scheme) (exe : Executable)
     X25 := 0x2525252525252525, X26 := 0x2626262626262626, X27 := 0x2727272727272727,
     X28 := 0x2828282828282828, X29 := 0x2929292929292929
   }
-  let entryPc := labels.label scheme.entry
+  let entryPc := labels.label Sphincs.SphincsVerify.entryLabel
   let mut state : MachineState := ⟨{ regs := entryRegs, dmem := dmem }, entryPc⟩
   let mut vPcs := verifiedPcs
   let mut sOps := seenOps
@@ -307,23 +234,23 @@ def runOne (scheme : Scheme) (exe : Executable)
         return .error s!"read-only byte modified at {fmtHex (UInt64.ofBitVec addr)}"
   return .ok (steps, vPcs, sOps)
 
-/-- The vectors: the known answer, the cases of `known_answer_rejects.hex` (`Scheme.fileRejects`)
-and the scheme's derived reject cases. A change to either file changes these counts. -/
+/-- The vectors: the known answer and the cases of `known_answer_rejects.hex` (`fileRejects`).
+A change to either file changes these counts. -/
 def expectedValid : Nat := 1
 
-def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat × Nat) :
+def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat × Nat) :
     IO UInt32 := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
 
   let mut rawSecs : List (FlatSec Instr ConstExpr) := []
-  for (sym, prog) in scheme.fns do
+  for (sym, prog) in provedFns do
     let fobj ← IO.ofExcept (funcsJson.getObjVal? sym)
     let vaddr ← IO.ofExcept (parseU64Field fobj "vaddr")
     rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := prog, dirSizes := [], byteLen := countArmInstrs prog * 4 }]
   let mut tables : List (UInt64 × List UInt8) := []
-  for (key, lbl, bytes) in scheme.tables do
+  for (key, lbl, bytes) in rodataTables do
     let vaddr ← IO.ofExcept (parseU64Field rodataJson key)
     rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := [.label lbl, .byteArray ⟨bytes.toArray⟩], dirSizes := [], byteLen := bytes.length }]
     tables := tables ++ [(vaddr, bytes)]
@@ -333,12 +260,12 @@ def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option 
   let (pcMap, labelMap, staticOps) := buildPcTable exe
   let labels : Labels := { label := fun l => labelMap.getD l (-1) }
   let slowLabels := Executable.labels exe
-  for l in scheme.fns.map (·.1) ++ scheme.tables.map (·.2.1) do
+  for l in provedFns.map (·.1) ++ rodataTables.map (·.2.1) do
     if labels.label l != slowLabels.label l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
 
-  let vectorDir : System.FilePath := cratesDir / scheme.crate / "tests" / scheme.crate
+  let vectorDir : System.FilePath := cratesDir / "lean_sphincs" / "tests" / "lean_sphincs"
   let knownAnswerFile := vectorDir / "known_answer.hex"
   let rejectsFile := vectorDir / "known_answer_rejects.hex"
 
@@ -349,7 +276,7 @@ def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option 
   let kaLines := (← IO.FS.readFile knownAnswerFile).splitOn "\n" |>.filter (· ≠ "")
   let (some pk, some sig) := (kaLines[0]?.bind hexBytes, kaLines[1]?.bind hexBytes)
     | fail s!"malformed known_answer.hex: {knownAnswerFile}"
-  let msg : Array UInt8 := (List.range scheme.msgSize).toArray.map fun i => UInt8.ofNat (7 * i + 3)
+  let msg : Array UInt8 := (List.range SphincsAsm.Statement.msgSize).toArray.map fun i => UInt8.ofNat (7 * i + 3)
   vectors := vectors.push ("known_answer.hex", pk, msg, sig, true)
   for line in (← IO.FS.readFile rejectsFile).splitOn "\n" |>.filter (· ≠ "") do
     let [name, pkHex, msgHex, sigHex] := line.splitOn " "
@@ -357,18 +284,10 @@ def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option 
     let (some pk, some msg, some sig) := (hexBytes pkHex, hexBytes msgHex, hexBytes sigHex)
       | fail s!"malformed hex in {name}"
     vectors := vectors.push (name, pk, msg, sig, false)
-  for (name, part, offset, mask) in scheme.derivedRejects do
-    let (pk', msg', sig') := match part with
-      | .pk => (flipAt pk offset mask, msg, sig)
-      | .msg => (pk, flipAt msg offset mask, sig)
-      | .sig => (pk, msg, flipAt sig offset mask)
-    if (pk', msg', sig') == (pk, msg, sig) then
-      fail s!"derived reject {name} does not change the known answer"
-    vectors := vectors.push (name, pk', msg', sig', false)
   for (name, pk, msg, sig, _) in vectors do
-    if pk.size != scheme.pkSize || msg.size != scheme.msgSize || sig.size != scheme.sigSize then
-      fail s!"{name}: input sizes {pk.size}, {msg.size}, {sig.size}: expected {scheme.pkSize}, {scheme.msgSize}, {scheme.sigSize}"
-  let expectedVectors := expectedValid + scheme.fileRejects + scheme.derivedRejects.length
+    if pk.size != SphincsAsm.Statement.pkSize || msg.size != SphincsAsm.Statement.msgSize || sig.size != SphincsAsm.Statement.sigSize then
+      fail s!"{name}: input sizes {pk.size}, {msg.size}, {sig.size}: expected {SphincsAsm.Statement.pkSize}, {SphincsAsm.Statement.msgSize}, {SphincsAsm.Statement.sigSize}"
+  let expectedVectors := expectedValid + fileRejects
   if maxCases.isNone && (vectors.size != expectedVectors) then
     fail s!"expected {expectedVectors} vectors, found {vectors.size}"
 
@@ -383,7 +302,7 @@ def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option 
 
   for idx in picked do
     let (name, pk, msg, sig, exp) := vectors[idx]!
-    match ← runOne scheme exe pcMap labels tables pk msg sig exp verifiedPcs seenOps with
+    match ← runOne exe pcMap labels tables pk msg sig exp verifiedPcs seenOps with
     | .ok (st, vp, so) =>
       verifiedPcs := vp
       seenOps := so
@@ -406,18 +325,11 @@ public def main (args : List String) : IO UInt32 := do
   let mut layoutPath : Option String := none
   let mut cratesDir : String := "../../../crates"
   let mut maxCases : Option Nat := none
-  let mut scheme : Scheme := sphincs
   let mut shard : Nat × Nat := (0, 1)
   let mut i := 0
   let arr := args.toArray
   while i < arr.size do
     match arr[i]! with
-    | "--scheme" =>
-      match arr[i + 1]? with
-      | some "sphincs" => scheme := sphincs
-      | some "xmss" => scheme := xmss
-      | _ => IO.eprintln "--scheme takes sphincs or xmss"; return 2
-      i := i + 2
     | "--layout" => layoutPath := arr[i + 1]?; i := i + 2
     | "--crates" => cratesDir := (arr[i + 1]?).getD "../../../crates"; i := i + 2
     | "--max-cases" =>
@@ -440,6 +352,6 @@ public def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"unknown arg: {other}"
       return 2
   let some lp := layoutPath | do
-    IO.eprintln "usage: run-elf-arm [--scheme sphincs|xmss] --layout FILE [--crates DIR] [--max-cases N] [--shard K/N]"
+    IO.eprintln "usage: run-elf-arm --layout FILE [--crates DIR] [--max-cases N] [--shard K/N]"
     return 2
-  runAll scheme lp cratesDir maxCases shard
+  runAll lp cratesDir maxCases shard

@@ -295,7 +295,7 @@ func (key *XmssSecretKey) Bytes() ([]byte, error) {
 }
 
 // CacheBytes returns the key's cache, without any secret: its range, then the lowest level of its
-// tree it stores (80 MiB for the full key).
+// tree it stores (10 MiB for the full key).
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 	handle, release, err := key.acquire()
 	if err != nil {

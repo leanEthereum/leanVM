@@ -84,6 +84,7 @@ fn xmss_known_answer() -> (Vec<u8>, [u8; 40], Vec<u8>) {
 }
 
 /// A leanXMSS public key and its signature of `message` at `leaf` (below 8), from a key pruned at 3.
+#[cfg(target_os = "linux")]
 unsafe fn xmss_key_and_signature(seed: u8, leaf: u32, message: &[u8; 40]) -> (Vec<u8>, Vec<u8>) {
     let mut key = ptr::null_mut();
     assert_eq!(
@@ -1689,66 +1690,5 @@ fn lpq_xmss_verify_respects_guard_pages_on_all_three_inputs() {
                 );
             }
         }
-    }
-}
-
-#[test]
-fn lpq_xmss_verify_accepts_unaligned_buffers() {
-    // SAFETY: each pointer is into a live buffer with at least the stated length after the offset.
-    unsafe {
-        let message = [0x42u8; 40];
-        let (pk, sig) = xmss_key_and_signature(0x23, 6, &message);
-        for offset in 0..16 {
-            let mut pk_buf = vec![0xa5u8; pk.len() + 16];
-            let mut msg_buf = vec![0x5au8; message.len() + 16];
-            let mut sig_buf = vec![0x3cu8; sig.len() + 16];
-            pk_buf[offset..offset + pk.len()].copy_from_slice(&pk);
-            msg_buf[offset..offset + message.len()].copy_from_slice(&message);
-            sig_buf[offset..offset + sig.len()].copy_from_slice(&sig);
-            let verify = |sig_buf: &[u8]| {
-                lpq_xmss_verify(
-                    pk_buf[offset..].as_ptr(),
-                    pk.len(),
-                    msg_buf[offset..].as_ptr(),
-                    message.len(),
-                    sig_buf[offset..].as_ptr(),
-                    sig.len(),
-                )
-            };
-            assert_eq!(verify(&sig_buf), OK);
-            sig_buf[offset + 100] ^= 1;
-            assert_eq!(verify(&sig_buf), ERROR);
-        }
-    }
-}
-
-#[test]
-fn lpq_xmss_verify_is_safe_on_many_threads() {
-    // SAFETY: the buffers are shared read-only and outlive the scope.
-    unsafe {
-        let message = [0x42u8; 40];
-        let (pk, sig) = xmss_key_and_signature(0x31, 7, &message);
-        let verify = |message: &[u8; 40]| {
-            lpq_xmss_verify(
-                pk.as_ptr(),
-                40,
-                message.as_ptr(),
-                40,
-                sig.as_ptr(),
-                sig.len(),
-            )
-        };
-        std::thread::scope(|scope| {
-            for thread in 0..32usize {
-                scope.spawn(move || {
-                    for iteration in 0..64usize {
-                        let mut bad_message = message;
-                        bad_message[(thread + iteration) % 40] ^= 1;
-                        assert_eq!(verify(&message), OK);
-                        assert_eq!(verify(&bad_message), ERROR);
-                    }
-                });
-            }
-        });
     }
 }

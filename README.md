@@ -55,7 +55,7 @@ leanVM is designed for security:
 | -------------------------------- | -------------: | --------------------------------------- |
 | [`Spec/`](/formal/Spec/)         |          4,467 | the full specification: leanVM (verifier: 1,256, prover: 1,480), aggregation (verifier: 257, prover: 579), leanPCS: 282, leanXMSS / leanSPHINCS: 148, leanDA: 64, leanISA: 210, Keccak: 80, finite fields: 111 |
 | [`Security/`](/formal/Security/) |            549 | proves soundness and completeness of the aggregation² |
-| [`Bridge/`](/formal/Bridge/)     |         10,823 | proves that the machine code of the Rust verifiers of leanVM, leanXMSS and leanSPHINCS (x86-64 and AArch64) complies with the spec |
+| [`Bridge/`](/formal/Bridge/)     |          9,609 | proves that the machine code of the Rust verifiers of leanVM and leanSPHINCS (x86-64 and AArch64) complies with the spec |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel    |
 
 ¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).

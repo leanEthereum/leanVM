@@ -95,26 +95,6 @@ set_option Elab.async false
 
 theorem code_noZmmsDf : Sphincs.WotsLeaf.code.all noZmmsDf = true := by decide +kernel
 
-/-- **`wots_leaf` meets its contract and keeps `zmms` and `df`**, from the placements of the shared
-functions: the contract proved in `stripZmmsDfHost h` (no AVX, `cld` or `std` instruction in any of
-the code), lifted. -/
-theorem wots_leaf_spec_keep [h : Host] (hEnc : ∀ [Host], EncodeExit) (hCh : ∀ [Host], ChainsSpec)
-    {k : Nat} (hp : Placed Sphincs.WotsLeaf.code k)
-    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
-    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
-    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    {kHash : Nat} (hHash : Placed Common.Hash.code kHash) :
-    Spec (Labels.label NativeRustcX64.Sphincs.WotsLeaf.entryLabel) WotsLeafPre
-      (KeepsZmmsDf WotsLeafPost) := by
-  have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h :=
-    stripZmmsDfHost_labels h
-  have hs := @wots_leaf_spec_of (stripZmmsDfHost h) (@hEnc (stripZmmsDfHost h)) (@hCh (stripZmmsDfHost h)) k (hp.toStripZmmsDf code_noZmmsDf)
-    (callees_stripZmmsDf hMemcpy hMemset hKeccakF hUpdate hFinalize hHash)
-  rw [hL] at hs
-  exact Spec.keepZmmsDf hs
-
 end
 
 end NativeRustcX64.WotsLeafProof

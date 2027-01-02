@@ -7,7 +7,6 @@ members = [
     "crates/isa",
     "crates/lean_xmss",
     "crates/lean_sphincs",
-    "crates/lean_vrf",
     "crates/lean_da",
     "crates/claims",
     "crates/lean_pcs",
@@ -43,7 +42,8 @@ fiat_shamir_prover = { path = "crates/prover/fiat_shamir_prover" }
 isa = { path = "crates/isa" }
 lean_xmss = { path = "crates/lean_xmss" }
 lean_sphincs = { path = "crates/lean_sphincs" }
-lean_vrf = { path = "crates/lean_vrf" }
+# leanXMSS key generation, signing and caches, and leanVRF; `lean_xmss` keeps the verifier the guest follows.
+eth-xmss-vrf = { version = "=0.8.0", default-features = false, features = ["std"] }
 lean_da = { path = "crates/lean_da" }
 lean_pcs = { path = "crates/lean_pcs" }
 claims = { path = "crates/claims" }

@@ -1,5 +1,12 @@
-//! `sphincs_verify(pk, msg, sig)`: the deployed `lean_sphincs::verify` on raw leanSPHINCS wire byte arrays;
-//! returns 1 when the signature verifies, else 0.
+//! The deployed leanSPHINCS verifier in one LTO module, with its Keccak and memory routines:
+//! `sphincs_verify(pk, msg, sig)`, the deployed `lean_sphincs::verify` on raw leanSPHINCS wire byte arrays, returns 1
+//! when the signature verifies, else 0.
+
+#![no_std]
+#![no_builtins]
+
+mod mem;
+mod runtime;
 
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, PUB_KEY_SIZE, SIG_SIZE, verify};
 

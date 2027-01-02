@@ -180,13 +180,6 @@ theorem encBytes_inj : ∀ {l l' : List UInt8}, encBytes l = encBytes l' → l =
     have h2 : encBytes bs = encBytes bs' := by omega
     rw [UInt8.toNat_inj.mp h1, encBytes_inj h2]
 
-theorem labelKey_inj {s t : Label} (h : labelKey s = labelKey t) : s = t := by
-  have hd : s.toByteArray.data = t.toByteArray.data := Array.toList_inj.mp (encBytes_inj h)
-  apply String.toByteArray_inj.mp
-  calc s.toByteArray = ⟨s.toByteArray.data⟩ := rfl
-    _ = ⟨t.toByteArray.data⟩ := by rw [hd]
-    _ = t.toByteArray := rfl
-
 theorem nodup_of_labelKeys {L : List Label} (h : (L.map labelKey).Nodup) : L.Nodup :=
   List.Pairwise.of_map labelKey (fun _ _ hk he => hk (congrArg labelKey he)) h
 

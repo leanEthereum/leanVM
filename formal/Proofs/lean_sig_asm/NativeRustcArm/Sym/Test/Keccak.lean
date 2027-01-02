@@ -1,11 +1,11 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.KeccakF.Names
+public import Bridge.NativeRustcArm.Code.Lib.KeccakF.Names
 public import Bridge.NativeRustcArm.Rodata.Names
 
 public import Elf.Arm.Sym
-public import Bridge.NativeRustcArm.Code.Common.KeccakF
-public meta import Bridge.NativeRustcArm.Code.Common.KeccakF
+public import Bridge.NativeRustcArm.Code.Lib.KeccakF
+public meta import Bridge.NativeRustcArm.Code.Lib.KeccakF
 
 /-!
 # The executor on `keccak_f`'s round loop
@@ -20,7 +20,7 @@ namespace NativeRustcArm.Sym.Test.Keccak
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-open NativeRustcArm.Common.KeccakF
+open NativeRustcArm.Lib.KeccakF
 
 
 /-- The state at the loop head of round `i`: SP the stack frame's base (region 0), X17 `8 * i`. -/
@@ -48,7 +48,7 @@ the next round's `θ`) is the plain BitVec expression of `χ ∘ π ∘ ρ ∘ �
 stack slots at the loop head. -/
 theorem round0_spec [Host] {k : Nat} (hk : b1.IsInfixAt Host.prog k) {env : Env}
     (hwf : env.WF) {m : MachineData} (hm : Match env (start 0) m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Labels.label NativeRustcArm.Common.KeccakF.label_1 ∧
+    Eventually (step1 Host.exe) (fun st => st.pc = Labels.label NativeRustcArm.Lib.KeccakF.label_1 ∧
       (st.data.regs.getXReg .X17).toBitVec = 8#64 ∧
       (st.data.regs.getXReg .X12).toBitVec =
         ((env.load 0 56 8 ^^^ (env.regs .X8 ^^^ (env.regs .X0).rotateRight 63)).rotateRight 36 &&&

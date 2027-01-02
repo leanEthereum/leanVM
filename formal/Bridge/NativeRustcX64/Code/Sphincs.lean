@@ -1,12 +1,12 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Memcpy
-public import Bridge.NativeRustcX64.Code.Common.Memset
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy
+public import Bridge.NativeRustcX64.Code.Lib.Memset
 public import Bridge.NativeRustcX64.Code.Sphincs.SphincsVerify
-public import Bridge.NativeRustcX64.Code.Common.Hash
-public import Bridge.NativeRustcX64.Code.Common.KeccakF
-public import Bridge.NativeRustcX64.Code.Common.Update
-public import Bridge.NativeRustcX64.Code.Common.Finalize
+public import Bridge.NativeRustcX64.Code.Lib.Hash
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF
+public import Bridge.NativeRustcX64.Code.Lib.Update
+public import Bridge.NativeRustcX64.Code.Lib.Finalize
 public import Bridge.NativeRustcX64.Code.Sphincs.WotsLeaf
 public import Bridge.NativeRustcX64.Code.Sphincs.TreeFold
 public meta import Bridge.RustcIngest.X64

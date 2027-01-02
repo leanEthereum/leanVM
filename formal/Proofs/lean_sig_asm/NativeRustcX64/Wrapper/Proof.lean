@@ -190,12 +190,12 @@ private theorem WrapperReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {by
 private theorem verify_confined_framed [Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hMemset : Placed Common.Memset.code kMemset)
-    (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hUpdate : Placed Common.Update.code kUpdate)
-    (hFinalize : Placed Common.Finalize.code kFinalize)
-    (hHash : Placed Common.Hash.code kHash)
+    (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hMemset : Placed Lib.Memset.code kMemset)
+    (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hUpdate : Placed Lib.Update.code kUpdate)
+    (hFinalize : Placed Lib.Finalize.code kFinalize)
+    (hHash : Placed Lib.Hash.code kHash)
     (hWots : Placed Sphincs.WotsLeaf.code kWots)
     (hTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -341,12 +341,12 @@ private theorem verify_bool_confined_raw [Host]
     {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hBool : Placed Bool.code kBool)
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hMemset : Placed Common.Memset.code kMemset)
-    (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hUpdate : Placed Common.Update.code kUpdate)
-    (hFinalize : Placed Common.Finalize.code kFinalize)
-    (hHash : Placed Common.Hash.code kHash)
+    (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hMemset : Placed Lib.Memset.code kMemset)
+    (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hUpdate : Placed Lib.Update.code kUpdate)
+    (hFinalize : Placed Lib.Finalize.code kFinalize)
+    (hHash : Placed Lib.Hash.code kHash)
     (hWots : Placed Sphincs.WotsLeaf.code kWots)
     (hTree : Placed Sphincs.TreeFold.code kTree) (hk : DfKept)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -565,12 +565,12 @@ private theorem verify_bool_confined_aux [h : Host]
     {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hBool : Placed Bool.code kBool)
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hMemset : Placed Common.Memset.code kMemset)
-    (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hUpdate : Placed Common.Update.code kUpdate)
-    (hFinalize : Placed Common.Finalize.code kFinalize)
-    (hHash : Placed Common.Hash.code kHash)
+    (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hMemset : Placed Lib.Memset.code kMemset)
+    (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hUpdate : Placed Lib.Update.code kUpdate)
+    (hFinalize : Placed Lib.Finalize.code kFinalize)
+    (hHash : Placed Lib.Hash.code kHash)
     (hWots : Placed Sphincs.WotsLeaf.code kWots)
     (hTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -605,12 +605,12 @@ private theorem verify_bool_confined_aux [h : Host]
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hnoBool : Bool.code.all noZmmsDf = true := by decide +kernel
   have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
-  have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
-  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
-  have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
-  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
-  have hnoHash : Common.Hash.code.all noZmmsDf = true := Common.Hash.code_noZmmsDf
+  have hnoMemcpy : Lib.Memcpy.code.all noZmmsDf = true := Lib.Memcpy.code_noZmmsDf
+  have hnoMemset : Lib.Memset.code.all noZmmsDf = true := Lib.Memset.code_noZmmsDf
+  have hnoKeccakF : Lib.KeccakF.code.all noZmmsDf = true := Lib.KeccakF.code_noZmmsDf
+  have hnoUpdate : Lib.Update.code.all noZmmsDf = true := Lib.Update.code_noZmmsDf
+  have hnoFinalize : Lib.Finalize.code.all noZmmsDf = true := Lib.Finalize.code_noZmmsDf
+  have hnoHash : Lib.Hash.code.all noZmmsDf = true := Lib.Hash.code_noZmmsDf
   have hnoWots : Sphincs.WotsLeaf.code.all noZmmsDf = true := WotsLeafProof.code_noZmmsDf
   have hnoTree : Sphincs.TreeFold.code.all noZmmsDf = true := Sphincs.TreeFold.code_noZmmsDf
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
@@ -951,12 +951,12 @@ private theorem verify_checked_valid_confined_raw [Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hChk : Placed Checked.code kChk)
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hMemset : Placed Common.Memset.code kMemset)
-    (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hUpdate : Placed Common.Update.code kUpdate)
-    (hFinalize : Placed Common.Finalize.code kFinalize)
-    (hHash : Placed Common.Hash.code kHash)
+    (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hMemset : Placed Lib.Memset.code kMemset)
+    (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hUpdate : Placed Lib.Update.code kUpdate)
+    (hFinalize : Placed Lib.Finalize.code kFinalize)
+    (hHash : Placed Lib.Hash.code kHash)
     (hWots : Placed Sphincs.WotsLeaf.code kWots)
     (hTree : Placed Sphincs.TreeFold.code kTree) (hk : DfKept)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -1198,12 +1198,12 @@ private theorem verify_checked_valid_confined_aux [h : Host]
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (hChk : Placed Checked.code kChk)
     (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hMemset : Placed Common.Memset.code kMemset)
-    (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hUpdate : Placed Common.Update.code kUpdate)
-    (hFinalize : Placed Common.Finalize.code kFinalize)
-    (hHash : Placed Common.Hash.code kHash)
+    (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hMemset : Placed Lib.Memset.code kMemset)
+    (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hUpdate : Placed Lib.Update.code kUpdate)
+    (hFinalize : Placed Lib.Finalize.code kFinalize)
+    (hHash : Placed Lib.Hash.code kHash)
     (hWots : Placed Sphincs.WotsLeaf.code kWots)
     (hTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -1240,12 +1240,12 @@ private theorem verify_checked_valid_confined_aux [h : Host]
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   have hnoChk : Checked.code.all noZmmsDf = true := by decide +kernel
   have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
-  have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
-  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
-  have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
-  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
-  have hnoHash : Common.Hash.code.all noZmmsDf = true := Common.Hash.code_noZmmsDf
+  have hnoMemcpy : Lib.Memcpy.code.all noZmmsDf = true := Lib.Memcpy.code_noZmmsDf
+  have hnoMemset : Lib.Memset.code.all noZmmsDf = true := Lib.Memset.code_noZmmsDf
+  have hnoKeccakF : Lib.KeccakF.code.all noZmmsDf = true := Lib.KeccakF.code_noZmmsDf
+  have hnoUpdate : Lib.Update.code.all noZmmsDf = true := Lib.Update.code_noZmmsDf
+  have hnoFinalize : Lib.Finalize.code.all noZmmsDf = true := Lib.Finalize.code_noZmmsDf
+  have hnoHash : Lib.Hash.code.all noZmmsDf = true := Lib.Hash.code_noZmmsDf
   have hnoWots : Sphincs.WotsLeaf.code.all noZmmsDf = true := WotsLeafProof.code_noZmmsDf
   have hnoTree : Sphincs.TreeFold.code.all noZmmsDf = true := Sphincs.TreeFold.code_noZmmsDf
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h

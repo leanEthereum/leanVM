@@ -10,18 +10,31 @@ fn public_api_end_to_end() {
     set_low_memory(false);
 
     // 1. Eight leanXMSS signatures over three messages, three of the first, four of the second, one of the third,
-    //    by four keys pruned at `b = 4` (the full key, `lean_xmss::key_gen`, is too slow). A key signs each message at
+    //    by four keys pruned at `b = 4` (the full key is too slow to generate). A key signs each message at
     //    its own leaf index, which the statement does not record.
-    let _: fn(&lean_xmss::SecretKey) -> _ = lean_xmss::key_gen;
     let keys: Vec<_> = (0..4u8)
-        .map(|k| lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k; lean_xmss::SECRET_KEY_LEN], 4).unwrap())
+        .map(|k| {
+            let options = lean_xmss::KeygenOptions::new()
+                .with_threads(std::num::NonZeroUsize::MIN)
+                .with_cancel(lean_xmss::CancelToken::new());
+            lean_xmss::SecretKey::from_seed_with_options(&[k; 32], 4, options).unwrap()
+        })
         .collect();
+    let outside: Result<_, lean_xmss::Error> = keys[0].sign(&MSG_0, 16);
+    assert!(matches!(
+        outside,
+        Err(lean_xmss::Error::InvalidLeafIndex { leaf_index: 16 })
+    ));
     assert_eq!(keys[0].leaf_indices(), 0..=15);
     let mut lean_xmss_input = Vec::new();
     for (leaf_index, (message, count)) in (7..).zip([(MSG_0, 3), (MSG_1, 4), (MSG_2, 1)]) {
         for secret_key in &keys[..count] {
-            let signature = lean_xmss::sign(secret_key, &message, leaf_index);
-            lean_xmss_input.push((secret_key.public_key(), message, signature));
+            let signature = secret_key.sign(&message, leaf_index).unwrap();
+            lean_xmss_input.push((
+                lean_xmss::LeanXmssPublicKey::from_bytes(&secret_key.public_key().to_bytes()),
+                message,
+                lean_xmss::LeanXmssSignature::from_bytes(&signature.to_bytes()),
+            ));
         }
     }
     // A leanXMSS signature starts with its leaf index, 4 bytes big-endian.
@@ -246,8 +259,8 @@ fn public_api_lean_pcs() {
 
 #[test]
 fn vrf_reveal() {
-    let key = lean_vrf::VrfKey::pruned([7; 32], 100..=199).unwrap();
-    let root: lean_vrf::VrfValue = key.root();
-    assert_eq!(root.len(), lean_vrf::VRF_VALUE_LEN);
-    assert!(lean_vrf::verify_vrf_proof(&root, 150, &key.proof(150).unwrap()));
+    let key = lean_vrf::SecretKey::from_seed(&[7; 32], 100..=199).unwrap();
+    let root: [u8; lean_vrf::PUBLIC_KEY_LEN] = key.public_key().to_bytes();
+    assert_eq!(root.len(), lean_vrf::VALUE_LEN);
+    assert!(key.public_key().verify(150, &key.prove(150).unwrap()).is_ok());
 }

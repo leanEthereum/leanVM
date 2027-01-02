@@ -23,7 +23,7 @@ variable [Host] {r : Run}
 theorem stage_update (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {b : List Directive} {j j' : Nat} (hb : b.IsInfixAt Sphincs.WotsLeaf.code j) (hne : b ≠ [])
     (hnext : j + b.length = j') {S : SState} {x : Exit}
-    (hx : exec b leafS = some (S, x)) (hxc : x = .call NativeRustcX64.Common.Update.entryLabel)
+    (hx : exec b leafS = some (S, x)) (hxc : x = .call NativeRustcX64.Lib.Update.entryLabel)
     {x' E : List UInt8} {m : MachineData} (hF : r.Frame m) (hR : r.LeafR x' E m)
     {o n : Nat} (hrsi : S.reg .rsi = some (.ptr 0 (o : Int))) (hrdx : S.reg .rdx = some (.lit n))
     (hrdi : S.reg .rdi = some (.ptr 0 1560)) (hon : o + n ≤ 1560) (hn : n < 2 ^ 64)

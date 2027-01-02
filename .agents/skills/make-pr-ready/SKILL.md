@@ -74,7 +74,7 @@ Record each command, its exit status and the commit it ran on. A gate you did no
 
 - Take the version bump and the title from `CONTRIBUTING.md`, "Versions" and "The pull request". Do not edit the bindings' version.
 - `protocol_version_pins_the_guest` fails when the guest's bytecode changed, which is a break.
-- A `known_answer` failure in `lean_xmss` or `lean_sphincs` shows that pinned bytes changed, not that old signatures stop verifying: to check that, sign on the base commit and verify on the branch.
+- A `known_answer` failure in `lean_sphincs` shows that pinned bytes changed, not that old signatures stop verifying: to check that, sign on the base commit and verify on the branch. `lean_xmss`'s known answers are signatures it verifies: a failure there means old signatures stop verifying.
 - No test pins the proof's bytes across commits (`identical_proofs` compares the CPU tiers on one commit): judge a change to the proof format from the diff.
 
 ## 6. Stale references

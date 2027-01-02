@@ -20,6 +20,7 @@ aggregation = { workspace = true, features = ["signers-cache", "dbg-env"] }
 lean_da.workspace = true
 lean_pcs.workspace = true
 lean_xmss.workspace = true
+eth-xmss-vrf.workspace = true
 lean_sphincs.workspace = true
 lean_vm_core.workspace = true
 dispatch = { workspace = true, features = ["cpu_tiers"] }

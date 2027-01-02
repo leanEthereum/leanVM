@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.Update.Names
+public import Bridge.NativeRustcArm.Code.Lib.Update.Names
 
 public import NativeRustcArm.Hasher.Bytes
 public import NativeRustcArm.Hasher.UpdateExec
@@ -18,7 +18,7 @@ turn that took `t` bytes (`Mid`). The blocks' places and labels in the program (
 
 namespace NativeRustcArm.Hasher.Update
 
-open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Common.Update NativeRustcArm
+open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Lib.Update NativeRustcArm
 
 @[expose] public section
 
@@ -121,34 +121,34 @@ theorem Frame.congr {m0 m1 m m' : MachineData} (hf : Frame m0 m1 m)
 
 variable [Host] {k : Nat}
 
-theorem hb0 (hp : Placed code k) : b0.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b0Offset) :=
+theorem hb0 (hp : Placed code k) : b0.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b0Offset) :=
   b0_in_code.trans hp.1 (by simp [b0])
-theorem hb1 (hp : Placed code k) : b1.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b1Offset) :=
+theorem hb1 (hp : Placed code k) : b1.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b1Offset) :=
   b1_in_code.trans hp.1 (by simp [b1])
-theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b2Offset) :=
+theorem hb2 (hp : Placed code k) : b2.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b2Offset) :=
   b2_in_code.trans hp.1 (by simp [b2])
-theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b3Offset) :=
+theorem hb3 (hp : Placed code k) : b3.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b3Offset) :=
   b3_in_code.trans hp.1 (by simp [b3])
-theorem hb4 (hp : Placed code k) : b4.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b4Offset) :=
+theorem hb4 (hp : Placed code k) : b4.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b4Offset) :=
   b4_in_code.trans hp.1 (by simp [b4])
-theorem hb5 (hp : Placed code k) : b5.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b5Offset) :=
+theorem hb5 (hp : Placed code k) : b5.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b5Offset) :=
   b5_in_code.trans hp.1 (by simp [b5])
-theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b6Offset) :=
+theorem hb6 (hp : Placed code k) : b6.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b6Offset) :=
   b6_in_code.trans hp.1 (by simp [b6])
-theorem hb7 (hp : Placed code k) : b7.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b7Offset) :=
+theorem hb7 (hp : Placed code k) : b7.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b7Offset) :=
   b7_in_code.trans hp.1 (by simp [b7])
-theorem hb8 (hp : Placed code k) : b8.IsInfixAt Host.prog (k + NativeRustcArm.Common.Update.b8Offset) :=
+theorem hb8 (hp : Placed code k) : b8.IsInfixAt Host.prog (k + NativeRustcArm.Lib.Update.b8Offset) :=
   b8_in_code.trans hp.1 (by simp [b8])
 
 theorem lbl_entry (hp : Placed code k) :
-    Labels.label NativeRustcArm.Common.Update.entryLabel = Host.addrOf (k + NativeRustcArm.Common.Update.b0Offset) :=
-  hp.label NativeRustcArm.Common.Update.entry_at
-theorem lbl_1 (hp : Placed code k) : Labels.label NativeRustcArm.Common.Update.label_1 = Host.addrOf (k + NativeRustcArm.Common.Update.b1Offset) :=
-  hp.label NativeRustcArm.Common.Update.label_1_at
-theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcArm.Common.Update.label_2 = Host.addrOf (k + NativeRustcArm.Common.Update.b2Offset) :=
-  hp.label NativeRustcArm.Common.Update.label_2_at
-theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcArm.Common.Update.label_6 = Host.addrOf (k + NativeRustcArm.Common.Update.b8Offset) :=
-  hp.label NativeRustcArm.Common.Update.label_6_at
+    Labels.label NativeRustcArm.Lib.Update.entryLabel = Host.addrOf (k + NativeRustcArm.Lib.Update.b0Offset) :=
+  hp.label NativeRustcArm.Lib.Update.entry_at
+theorem lbl_1 (hp : Placed code k) : Labels.label NativeRustcArm.Lib.Update.label_1 = Host.addrOf (k + NativeRustcArm.Lib.Update.b1Offset) :=
+  hp.label NativeRustcArm.Lib.Update.label_1_at
+theorem lbl_2 (hp : Placed code k) : Labels.label NativeRustcArm.Lib.Update.label_2 = Host.addrOf (k + NativeRustcArm.Lib.Update.b2Offset) :=
+  hp.label NativeRustcArm.Lib.Update.label_2_at
+theorem lbl_6 (hp : Placed code k) : Labels.label NativeRustcArm.Lib.Update.label_6 = Host.addrOf (k + NativeRustcArm.Lib.Update.b8Offset) :=
+  hp.label NativeRustcArm.Lib.Update.label_6_at
 
 end
 

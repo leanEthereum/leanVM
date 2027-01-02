@@ -4,7 +4,7 @@ public import Elf.Arm.Sym
 public import NativeRustc.Bytes
 
 /-!
-# Memory facts for the function proofs of `LayerSignature::read` and `xmss_verify`
+# Memory facts for the function proofs of `LayerSignature::read`
 
 Addresses of non-wrapping ranges (`toNat_addr`), sub-ranges of mapped, non-wrapping and apart
 ranges (`Mapped.sub`, `NoWrap.sub`, `Apart.sub`), what is kept (`SameOutside.trans`,
@@ -299,10 +299,6 @@ theorem bytesAt_flatten_piece {d : DataMem} {a : BitVec 64} {f : Nat → List UI
       rw [hl] at this
       obtain rfl : i = n := by omega
       simpa using this
-
-/-- The bytes `bytesOf` reads where they are known. -/
-theorem bytesOf_of {d : DataMem} {a : BitVec 64} {bs : List UInt8} {n : Nat} (h : BytesAt d a bs)
-    (hn : bs.length = n) : bytesOf d a n = bs := hn ▸ h.bytesOf
 
 theorem leNat_regBytes (x : BitVec 64) : NativeRustc.leNat (regBytes x) = x.toNat := by
   rw [leNat_eq_ofBytes]

@@ -21,18 +21,19 @@
 //! A second message at the same leaf index exposes chain values that let anyone forge there.
 
 use std::fmt;
+use std::num::NonZeroUsize;
 use std::ops::RangeInclusive;
 
+use eth_xmss_vrf::KeygenOptions;
 use lean_xmss::{
-    key_gen, sign as xmss_sign, LeafIndex as UpstreamLeafIndex, LeanXmssExpandedSecretKey,
-    LeanXmssPublicKey, LeanXmssSignature, SecretKey as UpstreamSecretKey,
-    LOG_LIFETIME as UPSTREAM_LOG_LIFETIME, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
+    LeafIndex as UpstreamLeafIndex, LeanXmssPublicKey, LeanXmssSignature,
+    LOG_LIFETIME as UPSTREAM_LOG_LIFETIME, SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
 
 /// Byte length of a seed, the whole secret material of a key.
-pub const SEED_LEN: usize = UPSTREAM_SECRET_KEY_LEN;
+pub const SEED_LEN: usize = eth_xmss_vrf::SEED_LEN;
 
 /// Byte length of an encoded secret key, which is its seed.
 pub const SECRET_KEY_LEN: usize = SEED_LEN;
@@ -58,10 +59,11 @@ pub type Seed = [u8; SEED_LEN];
 /// `LeafIndex::MAX`.
 pub const LOG_LIFETIME: usize = UPSTREAM_LOG_LIFETIME;
 
-// The types above are `lean_xmss`'s.
+// The types above are `lean_xmss`'s and `eth-xmss-vrf`'s.
 const _: () = assert!(LOG_LIFETIME == LeafIndex::BITS as usize);
 const _: fn(UpstreamLeafIndex) -> LeafIndex = |index| index;
-const _: fn(UpstreamSecretKey) -> Seed = |seed| seed;
+const _: fn(eth_xmss_vrf::Seed) -> Seed = |seed| seed;
+const _: () = assert!(SIGNATURE_LEN == eth_xmss_vrf::xmss::SIGNATURE_LEN);
 
 /// A leanXMSS public key: a public parameter and a Merkle root.
 ///
@@ -92,21 +94,14 @@ impl PublicKey {
         self.0.to_bytes()
     }
 
-    /// Checks a signature of a message under this key, at the signature's leaf index.
-    ///
-    /// On Linux `x86_64` and `aarch64` this runs the proved verifier, whose wrapper uses
-    /// `wrapperStackSize` bytes of stack below its entry (7344 on `x86_64`, 7216 on `aarch64`;
-    /// `formal/Bridge/XmssAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
-    /// also leaves headroom for its own frames and for the conversion frames of this method, which
-    /// sit outside that budget.
+    /// Checks a signature of a message under this key, at the signature's leaf index, with the
+    /// verifier aggregation runs (`lean_xmss`).
     ///
     /// # Errors
     ///
     /// Fails, naming the leaf index, when the signature does not verify.
     pub fn verify(&self, message: &Message, signature: &Signature) -> Result<(), Error> {
-        let pk_bytes = self.0.to_bytes();
-        let sig_bytes = signature.0.to_bytes();
-        if proved_sphincs::xmss::verify_bytes(&pk_bytes, message, &sig_bytes) {
+        if lean_xmss::verify(&self.0, message, &signature.0) {
             Ok(())
         } else {
             Err(Error::XmssVerify {
@@ -116,26 +111,27 @@ impl PublicKey {
     }
 }
 
-/// A leanXMSS secret key.
+/// A leanXMSS secret key: `eth-xmss-vrf`'s.
 ///
 /// - Building it is slow ([`Self::generate`]): build it once and keep its cache.
-/// - It keeps the upper levels of its tree: about 160 MiB for the full key.
+/// - It keeps the upper levels of its tree, about 20 MiB for the full key, and the last two
+///   subtrees of `2^13` leaves it signed in, so that a signature next to the previous one is fast.
 /// - The key holds no record of used leaf indices: the caller must keep one.
 ///
 /// Dropping it wipes its seed, best effort.
-pub struct SecretKey {
-    /// The seed, all of the key.
-    seed: Seed,
-    /// The tree derived from the seed, which makes signing fast.
-    expanded: LeanXmssExpandedSecretKey,
+pub struct SecretKey(eth_xmss_vrf::xmss::SecretKey);
+
+/// Key generation on the calling thread.
+fn one_thread() -> KeygenOptions<'static> {
+    KeygenOptions::new().with_threads(NonZeroUsize::MIN)
 }
 
 impl SecretKey {
     /// Generates a key from the operating system's randomness.
     ///
-    /// It hashes all `2^32` one-time keys, about `266 * 2^32` Keccak permutations: keep the key's
-    /// cache ([`Self::cache_to_bytes`]), which [`Self::from_cache_bytes`] loads in place of
-    /// building it.
+    /// It hashes all `2^32` one-time keys, about `266 * 2^32` Keccak permutations, on the calling
+    /// thread: keep the key's cache ([`Self::cache_to_bytes`]), which [`Self::from_cache_bytes`]
+    /// loads in place of building it.
     ///
     /// # Panics
     ///
@@ -149,10 +145,9 @@ impl SecretKey {
     ///
     /// The seed is the whole secret: never derive a second key from it.
     #[must_use]
+    #[expect(clippy::missing_panics_doc, reason = "the full key's b is 32")]
     pub fn from_seed(seed: Seed) -> Self {
-        // Key generation also returns the public key, which the expanded key already holds.
-        let (expanded, _) = key_gen(&seed);
-        Self { seed, expanded }
+        Self::pruned(seed, LeafIndex::BITS).expect("the full key")
     }
 
     /// A key with the leaf indices `0..2^b` only, for testnets (the specification's `keygen S b`).
@@ -162,9 +157,9 @@ impl SecretKey {
     ///
     /// Fails when `b` is above 32.
     pub fn pruned(seed: Seed, b: u32) -> Result<Self, Error> {
-        let expanded =
-            LeanXmssExpandedSecretKey::pruned(&seed, b).ok_or(Error::InvalidXmssPruning { b })?;
-        Ok(Self { seed, expanded })
+        eth_xmss_vrf::xmss::SecretKey::from_seed_with_options(&seed, b, one_thread())
+            .map(Self)
+            .map_err(|_| Error::InvalidXmssPruning { b })
     }
 
     /// Decodes a key from its 32-byte seed, as slowly as [`Self::generate`].
@@ -188,17 +183,17 @@ impl SecretKey {
     /// The bytes are secret key material.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SECRET_KEY_LEN] {
-        self.seed
+        self.0.to_bytes()
     }
 
-    /// Encodes the key's cache: its range, then the lowest level of its tree it stores, 80 MiB
-    /// for the full key.
+    /// Encodes the key's cache: its range, then the nodes of level 13 of its tree, 10 MiB for the
+    /// full key.
     ///
     /// The bytes hold no secret. [`Self::from_cache_bytes`] loads them in place of building
     /// the tree again.
     #[must_use]
     pub fn cache_to_bytes(&self) -> Vec<u8> {
-        self.expanded.cache_to_bytes()
+        self.0.cache_to_bytes()
     }
 
     /// Loads a key, pruned or not, from its seed, its public key and the bytes of
@@ -216,21 +211,24 @@ impl SecretKey {
         public_key: &PublicKey,
         cache: &[u8],
     ) -> Result<Self, Error> {
-        let expanded = LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &public_key.0, cache)
-            .ok_or(Error::InvalidXmssCache)?;
-        Ok(Self { seed, expanded })
+        let public_key = eth_xmss_vrf::xmss::PublicKey::from(public_key.to_bytes());
+        eth_xmss_vrf::xmss::SecretKey::from_cache_bytes(&seed, &public_key, cache)
+            .map(Self)
+            .map_err(|_| Error::InvalidXmssCache)
     }
 
     /// Returns the key's public key.
     #[must_use]
     pub fn public_key(&self) -> PublicKey {
-        PublicKey(self.expanded.public_key())
+        PublicKey(LeanXmssPublicKey::from_bytes(
+            &self.0.public_key().to_bytes(),
+        ))
     }
 
     /// The leaf indices the key signs at: `0..=2^b - 1`.
     #[must_use]
     pub fn leaf_indices(&self) -> RangeInclusive<LeafIndex> {
-        self.expanded.leaf_indices()
+        self.0.leaf_indices()
     }
 
     /// Signs a message at a leaf index.
@@ -239,24 +237,24 @@ impl SecretKey {
     ///
     /// # Errors
     ///
-    /// Fails when the leaf index is outside the key's range.
+    /// Fails when the leaf index is outside the key's range, or when the key was loaded from a
+    /// cache that does not match its seed (a forged root and cache).
     ///
     /// # Panics
     ///
     /// Panics when none of `2^32` randomizers gives an admissible encoding, which happens with
     /// probability below `exp(-2^15)`.
     pub fn sign(&self, message: &Message, leaf_index: LeafIndex) -> Result<Signature, Error> {
-        // The scheme's `sign` panics there.
         if !self.leaf_indices().contains(&leaf_index) {
             return Err(Error::XmssLeafIndex { leaf_index });
         }
-        Ok(Signature(xmss_sign(&self.expanded, message, leaf_index)))
-    }
-}
-
-impl Drop for SecretKey {
-    fn drop(&mut self) {
-        lean_xmss::internals::wipe(&mut self.seed);
+        let signature = self
+            .0
+            .sign(message, leaf_index)
+            .map_err(|_| Error::InvalidXmssCache)?;
+        Ok(Signature(LeanXmssSignature::from_bytes(
+            &signature.to_bytes(),
+        )))
     }
 }
 

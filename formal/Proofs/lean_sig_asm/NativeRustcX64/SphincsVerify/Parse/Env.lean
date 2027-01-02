@@ -329,18 +329,6 @@ theorem written_frame (hpre : r.Pre) {env : Env}
     have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
     omega
 
-/-- **The frame's invariant after a block** of an environment whose regions 0 and 1 are the
-frame's, its writes there off the saved registers, RSP the base. -/
-theorem frame_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
-    {env : Env}
-    (h0 : env.regions[0]? = some (r.base, 16944)) (h1 : env.regions[1]? = some (r.base - 16#64, 16))
-    {S : SState} (hm : Match env S m')
-    (hwf : env.WFRo) (hsp : S.reg .rsp = some (.ptr 0 0))
-    (hw : Run.frameWrites S = true) (hmem : env.mem0 = m.dmem := by rfl) : r.Frame m' :=
-  Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2
-    (by rw [rspOf, hm.regs .rsp _ hsp]; simp [Sym.eval, Env.base, h0])
-    (hmem ▸ hm.sameOutside_ro hwf) (written_frame r hpre h0 h1 hw) (hmem ▸ hm.kept_ro hwf)
-
 /-- **At a call after a block** of an environment whose regions 0 and 1 are the frame's. -/
 theorem atCall_of_block (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {env : Env}

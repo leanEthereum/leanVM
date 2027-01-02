@@ -22,7 +22,7 @@ Everything else, leaves first (the shared crates):
 | `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table and the Lean certificates, with the bounds of `tests/support/whir_code.rs`, which `lean_pcs`'s shares |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `isa` | the instruction set, `Program`, the disassembler, a proof's `Stats` |
-| `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
+| `lean_xmss`, `lean_sphincs` | the signature schemes: leanXMSS's verifier and the steps the guest's witness holds, leanSPHINCS whole. leanXMSS keys, signing, caches and the VRF tree are the crate `eth-xmss-vrf`'s |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
 | `lean_pcs` | leanPCS: the verifier, the statement of a list of claims and the prover (`prover.rs`); its test `whir_table` derives its query and fold-grind tables |
@@ -35,8 +35,8 @@ Everything else, leaves first (the shared crates):
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes, leanPCS and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `07`, annexes `a` (ring switching), `b` (NTT), `c` (PCS), `d` (Keccak GKR). Run `make-drafts.sh` after adding, renaming or renumbering a section.
-- The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers and the leanVM verifier, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
+- The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. The VRF tree's: [ethereum/eth-xmss-vrf](https://github.com/ethereum/eth-xmss-vrf).
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the leanSPHINCS verifier and the leanVM verifier, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
 
 Rules:
 
@@ -49,6 +49,7 @@ Rules:
 ## What must change together
 
 - **A change to `formal/Spec`, `formal/Security` or `formal/Bridge`**: their line counts in `README.md`'s "formal verification" table, which `python3 formal/tools/loc.py` prints (`--check` compares them).
+- **An upgrade of `eth-xmss-vrf`**: its version in `Cargo.toml`, `bindings/Cargo.toml` and `formal/Proofs/lean_vm/scripts/guest-export/Cargo.toml`, and their three lockfiles. `lean_xmss`'s tests pin its keys, signatures and cache bytes, and `bindings/rust/tests/xmss_stress.rs` compares its verifier with `lean_xmss::verify`.
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: the prover, the three verifiers, `formal/`.
 - **`crates/verifier`'s verdict or the proof's bytes**: the port `formal/Bridge/rustc_vm/vm`, its pinned assembly (`formal/Bridge/rustc_vm/build.sh --pin`) and the machine-code proofs (`formal-vm-asm-repair`). Until the port is in sync, the machine-code theorems do not establish correctness against the changed verifier, and the Linux bindings can reject proofs it accepts.
@@ -100,7 +101,7 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 - `--leanpcs` (at most 64) counts leanPCS opening proofs, aggregated under one statement, each of a polynomial of `2^v` words (`--leanpcs-variables`, 16 to 32). The command commits and opens the polynomials first, and prints what that took.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
-- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate.
+- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys (`eth-xmss-vrf`, one thread per key) are pruned at `b = 13` (`bench/src/signing.rs`): the full key is too slow to generate, and from `b = 13` a signature costs what the full key's does. It times the first signature in a subtree and the next one, which the key keeps.
 - Common: `--log-inv-rate` (1 to 4), `--repeat`, `--cooldown`, `--threads`, `--tracing`.
 - Compare schemes and changes by the reported VM cycle counts, and changes to the guest or its compiler by `formal/Proofs/lean_vm/scripts/guest-cost`, which adds up the words the prover commits.
 - `.github/scripts/ci_report.py --since <time>` reports how long pull requests wait for CI, the job that finishes last, the cache restores and evictions (`--logs`), each step of a job (`--job`), and the cache entries.
@@ -113,6 +114,7 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 - No rayon. One pool per process: never add a second pool. The CPU tiers share the prover's.
 - Shared crates dispatch through `TieredProver::map_collect`. `lean_da` encodes on one thread.
 - Nested dispatch panics: a task of the pool never dispatches.
+- `eth-xmss-vrf`'s key generation starts its own threads unless given `KeygenOptions::with_threads`: a task of the pool passes one.
 - The thread count is set before a pool starts, by `TieredProver::set_num_threads` (`lean_vm::setup`, `--threads`). `1` is strictly sequential.
 
 ## Three verifiers, one protocol
@@ -181,7 +183,7 @@ Procedures for agents, in `.agents/skills/`:
 | write or change a Lean definition or statement | `formal-statements` |
 | write, refactor or golf a Lean proof | `formal-proofs` |
 | repair the Lean proofs after a change | `formal-repair` |
-| repair the assembly-level signature proofs after a change | `formal-sig-asm-repair` |
+| repair the assembly-level leanSPHINCS proofs after a change | `formal-sig-asm-repair` |
 | repair the assembly-level leanVM verifier proofs after a change | `formal-vm-asm-repair` |
 
 ## Env knobs
