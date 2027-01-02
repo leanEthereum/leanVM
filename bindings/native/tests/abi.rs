@@ -740,6 +740,7 @@ fn native_abi_commits_opens_and_verifies_leanpcs() {
         for (claim, opening_proof) in [
             (ptr::null_mut(), &raw mut opening_proof),
             (&raw mut claim, ptr::null_mut()),
+            (&raw mut claim, &raw mut claim),
         ] {
             assert_error(
                 lpq_leanpcs_committed_open(
@@ -749,7 +750,7 @@ fn native_abi_commits_opens_and_verifies_leanpcs() {
                     claim,
                     opening_proof,
                 ),
-                "buffer output pointer must not be null",
+                "buffer output pointers must be non-null and distinct",
             );
         }
         assert!(claim.data.is_null() && opening_proof.data.is_null());

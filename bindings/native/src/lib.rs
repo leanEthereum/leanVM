@@ -999,8 +999,8 @@ pub unsafe extern "C" fn lpq_leanpcs_committed_open(
     ffi(|| {
         let committed = handle(committed, "leanPCS commitment")?;
         // Checked before the commitment opens, so that a refused call leaves it to open.
-        if claim.is_null() || opening_proof.is_null() {
-            return Err("buffer output pointer must not be null".to_owned());
+        if claim.is_null() || opening_proof.is_null() || claim == opening_proof {
+            return Err("buffer output pointers must be non-null and distinct".to_owned());
         }
         let point = bytes(point, point_len, "point")?;
         let (opened, proof) = committed.0.open(point).map_err(|e| e.to_string())?;

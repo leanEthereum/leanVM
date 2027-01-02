@@ -43,7 +43,9 @@ pub fn disassemble(prog: &[Op]) -> String {
                 let words = words.map(|o| format!("fp[{o}]")).join(",");
                 format!(
                     "KECCAK fp[{out}..+{}] = keccak_f({words},fp[{o9}..+{}]), input layout {}, output layout {}",
-                    verifier::layout::KECCAK_OUTPUT_LAYOUTS[flags.output].len(),
+                    verifier::layout::KECCAK_OUTPUT_LAYOUTS
+                        .get(flags.output)
+                        .map_or(0, |l| l.len()),
                     crate::KECCAK_WORDS - crate::KECCAK_O9,
                     flags.input,
                     flags.output,

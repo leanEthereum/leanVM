@@ -34,7 +34,8 @@ fn main() {
     let mu = shape.stack_log();
     let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15 ^ n as u64);
     let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
-    let config = verifier::derive_config(mu, log_inv_rate).expect("WHIR configuration");
+    let config = verifier::derive_config(mu, log_inv_rate)
+        .unwrap_or_else(|e| panic!("KECCAK_N_LOG, KECCAK_DEPTH: a stack of 2^{mu} words: {e}"));
 
     // Witness, commit, output claim, reduction, opening, whole pass.
     let mut stages: [Timing; 6] = std::array::from_fn(|_| Timing::default());
