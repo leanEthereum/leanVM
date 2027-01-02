@@ -183,7 +183,9 @@ def keccakInputSliceWeights (rho slots : List E) : List E :=
 
 /-- The first claim of `verifyKeccak`, on every segment's output at `inst` and the segment
 `segment`: the last segment's output is the permutation's, weighed by `output.1` and claimed by
-`output.2`; the other segments' outputs are committed, their part `committed`. -/
+`output.2`; the other segments' outputs are committed, their part `committed`. `segment` has
+`keccakSegmentBits` coordinates, as `verifyKeccak` samples it: a shorter one gives the last
+segment the weight `0`, and the claim then does not depend on `output`. -/
 def keccakFirstClaim (inst segment : List E) (output : List E × E) (committed : E) :
     KeccakClaim :=
   ⟨committed + (eqKernel segment).getD (keccakSegments - 1) 0 * output.2, eqKernel (inst.take 4),
