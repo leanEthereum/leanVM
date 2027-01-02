@@ -17,8 +17,8 @@ An element of $\K$ is a polynomial in $x$ of degree below $64$, written in hexad
 
 LeanVM is a Virtual Machine optimized for simple and efficient cryptographic proofs of its execution. LeanVM ISA, also known as leanISA, is inspired by Cairo \cite{cairo}. The Virtual Machine takes as input a bytecode (of $2^{\kbc}$ instructions) and some 256-bit public input $(\textsf{input}_0, \dots, \textsf{input}_3) \in \K^4$. It then initializes its two $\K$-valued registers:
 \begin{itemize}
-  \item the program counter $\pc \xleftarrow{} \pc_{\mathrm{initial}} = \one_\K$
-  \item the frame pointer $\fp \xleftarrow{} \fp_{\mathrm{initial}} = \one_\K$
+  \item the program counter $\pc \xleftarrow{} \pc_{\mathrm{initial}} = \gen^0$
+  \item the frame pointer $\fp \xleftarrow{} \fp_{\mathrm{initial}} = \gen^0$
 \end{itemize}
 
 The Virtual Machine also takes a \textit{memory witness} $\mem$: a buffer of $2^{\kmem}$ \textit{memory words}, each in $\E$ (192 bits), fixed for the whole execution. The memory is indexed \textit{in the exponent} of $\gen$. The first word is $\mem[\gen^0]$, the second is $\mem[\gen^1]$, and so on. The bytecode addressing follows the same convention. Each memory access beyond $\gen^{2^{\kmem}-1}$ (resp. $\gen^{2^{\kbc}-1}$ for the bytecode) is invalid.
@@ -79,13 +79,11 @@ Instruction & Operands & Semantics\\
 
 \texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits.
 
-\emph{Bytes.} Byte $j$ of a lane is its bits $8j$ to $8j+7$, low bit first, and byte $j$ of a limb its coefficients of $x^{8j}$ to $x^{8j+7}$. A state is $200$ bytes, lane $0$ first. A word is $24$ bytes, limb $c_0$ first. It \emph{holds $n$ bytes} when its bytes after the first $n$ are zero.
-
-\emph{Input.} \texttt{KECCAK} reads the twelve words that the references below name. The input state is the bytes that they hold, laid end to end. The \emph{input layout} gives the number of bytes that each word holds:
+\emph{Input.} \texttt{KECCAK} reads the twelve words $\loc{o}$ at the offsets $o\in\{o_0,\dots,o_9,\gen^{1}o_9,\gen^{2}o_9\}$ of the table below. The input state is the first $n$ bytes of each word, laid end to end, with $n$ from the \emph{input layout}. The other bytes must be zero:
 \begin{center}
 \begin{tabular}{@{}l*{12}{c}@{}}
 \hline
-input layout & $o_0$ & $o_1$ & $o_2$ & $o_3$ & $o_4$ & $o_5$ & $o_6$ & $o_7$ & $o_8$ & $o_9$ & $\gen o_9$ & $\gen^{2}o_9$\\
+input layout & $o_0$ & $o_1$ & $o_2$ & $o_3$ & $o_4$ & $o_5$ & $o_6$ & $o_7$ & $o_8$ & $o_9$ & $\gen^{1}o_9$ & $\gen^{2}o_9$\\
 \hline
 $0$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $8$ & $24$ & $24$ & $16$\\
 $1$ & $8$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $16$ & $24$ & $24$ & $16$\\
@@ -98,13 +96,12 @@ $7$ & $16$ & $18$ & $8$ & $20$ & $20$ & $20$ & $20$ & $14$ & $0$ & $24$ & $24$ &
 \hline
 \end{tabular}
 \end{center}
-\texttt{KECCAK} asserts that each word holds its number of bytes.
 
-\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$ They hold the first bytes of the output state, laid end to end, as many each as the \emph{output layout} gives:
+\emph{Output.} \texttt{KECCAK} writes the words $\loc{\gen^{k}\cdot o_{\mathit{out}}}$, $k=0,1,\dots$ Each takes the next $n$ bytes of the output state, with $n$ from the \emph{output layout}, and zeros after them:
 \begin{center}
 \begin{tabular}{@{}ll@{}}
 \hline
-output layout & bytes held by each word written\\
+output layout & $n$ for each word written\\
 \hline
 $j<7$ & as in input layout $j$\\
 $7$ & $16$, $16$\\

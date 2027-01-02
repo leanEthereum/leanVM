@@ -158,7 +158,7 @@ Both multisets (\emph{pulls} and \emph{pushes}) carry the same number of tuples,
 \[
 \pi_\alpha(\btup)\;=\;\sum_{\iota\in\cube{4}}\eq(\alpha,\iota)\,\btup_\iota ,
 \]
-the sixteen slots indexed by their bits, low bit first, and smaller tuples padded with $0$.
+the sixteen slots indexed by their bits, low bit first.
 
 \emph{Product check.} The verifier samples $\beta\in\E$, and checks:
 \begin{equation}
@@ -255,7 +255,7 @@ both sums over the blocks of side $s$.
 \end{itemize}
 The verifier subtracts the first two kinds and that public term from the claimed value; the difference, $\mathsf{rem}_{s}$, is what the tables owe.
 
-\paragraph{What a table owes.} Let $b$ be a block of $T_j$, so $\kappa_b=\tau_j$, and let $\bform{b}(x)=\beta-\pi_\alpha(\btup_{j,f}(x))$, a polynomial of degree at most $d$ in $T_j$'s columns (on the count side, $\bform{b}(x)$ is the count itself, and $\bform{b}(\padrow{j})=0$). The verifier checks the claim on block $b$ against the leaves
+\paragraph{What a table owes.} Let $b$ be a block of table $j$, so $\kappa_b=\tau_j$, and let $\bform{b}(x)=\beta-\pi_\alpha(\btup_{j,f}(x))$, a polynomial of degree at most $d$ in table $j$'s columns (on the count side, $\bform{b}(x)$ is the count itself, and $\bform{b}(\padrow{j})=0$). The verifier checks the claim on block $b$ against the leaves
 \[
   L_b(x)\;=\;\bform{b}(x)+[x\ge\nexec{j}]\,\bigl(1-\bform{b}(\padrow{j})\bigr),
 \]
@@ -263,11 +263,11 @@ where $\padrow{j}$ is a public row (\S\ref{sec:e2e-pad}). They are defined by th
 \begin{equation}\label{eq:pad_leaf}
   \widetilde L_b(\zeta_{<\tau_j})\;=\;\sum_{x\in\cube{\tau_j}}\eq(\zeta_{<\tau_j},x)\,\bform{b}(x)\;+\;\bigl(1-\bform{b}(\padrow{j})\bigr)\,\padw{\nexec{j}}(\zeta_{<\tau_j}).
 \end{equation}
-The last term is the public term above: $\padw{\nexec{j}}$ is the multilinear extension of $[x\ge\nexec{j}]$, which the verifier computes in $\tau_j$ steps (Lemma~\ref{lem:suffix}). The first term sums $\bform{b}$ over every row, padding rows included, with no indicator, so the table sumcheck proves it as if there were no padding. The blocks of $T_j$ share the weight $\eq(\zeta_{<\tau_j},\cdot)$ and differ only by selector, so together they contribute one sum, of
+The last term is the public term above: $\padw{\nexec{j}}$ is the multilinear extension of $[x\ge\nexec{j}]$, which the verifier computes in $\tau_j$ steps (Lemma~\ref{lem:suffix}). The first term sums $\bform{b}$ over every row, padding rows included, with no indicator, so the table sumcheck proves it as if there were no padding. The blocks of table $j$ share the weight $\eq(\zeta_{<\tau_j},\cdot)$ and differ only by selector, so together they contribute one sum, of
 \begin{equation}\label{eq:bus_poly}
-  B^{s}_j(x)\;=\;\sum_{b\,\in\,T_j}\eq(\mathsf{sel}_b,\zeta_{\ge\tau_j})\,\bform{b}(x),
+  B^{s}_j(x)\;=\;\sum_{b\text{ in table }j}\eq(\mathsf{sel}_b,\zeta_{\ge\tau_j})\,\bform{b}(x),
 \end{equation}
-of degree at most $d$ in $T_j$'s columns, with coefficients the verifier builds from $\alpha$, $\beta$ and the selectors. What remains of side $s$ is
+of degree at most $d$ in table $j$'s columns, with coefficients the verifier builds from $\alpha$, $\beta$ and the selectors. What remains of side $s$ is
 \begin{equation}\label{eq:bus}
   \sum_{j=1}^{\ntab}\ \sum_{x\in\cube{\tau_j}}\eq(\zeta_{<\tau_j},x)\,B^{s}_j(x)\;\qeq\;\mathsf{rem}_{s},
   \qquad s\in\{1,\dots,\nside\}.
@@ -284,7 +284,7 @@ The seed and finalization blocks run over every address $\gen^{0},\dots,\gen^{2^
 
 \paragraph{One sum per side.} \S\ref{sec:leafstack} leaves one claim per side, \eqref{eq:bus}: a sum over every table's rows, against the weight $\eq(\zeta_{<\tau_j},\cdot)$, of a polynomial of degree at most $d$ in the table's columns.
 
-\paragraph{Back-loaded batched sumcheck.} The verifier samples $\xi\in\E$ and gives side $s$ the power $\xi^{\,s-1}$, shared by every table. A sumcheck runs over one cube, so write $\taumax=\max_j\tau_j$, let $X_{<\tau_j}=(X_0,\dots,X_{\tau_j-1})$ be the variables $T_j$ uses, and multiply in the ones it does not:
+\paragraph{Back-loaded batched sumcheck.} The verifier samples $\xi\in\E$ and gives side $s$ the power $\xi^{\,s-1}$, shared by every table. A sumcheck runs over one cube, so write $\taumax=\max_j\tau_j$, let $X_{<\tau_j}=(X_0,\dots,X_{\tau_j-1})$ be the variables table $j$ uses, and multiply in the ones it does not:
 \[
   F(X_0,\dots,X_{\taumax-1})\;=\;\sum_{j=1}^{\ntab}\eq(\zeta_{<\tau_j},X_{<\tau_j})\!
   \Bigl(\sum_{s=1}^{\nside}\xi^{\,s-1}B^{s}_j\Bigr)(X_{<\tau_j})
@@ -294,4 +294,4 @@ Since $\prod_{k=\tau_j}^{\taumax-1}x_k$ sums to $1$ over $\cube{\taumax-\tau_j}$
 \[
   \sum_{x\in\cube{\taumax}}F(x)\;\qeq\;\sum_{s=1}^{\nside}\xi^{\,s-1}\mathsf{rem}_{s},
 \]
-the verifier computing the right side itself. Each summand of $F$ has individual degree $d+1=3$, the forms contributing $d$ and the $\eq$ factor one, so the round-by-round errors are $3/|\E|$ per round (Fact~\ref{fact:sumcheck}), $4/|\E|$ for a round whose challenge is a coordinate of the \texttt{KECCAK} table's point (\S\ref{keccak:other}), and $(\nside-1)/|\E|$ for $\xi$, the batch's degree in it (Corollary~\ref{cor:idtest}). Rounds bind $X_{\taumax-1}$ first, so $T_j$ joins only at round $\taumax-\tau_j$: hence \emph{back-loaded}. The end yields one claim per column, $T_j$'s at $\fc_{<\tau_j}$, settled by the PCS opening (\S\ref{sec:stacking}).
+the verifier computing the right side itself. Each summand of $F$ has individual degree $d+1=3$, the forms contributing $d$ and the $\eq$ factor one, so the round-by-round errors are $3/|\E|$ per round (Fact~\ref{fact:sumcheck}), $4/|\E|$ for a round whose challenge is a coordinate of the \texttt{KECCAK} table's point (\S\ref{keccak:other}), and $(\nside-1)/|\E|$ for $\xi$, the batch's degree in it (Corollary~\ref{cor:idtest}). Rounds bind $X_{\taumax-1}$ first, so table $j$ joins only at round $\taumax-\tau_j$: hence \emph{back-loaded}. The end yields one claim per column, table $j$'s at $\fc_{<\tau_j}$, settled by the PCS opening (\S\ref{sec:stacking}).
