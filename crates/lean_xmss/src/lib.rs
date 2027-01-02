@@ -3,20 +3,19 @@
 //! is the specification's 2264 bytes: its 4-byte big-endian leaf index, the randomizer, the chain values and the path.
 //! A verification is 114 Keccak-256 calls, 126 permutations.
 //!
-//! [`LeanXmssExpandedSecretKey::pruned`] is the specification's `keygen S b`: a key with the leaf indices `0..2^b`.
-//! [`key_gen`] is the full key, `b = 32`. Never use one seed with two values of `b`.
+//! This crate verifies: key generation, signing and key caches are `eth-xmss-vrf`'s, which computes the same keys and
+//! signatures. [`internals`] gives the verification's steps, which the aggregation's witness holds.
 //!
 //! `Th(P, A, x) = H(P | A | x)` truncated to 20 bytes, `H` Keccak-256, with a 20-byte public parameter `P`, FIPS
 //! 205's 22-byte compressed address `A` and `x` the 20-byte values concatenated (the `hash` module). The message
 //! digest is `H(R | P | root | FRAME | M | BE32(leaf index))`, FIPS 205's pure framing of a fixed context, then the
 //! leaf index (the `wots` module).
 //!
-//! The default `std` feature provides the signing API. Verification works without std.
+//! The default `std` feature batches the chain steps of [`internals::chain_ends`]. Verification works without std.
 //!
 //! [leanXMSS specification]: https://github.com/ethereum/lean-xmss
 
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
-#![cfg_attr(not(feature = "std"), allow(dead_code))]
 #![cfg_attr(not(test), warn(unused_crate_dependencies))]
 
 mod hash;
@@ -31,17 +30,7 @@ use internals::*;
 use tree::*;
 use wots::*;
 
-#[cfg(feature = "std")]
-pub use scheme::{LeanXmssExpandedSecretKey, key_gen, sign};
 pub use scheme::{LeanXmssPublicKey, LeanXmssSignature, verify};
-
-/// The byte count of a [`SecretKey`].
-pub const SECRET_KEY_LEN: usize = 32;
-/// A key's seed `S`, from which every secret of the key derives.
-pub type SecretKey = [u8; SECRET_KEY_LEN];
-
-/// The start of the key derivation's input ([`key_values`]), so no other scheme derives from the same bytes.
-pub(crate) const SEED_TAG: &[u8] = b"leanXMSS";
 
 /// The randomizer of a signature's message digest.
 pub type Randomizer = [u8; RANDOMIZER_LEN];
@@ -56,8 +45,6 @@ pub type LeafIndex = u32;
 
 /// Chain steps one verification walks.
 pub(crate) const CHAIN_HASHES: usize = V * (CHAIN_LEN - 1) - TARGET_SUM;
-/// Randomizers tried per signature.
-pub(crate) const MAX_RANDOMIZER_TRIALS: u64 = 1 << 32;
 
 /// log2 of the number of leaf indices: the tree's height.
 pub const LOG_LIFETIME: usize = 32;

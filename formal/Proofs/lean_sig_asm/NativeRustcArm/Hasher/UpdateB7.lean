@@ -12,7 +12,7 @@ turn's (`updateStep` of a full buffer, `b7_spec`).
 namespace NativeRustcArm.Hasher.Update
 
 open NativeRustc NativeRustc.Keccak LeanVM.Protocol.KeccakHash NativeRustcArm.Sym
-open NativeRustcArm.Common.Update NativeRustcArm
+open NativeRustcArm.Lib.Update NativeRustcArm
 
 public section
 
@@ -22,8 +22,8 @@ variable [Host] {k : Nat}
 theorem b7_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : UpdatePre m0) {c : Nat}
     {Hc : List UInt8} (hab : Absorbed m0 m1 c Hc m) :
     Eventually (step1 Host.exe)
-      (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Common.Update.b1Offset) ∧ Mid m0 m1 c (takeN m0 c Hc) st.data)
-      ⟨m, Host.addrOf (k + NativeRustcArm.Common.Update.b7Offset)⟩ := by
+      (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Lib.Update.b1Offset) ∧ Mid m0 m1 c (takeN m0 c Hc) st.data)
+      ⟨m, Host.addrOf (k + NativeRustcArm.Lib.Update.b7Offset)⟩ := by
   have g := geo_of hpre
   have hwf := wf_head hpre hab.frame
   have hm := match_headS hab.frame

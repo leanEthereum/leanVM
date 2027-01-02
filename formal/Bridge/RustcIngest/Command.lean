@@ -33,27 +33,18 @@ def elaborateSource (path source : String) : CommandElabM Unit := do
 /-- Function modules parse only their function; aggregate modules check the whole program. -/
 def filesForModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (arch : Arch I C) (env : Environment) (names : Std.HashMap String String)
-    (inputs : Array (String × String)) (path : String) : IO (Array File) := do
+    (scheme text path : String) : IO (Array File) := do
   let pieces := (path.splitOn "/").toArray
   if pieces.size ≥ 4 then
     let dir := pieces[2]!
     let name := (pieces[3]!.splitOn ".").head!
-    if name != "Names" && name != "Offsets" && name != "Labels" && !(dir == "Common" && name == "Program") then
-      let mut selected : Option (Fn I C) := none
-      for (scheme, text) in inputs do
-        if dir != "Common" && dir != dirOf scheme then continue
-        let functions ← IO.ofExcept (functions (text.splitOn "\n").toArray)
-        let some function := functions.find? (fun f => (names[f.name]? <|> shortName f.name) == some name)
-          | throw <| IO.userError s!"{scheme}: missing function {name}"
-        let function ← ingestFunction arch env names function
-        if let some previous := selected then
-          unless previous.lines == function.lines && previous.prog == function.prog do
-            throw <| IO.userError s!"{function.sym} differs between schemes"
-        selected := some function
-      let some function := selected | throw <| IO.userError s!"missing function for {path}"
-      return (fnModules arch dir function).1
-  let schemes ← inputs.mapM fun (scheme, text) => ingestScheme arch env names scheme text
-  emit arch env schemes
+    if name != "Names" && name != "Offsets" && name != "Labels" && !(dir == "Lib" && name == "Program") then
+      unless dir == "Lib" || dir == dirOf scheme do throw <| IO.userError s!"missing function for {path}"
+      let functions ← IO.ofExcept (functions (text.splitOn "\n").toArray)
+      let some function := functions.find? (fun f => (names[f.name]? <|> shortName f.name) == some name)
+        | throw <| IO.userError s!"{scheme}: missing function {name}"
+      return (fnModules arch dir (← ingestFunction arch env names function)).1
+  emit arch env (← ingestScheme arch env names scheme text)
 
 /-- The file at `rel` in the package of the module being elaborated: the package directory is the
 nearest directory above the module's source file that holds a Lake configuration, so that the read
@@ -69,24 +60,23 @@ def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
   throwError "no Lake package above {file}"
 
 /-- The assembly `asm` and optional naming and alignment files are package-relative,
-Lake-tracked inputs of every reader module. Each scheme is ingested from `asm`. -/
+Lake-tracked inputs of every reader module. The scheme `scheme` is ingested from `asm`. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
-    (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String)
+    (base : Arch I C) (ns path : String) (asm : String) (scheme : String) (names : Option String)
     (zeroAlignsFile : Option String := none) : CommandElabM Unit := do
   let zeroAligns ← match zeroAlignsFile with
     | some file => do
       let text ← IO.FS.readFile (← packageFile file)
       some <$> IO.ofExcept (parseZeroAligns text)
     | none => pure base.zeroAligns
-  let arch := { base with ns, labels := labelsFor schemes, zeroAligns }
+  let arch := { base with ns, labels := labelsFor scheme, zeroAligns }
   let assembly ← IO.FS.readFile (← packageFile asm)
-  let inputs := schemes.map fun scheme => (scheme, assembly)
   let names ← match names with
     | some file => readNames (← packageFile file)
     | none => pure {}
-  let files ← filesForModule arch (← getEnv) names inputs path
+  let files ← filesForModule arch (← getEnv) names scheme assembly path
   let some (_, source) := files.find? (fun file => file.1 == path)
-    | throwError "the assembly does not produce module {path}; run {wrappersScript schemes}"
+    | throwError "the assembly does not produce module {path}; run {wrappersScript scheme}"
   elaborateSource path source
 
 /-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/

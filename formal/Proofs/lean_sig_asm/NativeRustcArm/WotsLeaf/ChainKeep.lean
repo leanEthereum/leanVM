@@ -90,36 +90,6 @@ theorem written_roam {m0 m : MachineData} (hpre : WotsLeafPre m0) {regions : Lis
     rw [inRange_iff (by rw [toNat_add_ofNat' (by omega)]; omega), toNat_add_ofNat' (by omega)]
     omega
 
-omit [Labels] in
-/-- **Bytes kept** outside three ranges of the frame. -/
-theorem keep_three {d d' : DataMem} {F : BitVec 64} {o1 n1 o2 n2 o3 n3 c : Nat} {bs : List UInt8}
-    (hF : F.toNat + 2336 ≤ 2 ^ 64) (hon1 : o1 + n1 ≤ 2336) (hon2 : o2 + n2 ≤ 2336)
-    (hon3 : o3 + n3 ≤ 2336) (hcl : c + bs.length ≤ 2336)
-    (hd1 : c + bs.length ≤ o1 ∨ o1 + n1 ≤ c) (hd2 : c + bs.length ≤ o2 ∨ o2 + n2 ≤ c)
-    (hd3 : c + bs.length ≤ o3 ∨ o3 + n3 ≤ c)
-    (hs : SameOutside d d' (fun p ↦ InRange (F + BitVec.ofNat 64 o1) n1 p ∨
-      InRange (F + BitVec.ofNat 64 o2) n2 p ∨ InRange (F + BitVec.ofNat 64 o3) n3 p))
-    (h : BytesAt d (F + BitVec.ofNat 64 c) bs) : BytesAt d' (F + BitVec.ofNat 64 c) bs := by
-  intro i hi
-  have hi' : c + i < 2336 := by omega
-  have e : F + BitVec.ofNat 64 c + BitVec.ofNat 64 i = F + BitVec.ofNat 64 (c + i) :=
-    addr_add_add _ _ _
-  rw [e, hs]
-  · rw [← e]; exact h i hi
-  · rintro (hr | hr | hr)
-    · rcases Nat.eq_zero_or_pos n1 with hn | hn
-      · subst hn; exact absurd hr (by simp [InRange])
-      · rw [inRange_add_iff (by omega) (by omega) hn] at hr
-        omega
-    · rcases Nat.eq_zero_or_pos n2 with hn | hn
-      · subst hn; exact absurd hr (by simp [InRange])
-      · rw [inRange_add_iff (by omega) (by omega) hn] at hr
-        omega
-    · rcases Nat.eq_zero_or_pos n3 with hn | hn
-      · subst hn; exact absurd hr (by simp [InRange])
-      · rw [inRange_add_iff (by omega) (by omega) hn] at hr
-        omega
-
 /-- **`CB` after a block or call** that changes `Roam` only, keeps SP, `keptRegs` and the mapped
 bytes. -/
 theorem CB.roam' {m0 m m' : MachineData} (hpre : WotsLeafPre m0) (h : CB m0 m)

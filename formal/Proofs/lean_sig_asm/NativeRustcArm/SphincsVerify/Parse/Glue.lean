@@ -1,7 +1,7 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcArm.Code.Common.Memset.Names
+public import Bridge.NativeRustcArm.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcArm.Code.Lib.Memset.Names
 
 public import NativeRustcArm.SphincsVerify.Frame
 public import NativeRustcArm.SphincsVerify.Glue
@@ -186,15 +186,6 @@ theorem bytesAt_sub {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt
 section
 variable (r : Run) [Labels]
 
-/-- The saved registers are in the stack area. -/
-theorem saved_area (hpre : r.Pre) {p : BitVec 64} (h : InRange (r.off 16864) 96 p) : r.StackArea p := by
-  have hb := r.base_toNat hpre
-  have := r.m0.regs.SP.toNat_lt
-  have hs := r.off_toNat hpre (a := 16864) (by decide)
-  rw [Sym.inRange_iff (by rw [hs]; omega), hs] at h
-  rw [r.stackArea_iff hpre]
-  omega
-
 /-- **The frame's bytes** `a .. a + n` are mapped in a state keeping the entry's, and do not wrap. -/
 theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n : Nat}
     (h : a + n ≤ 16960) : Mapped d (r.off a) n ∧ NoWrap (r.off a) n := by
@@ -212,23 +203,11 @@ theorem frame_mapped0 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) {a n 
     omega
   rwa [he] at hm
 
-/-- The public key bytes in a state changed only in the stack area. -/
-theorem bytesAt_pk (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea) :
-    BytesAt d r.pkPtr r.pkBytes := by
-  obtain ⟨h, hw, hA⟩ := r.pre_pk hpre
-  exact bytesAt_of_sameOutside h hS fun _ hi ↦ r.not_area_of_apart hpre (r.hpk ▸ hA) (r.hpk ▸ hw) hi
-
 /-- The raw signature bytes in a state changed only in the stack area. -/
 theorem bytesAt_sig (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea) :
     BytesAt d r.sigPtr r.sigBytes := by
   obtain ⟨h, hw, hA⟩ := r.pre_sig hpre
   exact bytesAt_of_sameOutside h hS fun _ hi ↦ r.not_area_of_apart hpre (r.hsig ▸ hA) (r.hsig ▸ hw) hi
-
-/-- A slice of the raw signature bytes `s .. s + k`. -/
-theorem bytesAt_sig_sub (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea)
-    {s k : Nat} (h : s + k ≤ 6772) :
-    BytesAt d (r.sigPtr + BitVec.ofNat 64 s) (slice r.sigBytes s k) :=
-  bytesAt_sub (bytesAt_sig r hpre hS) (by rw [r.hsig]; exact h)
 
 /-- A slice of the raw signature bytes is mapped and does not wrap. -/
 theorem sig_reg (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.StackArea)
@@ -243,24 +222,6 @@ theorem sig_reg (hpre : r.Pre) {d : DataMem} (hS : SameOutside r.m0.dmem d r.Sta
     rw [Sym.toNat_add_ofNat _ _ (by omega)]
     omega
 
-/-- Frame bytes are apart from a slice of the raw signature. -/
-theorem apart_sig (hpre : r.Pre) {a n s k : Nat} (ha : a + n ≤ 16960) (hs : s + k ≤ 6772)
-    (hk : 0 < k) : Apart (r.off a) n (r.sigPtr + BitVec.ofNat 64 s) k := by
-  have hA := (r.pre_sig hpre).2.2
-  have hw := (r.pre_sig hpre).2.1
-  have := r.below_toNat hpre
-  have := r.off_toNat hpre (a := a) (by omega)
-  unfold Apart NoWrap at *
-  simp only [Run.sphincsStack_eq] at *
-  rw [Sym.toNat_add_ofNat _ _ (by omega)]
-  omega
-
-theorem off_aligned (hpre : r.Pre) {a : Nat} (ha : a ≤ 16960) (h16 : a % 16 = 0) :
-    (r.off a).toNat % 16 = 0 := by
-  rw [r.off_toNat hpre ha]
-  have := r.base_aligned hpre
-  omega
-
 end
 
 /-! ## Calls -/
@@ -271,7 +232,7 @@ variable (r : Run) [NativeRustcArm.Host]
 /-- **`memcpy` between frame offsets**: from `b .. b + n` to `a .. a + n`, below the saved
 registers. -/
 theorem memcpy_frame (hpre : r.Pre) (hc : Callees) {env : Env} {st : MachineState} {next : Int64}
-    {R : MachineState → Prop} (hpc : PcOk env (.call NativeRustcArm.Common.Memcpy.entryLabel) next st) (hF : r.Frame st.data)
+    {R : MachineState → Prop} (hpc : PcOk env (.call NativeRustcArm.Lib.Memcpy.entryLabel) next st) (hF : r.Frame st.data)
     {a b n : Nat} (h0 : (st.data.regs.getXReg .X0).toBitVec = r.off a)
     (h1 : (st.data.regs.getXReg .X1).toBitVec = r.off b) (h2 : (st.data.regs.getXReg .X2).toNat = n)
     (ha : a + n ≤ 16864) (hb : b + n ≤ 16960) (hab : a + n ≤ b ∨ b + n ≤ a)
@@ -292,7 +253,7 @@ theorem memcpy_frame (hpre : r.Pre) (hc : Callees) {env : Env} {st : MachineStat
 
 /-- **`memset` of frame offsets** `a .. a + n`, below the saved registers. -/
 theorem memset_frame (hpre : r.Pre) (hc : Callees) {env : Env} {st : MachineState} {next : Int64}
-    {R : MachineState → Prop} (hpc : PcOk env (.call NativeRustcArm.Common.Memset.entryLabel) next st) (hF : r.Frame st.data)
+    {R : MachineState → Prop} (hpc : PcOk env (.call NativeRustcArm.Lib.Memset.entryLabel) next st) (hF : r.Frame st.data)
     {a n : Nat} (h0 : (st.data.regs.getXReg .X0).toBitVec = r.off a)
     (h2 : (st.data.regs.getXReg .X2).toNat = n) (ha : a + n ≤ 16864)
     (cont : ∀ st', st'.pc = next → r.Frame st'.data → Saved st.data st'.data →

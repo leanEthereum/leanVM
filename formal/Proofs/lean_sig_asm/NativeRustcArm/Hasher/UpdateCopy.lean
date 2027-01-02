@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.Memcpy.Names
+public import Bridge.NativeRustcArm.Code.Lib.Memcpy.Names
 
 public import NativeRustcArm.Hasher.UpdateGeom
 
@@ -15,7 +15,7 @@ written after the buffered ones (`Copied`, `copy_spec`).
 
 namespace NativeRustcArm.Hasher.Update
 
-open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Common.Update NativeRustcArm
+open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Lib.Update NativeRustcArm
 
 @[expose] public section
 
@@ -56,13 +56,13 @@ theorem inRange_zero {a p : BitVec 64} : ¬InRange a 0 p := Nat.not_lt_zero _
 variable [Host] {k : Nat}
 
 /-- **Copying into the buffer.** -/
-theorem copy_spec (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+theorem copy_spec (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcArm.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 m1 m : MachineData} (hpre : UpdatePre m0)
     (h01 : SameOutside m0.dmem m1.dmem (InRange (spAt m0 - 64#64) 64)) {c : Nat}
     (hinv : Inv m0 m1 c m) :
     Eventually (step1 Host.exe)
-      (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Common.Update.b5Offset) ∧ Copied m0 m1 c (hasher m0 m) st.data)
-      ⟨m, Host.addrOf (k + NativeRustcArm.Common.Update.b2Offset)⟩ := by
+      (fun st => st.pc = Host.addrOf (k + NativeRustcArm.Lib.Update.b5Offset) ∧ Copied m0 m1 c (hasher m0 m) st.data)
+      ⟨m, Host.addrOf (k + NativeRustcArm.Lib.Update.b2Offset)⟩ := by
   have g := geo_of hpre
   obtain ⟨a0, ha0⟩ := hpre.2.2.1
   have hHc := hinv.holds a0 ha0

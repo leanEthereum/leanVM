@@ -2,7 +2,6 @@ name = "lean-sig-asm"
 version = "0.1.0"
 defaultTargets = [
   "SphincsAsm",
-  "XmssAsm",
   "Native",
   "NativeRustc",
   "NativeRustcArm",
@@ -52,11 +51,6 @@ rev = "v4.36.0"
 name = "SphincsAsm"
 roots = ["SphincsAsm.X64", "SphincsAsm.Arm"]
 
-# Root theorem witnesses pinning `XmssAsm.Statement.{X64,Arm}.Theorems` (`Bridge/`) to Lean's three axioms.
-[[lean_lib]]
-name = "XmssAsm"
-roots = ["XmssAsm.X64", "XmssAsm.Arm"]
-
 [[lean_lib]]
 name = "Native"
 globs = ["Native.+"]
@@ -65,7 +59,7 @@ globs = ["Native.+"]
 name = "NativeRustc"
 globs = ["NativeRustc.+"]
 
-# Shared x86-64 and AArch64 callee proofs (`memcpy`, `memset`, `keccak_f`, `Hasher::update`,
+# The x86-64 and AArch64 callee proofs (`memcpy`, `memset`, `keccak_f`, `Hasher::update`,
 # `Hasher::finalize`, `keccak256::hash`) and short-input Keccak helpers, built on `formal/Proofs/elf`. No roots: a root
 # would claim every module below it.
 [[lean_lib]]
@@ -88,9 +82,6 @@ globs = [
   "NativeRustcArm.Rodata",
   "NativeRustcArm.Spec.+",
   "NativeRustcArm.Sym.Test.Keccak",
-  "NativeRustcArm.Wrapper.Xmss.+",
-  "NativeRustcArm.Xmss",
-  "NativeRustcArm.XmssVerify.+",
 ]
 
 [[lean_lib]]
@@ -114,9 +105,6 @@ globs = [
   "NativeRustcX64.Rodata",
   "NativeRustcX64.Spec.+",
   "NativeRustcX64.Sym.Test.Keccak",
-  "NativeRustcX64.Wrapper.Xmss.+",
-  "NativeRustcX64.Xmss",
-  "NativeRustcX64.XmssVerify.+",
 ]
 
 [[lean_exe]]
@@ -127,22 +115,6 @@ srcDir = "cli"
 [[lean_exe]]
 name = "print-rustc-code-x64"
 root = "PrintRustcCodeX64"
-srcDir = "cli"
-
-# The linked-ELF checkers of `XmssAsm.Statement.Binary{X64,Arm}`.
-[[lean_exe]]
-name = "check-linked-elf-xmss-x64"
-root = "CheckLinkedElfXmssX64"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "check-linked-elf-xmss-arm"
-root = "CheckLinkedElfXmssArm"
-srcDir = "cli"
-
-[[lean_exe]]
-name = "check-xmss-bytes-kat"
-root = "CheckXmssBytesKat"
 srcDir = "cli"
 
 [[lean_exe]]
@@ -194,7 +166,3 @@ globs = ["SphincsAsm.Witness.+"]
 name = "lockstep-arm"
 root = "LockstepArm"
 srcDir = "cli"
-
-[[lean_lib]]
-name = "XmssAsmWitness"
-globs = ["XmssAsm.Witness.+"]

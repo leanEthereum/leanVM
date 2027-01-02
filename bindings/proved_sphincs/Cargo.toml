@@ -4,12 +4,11 @@ name = "proved-sphincs"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "Internal bridge to the formally verified leanSPHINCS and leanXMSS assembly"
+description = "Internal bridge to the formally verified leanSPHINCS assembly"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
 lean_sphincs = { workspace = true }
-lean_xmss = { workspace = true }
 
 [build-dependencies]
 proved-build = { workspace = true }

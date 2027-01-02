@@ -1,0 +1,18 @@
+module
+
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy
+public import Bridge.NativeRustcX64.Code.Lib.Memset
+public import Bridge.NativeRustcX64.Code.Lib.Hash
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF
+public import Bridge.NativeRustcX64.Code.Lib.Update
+public import Bridge.NativeRustcX64.Code.Lib.Finalize
+public meta import Bridge.RustcIngest.X64
+
+/-!
+# Ingested rustc code: `NativeRustcX64/Code/Lib/Program.lean`
+
+Written by `Proofs/lean_sig_asm/ingest/wrappers.sh`. `ingest_x64` elaborates this module's declarations from
+committed rustc assembly. `wrappers.sh --check` fails when this file is stale.
+-/
+
+ingest_x64 "NativeRustcX64" "NativeRustcX64/Code/Lib/Program.lean"

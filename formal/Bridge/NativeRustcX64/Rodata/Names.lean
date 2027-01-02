@@ -11,7 +11,7 @@ when this file is stale.
 
 namespace NativeRustcX64
 
-/-- The label of the Keccak round constants in rustc's assembly. `Common.rc_data` checks that the table at it holds them. -/
+/-- The label of the Keccak round constants in rustc's assembly. `Lib.rc_data` checks that the table at it holds them. -/
 @[expose] public def roundConstantsLabel : String := Sphincs.Symbols.rodata0Label
 
 /-- The labels the proved code refers to outside its functions and the tables above: the panic

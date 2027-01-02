@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.Hash.Names
+public import Bridge.NativeRustcArm.Code.Lib.Hash.Names
 
 public import NativeRustcArm.Hasher.FinalizeC
 public import NativeRustcArm.Hasher.HashExec
@@ -21,7 +21,7 @@ state (`kf_pre`, `kf_post`). The blocks' places and labels (`hb<k>`, `lbl_entry`
 
 namespace NativeRustcArm.Hasher.Hash
 
-open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Common.Hash NativeRustcArm
+open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Lib.Hash NativeRustcArm
 
 @[expose] public section
 

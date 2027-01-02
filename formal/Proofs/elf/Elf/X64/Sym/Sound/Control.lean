@@ -66,13 +66,6 @@ theorem slots_mkSub64 (S : SState) (a : Sym) (c n : Nat) :
     · rw [ite_neg (by simp)]
       split <;> rfl
 
-theorem rel_target [Labels] (l : Label) (p : Std.Rco Int64) :
-    Int64.ofBitVec
-      (p.upper + (ConstExpr.sub (.label l) .after_current_instruction).interp p).toBitVec =
-      Labels.label l := by
-  show Int64.ofBitVec (p.upper + (Labels.label l - p.upper)).toBitVec = _
-  rw [Int64.ofBitVec_toBitVec, Int64.add_comm, Int64.sub_add_cancel]
-
 variable [Labels] {env : Env} {w : Width}
 
 omit [Labels] in

@@ -21,9 +21,9 @@ open NativeRustcArm
 
 public section
 
-theorem memcpy_code : Vm.Memcpy.code = NativeRustcArm.Common.Memcpy.code := rfl
+theorem memcpy_code : Vm.Memcpy.code = NativeRustcArm.Lib.Memcpy.code := rfl
 
-theorem memset_code : Vm.Memset.code = NativeRustcArm.Common.Memset.code := rfl
+theorem memset_code : Vm.Memset.code = NativeRustcArm.Lib.Memset.code := rfl
 
 variable [NativeRustcArm.Host] {k : Nat}
 

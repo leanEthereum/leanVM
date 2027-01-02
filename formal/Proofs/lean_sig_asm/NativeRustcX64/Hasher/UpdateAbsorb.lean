@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
 
 public import NativeRustcX64.Hasher.UpdateCount
 
@@ -14,7 +14,7 @@ on its return the state is `absorb` of the state and the buffer (`Absorbed`, `ab
 namespace NativeRustcX64.Hasher.Update
 
 open NativeRustc NativeRustc.Keccak LeanVM.Protocol.KeccakHash NativeRustcX64.Sym
-open NativeRustcX64.Common.Update NativeRustcX64.KeccakF NativeRustcX64.Hasher
+open NativeRustcX64.Lib.Update NativeRustcX64.KeccakF NativeRustcX64.Hasher
 
 @[expose] public section
 
@@ -55,16 +55,16 @@ variable [Host] {k : Nat}
 
 /-- **Absorbing a full buffer.** -/
 theorem absorb_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Labels.label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : UpdatePre m0) {c : Nat} {Hc : List UInt8}
     (hfu : Full m0 c Hc m) :
     Eventually (step1 Host.exe)
-      (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Update.b8Offset) ∧ Absorbed m0 c Hc st.data)
-      ⟨m, Host.addrOf (k + NativeRustcX64.Common.Update.b7Offset)⟩ := by
+      (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Lib.Update.b8Offset) ∧ Absorbed m0 c Hc st.data)
+      ⟨m, Host.addrOf (k + NativeRustcX64.Lib.Update.b7Offset)⟩ := by
   have g := geo_of hpre
   have gr := geoRc_of hpre
   let env := Env.ofMachine m [(hAt m0, 344), (frm m0, 120), (gotAddr "memcpy", 8)] (fun _ => 0)
-    (Host.addrOf (k + NativeRustcX64.Common.Update.b8Offset)).toBitVec
+    (Host.addrOf (k + NativeRustcX64.Lib.Update.b8Offset)).toBitVec
   have hwf : env.WF := wf_head hpre hfu.frame
   have hm : Match env headS m := match_headS hpre hfu.frame
   have hb0 : env.base 0 = hAt m0 := rfl

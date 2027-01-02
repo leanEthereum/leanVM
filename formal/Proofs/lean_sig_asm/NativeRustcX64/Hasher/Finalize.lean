@@ -1,9 +1,9 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Finalize.Names
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcX64.Code.Common.Memset.Names
+public import Bridge.NativeRustcX64.Code.Lib.Finalize.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memset.Names
 
 public import NativeRustcX64.Hasher.FinalizeC
 
@@ -19,7 +19,7 @@ pops the callee-saved registers and returns.
 
 namespace NativeRustcX64.Hasher.Finalize
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Finalize
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Finalize
 
 public section
 
@@ -34,10 +34,10 @@ variable [Host] {k : Nat}
 
 /-- **`Hasher::finalize` meets its contract.** -/
 theorem finalize_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre
+    (hmemcpy : Spec (Labels.label NativeRustcX64.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Labels.label NativeRustcX64.Lib.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Labels.label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Labels.label NativeRustcX64.Lib.Finalize.entryLabel) FinalizePre
       FinalizePost := by
   intro m0 hpre
   have g := geo_of hpre

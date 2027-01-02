@@ -16,15 +16,11 @@ trap 'rm -rf "$tmp"' EXIT
 scratch_repo="$tmp/repo"
 copy_paths=(
   crates/keccak256/src
-  crates/lean_xmss/src
   crates/lean_sphincs/src
-  formal/Bridge/rustc/xmss.rs
   formal/Bridge/rustc/sphincs.rs
   formal/Bridge/rustc/mem.rs
   formal/Bridge/rustc/runtime.rs
-  formal/Bridge/rustc/signatures.rs
   formal/Bridge/rustc/wrapper.rs
-  formal/Bridge/rustc/xmss_wrapper.rs
   formal/Bridge/rustc/build.sh
   formal/Bridge/rustc/rust-toolchain.toml
   formal/Bridge/rustc/SHA256SUMS
@@ -104,8 +100,8 @@ reloc_diff='^MISMATCH [^ ]+\+0x[0-9a-f]+: relocation '
 
 for arch in x64 arm; do
   case $arch in
-    x64) target=x86_64-unknown-linux-musl rustc_s="$pkg/../../Bridge/rustc/asm/signatures-x86_64.s" ;;
-    arm) target=aarch64-unknown-linux-musl rustc_s="$pkg/../../Bridge/rustc/asm/signatures-aarch64.s" ;;
+    x64) target=x86_64-unknown-linux-musl rustc_s="$pkg/../../Bridge/rustc/asm/sphincs-x86_64.s" ;;
+    arm) target=aarch64-unknown-linux-musl rustc_s="$pkg/../../Bridge/rustc/asm/sphincs-aarch64.s" ;;
   esac
   ing="$tmp/ing-$arch.s"
   "$pkg/.lake/build/bin/print-rustc-code-$arch" sphincs "$ing"

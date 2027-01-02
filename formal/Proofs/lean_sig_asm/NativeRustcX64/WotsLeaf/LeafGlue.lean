@@ -26,15 +26,6 @@ theorem addr_add' (b : BitVec 64) (o i : Nat) :
     b + BitVec.ofNat 64 o + BitVec.ofNat 64 i = b + BitVec.ofNat 64 (o + i) := by
   rw [BitVec.add_assoc, BitVec.ofNat_add]
 
-theorem bytesAt_append_left' {d : DataMem} {a : BitVec 64} {p q : List UInt8}
-    (h : BytesAt d a (p ++ q)) : BytesAt d a p := fun i hi ↦ by
-  rw [h i (by simp; omega), List.getElem_append_left hi]
-
-theorem bytesAt_append_right' {d : DataMem} {a : BitVec 64} {p q : List UInt8}
-    (h : BytesAt d a (p ++ q)) : BytesAt d (a + BitVec.ofNat 64 p.length) q := fun i hi ↦ by
-  rw [addr_add', h (p.length + i) (by simp; omega), List.getElem_append_right (by omega)]
-  simp
-
 theorem bytesAt_append' {d : DataMem} {a : BitVec 64} {p q : List UInt8}
     (hp : BytesAt d a p) (hq : BytesAt d (a + BitVec.ofNat 64 p.length) q) :
     BytesAt d a (p ++ q) := fun i hi ↦ by
@@ -78,27 +69,6 @@ theorem eval_ptr' {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : 
 theorem regs0' {r : Run} (m : MachineData) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (r.env m vars ret).regions[0]? = some (r.base, frameRegion) := rfl
 
-/-- **A write of `n` bytes** whose value evaluates to `w`. -/
-theorem write_eval' {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
-    {S : SState} (hm : Match (r.env m vars ret) S m') {o n : Nat} {v : Sym} {w : BitVec 64}
-    (hle : o + n ≤ frameRegion)
-    (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (v, i)) (hv : v.eval (r.env m vars ret) = w)
-    {bs : List UInt8} (hbs : (List.range n).map (byteOf w) = bs) : BytesAt m'.dmem (r.off o) bs :=
-  hbs ▸ hv ▸ hm.bytesAt_write (regs0' m vars ret) hle hw
-
-/-- The bytes of a load of known bytes. -/
-theorem bytes_load' {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
-    {o n : Nat} {bs : List UInt8} (h : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n)
-    (hn : n ≤ 8) : (List.range n).map (byteOf ((r.env m vars ret).load 0 o n)) = bs := by
-  subst hl
-  apply List.ext_getElem (by simp)
-  intro t h1 h2
-  rw [List.getElem_map, List.getElem_range, byteOf_load h2 hn]
-  show (m.dmem.get? (r.base + BitVec.ofNat 64 (o + t))).getD 0 = _
-  rw [show r.base + BitVec.ofNat 64 (o + t) = r.off o + BitVec.ofNat 64 t by
-    rw [Run.off_add]; rfl, h t h2]
-  rfl
-
 /-- A load of a word's bytes is the word. -/
 theorem load_word' {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {o : Nat} {v : UInt64} (h : r.WordAt m o v) : (r.env m vars ret).load 0 o 8 = v.toBitVec := by
@@ -115,10 +85,6 @@ omit [Labels] in
 theorem regIs_of_saved' {x : Reg64} (hx : calleeSaved x = true) {m m' : MachineData}
     {v : BitVec 64} (h : Run.RegIs m x v) (hS : Saved m m') : Run.RegIs m' x v := by
   unfold Run.RegIs reg; rw [hS.1 x hx]; exact h
-
-/-- A frame address as `ofNat`. -/
-theorem ptr_eval' {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
-    (o : Nat) : (Sym.ptr 0 (o : Int)).eval (r.env m vars ret) = r.off o := eval_ptr' o
 
 end
 

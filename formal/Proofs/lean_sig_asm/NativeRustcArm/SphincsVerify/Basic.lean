@@ -16,7 +16,7 @@ public import Bridge.NativeRustcArm.Code.Sphincs.TreeFold
 # `sphincs_verify` on AArch64: its map, its frame, its regions
 
 rustc compiles `rustc/sphincs.rs`'s `sphincs_verify(pk, msg, sig)` (blocks `b0` to `b104` of
-`NativeRustcArm.Sphincs.SphincsVerify`, assembly `rustc/asm/signatures-aarch64.s`). It calls
+`NativeRustcArm.Sphincs.SphincsVerify`, assembly `rustc/asm/sphincs-aarch64.s`). It calls
 `memcpy` (the parse, the leaves), `memset`, `Hasher::update`, `Hasher::finalize`, `keccak_f` (the
 FORS trees inline `Hasher::update`'s buffer loop and `Hasher::finalize`), `keccak256::hash`
 (`H_msg`, once), `wots_leaf` and `tree_fold` (three calls each, the layers unrolled).

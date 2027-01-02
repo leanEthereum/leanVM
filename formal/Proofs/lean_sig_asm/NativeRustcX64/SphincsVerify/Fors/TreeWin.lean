@@ -47,16 +47,6 @@ end
 
 public section
 
-theorem noWriteW_of_winWrites {S : Sym.SState} {n0 : Nat} (h : winWrites S n0 = true) (n : Nat) :
-    noWriteW S n0 n = true := by
-  simp only [winWrites, noWriteW, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-    decide_eq_true_eq] at h ⊢
-  intro w hw
-  rcases h w hw with (h | h) | h
-  · exact Or.inl (Or.inl ⟨h.1, Or.inl h.2⟩)
-  · exact Or.inl (Or.inr h)
-  · exact Or.inr h
-
 section
 variable [Labels] (r : Run)
 
@@ -155,20 +145,6 @@ theorem frame_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0
   Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2 (rsp_base_of r hm rfl hsp) (hm.sameOutside hwf)
     (written_areaW r hpre hn0 ho2 hw) (hm.kept hwf)
 
-/-- **At a call after a block with a window**: RSP 8 below the base. -/
-theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0 o2 : Nat}
-    (hn0 : n0 ≤ 16888) (ho2 : o2 + 20 ≤ 16888) {vars : Nat → BitVec 64} {ret : BitVec 64}
-    {S : Sym.SState} (hm : Sym.Match (envW r n0 o2 m vars ret) S m')
-    (hwf : (envW r n0 o2 m vars ret).WF) (hsp : S.reg .rsp = some (.ptr 0 (-8)))
-    (hw : winWrites S n0 = true) : r.AtCall m' := by
-  have hF' := Run.Frame.of_change hF.2.1 hF.2.2.1 hF.2.2.2 (m' := { m' with regs := m.regs }) hF.1
-    (hm.sameOutside hwf) (written_areaW r hpre hn0 ho2 hw) (hm.kept hwf)
-  refine ⟨?_, hF'.2.1, hF'.2.2.1, hF'.2.2.2⟩
-  rw [rspOf, hm.regs .rsp _ hsp]
-  show r.base + BitVec.ofInt 64 (-8) + 8#64 = r.base
-  rw [show BitVec.ofInt 64 (-8) = -8#64 by decide]
-  bv_omega
-
 /-- **Bytes a block with a window does not write are kept**: the frame's bytes at `o`, where no
 write of region 0 reaches, apart from the window. -/
 theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o2 + 20 ≤ 16936)
@@ -196,29 +172,6 @@ theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o
   · rw [hr'] at hr
     cases hr
     rw [h2] at h1 h2'
-    omega
-
-/-- **Bytes a block with a window does not write are kept**: where the block writes neither the
-window nor the frame's bytes at `o` (`noWriteIn`). -/
-theorem bytesAt_keptW' (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat}
-    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
-    (hm : Sym.Match (envW r n0 o2 m vars ret) S m') (hwf : (envW r n0 o2 m vars ret).WF)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16936) (h : BytesAt m.dmem (r.off o) bs)
-    (hn : Run.noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
-  have hb := r.base_toNat hpre
-  have hoff := r.off_toNat hpre (a := o) (by omega)
-  refine bytesAt_of_sameOutside h (hm.sameOutside hwf) fun i hi ⟨w, hwm, b, sz, hr, h1, h2'⟩ ↦ ?_
-  simp only [Run.noWriteIn, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-    decide_eq_true_eq] at hn
-  rw [Sym.toNat_add_ofNat _ _ (by omega), hoff] at h1 h2'
-  rcases hn w hwm with ⟨hr', hw⟩ | ⟨hr', hw⟩
-  · rw [hr'] at hr
-    cases hr
-    omega
-  · rw [hr'] at hr
-    cases hr
-    have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
-    rw [hlo] at h1 h2'
     omega
 
 end

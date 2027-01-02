@@ -1,10 +1,10 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Finalize.Names
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcX64.Code.Common.Memset.Names
-public import Bridge.NativeRustcX64.Code.Common.Update.Names
+public import Bridge.NativeRustcX64.Code.Lib.Finalize.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memset.Names
+public import Bridge.NativeRustcX64.Code.Lib.Update.Names
 public import Bridge.NativeRustcX64.Rodata.Names
 
 public import NativeRustcX64.Spec.Keccak
@@ -18,7 +18,7 @@ public import Bridge.NativeRustcX64.Code.Sphincs.SphincsVerify
 # `sphincs_verify` on x86-64: its run, its frame
 
 The machine code of `rustc/sphincs.rs`'s `sphincs_verify` (blocks `b0` to `b109` of
-`NativeRustcX64.Sphincs.SphincsVerify`, raw assembly `rustc/asm/signatures-x86_64.s`). It parses
+`NativeRustcX64.Sphincs.SphincsVerify`, raw assembly `rustc/asm/sphincs-x86_64.s`). It parses
 the signature into rustc's layout in its frame, hashes the message (`H_msg`: one call of
 `keccak256::hash` on 120 bytes), extracts the digest's fields, recovers the FORS key (17 trees of 10
 levels, the hashing through `Hasher::update`, `Hasher::finalize` and `keccak_f`), then calls

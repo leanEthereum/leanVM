@@ -2,13 +2,13 @@ module
 
 public import NativeRustcX64.Mem.Common
 meta import NativeRustcX64.Mem.Common
-public import Bridge.NativeRustcX64.Code.Common.Memset
-meta import Bridge.NativeRustcX64.Code.Common.Memset
+public import Bridge.NativeRustcX64.Code.Lib.Memset
+meta import Bridge.NativeRustcX64.Code.Lib.Memset
 
 /-!
 # `memset`'s blocks, run by the symbolic executor
 
-Each block of `NativeRustcX64.Common.Memset` from the symbolic state its proof starts it in: the
+Each block of `NativeRustcX64.Lib.Memset` from the symbolic state its proof starts it in: the
 blocks without memory accesses from `init []`; the byte loop's body with the byte it writes (at
 `rax + rcx`) as a region reached by an alias, the word loop's body likewise with the 8 bytes at
 `rax + rsi`; the `retq` block from `sRet`.
@@ -16,7 +16,7 @@ blocks without memory accesses from `init []`; the byte loop's body with the byt
 
 namespace NativeRustcX64.Mem.Memset
 
-open NativeRustcX64.Sym NativeRustcX64.Mem NativeRustcX64.Common.Memset
+open NativeRustcX64.Sym NativeRustcX64.Mem NativeRustcX64.Lib.Memset
 
 @[expose] public section
 

@@ -2,7 +2,7 @@
 //! `bindings/native`.
 //!
 //! Compiled as a separate pinned compilation unit (`asm/wrapper-{x86_64,aarch64}.s`) so that
-//! `signatures-{x86_64,aarch64}.s` remains bit-for-bit unchanged.
+//! `sphincs-{x86_64,aarch64}.s` remains bit-for-bit unchanged.
 
 #![no_std]
 #![no_builtins]

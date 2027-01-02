@@ -1,9 +1,9 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.Hash.Names
-public import Bridge.NativeRustcArm.Code.Common.KeccakF.Names
-public import Bridge.NativeRustcArm.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcArm.Code.Common.Memset.Names
+public import Bridge.NativeRustcArm.Code.Lib.Hash.Names
+public import Bridge.NativeRustcArm.Code.Lib.KeccakF.Names
+public import Bridge.NativeRustcArm.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcArm.Code.Lib.Memset.Names
 
 public import NativeRustcArm.Hasher.HashInv
 
@@ -21,7 +21,7 @@ zero state XOR the final block, `xorBlock`) and calls `keccak_f`; `b3` copies th
 
 namespace NativeRustcArm.Hasher.Hash
 
-open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Common.Hash NativeRustcArm
+open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Lib.Hash NativeRustcArm
 
 public section
 
@@ -37,9 +37,9 @@ variable [Host] {k : Nat}
 
 /-- **`keccak256::hash` meets its contract.** -/
 theorem hash_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    (hmemcpy : Spec (Labels.label NativeRustcArm.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Labels.label NativeRustcArm.Lib.Memset.entryLabel) MemsetPre MemsetPost)
+    (hkf : Spec (Labels.label NativeRustcArm.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
     Spec (Labels.label entryLabel) HashPre HashPost := by
   intro m0 hpre
   have g := geo_of hpre

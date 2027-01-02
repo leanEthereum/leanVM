@@ -64,10 +64,6 @@ bytes kept. -/
     Saved r.m0 st.data
 
 omit [Labels] in
-theorem Frame.toO {r : Run} {m : MachineData} (h : r.Frame m) : r.FrameO m :=
-  ⟨h.1, h.2.1, SameOutside.mono h.2.2.1 fun _ hp ↦ Or.inr hp, h.2.2.2⟩
-
-omit [Labels] in
 /-- A pushed register in the frame: the word at `2360 + 8 j`. -/
 theorem loadSavedO {m : MachineData} (hF : r.FrameO m) {env : Sym.Env} (hm : env.mem0 = m.dmem)
     (hb : env.base 0 = r.base) (j o : Nat) (ho : o = 2360 + 8 * j) (hj : j < 6) (x : UInt64)

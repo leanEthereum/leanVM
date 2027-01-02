@@ -2,7 +2,7 @@
 """Full-instruction differential check: Kraken x86-64 `step1` vs physical x86-64 CPU.
 
 Usage:
-  diff_kraken_cpu.py [--scheme sphincs|xmss] --unexecuted FILE [--update-sites] [--elf PATH] [--kat-hex PATH]
+  diff_kraken_cpu.py --unexecuted FILE [--update-sites] [--elf PATH] [--kat-hex PATH]
                      [--tamper-offset N] [--undef-seed N]
 
 Runs the real linked Linux x86-64 ELF (`liblean_pq_native.so` by default) loaded via `dlopen` with
@@ -15,10 +15,7 @@ defined status-flag agreement at every step, and the stack bytes at exit (not pe
 snapshots). The read-only inputs, tables and GOT slots are compared, on each side, with their
 entry image.
 
-With `--scheme xmss` the run is of `xmss_verify`, reached through `lpq_xmss_verify`, on leanXMSS's
-known answer, with `xmssStackSize` bytes of stack and the round constants as the only table.
-
-The instruction sites of the scheme's proved functions (nine, or seven for leanXMSS) that the run
+The instruction sites of the nine proved functions that the run
 does not execute must be exactly the committed list `--unexecuted` (`symbol+0xoffset` per line);
 `--update-sites` rewrites it.
 """
@@ -399,25 +396,18 @@ int main(int argc, char **argv) {
 """
 
 
-# What differs between the schemes in the tracer: the exported function that reaches the proved
-# entry, and the stack above the proved frame that its frames get. leanXMSS's 8 KiB are an
-# allowance, not a measured bound: `lpq_xmss_verify`'s frame holds a decoded signature, more than
-# 4 KiB.
-TRACER = {
-    "sphincs": {"export": "lpq_sphincs_verify", "slack": 1024},
-    "xmss": {"export": "lpq_xmss_verify", "slack": 8192},
-}
+# The exported function that reaches the proved entry, and the stack above the proved frame that its
+# frames get.
+TRACER_EXPORT, TRACER_SLACK = "lpq_sphincs_verify", 1024
 
 
-def tracer_source(scheme, sizes):
-    """The tracer's C source for `scheme`, with the sizes of its statement (`statement_sizes`)."""
-    cfg = linked_layout.SCHEMES[scheme]
-    slack = TRACER[scheme]["slack"]
-    pages = -(-(sizes["stack"] + slack) // 4096) + 2
+def tracer_source(sizes):
+    """The tracer's C source, with the sizes of the statement (`statement_sizes`)."""
+    pages = -(-(sizes["stack"] + TRACER_SLACK) // 4096) + 2
     subst = {
         "@STACK@": sizes["stack"], "@PK@": sizes["pk"], "@MSG@": sizes["msg"], "@SIG@": sizes["sig"],
-        "@PAGES@": pages, "@SLACK@": slack,
-        "@EXPORT@": TRACER[scheme]["export"], "@ENTRY@": cfg["entry"],
+        "@PAGES@": pages, "@SLACK@": TRACER_SLACK,
+        "@EXPORT@": TRACER_EXPORT, "@ENTRY@": "sphincs_verify",
     }
     src = PTRACE_TRACER_C
     for key, value in subst.items():
@@ -427,7 +417,6 @@ def tracer_source(scheme, sizes):
 
 def main():
     parser = argparse.ArgumentParser(description="Full-instruction differential check: Kraken x86-64 vs physical CPU")
-    parser.add_argument("--scheme", choices=sorted(linked_layout.SCHEMES), default="sphincs")
     parser.add_argument("--elf", help="Path to linked x86-64 .so (default: bindings/target/release/liblean_pq_native.so)")
     parser.add_argument("--kat-hex", help="Path to known_answer.hex")
     parser.add_argument("--tamper-offset", type=int, default=-1, help="Flip bit 0 of sig[offset] (-1 for valid)")
@@ -442,13 +431,9 @@ def main():
     native_dir = run_dir.parent
     repo_root = native_dir.parents[2]
     elf_path = pathlib.Path(args.elf) if args.elf else repo_root / "bindings/target/release/liblean_pq_native.so"
-    crate = f"lean_{args.scheme}"
-    kat_path = pathlib.Path(args.kat_hex) if args.kat_hex else repo_root / f"crates/{crate}/tests/{crate}/known_answer.hex"
+    kat_path = pathlib.Path(args.kat_hex) if args.kat_hex else repo_root / "crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"
 
-    funcs, rodata, got_slots, fn_sizes, _, _ = linked_layout.inspect_elf(
-        "x86_64", elf_path, args.clang, args.objdump,
-        ["--no-wrappers"] if args.scheme == "xmss" else [], scheme=args.scheme
-    )
+    funcs, rodata, got_slots, fn_sizes, _, _ = linked_layout.inspect_elf("x86_64", elf_path, args.clang, args.objdump)
     _, _, first_diff = linked_layout.elf_type(elf_path)
 
     run_elf_bin = native_dir / ".lake/build/bin/run-elf-x64"
@@ -459,7 +444,7 @@ def main():
         tmp_p = pathlib.Path(tmp)
         tracer_c = tmp_p / "ptrace_tracer.c"
         tracer_bin = tmp_p / "ptrace_tracer"
-        tracer_c.write_text(tracer_source(args.scheme, linked_layout.statement_sizes("x86_64", args.scheme)))
+        tracer_c.write_text(tracer_source(linked_layout.statement_sizes("x86_64")))
         subprocess.run([args.clang, "-O2", str(tracer_c), "-ldl", "-o", str(tracer_bin)], check=True)
 
         snap_json = tmp_p / "snap.json"
@@ -475,7 +460,7 @@ def main():
                 str(kat_path.resolve()),
                 str(args.tamper_offset),
                 hex(first_diff),
-                hex(funcs[linked_layout.SCHEMES[args.scheme]["entry"]][0]),
+                hex(funcs["sphincs_verify"][0]),
                 hex(funcs["memcpy"][0]),
                 hex(funcs["memset"][0]),
                 hex(rodata["rc"]),
@@ -494,33 +479,21 @@ def main():
         if snap["rax_exit"] != expected_rax:
             raise SystemExit(f"physical CPU returned rax={snap['rax_exit']}, expected {expected_rax}")
 
-        if args.scheme == "sphincs":
-            subprocess.run(
-                [
-                    sys.executable,
-                    str(run_dir / "elf_witness.py"),
-                    "--arch", "x86_64",
-                    "--elf", str(elf_path),
-                    "--snapshot", str(snap_json),
-                    "--emit-layout-json", str(layout_json),
-                ],
-                check=True,
-            )
-        else:
-            # The layout is the one `check-linked-elf-xmss-x64` found (`linked_layout.inspect_elf`), at the live
-            # load bias.
-            layout = linked_layout.layout_json("x86_64", funcs, rodata, got_slots, fn_sizes, snap["load_bias"])
-            if snap["live_rodata"] != layout["rodata"] or snap["live_got_addrs"] != layout["got_slots"]:
-                raise SystemExit("snapshot live rodata or GOT addresses disagree with the shifted ELF layout")
-            for sym in ("memcpy", "memset"):
-                if snap["live_got_vals"][sym] != layout["funcs"][sym]["vaddr"]:
-                    raise SystemExit(f"snapshot live GOT target for {sym} disagrees with the shifted ELF layout")
-            layout_json.write_text(json.dumps(layout))
+        subprocess.run(
+            [
+                sys.executable,
+                str(run_dir / "elf_witness.py"),
+                "--arch", "x86_64",
+                "--elf", str(elf_path),
+                "--snapshot", str(snap_json),
+                "--emit-layout-json", str(layout_json),
+            ],
+            check=True,
+        )
 
         subprocess.run(
             [
                 str(run_elf_bin),
-                "--scheme", args.scheme,
                 "--layout", str(layout_json),
                 "--snapshot", str(snap_json),
                 "--trace-bin", str(trace_bin),

@@ -12,13 +12,13 @@ public import Bridge.NativeRustcArm.Rodata.Names
 public import Bridge.NativeRustcArm.Code.Sphincs
 public import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify
 public import Bridge.NativeRustcArm.Code.Sphincs.SphincsVerify.Names
-public import Bridge.NativeRustcArm.Code.Common.Program
-public import Bridge.NativeRustcArm.Code.Common.Memcpy
-public import Bridge.NativeRustcArm.Code.Common.Memset
-public import Bridge.NativeRustcArm.Code.Common.KeccakF
-public import Bridge.NativeRustcArm.Code.Common.Update
-public import Bridge.NativeRustcArm.Code.Common.Finalize
-public import Bridge.NativeRustcArm.Code.Common.Hash
+public import Bridge.NativeRustcArm.Code.Lib.Program
+public import Bridge.NativeRustcArm.Code.Lib.Memcpy
+public import Bridge.NativeRustcArm.Code.Lib.Memset
+public import Bridge.NativeRustcArm.Code.Lib.KeccakF
+public import Bridge.NativeRustcArm.Code.Lib.Update
+public import Bridge.NativeRustcArm.Code.Lib.Finalize
+public import Bridge.NativeRustcArm.Code.Lib.Hash
 public import Bridge.NativeRustcArm.Code.Sphincs.WotsLeaf
 public import Bridge.NativeRustcArm.Code.Sphincs.TreeFold
 public import Bridge.NativeRustcArm.Wrapper.Code.Bool
@@ -51,7 +51,7 @@ abbrev frameSize : Nat := frameBytes.length
 /-- The bytes rustc's assembly holds at the Keccak round-constants label, in the shared functions'
 program. -/
 abbrev roundConstsBytes : List UInt8 :=
-  tableAt NativeRustcArm.roundConstantsLabel Common.rodata
+  tableAt NativeRustcArm.roundConstantsLabel Lib.rodata
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
@@ -85,8 +85,8 @@ def RetOutside [NativeRustcArm.Host] (m : MachineData) (Fs : List (List Directiv
 
 /-- The code that a call of `sphincs_verify` runs: its own and its eight callees'. -/
 abbrev verifyCodes : List (List Directive) :=
-  [Sphincs.SphincsVerify.code, Common.Memcpy.code, Common.Memset.code, Common.KeccakF.code,
-    Common.Update.code, Common.Finalize.code, Common.Hash.code, Sphincs.WotsLeaf.code,
+  [Sphincs.SphincsVerify.code, Lib.Memcpy.code, Lib.Memset.code, Lib.KeccakF.code,
+    Lib.Update.code, Lib.Finalize.code, Lib.Hash.code, Sphincs.WotsLeaf.code,
     Sphincs.TreeFold.code]
 
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify`. -/
@@ -94,12 +94,12 @@ def VerifyCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (_hpMemset : Placed Common.Memset.code kMemset)
-    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (_hpUpdate : Placed Common.Update.code kUpdate)
-    (_hpFinalize : Placed Common.Finalize.code kFinalize)
-    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Lib.Memset.code kMemset)
+    (_hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Lib.Update.code kUpdate)
+    (_hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (_hpHash : Placed Lib.Hash.code kHash)
     (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize)
@@ -132,12 +132,12 @@ def VerifyConfined : Prop :=
   ∀ [NativeRustcArm.Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (_hpMemset : Placed Common.Memset.code kMemset)
-    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (_hpUpdate : Placed Common.Update.code kUpdate)
-    (_hpFinalize : Placed Common.Finalize.code kFinalize)
-    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Lib.Memset.code kMemset)
+    (_hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Lib.Update.code kUpdate)
+    (_hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (_hpHash : Placed Lib.Hash.code kHash)
     (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize)
@@ -188,12 +188,12 @@ def WrapperBoolConfined : Prop :=
     {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpBool : Placed NativeRustcArm.Wrapper.Bool.code kBool)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (_hpMemset : Placed Common.Memset.code kMemset)
-    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (_hpUpdate : Placed Common.Update.code kUpdate)
-    (_hpFinalize : Placed Common.Finalize.code kFinalize)
-    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Lib.Memset.code kMemset)
+    (_hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Lib.Update.code kUpdate)
+    (_hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (_hpHash : Placed Lib.Hash.code kHash)
     (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -247,12 +247,12 @@ def WrapperCheckedValidConfined : Prop :=
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (_hpMemset : Placed Common.Memset.code kMemset)
-    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (_hpUpdate : Placed Common.Update.code kUpdate)
-    (_hpFinalize : Placed Common.Finalize.code kFinalize)
-    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Lib.Memset.code kMemset)
+    (_hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Lib.Update.code kUpdate)
+    (_hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (_hpHash : Placed Lib.Hash.code kHash)
     (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -289,12 +289,12 @@ def WrapperBoolCorrect : Prop :=
     {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpBool : Placed NativeRustcArm.Wrapper.Bool.code kBool)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (_hpMemset : Placed Common.Memset.code kMemset)
-    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (_hpUpdate : Placed Common.Update.code kUpdate)
-    (_hpFinalize : Placed Common.Finalize.code kFinalize)
-    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Lib.Memset.code kMemset)
+    (_hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Lib.Update.code kUpdate)
+    (_hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (_hpHash : Placed Lib.Hash.code kHash)
     (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
@@ -339,12 +339,12 @@ def WrapperCheckedValidCorrect : Prop :=
     {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (_hpMemset : Placed Common.Memset.code kMemset)
-    (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (_hpUpdate : Placed Common.Update.code kUpdate)
-    (_hpFinalize : Placed Common.Finalize.code kFinalize)
-    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (_hpMemset : Placed Lib.Memset.code kMemset)
+    (_hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (_hpUpdate : Placed Lib.Update.code kUpdate)
+    (_hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (_hpHash : Placed Lib.Hash.code kHash)
     (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)

@@ -1,7 +1,7 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
-public import Bridge.NativeRustcX64.Code.Common.Memset.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memset.Names
 
 public import NativeRustcX64.Hasher.FinalizeInv
 
@@ -17,7 +17,7 @@ From the entry, the prologue (`b0`) pushes the callee-saved registers (the frame
 
 namespace NativeRustcX64.Hasher.Finalize
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Finalize
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Finalize
 
 @[expose] public section
 
@@ -132,12 +132,12 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the copies to the frame.** -/
 theorem stage2_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost) {m0 : MachineData}
+    (hmemcpy : Spec (Labels.label NativeRustcX64.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hmemset : Spec (Labels.label NativeRustcX64.Lib.Memset.entryLabel) MemsetPre MemsetPost) {m0 : MachineData}
     (hpre : FinalizePre m0) :
     Eventually (step1 Host.exe)
-      (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Finalize.b5Offset) ∧ ∃ m1, Pro m0 m1 ∧ Stage2 m0 m1 st.data)
-      ⟨m0, Host.addrOf (k + NativeRustcX64.Common.Finalize.b0Offset)⟩ := by
+      (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Lib.Finalize.b5Offset) ∧ ∃ m1, Pro m0 m1 ∧ Stage2 m0 m1 st.data)
+      ⟨m0, Host.addrOf (k + NativeRustcX64.Lib.Finalize.b0Offset)⟩ := by
   have g := geo_of hpre
   have hs := g.s
   have hs8 := g.s8
@@ -152,7 +152,7 @@ theorem stage2_spec (hp : Placed code k)
     fun o ho => toNat_add_ofNat' (by have := g.h; omega)
   -- The prologue.
   let env0 := Env.ofMachine m0 (gotRegions m0 "memcpy") (fun _ => 0)
-    (Host.addrOf (k + NativeRustcX64.Common.Finalize.b0Offset + b0.length)).toBitVec
+    (Host.addrOf (k + NativeRustcX64.Lib.Finalize.b0Offset + b0.length)).toBitVec
   have hwf0 : env0.WF := wf_got hpre (fun _ h => h) (by simp)
   have hbF0 : env0.base 0 = frAt m0 := rfl
   have hknown0 : ∀ w ∈ knownGot "memcpy", ∀ i < w.n,
@@ -165,7 +165,7 @@ theorem stage2_spec (hp : Placed code k)
       (got_of hpre).byte (l := "memcpy") (by simp) hi
   have hm0base := match_ofMachine (m := m0) (regions := gotRegions m0 "memcpy")
     (vars := fun _ => 0)
-    (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b0Offset + b0.length)).toBitVec)
+    (ret := (Host.addrOf (k + NativeRustcX64.Lib.Finalize.b0Offset + b0.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 384)])
     (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)])
     ⟨rfl, rfl, rfl, trivial⟩
@@ -266,10 +266,10 @@ theorem stage2_spec (hp : Placed code k)
     exact hatom .r14 .rsi (by simp)
   -- `b1`, `b2`, `b3`.
   obtain ⟨d2, pc2⟩ := st2
-  have hpc2' : pc2 = Host.addrOf (k + NativeRustcX64.Common.Finalize.b1Offset) := by rw [show pc2 = _ from hpc2]; rfl
+  have hpc2' : pc2 = Host.addrOf (k + NativeRustcX64.Lib.Finalize.b1Offset) := by rw [show pc2 = _ from hpc2]; rfl
   subst hpc2'
   let env2 := Env.ofMachine d2 (gotRegions m0 "memset") (fun _ => 0)
-    (Host.addrOf (k + NativeRustcX64.Common.Finalize.b3Offset + b3.length)).toBitVec
+    (Host.addrOf (k + NativeRustcX64.Lib.Finalize.b3Offset + b3.length)).toBitVec
   have hwf2 : env2.WF := wf_got hpre hfr2.kept (by simp)
   have hbF : env2.base 0 = frAt m0 := rfl
   have hbH : env2.base 1 = hAt m0 := rfl
@@ -281,7 +281,7 @@ theorem stage2_spec (hp : Placed code k)
     rw [got_same hpre hfr2 h01 (l := "memset") (by simp) hi]
     exact (got_of hpre).byte (l := "memset") (by simp) hi
   have hm2base := match_ofMachine (m := d2) (regions := gotRegions m0 "memset")
-    (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b3Offset + b3.length)).toBitVec)
+    (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Lib.Finalize.b3Offset + b3.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]) (labels := [])
     (bounds := []) (aliases := [(.gotSlot "memset", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
     ⟨by simp only [Sym.eval]; exact hfr2.rsp,
@@ -301,12 +301,12 @@ theorem stage2_spec (hp : Placed code k)
     bufLen_ofBytes (length_hbytes m0)
   refine exec_then (hb1 hp) run_b1 hwf2 (fun _ h => nomatch h) hm2 fun st3 hm3 hpc3 => ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hload] at hpc3
-  simp only [Nat.add_assoc, NativeRustcX64.Common.Finalize.b1_next] at hpc3
+  simp only [Nat.add_assoc, NativeRustcX64.Lib.Finalize.b1_next] at hpc3
   rw [ite_neg' (by simp [BitVec.ult, hLv]; omega)] at hpc3
   refine exec_at (hb2 hp) (exec_after run_b1 run_b2) hwf2 (fun _ h => nomatch h) hpc3 hm3
     fun st4 hm4 hpc4 => ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hload] at hpc4
-  simp only [Nat.add_assoc, NativeRustcX64.Common.Finalize.b2_next] at hpc4
+  simp only [Nat.add_assoc, NativeRustcX64.Lib.Finalize.b2_next] at hpc4
   rw [ite_neg' (by
     simp only [beq_iff_eq]
     intro h
@@ -369,10 +369,10 @@ theorem stage2_spec (hp : Placed code k)
     unfold reg; rw [hsaved6.1 .r15 rfl]; exact hr15
   -- `b4`, and the second `memcpy`: the buffered bytes.
   obtain ⟨d6, pc6⟩ := st6
-  have hpc6' : pc6 = Host.addrOf (k + NativeRustcX64.Common.Finalize.b4Offset) := by rw [show pc6 = _ from hpc6]; rfl
+  have hpc6' : pc6 = Host.addrOf (k + NativeRustcX64.Lib.Finalize.b4Offset) := by rw [show pc6 = _ from hpc6]; rfl
   subst hpc6'
   let env6 := Env.ofMachine d6 (gotRegions m0 "memcpy") (fun _ => 0)
-    (Host.addrOf (k + NativeRustcX64.Common.Finalize.b4Offset + b4.length)).toBitVec
+    (Host.addrOf (k + NativeRustcX64.Lib.Finalize.b4Offset + b4.length)).toBitVec
   have hwf6 : env6.WF := wf_got hpre hfr6.kept (by simp)
   have hbF6 : env6.base 0 = frAt m0 := rfl
   have hbH6 : env6.base 1 = hAt m0 := rfl
@@ -384,7 +384,7 @@ theorem stage2_spec (hp : Placed code k)
     rw [got_same hpre hfr6 h01 (l := "memcpy") (by simp) hi]
     exact (got_of hpre).byte (l := "memcpy") (by simp) hi
   have hm6base := match_ofMachine (m := d6) (regions := gotRegions m0 "memcpy")
-    (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b4Offset + b4.length)).toBitVec)
+    (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Lib.Finalize.b4Offset + b4.length)).toBitVec)
     (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r14, .ptr 1 200)])
     (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
     ⟨by simp only [Sym.eval]; exact hfr6.rsp,

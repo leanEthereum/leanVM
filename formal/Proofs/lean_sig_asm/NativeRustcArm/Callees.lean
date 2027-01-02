@@ -22,12 +22,12 @@ namespace NativeRustcArm
 
 /-- **The shared functions' contracts**, each at its entry. -/
 def Callees [NativeRustcArm.Host] : Prop :=
-  Spec (label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
-    Spec (label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
-    Spec (label NativeRustcArm.Common.Update.entryLabel) UpdatePre UpdatePost ∧
-    Spec (label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    Spec (label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
-    Spec (label NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost
+  Spec (label NativeRustcArm.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
+    Spec (label NativeRustcArm.Lib.Memset.entryLabel) MemsetPre MemsetPost ∧
+    Spec (label NativeRustcArm.Lib.Update.entryLabel) UpdatePre UpdatePost ∧
+    Spec (label NativeRustcArm.Lib.Finalize.entryLabel) FinalizePre FinalizePost ∧
+    Spec (label NativeRustcArm.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
+    Spec (label NativeRustcArm.Lib.Hash.entryLabel) HashPre HashPost
 
 end
 
@@ -36,12 +36,12 @@ public section
 /-- **The shared functions meet their contracts** wherever they are placed. -/
 theorem callees [NativeRustcArm.Host]
     {kMemcpy kMemset kKeccakF kUpdate kFinalize kHash : Nat}
-    (hpMemcpy : Placed Common.Memcpy.code kMemcpy)
-    (hpMemset : Placed Common.Memset.code kMemset)
-    (hpKeccakF : Placed Common.KeccakF.code kKeccakF)
-    (hpUpdate : Placed Common.Update.code kUpdate)
-    (hpFinalize : Placed Common.Finalize.code kFinalize)
-    (hpHash : Placed Common.Hash.code kHash) : Callees :=
+    (hpMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    (hpMemset : Placed Lib.Memset.code kMemset)
+    (hpKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    (hpUpdate : Placed Lib.Update.code kUpdate)
+    (hpFinalize : Placed Lib.Finalize.code kFinalize)
+    (hpHash : Placed Lib.Hash.code kHash) : Callees :=
   have hmemcpy := Mem.Memcpy.memcpy_spec hpMemcpy
   have hmemset := Mem.Memset.memset_spec hpMemset
   have hkf := keccakF_spec hpKeccakF

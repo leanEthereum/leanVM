@@ -610,7 +610,7 @@ module
 def pkSize : Nat := 32
 EOF
 echo "module" > "$TMP/co_repo/formal/Bridge/Elf/ReadRegions.lean"
-echo "0000  signatures-x86_64.s" > "$TMP/co_repo/formal/Bridge/rustc/SHA256SUMS"
+echo "0000  sphincs-x86_64.s" > "$TMP/co_repo/formal/Bridge/rustc/SHA256SUMS"
 stmt_x64 "$TMP/co_repo/formal" <<'EOF'
 module
 public import Spec.LeanSphincs

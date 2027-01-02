@@ -370,48 +370,19 @@ def checkLinkedElfArm (spec : ArmElfSpec) (elfBytes : ByteArray)
   verifyArmElf spec elfBytes lay allowAdrpRelax
   pure lay
 
-/-- Whether the words at `va` are the wrapper of another scheme: they decode to a program of
-`others`, with its own branch targets (strict or with relaxed `adrp` pairs), that makes at least
-one call (`bl`), and every call reaches `verifier`. A wrapper is a few instructions around one
-call, so one scheme's wrapper (`xmss_verify_bool` beside `sphincs_verify_bool`) can match the
-other's program word for word and differ only in its callee. Words that cannot be read back or
-scanned are no wrapper. -/
-def armIsOtherWrapper (elf : File) (others : List Program) (verifier : Nat) (va : Nat) : Bool :=
-  others.any fun oprog =>
-    match elf.vaddrToSlice va (countArmInstrs oprog * 4) with
-    | none => false
-    | some slice =>
-      let labels := armProgramLabels va oprog
-      match matchArmProgram slice va oprog (fun l => (labels.find? (fun p => p.1 == l)).map (·.2))
-          (fun _ => true) true with
-      | .error _ => false
-      | .ok () =>
-        match scanArmRefs slice va oprog (allowAdrpRelax := true) with
-        | .error _ => false
-        | .ok (calls, _) => !calls.isEmpty && calls.all (·.2 == verifier)
-
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
-copies. A copy does not count when it is the wrapper of another scheme: `otherVerifier` is the
-address of that scheme's verifier in `elf`, from a check of the whole file against that scheme's
-specification (`checkLinkedElfArm`), and `others` are that scheme's wrappers (`armIsOtherWrapper`).
-Without `otherVerifier` every copy counts, and so does every copy that calls anything else,
-whatever it calls. It counts strict copies and relaxed ones (`armFuncCopies` with `allowAdrpRelax`,
-at every 4-byte-aligned address of every executable segment, writable ones included): words that
-decode to the instructions of the function, any target for its calls to other functions, or to the
-same with `adrp xN; add xN, xN, :lo12:` pairs rewritten to `nop; adr xN`. Applied to the entry
-points a binding calls: a second copy of one is code that `verifyArmElf` checks against nothing, so
-a caller could reach it in place of the checked one. A callee needs no such check, as the checked
-entry points call the checked callee addresses; rustc can also emit a callee such as `keccak_f`
-again for unrelated Rust code. -/
-def armDuplicateCopies (fns : List (String × Program)) (elf : File) (others : List Program := [])
-    (otherVerifier : Option Nat := none) : List (String × List Nat) :=
+copies. It counts strict copies and relaxed ones (`armFuncCopies` with `allowAdrpRelax`, at every
+4-byte-aligned address of every executable segment, writable ones included): words that decode to
+the instructions of the function, any target for its calls to other functions, or to the same with
+`adrp xN; add xN, xN, :lo12:` pairs rewritten to `nop; adr xN`. Applied to the entry points a
+binding calls: a second copy of one is code that `verifyArmElf` checks against nothing, so a caller
+could reach it in place of the checked one. A callee needs no such check, as the checked entry
+points call the checked callee addresses; rustc can also emit a callee such as `keccak_f` again for
+unrelated Rust code. -/
+def armDuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
-    let copies := armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true)
-    let counted := match otherVerifier with
-      | none => copies
-      | some verifier => copies.filter (! armIsOtherWrapper elf others verifier ·)
-    match counted with
-    | _ :: _ :: _ => some (name, counted)
+    match armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true) with
+    | copies@(_ :: _ :: _) => some (name, copies)
     | _ => none
 
 /-- How many instructions `armCallersOf` looks ahead from `adrp` to `ldr`, and from `ldr` to `blr`. -/
@@ -484,13 +455,6 @@ theorem verifyArmElf_structuralOk {spec : ArmElfSpec} {elfBytes : ByteArray} {la
   cases hs : lay.structuralOk spec with
   | true => rfl
   | false => simp [hs] at hok
-
-theorem verifyArmElf_bytes {spec : ArmElfSpec} {elfBytes : ByteArray} {lay : ArmElfLayout}
-    (hok : verifyArmElf spec elfBytes lay = .ok ()) :
-    verifyArmElfBytes spec elfBytes lay = .ok () := by
-  unfold verifyArmElf at hok
-  rw [verifyArmElf_structuralOk hok] at hok
-  simpa using hok
 
 /-- Construct a valid `NativeRustcArm.Host` from any structurally certified AArch64 layout. -/
 @[instance_reducible]

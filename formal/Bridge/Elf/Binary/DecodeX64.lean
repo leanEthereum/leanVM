@@ -761,36 +761,6 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
       else false
     | _, _ => false
 
-/-- Pass 1 over a linked x86-64 function slice: decode instruction boundaries to compute the exact
-per-instruction byte-size list (`List Nat`) and all internal label addresses (`List (Label × Nat)`).
-This pass does not resolve symbolic targets yet; Pass 2 (`matchX64Program`) checks every decoded
-instruction and target against the complete cross-section label and GOT tables. -/
-def scanX64Layout (bytes : ByteArray) (vaddr : Nat) (prog : Program) :
-    Except String (List Nat × List (Label × Nat)) := do
-  let rec go (off : Nat) (sizesRev : List Nat) (labelsRev : List (Label × Nat)) :
-      Program → Except String (List Nat × List (Label × Nat))
-    | [] =>
-      if off == bytes.size then pure (sizesRev.reverse, labelsRev.reverse)
-      else throw s!"x86-64 trailing bytes at {hexNat (vaddr + off)} ({bytes.size - off} remaining)"
-    | .label l :: ds => go off sizesRev ((l, vaddr + off) :: labelsRev) ds
-    | .instr (.regular _ _ (.nopalign align _)) :: ds => do
-      if align == 0 then throw "zero nopalign alignment"
-      let curPc := vaddr + off
-      let padLen := (align - (curPc % align)) % align
-      -- `SectionLayout.instrSize_pos` requires every `.instr` directive to have size >= 1;
-      -- rejecting `padLen == 0` prevents silent address desynchronization in `x64CodeSectionLayout`.
-      if padLen == 0 then
-        throw s!"zero-length nopalign at {hexNat curPc} (align {align}); SectionLayout requires size > 0"
-      if !checkNopPadding bytes off padLen then
-        throw s!"invalid NOP padding for .align {align} at {hexNat curPc} ({padLen} bytes)"
-      go (off + padLen) (padLen :: sizesRev) labelsRev ds
-    | .instr _ :: ds => do
-      let (_, len) ← decodeX64Instr bytes off (vaddr + off)
-      if len == 0 then throw s!"zero-length decoded x86-64 instruction at {hexNat (vaddr + off)}"
-      go (off + len) (len :: sizesRev) labelsRev ds
-    | _ :: _ => throw s!"unexpected data directive in x86-64 code section at {hexNat (vaddr + off)}"
-  go 0 [] [] prog
-
 /-- Pass 2 over a linked x86-64 function slice: decode every instruction and verify exact 1-to-1
 correspondence with `prog` under complete label and GOT slot tables, returning the verified
 per-instruction byte-size list. -/

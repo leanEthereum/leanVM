@@ -25,7 +25,7 @@ theorem Run.memsetCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} {S' : SState}
-    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Common.Memset.entryLabel))
+    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Lib.Memset.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.lit 0))
@@ -53,7 +53,7 @@ theorem Run.memcpyCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} {S' : SState}
-    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
+    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Lib.Memcpy.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
@@ -81,7 +81,7 @@ theorem Run.updateCallR (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} {S' : SState}
-    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Common.Update.entryLabel))
+    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Lib.Update.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : ∀ m₁, Match (r.env m) S' m₁ → Run.RegIs m₁ .X1 (r.off b))
@@ -112,7 +112,7 @@ theorem Run.updateCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} {S' : SState}
-    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Common.Update.entryLabel))
+    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Lib.Update.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a b n : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (h1 : S'.reg .X1 = some (.ptr 0 b))
@@ -131,7 +131,7 @@ theorem Run.finalizeCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k)
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} {S' : SState}
-    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Common.Finalize.entryLabel))
+    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Lib.Finalize.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {o a : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 o)) (h1 : S'.reg .X1 = some (.ptr 0 a))
@@ -157,7 +157,7 @@ theorem Run.keccakFCallG (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) 
     (hc : Callees) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} {S' : SState}
-    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Common.KeccakF.entryLabel))
+    (hx : exec ds (fS k bs ws) = some (S', .call NativeRustcArm.Lib.KeccakF.entryLabel))
     (hok : keepOK S' = true) {m : MachineData} (hK : Keep r m) (hk : KnownOK r m k)
     (hbs : r.BoundOK m bs) (hws : r.LitOK m ws) {a : Nat}
     (h0 : S'.reg .X0 = some (.ptr 0 a)) (ha : Scratch a 200) {R : MachineState → Prop}

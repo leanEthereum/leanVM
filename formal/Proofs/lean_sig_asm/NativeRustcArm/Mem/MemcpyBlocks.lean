@@ -2,13 +2,13 @@ module
 
 public import NativeRustcArm.Mem.Common
 meta import NativeRustcArm.Mem.Common
-public import Bridge.NativeRustcArm.Code.Common.Memcpy
-meta import Bridge.NativeRustcArm.Code.Common.Memcpy
+public import Bridge.NativeRustcArm.Code.Lib.Memcpy
+meta import Bridge.NativeRustcArm.Code.Lib.Memcpy
 
 /-!
 # `memcpy`'s blocks, run by the symbolic executor
 
-Each block of `NativeRustcArm.Common.Memcpy` from the symbolic state its proof starts it in: the
+Each block of `NativeRustcArm.Lib.Memcpy` from the symbolic state its proof starts it in: the
 blocks without memory accesses from `init [] .sp`; the word loop's body with the 8 bytes it reads
 (at `x1 + x8`) and writes (at `x0 + x8`) as regions reached by aliases; the byte loop's body with the
 byte it reads (at `x1`) and writes (at `x8`) as regions.
@@ -16,7 +16,7 @@ byte it reads (at `x1`) and writes (at `x8`) as regions.
 
 namespace NativeRustcArm.Mem.Memcpy
 
-open NativeRustcArm.Sym NativeRustcArm.Mem NativeRustcArm.Common.Memcpy
+open NativeRustcArm.Sym NativeRustcArm.Mem NativeRustcArm.Lib.Memcpy
 
 @[expose] public section
 

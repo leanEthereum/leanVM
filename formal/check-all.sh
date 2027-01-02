@@ -324,7 +324,7 @@ common() {
     LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE
 }
 
-# The machine-code proofs of the functions that the signature verifiers share and of the leanSPHINCS verifier: their
+# The machine-code proofs of the leanSPHINCS verifier and of the functions it calls: their
 # statements, the ELF host and layout and the ingested assembly (`Bridge`), the ELF and ingestion proofs (`elf`) and the
 # proofs over the pinned assembly (`lean_sig_asm`), each its own workspace outside lean_vm's, so built and asked for
 # their axioms there, as `.github/workflows/sig-asm-proofs.yml` does. Every module of
@@ -352,7 +352,7 @@ modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' 
 # directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
-  build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|VmAsm|Elf|RustcIngest|Native)'
+  build Bridge '\.\./Bridge/(SphincsAsm|VmAsm|Elf|RustcIngest|Native)'
 }
 elf() {
   local axioms_in=""
@@ -393,44 +393,33 @@ lean_sig_asm() {
   assembly
   cache_get Proofs/lean_sig_asm
   if wants elf; then build Proofs/elf '(Elf|RustcIngest)'; fi
-  build Proofs/lean_sig_asm '(SphincsAsm|XmssAsm|Native)'
+  build Proofs/lean_sig_asm '(SphincsAsm|Native)'
   step "lean_sig_asm: the linked-ELF witnesses and the executables' roots"
   python3 -I lake-build.py Proofs/lean_sig_asm SphincsAsmWitness $(sed -n 's/^root = "\(.*\)"$/+\1/p' Proofs/lean_sig_asm/lakefile.toml)
-  step "lean_sig_asm: leanXMSS's linked-ELF statement is not vacuous on a linked ELF's layout (XmssAsmWitness)"
-  python3 -I lake-build.py Proofs/lean_sig_asm XmssAsmWitness || fail "lean_sig_asm: leanXMSS's non-vacuity witness"
-  step "lean_sig_asm: leanXMSS's byte model and statement on its known answers (check-xmss-bytes-kat)"
-  (cd Proofs/lean_sig_asm && lake build check-xmss-bytes-kat && capped .lake/build/bin/check-xmss-bytes-kat ../../../crates) ||
-    fail "lean_sig_asm: leanXMSS's known answers"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
   step "lean_sig_asm: the ingestion wrappers and the assembly's faithfulness"
   Proofs/lean_sig_asm/ingest/wrappers.sh --check || fail "lean_sig_asm: a generated wrapper is stale (wrappers.sh)"
   Proofs/lean_sig_asm/ingest/faithful.sh || fail "lean_sig_asm: an ingested program is not rustc's (faithful.sh)"
-  step "lean_sig_asm: the leanXMSS gates fail on a real change (test-gates-mutation-xmss.sh)"
-  Proofs/lean_sig_asm/run/test-gates-mutation-xmss.sh >&2 || fail "lean_sig_asm: a leanXMSS gate accepts a mutant"
-  step "lean_sig_asm: leanXMSS on a linked ELF of the pinned assembly (xmss-check.sh)"
-  Proofs/lean_sig_asm/run/xmss-check.sh >&2 || fail "lean_sig_asm: leanXMSS's linked-ELF checks"
   if wants elf; then elf_checks; fi
   axioms Proofs/lean_sig_asm "NativeRustcX64 $(modules_in Proofs/lean_sig_asm Arm Native NativeRustc NativeRustcX64) $(modules_in . Arm Bridge/Native Bridge/NativeRustcX64)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcX64.*' 'Bridge.Native.*' 'Bridge.NativeRustcX64.*' \
-    NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
+    NativeRustcX64.callees NativeRustcX64.Lib.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
     NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
     NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
-    NativeRustcX64.Hasher.Hash.hash_spec NativeRustcX64.Common.Hash.code_noZmmsDf \
-    NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
-    NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
-    NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
+    NativeRustcX64.Hasher.Hash.hash_spec NativeRustcX64.Lib.Hash.code_noZmmsDf \
+    NativeRustcX64.Lib.Memcpy.code_noZmmsDf NativeRustcX64.Lib.Memset.code_noZmmsDf \
+    NativeRustcX64.Lib.KeccakF.code_noZmmsDf NativeRustcX64.Lib.Update.code_noZmmsDf \
+    NativeRustcX64.Lib.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
     NativeRustcX64.Placed.toStripZmmsDf NativeRustcX64.Spec.keepZmmsDf NativeRustcX64.callees_stripZmmsDf \
-    NativeRustcX64.callees_keepZmmsDf \
-    NativeRustcX64.XmssVerifier.verify_correct NativeRustcX64.XmssVerifier.verify_confined
+    NativeRustcX64.callees_keepZmmsDf
   axioms Proofs/lean_sig_asm "NativeRustcArm $(modules_in Proofs/lean_sig_asm X64 Native NativeRustc NativeRustcArm) $(modules_in . X64 Bridge/Native Bridge/NativeRustcArm)" \
     'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' 'Bridge.Native.*' 'Bridge.NativeRustcArm.*' \
-    NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
+    NativeRustcArm.callees NativeRustcArm.Lib.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
     NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
     NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
-    NativeRustcArm.Hasher.Hash.hash_spec \
-    NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
+    NativeRustcArm.Hasher.Hash.hash_spec
   axioms Proofs/lean_sig_asm SphincsAsm.X64 SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
     SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct \
     NativeRustcX64.SphincsVerifier.verify_confined
@@ -439,10 +428,6 @@ lean_sig_asm() {
     NativeRustcArm.SphincsVerifier.verify_confined
   axioms Proofs/lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
   axioms Proofs/lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
-  axioms Proofs/lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold XmssAsm.X64.linkedElfVerifyConfined
-  axioms Proofs/lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
-  axioms Proofs/lean_sig_asm XmssAsm.Witness.X64 XmssAsm.Witness.X64.hypotheses_hold_together
-  axioms Proofs/lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   fast_check Proofs/lean_sig_asm
   if wants elf; then replay Bridge Proofs/elf Proofs/lean_sig_asm; else replay Bridge Proofs/lean_sig_asm; fi
 }

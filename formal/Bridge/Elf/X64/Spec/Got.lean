@@ -51,17 +51,6 @@ theorem GotAt.areas [Labels] {m : MachineData} {n : Nat}
   obtain ⟨hb, hn, hs, harea⟩ := h.1 l hl
   exact ⟨hb, hn, hs, fun a hmem => harea a (ha a hmem)⟩
 
-/-- A callee's frame preserves all GOT bytes when none of its writes can reach a slot. -/
-theorem GotAt.bytes_sameOutside [Labels] {m m' : MachineData} {n : Nat}
-    {areas : List (BitVec 64 × Nat)} {symbols : List Label} {writes : BitVec 64 → Prop}
-    (h : GotAt m n areas symbols) (hsame : SameOutside m.dmem m'.dmem writes)
-    (hapart : ∀ l ∈ symbols, ∀ i < 8, ¬writes (gotAddr l + BitVec.ofNat 64 i)) :
-    ∀ l ∈ symbols,
-      BytesAt m'.dmem (gotAddr l) (Int.toBytes 8 (Labels.label l).toBitVec.toInt) := by
-  intro l hl i hi
-  rw [hsame _ (hapart l hl i (by simpa only [Int.toBytes_length] using hi))]
-  exact (h.1 l hl).1 i hi
-
 /-- Moving to another state preserves the GOT when its bytes and protected geometry agree. -/
 theorem GotAt.transport [Labels] {m m' : MachineData} {n n' : Nat}
     {areas areas' : List (BitVec 64 × Nat)} {symbols : List Label}

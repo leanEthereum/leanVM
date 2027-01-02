@@ -13,7 +13,7 @@ state and the final block (`Stage4`, `stage4_spec`).
 
 namespace NativeRustcArm.Hasher.Finalize
 
-open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Common.Finalize NativeRustcArm
+open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Lib.Finalize NativeRustcArm
 
 @[expose] public section
 
@@ -53,8 +53,8 @@ variable [Host] {k : Nat}
 /-- **`PAD_FIRST`.** -/
 theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : FinalizePre m0)
     (hs2 : Stage2 m0 m1 m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + (NativeRustcArm.Common.Finalize.b4Offset + b4a.length)) ∧ Stage3 m0 m1 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcArm.Common.Finalize.b4Offset)⟩ := by
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + (NativeRustcArm.Lib.Finalize.b4Offset + b4a.length)) ∧ Stage3 m0 m1 st.data)
+      ⟨m, Host.addrOf (k + NativeRustcArm.Lib.Finalize.b4Offset)⟩ := by
   have g := geo_of hpre
   have hf := frAt_toNat g
   have hs := g.s

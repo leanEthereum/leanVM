@@ -84,7 +84,7 @@ theorem Run.pcall (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
 theorem Run.pmemcpy (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (hc : Callees) {rs : List (BitVec 64 × Nat)} {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
-    {S₀ S' : SState} (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Memcpy.entryLabel))
+    {S₀ S' : SState} (hx : exec ds S₀ = some (S', .call NativeRustcArm.Lib.Memcpy.entryLabel))
     {m : MachineData} (hF : r.Frame m) (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m)
     (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : frameWrites S' = true) {a b n : Nat}
@@ -116,7 +116,7 @@ theorem Run.pmemcpy (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre
 theorem Run.pmemset (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     (hc : Callees) {rs : List (BitVec 64 × Nat)} {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt Sphincs.SphincsVerify.code j) (hj : j + ds.length = j')
-    {S₀ S' : SState} (hx : exec ds S₀ = some (S', .call NativeRustcArm.Common.Memset.entryLabel))
+    {S₀ S' : SState} (hx : exec ds S₀ = some (S', .call NativeRustcArm.Lib.Memset.entryLabel))
     {m : MachineData} (hF : r.Frame m) (hwf : (r.envG m rs).WF) (hm : Match (r.envG m rs) S₀ m)
     (hsp : S'.sp = .ptr 0 0) (hx29 : S'.reg .X29 = some (.ptr 0 16864))
     (hfw : frameWrites S' = true) {a n : Nat}

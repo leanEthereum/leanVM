@@ -14,7 +14,7 @@ public import Elf.X64.Frame
 `Callees`: the contracts of `memcpy`, `memset`, `Hasher::update`, `Hasher::finalize`, `keccak_f`
 and `keccak256::hash`, each at its entry. `callees`: the six functions meet them wherever they are
 placed, from their `Placed` facts alone; it supplies the contracts that `update_spec`,
-`finalize_spec` and `hash_spec` take as hypotheses. `Common.<Fn>.code_noZmmsDf`: no shared function writes the vector registers or the
+`finalize_spec` and `hash_spec` take as hypotheses. `Lib.<Fn>.code_noZmmsDf`: no library function writes the vector registers or the
 direction flag, which `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) reads.
 
 `callees_stripZmmsDf`: the same contracts in `stripZmmsDfHost h`, from the `Placed` facts in `h`, for
@@ -29,12 +29,12 @@ namespace NativeRustcX64
 
 /-- **The shared functions' contracts**, each at its entry. -/
 def Callees [Host] : Prop :=
-  Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
-    Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost ∧
-    Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre UpdatePost ∧
-    Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost ∧
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
-    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre HashPost
+  Spec (label NativeRustcX64.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost ∧
+    Spec (label NativeRustcX64.Lib.Memset.entryLabel) MemsetPre MemsetPost ∧
+    Spec (label NativeRustcX64.Lib.Update.entryLabel) UpdatePre UpdatePost ∧
+    Spec (label NativeRustcX64.Lib.Finalize.entryLabel) FinalizePre FinalizePost ∧
+    Spec (label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost ∧
+    Spec (label NativeRustcX64.Lib.Hash.entryLabel) HashPre HashPost
 
 /-- `Q`, and the vector registers (`zmms`) and the direction flag (`df`) unchanged. -/
 def KeepsZmmsDf (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
@@ -42,13 +42,13 @@ def KeepsZmmsDf (Q : MachineData → MachineData → Prop) (m m' : MachineData) 
 
 /-- **The shared functions' contracts, keeping `zmms` and `df`**, each at its entry. -/
 def CalleesKeepZmmsDf [Host] : Prop :=
-  Spec (label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre (KeepsZmmsDf MemcpyPost) ∧
-    Spec (label NativeRustcX64.Common.Memset.entryLabel) MemsetPre (KeepsZmmsDf MemsetPost) ∧
-    Spec (label NativeRustcX64.Common.Update.entryLabel) UpdatePre (KeepsZmmsDf UpdatePost) ∧
-    Spec (label NativeRustcX64.Common.Finalize.entryLabel) FinalizePre
+  Spec (label NativeRustcX64.Lib.Memcpy.entryLabel) MemcpyPre (KeepsZmmsDf MemcpyPost) ∧
+    Spec (label NativeRustcX64.Lib.Memset.entryLabel) MemsetPre (KeepsZmmsDf MemsetPost) ∧
+    Spec (label NativeRustcX64.Lib.Update.entryLabel) UpdatePre (KeepsZmmsDf UpdatePost) ∧
+    Spec (label NativeRustcX64.Lib.Finalize.entryLabel) FinalizePre
       (KeepsZmmsDf FinalizePost) ∧
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre (KeepsZmmsDf KeccakFPost) ∧
-    Spec (label NativeRustcX64.Common.Hash.entryLabel) HashPre (KeepsZmmsDf HashPost)
+    Spec (label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre (KeepsZmmsDf KeccakFPost) ∧
+    Spec (label NativeRustcX64.Lib.Hash.entryLabel) HashPre (KeepsZmmsDf HashPost)
 
 end
 
@@ -56,12 +56,12 @@ public section
 
 /-- **The shared functions meet their contracts** wherever they are placed. -/
 theorem callees [Host]
-    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
-    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
-    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    {kHash : Nat} (hHash : Placed Common.Hash.code kHash) :
+    {kMemcpy : Nat} (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Lib.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Lib.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Lib.Finalize.code kFinalize)
+    {kHash : Nat} (hHash : Placed Lib.Hash.code kHash) :
     Callees :=
   have hmemcpy := Mem.Memcpy.memcpy_spec hMemcpy
   have hmemset := Mem.Memset.memset_spec hMemset
@@ -73,17 +73,17 @@ theorem callees [Host]
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-theorem Common.Memcpy.code_noZmmsDf : Common.Memcpy.code.all noZmmsDf = true := by decide +kernel
+theorem Lib.Memcpy.code_noZmmsDf : Lib.Memcpy.code.all noZmmsDf = true := by decide +kernel
 
-theorem Common.Memset.code_noZmmsDf : Common.Memset.code.all noZmmsDf = true := by decide +kernel
+theorem Lib.Memset.code_noZmmsDf : Lib.Memset.code.all noZmmsDf = true := by decide +kernel
 
-theorem Common.KeccakF.code_noZmmsDf : Common.KeccakF.code.all noZmmsDf = true := by decide +kernel
+theorem Lib.KeccakF.code_noZmmsDf : Lib.KeccakF.code.all noZmmsDf = true := by decide +kernel
 
-theorem Common.Update.code_noZmmsDf : Common.Update.code.all noZmmsDf = true := by decide +kernel
+theorem Lib.Update.code_noZmmsDf : Lib.Update.code.all noZmmsDf = true := by decide +kernel
 
-theorem Common.Finalize.code_noZmmsDf : Common.Finalize.code.all noZmmsDf = true := by decide +kernel
+theorem Lib.Finalize.code_noZmmsDf : Lib.Finalize.code.all noZmmsDf = true := by decide +kernel
 
-theorem Common.Hash.code_noZmmsDf : Common.Hash.code.all noZmmsDf = true := by decide +kernel
+theorem Lib.Hash.code_noZmmsDf : Lib.Hash.code.all noZmmsDf = true := by decide +kernel
 
 /-- **A contract proved without AVX, `cld` and `std` keeps `zmms` and `df`**: a contract that
 holds in `stripZmmsDfHost h` holds in `h`, with the vector registers and the direction flag
@@ -97,29 +97,29 @@ theorem Spec.keepZmmsDf [h : Host] {entry : Int64} {P : MachineData → Prop}
 /-- **The shared functions meet their contracts in `stripZmmsDfHost h`**, from their `Placed`
 facts in `h`: none of them holds an AVX, `cld` or `std` instruction (`code_noZmmsDf`). -/
 theorem callees_stripZmmsDf [h : Host]
-    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
-    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
-    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    {kHash : Nat} (hHash : Placed Common.Hash.code kHash) :
+    {kMemcpy : Nat} (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Lib.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Lib.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Lib.Finalize.code kFinalize)
+    {kHash : Nat} (hHash : Placed Lib.Hash.code kHash) :
     @Callees (stripZmmsDfHost h) :=
-  @callees (stripZmmsDfHost h) _ (hMemcpy.toStripZmmsDf Common.Memcpy.code_noZmmsDf)
-    _ (hMemset.toStripZmmsDf Common.Memset.code_noZmmsDf)
-    _ (hKeccakF.toStripZmmsDf Common.KeccakF.code_noZmmsDf)
-    _ (hUpdate.toStripZmmsDf Common.Update.code_noZmmsDf)
-    _ (hFinalize.toStripZmmsDf Common.Finalize.code_noZmmsDf)
-    _ (hHash.toStripZmmsDf Common.Hash.code_noZmmsDf)
+  @callees (stripZmmsDfHost h) _ (hMemcpy.toStripZmmsDf Lib.Memcpy.code_noZmmsDf)
+    _ (hMemset.toStripZmmsDf Lib.Memset.code_noZmmsDf)
+    _ (hKeccakF.toStripZmmsDf Lib.KeccakF.code_noZmmsDf)
+    _ (hUpdate.toStripZmmsDf Lib.Update.code_noZmmsDf)
+    _ (hFinalize.toStripZmmsDf Lib.Finalize.code_noZmmsDf)
+    _ (hHash.toStripZmmsDf Lib.Hash.code_noZmmsDf)
 
 /-- **The shared functions meet their contracts and keep `zmms` and `df`** wherever they are
 placed. -/
 theorem callees_keepZmmsDf [h : Host]
-    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
-    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
-    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    {kHash : Nat} (hHash : Placed Common.Hash.code kHash) :
+    {kMemcpy : Nat} (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Lib.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Lib.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Lib.Finalize.code kFinalize)
+    {kHash : Nat} (hHash : Placed Lib.Hash.code kHash) :
     CalleesKeepZmmsDf := by
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ :=

@@ -1,9 +1,9 @@
 module
 
 public import Elf.X64.Sym
-public import Bridge.NativeRustcX64.Code.Common.Hash
+public import Bridge.NativeRustcX64.Code.Lib.Hash
 public import NativeRustcX64.Hasher.FinalizeExec
-public meta import Bridge.NativeRustcX64.Code.Common.Hash
+public meta import Bridge.NativeRustcX64.Code.Lib.Hash
 
 /-!
 # `keccak256::hash`'s blocks, run by the symbolic executor (x86-64)
@@ -26,7 +26,7 @@ The symbolic states its proof starts blocks from and the executor's results (`ru
 
 namespace NativeRustcX64.Hasher.Hash
 
-open NativeRustcX64.Sym NativeRustcX64.Common.Hash
+open NativeRustcX64.Sym NativeRustcX64.Lib.Hash
 open NativeRustcX64.Hasher.Finalize (after after_eq exec_after)
 
 @[expose] public section

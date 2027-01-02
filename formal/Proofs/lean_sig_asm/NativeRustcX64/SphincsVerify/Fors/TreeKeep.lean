@@ -284,7 +284,7 @@ variable [Host]
 /-- **`memset(a, 0, n)`** at a call, then on at `next`. -/
 theorem memset_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hK : CallClosed r K) {env : Env} {next : Int64} {st : MachineState}
-    (hpc : PcOk env (.call NativeRustcX64.Common.Memset.entryLabel) next st)
+    (hpc : PcOk env (.call NativeRustcX64.Lib.Memset.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a n : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : (reg st.data .rsi).toNat = 0)
     (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a n) {R : MachineState → Prop}
@@ -302,7 +302,7 @@ theorem memset_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
 /-- **`memcpy(a, b, n)`** at a call, then on at `next` with the copy. -/
 theorem memcpy_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hK : CallClosed r K) {env : Env} {next : Int64} {st : MachineState}
-    (hpc : PcOk env (.call NativeRustcX64.Common.Memcpy.entryLabel) next st)
+    (hpc : PcOk env (.call NativeRustcX64.Lib.Memcpy.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a b n : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : Run.RegIs st.data .rsi (r.off b))
     (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a n) (hb : b + n ≤ 16936)
@@ -322,7 +322,7 @@ theorem memcpy_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
 `next`. -/
 theorem update_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hK : CallClosed r K) {env : Env} {next : Int64} {st : MachineState}
-    (hpc : PcOk env (.call NativeRustcX64.Common.Update.entryLabel) next st)
+    (hpc : PcOk env (.call NativeRustcX64.Lib.Update.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a b n : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : Run.RegIs st.data .rsi (r.off b))
     (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a 344) (hb : b + n ≤ 16936)
@@ -347,7 +347,7 @@ theorem update_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
 `next`. -/
 theorem finalize_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hK : CallClosed r K) {env : Env} {next : Int64} {st : MachineState}
-    (hpc : PcOk env (.call NativeRustcX64.Common.Finalize.entryLabel) next st)
+    (hpc : PcOk env (.call NativeRustcX64.Lib.Finalize.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {o a : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off o)) (h1 : Run.RegIs st.data .rsi (r.off a))
     (ho : Scratch o 32) (ha : a + 344 ≤ 16936) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
@@ -367,7 +367,7 @@ theorem finalize_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
 /-- **`keccak_f(a)`** at a call, then on at `next`. -/
 theorem keccakF_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hK : CallClosed r K) {env : Env} {next : Int64} {st : MachineState}
-    (hpc : PcOk env (.call NativeRustcX64.Common.KeccakF.entryLabel) next st)
+    (hpc : PcOk env (.call NativeRustcX64.Lib.KeccakF.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (ha : Scratch a 200) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ a 200 →

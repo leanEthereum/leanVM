@@ -45,15 +45,15 @@ public meta def x64 : Arch Instr ConstExpr where
   wordDirective n := match n with | 1 => ".byte" | 2 => ".short" | 4 => ".long" | _ => ".quad"
 
 elab "ingest_x64 " ns:str path:str : command =>
-  Ingest.elaborateModule x64 ns.getString path.getString "rustc/asm/signatures-x86_64.s" #["xmss", "sphincs"] none
-    (zeroAlignsFile := some "rustc/asm/signatures-x86_64.aligns")
+  Ingest.elaborateModule x64 ns.getString path.getString "rustc/asm/sphincs-x86_64.s" "sphincs" none
+    (zeroAlignsFile := some "rustc/asm/sphincs-x86_64.aligns")
 
 /-- The `Arch.zeroAligns` table of the leanVM verifier's x86-64 assembly. Its AArch64 assembly has no
 alignment directive inside a function, so its ingestion reads no table. -/
 public meta def vmZeroAligns : String := "rustc_vm/ingest/vm-x86_64.aligns"
 
 elab "ingest_x64_vm " ns:str path:str : command =>
-  Ingest.elaborateModule x64 ns.getString path.getString "rustc_vm/vm/asm/vm-x86_64.s" #["leanvm"]
+  Ingest.elaborateModule x64 ns.getString path.getString "rustc_vm/vm/asm/vm-x86_64.s" "leanvm"
     (some "rustc_vm/ingest/vm-names.txt") (zeroAlignsFile := some vmZeroAligns)
 
 elab "ingest_x64_fn " stem:str ns:str dir:str fnSym:str short:str : command =>

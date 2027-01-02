@@ -53,10 +53,6 @@ theorem bytesAt_add_zero {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : By
     BytesAt d (a + BitVec.ofNat 64 0) bs := by
   simpa using h
 
-theorem BytesAt.of_add_zero {d : DataMem} {a : BitVec 64} {bs : List UInt8}
-    (h : BytesAt d (a + BitVec.ofNat 64 0) bs) : BytesAt d a bs := by
-  simpa using h
-
 /-- **Bytes side by side** in the frame. -/
 theorem BytesAt.cat {r : Run} {d : DataMem} {o o' : Nat} {a b : List UInt8}
     (h1 : BytesAt d (r.off o) a) (h2 : BytesAt d (r.off o') b) (ho : o' = o + a.length) :

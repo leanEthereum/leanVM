@@ -28,9 +28,6 @@ def InKept (o n : Nat) : Prop :=
     (172 ≤ o ∧ o + n ≤ 202) ∨ (224 ≤ o ∧ o + n ≤ 232) ∨ (352 ≤ o ∧ o + n ≤ 360) ∨
     (1560 ≤ o ∧ o + n ≤ 2360)
 
-/-- The frame's byte range `a .. a + n` holds nothing the chain keeps. -/
-def NotKept (a n : Nat) : Prop := ∀ o, a ≤ o → o < a + n → ¬InKept o 1
-
 theorem length_be32_c (v : UInt32) : (be32 v).length = 4 := rfl
 theorem length_be64_c (v : UInt64) : (be64 v).length = 8 := rfl
 
@@ -51,10 +48,6 @@ def SKeep (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :
 /-- What chain `i` keeps, with the frame's invariant. -/
 def Keep [Labels] (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
   r.Frame m ∧ r.SKeep x i E m
-
-/-- What chain `i` keeps at a call. -/
-def KeepC [Labels] (x : List UInt8) (i : Nat) (E : List UInt8) (m : MachineData) : Prop :=
-  r.AtCall m ∧ r.SKeep x i E m
 
 variable {r}
 

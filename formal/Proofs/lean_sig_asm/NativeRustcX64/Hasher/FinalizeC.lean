@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
 
 public import NativeRustcX64.Hasher.FinalizeB
 
@@ -14,7 +14,7 @@ state's (`b5b_byte`: the state is `xorBlock` of the hasher's state and the final
 
 namespace NativeRustcX64.Hasher.Finalize
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Finalize
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Finalize
 
 @[expose] public section
 
@@ -32,10 +32,10 @@ variable [Host] {k : Nat}
 
 /-- **The final block absorbed.** -/
 theorem stage4_spec (hp : Placed code k)
-    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
+    (hkf : Spec (Labels.label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : FinalizePre m0) (hpro : Pro m0 m1) (hs3 : Stage3 m0 m1 m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Finalize.b6Offset) ∧ Stage4 m0 m1 st.data)
-      ⟨m, Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length))⟩ := by
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Lib.Finalize.b6Offset) ∧ Stage4 m0 m1 st.data)
+      ⟨m, Host.addrOf (k + (NativeRustcX64.Lib.Finalize.b5Offset + b5a.length))⟩ := by
   have g := geo_of hpre
   have gr := geoRc_of hpre
   have hf := frAt_toNat g
@@ -48,13 +48,13 @@ theorem stage4_spec (hp : Placed code k)
     fun o ho => toNat_add_ofNat' (by omega)
   have hmapF : Mapped m.dmem (frAt m0) 392 := fun i hi => hfr.kept _ (mapped_frame hpre i hi)
   have hwf : (Env.ofMachine m [(frAt m0, 392)] (fun _ => 0)
-      (Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length) + b5b.length)).toBitVec).WF :=
+      (Host.addrOf (k + (NativeRustcX64.Lib.Finalize.b5Offset + b5a.length) + b5b.length)).toBitVec).WF :=
     Env.wf_of ⟨⟨hmapF, hFnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hbF : (Env.ofMachine m [(frAt m0, 392)] (fun _ => 0)
-      (Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length) + b5b.length)).toBitVec).base 0 = frAt m0 :=
+      (Host.addrOf (k + (NativeRustcX64.Lib.Finalize.b5Offset + b5a.length) + b5b.length)).toBitVec).base 0 = frAt m0 :=
     Env.base_ofMachine m _ _ _ rfl
   have hmx := match_ofMachine (m := m) (regions := [(frAt m0, 392)]) (vars := fun _ => 0)
-    (ret := (Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length) + b5b.length)).toBitVec) (sregions := [392])
+    (ret := (Host.addrOf (k + (NativeRustcX64.Lib.Finalize.b5Offset + b5a.length) + b5b.length)).toBitVec) (sregions := [392])
     (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := []) (aliases := []) ⟨rfl, trivial⟩
     ⟨by simp only [Sym.eval, hbF]; exact hfr.rsp, trivial⟩ trivial trivial trivial
   refine exec_then (hb5b hp) run_b5b hwf (fun _ _ => rfl) hmx fun st5 hm5 hpc5 => ?_

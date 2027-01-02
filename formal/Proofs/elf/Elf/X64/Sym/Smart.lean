@@ -254,11 +254,6 @@ theorem eval_mkSub64 (a b : Sym) :
       omega
     · rfl
 
-omit [Labels] in
-theorem low_lit_one (w : Width) (x : BitVec 64) :
-    ext w (low w x * low w (BitVec.ofNat 64 1)) = ext w (low w x) := by
-  rw [low_one, BitVec.mul_one]
-
 @[simp] theorem eval_mkBin (op : BinOp) (w : Width) (a b : Sym) :
     (mkBin op w a b).eval env = op.apply w (a.eval env) (b.eval env) := by
   unfold mkBin

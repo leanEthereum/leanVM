@@ -10,7 +10,7 @@ The byte-level vocabulary of the models of the rustc-compiled verifiers: a write
 byte array (`writeAt`, what `copy_from_slice` and a store do), what `memcpy` and `memset`
 (`rustc/mem.rs`) leave in their destination (`memcpyBytes`, `memsetBytes`), the little-endian
 bytes of a number (`leBytes`), of a `u32` (`u32Bytes`) and of words (`Native.Keccak.wordsBytes`),
-the little-endian number of a byte string (`leNat`, `u32::from_le_bytes`, `u128::from_le_bytes`)
+the little-endian number of a byte string (`leNat`, `u128::from_le_bytes`)
 and slices (`slice`), with the facts the models' proofs read them by.
 -/
 
@@ -77,19 +77,6 @@ theorem slice_wordsBytes (ws : List UInt64) (a b : Nat) :
     ((wordsBytes ws).drop (8 * a)).take (8 * b) = wordsBytes ((ws.drop a).take b) := by
   rw [drop_wordsBytes, take_wordsBytes]
 
-/-- Two consecutive values of a function on `range`. -/
-theorem take_two_drop_map_range (f : Nat → UInt64) {n a : Nat} (h : a + 2 ≤ n) :
-    (((List.range n).map f).drop a).take 2 = [f a, f (a + 1)] := by
-  apply List.ext_getElem (by simp; omega)
-  intro i h1 h2
-  have : i < 2 := by simpa using h2
-  interval_cases i <;> simp
-
-/-- A word's first byte. -/
-theorem wordBytes_head (w : UInt64) (rest : List UInt64) :
-    (wordsBytes (w :: rest)).take 8 = wordBytes w := by
-  simp [wordsBytes, List.take_left' (length_wordBytes w)]
-
 /-- The word of a word's bytes. -/
 theorem littleEndianLane_wordBytes (w : UInt64) : littleEndianLane (wordBytes w) 0 = w := by
   have h := Proof.littleEndianLane_wordsBytes [w] 0
@@ -124,27 +111,6 @@ theorem leNat_bytes (x n : Nat) : leNat (leBytes x n) = x % 256 ^ n := by
 
 /-- `u32::to_le_bytes`. -/
 def u32Bytes (x : UInt32) : List UInt8 := leBytes x.toNat 4
-
-/-- `u32::from_le_bytes` of the first four bytes. -/
-def u32Of (b : List UInt8) : UInt32 := UInt32.ofNat (leNat (b.take 4))
-
-theorem length_u32Bytes (x : UInt32) : (u32Bytes x).length = 4 := rfl
-
-/-- The `u32` of its bytes. -/
-theorem u32Of_u32Bytes (x : UInt32) : u32Of (u32Bytes x) = x := by
-  rw [u32Of, List.take_of_length_le (by rw [length_u32Bytes]), u32Bytes, leNat_bytes,
-    Nat.mod_eq_of_lt (by have := x.toNat_lt; simpa using this)]
-  exact UInt32.ofNat_toNat
-
-/-- `u32::from_le_bytes` then `u32::to_le_bytes`: the four bytes back. -/
-theorem u32Bytes_u32Of {bs : List UInt8} (h : bs.length = 4) : u32Bytes (u32Of bs) = bs := by
-  match bs, h with
-  | [a, b, c, d], _ =>
-    have := a.toNat_lt; have := b.toNat_lt; have := c.toNat_lt; have := d.toNat_lt
-    simp only [u32Bytes, u32Of, leBytes, leNat, List.take, List.foldr, UInt32.toNat_ofNat',
-      List.range_succ, List.range_zero, List.map, List.nil_append, List.cons_append, List.cons.injEq]
-    refine ⟨?_, ?_, ?_, ?_, trivial⟩ <;> apply UInt8.toNat.inj <;> simp only [UInt8.toNat_ofNat'] <;>
-      omega
 
 /-- An `or` of a small value and a multiple of `2^n` is their sum. -/
 theorem lor_eq_add {a b n : Nat} (ha : a < 2 ^ n) (hb : 2 ^ n ∣ b) : a ||| b = a + b := by

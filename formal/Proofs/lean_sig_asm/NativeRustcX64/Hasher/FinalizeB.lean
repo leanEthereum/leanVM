@@ -12,7 +12,7 @@ ones (`Stage3`, `stage3_spec`); the byte of the state after `b5b`'s `PAD_LAST` a
 
 namespace NativeRustcX64.Hasher.Finalize
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Finalize
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Finalize
 
 @[expose] public section
 
@@ -44,8 +44,8 @@ variable [Host] {k : Nat}
 /-- **`PAD_FIRST`.** -/
 theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : FinalizePre m0)
     (hs2 : Stage2 m0 m1 m) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + (NativeRustcX64.Common.Finalize.b5Offset + b5a.length)) ∧ Stage3 m0 m1 st.data)
-      ⟨m, Host.addrOf (k + NativeRustcX64.Common.Finalize.b5Offset)⟩ := by
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + (NativeRustcX64.Lib.Finalize.b5Offset + b5a.length)) ∧ Stage3 m0 m1 st.data)
+      ⟨m, Host.addrOf (k + NativeRustcX64.Lib.Finalize.b5Offset)⟩ := by
   have g := geo_of hpre
   have hf := frAt_toNat g
   have hs := g.s

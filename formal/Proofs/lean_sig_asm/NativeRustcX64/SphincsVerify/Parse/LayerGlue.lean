@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Memcpy.Names
+public import Bridge.NativeRustcX64.Code.Lib.Memcpy.Names
 
 public import NativeRustcX64.SphincsVerify.Parse.OpenTurn
 
@@ -17,15 +17,6 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym
 
 public section
 
-theorem factsApart_mono {L : List (Nat × Nat × List UInt8)} {a n a' n' : Nat}
-    (h : factsApart L a n = true) (h1 : a ≤ a') (h2 : a' + n' ≤ a + n) :
-    factsApart L a' n' = true := by
-  simp only [factsApart, List.all_eq_true, Bool.and_eq_true, Bool.or_eq_true,
-    decide_eq_true_eq] at h ⊢
-  intro p hp
-  obtain ⟨h3, h4⟩ := h p hp
-  exact ⟨h3, by omega⟩
-
 /-- Decides the facts' checks on a literal layout. -/
 macro "facts_dec" : tactic => `(tactic| (
   simp only [factsOK_layout, factsApart_layout, List.map_cons, List.map_nil, List.cons_append,
@@ -38,7 +29,7 @@ variable (r : Run) [Host]
 theorem memcpy_pure (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
     {jd jn : Nat} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
     {k : List (Reg64 × Sym)} {S' : SState}
-    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Common.Memcpy.entryLabel)) (hfw : Run.frameWrites S' = true)
+    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Lib.Memcpy.entryLabel)) (hfw : Run.frameWrites S' = true)
     (hrsp : S'.reg .rsp = some (.ptr 0 (-8))) {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
     {L : List (Nat × Nat × List UInt8)} (hL : Facts r m.dmem L) (hok : factsOK S' L = true)

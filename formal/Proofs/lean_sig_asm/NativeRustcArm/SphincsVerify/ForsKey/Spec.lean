@@ -78,13 +78,6 @@ theorem hasherAt_keepB {r : Run} {S : SState} {m m₁ : MachineData} (hk : KB r 
   have hl := Keccak.length_of_holds hh
   exact ⟨b, hk a b (by omega) (by rw [hl]; exact hn) hb, hh⟩
 
-theorem hasherAt_keepC {r : Run} {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC r m₁ m₂ a' n)
-    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 16960)
-    (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
-  obtain ⟨b, hb, hh⟩ := h
-  have hl := Keccak.length_of_holds hh
-  exact ⟨b, hk a b (by omega) (by omega) hb, hh⟩
-
 section
 variable [Labels] {r : Run} {m m₁ : MachineData} {S : SState}
 

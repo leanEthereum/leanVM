@@ -131,15 +131,6 @@ end
 
 /-! ## Bytes of bytes -/
 
-/-- `n` bytes from byte `k` of bytes in memory. -/
-theorem bytesAt_drop_take {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
-    (k n : Nat) (hk : k + n ≤ bs.length) :
-    BytesAt d (a + BitVec.ofNat 64 k) ((bs.drop k).take n) := by
-  intro i hi
-  simp only [List.length_take, List.length_drop] at hi
-  rw [Sym.addr_add, h (k + i) (by omega)]
-  simp [List.getElem_take, List.getElem_drop]
-
 /-- The first `n` bytes of bytes in memory. -/
 theorem bytesAt_take {d : DataMem} {a : BitVec 64} {bs : List UInt8} (h : BytesAt d a bs)
     (n : Nat) (hn : n ≤ bs.length) : BytesAt d a (bs.take n) := by

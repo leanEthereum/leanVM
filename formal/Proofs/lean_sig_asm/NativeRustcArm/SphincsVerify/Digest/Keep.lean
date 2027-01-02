@@ -32,8 +32,6 @@ def EnvF (r : Run) (m : MachineData) (env : Env) : Prop :=
 theorem envF_ofMachine (r : Run) (m : MachineData) (xs : List (BitVec 64 × Nat))
     (vars : Nat → BitVec 64) : EnvF r m (Env.ofMachine m ((r.base, 16960) :: xs) vars) := ⟨rfl, rfl⟩
 
-theorem getXReg_X9' (m : MachineData) : m.regs.getXReg .X9 = m.regs.X9 := rfl
-
 section
 variable {r : Run} [Labels]
 

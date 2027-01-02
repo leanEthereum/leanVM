@@ -12,34 +12,23 @@ public import NativeRustcArm.InlineTh.Final
 public import NativeRustcArm.Sym.Test.Keccak
 public import NativeRustcArm.Rodata
 public import NativeRustcArm.Callees
-public import NativeRustcArm.Xmss
 
 /-!
-# rustc's machine code for the shared functions and leanXMSS's verifier (AArch64)
+# rustc's machine code for the Keccak and memory functions (AArch64)
 
-The six shared functions meet their contracts wherever they are placed (`callees`), and the round
-constants in rustc's data are Keccak's (`Common.rc_data`, `RcAt.of_table`). rustc's leanXMSS
-verifier `xmss_verify` returns `LeanXmss.verify` of its byte inputs
-(`XmssVerifier.verify_correct`), also with every byte outside its stated regions unmapped
-(`XmssVerifier.verify_confined`). Their axioms are pinned below.
+The six functions of `Code/Lib/` meet their contracts wherever they are placed (`callees`), and
+the round constants in rustc's data are Keccak's (`Lib.rc_data`, `RcAt.of_table`). Their axioms
+are pinned below.
 -/
 
 /-- info: 'NativeRustcArm.callees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcArm.callees
 
-/-- info: 'NativeRustcArm.Common.rc_data' depends on axioms: [propext] -/
+/-- info: 'NativeRustcArm.Lib.rc_data' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
-#print axioms NativeRustcArm.Common.rc_data
+#print axioms NativeRustcArm.Lib.rc_data
 
 /-- info: 'NativeRustcArm.RcAt.of_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcArm.RcAt.of_table
-
-/-- info: 'NativeRustcArm.XmssVerifier.verify_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcArm.XmssVerifier.verify_correct
-
-/-- info: 'NativeRustcArm.XmssVerifier.verify_confined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms NativeRustcArm.XmssVerifier.verify_confined

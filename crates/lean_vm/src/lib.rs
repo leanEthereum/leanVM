@@ -91,11 +91,15 @@ pub fn aggregate(
     .map(|(claims, proof, _)| (claims, proof))
 }
 
-/// The leanXMSS signature scheme.
+/// The leanXMSS signature scheme: its verifier and the public keys and signatures an aggregate takes, and
+/// `eth-xmss-vrf`'s secret key, which signs. A key's public key and signatures convert through their bytes. Key
+/// generation uses every core unless given `KeygenOptions::with_threads`: a task of the prover's pool passes one.
 pub mod lean_xmss {
+    pub use eth_xmss_vrf::xmss::SecretKey;
+    pub use eth_xmss_vrf::{CancelToken, Error, KeygenOptions};
     pub use lean_xmss::{
-        LOG_LIFETIME, LeafIndex, LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, Message,
-        PUB_KEY_SIZE, SECRET_KEY_LEN, SIG_SIZE, SecretKey, key_gen, sign, verify,
+        LOG_LIFETIME, LeafIndex, LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, Message, PUB_KEY_SIZE, SIG_SIZE,
+        verify,
     };
 }
 
@@ -118,10 +122,8 @@ pub mod lean_pcs {
     pub use verifier::E;
 }
 
-/// leanVRF, a Merkle tree over SHAKE256 with one leaf per slot.
-pub mod lean_vrf {
-    pub use lean_vrf::{VRF_TREE_DEPTH, VRF_VALUE_LEN, VrfKey, VrfProof, VrfValue, verify_vrf_proof};
-}
+/// leanVRF, a Merkle tree over SHAKE256 with one leaf per slot: `eth-xmss-vrf`'s.
+pub use eth_xmss_vrf::vrf as lean_vrf;
 
 /// LeanDA blobs: their encoding, their commitment, and the check of one cell against it.
 pub mod lean_da {

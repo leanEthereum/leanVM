@@ -96,13 +96,6 @@ theorem fAt_add {m : MachineData} (g : Geo m) {i : Nat} (hi : i ≤ 624) :
   have := sp0_lt m; have := g.s
   rw [toNat_add_ofNat' (by rw [fAt_toNat g]; omega), fAt_toNat g]
 
-/-- The addresses in the stack are in `InRange`, as numbers. -/
-theorem chg_of_inRange {m : MachineData} {a : BitVec 64} {n : Nat} {p : BitVec 64}
-    (h1 : sp0 m - 1200 ≤ a.toNat) (h2 : a.toNat + n ≤ sp0 m) (h3 : InRange a n p) : Chg m p := by
-  have := sp0_lt m
-  rw [inRange_iff (by omega)] at h3
-  exact ⟨by omega, by omega⟩
-
 /-- **After the entry state's changes**: only `Chg m0` differs, and nothing is unmapped. -/
 structure Fr (m0 m : MachineData) : Prop where
   same : SameOutside m0.dmem m.dmem (Chg m0)

@@ -18,10 +18,6 @@ public section
 
 variable [Labels] {m0 st : MachineData}
 
-omit [Labels] in
-theorem toNat_add_ofNat'' (a : BitVec 64) {i : Nat} (h : a.toNat + i < 2 ^ 64) :
-    (a + BitVec.ofNat 64 i).toNat = a.toNat + i := toNat_add_ofNat' h
-
 /-- The stack's bytes are mapped in any state that keeps the entry's mapped bytes. -/
 theorem mapped_of_stack (hpre : TreeFoldPre m0) (g : Geo m0) (hk : Kept m0.dmem st.dmem)
     {a : BitVec 64} {n : Nat} (h1 : (rspOf m0).toNat ≤ a.toNat + 1264)

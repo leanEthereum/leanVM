@@ -358,26 +358,6 @@ theorem Sym.Match.sameOutside_in (hm : Sym.Match env S m) (hwf : env.WF) {rs : L
 @[expose] def writesBelow (S : Sym.SState) (rs : List (Nat × Nat)) : Bool :=
   S.mem.all fun w => rs.any fun rb => w.r == rb.1 && decide (w.off + w.n ≤ rb.2)
 
-/-- **Memory after a block** is the environment's but in the first `B` bytes of the regions `r`
-with `(r, B)` in `rs` the block writes. -/
-theorem Sym.Match.sameOutside_below (hm : Sym.Match env S m) (hwf : env.WF)
-    {rs : List (Nat × Nat)} (hc : writesBelow S rs = true) :
-    SameOutside env.mem0 m.dmem (fun p => ∃ rb ∈ rs, ∃ b sz, env.regions[rb.1]? = some (b, sz) ∧
-      InRange b rb.2 p) := by
-  refine (hm.sameOutside hwf).mono fun p ⟨w, hw, b, sz, hb, h1, h2⟩ => ?_
-  have := List.all_eq_true.mp hc w hw
-  obtain ⟨rb, hrb, h⟩ := List.any_eq_true.mp this
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
-  obtain ⟨hr, hB⟩ := h
-  refine ⟨rb, hrb, b, sz, hr ▸ hb, ?_⟩
-  unfold InRange
-  rw [BitVec.toNat_sub]
-  have := p.isLt
-  have := b.isLt
-  rw [show 2 ^ 64 - b.toNat + p.toNat = (p.toNat - b.toNat) + 2 ^ 64 by omega,
-    Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
-  omega
-
 omit [Labels] in
 /-- An address apart from every region is outside them. -/
 theorem Sym.Env.outside_of {p : BitVec 64}

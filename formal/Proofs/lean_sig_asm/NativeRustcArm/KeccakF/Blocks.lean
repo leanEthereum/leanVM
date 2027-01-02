@@ -3,15 +3,15 @@ module
 public import Bridge.NativeRustcArm.Rodata.Names
 
 public import Elf.Arm.Sym
-public import Bridge.NativeRustcArm.Code.Common.KeccakF
+public import Bridge.NativeRustcArm.Code.Lib.KeccakF
 public import NativeRustcArm.Spec.Keccak
-public meta import Bridge.NativeRustcArm.Code.Common.KeccakF
+public meta import Bridge.NativeRustcArm.Code.Lib.KeccakF
 public meta import NativeRustcArm.Spec.Keccak
 
 /-!
 # `keccak_f`'s blocks, run by the symbolic executor
 
-The three blocks of `keccak_f` (`NativeRustcArm.Common.KeccakF`), each run from a symbolic state
+The three blocks of `keccak_f` (`NativeRustcArm.Lib.KeccakF`), each run from a symbolic state
 whose region 0 is the 192-byte stack frame:
 
 - the prologue `b0` (`prologue`), from the entry: SP the frame's top, X0 the state (region 1, 200
@@ -45,10 +45,10 @@ def startEpi : SState := init [(192, true), (200, false)] (.ptr 0 0) [] [] [] [(
 
 end
 
-sym_block prologue := exec Common.KeccakF.b0 startPro
+sym_block prologue := exec Lib.KeccakF.b0 startPro
 
-sym_block body := exec Common.KeccakF.b1 startBody
+sym_block body := exec Lib.KeccakF.b1 startBody
 
-sym_block epilogue := exec Common.KeccakF.b2 startEpi
+sym_block epilogue := exec Lib.KeccakF.b2 startEpi
 
 end NativeRustcArm.KeccakF

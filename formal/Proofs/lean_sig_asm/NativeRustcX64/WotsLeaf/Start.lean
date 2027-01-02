@@ -73,11 +73,6 @@ variable (r : Run) [Labels]
     BytesAt m.dmem (r.off 7) [r.key.layer.toUInt8] ∧ BytesAt m.dmem (r.off 224) (be64 r.key.tree) ∧
     BytesAt m.dmem (r.off 180) (be32 r.key.leaf)
 
-/-- **After the entry block**, at the `hash` call. -/
-@[expose] def AtHash (m : MachineData) : Prop :=
-  r.AtCall m ∧ RegIs m .rdi (r.off 528) ∧ RegIs m .rsi (r.off 1560) ∧ (reg m .rdx).toNat = 66 ∧
-    BytesAt m.dmem (r.off 1560) (encodeInput r.seed r.key r.msg r.counter) ∧ r.Spills m
-
 /-- **The entry block's state describes the entry machine.** -/
 theorem match_entry (vars : Nat → BitVec 64) (ret : BitVec 64) :
     Sym.Match (r.encEnv r.m0 vars ret) entryS r.m0 := by

@@ -15,6 +15,7 @@ workspace = true
 keccak256.workspace = true
 
 [dev-dependencies]
+eth-xmss-vrf.workspace = true
 rand.workspace = true
 
 [[test]]

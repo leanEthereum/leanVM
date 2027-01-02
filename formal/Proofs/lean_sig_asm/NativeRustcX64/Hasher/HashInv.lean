@@ -1,7 +1,7 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.Hash.Names
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.Hash.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
 
 public import NativeRustcX64.Hasher.Bytes
 public import NativeRustcX64.Hasher.HashExec
@@ -25,7 +25,7 @@ places and labels (`hb<k>`, `lbl_entry`).
 
 namespace NativeRustcX64.Hasher.Hash
 
-open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Common.Hash
+open NativeRustc NativeRustc.Keccak NativeRustcX64.Sym NativeRustcX64.Lib.Hash
 open NativeRustcX64.Hasher.Finalize (toNat_sub_ofNat' stackBelow_toNat)
 
 @[expose] public section

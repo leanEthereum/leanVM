@@ -111,13 +111,8 @@ void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
 /*
  * Returns 0 when the signature verifies; 1, with lpq_last_error set, when it
  * does not or when an input is null or of the wrong length; and 2 when Rust caught a panic.
- *
- * On Linux x86-64 and AArch64 the call runs the proved leanXMSS verifier, under the three premises
- * on the input buffers that lpq_sphincs_verify states below. There the proved wrapper uses
- * wrapperStackSize bytes of stack below its entry stack pointer: 7344 on x86-64 and 7216 on AArch64
- * (formal/Bridge/XmssAsm/Statement/{X64,Arm}.lean). A caller on a custom stack reserves that,
- * plus on x86-64 the 8-byte return address slot, plus headroom for its own frames and this
- * library's Rust frames between the call and the wrapper.
+ * The call runs lean_xmss's Rust verifier on every target. Each input buffer stays unchanged until
+ * the call returns (no other thread writes it).
  */
 int32_t lpq_xmss_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
@@ -159,8 +154,8 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
  * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them:
- * the caller's stack must hold the larger leanSPHINCS budget stated above when the call takes a
- * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next,
+ * the caller's stack must hold the leanSPHINCS budget stated above when the call takes a
+ * leanSPHINCS signature. The raw opening proofs are verified next,
  * as lpq_leanpcs_verify verifies them, and one that does not verify is named by its index.
  *
  * With blobs (null for none), the result proves them encoded and carries their DA commitment.

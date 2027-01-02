@@ -1,7 +1,6 @@
 module
 
 import Bridge.SphincsAsm.Statement.BinaryArm
-import Bridge.XmssAsm.Statement.BinaryArm
 
 /-!
 # Pure Lean linked-ELF verifier CLI for AArch64 (`check-linked-elf-arm`)
@@ -11,8 +10,7 @@ Verifies linked AArch64 ELF binaries directly from raw bytes using the pure Lean
 Zero invocations of `clang`, `ld`, `objdump`, or `.s` text parsing.
 
 Beyond `checkLinkedElfArm`, it rejects a binary that holds a second copy of a proved entry point
-(`armDuplicateCopies`; a wrapper of leanXMSS that calls the `xmss_verify` that a check of the file
-against leanXMSS's specification finds is no copy) and, unless `--no-require-caller`, a binary in
+(`armDuplicateCopies`) and, unless `--no-require-caller`, a binary in
 which no call outside the proved code (`bl`, `b`, or `blr`/`br` through a GOT slot that is read-only
 at run time) reaches each selected wrapper (`sphincs_verify` when no wrapper is selected), by
 `armCallersOf`. The caller check is an accident gate, not a proof: a binary can hold a call that
@@ -98,15 +96,7 @@ def checkBytes (elfBytes : ByteArray) (wrappers : WrapperMode)
   let lay ← checkLinkedElfArm spec elfBytes entryHints allowAdrpRelax
   let elf ← NativeRustc.Binary.Elf64.parse elfBytes
   -- The entry points: `sphincs_verify` and the selected wrappers, which follow the core functions.
-  -- The other scheme, if the file holds it: its verifier's address and its wrappers' programs.
-  let otherNone := XmssAsm.Statement.BinaryArm.xmssArmElfSpecFor .none
-  let otherVerifier := match checkLinkedElfArm otherNone elfBytes entryHints allowAdrpRelax with
-    | .ok otherLay => otherLay.codeAddrs.head?
-    | .error _ => none
-  let otherWrappers := ((XmssAsm.Statement.BinaryArm.xmssArmElfSpecFor .all).codeFns.drop
-    otherNone.codeFns.length).map (·.2)
-  for (name, copies) in armDuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop coreCount) elf
-      otherWrappers otherVerifier do
+  for (name, copies) in armDuplicateCopies (spec.codeFns.take 1 ++ spec.codeFns.drop coreCount) elf do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (spec.codeFns.map fun p => countArmInstrs p.2 * 4)
   let mut callerLines : List String := []

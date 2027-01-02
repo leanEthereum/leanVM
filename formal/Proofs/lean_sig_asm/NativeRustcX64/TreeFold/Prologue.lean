@@ -49,12 +49,6 @@ theorem wfRo3 {m : MachineData} {A B C : BitVec 64} {a b c : Nat} {vs : Nat → 
   | r + 3, _ => simp at h1
   | 0, r' + 3 => simp at h2
 
-theorem ofNat_leNat_lt {l : List UInt8} (h : l.length ≤ 8) : leNat l < 2 ^ 64 := by
-  have := leNat_lt l
-  have h2 : (256 : Nat) ^ l.length ≤ 2 ^ 64 :=
-    le_trans (Nat.pow_le_pow_right (by decide) h) (by decide)
-  omega
-
 /-- The frame below the return address is in the stack. -/
 theorem stk_of_frame {m0 : MachineData} (g : Geo m0) {p : BitVec 64}
     (h : (fr m0).toNat ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 592) : Stk m0 p := by

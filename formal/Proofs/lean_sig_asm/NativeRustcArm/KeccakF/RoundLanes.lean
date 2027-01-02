@@ -28,7 +28,7 @@ macro "round_simp" : tactic => `(tactic| simp only [roundCL, newPar, bC, tC, the
 
 /-- **The loop body is `permute`'s round.** -/
 theorem body_lanes [Labels] {env : Env} {m : MachineData} {S : SState} {x : Exit}
-    (hx : exec Common.KeccakF.b1 startBody = some (S, x)) (hm : Match env S m)
+    (hx : exec Lib.KeccakF.b1 startBody = some (S, x)) (hm : Match env S m)
     {b : BitVec 64} (hb : env.regions[0]? = some (b, 192)) {a c : Nat → UInt64} {rc : UInt64}
     (hregs : AllOf (fun p : XReg × Nat => env.regs p.1 = (a p.2).toBitVec) laneRegs)
     (hslots : AllOf (fun p : Nat × Nat => env.load 0 p.1 8 = (a p.2).toBitVec) laneSlots)

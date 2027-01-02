@@ -358,7 +358,7 @@ def build_shared(clang: str, lld_cmd: list[str], arch: str, d: Path) -> Path:
     vs.write_text("{ local: *; };\n")
     so = d / f"sphincs-{arch}.so"
     extra = ["-Wa,-mrelax-relocations=no"] if arch == "x86_64" else []
-    subprocess.run([clang, f"--target={target}"] + extra + ["-c", str(ASM_DIR / f"signatures-{arch}.s"), "-o", str(o1)], check=True)
+    subprocess.run([clang, f"--target={target}"] + extra + ["-c", str(ASM_DIR / f"sphincs-{arch}.s"), "-o", str(o1)], check=True)
     subprocess.run([clang, f"--target={target}"] + extra + ["-c", str(ASM_DIR / f"wrapper-{arch}.s"), "-o", str(o2)], check=True)
     subprocess.run(lld_cmd + ["-shared", "-z", "noexecstack", "-z", "relro", "-z", "now", "--no-relax", f"--version-script={vs}", str(o1), str(o2), "-o", str(so)], check=True)
     return so

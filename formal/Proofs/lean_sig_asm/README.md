@@ -1,6 +1,6 @@
-# Machine-code proofs of the leanXMSS and leanSPHINCS verifiers
+# Machine-code proofs of the leanSPHINCS verifier
 
-`formal/Proofs/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verify` (`formal/Spec/Schemes/LeanSphincs.lean`) on raw wire bytes, and the same of the leanXMSS verifier `xmss_verify` against `LeanXmss.verify` (its account in `TCB.md`'s leanXMSS section). The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/Proofs/elf`.
+`formal/Proofs/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verify` (`formal/Spec/Schemes/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/Proofs/elf`.
 
 [`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes.
 
@@ -27,7 +27,7 @@ Their local import closure, all in `formal/Bridge` (modules `Bridge.*`), include
 
 `#guard_msgs` on `#print axioms` pins `theorems_hold`, `verify_confined_implies_correct`, `verifyConfined_iff_verifyCorrect`, `linkedElfVerifyConfined` and `hypotheses_hold_together` to `propext`, `Classical.choice` and `Quot.sound`.
 
-## The shared functions: what is proved
+## The Keccak and memory functions: what is proved
 
 Each function meets its contract (`Spec entry Pre Post`) wherever its code is placed in the program (`Placed`), on each architecture:
 
@@ -42,20 +42,12 @@ Each function meets its contract (`Spec entry Pre Post`) wherever its code is pl
 
 `update_spec` takes the contracts of `memcpy` and `keccak_f` as hypotheses, `finalize_spec` takes those and, on x86-64, the contract of `memset`, and `hash_spec` takes all three. `callees` (`Callees.lean`) closes them: from the six `Placed` facts alone, it gives `Callees`, the six contracts each at its function's entry. `hash_spec` says that the 32 bytes at the output become `Keccak.hashBytes`, the statement's Keccak-256 (`keccak256`) of the input. rustc compiles `keccak256::hash` for its callers' lengths, all shorter than a block: one padded block, right for lengths below 135 on AArch64 (it reads both pad bytes before it writes either) and below 136 on x86-64, which `HashPre` asks.
 
-- `Common.rc_data` (`Rodata.lean`): the table at `roundConstantsLabel` in the data of the shared functions' program (`Common.rodata`, ingested from rustc's assembly) is Keccak's round constants (`rcBytes`), checked by the kernel. `RcAt.of_table` derives `RcAt` from that table (`rcTable`) at its label, so a loader that places rustc's data meets it.
-- `Common.<Fn>.code_noZmmsDf` (x86-64): no shared function writes the vector registers or the direction flag, which the contracts do not mention; `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) turns this into their preservation.
+- `Lib.rc_data` (`Rodata.lean`): the table at `roundConstantsLabel` in the data of their program (`Lib.rodata`, ingested from rustc's assembly) is Keccak's round constants (`rcBytes`), checked by the kernel. `RcAt.of_table` derives `RcAt` from that table (`rcTable`) at its label, so a loader that places rustc's data meets it.
+- `Lib.<Fn>.code_noZmmsDf` (x86-64): none of them writes the vector registers or the direction flag, which the contracts do not mention; `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) turns this into their preservation.
 
-The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms of `callees`, `Common.rc_data` and `RcAt.of_table` to Lean's standard ones.
+The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms of `callees`, `Lib.rc_data` and `RcAt.of_table` to Lean's standard ones.
 
-## leanXMSS's verifier
-
-`xmss_verify` (`rustc/xmss.rs`, all of `lean_xmss` inlined) on the 40-byte key, the 40-byte message and the 2264-byte signature (the leaf index at its start) returns `LeanXmss.verify` of the bytes, and does so with every byte unmapped outside its stack, its inputs, the round constants, (on AArch64) the framed context that the digest's input copies from `.rodata`, and (on x86-64) the two GOT slots. The statements are `VerifyCorrect` and `VerifyConfined` in `XmssAsm/Statement/{X64,Arm}.lean`: modules of definitions that import no proof (`tools/statement-scan.py`), and what a reader checks. `XmssAsm/{X64,Arm}.lean` prove them (`theorems_hold`) from `XmssVerifier.verify_correct` and `verify_confined` in `NativeRustc{X64,Arm}/Xmss.lean`. The AArch64 theorems assume `RetOutside`, as the leanSPHINCS ones do: the return address in X30 is at no directive of the functions the call runs.
-
-`xmss_verify_bool` and `xmss_verify_checked` (`rustc/xmss_wrapper.rs`, pinned as `asm/xmss-wrapper-*.s`) have the theorems the leanSPHINCS wrappers have, as fields of the same `Theorems` records: `WrapperBoolConfined`, `WrapperCheckedInvalid` (a rejected pointer or length returns its code of `checkedErrorCode` and reads no input), `WrapperCheckedValidConfined`, and their `Correct` forms. The proofs are `NativeRustc{X64,Arm}/Wrapper/Xmss/Proof.lean`. The wrappers need 16 bytes of stack more than `xmss_verify`: `wrapperStackSize` is 7344 on x86-64 and 7216 on AArch64.
-
-`XmssAsm.{X64,Arm}.linkedElfVerifyConfined` proves `LinkedElfVerifyConfined mode` for every wrapper mode (`formal/Bridge/XmssAsm/Statement/Binary{X64,Arm}.lean`): on the `Host` built from a layout that `verify{X64,Arm}Elf` accepts against `xmss{X64,Arm}ElfSpecFor mode`, the conclusions of `VerifyConfined` and of the confined theorems of the wrappers of `mode` hold. `XmssAsm/Witness/{X64,Arm}.lean` (library `XmssAsmWitness`) show that the hypotheses of `VerifyCorrect` and of the wrappers' theorems hold together on the layout of a linked library with both wrappers, on each architecture. `check-linked-elf-xmss-{x64,arm}` (`--wrappers all|bool|checked|none`, `all` without the option) accept linked files of each architecture, without and with the wrappers (`run/xmss-check.sh`).
-
-## The shared functions: what a caller establishes
+## The Keccak and memory functions: what a caller establishes
 
 A call meets the callee's precondition. Every precondition reads the arguments from the registers at entry. `Mapped` says that the bytes are data memory, `NoWrap` that they do not wrap around the address space, and `Apart` that two ranges are disjoint. The stack budgets are the constants `keccakFStack`, `updateStack`, `finalizeStack` and `hashStack` of `Spec/Keccak.lean`. `RcAt` says that the 192 bytes of the round constants are at their label and apart from the stack. `HasherHolds` says that the 344 bytes at `h` are a hasher that has absorbed some input.
 
@@ -90,17 +82,17 @@ A theorem here is about the instructions of one exact build. Five things fix it,
 
 | Input | Value | Where it is fixed |
 | --- | --- | --- |
-| Source | `crates/keccak256/src`, `crates/lean_xmss/src`, `crates/lean_sphincs/src` at the checked-out commit | repository |
-| Entry crate | `formal/Bridge/rustc/signatures.rs` with `sphincs.rs`, `xmss.rs`, `mem.rs`, `runtime.rs`: both signature verifiers in one LTO module; `formal/Bridge/rustc/wrapper.rs` and `formal/Bridge/rustc/xmss_wrapper.rs` for the wrappers | `formal/Bridge/rustc/` |
+| Source | `crates/keccak256/src`, `crates/lean_sphincs/src` at the checked-out commit | repository |
+| Entry crate | `formal/Bridge/rustc/sphincs.rs` with `mem.rs`, `runtime.rs`: the verifier in one LTO module; `formal/Bridge/rustc/wrapper.rs` for the wrappers | `formal/Bridge/rustc/` |
 | Compiler | the pinned `rustc` channel | `formal/Bridge/rustc/rust-toolchain.toml` |
 | Flags | plain `rustc`, edition 2024, `opt-level=3`, `codegen-units=1`, `lto=fat`, `panic=abort`, `-C llvm-args=-align-all-functions=4` (x86-64), no debug assertions or overflow checks, target CPU `x86-64` or `generic`, SSE/SSE2 and NEON disabled, crates without `std` | `formal/Bridge/rustc/build.sh` |
 | Targets | `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, each proved separately | `formal/Bridge/rustc/build.sh` |
 
-The entry crate is pinned as a whole because fat LTO compiles `sphincs_verify` and `xmss_verify` in one module: dropping `xmss_verify` from `signatures.rs` changes the instructions of the shared callees (`Hasher::update` and `Hasher::finalize`).
+The entry crate is pinned as a whole because fat LTO compiles everything it exports in one module: another function exported from `sphincs.rs` can change the instructions of the callees.
 
 ## Reproducible assembly and hash pinning
 
-`rustc/SHA256SUMS` pins the SHA-256 hashes of the six assembly files that the proofs read: `rustc/asm/signatures-{x86_64,aarch64}.s`, `rustc/asm/wrapper-{x86_64,aarch64}.s` and `rustc/asm/xmss-wrapper-{x86_64,aarch64}.s`. They stay committed for offline, container and source-distribution builds of the bindings.
+`rustc/SHA256SUMS` pins the SHA-256 hashes of the four assembly files that the proofs read: `rustc/asm/sphincs-{x86_64,aarch64}.s` and `rustc/asm/wrapper-{x86_64,aarch64}.s`. They stay committed for offline, container and source-distribution builds of the bindings.
 
 ```sh
 formal/Bridge/rustc/build.sh          # writes asm/*.s, and fails unless the hashes match SHA256SUMS
@@ -108,7 +100,7 @@ formal/Bridge/rustc/build.sh --check  # rebuilds in two fresh trees at different
 formal/Bridge/rustc/build.sh --pin    # writes asm/*.s and SHA256SUMS, after an intentional change
 ```
 
-- Only `--pin` writes `SHA256SUMS`, so any change to a pinned file fails `build.sh --check` until the assembly, `SHA256SUMS`, the wrappers and the proofs change together. The pinned file also holds `xmss_verify` and source line numbers of panic locations, so a Rust edit that moves no proved instruction can still change it.
+- Only `--pin` writes `SHA256SUMS`, so any change to a pinned file fails `build.sh --check` until the assembly, `SHA256SUMS`, the wrappers and the proofs change together. The pinned file also holds source line numbers of panic locations, so a Rust edit that moves no proved instruction can still change it.
 - `bindings/proved_sphincs/build.rs` assembles the committed `asm/*.s`, runs `build.sh` when they are missing, and checks them against `SHA256SUMS` before it assembles them.
 
 After an intentional change, follow `.agents/skills/formal-sig-asm-repair/SKILL.md`.

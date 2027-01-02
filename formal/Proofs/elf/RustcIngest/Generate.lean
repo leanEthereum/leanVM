@@ -75,7 +75,7 @@ meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
       Written by `Proofs/lean_sig_asm/ingest/wrappers.sh` from committed rustc assembly. `wrappers.sh --check` fails\n\
       when this file is stale." [s!"{arch.ns}.Code.Sphincs.Names"] ++
     s!"namespace {arch.ns}\n\n" ++
-    s!"/-- The label of the Keccak round constants in rustc's assembly. `Common.rc_data` checks that the table at it holds them. -/\n" ++
+    s!"/-- The label of the Keccak round constants in rustc's assembly. `Lib.rc_data` checks that the table at it holds them. -/\n" ++
     s!"@[expose] public def roundConstantsLabel : String := {← symbolOf s rc}\n\n" ++
     frameSrc ++ deadSrc ++
     s!"end {arch.ns}\n"
@@ -98,10 +98,10 @@ meta def vmRodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     s!"end {arch.ns}\n"
 
 /-- Write the committed wrapper of each module ingested from the assembly `asm` (relative to the
-package directory), using the given schemes, naming table and measured alignments. Write
-`<ns>/Rodata/Names.lean` for the last scheme. -/
+package directory) for `scheme`, with the given naming table and measured alignments, and
+`<ns>/Rodata/Names.lean`. -/
 public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
-    (base : Arch I C) (adapter command : String) (asm : String) (schemes : Array String)
+    (base : Arch I C) (adapter command : String) (asm : String) (scheme : String)
     (names : Option String) (args : List String) (zeroAlignsFile : Option System.FilePath := none) :
     IO UInt32 := do
   let [out] := args | throw <| IO.userError "expected an output directory"
@@ -113,15 +113,14 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
       let text ← IO.FS.readFile file
       some <$> IO.ofExcept (parseZeroAligns text)
     | none => pure base.zeroAligns
-  let arch := { base with labels := labelsFor schemes, zeroAligns }
-  let script := wrappersScript schemes
+  let arch := { base with labels := labelsFor scheme, zeroAligns }
+  let script := wrappersScript scheme
   let assembly ← IO.FS.readFile asm
   let names ← match names with
     | some file => readNames file
     | none => pure {}
-  let schemes ← schemes.mapM fun scheme => ingestScheme arch env names scheme assembly
-  let some last := schemes.back? | throw <| IO.userError "expected a scheme"
-  for (path, source) in ← emit arch env schemes do
+  let s ← ingestScheme arch env names scheme assembly
+  for (path, source) in ← emit arch env s do
     let imports := (source.splitOn "\n").filter (·.startsWith "public import ")
     let wrapper := "module\n\n" ++ String.join (imports.map (· ++ "\n")) ++
       s!"public meta import Bridge.RustcIngest.{adapter}\n\n" ++
@@ -135,7 +134,7 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let namesFile : System.FilePath := out / ns / "Rodata" / "Names.lean"
   IO.FS.createDirAll namesFile.parent.get!
   IO.FS.writeFile namesFile (← IO.ofExcept
-    (if last.name == "leanvm" then vmRodataNamesSource arch last else rodataNamesSource arch last))
+    (if scheme == "leanvm" then vmRodataNamesSource arch s else rodataNamesSource arch s))
   return 0
 
 end Ingest

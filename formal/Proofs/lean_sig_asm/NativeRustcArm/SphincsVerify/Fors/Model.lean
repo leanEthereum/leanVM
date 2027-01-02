@@ -55,8 +55,6 @@ def childrenOf (c z : Nat) : List UInt8 :=
 /-- The address of the node above height `z`. -/
 def nodeAdrsOf (c z : Nat) : List UInt8 := forsNodeAdrs r.idx c (z + 1) (r.leafOf c >>> (z + 1))
 
-theorem forsUpTo_zero (c : Nat) : r.forsUpTo c 0 = r.leafHash c := rfl
-
 /-- A step is `th` of the node's address and the children. -/
 theorem forsStep_eq (c z : Nat) :
     r.forsStep c (r.forsUpTo c z) z = th r.seed (r.nodeAdrsOf c z) (r.childrenOf c z) := by

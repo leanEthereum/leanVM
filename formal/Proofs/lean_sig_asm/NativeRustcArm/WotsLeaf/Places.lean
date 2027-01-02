@@ -119,9 +119,6 @@ theorem hb32 (hp : Placed code k) : b32.IsInfixAt Host.prog (k + b32Offset) :=
 theorem hb33 (hp : Placed code k) : b33.IsInfixAt Host.prog (k + b33Offset) :=
   b33_in_code.trans hp.1 (by simp [b33])
 
-theorem hb34 (hp : Placed code k) : b34.IsInfixAt Host.prog (k + b34Offset) :=
-  b34_in_code.trans hp.1 (by simp [b34])
-
 theorem hb35 (hp : Placed code k) : b35.IsInfixAt Host.prog (k + b35Offset) :=
   b35_in_code.trans hp.1 (by simp [b35])
 

@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# The deployed leanSPHINCS and leanXMSS verifiers and the bindings wrappers compiled by rustc to x86-64 and AArch64
-# assembly: `signatures.rs` exports `sphincs_verify` and `xmss_verify` in one fat-LTO module, and `wrapper.rs` exports
-# `sphincs_verify_bool` and `sphincs_verify_checked`, and `xmss_wrapper.rs` exports `xmss_verify_bool` and
-# `xmss_verify_checked`. The output is byte for byte the same in every checkout, and
-# `SHA256SUMS` pins it.
+# The deployed leanSPHINCS verifier and the bindings wrappers compiled by rustc to x86-64 and AArch64 assembly:
+# `sphincs.rs` exports `sphincs_verify` in one fat-LTO module, and `wrapper.rs` exports `sphincs_verify_bool` and
+# `sphincs_verify_checked`. The output is byte for byte the same in every checkout, and `SHA256SUMS` pins it.
 #
 # Usage, from anywhere:
 #   rustc/build.sh            # writes asm/*.s, and fails if it is not the assembly SHA256SUMS pins
@@ -16,12 +14,12 @@
 # dependency's absolute path when it lies outside the workspace, as the deployed crates do here, and it would apply the
 # repository's `.cargo/config.toml` (`target-cpu=native`). Here every crate's metadata is its name, every source path is
 # relative to the repository, the sysroot and the output directory are remapped, nothing is incremental, and the
-# target CPU is the baseline. The signatures use musl targets.
+# target CPU is the baseline. The verifier uses musl targets.
 # `-C lto=fat` on the static library with one codegen unit makes the assembly one module holding exactly what the
 # export reaches. The no_std entry crate aborts on panic; `-C panic=abort` leaves out unwinding tables.
 # `runtime.rs` supplies the required global allocator, trapping if the allocation-free verifier ever allocates.
 #
-# No SIMD or floating-point registers: the signature crates use `-neon` on AArch64 and `-sse,-sse2` on x86-64.
+# No SIMD or floating-point registers: the verifier's crates use `-neon` on AArch64 and `-sse,-sse2` on x86-64.
 # Kraken models general-purpose registers only. rustc warns that musl's ABI wants those features: no floating-point
 # value crosses any function boundary here, so the ABI is not affected. The entry crate defines `memcpy`, `memset` and `bcmp`
 # itself (`mem.rs`), so the assembly holds every instruction a verification runs. The raw assembly is the artifact
@@ -37,15 +35,15 @@ export RUSTUP_TOOLCHAIN
 unset RUSTC_BOOTSTRAP RUSTC_WRAPPER RUSTFLAGS
 
 # Sources relative to the repository, copied into both reproducibility check trees.
-sources=(crates/keccak256/src crates/lean_xmss/src crates/lean_sphincs/src formal/Bridge/rustc/xmss.rs formal/Bridge/rustc/sphincs.rs formal/Bridge/rustc/mem.rs formal/Bridge/rustc/runtime.rs formal/Bridge/rustc/signatures.rs formal/Bridge/rustc/wrapper.rs formal/Bridge/rustc/xmss_wrapper.rs)
+sources=(crates/keccak256/src crates/lean_sphincs/src formal/Bridge/rustc/sphincs.rs formal/Bridge/rustc/mem.rs formal/Bridge/rustc/runtime.rs formal/Bridge/rustc/wrapper.rs)
 
-# build SRC OUT: writes the signatures assembly and its shared hashes.
+# build SRC OUT: writes the assembly and its hashes.
 build() {
   local src=$1 out=$2 deps sysroot asm target arch cpu crate entry
   local targets flags arch_flags
   deps=$(mktemp -d)
   sysroot=$(rustc --print sysroot)
-  asm=$out/asm crate=signatures entry=formal/Bridge/rustc/signatures.rs
+  asm=$out/asm crate=sphincs entry=formal/Bridge/rustc/sphincs.rs
   targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
   mkdir -p "$asm"
   for target in "${targets[@]}"; do
@@ -67,24 +65,19 @@ build() {
       mkdir -p "$deps/$target"
       flags+=(-L dependency="$deps/$target" --out-dir "$deps/$target")
       rustc "${flags[@]}" --crate-type rlib --crate-name keccak256 -C metadata=keccak256 crates/keccak256/src/lib.rs
-      for dependency in lean_xmss lean_sphincs; do
-        rustc "${flags[@]}" --crate-type rlib --crate-name "$dependency" -C metadata="$dependency" \
-          --extern keccak256="$deps/$target/libkeccak256.rlib" "crates/$dependency/src/lib.rs"
-      done
+      rustc "${flags[@]}" --crate-type rlib --crate-name lean_sphincs -C metadata=lean_sphincs \
+        --extern keccak256="$deps/$target/libkeccak256.rlib" crates/lean_sphincs/src/lib.rs
       rustc "${flags[@]}" --crate-type staticlib --crate-name "$crate" -C metadata="$crate" -C lto=fat \
-        --extern "lean_xmss=$deps/$target/liblean_xmss.rlib" \
         --extern "lean_sphincs=$deps/$target/liblean_sphincs.rlib" \
-        --emit "link=$deps/$target/libsignatures.a,asm=$asm/signatures-$arch.s" "$entry"
+        --emit "link=$deps/$target/libsphincs.a,asm=$asm/sphincs-$arch.s" "$entry"
       rustc "${flags[@]}" --crate-type lib --crate-name sphincs_wrapper -C metadata=sphincs_wrapper \
         --emit "asm=$asm/wrapper-$arch.s" formal/Bridge/rustc/wrapper.rs
-      rustc "${flags[@]}" --crate-type lib --crate-name xmss_wrapper -C metadata=xmss_wrapper \
-        --emit "asm=$asm/xmss-wrapper-$arch.s" formal/Bridge/rustc/xmss_wrapper.rs
     )
   done
   rm -rf "$deps"
   (
     cd "$out"
-    sha256sum asm/signatures-{aarch64,x86_64}.s asm/wrapper-{aarch64,x86_64}.s asm/xmss-wrapper-{aarch64,x86_64}.s
+    sha256sum asm/sphincs-{aarch64,x86_64}.s asm/wrapper-{aarch64,x86_64}.s
   ) >"$out/SHA256SUMS"
 }
 

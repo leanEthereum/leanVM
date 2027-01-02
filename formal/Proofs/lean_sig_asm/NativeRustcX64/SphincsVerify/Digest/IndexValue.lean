@@ -136,13 +136,6 @@ theorem idx_and (a b c d e : UInt8) :
   simp
   interval_cases i <;> simp
 
-theorem digestInt_leaf_lt (d : UInt8) : (digestInt [d] 5).toNat < 32 := by
-  have h : digestInt [d] 5 = d.toUInt64 &&& 31 := by
-    apply UInt64.eq_of_toBitVec_eq
-    simp [digestInt, UInt8.toBitVec_toUInt64]
-  rw [h, UInt64.toNat_and]
-  exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
-
 /-- A byte truncated to 32 bits is itself (`movl %ebp, %r10d` of the leaf byte). -/
 theorem trunc32_small (y : BitVec 64) (hy : y.toNat < 256) : UnOp.apply .trunc .W32 y = y := by
   apply BitVec.eq_of_toNat_eq

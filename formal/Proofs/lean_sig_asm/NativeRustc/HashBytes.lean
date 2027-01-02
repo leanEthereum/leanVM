@@ -5,9 +5,9 @@ public import NativeRustc.Keccak.Hasher
 public import Spec.Schemes.HashSignatures
 
 /-!
-# Keccak-256's bytes and the schemes' byte numbers
+# Keccak-256's bytes and leanSPHINCS's byte numbers
 
-Facts that leanXMSS's and leanSPHINCS's byte models share: `hashBytes` has 32 bytes
+Facts of leanSPHINCS's byte model: `hashBytes` has 32 bytes
 (`length_hashBytes`); byte `q` of a byte string is a digit of the statement's big-endian number of
 it (`ofBigEndian_div_mod`); and the statement's climb up a path is `pathFold` when each node is
 (`climb_eq`).

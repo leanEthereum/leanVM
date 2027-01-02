@@ -25,7 +25,7 @@ variable [Host] {k : Nat}
 /-- **The loop head and `memset`**: from `Inv m0 z z cur` at `b1`, the address, the children and a
 zeroed hasher at `b2`, `Inv m0 z (z + 1) cur`. -/
 theorem b1_spec (hp : Placed code k)
-    (hmemset : Spec (Labels.label NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
+    (hmemset : Spec (Labels.label NativeRustcX64.Lib.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur : List UInt8}
     (hz : z < nOf m0) (hinv : Inv m0 z z cur m) :
     Eventually (step1 Host.exe)

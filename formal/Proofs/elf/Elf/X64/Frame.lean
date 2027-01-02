@@ -162,17 +162,6 @@ private theorem operand_frame [Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w
   | regOrMem rm => exact regOrMem_frame rm p hf hret h
   | imm v => exact hret _ m d₂ hf h
 
-private theorem avxOperand_frame [Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : AvxWidth}
-    (o : AvxOperand w) (p : Std.Rco Int64) (checkAlign : Bool) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
-    {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interp m p ret₁ checkAlign).All P) :
-    (o.interp { m with dmem := d₂ } p ret₂ checkAlign).All Q := by
-  cases o with
-  | regOrMem rm => exact avxRegOrMem_frame rm p checkAlign hf hret h
-
 private theorem relRegOrMem_frame [Labels] [AddressSize] {d₀ d₂₀ : DataMem}
     (o : RelRegOrMem) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemFrame d₀ d₂₀ m.dmem d₂)

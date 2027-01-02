@@ -25,28 +25,10 @@ public theorem PublicKeyFields.length_toBytes (fields : PublicKeyFields) :
   rw [PublicKeyFields.toBytes, List.length_append, length_littleEndianBytes 20 fields.parameter,
     length_littleEndianBytes_digest fields.root]
 
-/-- A public key's bytes are its fields' bytes. -/
-public theorem PublicKeyFields.toPublicKey_bytes (fields : PublicKeyFields) :
-    fields.toPublicKey.bytes.toList = fields.toBytes :=
-  toList_ofFn_getD _ _ fields.length_toBytes
-
-/-- Reading the fields of the fields' public key gives them back. -/
-public theorem PublicKeyFields.toPublicKey_fields (fields : PublicKeyFields) :
-    fields.toPublicKey.fields = fields := by
-  have h := ofLittleEndianBytes_halves fields.parameter fields.root
-  simp only [PublicKey.fields, fields.toPublicKey_bytes, PublicKeyFields.toBytes, h.1, h.2]
-
 /-- Writing a public key's fields gives its bytes. -/
 public theorem PublicKey.fields_toBytes (publicKey : PublicKey) :
     publicKey.fields.toBytes = publicKey.bytes.toList :=
   littleEndianBytes_halves Vector.length_toList
-
-/-- Writing a public key's fields gives the public key back. -/
-public theorem PublicKey.fields_toPublicKey (publicKey : PublicKey) :
-    publicKey.fields.toPublicKey = publicKey := by
-  obtain ⟨bytes⟩ := publicKey
-  exact congrArg PublicKey.mk (Vector.toList_inj.mp
-    ((PublicKeyFields.toPublicKey_bytes _).trans (PublicKey.fields_toBytes _)))
 
 /-! ## Signatures -/
 
@@ -118,12 +100,5 @@ public theorem Signature.fields_toSignature (signature : Signature) :
 
 variable {m : Type → Type} [Monad m]
   (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
-
-/-- The verifier under the fields' public key is the verifier of the fields. -/
-public theorem Fields.verify_toPublicKey (fields : PublicKeyFields) (message : Message)
-    (signature : Signature) :
-    Fields.verify π fields.toPublicKey message signature =
-      Fields.verifyFields π fields message signature.fields := by
-  rw [Fields.verify, fields.toPublicKey_fields]
 
 end LeanXmss

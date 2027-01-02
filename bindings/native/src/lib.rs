@@ -191,8 +191,8 @@ pub unsafe extern "C" fn lpq_last_error(out: *mut LpqBuffer) -> c_int {
 pub unsafe extern "C" fn lpq_buffer_free(data: *mut u8, len: usize) {
     if !data.is_null() && len != 0 {
         let mut buffer = Box::from_raw(ptr::slice_from_raw_parts_mut(data, len));
-        // A buffer can hold a secret key's seed: wiped, best effort, as `lean_pq` wipes a key's.
-        lean_xmss::internals::wipe(&mut buffer);
+        // A buffer can hold a secret key's seed: wiped, best effort, as a dropped key wipes its own.
+        lean_sphincs::internals::wipe(&mut buffer);
     }
 }
 
@@ -340,14 +340,18 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        let result = proved_sphincs::xmss::verify_raw(
-            public_key,
-            public_key_len,
-            message,
-            message_len,
-            signature,
-            signature_len,
-        );
+        // SAFETY: the caller's contract for these buffers is `verify_raw_rust`'s.
+        let result = unsafe {
+            proved_sphincs::verify_raw_rust(
+                public_key,
+                public_key_len,
+                message,
+                message_len,
+                signature,
+                signature_len,
+                xmss_verifies,
+            )
+        };
         let lengths = (public_key_len, message_len, signature_len);
         let encodings = (
             lean_pq::Encoding::XmssPublicKey,
@@ -366,6 +370,19 @@ pub unsafe extern "C" fn lpq_xmss_verify(
             }
         })
     })
+}
+
+/// Whether `signature` signs `message` under `public_key`, by `lean-pq`'s leanXMSS verifier.
+fn xmss_verifies(
+    public_key: &[u8; lean_pq::PUBLIC_KEY_LEN],
+    message: &lean_pq::Message,
+    signature: &[u8; xmss::SIGNATURE_LEN],
+) -> bool {
+    let signature = xmss::Signature::from_bytes(signature).expect("a signature's length");
+    xmss::PublicKey::from_bytes(public_key)
+        .expect("a public key's length")
+        .verify(message, &signature)
+        .is_ok()
 }
 
 /// A `verify_raw` result as the C ABI reports it: the error `invalid()` words for a signature that

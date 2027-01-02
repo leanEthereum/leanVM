@@ -1,8 +1,8 @@
 module
 
-public import Bridge.NativeRustcArm.Code.Common.Finalize.Names
-public import Bridge.NativeRustcArm.Code.Common.KeccakF.Names
-public import Bridge.NativeRustcArm.Code.Common.Memcpy.Names
+public import Bridge.NativeRustcArm.Code.Lib.Finalize.Names
+public import Bridge.NativeRustcArm.Code.Lib.KeccakF.Names
+public import Bridge.NativeRustcArm.Code.Lib.Memcpy.Names
 
 public import NativeRustcArm.Hasher.FinalizeC
 
@@ -18,7 +18,7 @@ callee-saved registers.
 
 namespace NativeRustcArm.Hasher.Finalize
 
-open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Common.Finalize NativeRustcArm
+open NativeRustc NativeRustc.Keccak NativeRustcArm.Sym NativeRustcArm.Lib.Finalize NativeRustcArm
 
 public section
 
@@ -26,9 +26,9 @@ variable [Host] {k : Nat}
 
 /-- **`Hasher::finalize` meets its contract.** -/
 theorem finalize_spec (hp : Placed code k)
-    (hmemcpy : Spec (Labels.label NativeRustcArm.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
-    (hkf : Spec (Labels.label NativeRustcArm.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
-    Spec (Labels.label NativeRustcArm.Common.Finalize.entryLabel) FinalizePre
+    (hmemcpy : Spec (Labels.label NativeRustcArm.Lib.Memcpy.entryLabel) MemcpyPre MemcpyPost)
+    (hkf : Spec (Labels.label NativeRustcArm.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
+    Spec (Labels.label NativeRustcArm.Lib.Finalize.entryLabel) FinalizePre
       FinalizePost := by
   intro m0 hpre
   have g := geo_of hpre

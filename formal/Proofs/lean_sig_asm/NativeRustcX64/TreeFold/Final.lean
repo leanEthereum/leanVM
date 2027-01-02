@@ -214,15 +214,4 @@ set_option Elab.async false
 public theorem Sphincs.TreeFold.code_noZmmsDf : Sphincs.TreeFold.code.all noZmmsDf = true := by
   decide +kernel
 
-/-- **`tree_fold` meets its contract and keeps `zmms` and `df`**, from the shared functions' contracts
-in `stripZmmsDfHost h`. -/
-public theorem TreeFold.tree_fold_spec_keep [h : Host] {k : Nat}
-    (hp : Placed Sphincs.TreeFold.code k) (hc : @Callees (stripZmmsDfHost h)) :
-    Spec (label NativeRustcX64.Sphincs.TreeFold.entryLabel) TreeFoldPre (KeepsZmmsDf TreeFoldPost) := by
-  have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h := stripZmmsDfHost_labels h
-  have hs := @TreeFold.tree_fold_spec (stripZmmsDfHost h) k
-    (hp.toStripZmmsDf Sphincs.TreeFold.code_noZmmsDf) hc
-  rw [hL] at hs
-  exact hs.keepZmmsDf
-
 end NativeRustcX64

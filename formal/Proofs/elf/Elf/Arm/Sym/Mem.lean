@@ -274,16 +274,6 @@ theorem Match.load_mem0 (hm : Match env S m) (hwf : env.WF) {r o n : Nat} {b : B
     omega
 
 omit [Labels] in
-theorem findWrite_none_of_all {r j : Nat} {ws : List Write} (h : ws.all (·.r != r) = true) :
-    findWrite r j ws = none := by
-  induction ws with
-  | nil => rfl
-  | cons w ws ih =>
-    simp only [List.all_cons, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
-    rw [findWrite_cons, ite_neg (fun hc => h.1 hc.1)]
-    exact ih (by simpa using h.2)
-
-omit [Labels] in
 theorem mem_of_lookup {α β : Type} [BEq α] [LawfulBEq α] {l : List (α × β)} {a : α} {b : β}
     (h : l.lookup a = some b) : (a, b) ∈ l := by
   induction l with

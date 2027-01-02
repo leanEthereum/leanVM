@@ -141,7 +141,7 @@ variable [Host] {k : Nat}
 
 /-- **The prologue and the encoding's hash call.** -/
 theorem enc_hash (hp : Placed code k)
-    (hhash : Spec (Labels.label NativeRustcArm.Common.Hash.entryLabel) HashPre HashPost)
+    (hhash : Spec (Labels.label NativeRustcArm.Lib.Hash.entryLabel) HashPre HashPost)
     {m0 : MachineData} (hpre : WotsLeafPre m0) :
     Eventually (step1 Host.exe)
       (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ H1 m0 st.data) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

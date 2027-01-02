@@ -91,7 +91,7 @@ export declare class XmssSecretKey {
   toBytes(): Buffer
   /**
    * The key's cache, without any secret: its range, then the lowest level of its tree it stores
-   * (80 MiB for the full key).
+   * (10 MiB for the full key).
    */
   cacheToBytes(): Buffer
   get publicKey(): Buffer

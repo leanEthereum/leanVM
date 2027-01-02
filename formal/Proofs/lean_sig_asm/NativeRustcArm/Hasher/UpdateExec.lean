@@ -1,8 +1,8 @@
 module
 
 public import Elf.Arm.Sym
-public import Bridge.NativeRustcArm.Code.Common.Update
-public meta import Bridge.NativeRustcArm.Code.Common.Update
+public import Bridge.NativeRustcArm.Code.Lib.Update
+public meta import Bridge.NativeRustcArm.Code.Lib.Update
 
 /-!
 # `Hasher::update`'s blocks, run by the symbolic executor
@@ -22,7 +22,7 @@ literal state.
 
 namespace NativeRustcArm.Hasher.Update
 
-open NativeRustcArm.Sym NativeRustcArm.Common.Update
+open NativeRustcArm.Sym NativeRustcArm.Lib.Update
 
 @[expose] public section
 

@@ -14,7 +14,7 @@ public import NativeRustcX64.WotsLeaf.Final
 public import NativeRustcX64.WotsLeaf.Done
 public import NativeRustcX64.TreeFold.Final
 public import NativeRustc.Sphincs.Verify
-public import Bridge.NativeRustcX64.Code.Common.Hash.Names
+public import Bridge.NativeRustcX64.Code.Lib.Hash.Names
 public import NativeRustcX64.Mem.Memcpy
 public import NativeRustcX64.Mem.Memset
 public import NativeRustcX64.KeccakF.Spec
@@ -148,12 +148,12 @@ private theorem verify_correct_aux
     -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its seven callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
-    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
-    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
+    {kMemcpy : Nat} (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Lib.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Lib.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Lib.Finalize.code kFinalize)
+    {kHash : Nat} (hHash : Placed Lib.Hash.code kHash)
     {kWots : Nat} (hWots : Placed Sphincs.WotsLeaf.code kWots)
     {kTree : Nat} (hTree : Placed Sphincs.TreeFold.code kTree)
     -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).
@@ -205,12 +205,12 @@ private theorem verify_correct_aux
       -- Entry machine state: registers and data memory `initState`, PC at `sphincs_verify`.
       ⟨initState, label NativeRustcX64.Sphincs.SphincsVerify.entryLabel⟩ := by
   have hnoVerify : Sphincs.SphincsVerify.code.all noZmmsDf = true := by decide +kernel
-  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
-  have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
-  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
-  have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
-  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
-  have hnoHash : Common.Hash.code.all noZmmsDf = true := Common.Hash.code_noZmmsDf
+  have hnoMemcpy : Lib.Memcpy.code.all noZmmsDf = true := Lib.Memcpy.code_noZmmsDf
+  have hnoMemset : Lib.Memset.code.all noZmmsDf = true := Lib.Memset.code_noZmmsDf
+  have hnoKeccakF : Lib.KeccakF.code.all noZmmsDf = true := Lib.KeccakF.code_noZmmsDf
+  have hnoUpdate : Lib.Update.code.all noZmmsDf = true := Lib.Update.code_noZmmsDf
+  have hnoFinalize : Lib.Finalize.code.all noZmmsDf = true := Lib.Finalize.code_noZmmsDf
+  have hnoHash : Lib.Hash.code.all noZmmsDf = true := Lib.Hash.code_noZmmsDf
   have hnoWots : Sphincs.WotsLeaf.code.all noZmmsDf = true := WotsLeafProof.code_noZmmsDf
   have hnoTree : Sphincs.TreeFold.code.all noZmmsDf = true := Sphincs.TreeFold.code_noZmmsDf
   have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
@@ -261,12 +261,12 @@ private theorem verify_confined_aux
     -- 1. Loaded program: a Kraken `Host` containing `sphincs_verify` and its seven callees.
     [Host]
     {kVerify : Nat} (hVerify : Placed Sphincs.SphincsVerify.code kVerify)
-    {kMemcpy : Nat} (hMemcpy : Placed Common.Memcpy.code kMemcpy)
-    {kMemset : Nat} (hMemset : Placed Common.Memset.code kMemset)
-    {kKeccakF : Nat} (hKeccakF : Placed Common.KeccakF.code kKeccakF)
-    {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
-    {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
-    {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
+    {kMemcpy : Nat} (hMemcpy : Placed Lib.Memcpy.code kMemcpy)
+    {kMemset : Nat} (hMemset : Placed Lib.Memset.code kMemset)
+    {kKeccakF : Nat} (hKeccakF : Placed Lib.KeccakF.code kKeccakF)
+    {kUpdate : Nat} (hUpdate : Placed Lib.Update.code kUpdate)
+    {kFinalize : Nat} (hFinalize : Placed Lib.Finalize.code kFinalize)
+    {kHash : Nat} (hHash : Placed Lib.Hash.code kHash)
     {kWots : Nat} (hWots : Placed Sphincs.WotsLeaf.code kWots)
     {kTree : Nat} (hTree : Placed Sphincs.TreeFold.code kTree)
     -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).

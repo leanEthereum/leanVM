@@ -1,6 +1,6 @@
 module
 
-public import Bridge.NativeRustcX64.Code.Common.KeccakF.Names
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF.Names
 
 public import NativeRustcX64.KeccakF.Prologue
 public import NativeRustcX64.KeccakF.Round
@@ -28,14 +28,14 @@ public section
 variable [Host]
 
 /-- **`keccak_f` meets its contract.** -/
-theorem keccakF_spec {k : Nat} (hp : Placed Common.KeccakF.code k) :
-    Spec (label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
+theorem keccakF_spec {k : Nat} (hp : Placed Lib.KeccakF.code k) :
+    Spec (label NativeRustcX64.Lib.KeccakF.entryLabel) KeccakFPre KeccakFPost := by
   intro m0 hpre
-  rw [hp.label NativeRustcX64.Common.KeccakF.entry_at, NativeRustcX64.Common.KeccakF.entryOffset, Nat.add_zero]
+  rw [hp.label NativeRustcX64.Lib.KeccakF.entry_at, NativeRustcX64.Lib.KeccakF.entryOffset, Nat.add_zero]
   refine Eventually.bind (prologue_step hp hpre) fun st₁ ⟨hA₁, hpc₁⟩ => ?_
   have hloop := Sym.loop (tr := step1 Host.exe)
-    (Q := fun st => At m0 24 st.data ∧ st.pc = Host.addrOf (k + NativeRustcX64.Common.KeccakF.b2Offset))
-    (fun n st => ∃ i, n = 12 - i ∧ i < 12 ∧ st.pc = Host.addrOf (k + NativeRustcX64.Common.KeccakF.b1Offset) ∧ At m0 (2 * i) st.data)
+    (Q := fun st => At m0 24 st.data ∧ st.pc = Host.addrOf (k + NativeRustcX64.Lib.KeccakF.b2Offset))
+    (fun n st => ∃ i, n = 12 - i ∧ i < 12 ∧ st.pc = Host.addrOf (k + NativeRustcX64.Lib.KeccakF.b1Offset) ∧ At m0 (2 * i) st.data)
     (fun n st ⟨i, hn, hi, hpc, hA⟩ => by
       obtain ⟨m, pc⟩ := st
       simp only at hpc

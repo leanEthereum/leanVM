@@ -57,11 +57,18 @@ pub(crate) fn message_for(message_id: u32) -> Message {
     msg
 }
 
-/// Signer `k`'s key, pruned at [`PRUNING`]: the full key is too slow to generate.
-fn signer_key(k: usize) -> LeanXmssExpandedSecretKey {
-    let mut seed = [10; SECRET_KEY_LEN];
+/// Signer `k`'s key, pruned at [`PRUNING`]: the full key is too slow to generate. Generated on the calling thread, a
+/// task of the prover's pool.
+fn signer_key(k: usize) -> eth_xmss_vrf::xmss::SecretKey {
+    let mut seed = [10; 32];
     seed[..8].copy_from_slice(&(k as u64).to_le_bytes());
-    LeanXmssExpandedSecretKey::pruned(&seed, PRUNING).expect("a pruning up to 32")
+    let one_thread = eth_xmss_vrf::KeygenOptions::new().with_threads(std::num::NonZeroUsize::MIN);
+    eth_xmss_vrf::xmss::SecretKey::from_seed_with_options(&seed, PRUNING, one_thread).expect("a pruning up to 32")
+}
+
+/// Signer `k`'s public key.
+fn signer_public_key(key: &eth_xmss_vrf::xmss::SecretKey) -> LeanXmssPublicKey {
+    LeanXmssPublicKey::from_bytes(&key.public_key().to_bytes())
 }
 
 /// The first `n` cached signers of [`message`], generated if not cached.
@@ -82,7 +89,7 @@ pub(crate) fn get_signers_for(n: usize, message_id: u32) -> Vec<LeanXmssSigner> 
         POOLS.lock().unwrap().entry(message_id).or_default(),
         n,
         // Key 0's public key, so that a new key derivation starts a new file.
-        || cache_path("lean_xmss", (signer_key(0).public_key(), message_id)),
+        || cache_path("lean_xmss", (signer_public_key(&signer_key(0)).to_bytes(), message_id)),
         PUB_KEY_SIZE + SIG_SIZE,
         |earlier, record| {
             let (pk, sig) = record.split_at(PUB_KEY_SIZE);
@@ -95,10 +102,13 @@ pub(crate) fn get_signers_for(n: usize, message_id: u32) -> Vec<LeanXmssSigner> 
         |range| {
             progress("leanXMSS signatures", range, |index| {
                 let sk = signer_key(index);
+                let signature = sk
+                    .sign(&message, leaf_index_of(index, message_id))
+                    .expect("a leaf index of the key");
                 (
-                    sk.public_key(),
+                    signer_public_key(&sk),
                     message,
-                    sign(&sk, &message, leaf_index_of(index, message_id)),
+                    LeanXmssSignature::from_bytes(&signature.to_bytes()),
                 )
             })
         },

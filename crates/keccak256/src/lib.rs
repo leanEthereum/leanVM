@@ -6,8 +6,8 @@
 //!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the prover's proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
-//! - [`shake256`], FIPS 202's SHAKE256 (the schemes' secrets), [`shake256_many`], over one-block inputs,
-//!   [`shake256_320_hash_many`] and its `_uninit` form over public inputs, and [`hash_secret`], Keccak-256 of a secret.
+//! - [`shake256`], FIPS 202's SHAKE256 (leanSPHINCS's secrets), [`shake256_320_hash_many`] and its `_uninit` form
+//!   over public inputs, and [`hash_secret`], Keccak-256 of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
@@ -96,7 +96,7 @@ pub const PI: [usize; STATE_LANES] = {
 const SHAKE_PAD_FIRST: u8 = 0x1F;
 
 /// The padding's last bit as it sits in lane 16, the rate's last lane.
-pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
+pub(crate) const END_BIT: u64 = (PAD_LAST as u64) << 56;
 
 mod lanes;
 pub mod positions;
@@ -144,7 +144,7 @@ fn final_block(tail: &[u8], first: u8) -> [u64; RATE_LANES] {
 
 /// The digest: the first [`OUT_LEN`] bytes of the state.
 #[inline]
-pub fn digest_of(state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
+pub(crate) fn digest_of(state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
     let mut out = [0u8; OUT_LEN];
     for (chunk, lane) in out.as_chunks_mut::<8>().0.iter_mut().zip(state) {
         *chunk = lane.to_le_bytes();
@@ -255,39 +255,6 @@ fn xor_final_block(state: &mut [u64; STATE_LANES], tail: &[u8], first: u8) {
         state[k / 8] ^= u64::from(*byte) << (8 * (k % 8));
     }
     state[RATE_LANES - 1] ^= END_BIT;
-}
-
-/// States [`shake256_many`] permutes at once: a multiple of every backend's lanes, few enough to stay in cache.
-const SHAKE_GROUP: usize = 64;
-
-/// [`shake256`] of each `len`-byte input of `data`, `len < RATE`, read to `out_len` bytes each into `out`, in order:
-/// `SHAKE_GROUP` states at a time, squeezed in lockstep through [`keccak_f_many`]. For secret input: the states are
-/// wiped after use. Writes nothing if `out_len` is 0.
-///
-/// # Panics
-///
-/// If `len` is `RATE` or more, or `data` and `out` do not hold the same number of inputs.
-pub fn shake256_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
-    if out_len == 0 {
-        return;
-    }
-    let n = out.len() / out_len;
-    assert_eq!((data.len(), out.len()), (n * len, n * out_len));
-    let mut states = [[0; STATE_LANES]; SHAKE_GROUP];
-    for (g, out) in out.chunks_mut(SHAKE_GROUP * out_len).enumerate() {
-        let states = &mut states[..out.len() / out_len];
-        for (i, state) in states.iter_mut().enumerate() {
-            *state = [0; STATE_LANES];
-            xor_final_block(state, &data[(g * SHAKE_GROUP + i) * len..][..len], SHAKE_PAD_FIRST);
-        }
-        for at in (0..out_len).step_by(RATE) {
-            keccak_f_many(states);
-            for (state, out) in states.iter().zip(out.chunks_mut(out_len)) {
-                squeeze(state, &mut out[at..out_len.min(at + RATE)]);
-            }
-        }
-    }
-    wipe(states.as_flattened_mut());
 }
 
 /// The first `block.len() <= RATE` bytes of `state`'s rate, into `block`.
@@ -472,26 +439,6 @@ mod tests {
                 let (a, b) = data.split_at(n / 3);
                 shake256(&[a, &[], b], &mut got);
                 assert_eq!(got, want, "{n} bytes in parts to {len}");
-            }
-        }
-    }
-
-    /// The batched SHAKE256, whole groups and the remainder, to lengths around the output's block boundaries, against
-    /// the one-input form.
-    #[test]
-    fn batched_shake_matches_one_shot() {
-        for len in [0, 50, 135] {
-            for out_len in [1, 36, 136, 137, 300] {
-                for n in [0, 1, SHAKE_GROUP + 1, 2 * SHAKE_GROUP] {
-                    let data = pattern(n * len);
-                    let mut got = vec![0; n * out_len];
-                    shake256_many(&data, len, &mut got, out_len);
-                    for (i, got) in got.chunks(out_len).enumerate() {
-                        let mut want = vec![0; out_len];
-                        shake256(&[&data[i * len..][..len]], &mut want);
-                        assert_eq!(got, want, "{len} {out_len} {n}");
-                    }
-                }
             }
         }
     }

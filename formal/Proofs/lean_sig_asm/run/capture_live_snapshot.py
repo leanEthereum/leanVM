@@ -310,11 +310,9 @@ def assert_entry(args, cmd, elf_path):
             arch, elf_path, args.checker_arg, vm=True, checker=args.checker)
         entries = {"leanvm_verify": code["leanvm_verify"]}
     else:
-        cfg_scheme = linked_layout.SCHEMES[args.scheme]
-        code, _, _ = linked_layout.checked_layout(
-            arch, elf_path, args.checker_arg, scheme=args.scheme, checker=args.checker)
-        entries = {n: code[n] for n in cfg_scheme["wrappers"] if n in code} or {
-            cfg_scheme["entry"]: code[cfg_scheme["entry"]]}
+        code, _, _ = linked_layout.checked_layout(arch, elf_path, args.checker_arg, checker=args.checker)
+        entries = {n: code[n] for n in linked_layout.WRAPPER_FUNCS if n in code} or {
+            "sphincs_verify": code["sphincs_verify"]}
     with tempfile.TemporaryDirectory() as tmp:
         out_path = pathlib.Path(tmp) / "entries.json"
         cfg = {
@@ -344,13 +342,11 @@ def main():
     parser.add_argument("--expected", type=int, choices=(0, 1), default=None, help="Expected RAX return value")
     parser.add_argument("--allow-growable", action="store_true", help="Allow unmapped [stack] growth within RLIMIT_STACK")
     parser.add_argument("--assert-entry", action="store_true", help="Count wrapper entries instead of a snapshot")
-    parser.add_argument("--scheme", choices=sorted(linked_layout.SCHEMES), default="sphincs",
-                        help="With --assert-entry: the scheme whose checker and entries to use")
     parser.add_argument("--vm", action="store_true", help="Count leanvm_verify entries")
     parser.add_argument("--checker", help="Path to the linked-ELF checker (entry counting)")
     parser.add_argument("--checker-arg", action="append", default=[],
                         help="Option for check-linked-elf-{x64,arm} (repeatable), such as --wrappers=bool")
-    parser.add_argument("--asm", help="Path to signatures-x86_64.s")
+    parser.add_argument("--asm", help="Path to sphincs-x86_64.s")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
     parser.add_argument("--gdb", default=os.environ.get("GDB", "gdb"))

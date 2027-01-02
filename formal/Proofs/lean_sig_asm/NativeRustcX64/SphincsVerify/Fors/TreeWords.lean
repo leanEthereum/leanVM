@@ -44,9 +44,6 @@ theorem known_label {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 6
     {l : Label} (h : Run.RegIs m y (Labels.label l).toBitVec) :
     m.regs.get64 y = (Sym.label l).eval (r.env m vars ret) := h
 
-theorem known_reg {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64} {y : Reg64} :
-    m.regs.get64 y = (Sym.reg y).eval (r.env m vars ret) := rfl
-
 /-- **A fresh state of the frame**: the registers `k` known. -/
 theorem match_frameS (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : Nat → BitVec 64}
     {ret : BitVec 64} {k : List (Reg64 × Sym)} {b : List (Sym × Nat)}

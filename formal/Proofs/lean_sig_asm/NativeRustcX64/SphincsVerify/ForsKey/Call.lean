@@ -70,7 +70,7 @@ theorem call_block (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {
 theorem memsetCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
     {jd jn : Nat} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
     {k : List (Reg64 × Sym)} {S' : SState}
-    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Common.Memset.entryLabel))
+    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Lib.Memset.entryLabel))
     (hfw : Run.frameWrites S' = true) (hrsp : S'.reg .rsp = some (.ptr 0 (-8)))
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
@@ -96,7 +96,7 @@ theorem memsetCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
 theorem memcpyCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
     {jd jn : Nat} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
     {k : List (Reg64 × Sym)} {S' : SState}
-    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Common.Memcpy.entryLabel))
+    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Lib.Memcpy.entryLabel))
     (hfw : Run.frameWrites S' = true) (hrsp : S'.reg .rsp = some (.ptr 0 (-8)))
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
@@ -126,7 +126,7 @@ theorem memcpyCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
 theorem updateCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
     {jd jn : Nat} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
     {k : List (Reg64 × Sym)} {S' : SState}
-    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Common.Update.entryLabel))
+    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Lib.Update.entryLabel))
     (hfw : Run.frameWrites S' = true) (hrsp : S'.reg .rsp = some (.ptr 0 (-8)))
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)
@@ -159,7 +159,7 @@ theorem updateCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : Li
 theorem finalizeCall (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {ds : List Directive}
     {jd jn : Nat} (hb : ds.IsInfixAt code jd) (hjn : jd + ds.length = jn)
     {k : List (Reg64 × Sym)} {S' : SState}
-    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Common.Finalize.entryLabel))
+    (hx : exec ds (fS k) = some (S', .call NativeRustcX64.Lib.Finalize.entryLabel))
     (hfw : Run.frameWrites S' = true) (hrsp : S'.reg .rsp = some (.ptr 0 (-8)))
     {m : MachineData} (hF : r.Frame m)
     (hk : AllOf (fun p ↦ m.regs.get64 p.1 = p.2.eval (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec)) k)

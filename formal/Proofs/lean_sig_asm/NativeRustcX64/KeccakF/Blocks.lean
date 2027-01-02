@@ -3,15 +3,15 @@ module
 public import Bridge.NativeRustcX64.Rodata.Names
 
 public import Elf.X64.Sym
-public import Bridge.NativeRustcX64.Code.Common.KeccakF
+public import Bridge.NativeRustcX64.Code.Lib.KeccakF
 public import NativeRustcX64.Spec.Keccak
-public meta import Bridge.NativeRustcX64.Code.Common.KeccakF
+public meta import Bridge.NativeRustcX64.Code.Lib.KeccakF
 public meta import NativeRustcX64.Spec.Keccak
 
 /-!
 # `keccak_f`'s blocks, run by the symbolic executor (x86-64)
 
-The three blocks of `keccak_f` (`NativeRustcX64.Common.KeccakF`), each run from a symbolic state
+The three blocks of `keccak_f` (`NativeRustcX64.Lib.KeccakF`), each run from a symbolic state
 whose region 0 is the 296-byte frame from 288 below the entry's RSP (its last 8 bytes the return
 address):
 
@@ -43,20 +43,20 @@ def startMid : SState :=
   init [296, 16] [(.rsp, .ptr 0 128)] [] []
     [(.bin .add .W64 (.load 0 176 8) (.label NativeRustcX64.roundConstantsLabel), 1, 8)]
 
-def firstHalf : List Directive := Common.KeccakF.b1.take 245
-def secondHalf : List Directive := Common.KeccakF.b1.drop 245
+def firstHalf : List Directive := Lib.KeccakF.b1.take 245
+def secondHalf : List Directive := Lib.KeccakF.b1.drop 245
 
 /-- The loop exit's. -/
 def startEpi : SState := init [296, 200] [(.rsp, .ptr 0 128)] [] [] [(.load 0 216 8, 1, 0)]
 
 end
 
-sym_block prologue := exec Common.KeccakF.b0 startPro
+sym_block prologue := exec Lib.KeccakF.b0 startPro
 
 sym_block firstBody := exec firstHalf startBody
 
 sym_block secondBody := exec secondHalf startMid
 
-sym_block epilogue := exec Common.KeccakF.b2 startEpi
+sym_block epilogue := exec Lib.KeccakF.b2 startEpi
 
 end NativeRustcX64.KeccakF
