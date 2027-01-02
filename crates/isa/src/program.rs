@@ -92,18 +92,26 @@ impl Program {
     }
 }
 
+/// The most bits of an exponent hint (`BitDecomposeExp`, `DigitDecomposeExp`): the executor finds the exponent by up
+/// to `2^(bits - 17)` steps. An exponent is an address, a size or a digit of one: the guest's widest, the digits of a
+/// difference of sizes (`assert_small_g_power`), has `4·⌈(MAX_STACKED_LOG + 2) / 4⌉` bits, and a guest past the bound
+/// fails to load, in every aggregation test.
+const MAX_EXPONENT_BITS: u32 = 40;
+const _: () = assert!(4 * (verifier::MAX_STACKED_LOG + 2).div_ceil(4) <= MAX_EXPONENT_BITS as usize);
+
 /// Whether the executor computes `hint`: bits of one word (at most 192), windows and integers of at most 64 bits (an
-/// exponent is below `2^64 - 1`, the order of `g`), one to three limbs, and digits narrower than the `u128` they are
-/// cut from.
+/// exponent is below `2^64 - 1`, the order of `g`), exponents of at most [`MAX_EXPONENT_BITS`], one to three limbs,
+/// and digits narrower than the `u128` they are cut from.
 fn hint_fits(hint: &RHint) -> bool {
     match *hint {
         RHint::BitDecompose { nbits, .. } => nbits <= 192,
-        RHint::BitDecomposeExp { nbits, .. } | RHint::Log2Ceil { nbits, .. } => nbits <= 64,
+        RHint::BitDecomposeExp { nbits, .. } => nbits <= MAX_EXPONENT_BITS,
+        RHint::Log2Ceil { nbits, .. } => nbits <= 64,
         RHint::WindowsExp {
             start, width, count, ..
         } => width <= 64 && u64::from(start) + u64::from(width) * u64::from(count) <= 192,
         RHint::FieldLimbs { len, .. } => (1..=3).contains(&len),
-        RHint::DigitDecomposeExp { nbits, digit_bits, .. } => nbits <= 64 && digit_bits < 128,
+        RHint::DigitDecomposeExp { nbits, digit_bits, .. } => nbits <= MAX_EXPONENT_BITS && digit_bits < 128,
         _ => true,
     }
 }
@@ -201,15 +209,15 @@ mod tests {
         };
         let cases = [
             (decompose(192), decompose(193)),
-            (decompose_exp(64), decompose_exp(65)),
+            (decompose_exp(40), decompose_exp(41)),
             (log2(64), log2(65)),
             (windows(64, 64, 2), windows(64, 64, 3)),
             (windows(0, 64, 3), windows(0, 65, 1)),
             (windows(0, 1, 192), windows(1, u32::MAX, u32::MAX)),
             (limbs(1), limbs(0)),
             (limbs(3), limbs(4)),
-            (digits(64, 127), digits(64, 128)),
-            (digits(64, 1), digits(65, 1)),
+            (digits(40, 127), digits(40, 128)),
+            (digits(40, 1), digits(41, 1)),
         ];
         for (fits, past) in cases {
             assert!(with_hint(fits.clone()).is_ok(), "{fits:?}");

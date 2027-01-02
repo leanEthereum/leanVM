@@ -28,12 +28,12 @@ fetch in `step` and the public input's writes in `execute`.
 
 Where it agrees with the deployed executor: on a program of fewer than `2^30` instructions
 (`logSize < 30`) whose instructions all decode, with hints of the shapes the compiler emits (bit and
-digit counts at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc` at
-most, and streams of distinct names, both halt with the same execution or neither does, but for one
-difference: an instruction reading an unwritten cell fails here, where the deployed executor reads
-zero and records the read, an execution its prover refuses. The compiler's programs are such
-programs, and the differential tests compare the two on them (`lake exe leanvm-execute`). Elsewhere
-they differ:
+digit counts at most `64`, exponents of at most `40` bits, one to three limbs) at `pc`s inside the
+program, one hint list a `pc` at most, and streams of distinct names, both halt with the same
+execution or neither does, but for one difference: an instruction reading an unwritten cell fails
+here, where the deployed executor reads zero and records the read, an execution its prover refuses.
+The compiler's programs are such programs, and the differential tests compare the two on them
+(`lake exe leanvm-execute`). Elsewhere they differ:
 * an instruction that does not decode (`decode`: an operand no `g^o` with `o < maxCells`) fails
   here before the run, reached or not. The deployed executor faults on reaching it, but for a
   `DEREF` whose offset `o2` (a 32-bit word) is `maxCells` or more: when the pointer has no
@@ -43,8 +43,8 @@ they differ:
 * a stream given twice is a fault there, and here the last one counts;
 * a hint asking other than one to three limbs (`fieldLimbs`), more bits than a word holds
   (`bitDecompose`, `windowsExp`), a window of more than `64` bits (`windowsExp`), more than `64`
-  bits (`log2Ceil`, `bitDecomposeExp`, `digitDecomposeExp`) or digits of `128` bits or more
-  (`digitDecomposeExp`) is refused there when the program loads;
+  bits (`log2Ceil`), more than `40` (`bitDecomposeExp`, `digitDecomposeExp`) or digits of `128` bits
+  or more (`digitDecomposeExp`) is refused there when the program loads;
 * hints at a `pc` outside the program are dropped here, where it panics, and two lists at one
   `pc`, which it cannot represent, keep the last here;
 * a print hint is none here, and there it faults when its cell lies past `maxCells`.
