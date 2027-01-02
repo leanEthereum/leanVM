@@ -442,6 +442,8 @@ pub(super) struct Run<'w> {
     pub(super) fp: u32,
     pub(super) next_free: u32,
     pub(super) steps: usize,
+    /// The steps a walk stops at: `MAX_STEPS`, or a segment's budget.
+    pub(super) max_steps: usize,
     pub(super) streams: Vec<Stream<'w>>,
     /// Per-pc execution count, as an exponent of `g`.
     pub(super) bytecode_count: Vec<u32>,
@@ -458,6 +460,7 @@ impl<'w> Run<'w> {
             fp,
             next_free,
             steps: 0,
+            max_steps: MAX_STEPS,
             streams,
             bytecode_count: vec![0; pcs],
             rows: RowSet::new(),
@@ -929,6 +932,7 @@ pub(super) fn walk<M: Machine>(
     let ending_pc = (program.prog.len() - 1) as u32; // last bytecode slot, g^{B-1}
     // The loop runs on locals, which stay in registers, and hands them back when it stops.
     let (mut pc, mut fp, mut next_free, mut steps) = (r.pc, r.fp, r.next_free, r.steps);
+    let max_steps = r.max_steps;
     let (mut streams, mut bytecode_count, mut prof) =
         (take(&mut r.streams), take(&mut r.bytecode_count), r.prof.take());
     let RowSet {
@@ -961,7 +965,7 @@ pub(super) fn walk<M: Machine>(
                 break true;
             }
         }
-        if steps >= MAX_STEPS || m.abandoned() {
+        if steps >= max_steps || m.abandoned() {
             return Err(ExecError::new(program, pc, Fault::StepLimit));
         }
         m.at_pc(pc);

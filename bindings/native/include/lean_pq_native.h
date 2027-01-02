@@ -65,7 +65,11 @@ typedef struct lpq_blob_matrix lpq_blob_matrix;
 typedef struct lpq_vrf_key lpq_vrf_key;
 typedef struct lpq_leanpcs_committed lpq_leanpcs_committed;
 
-/* Returns 0 on success, 1 for a checked error, and 2 when Rust caught a panic. */
+/*
+ * Returns 0 on success, 1 for a checked error, and 2 when Rust caught a panic. lpq_last_error gives
+ * the message of the thread's last call that returns a status ("" after a success), this one
+ * included: a second read gives "".
+ */
 int32_t lpq_last_error(lpq_buffer *out);
 void lpq_buffer_free(uint8_t *data, size_t len);
 
@@ -220,11 +224,12 @@ int32_t lpq_leanpcs_commit(const uint64_t *words, size_t word_count, lpq_leanpcs
 /* The commitment's 40 bytes, available once opened too. */
 int32_t lpq_leanpcs_committed_commitment(lpq_leanpcs_committed *committed, lpq_buffer *out);
 /*
- * Opens the committed polynomial at point, 24 n bytes, and returns the claim and its opening proof.
- * A commitment opens once: the call frees the words and their encoding, a later one fails, and the
- * handle is still destroyed with lpq_leanpcs_committed_destroy. A failed call writes neither buffer.
- * One refused for an argument, such as a point of another length, leaves the commitment to open, and
- * one that fails in the prover, as in a forked process, opens it all the same.
+ * Opens the committed polynomial at point, 24 n bytes, and returns the claim and its opening proof,
+ * into two distinct buffers. A commitment opens once: the call frees the words and their encoding,
+ * a later one fails, and the handle is still destroyed with lpq_leanpcs_committed_destroy. A failed
+ * call writes neither buffer. One refused for an argument, such as a point of another length,
+ * leaves the commitment to open, and one that fails in the prover, as in a forked process, opens it
+ * all the same.
  */
 int32_t lpq_leanpcs_committed_open(lpq_leanpcs_committed *committed, const uint8_t *point, size_t point_len, lpq_buffer *claim, lpq_buffer *opening_proof);
 void lpq_leanpcs_committed_destroy(lpq_leanpcs_committed *committed);

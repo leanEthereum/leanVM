@@ -171,6 +171,9 @@ fn keccak_output_claim(ps: &mut ProverState, table_claims: &[table_sumcheck::Cla
 /// run [`Stats`], or why no proof was made ([`ProveError`]). `log_inv_rate`
 /// selects the PCS rate and is announced in the Fiat-Shamir transcript before
 /// the commitment.
+///
+/// # Panics
+/// If a half of the public input is past 128 bits ([`public_input_bytes`]), before the run.
 pub fn prove(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
@@ -181,6 +184,7 @@ pub fn prove(
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
+    public_input_bytes(&public_input);
     let (exec, keccak_blocks) = crate::stage!("Execute program", || {
         let mut keccak_blocks = crate::keccak::Blocks::default();
         let exec = execute::execute_with(program, witness, public_input, &mut keccak_blocks.0);
@@ -363,6 +367,9 @@ pub fn public_input_bytes(public_input: &[F192; 2]) -> [u8; 32] {
 
 /// Verify a proof against the public statement (program + public input). The `verifier` crate does it: this only
 /// builds its inputs.
+///
+/// # Panics
+/// If a half of the public input is past 128 bits ([`public_input_bytes`]).
 pub fn verify(
     program: &Program,
     public_input: &[F192; 2],
