@@ -168,23 +168,22 @@ The instruction asserts $v_2=v_3$, so the row holds one value for both.
 
 \subsubsection{\texttt{KECCAK}}\label{sec:tab-keccak}
 
-One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. We write $[a,b)$ for the bytes $a$ to $b-1$ of a state. For $a<b\le a+8$, $\kib{a}{b}\in\K$ is the element whose first bytes are $[a,b)$ of the row's input state and whose other bytes are zero, and $\kob{a}{b}$ the same on its output state.
+One row is one permutation (\S\ref{sec:vm}), proved by the GKR of Annex~\ref{annex:keccak}. It reads its input state from twelve memory words and writes the start of its output state to memory words, in the two layouts that its flag word $F$ names.
 
-The table has $187$ columns:
+\paragraph{Limbs.} For $b-a\le8$, let $\kib{a}{b}\in\K$ be the element whose first bytes are the bytes $a$ to $b-1$ of the row's input state and whose other bytes are zero, and $\kob{a}{b}$ the same on its output state. In a layout, a word carries the next bytes $[a,b)$ of the state (\S\ref{sec:vm}), so its limb $i<3$ is $\kib{a+8i}{\min(a+8i+8,b)}$ (zero if empty) when read, and the same with $\kob{}{}$ when written. A limb's bytes may straddle two lanes, but every limb of every layout is one piece, or two laid end to end, from three kinds: the lanes $[8\ell,8\ell+8)$, the \emph{chunks} $[2+4i,\min(6+4i,136))$ and a few two-byte \emph{heads}. For example $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$, two chunks.
+
+\paragraph{Columns.} The table has one column per piece, and $187$ in all:
 \begin{itemize}
-\item $63$ output words $\kout{w}$: the lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$, $\ell<25$; the \emph{chunks} $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$; the \emph{heads} $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,18)$;
-\item $99$ input words $\kinw{v}$, made of bits of $\qkeccak$ (\S\ref{keccak:segments}): the $22$ bits of $F$; the same chunks on the input, $\kinw{22+i}$; the heads $\kinw{56+j}=\kib{h'_j}{h'_j+2}$, $(h'_0,h'_1,h'_2,h'_3)=(0,8,16,32)$; the lanes $\kinw{60+\ell}=\kin{\ell}=\kib{8\ell}{8\ell+8}$; and the row's fourteen columns $\pc$, $\fp$, $F$, $o_0,\dots,o_9$, $o_{\mathit{out}}$: column $n<14$ of this list is $\kinw{85+n}$, held by slot $50+n$ of $\qkeccak$, which the permutation leaves free;
-\item $25$ committed counts: $r_c$ for the word read $c<12$, $r_{12+k}$ for the word written $k<12$, and $r_{\mathrm{bc}}$.
+\item $63$ output words: the lanes $\kout{\ell}=\kob{8\ell}{8\ell+8}$, $\ell<25$, the chunks $\kout{25+i}=\kob{2+4i}{\min(6+4i,136)}$, $i<34$, and the heads $\kout{59+j}=\kob{h_j}{h_j+2}$, $(h_0,h_1,h_2,h_3)=(0,8,16,18)$. They are not committed: the GKR reduces claims on them to claims on the input.
+\item $99$ input words $\kinw{v}$, numbered as in \S\ref{keccak:segments}: the $22$ bits of $F$, the same chunks on the input, the heads at $(h'_0,h'_1,h'_2,h'_3)=(0,8,16,32)$, the lanes $\kin{\ell}=\kib{8\ell}{8\ell+8}$, and the row's fourteen columns $\pc$, $\fp$, $F$, $o_0,\dots,o_9$, $o_{\mathit{out}}$. They are not committed either: each is linear in the committed $\qkeccak$, which holds the input states and, in slots the permutation leaves free, the fourteen columns.
+\item $25$ counts, committed: $r_c$ for the word read $c<12$, $r_{12+k}$ for the word written $k<12$, and $r_{\mathrm{bc}}$ for the bytecode.
 \end{itemize}
-An output or input word is one element of $\K$. They are virtual: none has a block of its own in the stack, and the Keccak reduction of Annex~\ref{annex:keccak} proves the claims on them.
 
-\paragraph{Limbs.} A word that the row reads or writes holds $[a,b)$ of its state, $a$ being the number of bytes that the words before it hold (\S\ref{sec:vm}). Its limb $i<3$ is $[a+8i,\,\min(a+8i+8,b))$, zero if empty. It is a lane, a chunk or a head, or two of them laid end to end, $\kib{a}{b}=\kib{a}{m}+x^{8(m-a)}\,\kib{m}{b}$: so $\kib{42}{50}=\kib{42}{46}+x^{32}\,\kib{46}{50}$ and $\kob{16}{20}=\kob{16}{18}+x^{16}\,\kob{18}{20}$.
-
-\paragraph{Words.} Let $m^{L}_{c,i}$ be limb $i$ of the word read $c$ in input layout $L$, and $d^{M}_{k,i}$ limb $i$ of the word written $k$ in output layout $M$, zero if $M$ has no word $k$. With $F_n$ bit $n$ of $F$, which the bytecode read binds, the row's words $c,k<9$ are
+\paragraph{Words.} Let $m^{L}_{c,i}$ be limb $i$ of the word read $c$ in input layout $L$, and $d^{M}_{k,i}$ that of the word written $k$ in output layout $M$, zero if $M$ has no word $k$: each a sum of columns. With $F_n$ bit $n$ of $F$, the row reads and writes, for $c,k<9$,
 \[
-  u_{c,i}=\sum_{L<8}F_{L}\,m^{L}_{c,i},\qquad t_{k,i}=\sum_{M<14}F_{8+M}\,d^{M}_{k,i}.
+  u_{c,i}=\sum_{L<8}F_{L}\,m^{L}_{c,i},\qquad t_{k,i}=\sum_{M<14}F_{8+M}\,d^{M}_{k,i},
 \]
-A valid program sets one flag of each sum, so these are the limbs in the two layouts that $F$ names. Words $9$ to $11$ are the same in every layout that has them, and take no flag: $u_{9+k,i}=\kin{17+3k+i}$ and $t_{9+k,i}=\kout{17+3k+i}$, $k<3$, but $u_{11,2}=t_{11,2}=0$. Memory holds each word that the row reads, so that word holds its number of bytes: the assertion of \S\ref{sec:vm}.
+of degree two. A valid program sets one flag in each sum, which selects its layout. Words $9$ to $11$ are the same in every layout that has them, so they take no flag: $u_{9+k,i}=\kin{17+3k+i}$ and $t_{9+k,i}=\kout{17+3k+i}$ ($k<3$), except $u_{11,2}=t_{11,2}=0$. The bytes of $u_c$ past its layout's are zero, so reading it asserts that those of the memory word are zero (\S\ref{sec:vm}).
 
 \begin{itemize}
 \item \textbf{Flushes:} $26$ a side.
@@ -196,6 +195,6 @@ A valid program sets one flag of each sum, so these are the limbs in the two lay
       &\rdf{\dsep{memory},\fp\cdot o'_c,r_c,u_{c,0},u_{c,1},u_{c,2}}\quad(c<12),\\
       &\rdf{\dsep{memory},\gen^{k}\fp\cdot o_{\mathit{out}},r_{12+k},t_{k,0},t_{k,1},t_{k,2}}\quad(k<12).
     \end{align*}
-    The second is gated (\S\ref{sec:lookup}) by the sum of the flags of the output layouts that have a word $k$: all of them for $k=0$ (no gate), all but $8$ for $k=1$, and $0$ to $6$ for $k\ge2$.
+    Write $k$ is gated (\S\ref{sec:lookup}) by the sum of the flags of the output layouts that have a word $k$: no gate for $k=0$, all but layout $8$ for $k=1$, layouts $0$ to $6$ for $k\ge2$.
   \end{itemize}
 \end{itemize}

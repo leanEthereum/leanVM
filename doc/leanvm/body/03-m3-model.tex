@@ -14,7 +14,11 @@ Our arithmetization is inspired by the M3 model (multi-multiset matching)~\cite{
 
 \paragraph{Content.} The prover chooses, for each table $j$, a number of rows $\nexec{j}$ and the rows themselves, each a point of $\K^{\ncol{j}}$. Their order is irrelevant. For each flush $f$, a row $x$ pushes or pulls the tuple $\btup_{j,f}(x)\in\K^{m}$.
 
-\paragraph{Balance.} Let $P$ be the multiset of the tuples pushed, by every row of every table and by the boundary, and $Q$ that of the tuples pulled. The bus balances when $P=Q$ (Definition~\ref{def:multiset}).
+\begin{definition}[Multiset]\label{def:multiset}
+A \emph{multiset} $\mset{\cdots}$ over a set $S$ is a multiplicity function $S\to\mathbb{N}$; $\uplus$ adds multiplicities.
+\end{definition}
+
+\paragraph{Balance.} Let $P$ be the multiset of the tuples pushed, by every row of every table and by the boundary, and $Q$ that of the tuples pulled. The bus balances when $P=Q$.
 
 \paragraph{Domain separation.} The first coordinate of every tuple is a domain separator, a constant naming its interaction.
 
