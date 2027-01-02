@@ -1,13 +1,9 @@
 % !TeX root = ../drafts/05-proving.tex
-\section{Proving}\label{sec:proving}
+\section{Proving}
 
 \subsection{Proving primitives}\label{sec:prelim}
 
-\begin{definition}[Iverson bracket]\label{def:iverson}
-For a proposition $P$, \ $[P]=1$ if $P$ holds and $[P]=0$ otherwise.
-\end{definition}
-
-\begin{definition}[Multilinear extension]\label{def:mle}
+\begin{definition}[Multilinear extension]
 A polynomial is \emph{multilinear} if it has degree at most one in each variable. Every $f:\cube{\kappa}\to\E$ has a unique multilinear $\mle{f}\in\E[X_1,\dots,X_\kappa]$ such that $\mle{f}(b)=f(b)$ for all $b\in\cube{\kappa}$: its \emph{multilinear extension}. We often write $f$ for $\mle{f}$.
 \end{definition}
 
@@ -21,15 +17,12 @@ For $X,Y\in\E^{\kappa}$,
 
 $\eq$ is multilinear, and $\eq(X,Y)=[X=Y]$ on the boolean hypercube $\cube{2\kappa}$.
 
-\begin{definition}[Inner product over the boolean hypercube]\label{def:inner}
-For $a,b$ defined over $\cube{\kappa}$, \ $\inner{a}{b}=\sum_{x\in\cube{\kappa}}a(x)\,b(x)$.
-\end{definition}
-
 \begin{fact}[$\eq$ carries the interpolation weights]\label{fact:eq}
 For an arbitrary point $r\in\E^{\kappa}$,
 \[
-  \mle{f}(r)=\sum_{x\in\cube{\kappa}}f(x)\,\eq(r,x)=\inner{f}{\eq(r,\cdot)}.
+  \mle{f}(r)=\sum_{x\in\cube{\kappa}}f(x)\,\eq(r,x)=\inner{f}{\eq(r,\cdot)},
 \]
+writing $\inner{a}{b}=\sum_{x\in\cube{\kappa}}a(x)\,b(x)$ for the inner product over the hypercube.
 Binding only the first $\ell\le\kappa$ variables gives the same identity with the rest left free: for $r\in\E^{\ell}$ and $x\in\cube{\kappa-\ell}$,
 \[
   \mle{f}(r,x)=\sum_{u\in\cube{\ell}}\eq(r,u)\,f(u,x),
@@ -38,7 +31,7 @@ so a partial evaluation is again a multilinear, its values the $\eq(r,\cdot)$-we
 \end{fact}
 
 \begin{lemma}[Weight of a suffix]\label{lem:suffix}
-Read $x\in\cube{\kappa}$ as an integer, low bit first, and let $\padw{n}(r)=\sum_{x\ge n}\eq(r,x)$, the multilinear extension of $[x\ge n]$. Then $\padw{0}=1$, $\padw{2^{\kappa}}=0$, and for $n<2^{\kappa}$, with top bit $n_{\kappa-1}$,
+Let $\padw{n}(r)=\sum_{x\ge n}\eq(r,x)$, the multilinear extension of $[x\ge n]$. Then $\padw{0}=1$, $\padw{2^{\kappa}}=0$, and for $n<2^{\kappa}$, with top bit $n_{\kappa-1}$,
 \[
   \padw{n}(r)\;=\;(1-n_{\kappa-1})\,r_{\kappa-1}+\eq(n_{\kappa-1},r_{\kappa-1})\,\padw{n\bmod2^{\kappa-1}}(r_{<\kappa-1}),
 \]
@@ -49,29 +42,9 @@ so $\padw{n}$ costs $\kappa$ steps, unrolled from the low bit.
 Split on the top bit $x_{\kappa-1}$. If $n_{\kappa-1}=0$, every $x$ with $x_{\kappa-1}=1$ counts; if $n_{\kappa-1}=1$, none with $x_{\kappa-1}=0$ does. The others count when their low bits do.
 \end{proof}
 
-\begin{lemma}[Every element outside $\K$ is a cubic generator]\label{lem:kbasis}
-For $a\in\E\setminus\K$, the set $\{1,a,a^{2}\}$ is a $\K$-basis of $\E$.
-\end{lemma}
-
-\begin{proof}
-Degrees multiply in the tower $\K\subseteq\K(a)\subseteq\E$, so $[\E:\K(a)]\,[\K(a):\K]=[\E:\K]=3$. That degree is prime and $[\K(a):\K]>1$ because $a\notin\K$, hence $[\K(a):\K]=3$ and $\K(a)=\E$. The minimal polynomial of $a$ over $\K$ then has degree $3$, so $1,a,a^{2}$ are $\K$-independent, and three independent elements of a space of $\K$-dimension $3$ are a basis.
-\end{proof}
-
-\begin{lemma}[Schwartz-Zippel]\label{lem:sz}
-A nonzero $P\in\E[X_1,\dots,X_{\kappa}]$ of total degree at most $d$ satisfies
-\[
-  \Pr_{r\leftarrow\E^{\kappa}}\bigl[P(r)=0\bigr]\;\le\;\frac{d}{|\E|}.
-\]
-A nonzero multilinear has total degree at most $\kappa$, so it vanishes at a random point with probability at most $\kappa/|\E|$.
-\end{lemma}
-
-\begin{proof}
-Induction on $\kappa$. For $\kappa=1$ a nonzero univariate of degree at most $d$ has at most $d$ roots, so a uniform $r_1$ is one of them with probability at most $d/|\E|$. For $\kappa>1$ write $P$ in its last variable,
-\[
-  P(X_1,\dots,X_{\kappa})=\sum_{k=0}^{d}X_{\kappa}^{\,k}\,Q_k(X_1,\dots,X_{\kappa-1}),
-\]
-and let $k^{\ast}$ be the largest $k$ with $Q_k\neq0$. Then $Q_{k^{\ast}}$ is nonzero in $\kappa-1$ variables of total degree at most $d-k^{\ast}$, so by induction $Q_{k^{\ast}}(r_{<\kappa})=0$ with probability at most $(d-k^{\ast})/|\E|$. Fix $r_{<\kappa}$ with $Q_{k^{\ast}}(r_{<\kappa})\neq0$: then $X_{\kappa}\mapsto P(r_{<\kappa},X_{\kappa})$ has degree exactly $k^{\ast}$, hence at most $k^{\ast}$ roots, and a uniform $r_{\kappa}$ is one with probability at most $k^{\ast}/|\E|$. Adding the two bounds gives $d/|\E|$.
-\end{proof}
+\begin{fact}[Schwartz-Zippel~\cite{Sch80,Zip79}]\label{fact:sz}
+A nonzero $P\in\E[X_1,\dots,X_{\kappa}]$ of total degree at most $d$ vanishes at a uniform $r\in\E^{\kappa}$ with probability at most $d/|\E|$.
+\end{fact}
 
 \begin{corollary}[Testing an identity at one random point]\label{cor:idtest}
 Let $A,B\in\E[X_1,\dots,X_{\kappa}]$ have total degree at most $d$, and let $r\leftarrow\E^{\kappa}$ be drawn after both are fixed. If $A\neq B$ then
@@ -81,7 +54,7 @@ Let $A,B\in\E[X_1,\dots,X_{\kappa}]$ have total degree at most $d$, and let $r\l
 \end{corollary}
 
 \begin{proof}
-Apply Lemma~\ref{lem:sz} to $A-B$, nonzero of total degree at most $d$.
+Apply Fact~\ref{fact:sz} to $A-B$, nonzero of total degree at most $d$.
 \end{proof}
 
 
@@ -119,7 +92,7 @@ A \emph{weighted claim} about a multilinear $g:\cube{M}\to\K$ is a pair $(W,c)$ 
 The commitment is over $\K$, the opening over $\E$ (see Annex~\ref{annex:pcs}). An evaluation claim $\mle{g}(r)=c$ is the case $W=\eq(r,\cdot)$, by Fact~\ref{fact:eq}.
 \end{definition}
 
-\subsection{Committing the witness}\label{sec:rs}
+\subsection{Committing the witness}
 
 
 \subsubsection{Multilinear stacking}\label{sec:stacking}
@@ -133,7 +106,7 @@ zero-padded to length $2^{M}$, with $\nstack:=\textstyle\sum_i 2^{\kappa_i}$ the
   \widetilde P_i(z)\;=\;\widetilde q(z,\mathsf{sel}_i)\qquad(z\in\cube{\kappa_i}).
 \]
 Conversely, a claim on the stack splits along the $P_i$: writing $\zeta=(\zeta_{<\kappa},\zeta_{\ge\kappa})$ for the split of $\zeta\in\E^{M}$ after $\kappa$ coordinates,
-\begin{equation}\label{eq:stack-split}
+\begin{equation}
   \widetilde q(\zeta)\;=\;\sum_i\eq(\mathsf{sel}_i,\zeta_{\ge\kappa_i})\,\widetilde P_i(\zeta_{<\kappa_i}),
 \end{equation}
 the zero padding contributing nothing. An evaluation claim $\widetilde P_i(\zeta)=c$ is therefore a claim on the stack,
@@ -164,7 +137,7 @@ the sixteen slots indexed by their bits, low bit first.
 \label{eq:gp}
 \end{equation}
 
-\begin{theorem}\label{th:product_check}
+\begin{theorem}[Product check]\label{th:product_check}
   The protocol above has perfect completeness (equal pulled and pushed multisets always make \eqref{eq:gp} valid) and soundness error $2^{\mu+2}/|\E|$ (if the pulled and pushed multisets differ, the probability that \eqref{eq:gp} passes over uniform $\alpha \in \E^{4}$ and $\beta \in \E$). Every push block is the size of a committed column, so $\mu$ is at most the stack's $32$ variables and this error is below $2^{-128}$.
 \end{theorem}
 
@@ -227,9 +200,7 @@ All $\nside$ trees leave the pass on claims at one shared terminal point $\zeta$
 
 \subsection{Nonzero counts}\label{sec:count-product}
 
-\paragraph{Meeting the hypotheses.} Grand-product GKR checks balance (\S\ref{sec:gp}). It remains to check that all counts are nonzero (Theorem~\ref{thm:omc}): the read bound holds by the instance caps (\S\ref{sec:lookup}).
-
-\paragraph{The count product.} All counts are nonzero exactly when their product is. The prover therefore sends that product, one $\E$-element, and the verifier checks it is nonzero. It is proven like any other grand product, by GKR over the stacking of every count column (\S\ref{sec:leafstack}), batched with the bus's push and pull GKRs (\S\ref{sec:gkr}).
+Theorem~\ref{thm:omc} also needs every count to be nonzero (\S\ref{sec:lookup-caps}). All counts are nonzero exactly when their product is. The prover therefore sends that product, one $\E$-element, and the verifier checks it is nonzero. It is proven like any other grand product, by GKR over the stacking of every count column (\S\ref{sec:leafstack}), batched with the bus's push and pull GKRs (\S\ref{sec:gkr}).
 
 \subsection{Stacking the leaves}\label{sec:leafstack}
 
@@ -238,7 +209,7 @@ GKR (\S\ref{sec:gkr}) leaves one claim per side $s$: the value of $\widetilde V^
 \paragraph{Blocks.} The leaves of side $s$ are a stack (\S\ref{sec:stacking}) whose polynomials are its \emph{blocks}: one per flush of each table on that side, and one per boundary set (\S\ref{sec:m3}, \S\ref{sec:lookup}). Block $b$ holds $2^{\kappa_b}$ leaves $L_b(x)$ and sits at the public selector $\mathsf{sel}_b$; for the block of a flush $\btup_{j,f}$, $\kappa_b=\tau_j$, and $L_b(x)$ is $\beta-\pi_\alpha(\btup_{j,f}(x))$ on an executed row, $(\alpha,\beta)$ the fingerprint; an honest prover puts $1$ on a padding row. One difference with the stacking at commitment (\S\ref{sec:stacking}) is the padding: $1$s rather than $0$s.
 
 In leanVM, the push and pull sides list the state boundary ($\kappa_b=0$), the public input's reads ($1$), the memory's seed or finalization ($\kmem$) and the bytecode's ($\kbc$), then every table's flushes on that side, tables in opcode order (\S\ref{sec:bytecode}) and flushes in the order of \S\ref{sec:tables}. The count side lists every table's count columns, in the same table order and in column order. Each side is placed by the rule of \S\ref{sec:stacking}, largest first and ties in this order, and padded to $2^{\mu}$ leaves, $\mu=\lceil\log_2\sum_b2^{\kappa_b}\rceil$ over the push side's blocks (the deepest; the stack's floor of $2^{16}$ does not apply).
-\begin{equation}\label{eq:gkr_leaves}
+\begin{equation}
   \widetilde V^{s}_0(\zeta)\;=\;\sum_{b}\eq(\mathsf{sel}_b,\zeta_{\ge\kappa_b})\;\widetilde L_b(\zeta_{<\kappa_b})\;+\;\underbrace{\Bigl(1-\sum_{b}\eq(\mathsf{sel}_b,\zeta_{\ge\kappa_b})\Bigr)}_{\text{unused leaves}},
 \end{equation}
 both sums over the blocks of side $s$.
@@ -260,7 +231,7 @@ where $\padrow{j}$ is a public row (\S\ref{sec:e2e-pad}). They are defined by th
   \widetilde L_b(\zeta_{<\tau_j})\;=\;\sum_{x\in\cube{\tau_j}}\eq(\zeta_{<\tau_j},x)\,\bform{b}(x)\;+\;\bigl(1-\bform{b}(\padrow{j})\bigr)\,\padw{\nexec{j}}(\zeta_{<\tau_j}).
 \end{equation}
 The last term is the public term above: $\padw{\nexec{j}}$ is the multilinear extension of $[x\ge\nexec{j}]$, which the verifier computes in $\tau_j$ steps (Lemma~\ref{lem:suffix}). The first term sums $\bform{b}$ over every row, padding rows included, with no indicator, so the table sumcheck proves it as if there were no padding. The blocks of table $j$ share the weight $\eq(\zeta_{<\tau_j},\cdot)$ and differ only by selector, so together they contribute one sum, of
-\begin{equation}\label{eq:bus_poly}
+\begin{equation}
   B^{s}_j(x)\;=\;\sum_{b\text{ in table }j}\eq(\mathsf{sel}_b,\zeta_{\ge\tau_j})\,\bform{b}(x),
 \end{equation}
 of degree at most $d$ in table $j$'s columns, with coefficients the verifier builds from $\alpha$, $\beta$ and the selectors. What remains of side $s$ is

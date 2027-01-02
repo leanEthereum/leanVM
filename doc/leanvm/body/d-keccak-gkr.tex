@@ -1,11 +1,11 @@
 % !TeX root = ../drafts/d-keccak-gkr.tex
 \section{Proving Keccak by GKR}\label{annex:keccak}
 
-\subsection{Credits}\label{keccak:credits}
+\subsection{Credits}
 
 The design is based on Lev Soukhanov's Hashcaster~2~\cite{Hashcaster2}. The packing is a reverse multiplication friendly embedding~\cite{CCXY18}.
 
-\subsection{Overview}\label{keccak:overview}
+\subsection{Overview}
 
 The prover initially commits to every input state ($1600$ bits) of the $2^{\kbatch}$ permutations being proven. Think of it as $25$ $\K$-valued multilinear polynomials in $\kbatch$ variables. At some point during the protocol, there will be some claim on the output, typically evaluation claims on the $\K$-valued polynomials that represent the output state. The goal of GKR~\cite{GKR08} here is to reduce this output claim to an input claim with negligible soundness error.
 
@@ -29,11 +29,11 @@ where $\klin$ is pi $\circ$ rho $\circ$ theta, the product is chi, and $\krc_R$ 
 
 \subsection{Packing}\label{keccak:rmfe}
 
-\begin{lemma}[Embedding]\label{lem:rmfe}
+\begin{lemma}[Embedding]
 There exist $\Ftwo$-linear maps $\kemb:\Ftwo^{16}\to\Ftwo^{\le23}[X]$ and $\kproj:\Ftwo^{\le46}[X]\to\Ftwo^{16}$ with $\kproj\bigl(\kemb(u)\cdot\kemb(v)\bigr)=u\wedge v$ for all $u,v$, $\wedge$ being the coordinatewise product.
 \end{lemma}
 
-The proof is in \S\ref{keccak:rmfe-proof}. Let $\kemb_i$ embed the unit vector at $i\in\cube{4}$ and $\kemb_{\allone}=\sum_i\kemb_i$, so that $\kproj(\kemb_{\allone}\cdot\kemb(u))=u$. Each bit of $\kproj(G)$ is a sum of coefficients of $G$, so $\kproj$ applies just as well to a polynomial $G$ with coefficients in $\E$, giving $\kproj(G)\in\E^{16}$. For some weights $\kw\in\E^{16}$, we use the notation $\inner{\kw}{\kproj(G)} = \sum_{i < 16} {\kw}_i{\kproj(G)}_i$ (Definition~\ref{def:inner}).
+The proof is in \S\ref{keccak:rmfe-proof}. Let $\kemb_i$ embed the unit vector at $i\in\cube{4}$ and $\kemb_{\allone}=\sum_i\kemb_i$, so that $\kproj(\kemb_{\allone}\cdot\kemb(u))=u$. Each bit of $\kproj(G)$ is a sum of coefficients of $G$, so $\kproj$ applies just as well to a polynomial $G$ with coefficients in $\E$, giving $\kproj(G)\in\E^{16}$. For some weights $\kw\in\E^{16}$, we use the notation $\inner{\kw}{\kproj(G)} = \sum_{i < 16} {\kw}_i{\kproj(G)}_i$ (Fact~\ref{fact:eq}).
 
 The key idea is to \emph{pack} the permutations in groups of sixteen. At one position, the bits of a pack's sixteen permutations form a vector $u\in\Ftwo^{16}$, which $\kemb$ turns into a single polynomial. Chi's product of two bits then becomes, for the whole pack, one carry-less product of two such polynomials, from which $\kproj$ reads back the sixteen products.
 
@@ -105,7 +105,7 @@ For the first, at depth $0$, $\kw_i=\eq(r_{\mathrm{low}},i)$, $r=r_{\mathrm{pack
 summed over the windows holding bit $z$ of lane $\ell$, and $c=X$: by Fact~\ref{fact:eq}, \eqref{keccak:eq:claim} then reads \eqref{keccak:eq:statement}.
 
 \paragraph{A layer.}\label{keccak:layer} Layer $d<24$ is the example run on round $24-d$: with $b=\klin(a_{23-d})$,
-\begin{equation}\label{keccak:eq:chi}
+\begin{equation}
 a_{24-d}(j;\kperm)=b(j;\kperm)+\bigl(1+b(\along{j}{1};\kperm)\bigr)\,b(\along{j}{2};\kperm)+[\,j<64\,]\,\krc_{24-d}[j],
 \end{equation}
 which is chi on the bits of $b$, plus the round constant. Only the two ends change.
@@ -188,7 +188,7 @@ Fix $\qkeccak$ before the protocol starts. For every prover, the probability tha
 \[
 \frac{38\kbatch+1431}{|\E|}=\frac{1+12\,(3\kbatch+118)+2+2(\kbatch+6)}{|\E|},
 \]
-a term per challenge a false claim must survive (Lemma~\ref{lem:sz}, Fact~\ref{fact:sumcheck}):
+a term per challenge a false claim must survive (Fact~\ref{fact:sz}, Fact~\ref{fact:sumcheck}):
 \begin{itemize}
 \item the start, $1$: $r_{\mathrm{seg}}$, in which the first claim is linear, hides a wrong middle state or a wrong $X$;
 \item a layer, $3\kbatch+118$: $92$ for $\kpt$, as $G(\kpt)$ has degree $92$ in $t$; $3(\kbatch-3)$ for the pack and segment rounds, a conservative bound for their quadratic cofactors, and $33$ for the $11$ degree-three rounds over positions; $2$ for $\kbeta$, in which $c'$ is quadratic;
@@ -210,7 +210,7 @@ If \eqref{keccak:eq:chain} fails at bit $z+64\ell$ of permutation $\kperm$, the 
 \[
   G(\kwc,r_{\mathrm{seg}})=\eq(r_{\mathrm{seg}},0)\,H(\tau,\kwc)+\eq(r_{\mathrm{seg}},1)\sum_{w<63}\kwc^{w}\bigl(\mle{o'_w}(\tau)-\bar o_w\bigr)
 \]
-vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $62+1=63$. A wrong $\bar\iota_v$ survives only where $\sum_{v<99}\kwc^{63+v}\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $161$, vanishes. The message's error is thus $161/|\E|$ (Lemma~\ref{lem:sz}), the largest single term of the Keccak reduction in leanVM.
+vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $62+1=63$. A wrong $\bar\iota_v$ survives only where $\sum_{v<99}\kwc^{63+v}\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $161$, vanishes. The message's error is thus $161/|\E|$ (Fact~\ref{fact:sz}), the largest single term of the Keccak reduction in leanVM.
 \end{itemize}
 
 \subsection{Proof of the embedding lemma}\label{keccak:rmfe-proof}

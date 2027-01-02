@@ -50,14 +50,14 @@ Let $x$ be a padding row of block $b$, whatever it holds. Block $b$ flushes the 
 \]
 It does not depend on $\beta$, and it is a nonzero polynomial in $\alpha$, of degree at most four: the $\eq(\alpha,\iota)$ are linearly independent and sum to $1$, so $\pi_\alpha(\tdiff)$ is the constant $1$ only if every slot of $\tdiff$ is $1$, while its slot $0$, the flush's constant separator, is $0$.
 
-So the push product is $\padprod{\push}(\alpha)\,\Pi_P(\alpha,\beta)$, where $\padprod{\push}$ multiplies the padding leaves, a nonzero polynomial in $\alpha$ alone, and $\Pi_P$ multiplies the leaves $\beta-\pi_\alpha(t)$, $t\in P$ (Lemma~\ref{lem:gp}). Likewise, the pull product is $\padprod{\pull}\,\Pi_Q$. Suppose $P\neq Q$, and that the two products are the same polynomial. Their highest powers of $\beta$ then match: $\padprod{\push}\beta^{|P|}$ and $\padprod{\pull}\beta^{|Q|}$, so $|P|=|Q|$ and $\padprod{\push}=\padprod{\pull}$. Dividing by it gives $\Pi_P=\Pi_Q$, so $P=Q$ by Lemma~\ref{lem:gp}, a contradiction. The two products are thus different polynomials, of total degree at most $2^{\mu+2}$, every leaf being of degree at most four, and agree at the random $(\alpha,\beta)$ with probability at most $2^{\mu+2}/|\E|$ (Corollary~\ref{cor:idtest}).
+So the push product is $\padprod{\push}(\alpha)\,\Pi_P(\alpha,\beta)$, with $\padprod{\push}$ the product of the padding leaves, a nonzero polynomial in $\alpha$ alone, and $\Pi_P$ as in Lemma~\ref{lem:gp}; likewise the pull product is $\padprod{\pull}\,\Pi_Q$. If the two were the same polynomial, their leading terms in $\beta$, $\padprod{\push}\beta^{|P|}$ and $\padprod{\pull}\beta^{|Q|}$, would match, so $\padprod{\push}=\padprod{\pull}$ and then $\Pi_P=\Pi_Q$, that is $P=Q$. So for $P\neq Q$ they are different polynomials, and the degree count of Theorem~\ref{th:product_check} bounds the probability that they agree at $(\alpha,\beta)$.
 \end{proof}
 
 The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0$ still forces every executed row's counts to be nonzero (\S\ref{sec:lookup}).
 
 \subsection{The \texttt{KECCAK} claims}\label{sec:e2e-keccak}
 
-The \texttt{KECCAK} table has two kinds of virtual columns (\S\ref{sec:tab-keccak}): its $63$ \emph{output words}, made of bits of the permutation's output, and its $99$ \emph{input words}, made of bits of $\qkeccak$. The table sumcheck (\S\ref{sec:air}) ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<63$ and $\bar\iota_v$ for input word $v<99$. These $162$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
+The \texttt{KECCAK} table has two kinds of virtual columns (columns that are not committed, \S\ref{sec:tab-keccak}): its $63$ \emph{output words}, made of bits of the permutation's output, and its $99$ \emph{input words}, made of bits of $\qkeccak$. The table sumcheck (\S\ref{sec:air}) ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<63$ and $\bar\iota_v$ for input word $v<99$. These $162$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
 
 To make two claims of the $162$, the verifier weights them with the powers of one challenge: it samples $\kwc\in\E$, and output word $w$ gets the weight $\kwc^{w}$ and input word $v$ the weight $\kwc^{63+v}$. The claims are
 \[
@@ -88,7 +88,7 @@ Each reduction below adds evaluation claims on columns to a shared \emph{claim p
 \paragraph{Setup.}
 
 
-The Fiat-Shamir initial state (\S\ref{sec:e2e-fiat-shamir}) is seeded by the public input and by the IV, the hash of the version tag and the bytecode. The prover sends the memory log-size $\kmem$, the six row counts $\nexec{j}$ and the rate exponent $\rexp_0\in\{1,\dots,4\}$ of the commitment (Annex~\ref{annex:pcs}), each a scalar whose limbs $c_1$ and $c_2$ must be zero; the verifier checks them against the caps (\S\ref{sec:lookup}) and derives the layout of every stack (PCS and GKR leaves). The verifier also rejects a stack $q$ (\S\ref{sec:stacking}) of more than $2^{32}$ elements.
+The Fiat-Shamir initial state (\S\ref{sec:e2e-fiat-shamir}) is seeded by the public input and by the IV, the hash of the version tag and the bytecode. The prover sends the memory log-size $\kmem$, the six row counts $\nexec{j}$ and the rate exponent $\rexp_0\in\{1,\dots,4\}$ of the commitment (Annex~\ref{annex:pcs}), each a scalar whose limbs $c_1$ and $c_2$ must be zero; the verifier checks them against the caps (\S\ref{sec:lookup-caps}) and derives the layout of every stack (PCS and GKR leaves). The verifier also rejects a stack $q$ (\S\ref{sec:stacking}) of more than $2^{32}$ elements.
 
 A prover may refuse executions within the caps, e.g.\ by bounding its steps; the verifier is unaffected.
 

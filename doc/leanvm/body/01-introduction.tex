@@ -1,5 +1,5 @@
 % !TeX root = ../drafts/01-introduction.tex
-\section{Introduction}\label{sec:intro}
+\section{Introduction}
 
 Ethereum's consensus layer currently uses BLS signatures, its execution layer ECDSA, its data availability layer KZG, and applications verify their proofs onchain with pairing-based SNARKs. All four are based on elliptic curves, which do not survive a quantum computer~\cite{shor}. Hash-based cryptography, both signatures and snarks (the hash-based ones are sometimes called STARKs~\cite{stark}), is a promising candidate for Ethereum's post-quantum transition:
 \begin{itemize}[itemsep=1pt,topsep=3pt]
@@ -8,7 +8,5 @@ Ethereum's consensus layer currently uses BLS signatures, its execution layer EC
 \item KZG $\to$ Reed-Solomon encode each blob, and provide the Merkle root of the codeword. A STARK guarantees that the root commits to a correct encoding.
 \item Pairing-based SNARKs $\to$ leanPCS~\cite{leanPCS}, a hash-based polynomial commitment (\S\ref{sec:lean-pcs-statements}). The polynomial IOP runs in the EVM, and leanVM aggregates the opening proofs offchain.
 \end{itemize}
-
-\vspace{4mm}
 
 leanVM is a candidate as the STARK machinery required above. It's a verifiable virtual machine (commonly a zkVM, for "zero-knowledge virtual machine", though leanVM is not (yet) zk), with a minimalistic ISA (inspired by Cairo \cite{cairo}). It is based on binary fields, inspired by \cite{DP24}, and relies on the security of Keccak-f \cite{keccak}, the cryptographic permutation behind Ethereum's Keccak-256.

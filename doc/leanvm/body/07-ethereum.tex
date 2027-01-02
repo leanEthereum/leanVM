@@ -1,9 +1,9 @@
 % !TeX root = ../drafts/07-ethereum.tex
-\section{Ethereum use cases}\label{sec:ethereum}
+\section{Ethereum use cases}
 
 An aggregate proof certifies signature claims, leanPCS statements and the correct encoding of blob data. One guest program establishes these claims by checking raw signatures, verifying leanPCS opening proofs, checking a blob matrix, or recursively verifying child proofs of the same program.
 
-\subsection{Recursive aggregation}\label{sec:recursion}\label{sec:xmss-agg}\label{sec:sphincs-agg}
+\subsection{Recursive aggregation}
 
 A signature claim identifies what was signed and by whom. For both leanXMSS~\cite{leanXMSS}, an XMSS~\cite{rfc8391} tree, and leanSPHINCS~\cite{leanSPHINCS}, a SPHINCS+~\cite{sphincs} variant, it is a $(\text{public key},\text{message})$ pair, held in the statement as the key's root, its value $P$ and the message (\S\ref{sec:rec-stmt}). Each leanXMSS signature carries the leaf index it was made at, so its Merkle path is its own, and the guest derives that signature's addresses from the index's bits; the claim does not record it.
 
@@ -157,7 +157,7 @@ Let $\hda$ denote SHAKE256 read to $320$ bits ($160$-bit collision resistance). 
 \label{fig:da-hashing}
 \end{figure}
 
-\subsubsection{Codeword membership}\label{sec:da-membership}\label{sec:da-circuit}
+\subsubsection{Codeword membership}\label{sec:da-membership}
 
 A row is valid exactly when it consists of evaluations of a polynomial of degree less than $\kdim$. On our additive domain at rate $1/2$, such rows are orthogonal to every codeword, and this condition also characterizes them: the code is self-dual (Corollary~\ref{cor:rs-dual}). This gives an efficient membership test.
 

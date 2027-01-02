@@ -47,10 +47,10 @@ $e_c$          & $\beta_c$    & the fixed $\Ftwo$-basis, as in Annex \ref{annex:
 \end{center}
 
 %=====================================================================
-\subsection{Preliminaries}\label{sec:prelims}
+\subsection{Preliminaries}
 %=====================================================================
 
-\subsubsection{Codes, interleaving, and list decoding}\label{sec:codes}
+\subsubsection{Codes, interleaving, and list decoding}
 
 We use the Reed-Solomon code $\RS[\E,\dom,\kdim]$ of Definition~\ref{def:rs-code}, with $|\dom|=\blen$, dimension $\kdim=2^\kappa$, and rate $\rate=\kdim/\blen$. Two distinct codewords agree on at most $\kdim-1$ points, so the list bounds use the \emph{reduced rate} $\rrate:=(\kdim-1)/\blen$. Messages are indexed by $\cube{\kappa}$; the linear encoder $\Enc$ of \S\ref{sec:binary-rs} maps them onto the code and preserves $\K$-valued words.
 
@@ -66,9 +66,9 @@ If $U$ is an interleaved codeword then so is $U_\fc$, with $\mle{g_{U_\fc}} = \m
 For every interleaved word $\orc$ of $\RS[\E,\dom,2^\kappa]$ (reduced rate $\rrate$) and every $\slack \in (0, 1-\sqrt{\rrate})$: $\ |\lst_{1-\sqrt{\rrate}-\slack}(\orc)| \le \frac{1}{2\slack\sqrt{\rrate}}$. (see \S\ref{app:johnson} for a self-contained proof)
 \end{theorem}
 
-\subsubsection{PCS and round-by-round soundness}\label{sec:iopcs}
+\subsubsection{PCS and round-by-round soundness}
 
-\begin{definition}[$L$-list binding, informal]\label{def:listbinding}
+\begin{definition}[$L$-list binding, informal]
 A \emph{polynomial commitment scheme} (PCS) is \emph{$L$-list binding} if every commitment transcript $\mathsf{cm}$ determines a set $\polyset_{\mathsf{cm}}$ of at most $L$ multilinear polynomials, not necessarily efficiently computable, such that for every unbounded prover and every collection of opened claims: if no member of $\polyset_{\mathsf{cm}}$ satisfies all the claims, the verifier rejects except with small probability. $L = 1$ is standard binding.
 \end{definition}
 
@@ -85,7 +85,7 @@ The encoder $\Enc_{\kappa,\rexp}$ of Definition~\ref{def:enc} evaluates $2^\kapp
 \end{itemize}
 
 %=====================================================================
-\subsection{The protocol}\label{sec:protocol}
+\subsection{The protocol}
 %=====================================================================
 
 \begin{protocol}[WHIR/Ligerito]\label{fig:protocol}
@@ -199,7 +199,7 @@ Let $\orc$ be an interleaved word with $|\lst_\rad(\orc)| \le L$, decoding to $\
 \end{lemma}
 
 \begin{proof}
-Distinct interleaved codewords have distinct multilinear extensions; apply Lemma~\ref{lem:sz} to each difference and union bound.
+Distinct interleaved codewords have distinct multilinear extensions; apply Fact~\ref{fact:sz} to each difference and union bound.
 \end{proof}
 
 \subsubsection{Proof of the main theorem}\label{pcs:proof}
@@ -225,7 +225,7 @@ Conditions (i), (ii), (iv) of Definition~\ref{def:rbr} hold by inspection: on a 
 If the statement lies outside $\relopen$, then before any message of the opening every $U \in \lst_{\rad_0}(\orc^{(0)})$ violates at least one input claim, so the invariant holds. We follow the protocol and bound, for each verifier message, the probability that the invariant fails to carry over. Every list below consists of interleaved words of $\mathcal{C}_i$ within radius $\rad_i$, hence has size at most $L_i$ by Theorem~\ref{thm:johnson-interleaved}.
 
 \medskip\noindent\emph{Batching challenge $\lambda$.}
-Assume that every $U \in \lst_{\rad_i}(\orc^{(i)})$ violates at least one of the $J_i$ claims $(W_t, c_t)$, fixed before $\lambda$. Fix such a $U$. Its discrepancy against the batched claim is $\sum_{t} \lambda^{t - 1} d_t$ with $d_t := \inner{W_t}{g_U} - c_t$, a polynomial in $\lambda$ of degree less than $J_i$, nonzero because the $d_t$ are not all zero. By Lemma~\ref{lem:sz} it vanishes with probability at most $(J_i - 1)/|\E|$, so a union bound over the at most $L_i$ list members leaves every $U$ violating the round-$0$ claim except with probability $(J_i - 1) L_i / |\E|$.
+Assume that every $U \in \lst_{\rad_i}(\orc^{(i)})$ violates at least one of the $J_i$ claims $(W_t, c_t)$, fixed before $\lambda$. Fix such a $U$. Its discrepancy against the batched claim is $\sum_{t} \lambda^{t - 1} d_t$ with $d_t := \inner{W_t}{g_U} - c_t$, a polynomial in $\lambda$ of degree less than $J_i$, nonzero because the $d_t$ are not all zero. By Fact~\ref{fact:sz} it vanishes with probability at most $(J_i - 1)/|\E|$, so a union bound over the at most $L_i$ list members leaves every $U$ violating the round-$0$ claim except with probability $(J_i - 1) L_i / |\E|$.
 
 \medskip\noindent\emph{Fold challenge $\fc_j$.}
 Assume that every $U \in \lst := \lst_{\rad_i}(\orc^{(i)}_{\fc^{<j}})$ violates the round-$(j{-}1)$ claim. Since all checks so far pass, $h_j(0) + h_j(1) = \rc{j-1}$. For $U \in \lst$, let

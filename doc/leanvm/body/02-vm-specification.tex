@@ -1,6 +1,8 @@
 % !TeX root = ../drafts/02-vm-specification.tex
 \section{VM specification}\label{sec:vm}
 
+\subsection{Notation}
+
 Define the following two finite fields:
 \[
   \K=\F_{2^{64}}=\F_2[x]/(x^{64}+x^4+x^3+x+1),
@@ -13,25 +15,31 @@ We use $\gen = x$, a generator of $\K^{\times}$ (of order $2^{64}-1$).
 
 An element of $\K$ is a polynomial in $x$ of degree below $64$, written in hexadecimal with the coefficient of $x^{i}$ in bit $i$, so $\mathtt{2}$ is $x$ and $\mathtt{3}$ is $x+1$. An element of $\E$ is three of those, its \emph{limbs} $c_0,c_1,c_2$, the coefficients on $1,y,y^{2}$.
 
-\vspace{5mm}
+We write $\cube{\kappa}=\{0,1\}^{\kappa}$ for the boolean hypercube, and read a point of it as an integer, low bit first.
 
-LeanVM is a Virtual Machine optimized for simple and efficient cryptographic proofs of its execution. LeanVM ISA, also known as leanISA, is inspired by Cairo \cite{cairo}. The Virtual Machine takes as input a bytecode (of $2^{\kbc}$ instructions) and some 256-bit public input $(\textsf{input}_0, \dots, \textsf{input}_3) \in \K^4$. It then initializes its two $\K$-valued registers:
+\begin{definition}[Iverson bracket]
+For a proposition $P$, \ $[P]=1$ if $P$ holds and $[P]=0$ otherwise.
+\end{definition}
+
+\begin{definition}[Multiset]\label{def:multiset}
+A \emph{multiset} $\mset{\cdots}$ over a set $S$ is a multiplicity function $S\to\mathbb{N}$; $\uplus$ adds multiplicities.
+\end{definition}
+
+\subsection{Execution}
+
+leanVM takes as input a bytecode (of $2^{\kbc}$ instructions) and some 256-bit public input $(\textsf{input}_0, \dots, \textsf{input}_3) \in \K^4$. It then initializes its two $\K$-valued registers:
 \begin{itemize}
   \item the program counter $\pc \xleftarrow{} \pc_{\mathrm{initial}} = \gen^0$
   \item the frame pointer $\fp \xleftarrow{} \fp_{\mathrm{initial}} = \gen^0$
 \end{itemize}
 
-The Virtual Machine also takes a \textit{memory witness} $\mem$: a buffer of $2^{\kmem}$ \textit{memory words}, each in $\E$ (192 bits), fixed for the whole execution. The memory is indexed \textit{in the exponent} of $\gen$. The first word is $\mem[\gen^0]$, the second is $\mem[\gen^1]$, and so on. The bytecode addressing follows the same convention. Each memory access beyond $\gen^{2^{\kmem}-1}$ (resp. $\gen^{2^{\kbc}-1}$ for the bytecode) is invalid.
+It also takes a \textit{memory witness} $\mem$: a buffer of $2^{\kmem}$ \textit{memory words}, each in $\E$ (192 bits), fixed for the whole execution. The memory is indexed \textit{in the exponent} of $\gen$. The first word is $\mem[\gen^0]$, the second is $\mem[\gen^1]$, and so on. The bytecode addressing follows the same convention. Each memory access beyond $\gen^{2^{\kmem}-1}$ (resp. $\gen^{2^{\kbc}-1}$ for the bytecode) is invalid.
 
 The public input fixes the first two memory words: $\mem[\gen^0] = \textsf{input}_0 + \textsf{input}_1 \cdot y \in \E$ and $\mem[\gen^1] = \textsf{input}_2 + \textsf{input}_3 \cdot y \in \E$.
 
-\paragraph{Write-once memory}
+\paragraph{Write-once memory.} Instructions never modify the memory witness: they only assert constraints on it, and the execution fails as soon as one does not hold.
 
-Instructions never modify the memory witness: they only assert constraints on it, and the execution fails as soon as one does not hold.
-
-\vspace{5mm}
-
-The Virtual Machine's execution loop is the following:
+\paragraph{Execution loop.} The loop is the following:
 \begin{enumerate}
   \item if $(\pc,\fp)$ equals the final state $(\pc_{\textsf{final}},\fp_{\textsf{final}}) := (\gen^{2^{\kbc}-1},\gen^{0})$, exit the loop (successful execution).
   \item fetch the instruction $\mathsf{inst}$ at address $\pc$.
@@ -45,9 +53,7 @@ The Virtual Machine's execution loop is the following:
 
 One way to construct this memory witness $\mem$ is to run the program with a memory buffer where every word starts unset (except the first two for the public input). When an instruction uses an unset word, it sets it to the value that makes its constraint hold (e.g. \texttt{XOR} sets an unset $\loc{o_C}$ to $\loc{o_A}+\loc{o_B}$). A word that is set is never changed again: later instructions only check it. Words that remain unset at the end can take any value.
 
-\paragraph{Non determinism}
-
-The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen at the start of the execution. More generally, for a given pair of bytecode and public input, there is in general more than one valid execution.
+\paragraph{Non-determinism.} The memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen at the start of the execution. More generally, for a given pair of bytecode and public input, there is in general more than one valid execution.
 
 \paragraph{Operands.} An instruction is an opcode followed by a list of $\K$-valued operands. An operand is either:
 \begin{itemize}
@@ -73,11 +79,9 @@ Instruction & Operands & Semantics\\
 \end{center}
 
 
-\texttt{JUMP} reads a condition $c=\loc{o_c}$, and branches on whether it is zero. When $c\neq0$ it transfers control, $\pc\gets\loc{o_d}$ and $\fp\gets\loc{o_f}$; when $c=0$ it defaults to $\pc\gets\gen\cdot\pc$ and $\fp\gets\fp$. Additionally, it asserts $\loc{o_c},\loc{o_f}, \loc{o_d} \in \K$ (unconditionally).
+\paragraph{\texttt{JUMP}.} It reads a condition $c=\loc{o_c}$, and branches on whether it is zero. When $c\neq0$ it transfers control, $\pc\gets\loc{o_d}$ and $\fp\gets\loc{o_f}$; when $c=0$ it defaults to $\pc\gets\gen\cdot\pc$ and $\fp\gets\fp$. Additionally, it asserts $\loc{o_c},\loc{o_f}, \loc{o_d} \in \K$ (unconditionally).
 
-\vspace{5mm}
-
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits.
+\paragraph{\texttt{KECCAK}.} It applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits.
 
 \emph{Input.} \texttt{KECCAK} reads the twelve words $\loc{o}$ at the offsets $o\in\{o_0,\dots,o_9,\gen^{1}o_9,\gen^{2}o_9\}$ of the table below. The input state is the first $n$ bytes of each word, laid end to end, with $n$ from the \emph{input layout}. The other bytes must be zero:
 \begin{center}
