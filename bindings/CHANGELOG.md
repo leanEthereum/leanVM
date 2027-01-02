@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/leanEthereum/leanVM/compare/bindings-v0.28.0...bindings-v0.28.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* small prover fixes ([#1313](https://github.com/leanEthereum/leanVM/issues/1313)) ([67b2027](https://github.com/leanEthereum/leanVM/commit/67b20275906fca6bb3487fc24986bbd7074087c4))
+
 ## [0.28.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.27.1...bindings-v0.28.0) (2027-01-01)
 
 
