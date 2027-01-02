@@ -31,8 +31,9 @@ pub fn setup(threads: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// When `on`, the prover keeps an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory for large proofs, slower
-/// proving. Off by default. macOS on Apple silicon ignores it.
+/// When `on`, the prover keeps an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory, slower proving. It changes
+/// nothing for the largest stacks, whose codeword the prover cannot rebuild and keeps either way. Off by default.
+/// macOS on Apple silicon ignores it.
 pub fn set_low_memory(on: bool) {
     P::set_low_memory(on);
 }

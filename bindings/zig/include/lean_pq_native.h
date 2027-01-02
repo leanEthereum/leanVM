@@ -65,7 +65,11 @@ typedef struct lpq_blob_matrix lpq_blob_matrix;
 typedef struct lpq_vrf_key lpq_vrf_key;
 typedef struct lpq_leanpcs_committed lpq_leanpcs_committed;
 
-/* Returns 0 on success, 1 for a checked error, and 2 when Rust caught a panic. */
+/*
+ * Returns 0 on success, 1 for a checked error, and 2 when Rust caught a panic. lpq_last_error gives
+ * the message of the thread's last call that returns a status ("" after a success), this one
+ * included: a second read gives "".
+ */
 int32_t lpq_last_error(lpq_buffer *out);
 void lpq_buffer_free(uint8_t *data, size_t len);
 
