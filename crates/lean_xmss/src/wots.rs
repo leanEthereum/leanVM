@@ -103,6 +103,16 @@ pub fn digits(digest: &keccak256::Hash) -> [u8; V] {
     core::array::from_fn(|i| (digest[i / 4] >> (6 - 2 * (i % 4))) & 3)
 }
 
+/// The sum of the `v` digits [`digits`] reads: each byte adds its set bits, and its high bits once more (a digit is its
+/// low bit plus twice its high bit). The signer checks it before it builds the digits of a trial.
+fn digit_sum(digest: &keccak256::Hash) -> usize {
+    const HIGH_BITS: u8 = 0b1010_1010;
+    digest[..N]
+        .iter()
+        .map(|&b| (b.count_ones() + (b & HIGH_BITS).count_ones()) as usize)
+        .sum()
+}
+
 /// Trials hashed at once.
 const GRIND_BATCH: usize = 64;
 
@@ -118,7 +128,9 @@ fn least_trial(input: &[u8; DIGEST_INPUT_LEN], base: &Randomizer) -> Option<(u64
         }
         let (inputs, digests) = (&inputs[..n], &mut digests[..n]);
         keccak256::hash_many(inputs.as_flattened(), DIGEST_INPUT_LEN, digests.as_flattened_mut());
-        (first..).zip(digests.iter()).find_map(|(c, d)| Some((c, codeword(d)?)))
+        (first..)
+            .zip(digests.iter())
+            .find_map(|(c, d)| (digit_sum(d) == TARGET_SUM).then(|| (c, digits(d))))
     })
 }
 
@@ -281,6 +293,18 @@ pub(crate) mod tests {
             wots_sign(&pp, &root, &[7; 32], &sk_prf, e, &message).unwrap().0,
             randomizer_plus(&base, least)
         );
+    }
+
+    /// `digit_sum` is the sum of [`digits`], on the digests of 0 to 999.
+    #[test]
+    fn digit_sum_sums_the_digits() {
+        for k in 0..1000u32 {
+            let digest = keccak256::hash(&k.to_be_bytes());
+            assert_eq!(
+                digit_sum(&digest),
+                digits(&digest).iter().map(|&d| usize::from(d)).sum::<usize>()
+            );
+        }
     }
 
     /// The first randomizer binds the leaf index: one key's first randomizers of one message at two leaf indices
